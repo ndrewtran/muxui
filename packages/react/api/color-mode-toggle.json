@@ -6,6 +6,11 @@
   "export": "ColorModeToggle",
   "api": {
     "props": [
+      "appearance",
+      "icons",
+      "variant",
+      "size",
+      "persist",
       "mode",
       "defaultMode",
       "storageKey",
@@ -15,10 +20,71 @@
       "modeChange"
     ],
     "defaults": {
+      "appearance": "animated",
+      "variant": "ghost",
+      "size": "md",
+      "persist": true,
       "storageKey": "muxui-color-mode",
       "disabled": false
     },
     "propDetails": {
+      "appearance": {
+        "type": {
+          "kind": "reference",
+          "name": "ColorModeToggleAppearance"
+        },
+        "required": false,
+        "enum": [
+          "animated",
+          "icon"
+        ],
+        "description": "animated, the default, morphs a sun into a moon. icon shows a static icon per mode, drawn as an IconButton."
+      },
+      "icons": {
+        "type": {
+          "kind": "reference",
+          "name": "ColorModeToggleIcons"
+        },
+        "required": false,
+        "description": "The icon for each mode, Lucide's Sun and Moon by default. Icon appearance only."
+      },
+      "variant": {
+        "type": {
+          "kind": "reference",
+          "name": "ButtonVariant"
+        },
+        "required": false,
+        "enum": [
+          "primary",
+          "neutral",
+          "ghost",
+          "danger",
+          "danger-neutral",
+          "danger-ghost",
+          "inverse"
+        ],
+        "description": "IconButton's visual recipe. Icon appearance only."
+      },
+      "size": {
+        "type": {
+          "kind": "reference",
+          "name": "ButtonSize"
+        },
+        "required": false,
+        "enum": [
+          "sm",
+          "md",
+          "lg"
+        ],
+        "description": "IconButton's square sizes: sm draws a 16 px icon, md and lg a 20 px one."
+      },
+      "persist": {
+        "type": {
+          "kind": "boolean"
+        },
+        "required": false,
+        "description": "Saves the mode in localStorage and writes it to the document root. Without it the page keeps the mode, and gives mode and onModeChange."
+      },
       "mode": {
         "type": {
           "kind": "reference",
@@ -29,7 +95,7 @@
           "light",
           "dark"
         ],
-        "description": "The color mode, when the page controls it."
+        "description": "The color mode, when the page controls it. Required when persist is false."
       },
       "defaultMode": {
         "type": {
@@ -41,14 +107,14 @@
           "light",
           "dark"
         ],
-        "description": "The mode the toggle starts in, before a saved mode or the operating system's preference is read."
+        "description": "The mode the toggle starts in, before a saved mode or the operating system's preference is read. Persisted only."
       },
       "storageKey": {
         "type": {
           "kind": "string"
         },
         "required": false,
-        "description": "The localStorage key the chosen mode is saved under."
+        "description": "The localStorage key the chosen mode is saved under. Persisted only."
       },
       "disabled": {
         "type": {
@@ -78,10 +144,66 @@
           }
         },
         "required": false,
-        "description": "Called with the new mode when the toggle changes it."
+        "description": "Called with the new mode when the toggle changes it. Required when persist is false."
       }
     },
     "types": {
+      "ButtonSize": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "sm"
+            },
+            {
+              "kind": "literal",
+              "value": "md"
+            },
+            {
+              "kind": "literal",
+              "value": "lg"
+            }
+          ]
+        },
+        "description": "The control sizes Button and IconButton share."
+      },
+      "ButtonVariant": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "primary"
+            },
+            {
+              "kind": "literal",
+              "value": "neutral"
+            },
+            {
+              "kind": "literal",
+              "value": "ghost"
+            },
+            {
+              "kind": "literal",
+              "value": "danger"
+            },
+            {
+              "kind": "literal",
+              "value": "danger-neutral"
+            },
+            {
+              "kind": "literal",
+              "value": "danger-ghost"
+            },
+            {
+              "kind": "literal",
+              "value": "inverse"
+            }
+          ]
+        },
+        "description": "The visual recipes Button and IconButton share."
+      },
       "ColorMode": {
         "type": {
           "kind": "union",
@@ -96,6 +218,48 @@
             }
           ]
         }
+      },
+      "ColorModeToggleAppearance": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "animated"
+            },
+            {
+              "kind": "literal",
+              "value": "icon"
+            }
+          ]
+        },
+        "description": "How a ColorModeToggle draws the mode: a sun that morphs into a moon, or a static icon per mode."
+      },
+      "ColorModeToggleIcons": {
+        "type": {
+          "kind": "object",
+          "members": [
+            {
+              "name": "light",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": true,
+              "readonly": false
+            },
+            {
+              "name": "dark",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        "description": "The icons an icon ColorModeToggle shows, each for the active mode."
       }
     }
   }
