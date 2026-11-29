@@ -180,8 +180,8 @@ for (const engine of browserEngines()) {
           }
         }
       }
-      // Inline: the message, the Link in it and the Button's label on its fill keep 4.5:1 on every tone's tint, the icon 3:1, and the
-      // Button shows a 1px edge.
+      // Inline: the message, the Link in it and the Button's label on its fill at rest, hover and press keep 4.5:1 on every tone's
+      // tint, the icon 3:1, and the Button is raised by a shadow.
       const lowestInline = { text: Infinity, link: Infinity, button: Infinity, icon: Infinity };
       for (const scheme of ['light', 'dark']) {
         await tab.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
@@ -195,14 +195,27 @@ for (const engine of browserEngines()) {
             return {
               background: style.backgroundColor, tint: style.backgroundImage, text: style.color, border: [style.borderTopWidth, style.borderTopStyle, style.borderTopColor],
               icon: getComputedStyle(root.querySelector('.muxui-banner__icon')).color, link: link.color,
-              fill: button.backgroundColor, label: button.color, edge: [button.outlineWidth, button.outlineStyle, button.outlineColor],
+              fill: button.backgroundColor, label: button.color, shadow: button.boxShadow,
             };
           }, `inline-${tone}`);
+          // The Button's fill and label when hovered and pressed.
+          const button = tab.locator(`#inline-${tone} .muxui-banner__actions .muxui-button`);
+          await button.scrollIntoViewIfNeeded();
+          const box = await button.boundingBox();
+          const paint = () => button.evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, label: getComputedStyle(node).color }));
+          await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          const hover = await paint();
+          await tab.mouse.down();
+          const pressed = await paint();
+          await tab.mouse.move(0, 0);
+          await tab.mouse.up();
+          assert.notDeepEqual(hover, { fill: read.fill, label: read.label }, `${at}: the Button's hover shows`);
+          assert.notDeepEqual(pressed, hover, `${at}: the Button's press shows`);
           const ground = groundOf(read);
           const ratios = {
             text: contrastRatio(parseColor(read.text), ground),
             link: contrastRatio(parseColor(read.link), ground),
-            button: contrastRatio(parseColor(read.label), over(parseColor(read.fill), ground)),
+            button: Math.min(...[read, hover, pressed].map(({ label, fill }) => contrastRatio(parseColor(label), over(parseColor(fill), ground)))),
             icon: contrastRatio(parseColor(read.icon), ground),
           };
           check(`${at} message`, ratios.text, 4.5);
@@ -212,8 +225,7 @@ for (const engine of browserEngines()) {
           for (const [name, ratio] of Object.entries(ratios)) lowestInline[name] = Math.min(lowestInline[name], ratio);
           assert.deepEqual(read.border.slice(0, 2), ['1px', 'solid'], `${at}: the edge`);
           assert.ok(parseColor(read.border[2]).a > 0, `${at}: the edge shows`);
-          assert.deepEqual(read.edge.slice(0, 2), ['1px', 'solid'], `${at}: the Button's edge`);
-          assert.ok(parseColor(read.edge[2]).a > 0, `${at}: the Button's edge shows`);
+          assert.ok(colorsIn(read.shadow).some(({ a }) => a > 0), `${at}: the Button is raised (${read.shadow})`);
         }
       }
       t.diagnostic(`lowest inline: ${Object.entries(lowestInline).map(([name, ratio]) => `${name} ${round(ratio)}`).join(', ')}`);

@@ -24,7 +24,7 @@ Use Banner for a notice. On the page, the default placement, it is about the who
 ## Actions and dismissal
 
 - On a page Banner, give at most two actions and one link. Banner draws them in its own colours, so they read on every tone; do not place other controls inside it.
-- On an inline Banner, `actions` takes any controls under the text: Buttons, Links, or a small form whose submit Button posts without script. They keep the page's colours, and a neutral Button takes a light edge so it shows on the tint.
+- On an inline Banner, `actions` takes any controls under the text: Buttons, Links, or a small form whose submit Button posts without script. They keep the page's colours, and a neutral Button is filled with the page's surface and raised a little, so it shows on the tint.
 - Name each action by what it does, such as See the schedule or Undo, and use a Link to go somewhere else.
 - Dismissal is off by default. Banner remembers nothing: control `dismissed` and store the dismissal yourself when it should last beyond the page.
 - Banner does not move focus. When the dismiss button is pressed, move focus somewhere sensible, such as the main content, in `onDismiss`.

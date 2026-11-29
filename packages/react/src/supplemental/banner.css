@@ -206,10 +206,14 @@
   margin-block: calc((var(--muxui-semantic-typography-text-s-font-size) * var(--muxui-semantic-typography-supporting-line-height) - var(--muxui-control-size-sm)) / 2);
 }
 
-/* BUTTONS IN AN INLINE BANNER. The one rule for their look: a neutral Button keeps its own fill, hover and press, and takes a
-   1px edge of 18% of the foreground, so it shows as a shape on the tint. Forced colours replace it with ButtonText. */
+/* BUTTONS IN AN INLINE BANNER. The one rule for their look: a neutral Button is filled with the page's surface and raised by its
+   shadow, so it shows as a shape on the tint; hover and press darken the surface a little. Its label, focus ring and forced
+   colours are the Button's own. */
 .muxui-banner[data-muxui-placement='inline'] .muxui-banner__actions .muxui-button[data-muxui-variant='neutral'] {
-  --muxui-button-border: color-mix(in srgb, var(--muxui-banner-foreground) 18%, transparent);
+  --muxui-button-background: var(--muxui-semantic-surface-background);
+  --muxui-button-background-hover: color-mix(in srgb, var(--muxui-semantic-surface-strong) 6%, var(--muxui-semantic-surface-background));
+  --muxui-button-background-pressed: color-mix(in srgb, var(--muxui-semantic-surface-strong) 10%, var(--muxui-semantic-surface-background));
+  --muxui-button-shadow: var(--muxui-semantic-elevation-raised);
 }
 
 /* The controls' own recipe, outside forced colours, where they keep their system colours. */
