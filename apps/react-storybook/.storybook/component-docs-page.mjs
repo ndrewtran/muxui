@@ -154,7 +154,8 @@ function alternativeLabels(alternatives) {
   const required = (alternative, name) => { const member = find(alternative, name); return member !== undefined && member.optional !== true && member.never !== true; };
   const labels = alternatives.map((alternative) => {
     if (discriminant !== undefined) return `${discriminant} = ${find(alternative, discriminant).values.map(literal).join(' | ')}`;
-    const own = names.filter((name) => required(alternative, name) && alternatives.some((other) => !required(other, name)));
+    // In the alternative's own member order, as its rows are, not the order the first alternative names them in.
+    const own = alternative.members.map(({ name }) => name).filter((name) => required(alternative, name) && alternatives.some((other) => !required(other, name)));
     return own.length > 0 ? `requires ${own.join(', ')}` : 'otherwise';
   });
   return labels.map((label, index) => labels.indexOf(label) === labels.lastIndexOf(label) ? label : `${label} (${index + 1})`);

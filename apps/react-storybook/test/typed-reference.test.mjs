@@ -749,6 +749,13 @@ function assertControlOptions(control, declarations, { family, name, component, 
     assert.equal(control.options, undefined, `${label}: nonfinite declaration has no enumerated options`);
     return;
   }
+  // A boolean split into a true arm and a false arm (ColorModePicker's persist) is the whole boolean, so it keeps the
+  // boolean control a prop declared boolean has, which offers exactly those two values, and no select list.
+  if (values.length === 2 && values.includes(true) && values.includes(false)) {
+    assert.equal(control.control, 'boolean', `${label}: true and false together are a boolean control`);
+    assert.equal(control.options, undefined, `${label}: a boolean control lists no options`);
+    return;
+  }
   assert.ok(Array.isArray(control.options), `${label}: the finite control retains its options`);
   assert.deepEqual([...control.options].sort(), [...values].sort(), label);
 }

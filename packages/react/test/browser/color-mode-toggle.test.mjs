@@ -86,10 +86,14 @@ async function inkOf(tab, locator) {
   }, png);
 }
 
-test('ColorModeToggle preserves full glyph motion and snaps system, self and ancestor reduced motion during changes', { timeout: 30_000 }, async () => {
+// The motion test runs in Chromium only, so it is skipped where MUXUI_BROWSER_ENGINES leaves Chromium out; the drawing test runs in every engine named.
+const chromiumSkip = !browserEngines().includes('chromium') && 'runs in Chromium only, which MUXUI_BROWSER_ENGINES leaves out';
+
+test('ColorModeToggle preserves full glyph motion and snaps system, self and ancestor reduced motion during changes', { timeout: 30_000, skip: chromiumSkip }, async () => {
   const server = await startServer({ entries: ['generated/index.mjs'], pages: { '/color-mode-toggle.html': page(ColorModeFixture) }, modules: { '/color-mode-toggle-entry.mjs': entry } });
-  const browser = await launchBrowser();
+  let browser;
   try {
+    browser = await launchBrowser();
     const { tab, errors } = await open(browser, server, '/color-mode-toggle.html');
     const toggle = tab.getByRole('switch', { name: 'Color mode', exact: true });
     await toggle.focus();
@@ -150,7 +154,7 @@ test('ColorModeToggle preserves full glyph motion and snaps system, self and anc
     }
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
+    await browser?.close();
     await server.close();
   }
 });
@@ -158,8 +162,9 @@ test('ColorModeToggle preserves full glyph motion and snaps system, self and anc
 for (const engine of browserEngines()) {
   test(`ColorModeToggle draws its icon at IconButton's sizes in both appearances, and keeps it visible in forced colours, in ${engine}`, { timeout: 60_000 }, async () => {
     const server = await startServer({ entries: ['generated/index.mjs'], pages: { '/sizes.html': page(SizesFixture) }, modules: { '/color-mode-toggle-entry.mjs': entry } });
-    const browser = await launchBrowser(engine);
+    let browser;
     try {
+      browser = await launchBrowser(engine);
       // Control boxes 32, 36 and 40 px, the same as IconButton's, and icons of 16, 20 and 20 px.
       const expected = { sm: { box: 32, icon: 16 }, md: { box: 36, icon: 20 }, lg: { box: 40, icon: 20 } };
       // Playwright emulates forced colours in Chromium only.
@@ -199,7 +204,7 @@ for (const engine of browserEngines()) {
         await tab.close();
       }
     } finally {
-      await browser.close();
+      await browser?.close();
       await server.close();
     }
   });

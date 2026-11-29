@@ -552,8 +552,9 @@
 }
 
 /* The icon appearance is drawn by IconButton's classes. Focus sits on the hidden input, so the label takes Button's ring from
-   React Aria's focus-visible state, as a focused Button does. */
-.muxui-color-mode-toggle.muxui-button[data-muxui-state-focus-visible] {
+   React Aria's focus-visible state, as a focused Button does. The rule names the toggle's appearance, not Button's class, so it
+   adds no focus-visible state to Button's own hooks. */
+.muxui-color-mode-toggle[data-muxui-appearance='icon'][data-muxui-state-focus-visible] {
   box-shadow:
     0 0 0 2px var(--muxui-semantic-focus-inner),
     0 0 0 4px var(--muxui-semantic-focus-ring);
