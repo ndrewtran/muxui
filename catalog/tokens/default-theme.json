@@ -497,6 +497,47 @@
           100
         ],
         "foregrounds": "per-shade"
+      },
+      "surfaces": {
+        "ground": "semantic.surface.background",
+        "tints": [
+          "semantic.color.neutral-50",
+          "semantic.color.neutral-90",
+          "semantic.color.neutral-100"
+        ],
+        "solids": {
+          "semantic.surface.canvas": {
+            "light": "semantic.color.neutral-10",
+            "dark": "semantic.color.neutral-10"
+          },
+          "semantic.surface.raised": {
+            "light": "semantic.color.neutral-10",
+            "dark": "semantic.color.neutral-10"
+          },
+          "semantic.surface.subtle": {
+            "light": "semantic.color.neutral-12",
+            "dark": "semantic.color.neutral-12"
+          },
+          "semantic.surface.hover": {
+            "light": "semantic.color.neutral-14",
+            "dark": "semantic.color.neutral-14"
+          },
+          "semantic.surface.pressed": {
+            "light": "reference.color.neutral-20",
+            "dark": "reference.color.neutral-70"
+          },
+          "semantic.surface.track": {
+            "light": "reference.color.neutral-22"
+          },
+          "semantic.surface.disabled": {
+            "light": "semantic.color.neutral-40",
+            "dark": "semantic.color.neutral-40"
+          },
+          "semantic.surface.emphasis": {
+            "light": "semantic.color.neutral-80",
+            "dark": "semantic.color.neutral-80"
+          }
+        }
       }
     }
   },
@@ -696,8 +737,22 @@
       "unit": "hex",
       "meaning": "Emphasized neutral fill for selected or inverted surfaces.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-80",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-90",
+        "color": "semantic.surface.background",
+        "weight": 0.884
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-90",
+            "color": "semantic.surface.background",
+            "weight": 0.871
+          }
+        }
+      }
     },
     "semantic.content.on-solid": {
       "layer": "semantic",
@@ -812,7 +867,12 @@
       "unit": "hex",
       "meaning": "Neutral background of unfilled control tracks.",
       "overridePolicy": "theme",
-      "alias": "reference.color.neutral-22",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "color": "semantic.surface.background",
+        "weight": 0.345
+      },
       "modes": {
         "colorScheme.dark": {
           "alias": "reference.color.neutral-60"
@@ -825,8 +885,22 @@
       "unit": "hex",
       "meaning": "Low-emphasis fill for disabled control indicators.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-40",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "color": "semantic.surface.background",
+        "weight": 0.768
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-50",
+            "color": "semantic.surface.background",
+            "weight": 0.753
+          }
+        }
+      }
     },
     "semantic.surface.pressed": {
       "layer": "semantic",
@@ -834,10 +908,20 @@
       "unit": "hex",
       "meaning": "Neutral fill for pressed controls and quiet tracks.",
       "overridePolicy": "theme",
-      "alias": "reference.color.neutral-20",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "color": "semantic.surface.background",
+        "weight": 0.299
+      },
       "modes": {
         "colorScheme.dark": {
-          "alias": "reference.color.neutral-70"
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-50",
+            "color": "semantic.surface.background",
+            "weight": 0.753
+          }
         }
       }
     },
@@ -1429,8 +1513,22 @@
       "unit": "hex",
       "meaning": "Default canvas surface behind page content.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-10",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "color": "semantic.surface.background",
+        "weight": 0.066
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-50",
+            "color": "semantic.surface.background",
+            "weight": 0.024
+          }
+        }
+      }
     },
     "semantic.surface.raised": {
       "layer": "semantic",
@@ -1438,8 +1536,22 @@
       "unit": "hex",
       "meaning": "Raised surface for controls and content above the canvas.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-10",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "color": "semantic.surface.background",
+        "weight": 0.066
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-50",
+            "color": "semantic.surface.background",
+            "weight": 0.024
+          }
+        }
+      }
     },
     "semantic.surface.subtle": {
       "layer": "semantic",
@@ -1447,8 +1559,22 @@
       "unit": "hex",
       "meaning": "Subtle surface for secondary containers and tags.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-12",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "color": "semantic.surface.background",
+        "weight": 0.111
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-50",
+            "color": "semantic.surface.background",
+            "weight": 0.071
+          }
+        }
+      }
     },
     "semantic.surface.hover": {
       "layer": "semantic",
@@ -1456,8 +1582,22 @@
       "unit": "hex",
       "meaning": "Hover surface for interactive controls.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-14",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "color": "semantic.surface.background",
+        "weight": 0.159
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-50",
+            "color": "semantic.surface.background",
+            "weight": 0.117
+          }
+        }
+      }
     },
     "semantic.content.faint": {
       "layer": "semantic",

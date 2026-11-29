@@ -1,4 +1,4 @@
-import { compilePureTokenGraph, cssDeclaration, validatePureLiteral } from './core.mjs';
+import { compilePureTokenGraph, cssDeclaration, mixColor, validatePureLiteral } from './core.mjs';
 import { BLACKEN_WEIGHT, NAMED_SHADES, NEUTRAL_SHADES, blackenHex, generatePalette, generateMonochromePalette, getApcaContrast, getContrastRatio as contrastRatio } from './scale-palette.mjs';
 export { NAMED_SHADES, NEUTRAL_SHADES, randomScaleBaseColor } from './scale-palette.mjs';
 export { getApcaContrast as getScaleApcaContrast, getContrastRatio as getScaleContrastRatio } from './scale-palette.mjs';
@@ -25,6 +25,8 @@ const CONTRAST_PIVOTS = Object.freeze([5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 10
 const CONTRAST_ALGORITHMS = Object.freeze(['wcag2-endpoint-v1', 'apca-endpoint-v1']);
 // A foreground is safe at WCAG 4.5:1 or APCA |Lc| 60.
 const SAFE_CONTRAST_SCORE = Object.freeze({ 'wcag2-endpoint-v1': 4.5, 'apca-endpoint-v1': 60 });
+// A composed surface may differ from its solid step by this much per channel (0 to 255).
+const SURFACE_DRIFT_LIMIT = 2;
 
 function isRecord(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function assertRecord(value, path) { if (!isRecord(value)) throw new TypeError(`MUXUI_THEME_OBJECT_INVALID: ${path}`); }
@@ -91,7 +93,7 @@ function assertSourceMetadata(source) {
   const invalid = (path) => { throw new TypeError(`MUXUI_THEME_SOURCE_METADATA_INVALID: ${path}`); };
   const { scale, fonts, typography } = source.theme;
   if (!isRecord(scale) || !isRecord(fonts) || !isRecord(typography?.roles)) invalid('theme');
-  assertKeys(scale, ['algorithm', 'namedShades', 'neutralShades', 'defaults', 'standardPresets', 'monochromePresets', 'radius', 'contrast'], 'theme.scale');
+  assertKeys(scale, ['algorithm', 'namedShades', 'neutralShades', 'defaults', 'standardPresets', 'monochromePresets', 'radius', 'contrast', 'surfaces'], 'theme.scale');
   if (scale.algorithm !== 'muxui-oklch-v2'
     || !sameValue(scale.namedShades, NAMED_SHADES)
     || !sameValue(scale.neutralShades, NEUTRAL_SHADES)) invalid('theme.scale.shades');
@@ -105,6 +107,16 @@ function assertSourceMetadata(source) {
     || contrast.defaultPivot !== 'auto' || contrast.foregrounds !== 'per-shade'
     || !sameValue(contrast.pivots, CONTRAST_PIVOTS)) invalid('theme.scale.contrast');
   assertKeys(contrast, ['algorithms', 'defaultAlgorithm', 'defaultPivot', 'pivots', 'foregrounds'], 'theme.scale.contrast');
+  const surfaces = scale.surfaces;
+  const colorToken = (id) => source.tokens[id]?.type === 'color';
+  if (!isRecord(surfaces) || !colorToken(surfaces.ground) || !Array.isArray(surfaces.tints) || surfaces.tints.length === 0
+    || !surfaces.tints.every(colorToken) || !isRecord(surfaces.solids)) invalid('theme.scale.surfaces');
+  assertKeys(surfaces, ['ground', 'tints', 'solids'], 'theme.scale.surfaces');
+  for (const [id, steps] of Object.entries(surfaces.solids)) {
+    if (!colorToken(id) || !isRecord(steps) || Object.keys(steps).length === 0) invalid('theme.scale.surfaces.solids');
+    assertKeys(steps, ['light', 'dark'], `theme.scale.surfaces.solids.${id}`);
+    if (!Object.values(steps).every(colorToken)) invalid(`theme.scale.surfaces.solids.${id}`);
+  }
   if (!isRecord(scale.defaults)) invalid('theme.scale.defaults');
   assertKeys(scale.defaults, ['standard', 'monochrome'], 'theme.scale.defaults');
   for (const [key, mode, references] of [
@@ -285,6 +297,62 @@ function modePalettes(named, neutral) {
   };
 }
 
+function channels(hex) { return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)); }
+
+/**
+ * Fit one composed surface: the tint and weight (in thousandths) whose srgb mix
+ * over the ground lands nearest the solid colour, by the largest channel
+ * difference. Ties keep the smaller total difference, then the earlier tint,
+ * then the lower weight. Returns null when no tint can move the ground.
+ *
+ * @param {{ ground: string, solid: string, tints: Record<string, string> }} colors opaque hex values; tints keyed by token id
+ */
+export function fitScaleSurface({ ground, solid, tints }) {
+  const groundChannels = channels(ground);
+  const solidChannels = channels(solid);
+  let best = null;
+  for (const [tint, tintHex] of Object.entries(tints)) {
+    const tintChannels = channels(tintHex);
+    // The best weight lies between the channels' exact weights; search that window only.
+    const exact = groundChannels.flatMap((value, index) => tintChannels[index] === value ? [] : [(solidChannels[index] - value) / (tintChannels[index] - value)]);
+    if (exact.length === 0) continue;
+    const low = Math.max(0, Math.floor((Math.min(...exact) - 0.01) * 1000));
+    const high = Math.min(1000, Math.ceil((Math.max(...exact) + 0.01) * 1000));
+    for (let step = low; step <= high; step += 1) {
+      const weight = step / 1000;
+      const hex = mixColor(tintHex, ground, weight);
+      const differences = channels(hex).map((value, index) => Math.abs(value - solidChannels[index]));
+      const drift = Math.max(...differences);
+      const total = differences[0] + differences[1] + differences[2];
+      if (!best || drift < best.drift || (drift === best.drift && total < best.total)) best = { tint, weight, hex, drift, total };
+    }
+  }
+  return best && { tint: best.tint, weight: best.weight, hex: best.hex, drift: best.drift };
+}
+
+/*
+ * Each surface in `theme.scale.surfaces.solids` is the page colour with a
+ * neutral tint over it, fitted to the solid step it stands for in this
+ * palette. A surface no tint can reach within SURFACE_DRIFT_LIMIT keeps the
+ * solid step. A scheme a surface does not list keeps the source's own alias.
+ */
+function composedSurfaces(source, overrides, colorScheme) {
+  const { ground, tints, solids } = source.theme.scale.surfaces;
+  const { tokens } = compilePureTokenGraph(source, { modes: { colorScheme }, overrides, allowReferenceOverrides: true });
+  const groundHex = tokens[ground].value;
+  const tintHexes = Object.fromEntries(tints.map((id) => [id, tokens[id].value]));
+  const output = {};
+  for (const [id, steps] of Object.entries(solids)) {
+    if (steps[colorScheme] === undefined) continue;
+    const solid = tokens[steps[colorScheme]].value;
+    const fit = fitScaleSurface({ ground: groundHex, solid, tints: tintHexes });
+    output[id] = fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1
+      ? { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } }
+      : typedColor(solid);
+  }
+  return output;
+}
+
 export function generateScaleTheme(inputs) {
   assertRecord(inputs, 'scale');
   if (!['standard', 'named', 'mono', 'monochrome'].includes(inputs.mode)) throw new TypeError('MUXUI_THEME_SCALE_MODE_INVALID');
@@ -352,6 +420,8 @@ export function generateScaleTheme(inputs) {
     if (!light.safe) diagnostics.push(unsafeForeground(token, shade, light, options));
     if (!dark.safe) diagnostics.push(unsafeForeground(token, shade, dark, { ...options, colorScheme: 'dark' }));
   });
+  // Surfaces stay out of `assignments`: a document need not record them, and its own value wins.
+  const surfacesByMode = { light: composedSurfaces(source, assignments, 'light'), dark: composedSurfaces(source, darkAssignments, 'dark') };
   return {
     mode,
     presetId: inputs.presetId,
@@ -359,6 +429,7 @@ export function generateScaleTheme(inputs) {
     assignments,
     overrides: assignments,
     assignmentsByMode: { light: assignments, dark: darkAssignments },
+    surfacesByMode,
     radius: { curvature, unit: 'rem', base: radiusBase, multipliers: radiusMultipliers },
     contrast: { algorithm, pivot, foregrounds },
     diagnostics,
@@ -399,7 +470,9 @@ export function compileThemeAuthoringDocument(document, { source, target = 'web.
   const selectedModes = selectModes(document, source, modes);
   const diagnostics = generated?.diagnostics.filter(({ colorScheme = 'light' }) => colorScheme === selectedModes.colorScheme) ?? [];
   const scaleOverrides = generated?.assignmentsByMode?.[selectedModes.colorScheme] ?? generated?.assignments ?? {};
+  // Generated surfaces sit under the document's overrides; every other generated value sits over them.
   const overrides = generated === null ? document.overrides : {
+    ...generated.surfacesByMode[selectedModes.colorScheme],
     ...document.overrides,
     ...Object.fromEntries(Object.keys(generated.assignments).map((id) => [id, scaleOverrides[id] ?? document.overrides[id]])),
   };
