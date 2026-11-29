@@ -54,13 +54,17 @@ canonical source through `{ source }`:
   never moves shades 5, 10, 60 (the base) or 100, and a shade with no passing
   position stays as generated, so a custom base can still report an unsafe
   foreground.
+  The default theme's surfaces are plain aliases of neutral steps, so a theme
+  that swaps only neutral colours in raw CSS keeps exact surfaces.
   `surfacesByMode` holds each scheme's composed surfaces: the page colour with
   the neutral tint and weight that `fitScaleSurface` finds nearest each solid
   step in `theme.scale.surfaces`, measured on unrounded channels as the browser
-  composes nested mixes (`composedChannels`), or that solid step where nothing
-  opaque lands within 2 of 255. They stay out of `assignments`, so a document's own value for a
-  surface wins. `compileThemeAuthoringDocument` runs the same fit on every
-  document's effective neutral steps, with or without Scale inputs.
+  composes nested mixes (`composedChannels`). A surface where nothing opaque
+  lands within 2 of 255 is left out and keeps its plain alias. Surfaces stay
+  out of `assignments`, so a document's own value for a surface wins.
+  `compileThemeAuthoringDocument` runs the same fit on every document's own
+  effective neutral steps, with or without Scale inputs; a document whose page
+  colour, tints and solid steps all equal the default's keeps the plain aliases.
 - `scaleForegrounds(palette, { pivot, algorithm })` returns the chosen text,
   alternative and scores per shade of a named or neutral palette, the same
   choice `generateScaleTheme` compiles. Auto picks the higher score under the

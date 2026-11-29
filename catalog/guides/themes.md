@@ -86,15 +86,15 @@ create expressive metric token IDs.
 
 ## Surfaces
 
-Every `semantic.surface.*` role except `background` is the page colour with a neutral tint mixed over it:
+The default theme's `semantic.surface.*` roles are plain aliases of neutral steps: `canvas` is `neutral-10`, `subtle` is `neutral-12`, `hover` is `neutral-14`, and so on. A theme that swaps only the neutral colours in raw CSS keeps exact surfaces, with no surface variables to declare.
+
+Presets and themes compiled through the authoring tools, Scale or not, compose each surface except `background`, `muted`, `strong`, `contrast` and dark `track` from the page colour with a neutral tint mixed over it:
 
 ```css
 --muxui-semantic-surface-canvas: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 6.7%, var(--muxui-semantic-surface-background));
 ```
 
-The tint is the theme's neutral-50, neutral-90 or neutral-100 step, and the result is opaque, so a surface hides what is under it and its contrast with text is one known value. `muted`, `strong` and `contrast` are tint steps themselves, so they stay plain aliases, as does dark `track`.
-
-The default theme declares its tints and strengths in the token source. Presets and themes made in Scale fit both to their own palette, per colour scheme, so each surface, composed as the browser composes it, stays within 2 of 255 per channel of the neutral step it stands for (`theme.scale.surfaces` lists those steps). Where no tint gets that close, or the page colour or tint is translucent, the surface keeps its solid step. Most monochrome presets keep solid surfaces this way, because their ramps have no neutral to tint with.
+The tint is the theme's own neutral-50, neutral-90 or neutral-100 step, and its strength is fitted to the theme's own palette per colour scheme, so each surface, composed as the browser composes it, stays within 2 of 255 per channel of the neutral step it stands for (`theme.scale.surfaces` lists those steps). The result is opaque, so a surface hides what is under it and its contrast with text is one known value. Where no tint gets that close, or the page colour or tint is translucent, the surface keeps its plain alias. Most monochrome presets keep plain surfaces this way, because their ramps have no neutral to tint with. A document that leaves the page colour, tints and those steps as the default's keeps the plain aliases too.
 
 To set a surface yourself, give its token a hex `value` in an authoring document's `overrides`, or a `value` with a `mix`. Your value wins over the generated one. Overrides cannot alias another token: a `mix` at weight `1` paints that token alone.
 
@@ -104,8 +104,6 @@ To set a surface yourself, give its token a hex `value` in an authoring document
   "mix": { "space": "srgb", "token": "semantic.color.neutral-50", "color": "semantic.surface.background", "weight": 0.08 }
 }
 ```
-
-Neutral steps set in your own CSS, outside the authoring tools, reach the surfaces only through the tint steps and the page colour, at the default theme's strengths: overriding `--muxui-semantic-color-neutral-10` alone no longer changes `canvas`, so declare the surface variables in that rule too when they must match.
 
 ## Responsive dimensions
 
