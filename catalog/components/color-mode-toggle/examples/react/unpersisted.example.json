@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:color-mode-toggle-unpersisted-react",
+  "kind": "example",
+  "name": "Unpersisted React ColorModeToggle",
+  "summary": "Keep the mode in the page with persist={false}, mode and onModeChange, and apply it to a preview instead of the document root.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:color-mode-toggle#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 2
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/color-mode-toggle/examples/react/unpersisted.tsx"
+}

@@ -2,6 +2,7 @@
   "schema": "muxui-declaration-reference-v1",
   "owner": "color-mode-toggle",
   "sources": {
+    "button": "packages/react/src/button.ts",
     "color-mode": "packages/react/src/supplemental/color-mode.ts",
     "color-mode-toggle": "packages/react/src/supplemental/color-mode-toggle.ts"
   },
@@ -17,50 +18,241 @@
           "form": "forwardRef",
           "members": [
             {
-              "name": "mode",
+              "name": "size",
               "optional": true,
-              "type": "ColorMode",
-              "values": ["light", "dark"],
-              "refs": ["color-mode#ColorMode"],
-              "doc": "The color mode, when the page controls it."
-            },
-            {
-              "name": "defaultMode",
-              "optional": true,
-              "type": "ColorMode",
-              "values": ["light", "dark"],
-              "refs": ["color-mode#ColorMode"],
-              "doc": "The mode the toggle starts in, before a saved mode or the operating system's preference is read."
-            },
-            {
-              "name": "storageKey",
-              "optional": true,
-              "type": "string",
-              "doc": "The localStorage key the chosen mode is saved under."
+              "type": "ButtonSize",
+              "values": ["sm", "md", "lg"],
+              "refs": ["button#ButtonSize"],
+              "doc": "IconButton's square sizes: sm draws a 16 px icon, md and lg a 20 px one."
             },
             {
               "name": "disabled",
               "optional": true,
               "type": "boolean",
               "doc": "Marks the toggle disabled."
-            },
-            {
-              "name": "onModeChange",
-              "optional": true,
-              "type": "(mode: ColorMode) => void",
-              "refs": ["color-mode#ColorMode"],
-              "doc": "Called with the new mode when the toggle changes it."
             }
           ],
           "ref": { "type": "HTMLLabelElement" },
           "natives": [
             { "type": "React.LabelHTMLAttributes<HTMLLabelElement>" }
+          ],
+          "alternatives": [
+            {
+              "members": [
+                {
+                  "name": "appearance",
+                  "optional": true,
+                  "type": "'animated'",
+                  "values": ["animated"]
+                },
+                { "name": "icons", "optional": true, "never": true, "type": "never" },
+                { "name": "variant", "optional": true, "never": true, "type": "never" },
+                {
+                  "name": "mode",
+                  "optional": true,
+                  "type": "ColorMode",
+                  "values": ["light", "dark"],
+                  "refs": ["color-mode#ColorMode"],
+                  "doc": "The color mode, when the page controls it. Required when persist is false."
+                },
+                {
+                  "name": "defaultMode",
+                  "optional": true,
+                  "type": "ColorMode",
+                  "values": ["light", "dark"],
+                  "refs": ["color-mode#ColorMode"],
+                  "doc": "The mode the toggle starts in, before a saved mode or the operating system's preference is read. Persisted only."
+                },
+                {
+                  "name": "storageKey",
+                  "optional": true,
+                  "type": "string",
+                  "doc": "The localStorage key the chosen mode is saved under. Persisted only."
+                },
+                {
+                  "name": "onModeChange",
+                  "optional": true,
+                  "type": "(mode: ColorMode) => void",
+                  "refs": ["color-mode#ColorMode"],
+                  "doc": "Called with the new mode when the toggle changes it. Required when persist is false."
+                },
+                {
+                  "name": "persist",
+                  "optional": true,
+                  "type": "true",
+                  "values": [true]
+                }
+              ]
+            },
+            {
+              "members": [
+                {
+                  "name": "appearance",
+                  "optional": true,
+                  "type": "'animated'",
+                  "values": ["animated"]
+                },
+                { "name": "icons", "optional": true, "never": true, "type": "never" },
+                { "name": "variant", "optional": true, "never": true, "type": "never" },
+                {
+                  "name": "onModeChange",
+                  "type": "(mode: ColorMode) => void",
+                  "refs": ["color-mode#ColorMode"],
+                  "doc": "Called with the new mode when the toggle changes it. Required when persist is false."
+                },
+                {
+                  "name": "persist",
+                  "type": "false",
+                  "values": [false]
+                },
+                {
+                  "name": "mode",
+                  "type": "ColorMode",
+                  "values": ["light", "dark"],
+                  "refs": ["color-mode#ColorMode"]
+                },
+                { "name": "storageKey", "optional": true, "never": true, "type": "never" },
+                { "name": "defaultMode", "optional": true, "never": true, "type": "never" }
+              ]
+            },
+            {
+              "members": [
+                {
+                  "name": "icons",
+                  "optional": true,
+                  "type": "ColorModeToggleIcons",
+                  "refs": ["color-mode-toggle#ColorModeToggleIcons"],
+                  "doc": "The icon for each mode, Lucide's Sun and Moon by default. Icon appearance only."
+                },
+                {
+                  "name": "variant",
+                  "optional": true,
+                  "type": "ButtonVariant",
+                  "values": [
+                    "primary",
+                    "neutral",
+                    "ghost",
+                    "danger",
+                    "danger-neutral",
+                    "danger-ghost",
+                    "inverse"
+                  ],
+                  "refs": ["button#ButtonVariant"],
+                  "doc": "IconButton's visual recipe. Icon appearance only."
+                },
+                {
+                  "name": "appearance",
+                  "type": "'icon'",
+                  "values": ["icon"]
+                },
+                {
+                  "name": "mode",
+                  "optional": true,
+                  "type": "ColorMode",
+                  "values": ["light", "dark"],
+                  "refs": ["color-mode#ColorMode"],
+                  "doc": "The color mode, when the page controls it. Required when persist is false."
+                },
+                {
+                  "name": "defaultMode",
+                  "optional": true,
+                  "type": "ColorMode",
+                  "values": ["light", "dark"],
+                  "refs": ["color-mode#ColorMode"],
+                  "doc": "The mode the toggle starts in, before a saved mode or the operating system's preference is read. Persisted only."
+                },
+                {
+                  "name": "storageKey",
+                  "optional": true,
+                  "type": "string",
+                  "doc": "The localStorage key the chosen mode is saved under. Persisted only."
+                },
+                {
+                  "name": "onModeChange",
+                  "optional": true,
+                  "type": "(mode: ColorMode) => void",
+                  "refs": ["color-mode#ColorMode"],
+                  "doc": "Called with the new mode when the toggle changes it. Required when persist is false."
+                },
+                {
+                  "name": "persist",
+                  "optional": true,
+                  "type": "true",
+                  "values": [true]
+                }
+              ]
+            },
+            {
+              "members": [
+                {
+                  "name": "icons",
+                  "optional": true,
+                  "type": "ColorModeToggleIcons",
+                  "refs": ["color-mode-toggle#ColorModeToggleIcons"],
+                  "doc": "The icon for each mode, Lucide's Sun and Moon by default. Icon appearance only."
+                },
+                {
+                  "name": "variant",
+                  "optional": true,
+                  "type": "ButtonVariant",
+                  "values": [
+                    "primary",
+                    "neutral",
+                    "ghost",
+                    "danger",
+                    "danger-neutral",
+                    "danger-ghost",
+                    "inverse"
+                  ],
+                  "refs": ["button#ButtonVariant"],
+                  "doc": "IconButton's visual recipe. Icon appearance only."
+                },
+                {
+                  "name": "appearance",
+                  "type": "'icon'",
+                  "values": ["icon"]
+                },
+                {
+                  "name": "onModeChange",
+                  "type": "(mode: ColorMode) => void",
+                  "refs": ["color-mode#ColorMode"],
+                  "doc": "Called with the new mode when the toggle changes it. Required when persist is false."
+                },
+                {
+                  "name": "persist",
+                  "type": "false",
+                  "values": [false]
+                },
+                {
+                  "name": "mode",
+                  "type": "ColorMode",
+                  "values": ["light", "dark"],
+                  "refs": ["color-mode#ColorMode"]
+                },
+                { "name": "storageKey", "optional": true, "never": true, "type": "never" },
+                { "name": "defaultMode", "optional": true, "never": true, "type": "never" }
+              ]
+            }
           ]
         }
       ]
     }
   ],
   "types": [
+    {
+      "id": "button#ButtonSize",
+      "name": "ButtonSize",
+      "module": "button",
+      "text": "type ButtonSize = 'sm' | 'md' | 'lg';",
+      "values": ["sm", "md", "lg"]
+    },
+    {
+      "id": "button#ButtonVariant",
+      "name": "ButtonVariant",
+      "module": "button",
+      "text": "type ButtonVariant = 'primary' | 'neutral' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse';",
+      "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"]
+    },
     {
       "id": "color-mode#ColorMode",
       "name": "ColorMode",
@@ -73,18 +265,103 @@
       "values": ["light", "dark"]
     },
     {
+      "id": "color-mode-toggle#ColorModeToggleAnimatedProps",
+      "name": "ColorModeToggleAnimatedProps",
+      "module": "color-mode-toggle",
+      "text": "type ColorModeToggleAnimatedProps = {\n  appearance?: 'animated';\n  icons?: never;\n  variant?: never;\n};",
+      "members": [
+        {
+          "name": "appearance",
+          "optional": true,
+          "type": "'animated'",
+          "values": ["animated"]
+        },
+        { "name": "icons", "optional": true, "never": true, "type": "never" },
+        { "name": "variant", "optional": true, "never": true, "type": "never" }
+      ]
+    },
+    {
+      "id": "color-mode-toggle#ColorModeToggleAppearance",
+      "name": "ColorModeToggleAppearance",
+      "module": "color-mode-toggle",
+      "public": [
+        { "entry": ".", "name": "ColorModeToggleAppearance" }
+      ],
+      "owner": "color-mode-toggle",
+      "text": "type ColorModeToggleAppearance = 'animated' | 'icon';",
+      "values": ["animated", "icon"]
+    },
+    {
+      "id": "color-mode-toggle#ColorModeToggleIconProps",
+      "name": "ColorModeToggleIconProps",
+      "module": "color-mode-toggle",
+      "text": "type ColorModeToggleIconProps = Pick<ColorModeToggleOwnProps, 'icons' | 'variant'> & {\n  appearance: 'icon';\n};",
+      "refs": ["color-mode-toggle#ColorModeToggleOwnProps"]
+    },
+    {
+      "id": "color-mode-toggle#ColorModeToggleIcons",
+      "name": "ColorModeToggleIcons",
+      "module": "color-mode-toggle",
+      "public": [
+        { "entry": ".", "name": "ColorModeToggleIcons" }
+      ],
+      "owner": "color-mode-toggle",
+      "text": "type ColorModeToggleIcons = {\n  light: React.ReactNode;\n  dark: React.ReactNode;\n};",
+      "members": [
+        { "name": "light", "type": "React.ReactNode" },
+        { "name": "dark", "type": "React.ReactNode" }
+      ]
+    },
+    {
       "id": "color-mode-toggle#ColorModeToggleOwnProps",
       "name": "ColorModeToggleOwnProps",
       "module": "color-mode-toggle",
-      "text": "type ColorModeToggleOwnProps = {\n  mode?: ColorMode;\n  defaultMode?: ColorMode;\n  storageKey?: string;\n  disabled?: boolean;\n  onModeChange?: (mode: ColorMode) => void;\n};",
+      "text": "type ColorModeToggleOwnProps = {\n  appearance?: ColorModeToggleAppearance;\n  icons?: ColorModeToggleIcons;\n  variant?: ButtonVariant;\n  size?: ButtonSize;\n  persist?: boolean;\n  mode?: ColorMode;\n  defaultMode?: ColorMode;\n  storageKey?: string;\n  disabled?: boolean;\n  onModeChange?: (mode: ColorMode) => void;\n};",
       "members": [
+        {
+          "name": "appearance",
+          "optional": true,
+          "type": "ColorModeToggleAppearance",
+          "values": ["animated", "icon"],
+          "refs": ["color-mode-toggle#ColorModeToggleAppearance"],
+          "doc": "animated, the default, morphs a sun into a moon. icon shows a static icon per mode, drawn as an IconButton."
+        },
+        {
+          "name": "icons",
+          "optional": true,
+          "type": "ColorModeToggleIcons",
+          "refs": ["color-mode-toggle#ColorModeToggleIcons"],
+          "doc": "The icon for each mode, Lucide's Sun and Moon by default. Icon appearance only."
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "ButtonVariant",
+          "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"],
+          "refs": ["button#ButtonVariant"],
+          "doc": "IconButton's visual recipe. Icon appearance only."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "ButtonSize",
+          "values": ["sm", "md", "lg"],
+          "refs": ["button#ButtonSize"],
+          "doc": "IconButton's square sizes: sm draws a 16 px icon, md and lg a 20 px one."
+        },
+        {
+          "name": "persist",
+          "optional": true,
+          "type": "boolean",
+          "doc": "Saves the mode in localStorage and writes it to the document root. Without it the page keeps the mode, and gives mode and onModeChange."
+        },
         {
           "name": "mode",
           "optional": true,
           "type": "ColorMode",
           "values": ["light", "dark"],
           "refs": ["color-mode#ColorMode"],
-          "doc": "The color mode, when the page controls it."
+          "doc": "The color mode, when the page controls it. Required when persist is false."
         },
         {
           "name": "defaultMode",
@@ -92,13 +369,13 @@
           "type": "ColorMode",
           "values": ["light", "dark"],
           "refs": ["color-mode#ColorMode"],
-          "doc": "The mode the toggle starts in, before a saved mode or the operating system's preference is read."
+          "doc": "The mode the toggle starts in, before a saved mode or the operating system's preference is read. Persisted only."
         },
         {
           "name": "storageKey",
           "optional": true,
           "type": "string",
-          "doc": "The localStorage key the chosen mode is saved under."
+          "doc": "The localStorage key the chosen mode is saved under. Persisted only."
         },
         {
           "name": "disabled",
@@ -111,10 +388,23 @@
           "optional": true,
           "type": "(mode: ColorMode) => void",
           "refs": ["color-mode#ColorMode"],
-          "doc": "Called with the new mode when the toggle changes it."
+          "doc": "Called with the new mode when the toggle changes it. Required when persist is false."
         }
       ],
-      "refs": ["color-mode#ColorMode"]
+      "refs": [
+        "color-mode-toggle#ColorModeToggleAppearance",
+        "color-mode-toggle#ColorModeToggleIcons",
+        "button#ButtonVariant",
+        "button#ButtonSize",
+        "color-mode#ColorMode"
+      ]
+    },
+    {
+      "id": "color-mode-toggle#ColorModeTogglePersistedProps",
+      "name": "ColorModeTogglePersistedProps",
+      "module": "color-mode-toggle",
+      "text": "type ColorModeTogglePersistedProps = Pick<ColorModeToggleOwnProps, 'mode' | 'defaultMode' | 'storageKey' | 'onModeChange'> & {\n  persist?: true;\n};",
+      "refs": ["color-mode-toggle#ColorModeToggleOwnProps"]
     },
     {
       "id": "color-mode-toggle#ColorModeToggleProps",
@@ -124,8 +414,21 @@
         { "entry": ".", "name": "ColorModeToggleProps" }
       ],
       "owner": "color-mode-toggle",
-      "text": "type ColorModeToggleProps = React.LabelHTMLAttributes<HTMLLabelElement> & ColorModeToggleOwnProps;",
-      "refs": ["color-mode-toggle#ColorModeToggleOwnProps"]
+      "text": "type ColorModeToggleProps = React.LabelHTMLAttributes<HTMLLabelElement> & Pick<ColorModeToggleOwnProps, 'size' | 'disabled'> & (ColorModeToggleAnimatedProps | ColorModeToggleIconProps) & (ColorModeTogglePersistedProps | ColorModeToggleUnpersistedProps);",
+      "refs": [
+        "color-mode-toggle#ColorModeToggleOwnProps",
+        "color-mode-toggle#ColorModeToggleAnimatedProps",
+        "color-mode-toggle#ColorModeToggleIconProps",
+        "color-mode-toggle#ColorModeTogglePersistedProps",
+        "color-mode-toggle#ColorModeToggleUnpersistedProps"
+      ]
+    },
+    {
+      "id": "color-mode-toggle#ColorModeToggleUnpersistedProps",
+      "name": "ColorModeToggleUnpersistedProps",
+      "module": "color-mode-toggle",
+      "text": "type ColorModeToggleUnpersistedProps = Pick<ColorModeToggleOwnProps, 'onModeChange'> & {\n  persist: false;\n  mode: ColorMode;\n  onModeChange: {};\n  storageKey?: never;\n  defaultMode?: never;\n};",
+      "refs": ["color-mode-toggle#ColorModeToggleOwnProps", "color-mode#ColorMode"]
     }
   ]
 }

@@ -206,6 +206,18 @@
           "module": "color-mode-toggle"
         },
         {
+          "name": "ColorModeToggleAppearance",
+          "kind": "type",
+          "owner": "color-mode-toggle",
+          "module": "color-mode-toggle"
+        },
+        {
+          "name": "ColorModeToggleIcons",
+          "kind": "type",
+          "owner": "color-mode-toggle",
+          "module": "color-mode-toggle"
+        },
+        {
           "name": "ColorModeToggleProps",
           "kind": "type",
           "owner": "color-mode-toggle",

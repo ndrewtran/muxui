@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:b1d15a1c09bca7b38d26a1be1418d4412b6a641c9607f22473190816d1d8694b -->
+<!-- @generated-content-sha256: sha256:8fa572de2d07262493bc28a03a00f3ba58c767eb9c600d5e7bebfce5c26ac49a -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -159,8 +159,8 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | CodeBlock | experimental | . | .muxui-code-block | mode, source, before, after, language, filename, lineNumbers, copyable, wrap |
 | ColorArea | experimental | . | .muxui-color-area | label, value, defaultValue, disabled, readOnly |
 | ColorField | experimental | . | .muxui-color-field | label, description, errorMessage, value, defaultValue, disabled, readOnly, required, invalid, size, name |
-| ColorModePicker | experimental | . | .muxui-color-mode-picker | mode, defaultMode, storageKey, disabled |
-| ColorModeToggle | experimental | . | .muxui-color-mode-toggle | mode, defaultMode, storageKey, disabled |
+| ColorModePicker | experimental | . | .muxui-color-mode-picker | persist, mode, defaultMode, storageKey, disabled |
+| ColorModeToggle | experimental | . | .muxui-color-mode-toggle | appearance, icons, variant, size, persist, mode, defaultMode, storageKey, disabled |
 | ColorPicker | experimental | . | .muxui-color-picker | value, defaultValue, disabled, readOnly |
 | ColorSlider | experimental | . | .muxui-color-slider | label, value, defaultValue, channel, colorSpace, disabled, readOnly, orientation |
 | ColorSwatch | experimental | . | .muxui-color-swatch | color, secondaryColor, shape, colorName, disabled |

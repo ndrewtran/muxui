@@ -337,7 +337,8 @@ const minimalRenders = {
   Table: () => h(generated.Table, { 'aria-label': 'People', columns: [{ id: 'name', label: 'Name', isRowHeader: true }], rows: [{ id: 'ada', name: 'Ada' }] }),
   Tree: () => treeOf(),
   ButtonGroup: () => h(generated.ButtonGroup, { 'aria-label': 'Actions' }, h(generated.Button, null, 'One')),
-  ColorModeToggle: () => h(generated.ColorModeToggle, { 'aria-label': 'Theme' }),
+  // The icon appearance, which alone draws a variant; the appearance default is observed on its own.
+  ColorModeToggle: () => h(generated.ColorModeToggle, { appearance: 'icon', 'aria-label': 'Theme' }),
   Text: () => h(generated.Text, null, 'Hello'),
   // MultiSelect's block is the root's, which is also MultiSelect.Root's; its item is observed under 'MultiSelect.item'.
   MultiSelect: () => multiSelectRoot(),
@@ -565,6 +566,10 @@ const behaviourObservers = {
     ),
   },
   ColorModeToggle: {
+    // Without an appearance the toggle draws the animated glyph.
+    appearance: (props) => new JSDOM(renderToString(h(generated.ColorModeToggle, { 'aria-label': 'Theme', ...props }))).window.document.querySelector('label')?.getAttribute('data-muxui-appearance'),
+    // A persisted toggle writes its mode to the document root; an unpersisted one leaves the root alone.
+    persist: (props) => withMounted(h(generated.ColorModeToggle, { mode: 'dark', onModeChange() {}, 'aria-label': 'Theme', ...props }), () => document.documentElement.getAttribute('data-muxui-color-scheme') === 'dark'),
     // A controlled dark mode is saved under the toggle's storage key, which is the one localStorage key that then holds it.
     storageKey: (props) => withMounted(h(generated.ColorModeToggle, { mode: 'dark', 'aria-label': 'Theme', ...props }), () => {
       const saved = [...Array(window.localStorage.length).keys()].map((index) => window.localStorage.key(index));
@@ -1013,7 +1018,7 @@ test('catalog defaults only behaviour shows are compared with what the renderer 
     shouldCloseOnSelect: [false, true], offset: [4, 9], crossOffset: [0, 3], shouldFlip: [false, true], containerPadding: [12, 7], modal: [false, true], delay: [200, 33],
     height: [240, 300], itemHeight: [40, 32], overscan: [0, 2, 3],
     placement: ['bottom-start', 'end-top'], placeholder: ['Select an option', 'Pick one'], disabled: [false, true],
-    inputLabel: ['Message', 'Prompt'], multiple: [true, false], expansionTrigger: ['row', 'chevron'], storageKey: ['muxui-color-mode', 'theme'], allowDuplicates: [false, true],
+    inputLabel: ['Message', 'Prompt'], multiple: [true, false], expansionTrigger: ['row', 'chevron'], storageKey: ['muxui-color-mode', 'theme'], appearance: ['animated', 'icon'], persist: [true, false], allowDuplicates: [false, true],
     defaultOpen: [false, true], closeOnSelect: [true, false], dismissable: [true, false], scrim: [false, true], translucent: [false, true], autoFocusFirst: [false, true],
     showSearch: [true, false], showFooter: [true, false], required: [false, true], defaultExpanded: [true, false],
     emptyStateTitle: ['No results found', 'Nothing here'], emptyStateDescription: ['Please try a different search term.', 'Try again.'],
@@ -1036,7 +1041,7 @@ test('catalog defaults only behaviour shows are compared with what the renderer 
 test('every default a simple supplemental family states is compared with what the renderer runs', async () => {
   const different = {
     ButtonGroup: { orientation: 'vertical', attached: true, disabled: true, role: 'region' },
-    ColorModeToggle: { disabled: true, storageKey: 'theme' },
+    ColorModeToggle: { appearance: 'icon', variant: 'neutral', size: 'lg', persist: false, disabled: true, storageKey: 'theme' },
     Text: { variant: 'display', size: 'lg', color: 'muted', as: 'h1', truncate: true },
     TagSelect: { size: 'lg', disabled: true, required: true, invalid: true, items: ['Alpha'] },
     MultiSelect: { size: 'lg', placeholder: 'Pick', disabled: true, required: true, invalid: true, showSearch: false, showFooter: false, emptyStateTitle: 'None', emptyStateDescription: 'Nothing' },

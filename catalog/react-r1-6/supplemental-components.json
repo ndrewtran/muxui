@@ -146,7 +146,9 @@
       "family": "ColorModeToggle",
       "slug": "color-mode-toggle",
       "examples": [
-        "catalog/components/color-mode-toggle/examples/react/basic.tsx"
+        "catalog/components/color-mode-toggle/examples/react/basic.tsx",
+        "catalog/components/color-mode-toggle/examples/react/icon.tsx",
+        "catalog/components/color-mode-toggle/examples/react/unpersisted.tsx"
       ],
       "export": {
         "module": ".",

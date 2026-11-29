@@ -6,6 +6,7 @@
   "export": "ColorModePicker",
   "api": {
     "props": [
+      "persist",
       "mode",
       "defaultMode",
       "storageKey",
@@ -15,10 +16,18 @@
       "modeChange"
     ],
     "defaults": {
+      "persist": true,
       "storageKey": "muxui-color-mode",
       "disabled": false
     },
     "propDetails": {
+      "persist": {
+        "type": {
+          "kind": "boolean"
+        },
+        "required": false,
+        "description": "Saves the mode in localStorage and writes it to the document root. Without it the page keeps the mode, and gives mode and onModeChange."
+      },
       "mode": {
         "type": {
           "kind": "reference",
@@ -30,7 +39,7 @@
           "dark",
           "system"
         ],
-        "description": "The color mode, when the page controls it. System follows the operating system's preference."
+        "description": "The color mode, when the page controls it. System follows the operating system's preference. Required when persist is false."
       },
       "defaultMode": {
         "type": {
@@ -43,14 +52,14 @@
           "dark",
           "system"
         ],
-        "description": "The mode the picker starts in, before a saved mode is read. Without one it starts on System."
+        "description": "The mode the picker starts in, before a saved mode is read. Without one it starts on System. Persisted only."
       },
       "storageKey": {
         "type": {
           "kind": "string"
         },
         "required": false,
-        "description": "The localStorage key a light or dark choice is saved under, and System removes."
+        "description": "The localStorage key a light or dark choice is saved under, and System removes. Persisted only."
       },
       "disabled": {
         "type": {
@@ -80,7 +89,7 @@
           }
         },
         "required": false,
-        "description": "Called with the new mode when the user changes it."
+        "description": "Called with the new mode when the user changes it. Required when persist is false."
       }
     },
     "types": {
