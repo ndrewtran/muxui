@@ -119,7 +119,7 @@ test('a theme stylesheet file records its document, token source, contract and c
   assert.equal(readHeader(text.replace('muxui-commit: 0123', 'muxui-commit: 4567')).intact, false);
 });
 
-test('the commit is the checkout HEAD, marked dirty by tracked changes, and unknown outside a checkout', () => {
+test('the commit is the checkout HEAD, with or without the dirty mark, and unknown outside a checkout', () => {
   assert.match(muxCommit(), /^[0-9a-f]{40}(?:\+dirty)?$/u);
   const outside = mkdtempSync(join(tmpdir(), 'muxui-theme-css-'));
   try {

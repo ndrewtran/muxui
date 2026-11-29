@@ -63,14 +63,14 @@ Import `@muxui/react/themes.css` after `@muxui/react/styles.css` to enable the p
 
 A theme authored in Scale can ship the way the presets do: one generated stylesheet that paints the theme on any element carrying its `data-muxui-theme` attribute, in light and dark, with standard and more contrast.
 
-1. Author the theme in Scale and save its `muxui-theme-authoring-v1` document, for example `theme.json` with the id `muxui:theme:example-moss`.
+1. Author the theme in Scale and save its `muxui-theme-authoring-v1` document, for example `theme.json` with the id `muxui:theme:example-moss`. The document must allow both colour schemes and both contrasts, since the stylesheet has a block for each; one restricted to a single scheme, contrast or density is refused.
 2. In a checkout of Mux UI at the version you install, compile it:
 
    ```sh
    pnpm --filter @muxui/tokens theme:css path/to/theme.json --out path/to/theme.css
    ```
 
-   Paths are relative to where you run pnpm. Without `--out` the stylesheet goes to stdout; run `pnpm --silent` then, so pnpm's script banner stays out of the file. `--scope` takes `:root` or a class instead of the attribute. The compiler's contrast warnings go to stderr. A document on another token contract version is refused, not migrated.
+   Paths are relative to where you run pnpm. Without `--out` the stylesheet goes to stdout; run `pnpm --silent` then, so pnpm's script banner stays out of the file. `--scope` takes `:root` or a class instead of the attribute; whichever you use must match the element that carries `data-muxui-color-scheme` and `data-muxui-contrast`, because each block tests those attributes on the scope element itself. The compiler's contrast warnings go to stderr. A document on another token contract version is refused, not migrated.
 3. Load the file after Mux UI's stylesheet. Its rules sit in `muxui.tokens`, like `themes.css`.
 
    ```css
@@ -80,7 +80,7 @@ A theme authored in Scale can ship the way the presets do: one generated stylesh
 
 4. Set `data-muxui-theme="example-moss"` on the document root, the element that carries `data-muxui-color-scheme` and `data-muxui-contrast`.
 
-The file declares every colour the document's Scale inputs assign, every token the document changes from the default theme in any of the four states (a radius, a weight), and every token that reads one of those, with values resolved. Everything else comes from the base theme. A token that a motion, density, direction or responsive block changes cannot be carried this way, so the command refuses a document that changes one.
+The file declares every colour the document's Scale inputs assign, every token the document changes from the default theme in any of the four states (a radius, a weight), and every token that reads one of those, with values resolved. Everything else comes from the base theme: those tokens are inherited, not declared. So give an element one theme only. With `--scope :root` or a class on an element that `themes.css` or a second custom file also matches, the tokens this file leaves alone come from the other theme. A token that a motion, density, direction or responsive block changes cannot be carried this way, so the command refuses a document that changes one.
 
 Regenerate the file on every Mux UI upgrade: the token source and the compiler change with it. Its header shows when the file is stale or was edited:
 
@@ -95,10 +95,10 @@ Regenerate the file on every Mux UI upgrade: the token source and the compiler c
  */
 ```
 
-- `@generated-content-sha256` is the sha256 of every line after it, header and CSS, so a hand edit anywhere below it no longer matches.
+- `@generated-content-sha256` is the sha256 of the file's UTF-8 bytes after the newline that ends that line, through the final newline: the rest of the header and the CSS. A hand edit anywhere below it no longer matches. The file uses LF line endings, so a tool that rewrites them (git's `autocrlf`) makes it read as edited.
 - `token-source-sha256` must equal `tokenSource.sha256` in the installed `@muxui/react/compatibility`. When it differs, the file was compiled against another token source.
 - `document-sha256` is the sha256 of the document file's bytes, so it changes when the document does.
-- `muxui-commit` is the commit the compiler ran from, with `+dirty` when tracked files differed from it, or `unknown` outside a git checkout of Mux UI. Only a clean commit identifies the compiler; compare it with the commit the installed package was built from.
+- `muxui-commit` is the commit the compiler ran from, with `+dirty` when tracked files differed from it, or `unknown` outside a git checkout of Mux UI. Only a clean commit identifies the compiler; compare it with the release tag of the Mux UI version you install.
 
 ## Cascade layers
 

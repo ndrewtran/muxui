@@ -148,7 +148,8 @@ pnpm --silent --filter @muxui/tokens theme:css theme.json          # or stdout
 ```
 
 Paths resolve from where pnpm runs; `--scope` overrides the default scope.
-Diagnostics go to stderr, errors exit 1 and bad arguments exit 2.
+Diagnostics go to stderr. A refused document or scope exits 1; a missing or
+unknown argument exits 2.
 `themeStylesheetFile(documentText, { scope, sourceText, commit })` in
 `src/theme-css.mjs` returns `{ text, diagnostics }`. Line 1 of the header
 names the document id; line 2 is the sha256 of every line after it, so the

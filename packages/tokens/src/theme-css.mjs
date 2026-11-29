@@ -28,7 +28,8 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
  * the compiler exactly.
  */
 export function muxCommit(root = repositoryRoot) {
-  const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  // Read only: no index refresh, so this never takes the index lock from a git command running beside it.
+  const git = (...args) => spawnSync('git', ['--no-optional-locks', ...args], { cwd: root, encoding: 'utf8' });
   const top = git('rev-parse', '--show-toplevel');
   if (top.status !== 0 || realpathSync(top.stdout.trim()) !== realpathSync(root)) return 'unknown';
   const head = git('rev-parse', '--verify', 'HEAD');
