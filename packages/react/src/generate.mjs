@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { canonicalJson } from '@muxui/schema';
 import { compileTokenGraph, webThemeFromGraph } from '@muxui/tokens';
-import { compileScalePresetTheme } from '@muxui/tokens/authoring';
+import { compileScalePresetTheme, compileThemeStylesheet } from '@muxui/tokens/authoring';
 import { cssName, cssValue } from '@muxui/tokens/core';
 import { deriveApis, syncDerivedApis, withDerivedApi } from '../api-extraction/derived-apis.mjs';
 import { compileCatalog } from '../../catalog/src/compiler.mjs';
@@ -342,64 +342,36 @@ function compileScalePresets(contrastAlgorithm) {
     ['standard', tokenSource.theme.scale.standardPresets],
     ['monochrome', tokenSource.theme.scale.monochromePresets],
   ].flatMap(([collection, presets]) => presets.map(({ id }) => {
-    const compile = (colorScheme, contrast) => compileScalePresetTheme({
+    const compile = (colorScheme) => compileScalePresetTheme({
       source: tokenSource,
       collection,
       presetId: id,
       contrastAlgorithm,
-      modes: { colorScheme, contrast },
+      modes: { colorScheme, contrast: 'standard' },
     });
-    const variants = {
-      lightStandard: compile('light', 'standard'),
-      lightMore: compile('light', 'more'),
-      darkStandard: compile('dark', 'standard'),
-      darkMore: compile('dark', 'more'),
-    };
-    return { preset: variants.lightStandard.preset, variants };
+    const light = compile('light');
+    const dark = compile('dark');
+    // The document's id gives the preset's own scope, [data-muxui-theme='<preset id>'].
+    const stylesheet = compileThemeStylesheet(light.document, { source: tokenSource });
+    return { preset: light.preset, light, dark, stylesheet };
   }));
 }
 const scalePresetCompilations = compileScalePresets();
 const apcaScalePresetCompilations = compileScalePresets(apcaContrastAlgorithm);
-const themeColorSeedIdsOf = (compilations) => new Set(compilations.flatMap(({ variants }) => Object.values(variants).flatMap(({ generated }) => Object.keys(generated.assignments))
-  .filter((id) => tokenSource.tokens[id]?.type === 'color')));
-const themeColorSeedIds = themeColorSeedIdsOf(scalePresetCompilations);
-// Both stylesheets declare one token set, so the APCA compilation must seed the same tokens.
-const apcaThemeColorSeedIds = themeColorSeedIdsOf(apcaScalePresetCompilations);
-if (apcaThemeColorSeedIds.size !== themeColorSeedIds.size || [...apcaThemeColorSeedIds].some((id) => !themeColorSeedIds.has(id))) {
-  throw new Error('MUXUI_REACT_THEME_APCA_SEED_MISMATCH');
+// Both stylesheets declare one token set in every preset, so a picker swaps whole themes.
+const themeTokenSet = scalePresetCompilations[0].stylesheet.tokenIds.join(',');
+if ([...scalePresetCompilations, ...apcaScalePresetCompilations].some(({ stylesheet }) => stylesheet.tokenIds.join(',') !== themeTokenSet)) {
+  throw new Error('MUXUI_REACT_THEME_TOKEN_SET_MISMATCH');
 }
-const themeTokenIds = [...dependentClosure(themeColorSeedIds, baseTheme.graph)]
-  .sort((left, right) => left.localeCompare(right));
-const unsupportedThemeTokenIds = themeTokenIds.filter((id) => !['color', 'effect'].includes(tokenSource.tokens[id]?.type));
-if (unsupportedThemeTokenIds.length > 0) {
-  throw new Error(`MUXUI_REACT_THEME_DEPENDENCY_POLICY_INVALID: ${unsupportedThemeTokenIds.join(',')}`);
-}
-function themeDeclarations(compiled) {
-  return themeTokenIds.map((id) => {
-    const token = compiled.compiled.tokens[id];
-    if (!token || !['color', 'effect'].includes(token.type)) throw new Error(`MUXUI_REACT_THEME_TOKEN_MISSING: ${id}`);
-    return `  ${cssName(id)}: ${cssValue(token)};`;
-  }).join('\n');
-}
-function themeBlock(selector, compiled) {
-  return `${selector} {\n${themeDeclarations(compiled)}\n}`;
-}
-function themeCssBodyOf(compilations) {
-  return compilations.flatMap(({ preset, variants }) => [
-    themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme='dark']):not([data-muxui-contrast='more'])`, variants.lightStandard),
-    themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme='dark'])[data-muxui-contrast='more']`, variants.lightMore),
-    themeBlock(`[data-muxui-theme='${preset.id}'][data-muxui-color-scheme='dark']:not([data-muxui-contrast='more'])`, variants.darkStandard),
-    themeBlock(`[data-muxui-theme='${preset.id}'][data-muxui-color-scheme='dark'][data-muxui-contrast='more']`, variants.darkMore),
-  ]).join('\n\n');
-}
+const themeCssBodyOf = (compilations) => compilations.map(({ stylesheet }) => stylesheet.body).join('\n\n');
 const themeCssBody = themeCssBodyOf(scalePresetCompilations);
 const apcaThemeCssBody = themeCssBodyOf(apcaScalePresetCompilations);
 const themeMetadata = scalePresetCompilations.map(({ preset }) => preset);
 // What a picker's swatch paints: each preset's action background in each colour scheme (contrast does not change it).
 // A sibling of the presets, so their fields stay as the token compiler builds them.
-const themeActionBackgrounds = Object.fromEntries(scalePresetCompilations.map(({ preset, variants }) => [preset.id, {
-  light: cssValue(variants.lightStandard.compiled.tokens['semantic.action.background']),
-  dark: cssValue(variants.darkStandard.compiled.tokens['semantic.action.background']),
+const themeActionBackgrounds = Object.fromEntries(scalePresetCompilations.map(({ preset, light, dark }) => [preset.id, {
+  light: cssValue(light.compiled.tokens['semantic.action.background']),
+  dark: cssValue(dark.compiled.tokens['semantic.action.background']),
 }]));
 const themeIds = themeMetadata.map(({ id }) => id);
 const themeCollection = themeMetadata.map(({ collection }) => collection);

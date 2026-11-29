@@ -1,4 +1,4 @@
-import { compilePureTokenGraph, cssDeclaration, validatePureLiteral } from './core.mjs';
+import { compilePureTokenGraph, cssDeclaration, cssName, cssValue, validatePureLiteral } from './core.mjs';
 import { BLACKEN_WEIGHT, NAMED_SHADES, NEUTRAL_SHADES, blackenHex, generatePalette, generateMonochromePalette, getApcaContrast, getContrastRatio as contrastRatio } from './scale-palette.mjs';
 export { NAMED_SHADES, NEUTRAL_SHADES, randomScaleBaseColor } from './scale-palette.mjs';
 export { getApcaContrast as getScaleApcaContrast, getContrastRatio as getScaleContrastRatio } from './scale-palette.mjs';
@@ -579,5 +579,73 @@ export function compileScalePresetTheme({ source, collection = 'standard', prese
     document: Object.freeze(document),
     generated,
     compiled,
+  });
+}
+
+// The four blocks of a theme stylesheet: colour scheme by contrast, as the
+// scope's own attributes select them. No scheme attribute reads as light.
+const STYLESHEET_STATES = Object.freeze([
+  ['light', 'standard', ":not([data-muxui-color-scheme='dark']):not([data-muxui-contrast='more'])"],
+  ['light', 'more', ":not([data-muxui-color-scheme='dark'])[data-muxui-contrast='more']"],
+  ['dark', 'standard', "[data-muxui-color-scheme='dark']:not([data-muxui-contrast='more'])"],
+  ['dark', 'more', "[data-muxui-color-scheme='dark'][data-muxui-contrast='more']"],
+]);
+const STYLESHEET_SCOPE = /^(?::root|\[data-muxui-theme='[a-z0-9]+(?:-[a-z0-9]+)*'\]|(?:\.[a-z][a-z0-9_-]*)+)$/u;
+const STYLESHEET_LAYER_ORDER = '@layer muxui.tokens, muxui.components, muxui.utilities;';
+
+// Every token that reads a seed, directly or through others, in any of the graphs.
+function dependentClosure(seeds, graphs) {
+  const dependents = new Map();
+  for (const graph of graphs) {
+    for (const [id, dependencies] of Object.entries(graph.dependencies)) {
+      for (const dependency of dependencies) dependents.set(dependency, [...(dependents.get(dependency) ?? []), id]);
+    }
+  }
+  const closure = new Set(seeds);
+  const pending = [...closure];
+  while (pending.length > 0) {
+    for (const dependent of dependents.get(pending.pop()) ?? []) {
+      if (!closure.has(dependent)) { closure.add(dependent); pending.push(dependent); }
+    }
+  }
+  return closure;
+}
+
+/**
+ * Compile one theme document into the stylesheet Mux ships for a preset: four
+ * blocks in `@layer muxui.tokens` under `scope`, light and dark by standard
+ * and more contrast, each declaring every token the theme's Scale colours
+ * reach, with values resolved, so the scope paints the theme on its own.
+ * `scope` defaults to `[data-muxui-theme='<slug>']` from the document id.
+ * Returns the layered `css`, the bare `body` of four blocks, the declared
+ * `tokenIds` and the compiler's `diagnostics` for every state.
+ *
+ * @param {object} document a `muxui-theme-authoring-v1` document
+ * @param {{ source: object, scope?: string }} options the canonical token source; the selector the blocks scope to
+ */
+export function compileThemeStylesheet(document, { source, scope } = {}) {
+  validateThemeAuthoringDocument(document, { source });
+  const selector = scope ?? `[data-muxui-theme='${document.id.slice('muxui:theme:'.length)}']`;
+  if (typeof selector !== 'string' || !STYLESHEET_SCOPE.test(selector)) throw new TypeError('MUXUI_THEME_STYLESHEET_SCOPE_INVALID');
+  const states = STYLESHEET_STATES.map(([colorScheme, contrast, suffix]) => ({
+    suffix,
+    ...compileThemeAuthoringDocument(document, { source, modes: { colorScheme, contrast } }),
+  }));
+  const generated = document.scale === undefined ? null : generateScaleTheme({ source, ...document.scale });
+  const seeds = Object.keys(generated?.assignments ?? {}).filter((id) => source.tokens[id]?.type === 'color');
+  const tokenIds = [...dependentClosure(seeds, [compilePureTokenGraph(source)])].sort((left, right) => left.localeCompare(right));
+  // A flattened value of any other type could hide a mode block's value, so the closure stays colour and effect.
+  const unsupported = tokenIds.filter((id) => !['color', 'effect'].includes(source.tokens[id]?.type));
+  if (unsupported.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_DEPENDENCY_INVALID: ${unsupported.join(',')}`);
+  const body = states.map(({ suffix, tokens }) => `${selector}${suffix} {\n${tokenIds.map((id) => {
+    if (!tokens[id]) throw new TypeError(`MUXUI_THEME_STYLESHEET_TOKEN_MISSING: ${id}`);
+    return `  ${cssName(id)}: ${cssValue(tokens[id])};`;
+  }).join('\n')}\n}`).join('\n\n');
+  const diagnostics = [...new Map(states.flatMap(({ diagnostics: found }) => found).map((entry) => [JSON.stringify(entry), entry])).values()];
+  return Object.freeze({
+    css: `${STYLESHEET_LAYER_ORDER}\n\n@layer muxui.tokens {\n${body}\n}\n`,
+    body,
+    tokenIds: Object.freeze(tokenIds),
+    diagnostics: Object.freeze(diagnostics),
   });
 }
