@@ -2420,7 +2420,10 @@ function AnatomyHarness({ record, args }) {
       // One sidebar whose list is a named landmark: the nav part, once, so no landmark name repeats on the canvas.
       ? e('div', { style: { blockSize: '6rem' } }, e(MuxUI.Sidebar.Root, { 'aria-label': 'Landmark specimen' },
         e(MuxUI.Sidebar.NavList, { navLabel: 'Specimen navigation' }, e(MuxUI.Sidebar.NavItem, { href: '#specimen' }, 'Specimen'))))
-      : null;
+      : record.family === 'Banner'
+        // Only an inline Banner carries data-muxui-placement, and the matrix rows are page Banners.
+        ? renderFamily('Banner', { ...anatomyArgs, placement: 'inline' })
+        : null;
   const content = [
     renderStateCoverage(record, anatomyArgs),
     anatomySupport,
