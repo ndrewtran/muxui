@@ -84,6 +84,29 @@ typed overrides. Expressive content keeps its own family but shares the body/
 text metric tokens, so its linked values update with the text group and do not
 create expressive metric token IDs.
 
+## Surfaces
+
+Every `semantic.surface.*` role except `background` is the page colour with a neutral tint mixed over it:
+
+```css
+--muxui-semantic-surface-canvas: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 6.6%, var(--muxui-semantic-surface-background));
+```
+
+The tint is the theme's neutral-50, neutral-90 or neutral-100 step, and the result is opaque, so a surface hides what is under it and its contrast with text is one known value. `muted`, `strong` and `contrast` are tint steps themselves, so they stay plain aliases, as does dark `track`.
+
+The default theme declares its tints and strengths in the token source. Presets and themes made in Scale fit both to their own palette, per colour scheme, so each surface stays within 2 of 255 per channel of the neutral step it stands for (`theme.scale.surfaces` lists those steps). Where no tint gets that close, the surface keeps its solid step. Most monochrome presets keep solid surfaces this way, because their ramps have no neutral to tint with.
+
+To set a surface yourself, give its token a hex `value` in an authoring document's `overrides`, or a `value` with a `mix`. Your value wins over the generated one. Overrides cannot alias another token: a `mix` at weight `1` paints that token alone.
+
+```json
+"semantic.surface.canvas": {
+  "type": "color", "unit": "hex", "value": "#f2f1f0",
+  "mix": { "space": "srgb", "token": "semantic.color.neutral-50", "color": "semantic.surface.background", "weight": 0.08 }
+}
+```
+
+Neutral steps set in your own CSS, outside the authoring tools, reach the surfaces only through the tint steps and the page colour, at the default theme's strengths: overriding `--muxui-semantic-color-neutral-10` alone no longer changes `canvas`, so declare the surface variables in that rule too when they must match.
+
 ## Responsive dimensions
 
 Responsive dimension recipes are opt-in. Add `data-muxui-responsive` to a theme scope after importing `@muxui/react/styles.css` to activate viewport-based values. The default root values remain static.

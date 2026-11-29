@@ -9,5 +9,8 @@ Test-only inputs. They own no token, binding or renderer fact.
   pack input from which `packages/catalog/test/catalog-package.test.mjs` builds
   a synthetic descriptor and release correlation from the generated catalog. It
   creates no package, export or support result.
+- `surface-solids.json`: every shipped theme's surface colours, light and dark,
+  from before surfaces were composed, which
+  `packages/tokens/test/surface-ground.test.mjs` bounds the composed ones by.
 - `fixed-slice-needs.json`: the original observed token needs of the first
   component slices, kept as data.

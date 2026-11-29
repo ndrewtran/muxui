@@ -54,6 +54,11 @@ canonical source through `{ source }`:
   never moves shades 5, 10, 60 (the base) or 100, and a shade with no passing
   position stays as generated, so a custom base can still report an unsafe
   foreground.
+  `surfacesByMode` holds each scheme's composed surfaces: the page colour with
+  the neutral tint and weight that `fitScaleSurface` finds nearest each solid
+  step in `theme.scale.surfaces`, or that solid step where nothing lands within
+  2 of 255. They stay out of `assignments`, so a document's own value for a
+  surface wins.
 - `scaleForegrounds(palette, { pivot, algorithm })` returns the chosen text,
   alternative and scores per shade of a named or neutral palette, the same
   choice `generateScaleTheme` compiles. Auto picks the higher score under the
