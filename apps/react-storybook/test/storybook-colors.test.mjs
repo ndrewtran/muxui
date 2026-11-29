@@ -276,6 +276,70 @@ test('Storybook colour audit recognizes canonical token mixes and shadow-only fo
   }
 });
 
+test('Storybook colour audit accepts only an inline Banner\'s own tone edge, the authored 20% icon mix (#542)', async () => {
+  const icons = { neutral: 'semantic.content.secondary', brand: 'component.taggroup.brand-foreground',
+    success: 'component.taggroup.success-foreground', warning: 'component.taggroup.warning-foreground', danger: 'component.taggroup.error-foreground' };
+  const styles = await readFile(resolve(appRoot, '../../packages/react/src/supplemental/banner.css'), 'utf8');
+  // The allowance mirrors these lines; a change to any of them must revisit it.
+  assert.match(styles, /\.muxui-banner\[data-muxui-placement='inline'\]\s*\{[^}]*border:\s*1px solid color-mix\(in srgb, var\(--muxui-banner-icon\) 20%, transparent\);/u);
+  assert.match(styles, /\.muxui-banner\s*\{[^}]*--muxui-banner-icon:\s*var\(--muxui-semantic-content-secondary\);/u);
+  for (const [tone, id] of Object.entries(icons).slice(1)) {
+    assert.match(styles, new RegExp(`\\.muxui-banner\\[data-muxui-tone='${tone}'\\]\\s*\\{[^}]*--muxui-banner-icon:\\s*var\\(--muxui-${id.replaceAll('.', '-')}\\);`, 'u'));
+  }
+
+  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  try {
+    const page = await browser.newPage();
+    const edge = (scheme, tone, weight = 20) => `color-mix(in srgb, ${graphs[scheme][icons[tone]].value} ${weight}%, transparent)`;
+    const box = 'width:80px;height:24px';
+    const inline = (id, tone, style) => `<div id="${id}" class="muxui-banner" data-muxui-placement="inline" data-muxui-tone="${tone}" style="${box};${style}"></div>`;
+    const load = (scheme, body) => page.setContent(`<html data-muxui-color-scheme="${scheme}"><body style="color:${graphs[scheme]['semantic.content.strong'].value};background:${graphs[scheme]['semantic.surface.canvas'].value}">${body}</body></html>`);
+    const audit = (scheme) => page.evaluate(collectStorybookPaints, { tokens: graphs[scheme], schemeTokens: graphs });
+    const reported = (result, id, property) => result.nonToken.some((paint) => paint.property === property
+      && paint.examples.some((example) => example.includes(`#${id}`)));
+
+    for (const scheme of ['light', 'dark']) {
+      await load(scheme, Object.keys(icons).map((tone) => inline(tone, tone, `border:1px solid ${edge(scheme, tone)}`)).join(''));
+      const result = await audit(scheme);
+      assert.deepEqual(result.nonToken, [], `${scheme}: ${JSON.stringify(result.nonToken)}`);
+      for (const [tone, id] of Object.entries(icons)) {
+        for (const side of ['top', 'right', 'bottom', 'left']) {
+          assert.ok(result.paints.some(({ property, token, examples }) => property === `border-${side}-color` && token === id
+            && examples.some((example) => example.includes(`#${tone}`))), `${scheme}: ${tone} ${side} edge`);
+        }
+      }
+
+      // Each offender follows an accepted edge of the same colour, so it cannot ride on that edge's entry.
+      const accepted = inline('accepted', 'brand', `border:1px solid ${edge(scheme, 'brand')}`);
+      const offenders = [
+        ['wrong-tone', 'border-top-color', inline('wrong-tone', 'success', `border:1px solid ${edge(scheme, 'brand')}`)],
+        ['no-tone', 'border-top-color', `<div id="no-tone" class="muxui-banner" data-muxui-placement="inline" style="${box};border:1px solid ${edge(scheme, 'neutral')}"></div>`],
+        ['plain', 'border-top-color', `<div id="plain" style="${box};border:1px solid ${edge(scheme, 'brand')}"></div>`],
+        ['page-banner', 'border-top-color', `<div id="page-banner" class="muxui-banner" data-muxui-tone="brand" style="${box};border:1px solid ${edge(scheme, 'brand')}"></div>`],
+        ['other-weight', 'border-top-color', inline('other-weight', 'brand', `border:1px solid ${edge(scheme, 'brand', 30)}`)],
+        ['background', 'background-color', inline('background', 'brand', `background:${edge(scheme, 'brand')}`)],
+        ['outline', 'outline-color', inline('outline', 'brand', `outline:1px solid ${edge(scheme, 'brand')}`)],
+        ['shadow', 'box-shadow', inline('shadow', 'brand', `box-shadow:0 0 1px ${edge(scheme, 'brand')}`)],
+      ];
+      for (const [id, property, html] of offenders) {
+        await load(scheme, accepted + html);
+        assert.ok(reported(await audit(scheme), id, property), `${scheme}: ${id} ${property} is reported`);
+      }
+      await load(scheme, `<style>#pseudo::before { content:""; display:block; width:8px; height:8px; border:1px solid ${edge(scheme, 'brand')} }</style>${accepted}${inline('pseudo', 'brand', '')}`);
+      assert.ok(reported(await audit(scheme), 'pseudo', 'border-top-color'), `${scheme}: a pseudo-element edge is reported`);
+    }
+
+    // Inside a dark scope on a light page the dark edge is the Banner's own, and the light one is not.
+    const nested = (colour) => `<div data-muxui-color-scheme="dark" style="width:100px;height:40px">${inline('nested', 'warning', `border:1px solid ${colour}`)}</div>`;
+    await load('light', nested(edge('dark', 'warning')));
+    assert.deepEqual((await audit('light')).nonToken, [], 'a dark scope reads the dark edge');
+    await load('light', nested(edge('light', 'warning')));
+    assert.ok(reported(await audit('light'), 'nested', 'border-top-color'), 'a dark scope reports the light edge');
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Storybook colour audit reads a nested colour scheme scope against its own scheme\'s tokens', async () => {
   const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
   try {

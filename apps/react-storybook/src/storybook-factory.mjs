@@ -515,10 +515,19 @@ export function isLifecycleState(family, state) {
   return Object.hasOwn(LIFECYCLE_ATTRIBUTES, state) || family === 'Dialog' && state === 'open';
 }
 
+/**
+ * Whether the binding's placement places an overlay, so the Placement row shows it at top. A placement whose values are not
+ * the overlay placements, such as Banner's page and inline, is no overlay geometry.
+ */
+function placesOverlay(binding) {
+  const api = storyApi(binding);
+  const values = api.propDetails?.placement?.enum;
+  return api.props.includes('placement') && (values === undefined || values.every((value) => PLACEMENTS.includes(value)));
+}
+
 function stateVariantNames(binding, family) {
   const names = [...binding.states];
-  const props = new Set(storyApi(binding).props);
-  if (props.has('placement')) names.push('placement');
+  if (placesOverlay(binding)) names.push('placement');
   if (family === 'DropZone') names.push('dragging');
   if (family === 'Link') names.push('no-href', 'empty-href');
   if (family === 'TagGroup') names.push('removable');
@@ -701,7 +710,7 @@ function stateIsSupported(binding, state, family) {
     case 'empty':
       return props.has('items') || props.has('rows') || family === 'SearchField' && props.has('value');
     case 'placement':
-      return props.has('placement');
+      return placesOverlay(binding);
     case 'vertical':
       return props.has('orientation');
     case 'horizontal':
@@ -888,7 +897,7 @@ function applyStateArgs(args, binding, state, family, preserveExplicit = false) 
       if (props.has('rows')) args.rows = [];
       break;
     case 'placement':
-      if (props.has('placement')) args.placement = 'top';
+      if (placesOverlay(binding)) args.placement = 'top';
       // Only the triggered popup has a placement, so the Menu row opens it.
       if (family === 'Menu' && canSupplyStateValue(args, props, 'open', preserveExplicit)) args.open = true;
       break;
@@ -1444,8 +1453,19 @@ Object.assign(ADAPTERS, {
   // Badge owns its tone, variant and label; the adapter gives it an icon and a short role as its text.
   Badge: ({ children, ...args }) => e(MuxUI.Badge, { ...args, icon: args.icon ?? e(SidebarSpecimenIcon) }, fallback(children, 'Moderator')),
   // The message is the children. The adapter always shows the dismiss button and gives the notice an icon, a title, an action
-  // when none is passed and a link, so every part renders.
-  Banner: ({ actions, ...args }) => e(MuxUI.Banner, {
+  // when none is passed and a link, so every part renders. Inline takes no link, colour or centring, so those page-only args are
+  // left out and its action is a Button node.
+  Banner: ({ actions, ...args }) => args.placement === 'inline' ? e(MuxUI.Banner, {
+    placement: 'inline',
+    role: args.role,
+    tone: args.tone,
+    title: fallback(args.title, 'Saved'),
+    icon: fallback(args.icon, e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('circle', { cx: 12, cy: 12, r: 10 }), e('path', { d: 'M12 16v-4M12 8h.01' }))),
+    actions: e(MuxUI.Button, { size: 'sm', variant: 'neutral' }, 'Undo'),
+    dismissible: true,
+    dismissLabel: args.dismissLabel,
+    onDismiss: args.onDismiss,
+  }, 'Your changes are saved. They show on your profile now.') : e(MuxUI.Banner, {
     ...args,
     title: fallback(args.title, 'Planned maintenance'),
     icon: fallback(args.icon, e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('circle', { cx: 12, cy: 12, r: 10 }), e('path', { d: 'M12 16v-4M12 8h.01' }))),
@@ -2400,7 +2420,10 @@ function AnatomyHarness({ record, args }) {
       // One sidebar whose list is a named landmark: the nav part, once, so no landmark name repeats on the canvas.
       ? e('div', { style: { blockSize: '6rem' } }, e(MuxUI.Sidebar.Root, { 'aria-label': 'Landmark specimen' },
         e(MuxUI.Sidebar.NavList, { navLabel: 'Specimen navigation' }, e(MuxUI.Sidebar.NavItem, { href: '#specimen' }, 'Specimen'))))
-      : null;
+      : record.family === 'Banner'
+        // Only an inline Banner carries data-muxui-placement, and the matrix rows are page Banners.
+        ? renderFamily('Banner', { ...anatomyArgs, placement: 'inline' })
+        : null;
   const content = [
     renderStateCoverage(record, anatomyArgs),
     anatomySupport,

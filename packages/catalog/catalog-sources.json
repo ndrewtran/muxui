@@ -1883,6 +1883,10 @@
     {
       "family": "example",
       "path": "catalog/components/color-mode-toggle/examples/react/unpersisted.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/banner/examples/react/inline.example.json"
     }
   ]
 }

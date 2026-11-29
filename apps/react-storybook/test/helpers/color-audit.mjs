@@ -104,7 +104,35 @@ export function collectStorybookPaints({ tokens, scope = 'manager', canvasPaints
         effects.set(normalize(`color-mix(in srgb, ${token.value} 30%, transparent)`), token.id);
       }
     }
-    return { name, canonical, effects };
+
+    // Authored exception until the inline Banner's edge moves onto tokens (#542): banner.css draws it as the tone's icon
+    // colour at 20%, which no token holds. Keyed by tone, so only that tone's own edge is accepted (see bannerEdgeToken).
+    const bannerEdges = new Map();
+    for (const [tone, tokenId] of bannerEdgeIconTokens) {
+      const token = graph[tokenId];
+      if (token?.type === 'color') {
+        bannerEdges.set(tone, { key: normalize(`color-mix(in srgb, ${tokenColorExpression(token, tokensById)} 20%, transparent)`), tokenId: token.id });
+      }
+    }
+    return { name, canonical, effects, bannerEdges };
+  }
+
+  // The icon token each tone's --muxui-banner-icon names in banner.css. Neutral is the base rule's default.
+  const bannerEdgeIconTokens = [
+    ['neutral', 'semantic.content.secondary'],
+    ['brand', 'component.taggroup.brand-foreground'],
+    ['success', 'component.taggroup.success-foreground'],
+    ['warning', 'component.taggroup.warning-foreground'],
+    ['danger', 'component.taggroup.error-foreground'],
+  ];
+
+  // The token behind an inline Banner's own border colour, when the colour is its tone's edge mix. Anything else is undefined.
+  function bannerEdgeToken(element, pseudo, property, key, sets) {
+    if (pseudo || !/^border-(?:top|right|bottom|left)-color$/u.test(property)) return undefined;
+    if (!element.matches('.muxui-banner[data-muxui-placement="inline"]')) return undefined;
+    // Banner always writes its tone, neutral included, so an element without one is not a Banner's edge.
+    const edge = sets.bannerEdges.get(element.getAttribute('data-muxui-tone'));
+    return edge?.key === key ? edge.tokenId : undefined;
   }
 
   const pageSets = canonicalSetsOf(tokens, 'page');
@@ -141,8 +169,11 @@ export function collectStorybookPaints({ tokens, scope = 'manager', canvasPaints
     }
     if (key.endsWith(',0')) return;
     const sets = setsFor(element);
-    const token = sets.canonical.get(key) ?? (/shadow/iu.test(property) ? sets.effects.get(key) : undefined);
-    const id = `${property}|${key}|${sets.name}`;
+    const owned = sets.canonical.get(key) ?? (/shadow/iu.test(property) ? sets.effects.get(key) : undefined);
+    const edge = owned ? undefined : bannerEdgeToken(element, pseudo, property, key, sets);
+    const token = owned ?? edge;
+    // A Banner edge is accepted per element, so it never shares an entry with the same colour painted elsewhere.
+    const id = `${property}|${key}|${sets.name}${edge ? '|banner-edge' : ''}`;
     const paint = paints.get(id) ?? { property, value, rgba: key, token, count: 0, examples: [] };
     paint.count += 1;
     if (paint.examples.length < 3) paint.examples.push(describe(element, pseudo));

@@ -228,7 +228,7 @@ const labelOnly = ['autocomplete', 'calendar', 'checkbox-group', 'color-area', '
 const EXPLAINED_DIFFERENCES = [
   // The arm of a props type re-declares the member without its comment (Omit drops it), so the comment the
   // catalog carries is the one on the same-named member of the family's OwnProps type, which the model keeps.
-  ...[...labelOnly.map((slug) => `${slug}.label`), 'resizable.sizes', 'resizable.defaultSizes', 'dialog.title', 'code-block.mode', 'code-block.source', 'code-block.before', 'code-block.after', 'virtualizer.layout', 'virtualizer.children', 'select.description', 'text.variant', 'text.size', 'color-mode-toggle.appearance', 'color-mode-toggle.persist', 'color-mode-picker.persist']
+  ...[...labelOnly.map((slug) => `${slug}.label`), 'resizable.sizes', 'resizable.defaultSizes', 'dialog.title', 'code-block.mode', 'code-block.source', 'code-block.before', 'code-block.after', 'virtualizer.layout', 'virtualizer.children', 'banner.placement', 'banner.actions', 'select.description', 'text.variant', 'text.size', 'color-mode-toggle.appearance', 'color-mode-toggle.persist', 'color-mode-picker.persist']
     .map((key) => `own-props-comment ${key}`),
   // Select's arms re-declare errorMessage with a comment of their own, so the declaration and the catalog say different things.
   'arm-comment select.errorMessage',
@@ -240,6 +240,8 @@ const EXPLAINED_DIFFERENCES = [
   'binder-constraint tag-select.getItemLabel',
   'binder-constraint tag-select.items',
   'binder-constraint text.as',
+  // Each placement's arm declares one member of the union the catalog records: a page Banner's actions are a list, an inline one's any nodes.
+  'arm-union banner.actions',
   // Each arm declares one member of the union the catalog records: persist is true where the mode is saved, false where the page keeps it.
   'arm-union color-mode-toggle.persist',
   'arm-union color-mode-picker.persist',

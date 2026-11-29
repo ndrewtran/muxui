@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
+import { Button } from '../../src/button.ts';
+import { Link } from '../../src/components.ts';
 import { Banner } from '../../src/supplemental/banner.ts';
 import { contrastRatio, over } from '../support/contrast.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
@@ -9,9 +11,10 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // Custom colours across the range: violet and sky blue, a light yellow, the grey where white and black text meet, and the extremes.
 const customColors = ['#6d28d9', '#0ea5e9', '#fde047', '#767676', '#000000', '#ffffff'];
 
-// The page's tree, rendered on the server here and hydrated in the page from the same function's source. Every Banner carries every
-// control, and its dismissal is controlled and never taken, so pressing does not remove it.
-function tree(h, Banner, customColors) {
+// The page's tree, rendered on the server here and hydrated in the page from the same function's source. Every page Banner carries
+// every control, and its dismissal is controlled and never taken, so pressing does not remove it. Each tone also has an inline Banner
+// with a Link in its message and a neutral Button in its actions.
+function tree(h, { Banner, Button, Link }, customColors) {
   const icon = h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, h('circle', { cx: 12, cy: 12, r: 10 }));
   const banner = (id, props) => h(Banner, {
     id, title: 'Maintenance', icon, dismissible: true, dismissed: false, onDismiss: () => {},
@@ -24,6 +27,10 @@ function tree(h, Banner, customColors) {
     for (const tone of ['neutral', 'brand', 'success', 'warning', 'danger']) cases.push(banner(`${emphasis}-${tone}`, { tone, emphasis }));
     customColors.forEach((customColor, index) => cases.push(banner(`${emphasis}-custom-${index}`, { customColor, emphasis })));
   }
+  for (const tone of ['neutral', 'brand', 'success', 'warning', 'danger']) {
+    cases.push(h(Banner, { id: `inline-${tone}`, placement: 'inline', role: 'status', tone, title: 'Saved', icon, actions: h(Button, { size: 'sm', variant: 'neutral' }, 'Undo') },
+      h('p', null, 'Your changes are saved. ', h(Link, { href: '#profile' }, 'Open your profile'))));
+  }
   // A stop before the first Banner, so Shift+Tab from its first control stays in the page.
   return h('main', null, h('button', { id: 'start', type: 'button' }, 'Start'), ...cases, h(Banner, { id: 'alert', alert: true }, 'Now'), h('span', { id: 'system', style: { color: 'CanvasText', borderColor: 'ButtonText' } }));
 }
@@ -33,8 +40,10 @@ import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Banner } from '/src/supplemental/banner.ts';
+import { Button } from '/src/button.ts';
+import { Link } from '/src/components.ts';
 const tree = ${tree.toString()};
-flushSync(() => { hydrateRoot(document.querySelector('#root'), tree(React.createElement, Banner, ${JSON.stringify(customColors)}), { onRecoverableError: (error) => console.error(String(error)) }); });
+flushSync(() => { hydrateRoot(document.querySelector('#root'), tree(React.createElement, { Banner, Button, Link }, ${JSON.stringify(customColors)}), { onRecoverableError: (error) => console.error(String(error)) }); });
 document.documentElement.dataset.ready = 'true';
 `;
 
@@ -42,7 +51,7 @@ const page = pageShell({
   attributes: 'data-muxui-color-scheme="light"',
   head: '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/generated/styles.css">',
   bodyAttributes: 'style="margin:0;padding:24px;background:var(--muxui-semantic-surface-canvas)"',
-  body: `<div id="root">${renderToString(tree(React.createElement, Banner, customColors))}</div>`,
+  body: `<div id="root">${renderToString(tree(React.createElement, { Banner, Button, Link }, customColors))}</div>`,
   entry: '/banner-entry.mjs',
 });
 
@@ -107,8 +116,10 @@ for (const engine of browserEngines()) {
       // A named region, its name the title; an alert when asked.
       assert.match(await tab.locator('#subtle-brand').ariaSnapshot(), /^- region "Maintenance":/u);
       assert.match(await tab.locator('#alert').ariaSnapshot(), /^- alert "Notice": Now/u);
+      // Inline is no region: a status with no name.
+      assert.match(await tab.locator('#inline-success').ariaSnapshot(), /^- status:/u);
 
-      const ids = await tab.evaluate(() => [...document.querySelectorAll('.muxui-banner:not(#alert)')].map((node) => node.id));
+      const ids = await tab.evaluate(() => [...document.querySelectorAll('.muxui-banner:not(#alert, [data-muxui-placement="inline"])')].map((node) => node.id));
       const failures = [];
       const lowest = { text: Infinity, icon: Infinity, control: {}, ring: Infinity };
       const check = (label, ratio, need) => {
@@ -169,6 +180,81 @@ for (const engine of browserEngines()) {
           }
         }
       }
+      // Inline: the message, the Link in it and the Button's label on its fill at rest, hover and press keep 4.5:1 on every tone's
+      // tint, the icon 3:1, and the Button is raised by a shadow. Hover keeps the fill and lifts the shadow; the fill at rest, hover
+      // and press stands at least 1.05:1 from every tone's ground, so the Button never melts into it, and press stands 1.05:1 from rest.
+      const lowestInline = { text: Infinity, link: Infinity, button: Infinity, icon: Infinity };
+      for (const scheme of ['light', 'dark']) {
+        await tab.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
+        for (const tone of ['neutral', 'brand', 'success', 'warning', 'danger']) {
+          const at = `${scheme} inline-${tone}`;
+          const read = await tab.evaluate((id) => {
+            const root = document.getElementById(id);
+            const style = getComputedStyle(root);
+            const link = getComputedStyle(root.querySelector('.muxui-banner__message .muxui-link'));
+            const button = getComputedStyle(root.querySelector('.muxui-banner__actions .muxui-button'));
+            return {
+              background: style.backgroundColor, tint: style.backgroundImage, text: style.color, border: [style.borderTopWidth, style.borderTopStyle, style.borderTopColor],
+              icon: getComputedStyle(root.querySelector('.muxui-banner__icon')).color, link: link.color,
+              fill: button.backgroundColor, label: button.color, shadow: button.boxShadow,
+            };
+          }, `inline-${tone}`);
+          // The Button's fill and label when hovered and pressed.
+          const button = tab.locator(`#inline-${tone} .muxui-banner__actions .muxui-button`);
+          await button.scrollIntoViewIfNeeded();
+          const box = await button.boundingBox();
+          const paint = () => button.evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, label: getComputedStyle(node).color, shadow: getComputedStyle(node).boxShadow }));
+          await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          const hover = await paint();
+          await tab.mouse.down();
+          const pressed = await paint();
+          await tab.mouse.move(0, 0);
+          await tab.mouse.up();
+          assert.equal(hover.fill, read.fill, `${at}: the Button keeps its fill on hover`);
+          assert.notEqual(hover.shadow, read.shadow, `${at}: the Button lifts on hover`);
+          const ground = groundOf(read);
+          const fills = Object.fromEntries(Object.entries({ rest: read, hover, pressed }).map(([state, { fill }]) => [state, contrastRatio(parseColor(fill), ground)]));
+          for (const [state, ratio] of Object.entries(fills)) check(`${at} button fill ${state} on the ground`, ratio, 1.05);
+          const pressFromRest = contrastRatio(parseColor(pressed.fill), parseColor(read.fill));
+          check(`${at} button press against rest`, pressFromRest, 1.05);
+          const shadowOn = (value) => contrastRatio(colorsIn(value).findLast(({ a }) => a > 0), ground).toFixed(3);
+          t.diagnostic(`${at}: Button fill on the ground rest ${fills.rest.toFixed(3)}, hover ${fills.hover.toFixed(3)}, press ${fills.pressed.toFixed(3)}, press against rest ${pressFromRest.toFixed(3)}; shadow colour rest ${shadowOn(read.shadow)}, hover ${shadowOn(hover.shadow)}`);
+          const ratios = {
+            text: contrastRatio(parseColor(read.text), ground),
+            link: contrastRatio(parseColor(read.link), ground),
+            button: Math.min(...[read, hover, pressed].map(({ label, fill }) => contrastRatio(parseColor(label), over(parseColor(fill), ground)))),
+            icon: contrastRatio(parseColor(read.icon), ground),
+          };
+          check(`${at} message`, ratios.text, 4.5);
+          check(`${at} link`, ratios.link, 4.5);
+          check(`${at} button label`, ratios.button, 4.5);
+          check(`${at} icon`, ratios.icon, 3);
+          for (const [name, ratio] of Object.entries(ratios)) lowestInline[name] = Math.min(lowestInline[name], ratio);
+          assert.deepEqual(read.border.slice(0, 2), ['1px', 'solid'], `${at}: the edge`);
+          assert.ok(parseColor(read.border[2]).a > 0, `${at}: the edge shows`);
+          assert.ok(colorsIn(read.shadow).some(({ a }) => a > 0), `${at}: the Button is raised (${read.shadow})`);
+        }
+      }
+      // A subtle neutral Banner, page and inline, is the subtle surface itself in both schemes, with no tint over it.
+      for (const scheme of ['light', 'dark']) {
+        await tab.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
+        const neutral = await tab.evaluate(() => {
+          const probe = document.body.appendChild(document.createElement('div'));
+          probe.style.backgroundColor = 'var(--muxui-semantic-surface-subtle)';
+          const subtle = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          const read = (id) => ({ background: getComputedStyle(document.getElementById(id)).backgroundColor, tint: getComputedStyle(document.getElementById(id)).backgroundImage });
+          const button = getComputedStyle(document.querySelector('#inline-neutral .muxui-banner__actions .muxui-button'));
+          const edge = getComputedStyle(document.getElementById('inline-neutral')).borderTopColor;
+          return { subtle, page: read('subtle-neutral'), inline: read('inline-neutral'), fill: button.backgroundColor, edge };
+        });
+        for (const placement of ['page', 'inline']) {
+          assert.deepEqual(groundOf(neutral[placement]), parseColor(neutral.subtle), `${scheme} ${placement} neutral: the subtle surface`);
+        }
+        const ground = groundOf(neutral.inline);
+        t.diagnostic(`${scheme} inline neutral: Button fill ${round(contrastRatio(parseColor(neutral.fill), ground))}:1, edge ${round(contrastRatio(parseColor(neutral.edge), ground))}:1 on the ground`);
+      }
+      t.diagnostic(`lowest inline:${Object.entries(lowestInline).map(([name, ratio]) => `${name} ${round(ratio)}`).join(', ')}`);
       t.diagnostic(`lowest: message ${round(lowest.text)}, icon ${round(lowest.icon)}, ${Object.entries(lowest.control).map(([name, ratio]) => `${name} ${round(ratio)}`).join(', ')}, ring ${round(lowest.ring)}`);
       assert.deepEqual(failures, [], failures.join('\n'));
 
@@ -186,6 +272,12 @@ for (const engine of browserEngines()) {
         assert.equal(forced.image, 'none');
         assert.equal(forced.text, forced.canvasText);
         assert.equal(forced.action, forced.buttonText);
+        // Inline: a CanvasText edge all the way round.
+        const edges = await tab.evaluate(() => {
+          const style = getComputedStyle(document.getElementById('inline-danger'));
+          return ['Top', 'Right', 'Bottom', 'Left'].map((side) => [style[`border${side}Style`], style[`border${side}Width`], style[`border${side}Color`]]);
+        });
+        for (const edge of edges) assert.deepEqual(edge, ['solid', '1px', forced.canvasText]);
         await tab.emulateMedia({ forcedColors: 'none' });
       } else {
         t.diagnostic(`skipped in ${engine}: forced colours are emulated in Chromium only`);

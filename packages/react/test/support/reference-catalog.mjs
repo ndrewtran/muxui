@@ -192,7 +192,8 @@ export function crossCheckDerived({ files, components = DERIVED_API_COMPONENTS }
           else problems.push(`${key}: catalog type ${catalogText}, declared ${declaredTexts.join(' || ')}, at its constraint ${projected.join(' || ')}`);
         } else if (!(declaredTexts.length === 1 && declaredTexts[0] === catalogText) && !(detail.enum && live.every((member) => member.values))) {
           if (declaredTexts.length === 1 && catalogText.replace(/\bNumberFormatOptions\b/u, 'Intl.NumberFormatOptions') === declaredTexts[0] && detail.type.kind === 'host') explain('lib-namespace', key);
-          // Each arm declares one member of the union the catalog records, as ColorModeToggle's persist is true in one arm and false in the other.
+          // Each arm declares one member of the union the catalog records, as Banner's actions do per placement and
+          // ColorModeToggle's persist is true in one arm and false in the other.
           else if (declaredTexts.length > 1 && (detail.type.kind === 'union' ? declaredTexts.join(' | ') === catalogText : detail.type.kind === 'boolean' && [...declaredTexts].sort().join() === 'false,true')) explain('arm-union', key);
           else problems.push(`${key}: catalog type ${catalogText}, declared ${declaredTexts.join(' || ')}`);
         }

@@ -39,6 +39,44 @@ test('Banner validates its options and takes at most two actions', () => {
   assert.throws(() => renderToString(h(Banner, { emphasis: 'bold' }, 'x')), /Banner emphasis must be one of: subtle, solid\./u);
   assert.throws(() => renderToString(h(Banner, { align: 'end' }, 'x')), /Banner align must be one of: start, center\./u);
   assert.throws(() => renderToString(h(Banner, { actions: [...actions, { id: 'three', label: 'Three', onAction: () => {} }] }, 'x')), /Banner takes at most two actions\./u);
+  assert.throws(() => renderToString(h(Banner, { actions: h('button') }, 'x')), /A page Banner takes its actions as a list\./u);
+  assert.throws(() => renderToString(h(Banner, { placement: 'top' }, 'x')), /Banner placement must be one of: page, inline\./u);
+  // Inline is subtle, at the start, in the page's colours and unnamed; an untyped caller's page-only option is an error, not dropped.
+  const inline = (props) => () => renderToString(h(Banner, { placement: 'inline', ...props }, 'x'));
+  assert.throws(inline({ emphasis: 'solid' }), /An inline Banner is subtle only\./u);
+  assert.throws(inline({ align: 'center' }), /An inline Banner aligns to the start only\./u);
+  for (const props of [{ customColor: '#6d28d9' }, { link: { label: 'Status', href: '/status' } }, { label: 'Notice' }, { alert: true }]) {
+    assert.throws(inline(props), /An inline Banner takes no customColor, link, label or alert/u, JSON.stringify(props));
+  }
+  assert.throws(inline({ role: 'region' }), /Banner role must be one of: status, alert\./u);
+});
+
+test('an inline Banner is an unnamed div with its role, a title line, a block message and any actions', () => {
+  const inline = (props, children = 'Saved.') => parse(h(Banner, { placement: 'inline', ...props }, children)).body.firstElementChild;
+  const full = inline({ role: 'alert', tone: 'danger', title: 'Not saved', icon: h('svg'), className: 'form-error', id: 'error', actions: h('form', { method: 'post' }, h('button', { type: 'submit' }, 'Retry')) },
+    [h('p', { key: 'p' }, 'Two fields need a fix.'), h('ul', { key: 'ul' }, h('li', null, h('a', { href: '#name' }, 'Name')))]);
+  assert.equal(full.tagName, 'DIV');
+  assert.equal(full.getAttribute('role'), 'alert');
+  assert.equal(full.className, 'muxui-banner form-error');
+  assert.equal(full.id, 'error');
+  assert.equal(full.getAttribute('aria-label'), null);
+  assert.equal(full.getAttribute('aria-labelledby'), null);
+  assert.deepEqual([full.dataset.muxuiPlacement, full.dataset.muxuiTone, full.dataset.muxuiEmphasis, full.dataset.muxuiAlign], ['inline', 'danger', 'subtle', 'start']);
+  const title = full.querySelector('.muxui-banner__title');
+  assert.equal(title.tagName, 'DIV', 'the title is a line of its own');
+  assert.equal(title.id, '');
+  const message = full.querySelector('.muxui-banner__message');
+  assert.equal(message.tagName, 'DIV', 'the message is a block');
+  assert.deepEqual([...message.children].map((node) => node.tagName), ['P', 'UL']);
+  assert.equal(message.querySelector('a').getAttribute('href'), '#name');
+  assert.equal(full.querySelector('.muxui-banner__actions > form > button[type="submit"]').textContent, 'Retry');
+
+  assert.equal(inline({ role: 'status' }).getAttribute('role'), 'status');
+  const plain = inline({});
+  assert.equal(plain.getAttribute('role'), null, 'no role: part of the page from the start');
+  assert.equal(plain.querySelector('.muxui-banner__actions, .muxui-banner__dismiss, .muxui-banner__icon, .muxui-banner__title'), null, 'nothing optional renders unasked');
+  assert.equal(inline({ actions: [] }).querySelector('.muxui-banner__actions'), null, 'an empty list is no actions');
+  assert.equal(inline({ dismissible: true }).querySelector('button.muxui-banner__dismiss').getAttribute('aria-label'), 'Dismiss notice');
 });
 
 test('a custom colour sets the fill and the more contrasting of white and black, and anything else falls back to the tone', () => {
