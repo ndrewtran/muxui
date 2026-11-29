@@ -335,8 +335,9 @@ export function fitScaleSurface({ ground, solid, tints }) {
  * neutral tint over it, fitted to the solid step it stands for in this
  * palette. A surface no tint can reach within SURFACE_DRIFT_LIMIT keeps the
  * solid step. A scheme a surface does not list keeps the source's own alias.
+ * With `changedOnly`, a fit equal to the source's own mix is left out.
  */
-function composedSurfaces(source, overrides, colorScheme) {
+function composedSurfaces(source, overrides, colorScheme, { changedOnly = false } = {}) {
   const { ground, tints, solids } = source.theme.scale.surfaces;
   const { tokens } = compilePureTokenGraph(source, { modes: { colorScheme }, overrides, allowReferenceOverrides: true });
   const groundHex = tokens[ground].value;
@@ -346,9 +347,12 @@ function composedSurfaces(source, overrides, colorScheme) {
     if (steps[colorScheme] === undefined) continue;
     const solid = tokens[steps[colorScheme]].value;
     const fit = fitScaleSurface({ ground: groundHex, solid, tints: tintHexes });
-    output[id] = fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1
+    const surface = fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1
       ? { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } }
       : typedColor(solid);
+    const definition = source.tokens[id];
+    const branch = definition.modes?.[`colorScheme.${colorScheme}`] ?? definition;
+    if (!changedOnly || !sameValue(surface.mix, branch.mix)) output[id] = surface;
   }
   return output;
 }
@@ -470,12 +474,13 @@ export function compileThemeAuthoringDocument(document, { source, target = 'web.
   const selectedModes = selectModes(document, source, modes);
   const diagnostics = generated?.diagnostics.filter(({ colorScheme = 'light' }) => colorScheme === selectedModes.colorScheme) ?? [];
   const scaleOverrides = generated?.assignmentsByMode?.[selectedModes.colorScheme] ?? generated?.assignments ?? {};
-  // Generated surfaces sit under the document's overrides; every other generated value sits over them.
-  const overrides = generated === null ? document.overrides : {
-    ...generated.surfacesByMode[selectedModes.colorScheme],
+  const assigned = generated === null ? document.overrides : {
     ...document.overrides,
     ...Object.fromEntries(Object.keys(generated.assignments).map((id) => [id, scaleOverrides[id] ?? document.overrides[id]])),
   };
+  // Surfaces are fitted to the theme's own steps, Scale or not, and sit under the document's overrides;
+  // every other generated value sits over them.
+  const overrides = { ...composedSurfaces(source, assigned, selectedModes.colorScheme, { changedOnly: true }), ...assigned };
   const graph = compilePureTokenGraph(source, {
     modes: selectedModes,
     responsive,

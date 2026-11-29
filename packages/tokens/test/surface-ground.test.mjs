@@ -63,3 +63,18 @@ test("a Scale document's own surface value wins over the generated one", () => {
     assert.deepEqual(tokens['semantic.surface.subtle'].mix, generated.surfacesByMode[colorScheme]['semantic.surface.subtle'].mix);
   }
 });
+
+test('a document without Scale inputs fits surfaces to its own neutral steps', () => {
+  const document = {
+    schema: 'muxui-theme-authoring-v1',
+    id: 'muxui:theme:cool-canvas',
+    source: source.id,
+    tokenContractVersion: source.tokenContractVersion,
+    modes: structuredClone(source.theme.modeAxes),
+    overrides: { 'semantic.color.neutral-10': { type: 'color', unit: 'hex', value: '#e8ecf0' } },
+  };
+  const { tokens } = compileThemeAuthoringDocument(document, { source, modes: { colorScheme: 'light' } });
+  assert.ok(drift(tokens['semantic.surface.canvas'].value, '#e8ecf0') <= 2, tokens['semantic.surface.canvas'].value);
+  // Untouched surfaces compile from the source as before.
+  assert.equal(tokens['semantic.surface.subtle'].source, 'mix');
+});
