@@ -614,8 +614,12 @@ function dependentClosure(seeds, graphs) {
 /**
  * Compile one theme document into the stylesheet Mux ships for a preset: four
  * blocks in `@layer muxui.tokens` under `scope`, light and dark by standard
- * and more contrast, each declaring every token the theme's Scale colours
- * reach, with values resolved, so the scope paints the theme on its own.
+ * and more contrast, with values resolved, so the scope paints the theme on
+ * its own. The blocks declare every token that differs from the default theme
+ * in any of the four (a colour, a radius, a weight), every colour the
+ * document's Scale inputs assign, and every token that reads one of those.
+ * A token that a motion, density, direction or responsive block changes is
+ * refused rather than frozen at one value.
  * `scope` defaults to `[data-muxui-theme='<slug>']` from the document id.
  * Returns the layered `css`, the bare `body` of four blocks, the declared
  * `tokenIds` and the compiler's `diagnostics` for every state.
@@ -627,20 +631,34 @@ export function compileThemeStylesheet(document, { source, scope } = {}) {
   validateThemeAuthoringDocument(document, { source });
   const selector = scope ?? `[data-muxui-theme='${document.id.slice('muxui:theme:'.length)}']`;
   if (typeof selector !== 'string' || !STYLESHEET_SCOPE.test(selector)) throw new TypeError('MUXUI_THEME_STYLESHEET_SCOPE_INVALID');
+  const fluid = Object.keys(document.overrides).filter((id) => document.overrides[id].fluid !== undefined);
+  if (fluid.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${fluid.join(',')}`);
   const states = STYLESHEET_STATES.map(([colorScheme, contrast, suffix]) => ({
     suffix,
+    defaults: compilePureTokenGraph(source, { modes: { colorScheme, contrast } }),
     ...compileThemeAuthoringDocument(document, { source, modes: { colorScheme, contrast } }),
   }));
+  // The default theme in every other mode value and responsive: what styles.css's mode blocks declare.
+  const { modeAxes, defaultModes } = source.theme;
+  const modeGraphs = [
+    ...['motion', 'density', 'direction'].flatMap((axis) => modeAxes[axis].filter((value) => value !== defaultModes[axis])
+      .map((value) => compilePureTokenGraph(source, { modes: { [axis]: value } }))),
+    compilePureTokenGraph(source, { responsive: true }),
+  ];
+  const base = states[0].defaults.tokens;
+  const modeBound = new Set(Object.keys(base).filter((id) => modeGraphs.some(({ tokens }) => cssValue(tokens[id]) !== cssValue(base[id]))));
   const generated = document.scale === undefined ? null : generateScaleTheme({ source, ...document.scale });
-  const seeds = Object.keys(generated?.assignments ?? {}).filter((id) => source.tokens[id]?.type === 'color');
-  const tokenIds = [...dependentClosure(seeds, [compilePureTokenGraph(source)])].sort((left, right) => left.localeCompare(right));
-  // A flattened value of any other type could hide a mode block's value, so the closure stays colour and effect.
-  const unsupported = tokenIds.filter((id) => !['color', 'effect'].includes(source.tokens[id]?.type));
-  if (unsupported.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_DEPENDENCY_INVALID: ${unsupported.join(',')}`);
-  const body = states.map(({ suffix, tokens }) => `${selector}${suffix} {\n${tokenIds.map((id) => {
-    if (!tokens[id]) throw new TypeError(`MUXUI_THEME_STYLESHEET_TOKEN_MISSING: ${id}`);
-    return `  ${cssName(id)}: ${cssValue(tokens[id])};`;
-  }).join('\n')}\n}`).join('\n\n');
+  const seeds = [
+    ...Object.keys(generated?.assignments ?? {}).filter((id) => source.tokens[id]?.type === 'color'),
+    ...Object.keys(base).filter((id) => states.some(({ tokens, defaults }) => cssValue(tokens[id]) !== cssValue(defaults.tokens[id]))),
+  ];
+  const tokenIds = [...dependentClosure(seeds, [...states.map(({ defaults }) => defaults), ...modeGraphs])].sort((left, right) => left.localeCompare(right));
+  const hidden = tokenIds.filter((id) => modeBound.has(id));
+  if (hidden.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${hidden.join(',')}`);
+  // A transition is several declarations, which this one-declaration-per-token form cannot carry.
+  const unsupported = tokenIds.filter((id) => source.tokens[id].type === 'transition');
+  if (unsupported.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_TOKEN_UNSUPPORTED: ${unsupported.join(',')}`);
+  const body = states.map(({ suffix, tokens }) => `${selector}${suffix} {\n${tokenIds.map((id) => `  ${cssName(id)}: ${cssValue(tokens[id])};`).join('\n')}\n}`).join('\n\n');
   const diagnostics = [...new Map(states.flatMap(({ diagnostics: found }) => found).map((entry) => [JSON.stringify(entry), entry])).values()];
   return Object.freeze({
     css: `${STYLESHEET_LAYER_ORDER}\n\n@layer muxui.tokens {\n${body}\n}\n`,
