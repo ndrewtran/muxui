@@ -481,78 +481,100 @@
 }
 
 /* color-mode-toggle */
-.muxui-color-mode-toggle {
-  --size: 1.5625rem;
-  --ray-size: calc(var(--size) * -0.4);
-  --offset-orthogonal: calc(var(--size) * 0.65);
-  --offset-diagonal: calc(var(--size) * 0.45);
+/* The animated appearance: a sun and moon drawn in SVG on Lucide's 24 grid, in currentColor. A disc and eight rays morph into a
+   crescent once per change: the disc grows, the rays turn and fade, and the mask's circle slides in to bite the crescent. */
+.muxui-color-mode-toggle[data-muxui-appearance='animated'] {
+  --muxui-color-mode-toggle-box: var(--muxui-control-size-md);
+  --muxui-color-mode-toggle-icon: 1.25rem;
 
   position: relative;
+  box-sizing: border-box;
   display: inline-grid;
   place-items: center;
-  inline-size: var(--muxui-control-size-md);
-  block-size: var(--muxui-control-size-md);
+  inline-size: var(--muxui-color-mode-toggle-box);
+  block-size: var(--muxui-color-mode-toggle-box);
   color: var(--muxui-semantic-color-neutral-90);
   cursor: pointer;
   border-radius: 999px;
-  transition: all var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
 }
 
-.muxui-color-mode-toggle::before {
-  content: '';
-  position: absolute;
-  inline-size: var(--size);
-  block-size: var(--size);
-  border-radius: inherit;
+.muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-size='sm'] {
+  --muxui-color-mode-toggle-box: var(--muxui-control-size-sm);
+  --muxui-color-mode-toggle-icon: 1rem;
+}
+
+.muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-size='lg'] {
+  --muxui-color-mode-toggle-box: var(--muxui-control-size-lg);
+}
+
+.muxui-color-mode-toggle__glyph {
+  inline-size: var(--muxui-color-mode-toggle-icon);
+  block-size: var(--muxui-color-mode-toggle-icon);
+  overflow: visible;
   pointer-events: none;
-  transform: scale(0.8);
-  transition: all var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
-
-  box-shadow:
-    inset 0 0 0 var(--size),
-    calc(var(--offset-orthogonal) * -1) 0 0 var(--ray-size),
-    var(--offset-orthogonal) 0 0 var(--ray-size),
-    0 calc(var(--offset-orthogonal) * -1) 0 var(--ray-size),
-    0 var(--offset-orthogonal) 0 var(--ray-size),
-    calc(var(--offset-diagonal) * -1) calc(var(--offset-diagonal) * -1) 0 var(--ray-size),
-    var(--offset-diagonal) var(--offset-diagonal) 0 var(--ray-size),
-    calc(var(--offset-diagonal) * -1) var(--offset-diagonal) 0 var(--ray-size),
-    var(--offset-diagonal) calc(var(--offset-diagonal) * -1) 0 var(--ray-size);
 }
 
-
-
-.muxui-color-mode-toggle[data-muxui-state-selected]::before {
-  box-shadow: inset calc(var(--size) * 0.33) calc(var(--size) * -0.25) 0;
-  transform: scale(1);
+/* The disc, the mask's circle and the rays, which morph about the grid's centre. */
+.muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition:
+    transform var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing),
+    opacity var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
 }
 
+.muxui-color-mode-toggle__disc {
+  transform: scale(0.72);
+}
 
+.muxui-color-mode-toggle__bite {
+  transform: translate(9px, -9px);
+}
 
-.muxui-color-mode-toggle[data-muxui-state-focus-visible] {
+.muxui-color-mode-toggle[data-muxui-state-selected] :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite) {
+  transform: none;
+}
+
+.muxui-color-mode-toggle[data-muxui-state-selected] .muxui-color-mode-toggle__rays {
+  opacity: 0;
+  transform: rotate(-45deg) scale(0.5);
+}
+
+.muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-state-focus-visible] {
   outline: 2px solid var(--muxui-semantic-color-neutral-100);
-  outline-offset: 4px;
+  outline-offset: 2px;
 }
 
-
-
-.muxui-color-mode-toggle[data-muxui-state-disabled] {
+.muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-state-disabled] {
   opacity: 0.45;
   pointer-events: none;
   cursor: not-allowed;
 }
 
+/* The icon appearance is drawn by IconButton's classes. Focus sits on the hidden input, so the label takes Button's ring from
+   React Aria's focus-visible state, as a focused Button does. The rule names the toggle's appearance, not Button's class, so it
+   adds no focus-visible state to Button's own hooks. */
+.muxui-color-mode-toggle[data-muxui-appearance='icon'][data-muxui-state-focus-visible] {
+  box-shadow:
+    0 0 0 2px var(--muxui-semantic-focus-inner),
+    0 0 0 4px var(--muxui-semantic-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .muxui-color-mode-toggle[data-muxui-state-focus-visible] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .muxui-color-mode-toggle,
-  .muxui-color-mode-toggle::before {
+  .muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
     transition: none;
   }
 }
 
-.muxui-color-mode-toggle[data-muxui-motion='reduced'],
-.muxui-color-mode-toggle[data-muxui-motion='reduced']::before,
-:where([data-muxui-motion='reduced']) .muxui-color-mode-toggle,
-:where([data-muxui-motion='reduced']) .muxui-color-mode-toggle::before {
+.muxui-color-mode-toggle[data-muxui-motion='reduced'] :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays),
+:where([data-muxui-motion='reduced']) .muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
   transition: none;
 }
 

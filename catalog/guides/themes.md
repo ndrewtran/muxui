@@ -42,6 +42,20 @@ Set an attribute on the document root to apply a mode to the whole page, or on a
 
 The package has no switch for the other axes, so set their attributes yourself.
 
+### Animated or icon
+
+ColorModeToggle draws its mode one of two ways, and both are the same switch with the same name.
+
+- The default `animated` appearance morphs a sun into a moon once per change. Use it where the toggle stands on its own, such as the end of a header or a settings row.
+- `appearance="icon"` shows a static sun or moon drawn as an IconButton, with its `variant` and states. Use it beside other icon buttons, in a toolbar or a sidebar footer, so it matches them, or pass `icons` to use the set the rest of the product uses.
+- `size` takes IconButton's sizes on both: `sm` draws a 16 px icon, `md` and `lg` a 20 px one. Reduced motion shows the animated glyph's new shape at once, and the icon appearance never moves.
+
+### When to turn persistence off
+
+Leave persistence on, the default, when the control sets the page's scheme: the choice is saved and written to the document root.
+
+Set `persist={false}` when something else owns the mode, for example a preview that applies `data-muxui-color-scheme` to one panel, a setting saved to the user's account, or a framework that writes the root itself. The control then reads and writes no storage and never writes the root. Give it `mode` and `onModeChange`, keep the mode in your state, and apply it where it belongs. It takes no `storageKey` or `defaultMode`. ColorModePicker takes the same flag, and its System choice is then a value you resolve yourself.
+
 ## Preset themes
 
 Import `@muxui/react/themes.css` after `@muxui/react/styles.css` to enable the preset palettes, and read their IDs from `MUXUI_THEME_PRESETS` in `@muxui/react/themes`. Set `data-muxui-theme` on the same element as any `data-muxui-color-scheme` or `data-muxui-contrast` attribute, because the preset palette is chosen from the attributes on that element. `ColorModeToggle` and `ColorModePicker` write to the document root, so put `data-muxui-theme` on `<html>` for them to drive a preset. Presets recompute the color dependency closure; spacing, typography, motion, and density come from the base theme. An unknown preset ID matches no preset declarations, so normal base and inherited styles apply.
