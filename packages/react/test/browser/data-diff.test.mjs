@@ -123,8 +123,7 @@ test('DataDiff native keyboard selection, Apply, narrow/long data, and forced co
         const region = await viewport.boundingBox();
         assert.ok(Math.abs(direction === 'ltr' ? initial.x - region.x : initial.x + initial.width - region.x - region.width) <= 1);
         assert.equal(await selection.evaluate((node) => getComputedStyle(node).position), 'sticky');
-        // Opaque: a solid colour, or a composed surface (color-mix serializes as color(srgb r g b) without an alpha).
-        assert.match(await selection.evaluate((node) => getComputedStyle(node).backgroundColor), /^(?:rgb\(|color\(srgb [\d.e-]+ [\d.e-]+ [\d.e-]+\)$)/u);
+        assert.match(await selection.evaluate((node) => getComputedStyle(node).backgroundColor), /^rgb\(/u);
         assert.notEqual(await selection.evaluate((node) => getComputedStyle(node).backgroundImage), 'none');
         await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
         const beforeScroll = await selection.screenshot();

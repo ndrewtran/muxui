@@ -82,21 +82,6 @@ function labelLocator(page, testId, family) {
   return page.locator(`[data-testid="${testId}"] ${labelSelectors[family]}`).first();
 }
 
-// Chrome resolves a nested color-mix (a surface over the dark page colour) on some inputs through
-// 8-bit steps, so two fields reading one token can serialize differently and land 1/255 apart.
-function channels(color) {
-  const srgb = color.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/u);
-  if (srgb) return [...srgb.slice(1, 4).map((value) => Number(value) * 255), Number(srgb[4] ?? 1)];
-  const rgb = color.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/u);
-  assert.ok(rgb, `unparsed colour ${color}`);
-  return [...rgb.slice(1, 4).map(Number), Number(rgb[4] ?? 1)];
-}
-
-function assertSameColor(actual, expected, message) {
-  const [left, right] = [channels(actual), channels(expected)];
-  assert.ok(left.every((value, index) => Math.abs(value - right[index]) <= (index === 3 ? 0.01 : 1)), `${message}: ${actual} against ${expected}`);
-}
-
 async function computedState(locator) {
   return locator.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -221,7 +206,7 @@ async function assertStateMatches(page, state, reference, stateName, options = {
     assert.equal(current.outlineWidth, reference.outlineWidth, `${stateName} ${name} outline width`);
     assert.equal(current.boxShadow, reference.boxShadow, `${stateName} ${name} shadow`);
     if (state === 'disabled') {
-      assertSameColor(current.backgroundColor, reference.backgroundColor, `${stateName} ${name} background`);
+      assert.equal(current.backgroundColor, reference.backgroundColor, `${stateName} ${name} background`);
       assert.equal(current.opacity, reference.opacity, `${stateName} ${name} opacity`);
     }
     if ((state === 'invalid' || state === 'disabled') && foregroundFamilies.has(name)) {
@@ -340,7 +325,7 @@ createRoot(document.getElementById('root')).render(React.createElement(FieldStat
       const colorDisabledInvalid = await computedState(ownerLocator(page, 'color-disabled-invalid', '.muxui-field-input'));
       assert.equal(colorDisabledInvalid.outlineColor, textDisabledInvalid.outlineColor, `${mode} disabled+invalid ColorField outline`);
       assert.equal(colorDisabledInvalid.boxShadow, textDisabledInvalid.boxShadow, `${mode} disabled+invalid ColorField shadow`);
-      assertSameColor(colorDisabledInvalid.backgroundColor, textDisabledInvalid.backgroundColor, `${mode} disabled+invalid ColorField background`);
+      assert.equal(colorDisabledInvalid.backgroundColor, textDisabledInvalid.backgroundColor, `${mode} disabled+invalid ColorField background`);
       assert.equal(colorDisabledInvalid.opacity, textDisabledInvalid.opacity, `${mode} disabled+invalid ColorField opacity`);
 
       for (const [name, selector] of readonlyFamilies) {
@@ -349,7 +334,7 @@ createRoot(document.getElementById('root')).render(React.createElement(FieldStat
         const baseline = await computedState(normal);
         const readonlyState = await computedState(readonly);
         assert.equal(readonlyState.outlineColor, baseline.outlineColor, `${mode} read-only ${name} outline`);
-        assertSameColor(readonlyState.backgroundColor, baseline.backgroundColor, `${mode} read-only ${name} background`);
+        assert.equal(readonlyState.backgroundColor, baseline.backgroundColor, `${mode} read-only ${name} background`);
         const focused = await focusOwner(page, `readonly-${name}`, `${name}-readonly`, selector).then(computedState);
         const normalFocused = await focusOwner(page, `${name}-normal`, `${name}-normal`, selector).then(computedState);
         assertFocusedMatch(focused, normalFocused, `${mode} read-only focus ${name}`);
@@ -385,7 +370,7 @@ createRoot(document.getElementById('root')).render(React.createElement(FieldStat
         assert.equal(currentNormal.outlineWidth, forcedTextNormal.outlineWidth, `${mode} forced-colors normal ${name} outline width`);
         const disabled = await computedState(ownerLocator(page, `${name}-disabled`, selector));
         assert.equal(disabled.opacity, '1', `${mode} forced-colors disabled ${name} opacity`);
-        assertSameColor(disabled.backgroundColor, forcedTextDisabled.backgroundColor, `${mode} forced-colors disabled ${name} background`);
+        assert.equal(disabled.backgroundColor, forcedTextDisabled.backgroundColor, `${mode} forced-colors disabled ${name} background`);
         if (foregroundFamilies.has(name)) {
           assert.equal(disabled.color, forcedTextDisabled.color, `${mode} forced-colors disabled ${name} foreground`);
         }

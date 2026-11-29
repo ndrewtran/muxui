@@ -369,8 +369,7 @@ test('a pseudo-qualified reader is decided on the Basic example: TextField\'s la
 
 test('the palette against the theme\'s own page colors: pairs read with margin in light and dark, a fill stands apart from both pages, and no fixed color suits text on the page, a surface under text or a lone part', () => {
   const { core, light, dark } = facts.tokens;
-  // The resolved colour: a composed surface's CSS value is a color-mix, its compiled value the hex it paints.
-  const page = (token, scheme) => parseHex((scheme === 'light' ? light : dark).tokens[token].value);
+  const page = (token, scheme) => parseHex(core.cssValue((scheme === 'light' ? light : dark).tokens[token]));
   const margin = 1.5;
   const { text: textPair, mark: markPair } = recipePalette.pairs;
   // Text on its surface: 4.5:1 with the margin, whatever the scheme.

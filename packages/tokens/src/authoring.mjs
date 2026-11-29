@@ -359,27 +359,26 @@ export function fitScaleSurface({ ground, solid, tints }) {
 /*
  * Each surface in `theme.scale.surfaces.solids` is the page colour with a
  * neutral tint over it, fitted to the solid step it stands for in this
- * palette. A surface no opaque tint can reach within SURFACE_DRIFT_LIMIT, or
- * any surface over a translucent page colour, keeps the solid step. A scheme a
- * surface does not list keeps the source's own alias.
- * With `changedOnly`, a fit equal to the source's own mix is left out.
+ * palette. Only composed surfaces are returned: a surface no opaque tint can
+ * reach within SURFACE_DRIFT_LIMIT, any surface over a translucent page
+ * colour, and a scheme a surface does not list keep the source's own alias,
+ * which is that solid step. A palette whose page colour, tints and solid steps
+ * all equal the source's returns nothing, so it keeps the source's plain
+ * aliases exactly.
  */
-function composedSurfaces(source, overrides, colorScheme, { changedOnly = false } = {}) {
+function composedSurfaces(source, overrides, colorScheme) {
   const { ground, tints, solids } = source.theme.scale.surfaces;
+  const steps = Object.values(solids).flatMap((step) => step[colorScheme] ?? []);
   const { tokens } = compilePureTokenGraph(source, { modes: { colorScheme }, overrides, allowReferenceOverrides: true });
+  const { tokens: sourceTokens } = compilePureTokenGraph(source, { modes: { colorScheme } });
+  if ([ground, ...tints, ...steps].every((id) => sameValue(composedChannels(tokens, id), composedChannels(sourceTokens, id)))) return {};
   const groundChannels = composedChannels(tokens, ground);
   const tintChannels = Object.fromEntries(tints.map((id) => [id, composedChannels(tokens, id)]));
   const output = {};
-  for (const [id, steps] of Object.entries(solids)) {
-    if (steps[colorScheme] === undefined) continue;
-    const solid = tokens[steps[colorScheme]].value;
-    const fit = fitScaleSurface({ ground: groundChannels, solid, tints: tintChannels });
-    const surface = fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1
-      ? { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } }
-      : typedColor(solid);
-    const definition = source.tokens[id];
-    const branch = definition.modes?.[`colorScheme.${colorScheme}`] ?? definition;
-    if (!changedOnly || !sameValue(surface.mix, branch.mix)) output[id] = surface;
+  for (const [id, step] of Object.entries(solids)) {
+    if (step[colorScheme] === undefined) continue;
+    const fit = fitScaleSurface({ ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: tintChannels });
+    if (fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1) output[id] = { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } };
   }
   return output;
 }
@@ -507,7 +506,7 @@ export function compileThemeAuthoringDocument(document, { source, target = 'web.
   };
   // Surfaces are fitted to the theme's own steps, Scale or not, and sit under the document's overrides;
   // every other generated value sits over them.
-  const overrides = { ...composedSurfaces(source, assigned, selectedModes.colorScheme, { changedOnly: true }), ...assigned };
+  const overrides = { ...composedSurfaces(source, assigned, selectedModes.colorScheme), ...assigned };
   const graph = compilePureTokenGraph(source, {
     modes: selectedModes,
     responsive,

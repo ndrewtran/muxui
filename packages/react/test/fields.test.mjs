@@ -798,7 +798,7 @@ test('read-only date segments retain accessible semantic contrast', async () => 
   assert.match(styles, /--muxui-reference-color-neutral-60:\s*#79716b;/u);
   assert.match(styles, /--muxui-reference-color-neutral-50:\s*#918b86;/u);
   assert.match(styles, /--muxui-semantic-content-default:\s*var\(--muxui-semantic-color-neutral-90\);/u);
-  assert.match(styles, /--muxui-semantic-surface-canvas:\s*color-mix\(in srgb, var\(--muxui-semantic-color-neutral-50\) [\d.]+%, var\(--muxui-semantic-surface-background\)\);/u);
+  assert.match(styles, /--muxui-semantic-surface-canvas:\s*var\(--muxui-semantic-color-neutral-10\);/u);
   const rootBody = styles.match(/:root \{([\s\S]*?)\n\}/u)?.[1] ?? '';
   const rootDeclarations = new Map([...rootBody.matchAll(/^\s+(--[^:]+):\s*(.+);$/gmu)].map(([, name, value]) => [name, value]));
   const resolveRoot = (name, seen = new Set()) => {
@@ -806,14 +806,7 @@ test('read-only date segments retain accessible semantic contrast', async () => 
     const value = rootDeclarations.get(name);
     if (!value) return undefined;
     const target = value.match(/^var\((--[^)]+)\)$/u)?.[1];
-    if (target) return resolveRoot(target, new Set([...seen, name]));
-    // A composed surface: the page colour with a tint mixed over it.
-    const mix = value.match(/^color-mix\(in srgb, var\((--[^)]+)\) ([\d.]+)%, var\((--[^)]+)\)\)$/u);
-    if (!mix) return value;
-    const [tint, ground] = [resolveRoot(mix[1], new Set([...seen, name])), resolveRoot(mix[3], new Set([...seen, name]))];
-    if (!tint || !ground) return undefined;
-    const weight = Number(mix[2]) / 100;
-    return `#${[1, 3, 5].map((index) => Math.round(Number.parseInt(tint.slice(index, index + 2), 16) * weight + Number.parseInt(ground.slice(index, index + 2), 16) * (1 - weight)).toString(16).padStart(2, '0')).join('')}`;
+    return target ? resolveRoot(target, new Set([...seen, name])) : value;
   };
   const foreground = resolveRoot('--muxui-semantic-content-default');
   const background = resolveRoot('--muxui-semantic-surface-canvas');
