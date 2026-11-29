@@ -184,15 +184,16 @@ for (const engine of browserEngines()) {
         const animatedSun = await inkOf(tab, tab.locator('label:has(input[aria-label="animated md light"])'));
         const animatedMoon = await inkOf(tab, tab.locator('label:has(input[aria-label="animated md dark"])'));
         assert.notEqual(animatedSun, animatedMoon, `the sun and the moon are different shapes (forced colours ${forcedColors})`);
-        // Keyboard focus sits on the hidden input, and the label shows the ring.
+        // Keyboard focus sits on the hidden input, and the label shows a ring it does not have at rest.
         for (const appearance of ['animated', 'icon']) {
           const toggle = tab.locator(`label:has(input[aria-label="${appearance} md light"])`);
+          const ring = () => toggle.evaluate((node) => { const style = getComputedStyle(node); return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} | ${style.boxShadow}`; });
+          const rest = await ring();
           // A key press first, so React Aria reads the focus as keyboard focus.
           await tab.keyboard.press('Shift');
           await toggle.locator('input').focus();
           await tab.waitForFunction((label) => document.querySelector(`input[aria-label="${label}"]`).closest('label').hasAttribute('data-muxui-state-focus-visible'), `${appearance} md light`);
-          const ring = await toggle.evaluate((node) => { const style = getComputedStyle(node); return { outline: style.outlineStyle, width: style.outlineWidth, shadow: style.boxShadow }; });
-          assert.ok(ring.outline === 'solid' && ring.width === '2px' || ring.shadow !== 'none', `${appearance} shows a focus ring (${JSON.stringify(ring)}, forced colours ${forcedColors})`);
+          assert.notEqual(await ring(), rest, `${appearance} shows a focus ring (forced colours ${forcedColors})`);
         }
         assert.deepEqual(errors, []);
         await tab.close();

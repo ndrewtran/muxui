@@ -54,7 +54,7 @@ ColorModeToggle draws its mode one of two ways, and both are the same switch wit
 
 Leave persistence on, the default, when the control sets the page's scheme: the choice is saved and written to the document root.
 
-Set `persist={false}` when something else owns the mode, for example a preview that applies `data-muxui-color-scheme` to one panel, a setting saved to the user's account, or a framework that writes the root itself. The control then reads and writes no storage and never writes the root. Give it `mode` and `onModeChange`, keep the mode in your state, and apply it where it belongs; `storageKey` and `defaultMode` are refused. ColorModePicker takes the same flag, and its System choice is then a value you resolve yourself.
+Set `persist={false}` when something else owns the mode, for example a preview that applies `data-muxui-color-scheme` to one panel, a setting saved to the user's account, or a framework that writes the root itself. The control then reads and writes no storage and never writes the root. Give it `mode` and `onModeChange`, keep the mode in your state, and apply it where it belongs. It takes no `storageKey` or `defaultMode`. ColorModePicker takes the same flag, and its System choice is then a value you resolve yourself.
 
 ## Preset themes
 

@@ -48,7 +48,7 @@
         "mode sets the selected option when the page controls it and is still written to the document root and storage; the picker does not change it, so the application updates mode.",
         "The picker does not listen for changes to localStorage.",
         "Nothing is written until the saved mode has been read, so a saved choice is never replaced by the default.",
-        "With persist false the picker reads and writes no localStorage, never writes the document root and does not follow the operating system: mode and onModeChange are required, storageKey and defaultMode are refused, and System is only a choice the page resolves.",
+        "With persist false the picker reads and writes no localStorage, never writes the document root and does not follow the operating system: mode and onModeChange are required, storageKey and defaultMode are not typed, a defaultMode or a storageKey other than the default throws, and System is only a choice the page resolves.",
         "The picker is one radio group with one tab stop. Arrow keys move focus between the options, and Space or Enter selects the focused one.",
         "The default name is Color mode. aria-label or aria-labelledby replaces it."
       ],

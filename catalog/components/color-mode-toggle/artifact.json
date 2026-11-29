@@ -49,13 +49,13 @@
         "The default name is Toggle dark mode. Keep it, or give a name that does not change with the mode.",
         "To write the current mode beside the icon, control the toggle with mode and onModeChange and write the text from that state.",
         "A controlled toggle restores no saved mode, so the application chooses the starting mode.",
-        "With persist false the toggle reads and writes no localStorage and never writes the document root: mode and onModeChange are required, storageKey and defaultMode are refused, and the page applies the mode where it wants it.",
+        "With persist false the toggle reads and writes no localStorage and never writes the document root: mode and onModeChange are required, storageKey and defaultMode are not typed, a defaultMode or a storageKey other than the default throws, and the page applies the mode where it wants it.",
         "The animated appearance, the default, draws a sun that morphs into a moon in SVG in currentColor, once per change; reduced motion, from the operating system or data-muxui-motion=\"reduced\" on the toggle or an ancestor, shows the new shape at once.",
         "The icon appearance shows a static icon per mode, Lucide's Sun and Moon unless icons gives others, drawn with IconButton's variants and states; the icons swap with no transition.",
         "The icon shows the active scheme, not the one a press would select: a sun in light mode and a moon in dark mode.",
         "size takes IconButton's sizes on both appearances: sm is a 16 px icon, md and lg a 20 px one.",
         "Both appearances are one switch on a label, named Toggle dark mode by default, so the role, the checked state and the ref are the same.",
-        "An unknown appearance, size or variant throws, as do icons or a variant on the animated appearance."
+        "An unknown appearance, size or variant throws, as do icons, or a variant other than ghost, on the animated appearance."
       ],
       "accessibility": [
         "Reads bounded localStorage and prefers-color-scheme defaults without accessing browser globals during SSR.",
