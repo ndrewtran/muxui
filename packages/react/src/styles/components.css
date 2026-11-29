@@ -49,7 +49,7 @@
 .muxui-separator--vertical { block-size: auto; inline-size: 1px; min-block-size: auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  .muxui-breadcrumbs__link, .muxui-link, .muxui-disclosure__trigger, .muxui-disclosure__trigger-icon, .muxui-meter__fill, .muxui-progress-bar__fill { animation: none; transition: none; }
+  .muxui-breadcrumbs__link, .muxui-link, .muxui-disclosure__trigger, .muxui-disclosure__header::before, .muxui-disclosure__trigger-icon, .muxui-meter__fill, .muxui-progress-bar__fill { animation: none; transition: none; }
 }
 
 @media (forced-colors: active) {
@@ -1546,7 +1546,17 @@
   overflow: visible;
 }
 
+/* The trigger row's one-line height, from the tokens that size it: its padding and the taller of the label's line and
+   the chevron, at least a medium control. It is the trigger's minimum height, and the corner radius is capped at half
+   of it, so a closed item, only as tall as its row, never scales its corners down: the corners are the same closed and
+   open, and a radius past the cap is a pill in both. A title that wraps keeps the one-line corners. */
 .muxui-disclosure-group > .muxui-disclosure {
+  --muxui-disclosure-group-row-size: max(
+    var(--muxui-semantic-control-size-md),
+    calc(var(--muxui-semantic-control-padding-block) * 3
+      + max(var(--muxui-semantic-typography-text-line-height) * var(--muxui-semantic-typography-label-m-font-size), var(--muxui-component-disclosuregroup-icon-size)))
+  );
+  --muxui-disclosure-group-corner-radius: min(var(--muxui-component-disclosuregroup-radius), var(--muxui-disclosure-group-row-size) / 2);
   position: relative;
   align-items: stretch;
   width: 100%;
@@ -1578,23 +1588,52 @@
 .muxui-disclosure-group > .muxui-disclosure:first-child,
 .muxui-disclosure-group > .muxui-disclosure[data-muxui-state-expanded],
 .muxui-disclosure-group > .muxui-disclosure[data-muxui-state-expanded] + .muxui-disclosure {
-  border-top-left-radius: var(--muxui-component-disclosuregroup-radius);
-  border-top-right-radius: var(--muxui-component-disclosuregroup-radius);
+  border-top-left-radius: var(--muxui-disclosure-group-corner-radius);
+  border-top-right-radius: var(--muxui-disclosure-group-corner-radius);
 }
 
 .muxui-disclosure-group > .muxui-disclosure:last-child,
 .muxui-disclosure-group > .muxui-disclosure[data-muxui-state-expanded],
 .muxui-disclosure-group > .muxui-disclosure:has(+ .muxui-disclosure[data-muxui-state-expanded]) {
-  border-bottom-left-radius: var(--muxui-component-disclosuregroup-radius);
-  border-bottom-right-radius: var(--muxui-component-disclosuregroup-radius);
+  border-bottom-left-radius: var(--muxui-disclosure-group-corner-radius);
+  border-bottom-right-radius: var(--muxui-disclosure-group-corner-radius);
 }
 
 .muxui-disclosure-group > .muxui-disclosure:focus-within {
   z-index: 1;
 }
 
+/* The trigger's fill is the header's ::before, sized to the whole item so it takes the item's own corners in every
+   state and through the open and close motion, then clipped to the header's bottom edge so it never reaches the panel.
+   The clip reaches past the other three edges, so the focus ring keeps its outer edge there. */
 .muxui-disclosure-group > .muxui-disclosure > .muxui-disclosure__header {
   border-radius: inherit;
+  clip-path: inset(-100vmax -100vmax 0);
+}
+
+/* A focused trigger's ring reaches 1px below the header. The clip lets that edge through, and the ring covers the fill
+   that comes with it. */
+.muxui-disclosure-group > .muxui-disclosure > .muxui-disclosure__header:has(> .muxui-disclosure__trigger:is(:focus-visible, [data-muxui-state-focus-visible])) {
+  clip-path: inset(-100vmax -100vmax -1px);
+}
+
+.muxui-disclosure-group > .muxui-disclosure > .muxui-disclosure__header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: transparent;
+  pointer-events: none;
+  transition: background-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
+}
+
+.muxui-disclosure-group > .muxui-disclosure > .muxui-disclosure__header:has(> .muxui-disclosure__trigger:active:not([data-muxui-state-disabled], [data-muxui-state-pending]))::before {
+  background-color: var(--muxui-semantic-action-neutral-background-pressed);
+}
+
+.muxui-disclosure-group > .muxui-disclosure > .muxui-disclosure__header:has(> .muxui-disclosure__trigger:hover:not([data-muxui-state-disabled], [data-muxui-state-pending]))::before {
+  background-color: var(--muxui-semantic-action-neutral-background);
 }
 
 .muxui-disclosure-group > .muxui-disclosure > .muxui-disclosure__header > .muxui-disclosure__trigger {
@@ -1603,7 +1642,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-block-size: var(--muxui-semantic-control-size-md);
+  min-block-size: var(--muxui-disclosure-group-row-size);
   padding: calc(var(--muxui-semantic-control-padding-block) * 1.5) calc(var(--muxui-semantic-control-padding-inline) * 1.25);
   border: 0;
   border-radius: inherit;
@@ -1618,8 +1657,15 @@
   white-space: normal;
 }
 
-.muxui-disclosure-group > .muxui-disclosure > .muxui-disclosure__header > .muxui-disclosure__trigger:hover:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-  background-color: var(--muxui-semantic-action-neutral-background);
+/* The header draws the fill, so the trigger paints none of its own in any state. An open item's trigger is square where
+   the panel starts, so its focus ring follows the fill. */
+.muxui-disclosure-group > .muxui-disclosure > .muxui-disclosure__header > .muxui-disclosure__trigger:is(:hover, :active) {
+  background-color: transparent;
+}
+
+.muxui-disclosure-group > .muxui-disclosure[data-muxui-state-expanded] > .muxui-disclosure__header > .muxui-disclosure__trigger {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* The caller's title node is a direct child of the trigger. Its own flex or grid layout takes the label gap between an
