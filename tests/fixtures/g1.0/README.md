@@ -11,6 +11,7 @@ Test-only inputs. They own no token, binding or renderer fact.
   creates no package, export or support result.
 - `surface-solids.json`: every shipped theme's surface colours, light and dark,
   from before surfaces were composed, which
-  `packages/tokens/test/surface-ground.test.mjs` bounds the composed ones by.
+  `packages/tokens/test/surface-ground.test.mjs` and the painted-surface case
+  in `packages/react/test/browser/themes.test.mjs` bound the composed ones by.
 - `fixed-slice-needs.json`: the original observed token needs of the first
   component slices, kept as data.

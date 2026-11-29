@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
@@ -7,7 +9,9 @@ import { cssName, cssValue } from '@muxui/tokens/core';
 import source from '../../../../catalog/tokens/default-theme.json' with { type: 'json' };
 import { Button, Meter, TextField } from '../../generated/index.mjs';
 import { MUXUI_THEME_PRESETS, MUXUI_THEME_PRESETS_BY_ID } from '../../generated/themes.mjs';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+// Every theme's solid surface colours from before surfaces were composed.
+import surfaceSolids from '../../../../tests/fixtures/g1.0/surface-solids.json' with { type: 'json' };
+import { awaitFontsAndFrames, launchBrowser, packageRoot, pageShell, startServer } from './harness.mjs';
 
 const themeModes = [
   ['light', 'standard'],
@@ -409,5 +413,50 @@ test('Mux preset themes resolve compiler colors and live React scopes in Chrome'
   } finally {
     await browser?.close();
     await close();
+  }
+});
+
+test('every shipped theme paints opaque surfaces within 2 of 255 of its former solid colours in Chrome', { timeout: 120_000 }, async (t) => {
+  assert.deepEqual(Object.keys(surfaceSolids).sort(), ['default', ...MUXUI_THEME_PRESETS.map(({ id }) => id)].sort());
+  const css = (await Promise.all(['generated/styles.css', 'generated/themes.css'].map((path) => readFile(resolve(packageRoot, path), 'utf8')))).join('\n');
+  const probes = Object.keys(surfaceSolids).flatMap((id) => ['light', 'dark'].map((colorScheme) => (
+    `<div data-probe="${id}/${colorScheme}"${id === 'default' ? '' : ` data-muxui-theme="${id}"`} data-muxui-color-scheme="${colorScheme}"></div>`
+  ))).join('');
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html><head><style>${css}</style></head><body>${probes}</body></html>`);
+    // Each surface as painted: its colour filled over a transparent pixel, so alpha shows too.
+    const painted = await page.evaluate((solids) => {
+      const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+      return Object.fromEntries([...document.querySelectorAll('[data-probe]')].map((probe) => {
+        const [id, colorScheme] = probe.dataset.probe.split('/');
+        return [probe.dataset.probe, Object.fromEntries(Object.keys(solids[id][colorScheme]).map((name) => {
+          const sample = document.createElement('span');
+          sample.style.backgroundColor = `var(--muxui-semantic-surface-${name})`;
+          probe.append(sample);
+          context.clearRect(0, 0, 1, 1);
+          context.fillStyle = getComputedStyle(sample).backgroundColor;
+          context.fillRect(0, 0, 1, 1);
+          sample.remove();
+          return [name, [...context.getImageData(0, 0, 1, 1).data]];
+        }))];
+      }));
+    }, surfaceSolids);
+    const failures = [];
+    for (const [probe, surfaces] of Object.entries(painted)) {
+      const [id, colorScheme] = probe.split('/');
+      let largest = 0;
+      for (const [name, [red, green, blue, alpha]] of Object.entries(surfaces)) {
+        const solid = surfaceSolids[id][colorScheme][name];
+        const drift = Math.max(...[red, green, blue].map((value, index) => Math.abs(value - Number.parseInt(solid.slice(1 + index * 2, 3 + index * 2), 16))));
+        largest = Math.max(largest, drift);
+        if (alpha !== 255 || drift > 2) failures.push(`${probe} ${name}: painted rgba(${red}, ${green}, ${blue}, ${alpha}) against ${solid}`);
+      }
+      t.diagnostic(`${probe}: largest painted drift ${largest}`);
+    }
+    assert.deepEqual(failures, [], failures.join('\n'));
+  } finally {
+    await browser.close();
   }
 });
