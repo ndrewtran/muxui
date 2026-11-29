@@ -3594,6 +3594,11 @@
   :scope .muxui-tabs__tab:not([data-muxui-state-selected], [aria-selected='true']) {
     color: var(--muxui-component-tabs-tab-foreground);
   }
+
+  /* The muted label above outranks the unscoped hover colour as a scoped rule, so a hovered tab names it here. */
+  :scope .muxui-tabs__tab:is(:hover, [data-muxui-state-hovered]):not([data-muxui-state-selected], [aria-selected='true'], [data-muxui-state-disabled], [aria-disabled='true'], :active, [data-muxui-state-pressed]) {
+    color: var(--muxui-semantic-content-default);
+  }
 }
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
