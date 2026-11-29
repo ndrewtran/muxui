@@ -3,7 +3,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import test from 'node:test';
 import { ColorModeToggle } from '../../generated/index.mjs';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 const e = React.createElement;
 function ColorModeFixture() {
@@ -155,48 +155,51 @@ test('ColorModeToggle preserves full glyph motion and snaps system, self and anc
   }
 });
 
-test('ColorModeToggle draws its icon at IconButton\'s sizes in both appearances, and keeps it visible in forced colours', { timeout: 30_000 }, async () => {
-  const server = await startServer({ entries: ['generated/index.mjs'], pages: { '/sizes.html': page(SizesFixture) }, modules: { '/color-mode-toggle-entry.mjs': entry } });
-  const browser = await launchBrowser();
-  try {
-    // Control boxes 32, 36 and 40 px, the same as IconButton's, and icons of 16, 20 and 20 px.
-    const expected = { sm: { box: 32, icon: 16 }, md: { box: 36, icon: 20 }, lg: { box: 40, icon: 20 } };
-    for (const forcedColors of ['none', 'active']) {
-      const { tab, errors } = await open(browser, server, '/sizes.html', { forcedColors });
-      for (const appearance of ['animated', 'icon']) {
-        for (const size of ['sm', 'md', 'lg']) {
-          for (const mode of ['light', 'dark']) {
-            const name = `${appearance} ${size} ${mode}`;
-            const toggle = tab.locator(`label:has(input[aria-label="${name}"])`);
-            const drawn = await toggle.evaluate((node) => {
-              const box = node.getBoundingClientRect();
-              const icon = node.querySelector('svg').getBoundingClientRect();
-              return { width: box.width, height: box.height, icon: [icon.width, icon.height], centred: Math.abs((icon.left + icon.width / 2) - (box.left + box.width / 2)) < 0.5 };
-            });
-            assert.deepEqual(drawn, { width: expected[size].box, height: expected[size].box, icon: [expected[size].icon, expected[size].icon], centred: true }, `${name} (${forcedColors})`);
-            assert.ok(await inkOf(tab, toggle) > expected[size].icon, `${name} draws its icon (forced colours ${forcedColors})`);
+for (const engine of browserEngines()) {
+  test(`ColorModeToggle draws its icon at IconButton's sizes in both appearances, and keeps it visible in forced colours, in ${engine}`, { timeout: 60_000 }, async () => {
+    const server = await startServer({ entries: ['generated/index.mjs'], pages: { '/sizes.html': page(SizesFixture) }, modules: { '/color-mode-toggle-entry.mjs': entry } });
+    const browser = await launchBrowser(engine);
+    try {
+      // Control boxes 32, 36 and 40 px, the same as IconButton's, and icons of 16, 20 and 20 px.
+      const expected = { sm: { box: 32, icon: 16 }, md: { box: 36, icon: 20 }, lg: { box: 40, icon: 20 } };
+      // Playwright emulates forced colours in Chromium only.
+      for (const forcedColors of engine === 'chromium' ? ['none', 'active'] : ['none']) {
+        const { tab, errors } = await open(browser, server, '/sizes.html', { forcedColors });
+        for (const appearance of ['animated', 'icon']) {
+          for (const size of ['sm', 'md', 'lg']) {
+            for (const mode of ['light', 'dark']) {
+              const name = `${appearance} ${size} ${mode}`;
+              const toggle = tab.locator(`label:has(input[aria-label="${name}"])`);
+              const drawn = await toggle.evaluate((node) => {
+                const box = node.getBoundingClientRect();
+                const icon = node.querySelector('svg').getBoundingClientRect();
+                return { width: box.width, height: box.height, icon: [icon.width, icon.height], centred: Math.abs((icon.left + icon.width / 2) - (box.left + box.width / 2)) < 0.5 };
+              });
+              assert.deepEqual(drawn, { width: expected[size].box, height: expected[size].box, icon: [expected[size].icon, expected[size].icon], centred: true }, `${name} (${forcedColors})`);
+              assert.ok(await inkOf(tab, toggle) > expected[size].icon, `${name} draws its icon (forced colours ${forcedColors})`);
+            }
           }
         }
+        // The sun has rays and the moon a crescent, so the two shapes differ in ink.
+        const animatedSun = await inkOf(tab, tab.locator('label:has(input[aria-label="animated md light"])'));
+        const animatedMoon = await inkOf(tab, tab.locator('label:has(input[aria-label="animated md dark"])'));
+        assert.notEqual(animatedSun, animatedMoon, `the sun and the moon are different shapes (forced colours ${forcedColors})`);
+        // Keyboard focus sits on the hidden input, and the label shows the ring.
+        for (const appearance of ['animated', 'icon']) {
+          const toggle = tab.locator(`label:has(input[aria-label="${appearance} md light"])`);
+          // A key press first, so React Aria reads the focus as keyboard focus.
+          await tab.keyboard.press('Shift');
+          await toggle.locator('input').focus();
+          await tab.waitForFunction((label) => document.querySelector(`input[aria-label="${label}"]`).closest('label').hasAttribute('data-muxui-state-focus-visible'), `${appearance} md light`);
+          const ring = await toggle.evaluate((node) => { const style = getComputedStyle(node); return { outline: style.outlineStyle, width: style.outlineWidth, shadow: style.boxShadow }; });
+          assert.ok(ring.outline === 'solid' && ring.width === '2px' || ring.shadow !== 'none', `${appearance} shows a focus ring (${JSON.stringify(ring)}, forced colours ${forcedColors})`);
+        }
+        assert.deepEqual(errors, []);
+        await tab.close();
       }
-      // The sun has rays and the moon a crescent, so the two shapes differ in ink.
-      const animatedSun = await inkOf(tab, tab.locator('label:has(input[aria-label="animated md light"])'));
-      const animatedMoon = await inkOf(tab, tab.locator('label:has(input[aria-label="animated md dark"])'));
-      assert.notEqual(animatedSun, animatedMoon, `the sun and the moon are different shapes (forced colours ${forcedColors})`);
-      // Keyboard focus sits on the hidden input, and the label shows the ring.
-      for (const appearance of ['animated', 'icon']) {
-        const toggle = tab.locator(`label:has(input[aria-label="${appearance} md light"])`);
-        // A key press first, so React Aria reads the focus as keyboard focus.
-        await tab.keyboard.press('Shift');
-        await toggle.locator('input').focus();
-        await tab.waitForFunction((label) => document.querySelector(`input[aria-label="${label}"]`).closest('label').hasAttribute('data-muxui-state-focus-visible'), `${appearance} md light`);
-        const ring = await toggle.evaluate((node) => { const style = getComputedStyle(node); return { outline: style.outlineStyle, width: style.outlineWidth, shadow: style.boxShadow }; });
-        assert.ok(ring.outline === 'solid' && ring.width === '2px' || ring.shadow !== 'none', `${appearance} shows a focus ring (${JSON.stringify(ring)}, forced colours ${forcedColors})`);
-      }
-      assert.deepEqual(errors, []);
-      await tab.close();
+    } finally {
+      await browser.close();
+      await server.close();
     }
-  } finally {
-    await browser.close();
-    await server.close();
-  }
-});
+  });
+}
