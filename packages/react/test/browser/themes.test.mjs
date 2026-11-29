@@ -416,6 +416,24 @@ test('Mux preset themes resolve compiler colors and live React scopes in Chrome'
   }
 });
 
+// Each listed surface as painted under its probe: its colour filled over a transparent pixel, so alpha shows too.
+function paintSurfaces(page, namesByProbe) {
+  return page.evaluate((names) => {
+    const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    return Object.fromEntries([...document.querySelectorAll('[data-probe]')].map((probe) => [probe.dataset.probe, Object.fromEntries(names[probe.dataset.probe].map((name) => {
+      const sample = document.createElement('span');
+      sample.style.backgroundColor = `var(--muxui-semantic-surface-${name})`;
+      probe.append(sample);
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = getComputedStyle(sample).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      sample.remove();
+      return [name, [...context.getImageData(0, 0, 1, 1).data]];
+    }))]));
+  }, namesByProbe);
+}
+const hexChannels = (hex) => [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
+
 test('every shipped theme paints opaque surfaces within 2 of 255 of its former solid colours in Chrome', { timeout: 120_000 }, async (t) => {
   assert.deepEqual(Object.keys(surfaceSolids).sort(), ['default', ...MUXUI_THEME_PRESETS.map(({ id }) => id)].sort());
   const css = (await Promise.all(['generated/styles.css', 'generated/themes.css'].map((path) => readFile(resolve(packageRoot, path), 'utf8')))).join('\n');
@@ -426,35 +444,60 @@ test('every shipped theme paints opaque surfaces within 2 of 255 of its former s
   try {
     const page = await browser.newPage();
     await page.setContent(`<!doctype html><html><head><style>${css}</style></head><body>${probes}</body></html>`);
-    // Each surface as painted: its colour filled over a transparent pixel, so alpha shows too.
-    const painted = await page.evaluate((solids) => {
-      const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
-      return Object.fromEntries([...document.querySelectorAll('[data-probe]')].map((probe) => {
-        const [id, colorScheme] = probe.dataset.probe.split('/');
-        return [probe.dataset.probe, Object.fromEntries(Object.keys(solids[id][colorScheme]).map((name) => {
-          const sample = document.createElement('span');
-          sample.style.backgroundColor = `var(--muxui-semantic-surface-${name})`;
-          probe.append(sample);
-          context.clearRect(0, 0, 1, 1);
-          context.fillStyle = getComputedStyle(sample).backgroundColor;
-          context.fillRect(0, 0, 1, 1);
-          sample.remove();
-          return [name, [...context.getImageData(0, 0, 1, 1).data]];
-        }))];
-      }));
-    }, surfaceSolids);
+    const painted = await paintSurfaces(page, Object.fromEntries(Object.entries(surfaceSolids).flatMap(([id, schemes]) => (
+      Object.entries(schemes).map(([colorScheme, solids]) => [`${id}/${colorScheme}`, Object.keys(solids)])
+    ))));
     const failures = [];
     for (const [probe, surfaces] of Object.entries(painted)) {
       const [id, colorScheme] = probe.split('/');
       let largest = 0;
       for (const [name, [red, green, blue, alpha]] of Object.entries(surfaces)) {
         const solid = surfaceSolids[id][colorScheme][name];
-        const drift = Math.max(...[red, green, blue].map((value, index) => Math.abs(value - Number.parseInt(solid.slice(1 + index * 2, 3 + index * 2), 16))));
+        const drift = Math.max(...[red, green, blue].map((value, index) => Math.abs(value - hexChannels(solid)[index])));
         largest = Math.max(largest, drift);
         if (alpha !== 255 || drift > 2) failures.push(`${probe} ${name}: painted rgba(${red}, ${green}, ${blue}, ${alpha}) against ${solid}`);
       }
       t.diagnostic(`${probe}: largest painted drift ${largest}`);
     }
+    assert.deepEqual(failures, [], failures.join('\n'));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a raw CSS rule that swaps only the neutral reference colours paints the default surfaces exactly at the swapped steps in Chrome', { timeout: 60_000 }, async () => {
+  // An invented cool ramp: each default neutral step's average lightness, shifted towards blue.
+  const ramp = Object.fromEntries(Object.entries(source.tokens).filter(([id]) => /^reference\.color\.neutral-\d+$/u.test(id)).map(([id, { value }]) => {
+    const average = hexChannels(value).reduce((sum, channel) => sum + channel, 0) / 3;
+    return [id, `#${[-6, -2, 3].map((shift) => Math.min(255, Math.max(0, Math.round(average + shift))).toString(16).padStart(2, '0')).join('')}`];
+  }));
+  // The reference step a surface aliases in a scheme, or null where the chain meets a mix (the dark page colour).
+  const referenceStep = (id, colorScheme) => {
+    const definition = source.tokens[id];
+    const branch = { ...definition, ...definition.modes?.[`colorScheme.${colorScheme}`] };
+    if (branch.mix) return null;
+    return branch.alias ? referenceStep(branch.alias, colorScheme) : id;
+  };
+  const expected = Object.fromEntries(['light', 'dark'].map((colorScheme) => [colorScheme, Object.fromEntries(Object.keys(source.tokens)
+    .filter((id) => id.startsWith('semantic.surface.'))
+    .flatMap((id) => { const step = referenceStep(id, colorScheme); return step ? [[id.slice('semantic.surface.'.length), step]] : []; }))]));
+  const swap = `:root {\n${Object.entries(ramp).map(([id, value]) => `  ${cssName(id)}: ${value};`).join('\n')}\n}`;
+  const css = await readFile(resolve(packageRoot, 'generated/styles.css'), 'utf8');
+  const probes = ['light', 'dark'].map((colorScheme) => `<div data-probe="${colorScheme}" data-muxui-color-scheme="${colorScheme}"></div>`).join('');
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html><head><style>${css}</style><style>${swap}</style></head><body>${probes}</body></html>`);
+    const painted = await paintSurfaces(page, Object.fromEntries(Object.entries(expected).map(([colorScheme, steps]) => [colorScheme, Object.keys(steps)])));
+    const failures = [];
+    for (const [colorScheme, steps] of Object.entries(expected)) {
+      for (const [name, step] of Object.entries(steps)) {
+        assert.notEqual(ramp[step], source.tokens[step].value, `${step} is swapped`);
+        const actual = painted[colorScheme][name];
+        if (actual.join() !== [...hexChannels(ramp[step]), 255].join()) failures.push(`${colorScheme} ${name}: painted rgba(${actual.join(', ')}) against ${step} ${ramp[step]}`);
+      }
+    }
+    assert.ok(Object.keys(expected.light).length >= 11 && Object.keys(expected.dark).length >= 11, 'every surface but the dark page colour is checked');
     assert.deepEqual(failures, [], failures.join('\n'));
   } finally {
     await browser.close();
