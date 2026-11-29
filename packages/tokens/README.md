@@ -57,9 +57,11 @@ canonical source through `{ source }`:
   The default theme's surfaces are plain aliases of neutral steps, so a theme
   that swaps only neutral colours in raw CSS keeps exact surfaces.
   `surfacesByMode` holds each scheme's composed surfaces: the page colour with
-  the neutral tint and weight that `fitScaleSurface` finds nearest each solid
-  step in `theme.scale.surfaces`, measured on unrounded channels as the browser
-  composes nested mixes (`composedChannels`). A surface where nothing opaque
+  the neutral tint (one of `theme.scale.surfaces.tints`: neutral-50, -90, -100
+  and the lighter -30, earlier first on a tie) and weight that
+  `fitScaleSurface` finds nearest each solid step in `theme.scale.surfaces`,
+  measured on unrounded channels as the browser composes nested mixes
+  (`composedChannels`). A surface where nothing opaque
   lands within 2 of 255 is left out and keeps its plain alias. Surfaces stay
   out of `assignments`, so a document's own value for a surface wins.
   `compileThemeAuthoringDocument` runs the same fit on every document's own

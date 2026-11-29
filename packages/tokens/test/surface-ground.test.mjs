@@ -41,6 +41,14 @@ test('the fit bounds nested mixes as the browser composes them, without rounding
   assert.ok(composedDrift(tokens, 'semantic.surface.subtle', solids['monochrome-mountain-meadow'].dark.subtle) <= 2);
 });
 
+test('a tinted light ramp fits its lighter surfaces to the neutral-30 tint', () => {
+  // Harbour's cool neutrals: neutral-50 over the page colour drifts towards grey, neutral-30 keeps the cast.
+  const tokens = compileScalePresetTheme({ source, collection: 'standard', presetId: 'harbour', modes: { colorScheme: 'light' } }).compiled.tokens;
+  for (const name of ['canvas', 'raised', 'subtle', 'hover']) {
+    assert.equal(tokens[`semantic.surface.${name}`].mix?.token, 'semantic.color.neutral-30', name);
+  }
+});
+
 // The default theme's surfaces on origin/main: plain aliases of neutral steps, so neutral colours swapped in raw CSS flow through.
 const plainSurfaces = {
   light: {

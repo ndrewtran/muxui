@@ -91,10 +91,10 @@ The default theme's `semantic.surface.*` roles are plain aliases of neutral step
 Presets and themes compiled through the authoring tools, Scale or not, compose each surface except `background`, `muted`, `strong`, `contrast` and dark `track` from the page colour with a neutral tint mixed over it:
 
 ```css
---muxui-semantic-surface-canvas: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 6.7%, var(--muxui-semantic-surface-background));
+--muxui-semantic-surface-canvas: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 13.6%, var(--muxui-semantic-surface-background));
 ```
 
-The tint is the theme's own neutral-50, neutral-90 or neutral-100 step, and its strength is fitted to the theme's own palette per colour scheme, so each surface, composed as the browser composes it, stays within 2 of 255 per channel of the neutral step it stands for (`theme.scale.surfaces` lists those steps). The result is opaque, so a surface hides what is under it and its contrast with text is one known value. Where no tint gets that close, or the page colour or tint is translucent, the surface keeps its plain alias. Most monochrome presets keep plain surfaces this way, because their ramps have no neutral to tint with. A document that leaves the page colour, tints and those steps as the default's keeps the plain aliases too.
+The tint is the theme's own neutral-50, neutral-90, neutral-100 or neutral-30 step (the lighter neutral-30 lets a tinted ramp keep its colour at the light end), and its strength is fitted to the theme's own palette per colour scheme, so each surface, composed as the browser composes it, stays within 2 of 255 per channel of the neutral step it stands for (`theme.scale.surfaces` lists those steps). The result is opaque, so a surface hides what is under it and its contrast with text is one known value. Where no tint gets that close, or the page colour or tint is translucent, the surface keeps its plain alias. Monochrome presets keep plain aliases for some surfaces this way, mostly in dark, because their ramps have little neutral to tint with. A document that leaves the page colour, tints and those steps as the default's keeps the plain aliases too.
 
 To set a surface yourself, give its token a hex `value` in an authoring document's `overrides`, or a `value` with a `mix`. Your value wins over the generated one. Overrides cannot alias another token: a `mix` at weight `1` paints that token alone.
 

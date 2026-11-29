@@ -503,7 +503,8 @@
         "tints": [
           "semantic.color.neutral-50",
           "semantic.color.neutral-90",
-          "semantic.color.neutral-100"
+          "semantic.color.neutral-100",
+          "semantic.color.neutral-30"
         ],
         "solids": {
           "semantic.surface.canvas": {
