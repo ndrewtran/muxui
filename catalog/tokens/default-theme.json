@@ -741,7 +741,7 @@
         "space": "srgb",
         "token": "semantic.color.neutral-90",
         "color": "semantic.surface.background",
-        "weight": 0.884
+        "weight": 0.882
       },
       "modes": {
         "colorScheme.dark": {
@@ -749,7 +749,7 @@
             "space": "srgb",
             "token": "semantic.color.neutral-90",
             "color": "semantic.surface.background",
-            "weight": 0.871
+            "weight": 0.872
           }
         }
       }
@@ -889,7 +889,7 @@
         "space": "srgb",
         "token": "semantic.color.neutral-50",
         "color": "semantic.surface.background",
-        "weight": 0.768
+        "weight": 0.771
       },
       "modes": {
         "colorScheme.dark": {
@@ -897,7 +897,7 @@
             "space": "srgb",
             "token": "semantic.color.neutral-50",
             "color": "semantic.surface.background",
-            "weight": 0.753
+            "weight": 0.757
           }
         }
       }
@@ -912,7 +912,7 @@
         "space": "srgb",
         "token": "semantic.color.neutral-50",
         "color": "semantic.surface.background",
-        "weight": 0.299
+        "weight": 0.3
       },
       "modes": {
         "colorScheme.dark": {
@@ -920,7 +920,7 @@
             "space": "srgb",
             "token": "semantic.color.neutral-50",
             "color": "semantic.surface.background",
-            "weight": 0.753
+            "weight": 0.757
           }
         }
       }
@@ -1517,7 +1517,7 @@
         "space": "srgb",
         "token": "semantic.color.neutral-50",
         "color": "semantic.surface.background",
-        "weight": 0.066
+        "weight": 0.067
       },
       "modes": {
         "colorScheme.dark": {
@@ -1540,7 +1540,7 @@
         "space": "srgb",
         "token": "semantic.color.neutral-50",
         "color": "semantic.surface.background",
-        "weight": 0.066
+        "weight": 0.067
       },
       "modes": {
         "colorScheme.dark": {
@@ -1563,15 +1563,15 @@
         "space": "srgb",
         "token": "semantic.color.neutral-50",
         "color": "semantic.surface.background",
-        "weight": 0.111
+        "weight": 0.113
       },
       "modes": {
         "colorScheme.dark": {
           "mix": {
             "space": "srgb",
-            "token": "semantic.color.neutral-50",
+            "token": "semantic.color.neutral-90",
             "color": "semantic.surface.background",
-            "weight": 0.071
+            "weight": 0.037
           }
         }
       }
@@ -1586,7 +1586,7 @@
         "space": "srgb",
         "token": "semantic.color.neutral-50",
         "color": "semantic.surface.background",
-        "weight": 0.159
+        "weight": 0.16
       },
       "modes": {
         "colorScheme.dark": {
@@ -1594,7 +1594,7 @@
             "space": "srgb",
             "token": "semantic.color.neutral-50",
             "color": "semantic.surface.background",
-            "weight": 0.117
+            "weight": 0.121
           }
         }
       }

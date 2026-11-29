@@ -56,8 +56,9 @@ canonical source through `{ source }`:
   foreground.
   `surfacesByMode` holds each scheme's composed surfaces: the page colour with
   the neutral tint and weight that `fitScaleSurface` finds nearest each solid
-  step in `theme.scale.surfaces`, or that solid step where nothing lands within
-  2 of 255. They stay out of `assignments`, so a document's own value for a
+  step in `theme.scale.surfaces`, measured on unrounded channels as the browser
+  composes nested mixes (`composedChannels`), or that solid step where nothing
+  opaque lands within 2 of 255. They stay out of `assignments`, so a document's own value for a
   surface wins. `compileThemeAuthoringDocument` runs the same fit on every
   document's effective neutral steps, with or without Scale inputs.
 - `scaleForegrounds(palette, { pivot, algorithm })` returns the chosen text,

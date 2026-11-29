@@ -1,4 +1,4 @@
-import { compilePureTokenGraph, cssDeclaration, mixColor, validatePureLiteral } from './core.mjs';
+import { compilePureTokenGraph, cssDeclaration, validatePureLiteral } from './core.mjs';
 import { BLACKEN_WEIGHT, NAMED_SHADES, NEUTRAL_SHADES, blackenHex, generatePalette, generateMonochromePalette, getApcaContrast, getContrastRatio as contrastRatio } from './scale-palette.mjs';
 export { NAMED_SHADES, NEUTRAL_SHADES, randomScaleBaseColor } from './scale-palette.mjs';
 export { getApcaContrast as getScaleApcaContrast, getContrastRatio as getScaleContrastRatio } from './scale-palette.mjs';
@@ -298,55 +298,82 @@ function modePalettes(named, neutral) {
 }
 
 function channels(hex) { return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)); }
+function hexChannels(hex) { return [...channels(hex), hex.length === 9 ? Number.parseInt(hex.slice(7, 9), 16) / 255 : 1]; }
+const TOKEN_REFERENCE = /^(?:reference|semantic|component)\./u;
+
+/**
+ * A compiled colour token as the browser composes it: nested srgb mixes are
+ * followed without rounding between them, as color-mix keeps fractional
+ * channels. Returns [red, green, blue] on 0..255 and alpha on 0..1.
+ *
+ * @param {Record<string, { value: string, mix?: { token: string, color: string, weight: number } }>} tokens compiled tokens
+ * @param {string} id
+ */
+export function composedChannels(tokens, id) {
+  const { value, mix } = tokens[id];
+  if (!mix) return hexChannels(value);
+  const left = composedChannels(tokens, mix.token);
+  const right = TOKEN_REFERENCE.test(mix.color) ? composedChannels(tokens, mix.color) : hexChannels(mix.color);
+  const { weight } = mix;
+  // Premultiplied, as mixColor and color-mix do; two opaque colours stay exactly opaque.
+  const alpha = left[3] === 1 && right[3] === 1 ? 1 : left[3] * weight + right[3] * (1 - weight);
+  const mixed = [0, 1, 2].map((index) => alpha === 0 ? 0 : (left[index] * left[3] * weight + right[index] * right[3] * (1 - weight)) / alpha);
+  return [...mixed, alpha];
+}
 
 /**
  * Fit one composed surface: the tint and weight (in thousandths) whose srgb mix
  * over the ground lands nearest the solid colour, by the largest channel
- * difference. Ties keep the smaller total difference, then the earlier tint,
- * then the lower weight. Returns null when no tint can move the ground.
+ * difference, measured unrounded. Ties keep the smaller total difference, then
+ * the earlier tint, then the lower weight. Only an opaque tint over an opaque
+ * ground is a candidate, so the result is always opaque. Returns null when no
+ * tint can move the ground.
  *
- * @param {{ ground: string, solid: string, tints: Record<string, string> }} colors opaque hex values; tints keyed by token id
+ * @param {{ ground: number[], solid: string, tints: Record<string, number[]> }} colors ground and tints as `composedChannels` gives them; the solid an opaque hex; tints keyed by token id
  */
 export function fitScaleSurface({ ground, solid, tints }) {
-  const groundChannels = channels(ground);
+  if (ground[3] !== 1) return null;
   const solidChannels = channels(solid);
   let best = null;
-  for (const [tint, tintHex] of Object.entries(tints)) {
-    const tintChannels = channels(tintHex);
+  for (const [tint, tintChannels] of Object.entries(tints)) {
+    if (tintChannels[3] !== 1) continue;
     // The best weight lies between the channels' exact weights; search that window only.
-    const exact = groundChannels.flatMap((value, index) => tintChannels[index] === value ? [] : [(solidChannels[index] - value) / (tintChannels[index] - value)]);
+    const exact = [0, 1, 2].flatMap((index) => tintChannels[index] === ground[index] ? [] : [(solidChannels[index] - ground[index]) / (tintChannels[index] - ground[index])]);
     if (exact.length === 0) continue;
     const low = Math.max(0, Math.floor((Math.min(...exact) - 0.01) * 1000));
     const high = Math.min(1000, Math.ceil((Math.max(...exact) + 0.01) * 1000));
     for (let step = low; step <= high; step += 1) {
       const weight = step / 1000;
-      const hex = mixColor(tintHex, ground, weight);
-      const differences = channels(hex).map((value, index) => Math.abs(value - solidChannels[index]));
+      const mixed = [0, 1, 2].map((index) => tintChannels[index] * weight + ground[index] * (1 - weight));
+      const differences = mixed.map((value, index) => Math.abs(value - solidChannels[index]));
       const drift = Math.max(...differences);
       const total = differences[0] + differences[1] + differences[2];
-      if (!best || drift < best.drift || (drift === best.drift && total < best.total)) best = { tint, weight, hex, drift, total };
+      if (!best || drift < best.drift || (drift === best.drift && total < best.total)) best = { tint, weight, mixed, drift, total };
     }
   }
-  return best && { tint: best.tint, weight: best.weight, hex: best.hex, drift: best.drift };
+  if (!best) return null;
+  const hex = `#${best.mixed.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
+  return { tint: best.tint, weight: best.weight, hex, drift: best.drift };
 }
 
 /*
  * Each surface in `theme.scale.surfaces.solids` is the page colour with a
  * neutral tint over it, fitted to the solid step it stands for in this
- * palette. A surface no tint can reach within SURFACE_DRIFT_LIMIT keeps the
- * solid step. A scheme a surface does not list keeps the source's own alias.
+ * palette. A surface no opaque tint can reach within SURFACE_DRIFT_LIMIT, or
+ * any surface over a translucent page colour, keeps the solid step. A scheme a
+ * surface does not list keeps the source's own alias.
  * With `changedOnly`, a fit equal to the source's own mix is left out.
  */
 function composedSurfaces(source, overrides, colorScheme, { changedOnly = false } = {}) {
   const { ground, tints, solids } = source.theme.scale.surfaces;
   const { tokens } = compilePureTokenGraph(source, { modes: { colorScheme }, overrides, allowReferenceOverrides: true });
-  const groundHex = tokens[ground].value;
-  const tintHexes = Object.fromEntries(tints.map((id) => [id, tokens[id].value]));
+  const groundChannels = composedChannels(tokens, ground);
+  const tintChannels = Object.fromEntries(tints.map((id) => [id, composedChannels(tokens, id)]));
   const output = {};
   for (const [id, steps] of Object.entries(solids)) {
     if (steps[colorScheme] === undefined) continue;
     const solid = tokens[steps[colorScheme]].value;
-    const fit = fitScaleSurface({ ground: groundHex, solid, tints: tintHexes });
+    const fit = fitScaleSurface({ ground: groundChannels, solid, tints: tintChannels });
     const surface = fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1
       ? { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } }
       : typedColor(solid);
