@@ -182,7 +182,7 @@ for (const engine of browserEngines()) {
       }
       // Inline: the message, the Link in it and the Button's label on its fill at rest, hover and press keep 4.5:1 on every tone's
       // tint, the icon 3:1, and the Button is raised by a shadow. Hover keeps the fill and lifts the shadow; the fill at rest, hover
-      // and press stands at least 1.05:1 from every tone's ground, so the Button never melts into it.
+      // and press stands at least 1.05:1 from every tone's ground, so the Button never melts into it, and press stands 1.05:1 from rest.
       const lowestInline = { text: Infinity, link: Infinity, button: Infinity, icon: Infinity };
       for (const scheme of ['light', 'dark']) {
         await tab.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
@@ -212,12 +212,13 @@ for (const engine of browserEngines()) {
           await tab.mouse.up();
           assert.equal(hover.fill, read.fill, `${at}: the Button keeps its fill on hover`);
           assert.notEqual(hover.shadow, read.shadow, `${at}: the Button lifts on hover`);
-          assert.notEqual(pressed.fill, hover.fill, `${at}: the Button's press shows`);
           const ground = groundOf(read);
           const fills = Object.fromEntries(Object.entries({ rest: read, hover, pressed }).map(([state, { fill }]) => [state, contrastRatio(parseColor(fill), ground)]));
           for (const [state, ratio] of Object.entries(fills)) check(`${at} button fill ${state} on the ground`, ratio, 1.05);
+          const pressFromRest = contrastRatio(parseColor(pressed.fill), parseColor(read.fill));
+          check(`${at} button press against rest`, pressFromRest, 1.05);
           const shadowOn = (value) => contrastRatio(colorsIn(value).findLast(({ a }) => a > 0), ground).toFixed(3);
-          t.diagnostic(`${at}: Button fill on the ground rest ${fills.rest.toFixed(3)}, hover ${fills.hover.toFixed(3)}, press ${fills.pressed.toFixed(3)}; shadow colour rest ${shadowOn(read.shadow)}, hover ${shadowOn(hover.shadow)}`);
+          t.diagnostic(`${at}: Button fill on the ground rest ${fills.rest.toFixed(3)}, hover ${fills.hover.toFixed(3)}, press ${fills.pressed.toFixed(3)}, press against rest ${pressFromRest.toFixed(3)}; shadow colour rest ${shadowOn(read.shadow)}, hover ${shadowOn(hover.shadow)}`);
           const ratios = {
             text: contrastRatio(parseColor(read.text), ground),
             link: contrastRatio(parseColor(read.link), ground),

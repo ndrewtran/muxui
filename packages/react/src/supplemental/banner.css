@@ -214,13 +214,13 @@
 
 /* BUTTONS IN AN INLINE BANNER. The one rule for their look: a neutral Button is filled with the page's surface and raised by its
    shadow, so it shows as a shape on the Banner. Hover keeps the fill, since a darker one can match a tone's ground, and lifts the
-   Button one elevation, to floating. Press settles it back to raised and mixes 12% black into the fill: in light that goes past
-   every tone's ground, and in dark, where every ground is lighter than the surface, it moves away from them. Its label, focus ring
-   and forced colours are the Button's own. */
+   Button one elevation, to floating. Press settles it back to raised and mixes 17% of the strong surface into the fill, which in
+   light darkens it past every tone's ground and in dark lightens it to between them, at least 1.1:1 from each on the default
+   theme. Its label, focus ring and forced colours are the Button's own. */
 .muxui-banner[data-muxui-placement='inline'] .muxui-banner__actions .muxui-button[data-muxui-variant='neutral'] {
   --muxui-button-background: var(--muxui-semantic-surface-background);
   --muxui-button-background-hover: var(--muxui-semantic-surface-background);
-  --muxui-button-background-pressed: color-mix(in srgb, black 12%, var(--muxui-semantic-surface-background));
+  --muxui-button-background-pressed: color-mix(in srgb, var(--muxui-semantic-surface-strong) 17%, var(--muxui-semantic-surface-background));
   --muxui-button-shadow: var(--muxui-semantic-elevation-raised);
 }
 
