@@ -313,6 +313,7 @@ test('Storybook colour audit accepts only an inline Banner\'s own tone edge, the
       const accepted = inline('accepted', 'brand', `border:1px solid ${edge(scheme, 'brand')}`);
       const offenders = [
         ['wrong-tone', 'border-top-color', inline('wrong-tone', 'success', `border:1px solid ${edge(scheme, 'brand')}`)],
+        ['no-tone', 'border-top-color', `<div id="no-tone" class="muxui-banner" data-muxui-placement="inline" style="${box};border:1px solid ${edge(scheme, 'neutral')}"></div>`],
         ['plain', 'border-top-color', `<div id="plain" style="${box};border:1px solid ${edge(scheme, 'brand')}"></div>`],
         ['page-banner', 'border-top-color', `<div id="page-banner" class="muxui-banner" data-muxui-tone="brand" style="${box};border:1px solid ${edge(scheme, 'brand')}"></div>`],
         ['other-weight', 'border-top-color', inline('other-weight', 'brand', `border:1px solid ${edge(scheme, 'brand', 30)}`)],

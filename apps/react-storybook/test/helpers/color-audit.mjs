@@ -130,8 +130,8 @@ export function collectStorybookPaints({ tokens, scope = 'manager', canvasPaints
   function bannerEdgeToken(element, pseudo, property, key, sets) {
     if (pseudo || !/^border-(?:top|right|bottom|left)-color$/u.test(property)) return undefined;
     if (!element.matches('.muxui-banner[data-muxui-placement="inline"]')) return undefined;
-    // A missing tone falls back to the base rule's icon colour, as in banner.css.
-    const edge = sets.bannerEdges.get(element.getAttribute('data-muxui-tone') ?? 'neutral');
+    // Banner always writes its tone, neutral included, so an element without one is not a Banner's edge.
+    const edge = sets.bannerEdges.get(element.getAttribute('data-muxui-tone'));
     return edge?.key === key ? edge.tokenId : undefined;
   }
 
