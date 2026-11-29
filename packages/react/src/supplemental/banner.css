@@ -1,7 +1,7 @@
-/* Banner: a page-level notice. Each tone sets two colours, the ground and the foreground, and the tint a subtle Banner lays over
+/* Banner: a notice, across the top of the page or inline in the content. Each tone sets two colours, the ground and the foreground, and the tint a subtle Banner lays over
    the surface. The text, the icon, the Link, the action Buttons and every focus ring draw only those two colours, so each keeps
    the message's own contrast at rest, hover and press. Only the dismiss icon, which needs 3:1 rather than 4.5:1, sits on a fill
-   mixed from the foreground. */
+   mixed from the foreground. An inline Banner is subtle only, so its own controls draw the page's colours on the tint. */
 .muxui-banner {
   --muxui-banner-ground: var(--muxui-semantic-surface-background);
   --muxui-banner-tint: var(--muxui-semantic-action-neutral-background);
@@ -152,6 +152,66 @@
   flex: none;
 }
 
+/* Inline: a block inside the content. A 1px edge mixed lightly from the tone's icon colour and the container radius hold it apart
+   on any ground. The icon sits on the first line, the title on a line of its own, the message is a block that can hold
+   paragraphs and lists, and the actions go under the text. The dismiss button stays at the end of the first line. */
+.muxui-banner[data-muxui-placement='inline'] {
+  align-items: start;
+  border: 1px solid color-mix(in srgb, var(--muxui-banner-icon) 20%, transparent);
+  border-radius: var(--muxui-semantic-shape-container-radius);
+}
+
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--muxui-semantic-layout-description-gap) var(--muxui-semantic-layout-group-gap);
+}
+
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__body:has(> .muxui-banner__icon) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* Centres the 1rem icon on the first line of text. */
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__icon {
+  margin-block-start: calc((1lh - 1rem) / 2);
+}
+
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__text {
+  display: grid;
+  gap: var(--muxui-semantic-layout-description-gap);
+}
+
+/* Block children of the message, such as paragraphs and lists, sit a description gap apart; text and links stay inline. */
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__message > * {
+  margin-block: 0;
+}
+
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__message > * + * {
+  margin-block-start: var(--muxui-semantic-layout-description-gap);
+}
+
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__actions {
+  grid-column: -2;
+  gap: var(--muxui-semantic-layout-tight-gap);
+}
+
+/* A form in the actions, such as one that posts without script, lays out with the other controls. */
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__actions > form {
+  display: contents;
+}
+
+/* The dismiss button is taller than a line, so it reaches into the padding to stay level with the first line. */
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__dismiss {
+  margin-block: calc((var(--muxui-semantic-typography-text-s-font-size) * var(--muxui-semantic-typography-supporting-line-height) - var(--muxui-control-size-sm)) / 2);
+}
+
+/* BUTTONS IN AN INLINE BANNER. The one rule for their look: a neutral Button keeps its own fill, hover and press, and takes a
+   1px edge of 18% of the foreground, so it shows as a shape on the tint. Forced colours replace it with ButtonText. */
+.muxui-banner[data-muxui-placement='inline'] .muxui-banner__actions .muxui-button[data-muxui-variant='neutral'] {
+  --muxui-button-border: color-mix(in srgb, var(--muxui-banner-foreground) 18%, transparent);
+}
+
 /* The controls' own recipe, outside forced colours, where they keep their system colours. */
 @media (forced-colors: none) {
   /* The first action is the foreground filled with the ground as its label. Hover underlines the label; press rings it inside
@@ -238,6 +298,11 @@
     background-color: Canvas;
     background-image: none;
     color: CanvasText;
+  }
+
+  /* Inline's edge goes all the way round. */
+  .muxui-banner[data-muxui-placement='inline'] {
+    border-color: CanvasText;
   }
 
   .muxui-banner__icon {

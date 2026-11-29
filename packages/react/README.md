@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:b9b91e2ffd4ef0c577c09c26061d1877ee53c09546ce2fccfd6e5a606a026f32 -->
+<!-- @generated-content-sha256: sha256:b1d15a1c09bca7b38d26a1be1418d4412b6a641c9607f22473190816d1d8694b -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -147,7 +147,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Autocomplete | experimental | . | .muxui-autocomplete | label, description, errorMessage, value, defaultValue, disabled, size, readOnly, required, invalid, name, items, placeholder |
 | Avatar | experimental | . | .muxui-avatar | size |
 | Badge | experimental | . | .muxui-badge | tone, variant, icon, label |
-| Banner | experimental | . | .muxui-banner | title, icon, tone, emphasis, customColor, align, actions, link, dismissible, dismissed, defaultDismissed, dismissLabel, label, alert |
+| Banner | experimental | . | .muxui-banner | placement, title, icon, tone, emphasis, customColor, align, actions, link, dismissible, dismissed, defaultDismissed, dismissLabel, label, alert, role |
 | Breadcrumbs | experimental | . | .muxui-breadcrumbs | items |
 | Button | experimental | . | .muxui-button | disabled, pending, showTextWhileLoading, variant, size |
 | ButtonGroup | experimental | . | .muxui-button-group | orientation, attached, disabled, role |

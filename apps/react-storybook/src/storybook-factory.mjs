@@ -1444,8 +1444,19 @@ Object.assign(ADAPTERS, {
   // Badge owns its tone, variant and label; the adapter gives it an icon and a short role as its text.
   Badge: ({ children, ...args }) => e(MuxUI.Badge, { ...args, icon: args.icon ?? e(SidebarSpecimenIcon) }, fallback(children, 'Moderator')),
   // The message is the children. The adapter always shows the dismiss button and gives the notice an icon, a title, an action
-  // when none is passed and a link, so every part renders.
-  Banner: ({ actions, ...args }) => e(MuxUI.Banner, {
+  // when none is passed and a link, so every part renders. Inline takes no link, colour or centring, so those page-only args are
+  // left out and its action is a Button node.
+  Banner: ({ actions, ...args }) => args.placement === 'inline' ? e(MuxUI.Banner, {
+    placement: 'inline',
+    role: args.role,
+    tone: args.tone,
+    title: fallback(args.title, 'Saved'),
+    icon: fallback(args.icon, e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('circle', { cx: 12, cy: 12, r: 10 }), e('path', { d: 'M12 16v-4M12 8h.01' }))),
+    actions: e(MuxUI.Button, { size: 'sm', variant: 'neutral' }, 'Undo'),
+    dismissible: true,
+    dismissLabel: args.dismissLabel,
+    onDismiss: args.onDismiss,
+  }, 'Your changes are saved. They show on your profile now.') : e(MuxUI.Banner, {
     ...args,
     title: fallback(args.title, 'Planned maintenance'),
     icon: fallback(args.icon, e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('circle', { cx: 12, cy: 12, r: 10 }), e('path', { d: 'M12 16v-4M12 8h.01' }))),
