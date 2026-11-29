@@ -172,6 +172,8 @@ const audited = [
       ...expand(['tag-select'], ['required', 'items']),
       // TextEditor renders its own contenteditable and buttons and sends React Aria no isDisabled, isReadOnly, isRequired, or isInvalid, so no React Aria context reaches its flags.
       ...expand(['text-editor'], ['disabled', 'readOnly', 'required', 'invalid']),
+      // Banner's placement chooses its own element and layout, page or inline, and no React Aria component receives it.
+      ...expand(['banner'], ['placement']),
     ],
   },
   {

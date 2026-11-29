@@ -515,10 +515,19 @@ export function isLifecycleState(family, state) {
   return Object.hasOwn(LIFECYCLE_ATTRIBUTES, state) || family === 'Dialog' && state === 'open';
 }
 
+/**
+ * Whether the binding's placement places an overlay, so the Placement row shows it at top. A placement whose values are not
+ * the overlay placements, such as Banner's page and inline, is no overlay geometry.
+ */
+function placesOverlay(binding) {
+  const api = storyApi(binding);
+  const values = api.propDetails?.placement?.enum;
+  return api.props.includes('placement') && (values === undefined || values.every((value) => PLACEMENTS.includes(value)));
+}
+
 function stateVariantNames(binding, family) {
   const names = [...binding.states];
-  const props = new Set(storyApi(binding).props);
-  if (props.has('placement')) names.push('placement');
+  if (placesOverlay(binding)) names.push('placement');
   if (family === 'DropZone') names.push('dragging');
   if (family === 'Link') names.push('no-href', 'empty-href');
   if (family === 'TagGroup') names.push('removable');
@@ -701,7 +710,7 @@ function stateIsSupported(binding, state, family) {
     case 'empty':
       return props.has('items') || props.has('rows') || family === 'SearchField' && props.has('value');
     case 'placement':
-      return props.has('placement');
+      return placesOverlay(binding);
     case 'vertical':
       return props.has('orientation');
     case 'horizontal':
@@ -888,7 +897,7 @@ function applyStateArgs(args, binding, state, family, preserveExplicit = false) 
       if (props.has('rows')) args.rows = [];
       break;
     case 'placement':
-      if (props.has('placement')) args.placement = 'top';
+      if (placesOverlay(binding)) args.placement = 'top';
       // Only the triggered popup has a placement, so the Menu row opens it.
       if (family === 'Menu' && canSupplyStateValue(args, props, 'open', preserveExplicit)) args.open = true;
       break;

@@ -87,7 +87,9 @@ export type BannerPageProps = BannerSharedProps & Pick<BannerOwnProps, 'emphasis
 /** An inline Banner: a notice inside the content, subtle and at the start, with any controls as its actions. */
 export type BannerInlineProps = BannerSharedProps & Pick<BannerOwnProps, 'role'> & {
   placement: 'inline';
+  /** A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only. */
   emphasis?: 'subtle';
+  /** Where the icon, text and actions sit: at the start, or centred as a group. Inline is start only. */
   align?: 'start';
   actions?: ReactNode;
   customColor?: never;

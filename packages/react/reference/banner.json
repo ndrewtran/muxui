@@ -168,13 +168,15 @@
                   "name": "emphasis",
                   "optional": true,
                   "type": "'subtle'",
-                  "values": ["subtle"]
+                  "values": ["subtle"],
+                  "doc": "A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only."
                 },
                 {
                   "name": "align",
                   "optional": true,
                   "type": "'start'",
-                  "values": ["start"]
+                  "values": ["start"],
+                  "doc": "Where the icon, text and actions sit: at the start, or centred as a group. Inline is start only."
                 },
                 { "name": "actions", "optional": true, "type": "React.ReactNode" },
                 { "name": "customColor", "optional": true, "never": true, "type": "never" },
