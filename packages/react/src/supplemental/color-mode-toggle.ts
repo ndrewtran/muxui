@@ -97,12 +97,12 @@ const RAYS = [[12, 2], [22, 12], [12, 22], [2, 12], [4.93, 4.93], [19.07, 4.93],
  * dark shapes and the morph between them are in the stylesheet, so the markup is the same in both modes.
  */
 function glyph(maskId: string) {
-  return h('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true, focusable: 'false' },
-    h('mask', { id: maskId },
-      h('rect', { width: 24, height: 24, fill: '#fff' }),
-      h('circle', { cx: 17.5, cy: 6.5, r: 6.5, fill: '#000' })),
-    h('g', { mask: `url(#${maskId})` }, h('circle', { cx: 12, cy: 12, r: 9 })),
-    h('g', null, RAYS.map(([cx, cy]) => h('circle', { key: `${cx},${cy}`, cx, cy, r: 1.5 }))));
+  return h('svg', { className: 'muxui-color-mode-toggle__glyph', viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true, focusable: 'false' },
+    h('mask', { className: 'muxui-color-mode-toggle__mask', id: maskId },
+      h('rect', { className: 'muxui-color-mode-toggle__mask-fill', width: 24, height: 24, fill: '#fff' }),
+      h('circle', { className: 'muxui-color-mode-toggle__bite', cx: 17.5, cy: 6.5, r: 6.5, fill: '#000' })),
+    h('g', { className: 'muxui-color-mode-toggle__body', mask: `url(#${maskId})` }, h('circle', { className: 'muxui-color-mode-toggle__disc', cx: 12, cy: 12, r: 9 })),
+    h('g', { className: 'muxui-color-mode-toggle__rays' }, RAYS.map(([cx, cy]) => h('circle', { key: `${cx},${cy}`, className: 'muxui-color-mode-toggle__ray', cx, cy, r: 1.5 }))));
 }
 
 /* Color mode */
@@ -142,7 +142,7 @@ export const ColorModeToggle: ForwardRefExoticComponent<ColorModeToggleProps & R
     : { className: cx('muxui-color-mode-toggle', className), ...shared };
   const drawing = drawn === 'icon'
     ? h('span', { className: 'muxui-button__label' }, h('span', { className: 'muxui-icon-button__icon', 'aria-hidden': true },
-      icons === undefined ? h(dark ? MoonIcon : SunIcon, { 'aria-hidden': 'true', focusable: 'false' }) : dark ? icons.dark : icons.light))
+      icons === undefined ? h(dark ? MoonIcon : SunIcon, { className: 'muxui-color-mode-toggle__icon', 'aria-hidden': 'true', focusable: 'false' }) : dark ? icons.dark : icons.light))
     : glyph(maskId);
   // React Aria's props type the handlers on Element, and these on the label; the rest is the label's native attributes.
   return h(AriaSwitch, { ...(props as AriaSwitchProps), ref, 'aria-label': props['aria-label'] ?? 'Toggle dark mode', isSelected: dark, isDisabled: disabled, onChange: update, ...host }, drawing, children);

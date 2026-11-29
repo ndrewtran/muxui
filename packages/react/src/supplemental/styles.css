@@ -507,7 +507,7 @@
   --muxui-color-mode-toggle-box: var(--muxui-control-size-lg);
 }
 
-.muxui-color-mode-toggle[data-muxui-appearance='animated'] > svg {
+.muxui-color-mode-toggle__glyph {
   inline-size: var(--muxui-color-mode-toggle-icon);
   block-size: var(--muxui-color-mode-toggle-icon);
   overflow: visible;
@@ -515,7 +515,7 @@
 }
 
 /* The disc, the mask's circle and the rays, which morph about the grid's centre. */
-.muxui-color-mode-toggle > svg :is(g[mask] > circle, mask > circle, g:not([mask])) {
+.muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
   transform-box: view-box;
   transform-origin: 12px 12px;
   transition:
@@ -523,19 +523,19 @@
     opacity var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
 }
 
-.muxui-color-mode-toggle > svg g[mask] > circle {
+.muxui-color-mode-toggle__disc {
   transform: scale(0.72);
 }
 
-.muxui-color-mode-toggle > svg mask > circle {
+.muxui-color-mode-toggle__bite {
   transform: translate(9px, -9px);
 }
 
-.muxui-color-mode-toggle[data-muxui-state-selected] > svg :is(g[mask] > circle, mask > circle) {
+.muxui-color-mode-toggle[data-muxui-state-selected] :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite) {
   transform: none;
 }
 
-.muxui-color-mode-toggle[data-muxui-state-selected] > svg g:not([mask]) {
+.muxui-color-mode-toggle[data-muxui-state-selected] .muxui-color-mode-toggle__rays {
   opacity: 0;
   transform: rotate(-45deg) scale(0.5);
 }
@@ -567,13 +567,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .muxui-color-mode-toggle > svg :is(g[mask] > circle, mask > circle, g:not([mask])) {
+  .muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
     transition: none;
   }
 }
 
-.muxui-color-mode-toggle[data-muxui-motion='reduced'] > svg :is(g[mask] > circle, mask > circle, g:not([mask])),
-:where([data-muxui-motion='reduced']) .muxui-color-mode-toggle > svg :is(g[mask] > circle, mask > circle, g:not([mask])) {
+.muxui-color-mode-toggle[data-muxui-motion='reduced'] :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays),
+:where([data-muxui-motion='reduced']) .muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
   transition: none;
 }
 

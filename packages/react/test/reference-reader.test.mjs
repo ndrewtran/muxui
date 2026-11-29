@@ -175,7 +175,9 @@ test('Omit and Pick of Mux UI types are evaluated, and of host types are kept as
 test('a duplicate member in an intersection is kept only when both declarations spell one type', () => {
   const model = exportsOf(conformanceModel());
   const dup = model.DupComponent.parts[0].members;
-  assert.deepEqual(dup.map(({ name, optional }) => [name, optional ?? false]), [['size', false], ['flag', false]], 'required wins, as TypeScript intersects it');
+  assert.deepEqual(dup.map(({ name, optional }) => [name, optional ?? false]), [['size', false], ['flag', false], ['run', false]], 'required wins, as TypeScript intersects it');
+  // A required `{}` only makes the optional callback required: `F & {}` is `F`.
+  assert.equal(dup.find(({ name }) => name === 'run').type, '(value: string) => void');
   const docs = Object.fromEntries(model.DocComponent.parts[0].members.map(({ name, doc }) => [name, doc]));
   assert.deepEqual(docs, { both: 'left doc', onlyLeft: undefined, onlyRight: 'right only' }, 'the first declaration with a comment wins; none is invented');
 });
