@@ -2267,6 +2267,12 @@
   background-color: var(--muxui-semantic-surface-subtle);
 }
 
+/* A link can carry the tab class, as in a list of navigation tabs, and Mux Link's own colours outrank the labels above.
+   An unselected, enabled tab names its label in every state: this ties Link's state rules and wins as the later file. */
+.muxui-tabs__tab:not([data-muxui-state-selected], [aria-selected='true']):not([data-muxui-state-disabled], [aria-disabled='true']) {
+  color: var(--muxui-semantic-content-default);
+}
+
 .muxui-tabs__tab:focus-visible:not([data-muxui-state-selected], [aria-selected='true']) {
   box-shadow:
     0 0 0 2px var(--muxui-semantic-focus-inner),
@@ -3588,6 +3594,12 @@
 
   :scope .muxui-tabs__tab:not([data-muxui-state-selected], [aria-selected='true']) {
     color: var(--muxui-component-tabs-tab-foreground);
+  }
+
+  /* The muted label above outranks the unscoped hover colour as a scoped rule, so a hovered or pressed tab names it here.
+     It ties the dark scheme's Link hover and pressed rules on a link that carries the tab class, and wins as the later file. */
+  :scope .muxui-tabs__tab:is(:hover, [data-muxui-state-hovered], :active, [data-muxui-state-pressed]):not([data-muxui-state-selected], [aria-selected='true'], [data-muxui-state-disabled], [aria-disabled='true']) {
+    color: var(--muxui-semantic-content-default);
   }
 }
 
