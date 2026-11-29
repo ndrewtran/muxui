@@ -1,10 +1,11 @@
 /* Banner: a notice, across the top of the page or inline in the content. Each tone sets two colours, the ground and the foreground, and the tint a subtle Banner lays over
-   the surface. The text, the icon, the Link, the action Buttons and every focus ring draw only those two colours, so each keeps
-   the message's own contrast at rest, hover and press. Only the dismiss icon, which needs 3:1 rather than 4.5:1, sits on a fill
-   mixed from the foreground. An inline Banner is subtle only, so its own controls draw the page's colours on the tint. */
+   the surface; a subtle neutral Banner has no tint and is grounded on the subtle surface instead, the theme's own panel colour.
+   The text, the icon, the Link, the action Buttons and every focus ring draw only those two colours, so each keeps the message's
+   own contrast at rest, hover and press. Only the dismiss icon, which needs 3:1 rather than 4.5:1, sits on a fill mixed from the
+   foreground. An inline Banner is subtle only, so its own controls draw the page's colours on its ground. */
 .muxui-banner {
   --muxui-banner-ground: var(--muxui-semantic-surface-background);
-  --muxui-banner-tint: var(--muxui-semantic-action-neutral-background);
+  --muxui-banner-tint: transparent;
   --muxui-banner-foreground: var(--muxui-semantic-content-default);
   --muxui-banner-icon: var(--muxui-semantic-content-secondary);
   display: flex;
@@ -33,6 +34,11 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
   line-height: var(--muxui-semantic-typography-supporting-line-height);
+}
+
+/* Subtle neutral is the subtle surface itself, so it matches the theme's panels rather than a grey laid over the page. */
+.muxui-banner[data-muxui-tone='neutral'][data-muxui-emphasis='subtle'] {
+  --muxui-banner-ground: var(--muxui-semantic-surface-subtle);
 }
 
 .muxui-banner[data-muxui-tone='brand'] {
@@ -207,7 +213,7 @@
 }
 
 /* BUTTONS IN AN INLINE BANNER. The one rule for their look: a neutral Button is filled with the page's surface and raised by its
-   shadow, so it shows as a shape on the tint; hover and press darken the surface a little. Its label, focus ring and forced
+   shadow, so it shows as a shape on the Banner; hover and press darken the surface a little. Its label, focus ring and forced
    colours are the Button's own. */
 .muxui-banner[data-muxui-placement='inline'] .muxui-banner__actions .muxui-button[data-muxui-variant='neutral'] {
   --muxui-button-background: var(--muxui-semantic-surface-background);

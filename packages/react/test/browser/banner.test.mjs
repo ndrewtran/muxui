@@ -228,7 +228,26 @@ for (const engine of browserEngines()) {
           assert.ok(colorsIn(read.shadow).some(({ a }) => a > 0), `${at}: the Button is raised (${read.shadow})`);
         }
       }
-      t.diagnostic(`lowest inline: ${Object.entries(lowestInline).map(([name, ratio]) => `${name} ${round(ratio)}`).join(', ')}`);
+      // A subtle neutral Banner, page and inline, is the subtle surface itself in both schemes, with no tint over it.
+      for (const scheme of ['light', 'dark']) {
+        await tab.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
+        const neutral = await tab.evaluate(() => {
+          const probe = document.body.appendChild(document.createElement('div'));
+          probe.style.backgroundColor = 'var(--muxui-semantic-surface-subtle)';
+          const subtle = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          const read = (id) => ({ background: getComputedStyle(document.getElementById(id)).backgroundColor, tint: getComputedStyle(document.getElementById(id)).backgroundImage });
+          const button = getComputedStyle(document.querySelector('#inline-neutral .muxui-banner__actions .muxui-button'));
+          const edge = getComputedStyle(document.getElementById('inline-neutral')).borderTopColor;
+          return { subtle, page: read('subtle-neutral'), inline: read('inline-neutral'), fill: button.backgroundColor, edge };
+        });
+        for (const placement of ['page', 'inline']) {
+          assert.deepEqual(groundOf(neutral[placement]), parseColor(neutral.subtle), `${scheme} ${placement} neutral: the subtle surface`);
+        }
+        const ground = groundOf(neutral.inline);
+        t.diagnostic(`${scheme} inline neutral: Button fill ${round(contrastRatio(parseColor(neutral.fill), ground))}:1, edge ${round(contrastRatio(parseColor(neutral.edge), ground))}:1 on the ground`);
+      }
+      t.diagnostic(`lowest inline:${Object.entries(lowestInline).map(([name, ratio]) => `${name} ${round(ratio)}`).join(', ')}`);
       t.diagnostic(`lowest: message ${round(lowest.text)}, icon ${round(lowest.icon)}, ${Object.entries(lowest.control).map(([name, ratio]) => `${name} ${round(ratio)}`).join(', ')}, ring ${round(lowest.ring)}`);
       assert.deepEqual(failures, [], failures.join('\n'));
 

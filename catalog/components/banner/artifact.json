@@ -37,7 +37,7 @@
       "An inline Banner is never a region and has no name: it takes the status or alert role, or none for a notice that is part of the page from the start.",
       "The icon is decorative and hidden from assistive technology, so the title or message says what the notice is about, including what its tone shows.",
       "The action Buttons, the Link and the dismiss button are native controls in reading order, operated by keyboard, and the dismiss button is named by its dismiss label.",
-      "On the default theme, text and labels on every tone and emphasis, and on any opaque custom colour, measure at least 4.5:1 at rest, hover and press in light and dark, and the dismiss icon and the focus ring at least 3:1. Inline, the message and its Links measure at least 4.5:1 on every tone's tint.",
+      "On the default theme, text and labels on every tone and emphasis, and on any opaque custom colour, measure at least 4.5:1 at rest, hover and press in light and dark, and the dismiss icon and the focus ring at least 3:1. Inline, the message and its Links measure at least 4.5:1 on every tone's ground.",
       "Under forced colours the Banner shows a CanvasText boundary on Canvas, all the way round when inline, and its controls take system colours."
     ]
   },
@@ -49,10 +49,10 @@
       "behavior": [
         "Banner is a section with the region role, or the alert role with alert. The children are the message, after the title, and the icon comes first.",
         "Up to two actions render as small Buttons, the first filled and the second outlined, followed by the Link. A third action is an error.",
-        "With placement inline, Banner is a div with the status role, the alert role or none, and no name. The icon sits on the first line, the title on a line of its own, and the message is a block that can hold paragraphs, lists and Links. The actions are any nodes under the text, such as Buttons, Links or a form that posts without script, in the page's colours; a neutral Button there is filled with the page's surface and raised by its shadow, so it shows on the tint.",
+        "With placement inline, Banner is a div with the status role, the alert role or none, and no name. The icon sits on the first line, the title on a line of its own, and the message is a block that can hold paragraphs, lists and Links. The actions are any nodes under the text, such as Buttons, Links or a form that posts without script, in the page's colours; a neutral Button there is filled with the page's surface and raised by its shadow, so it shows on the Banner.",
         "Inline is subtle and at the start only, with a 1px edge mixed from the tone and the container radius. A solid emphasis, centring, a custom colour, a link, a label or alert on an inline Banner is an error.",
         "The dismiss button shows with dismissible. Dismissal is controlled by dismissed or kept by Banner from defaultDismissed; pressing the button calls onDismiss, and a dismissed Banner renders nothing. Banner stores nothing and moves no focus: the application decides where focus goes and whether the dismissal is remembered.",
-        "Each tone sets a ground and a foreground. Subtle lays the tone's tint over the surface under the default text colour; solid fills with the tone and uses its foreground. On a page Banner the action Buttons, the Link, the dismiss icon and the focus ring draw only those two colours, so they keep the message's contrast in every state.",
+        "Each tone sets a ground and a foreground. Subtle lays the tone's tint over the surface under the default text colour, and subtle neutral is the subtle surface itself, with no tint; solid fills with the tone and uses its foreground. On a page Banner the action Buttons, the Link, the dismiss icon and the focus ring draw only those two colours, so they keep the message's contrast in every state.",
         "A customColor of #rgb, #rrggbb or an opaque rgb() takes the place of the tone, with white or black text, whichever contrasts more. Any other value, including a translucent colour, falls back to the tone.",
         "Nothing on the Banner animates; under reduced motion its controls change state without a transition."
       ],
@@ -61,7 +61,7 @@
         "An inline Banner is never a region and has no name: it takes the status or alert role, or none for a notice that is part of the page from the start.",
         "The icon is decorative and hidden from assistive technology, so the title or message says what the notice is about, including what its tone shows.",
         "The action Buttons, the Link and the dismiss button are native controls in reading order, operated by keyboard, and the dismiss button is named by its dismiss label.",
-        "On the default theme, text and labels on every tone and emphasis, and on any opaque custom colour, measure at least 4.5:1 at rest, hover and press in light and dark, and the dismiss icon and the focus ring at least 3:1. Inline, the message and its Links measure at least 4.5:1 on every tone's tint.",
+        "On the default theme, text and labels on every tone and emphasis, and on any opaque custom colour, measure at least 4.5:1 at rest, hover and press in light and dark, and the dismiss icon and the focus ring at least 3:1. Inline, the message and its Links measure at least 4.5:1 on every tone's ground.",
         "Under forced colours the Banner shows a CanvasText boundary on Canvas, all the way round when inline, and its controls take system colours."
       ],
       "tokenRecipe": {
@@ -140,10 +140,6 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.action.neutral-background",
-            "requirement": "required"
-          },
-          {
             "token": "semantic.content.default",
             "requirement": "required"
           },
@@ -181,6 +177,10 @@
           },
           {
             "token": "semantic.surface.strong",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.surface.subtle",
             "requirement": "required"
           },
           {
