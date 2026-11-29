@@ -3137,8 +3137,8 @@ details[open] > summary .muxui-sidebar__nav-chevron,
    section's rows opening and closing, in Root and in the drawer. Their descendants, a consumer's own parts among them,
    can read it; reduced motion sets the duration to zero. */
 :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
-  --muxui-component-sidebar-fold-duration: var(--muxui-semantic-motion-reveal-transition-duration);
-  --muxui-component-sidebar-fold-easing: var(--muxui-semantic-motion-reveal-transition-easing);
+  --muxui-component-sidebar-fold-transition-duration: var(--muxui-semantic-motion-reveal-transition-duration);
+  --muxui-component-sidebar-fold-transition-easing: var(--muxui-semantic-motion-reveal-transition-easing);
 }
 
 /* Folding icon rail: a Root inside Sidebar.Provider sizes itself and animates between the expanded width and the rail. */
@@ -3147,7 +3147,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   --muxui-component-sidebar-rail-gutter: var(--muxui-semantic-layout-inset-tiny);
   flex: none;
   overflow: hidden;
-  transition: inline-size var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+  transition: inline-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
 }
 
 /* A scroll container would hold a sticky Footer inside Root, whose foot can sit below the window; clip clips the same
@@ -3167,26 +3167,26 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__header, .muxui-sidebar__nav-list, .muxui-sidebar__footer, .muxui-sidebar__account-card) {
   transition:
-    padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-    margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
 }
 
 .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__account-avatar {
   transition:
-    width var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-    height var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    width var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    height var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
 }
 
 .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__search-icon {
   transition:
-    left var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-    width var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-    height var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    left var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    width var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    height var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
-    --muxui-component-sidebar-fold-duration: 0s;
+    --muxui-component-sidebar-fold-transition-duration: 0s;
   }
 
   .muxui-sidebar[data-muxui-foldable],
@@ -3196,7 +3196,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 :where([data-muxui-motion='reduced']) :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
-  --muxui-component-sidebar-fold-duration: 0s;
+  --muxui-component-sidebar-fold-transition-duration: 0s;
 }
 
 :where([data-muxui-motion='reduced']) .muxui-sidebar[data-muxui-foldable],
@@ -3353,10 +3353,10 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   /* Unfolding, text holds its natural single-line width until the sidebar is open, then fits the row again. */
   .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__nav-label, .muxui-sidebar__nav-badge, .muxui-sidebar__section-label, .muxui-sidebar__account-info) {
     transition:
-      opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      flex-shrink 0s var(--muxui-component-sidebar-fold-duration),
-      flex-basis 0s var(--muxui-component-sidebar-fold-duration),
-      white-space 0s var(--muxui-component-sidebar-fold-duration);
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      flex-shrink 0s var(--muxui-component-sidebar-fold-transition-duration),
+      flex-basis 0s var(--muxui-component-sidebar-fold-transition-duration),
+      white-space 0s var(--muxui-component-sidebar-fold-transition-duration);
     transition-behavior: allow-discrete;
   }
 
@@ -3368,20 +3368,20 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     white-space: nowrap;
     opacity: 0;
     transition:
-      opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      position 0s var(--muxui-component-sidebar-fold-duration),
-      inline-size 0s var(--muxui-component-sidebar-fold-duration),
-      block-size 0s var(--muxui-component-sidebar-fold-duration),
-      margin 0s var(--muxui-component-sidebar-fold-duration),
-      padding 0s var(--muxui-component-sidebar-fold-duration),
-      overflow 0s var(--muxui-component-sidebar-fold-duration),
-      clip-path 0s var(--muxui-component-sidebar-fold-duration);
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      position 0s var(--muxui-component-sidebar-fold-transition-duration),
+      inline-size 0s var(--muxui-component-sidebar-fold-transition-duration),
+      block-size 0s var(--muxui-component-sidebar-fold-transition-duration),
+      margin 0s var(--muxui-component-sidebar-fold-transition-duration),
+      padding 0s var(--muxui-component-sidebar-fold-transition-duration),
+      overflow 0s var(--muxui-component-sidebar-fold-transition-duration),
+      clip-path 0s var(--muxui-component-sidebar-fold-transition-duration);
     transition-behavior: allow-discrete;
   }
 
   /* Unfolding, a row's action fades in once the row is open, so it never sits over the label the edge still crops. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-action {
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing) var(--muxui-component-sidebar-fold-duration);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing) var(--muxui-component-sidebar-fold-transition-duration);
   }
 
   /* A folded row's action shows at once when it takes focus or opens its menu. */
@@ -3392,9 +3392,9 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   /* The header's own content keeps one line until the sidebar is open: it inherits the header's white-space. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__header {
     transition:
-      padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      white-space 0s var(--muxui-component-sidebar-fold-duration);
+      padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      white-space 0s var(--muxui-component-sidebar-fold-transition-duration);
     transition-behavior: allow-discrete;
   }
 
@@ -3413,8 +3413,8 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     transition:
-      grid-template-rows var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      overflow 0s var(--muxui-component-sidebar-fold-duration);
+      grid-template-rows var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      overflow 0s var(--muxui-component-sidebar-fold-transition-duration);
     transition-behavior: allow-discrete;
   }
 
@@ -3425,11 +3425,11 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__section-heading {
     grid-template-rows: minmax(0, 0fr);
     overflow: clip;
-    transition: grid-template-rows var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    transition: grid-template-rows var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__section {
-    transition: margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    transition: margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__section::before {
@@ -3439,9 +3439,9 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     border-block-start: 0 solid var(--muxui-semantic-color-neutral-20);
     opacity: 0;
     transition:
-      margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      border-top-width var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      border-top-width var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__section::before {
@@ -3454,15 +3454,15 @@ details[open] > summary .muxui-sidebar__nav-chevron,
      no focus and leave the accessibility tree, as they did when they were removed. Unfolding shows them at once, so
      they take focus at once, and only their fade runs. */
   .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__nav-external, .muxui-sidebar__account-trigger) {
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__section-toggle {
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-chevron {
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), transform var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), transform var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__section-toggle {
@@ -3480,19 +3480,19 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   .muxui-sidebar[data-muxui-collapsed] :is(.muxui-sidebar__section-toggle, .muxui-sidebar__nav-chevron, .muxui-sidebar__nav-external, .muxui-sidebar__account-trigger) {
     opacity: 0;
     visibility: hidden;
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   /* A trailing icon gives up its width only once it has faded, so nothing beside it moves. */
   .muxui-sidebar[data-muxui-collapsed] :is(.muxui-sidebar__nav-chevron, .muxui-sidebar__nav-external) {
     width: 0;
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), width 0s var(--muxui-component-sidebar-fold-duration), transform var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), width 0s var(--muxui-component-sidebar-fold-transition-duration), transform var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
   }
 
   /* A link group's toggle narrows as it fades, so its link widens to the rail with the edge. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-button.muxui-sidebar__nav-toggle {
     overflow: clip;
-    transition: inline-size var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing), color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+    transition: inline-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing), color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-button.muxui-sidebar__nav-toggle {
@@ -3500,7 +3500,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     inline-size: 0;
     opacity: 0;
     visibility: hidden;
-    transition: inline-size var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing), color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+    transition: inline-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing), color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
   }
 
   /* The stand-in mark for a missing icon fades in over the icon column without pushing the label along. */
@@ -3510,8 +3510,8 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     opacity: 0;
     visibility: hidden;
     transition:
-      opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-mark {
@@ -3521,26 +3521,26 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
   /* The folded Search field fades as its icon moves to the column. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__search-input {
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   /* Its placeholder keeps its place while it fades; the field drops its padding once hidden. */
   .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__search-input {
     opacity: 0;
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), padding 0s var(--muxui-component-sidebar-fold-duration);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), padding 0s var(--muxui-component-sidebar-fold-transition-duration);
   }
 
   /* The account card's outline fades with the card's narrowing. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__account-card {
     transition:
-      padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      box-shadow var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+      padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      box-shadow var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   /* The divider between groups of rows narrows to the icon column from its own padding. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-divider {
-    transition: padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    transition: padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-divider {
@@ -3552,7 +3552,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   /* The FeatureCard fades out, then gives up its space; unfolding, it takes its space at once and fades in once the
      sidebar is open, so its text is never seen re-wrapping as it widens. Nothing else moves: the list above ends there. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__feature-card {
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing) var(--muxui-component-sidebar-fold-duration);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing) var(--muxui-component-sidebar-fold-transition-duration);
   }
 
   .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__feature-card {
@@ -3565,12 +3565,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     opacity: 0;
     visibility: hidden;
     transition:
-      opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      block-size 0s var(--muxui-component-sidebar-fold-duration),
-      margin 0s var(--muxui-component-sidebar-fold-duration),
-      padding 0s var(--muxui-component-sidebar-fold-duration),
-      border-width 0s var(--muxui-component-sidebar-fold-duration);
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      block-size 0s var(--muxui-component-sidebar-fold-transition-duration),
+      margin 0s var(--muxui-component-sidebar-fold-transition-duration),
+      padding 0s var(--muxui-component-sidebar-fold-transition-duration),
+      border-width 0s var(--muxui-component-sidebar-fold-transition-duration);
     transition-behavior: allow-discrete;
   }
 
@@ -3578,10 +3578,10 @@ details[open] > summary .muxui-sidebar__nav-chevron,
      elsewhere its height goes when the fade ends. A closed group's list is not rendered, so it is left as it was. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-children:not([hidden], details:not([open]) *) {
     transition:
-      opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      block-size var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
     transition-behavior: allow-discrete;
     interpolate-size: allow-keywords;
   }
@@ -3595,11 +3595,11 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     opacity: 0;
     visibility: hidden;
     transition:
-      opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      block-size var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
     transition-behavior: allow-discrete;
   }
 }
@@ -3610,7 +3610,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 @supports (transition-behavior: allow-discrete) and (interpolate-size: allow-keywords) {
   :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) .muxui-sidebar__section-items {
     interpolate-size: allow-keywords;
-    transition: block-size var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), overflow 0s var(--muxui-component-sidebar-fold-duration);
+    transition: block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), overflow 0s var(--muxui-component-sidebar-fold-transition-duration);
     transition-behavior: allow-discrete;
   }
 
@@ -3620,23 +3620,23 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     overflow: clip;
     opacity: 0;
     visibility: hidden;
-    transition: block-size var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing), visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    transition: block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 }
 
 @supports (transition-behavior: allow-discrete) and (not (interpolate-size: allow-keywords)) {
   /* Without height animation, unfolding gives an open group its height at once, and it fades in. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-children:not([hidden], details:not([open]) *) {
-    transition: opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
   }
 
   .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-children:not([hidden], details:not([open]) *) {
     transition:
-      opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-      block-size 0s var(--muxui-component-sidebar-fold-duration),
-      margin 0s var(--muxui-component-sidebar-fold-duration),
-      padding 0s var(--muxui-component-sidebar-fold-duration);
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      block-size 0s var(--muxui-component-sidebar-fold-transition-duration),
+      margin 0s var(--muxui-component-sidebar-fold-transition-duration),
+      padding 0s var(--muxui-component-sidebar-fold-transition-duration);
     transition-behavior: allow-discrete;
   }
 }
