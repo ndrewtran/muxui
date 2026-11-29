@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import source from '../../../catalog/tokens/default-theme.json' with { type: 'json' };
 import { compileScalePresetTheme, compileThemeStylesheet, generateScaleTheme } from '../src/authoring.mjs';
 import { muxCommit, themeStylesheetFile } from '../src/theme-css.mjs';
@@ -31,6 +33,17 @@ test('a theme stylesheet takes a root or class scope and refuses any other selec
   for (const scope of ['body', "[data-muxui-theme='a'] { color: red }", "[data-muxui-theme=\"a\"]", '']) {
     assert.throws(() => compileThemeStylesheet(harbour, { source, scope }), /MUXUI_THEME_STYLESHEET_SCOPE_INVALID/u);
   }
+});
+
+test('every preset, under both contrast methods, declares one set of colour and effect tokens', () => {
+  const presets = [['standard', source.theme.scale.standardPresets], ['monochrome', source.theme.scale.monochromePresets]].flatMap(([collection, list]) => list.map(({ id }) => [collection, id]));
+  const sets = new Set(presets.flatMap(([collection, presetId]) => ['wcag2-endpoint-v1', 'apca-endpoint-v1'].map((contrastAlgorithm) => {
+    const { document } = compileScalePresetTheme({ source, collection, presetId, contrastAlgorithm });
+    return compileThemeStylesheet(document, { source }).tokenIds.join(',');
+  })));
+  assert.equal(sets.size, 1);
+  // A radius or weight here would mean a preset's flattened values differ from the base theme beyond its palette.
+  assert.ok([...sets][0].split(',').every((id) => ['color', 'effect'].includes(source.tokens[id].type)));
 });
 
 // An invented Scale theme: moss green on a violet-grey neutral, rounder corners, a lighter label weight.
@@ -113,5 +126,30 @@ test('the commit is the checkout HEAD, marked dirty by tracked changes, and unkn
     assert.equal(muxCommit(outside), 'unknown');
   } finally {
     rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+const command = fileURLToPath(new URL('../src/theme-css.mjs', import.meta.url));
+// The command as pnpm runs it: in the package directory, with INIT_CWD where it was invoked.
+const run = (args, cwd) => spawnSync(process.execPath, [command, ...args], { cwd: fileURLToPath(new URL('..', import.meta.url)), env: { ...process.env, INIT_CWD: cwd }, encoding: 'utf8' });
+
+test('theme:css writes the file from paths relative to where it was run, and refuses another contract', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'muxui-theme-css-'));
+  try {
+    writeFileSync(join(directory, 'moss.json'), JSON.stringify(moss));
+    const written = run(['moss.json', '--out', 'moss.css'], directory);
+    assert.equal(written.status, 0, written.stderr);
+    const text = readFileSync(join(directory, 'moss.css'), 'utf8');
+    assert.equal(readHeader(text).intact, true);
+    assert.equal(readHeader(text)['document-sha256'], sha256(readFileSync(join(directory, 'moss.json'))));
+    assert.equal(run(['moss.json'], directory).stdout, text);
+    writeFileSync(join(directory, 'old.json'), JSON.stringify({ ...moss, tokenContractVersion: '7.0.0' }));
+    const refused = run(['old.json', '--out', 'old.css'], directory);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /MUXUI_THEME_CONTRACT_INVALID/u);
+    assert.equal(existsSync(join(directory, 'old.css')), false);
+    assert.equal(run([], directory).status, 2);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });

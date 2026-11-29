@@ -59,6 +59,47 @@ Import `@muxui/react/themes.css` after `@muxui/react/styles.css` to enable the p
 
 [ThemePicker](/components/theme-picker/) lets people choose a preset from swatches grouped by collection, and can offer a Random option. It reports the chosen theme ID and changes nothing outside itself, so the application sets `data-muxui-theme` to that ID, and decides which theme Random means. Its swatches carry each preset's own colours for the color scheme in force, so the picker needs neither `themes.css` nor a theme scope. The component's generated reference lists its props, defaults, and events.
 
+## Custom compiled themes
+
+A theme authored in Scale can ship the way the presets do: one generated stylesheet that paints the theme on any element carrying its `data-muxui-theme` attribute, in light and dark, with standard and more contrast.
+
+1. Author the theme in Scale and save its `muxui-theme-authoring-v1` document, for example `theme.json` with the id `muxui:theme:example-moss`.
+2. In a checkout of Mux UI at the version you install, compile it:
+
+   ```sh
+   pnpm --filter @muxui/tokens theme:css path/to/theme.json --out path/to/theme.css
+   ```
+
+   Paths are relative to where you run pnpm. Without `--out` the stylesheet goes to stdout; run `pnpm --silent` then, so pnpm's script banner stays out of the file. `--scope` takes `:root` or a class instead of the attribute. The compiler's contrast warnings go to stderr. A document on another token contract version is refused, not migrated.
+3. Load the file after Mux UI's stylesheet. Its rules sit in `muxui.tokens`, like `themes.css`.
+
+   ```css
+   @import '@muxui/react/styles.css';
+   @import './theme.css';
+   ```
+
+4. Set `data-muxui-theme="example-moss"` on the document root, the element that carries `data-muxui-color-scheme` and `data-muxui-contrast`.
+
+The file declares every colour the document's Scale inputs assign, every token the document changes from the default theme in any of the four states (a radius, a weight), and every token that reads one of those, with values resolved. Everything else comes from the base theme. A token that a motion, density, direction or responsive block changes cannot be carried this way, so the command refuses a document that changes one.
+
+Regenerate the file on every Mux UI upgrade: the token source and the compiler change with it. Its header shows when the file is stale or was edited:
+
+```css
+/* @generated-from: muxui:theme:example-moss
+ * @generated-content-sha256: sha256:<digest of everything after this line>
+ * token-contract: <token contract version>
+ * token-source-sha256: <hash of the token source>
+ * document-sha256: <hash of theme.json>
+ * muxui-commit: <Mux UI commit>
+ * Do not edit: regenerate from the document on every Mux UI upgrade.
+ */
+```
+
+- `@generated-content-sha256` is the sha256 of every line after it, header and CSS, so a hand edit anywhere below it no longer matches.
+- `token-source-sha256` must equal `tokenSource.sha256` in the installed `@muxui/react/compatibility`. When it differs, the file was compiled against another token source.
+- `document-sha256` is the sha256 of the document file's bytes, so it changes when the document does.
+- `muxui-commit` is the commit the compiler ran from, with `+dirty` when tracked files differed from it, or `unknown` outside a git checkout of Mux UI. Only a clean commit identifies the compiler; compare it with the commit the installed package was built from.
+
 ## Cascade layers
 
 `@muxui/react/styles.css`, `@muxui/react/themes.css`, and `@muxui/react/themes-apca.css` put every rule in the cascade layers `muxui.tokens`, `muxui.components`, and `muxui.utilities`, in that order. Tokens and theme presets sit in `muxui.tokens`, component styles in `muxui.components`, and `muxui.utilities` is declared and empty.

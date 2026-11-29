@@ -2,11 +2,18 @@
  * Writes a theme document's compiled stylesheet with a provenance header.
  * The compiler (`compileThemeStylesheet`) is browser-safe; the hashes and the
  * Mux UI commit need Node, so they are added here.
+ *
+ *   pnpm --filter @muxui/tokens theme:css <document.json> [--out <theme.css>] [--scope <selector>]
+ *
+ * Paths resolve from the directory pnpm was run in. Without --out the file
+ * goes to stdout, after pnpm's own script banner unless pnpm runs --silent.
+ * Compiler diagnostics go to stderr; any error exits 1, bad arguments exit 2.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { parseJsonStrict } from '@muxui/schema';
 import { compileThemeStylesheet } from './authoring.mjs';
 
@@ -57,4 +64,29 @@ export function themeStylesheetFile(documentText, { scope, sourceText = readFile
     text: `/* @generated-from: ${document.id}\n * @generated-content-sha256: sha256:${sha256(digestBody)}\n${digestBody}`,
     diagnostics,
   };
+}
+
+if (import.meta.main) {
+  const usage = 'usage: theme:css <document.json> [--out <theme.css>] [--scope <selector>]';
+  let parsed;
+  try {
+    parsed = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, scope: { type: 'string' } } });
+  } catch {
+    parsed = null;
+  }
+  if (parsed?.positionals.length !== 1) {
+    console.error(usage);
+    process.exit(2);
+  }
+  // pnpm runs scripts in the package directory and records where it was invoked.
+  const from = process.env.INIT_CWD ?? process.cwd();
+  try {
+    const { text, diagnostics } = themeStylesheetFile(readFileSync(resolve(from, parsed.positionals[0])), { scope: parsed.values.scope });
+    for (const diagnostic of diagnostics) console.error(`warning: ${JSON.stringify(diagnostic)}`);
+    if (parsed.values.out === undefined) process.stdout.write(text);
+    else writeFileSync(resolve(from, parsed.values.out), text);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
 }
