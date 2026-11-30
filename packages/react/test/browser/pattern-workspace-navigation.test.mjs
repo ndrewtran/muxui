@@ -88,8 +88,13 @@ const expectFolded = (tab, collapsed, message) => pollUntil(tab, ({ collapsed })
   const rail = probe.getBoundingClientRect().width + parseFloat(getComputedStyle(root).borderRightWidth);
   probe.remove();
   const width = root.getBoundingClientRect().width;
-  return root.hasAttribute('data-muxui-collapsed') === collapsed && (collapsed ? Math.abs(width - rail) < 0.5 : width > 200);
-}, { collapsed }, { message, report: () => ({ collapsed: document.querySelector('aside').hasAttribute('data-muxui-collapsed'), width: document.querySelector('aside').getBoundingClientRect().width }) });
+  // Settled once the fold clock has run out too: the rail crops its text and hides its parts only when the fade ends.
+  const moving = root.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running');
+  return root.hasAttribute('data-muxui-collapsed') === collapsed && (collapsed ? Math.abs(width - rail) < 0.5 : width > 200) && !moving;
+}, { collapsed }, { message, report: () => {
+  const root = document.querySelector('aside');
+  return { collapsed: root.hasAttribute('data-muxui-collapsed'), width: root.getBoundingClientRect().width, running: root.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length };
+} });
 
 const expectFocusIn = (tab, selector, message) => pollUntil(tab, (selector) => document.querySelector(selector)?.contains(document.activeElement) === true, selector, { message, report: () => document.activeElement?.outerHTML.slice(0, 160) });
 const expectFocusLabel = (tab, label, message) => pollUntil(tab, (label) => document.activeElement?.getAttribute('aria-label') === label, label, { message, report: () => document.activeElement?.outerHTML.slice(0, 160) });
