@@ -97,6 +97,8 @@ export async function openBlock(browser, url, { width = 1280, height = 900, sche
  * is left out and the ring has to come from the label's `::before`. `group`, a selector,
  * names an ancestor that shows a text entry's focus with its border colour, such as a
  * composer form around its textarea; its border colour joins that entry's snapshot.
+ * A ToggleButtonGroup member's ring is the group's ring layer, so the snapshot says
+ * whether that layer shows with its edge on this member's box.
  */
 export function paintSnapshot([element, group]) {
   const clipped = (node) => {
@@ -114,7 +116,16 @@ export function paintSnapshot([element, group]) {
     const styles = getComputedStyle(node, pseudo);
     return `${styles.outlineStyle} ${styles.outlineWidth} ${styles.outlineColor} ${styles.outlineOffset} ${styles.boxShadow}`;
   })).join(' | ');
-  return owner ? `${paint} | ${getComputedStyle(owner).borderColor}` : paint;
+  const layer = element.matches('.muxui-toggle-button') ? element.closest('.muxui-toggle-button-group')?.querySelector(':scope > .muxui-toggle-button-group__focus') : null;
+  let ring = '';
+  if (layer) {
+    const edge = layer.firstElementChild.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    const covers = getComputedStyle(layer).display !== 'none' && edge.width > 0 && edge.height > 0
+      && edge.left >= box.left - 0.5 && edge.right <= box.right + 0.5 && edge.top >= box.top - 0.5 && edge.bottom <= box.bottom + 0.5;
+    ring = ` | group ring ${covers ? 'on this member' : 'off'}`;
+  }
+  return `${owner ? `${paint} | ${getComputedStyle(owner).borderColor}` : paint}${ring}`;
 }
 
 /** Whether keyboard focus is visible on the element: `:focus-visible`, or React Aria's `data-muxui-state-focus-visible` on it or its label. */
@@ -127,9 +138,11 @@ const paintScope = ([element, group]) => (group && element.matches('input, texta
 
 /**
  * `paintSnapshot` once the control's motion has ended. A read taken sooner can land on a
- * transition's start, which equals the paint it is leaving, or on a blend of the two.
+ * transition's start, which equals the paint it is leaving, or on a blend of the two. Two
+ * frames first, since a group's ring layer moves on the frame after focus does.
  */
 async function settledPaint(tab, handle, group) {
+  await tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const scope = await tab.evaluateHandle(paintScope, [handle, group]);
   try {
     await settleMotion(scope);

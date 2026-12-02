@@ -10,14 +10,26 @@ const buttons = (prefix) => ['One', 'Selected', 'Three'].map((label, index) => h
 /**
  * Hydrated groups for the focus ring: every size and orientation in both schemes beside a standalone ToggleButton, then
  * the ways a page can bend a group: a stacking context on its buttons, a `display: contents` wrapper, a group radius
- * override, a large radius token on a vertical group, and a left-to-right button in a right-to-left group.
+ * override, a large radius token on a vertical group, a left-to-right button in a right-to-left group, and selected
+ * members in their own colour scope. Then groups whose members move: fixed sizes, a direction flip and a scale.
  */
 export function ToggleButtonGroupFocusFixture() {
+  const [orientation, setOrientation] = React.useState('horizontal');
   React.useEffect(() => {
     // A button's own `dir`, which the group's direction must win over.
     document.querySelector('#rtl-ltr .muxui-toggle-button')?.setAttribute('dir', 'ltr');
+    // Selected members of a light group that paint their own fill in another scope: a dark scheme, and fill tokens
+    // overridden on the member itself.
+    const [, dark, tokens] = document.querySelectorAll('#scoped .muxui-toggle-button');
+    dark?.setAttribute('data-muxui-color-scheme', 'dark');
+    tokens?.style.setProperty('--muxui-semantic-color-neutral-80', '#f9f8f8');
+    tokens?.style.setProperty('--muxui-semantic-color-neutral-80-fg', '#11100f');
+    window.__toggleFixedOrientation = setOrientation;
     document.documentElement.dataset.toggleButtonGroupFocusHydrated = 'true';
-    return () => { delete document.documentElement.dataset.toggleButtonGroupFocusHydrated; };
+    return () => {
+      delete window.__toggleFixedOrientation;
+      delete document.documentElement.dataset.toggleButtonGroupFocusHydrated;
+    };
   }, []);
 
   const group = (id, props = {}, children = buttons(id)) => h(ToggleButtonGroup, { id, 'aria-label': id, defaultSelectedIds: [`${id}-1`], ...props }, children);
@@ -35,5 +47,12 @@ export function ToggleButtonGroupFocusFixture() {
       ]),
       group('radius-19'),
       h('div', { style: { '--muxui-semantic-control-radius': '48px' } }, group('radius-48', { orientation: 'vertical' })),
-      h('div', { dir: 'rtl' }, group('rtl-ltr'))));
+      h('div', { dir: 'rtl' }, group('rtl-ltr')),
+      group('scoped', { selectionMode: 'multiple', defaultSelectedIds: ['scoped-1', 'scoped-2'] })),
+    // Layout that moves a member without resizing the group, and a scaled ancestor.
+    h('section', { className: 'scheme', 'data-muxui-color-scheme': 'light' },
+      group('fixed-width'),
+      group('fixed-size', { orientation }),
+      h('div', { id: 'dir-flip', dir: 'ltr' }, group('dir-flip')),
+      h('div', { style: { transform: 'scale(0.75)', transformOrigin: '0 0' } }, group('scaled'))));
 }

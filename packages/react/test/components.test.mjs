@@ -148,6 +148,28 @@ test('ToggleButton exposes size variants and groups can keep an active selection
   }
 });
 
+// A plain jsdom window has no animation frames, so the group's motion layers wait on a timer there instead.
+test('a single-select ToggleButtonGroup mounts and takes focus in a window without animation frames', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>');
+  const restore = installDom(dom);
+  delete dom.window.requestAnimationFrame;
+  delete dom.window.cancelAnimationFrame;
+  const errors = [];
+  dom.window.addEventListener('error', (event) => errors.push(String(event.error ?? event.message)));
+  try {
+    const root = document.querySelector('#root');
+    await act(async () => createRoot(root).render(React.createElement(ToggleButtonGroup, { 'aria-label': 'Alignment', selectedIds: ['left'] },
+      React.createElement(ToggleButton, { id: 'left' }, 'Left'),
+      React.createElement(ToggleButton, { id: 'right' }, 'Right'))));
+    await act(async () => root.querySelector('.muxui-toggle-button').focus());
+    await act(() => new Promise((resolve) => dom.window.setTimeout(resolve, 20)));
+    assert.deepEqual(errors, []);
+  } finally {
+    restore();
+    dom.window.close();
+  }
+});
+
 test('choice controls expose compact size variants through direct and group APIs', () => {
   const checkbox = renderToString(React.createElement(Checkbox, { size: 'sm' }, 'Compact'));
   assert.match(checkbox, /muxui-checkbox--sm/u);

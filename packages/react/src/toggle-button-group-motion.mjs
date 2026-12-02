@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { observeHoverLayer } from './hover-layer-motion.mjs';
-import { sameGeometry, useRootRef } from './motion-geometry.mjs';
+import { observeAncestorAttributes, sameGeometry, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
 const BUTTON_SELECTOR = '.muxui-toggle-button';
@@ -387,8 +387,12 @@ function observeToggleButtonHover(root) {
  * single-select fill and its label copies, clipped to the focused member's padding
  * box. The CSS owns its look; this places it. The layer covers the group's border
  * box and inherits its radii, so its padding edge, which its border sets in by the
- * group's border plus the CSS gap, follows the group's clip at any radius. Its edge
- * child covers the member's padding box less the gap.
+ * group's border plus the CSS gap, follows the group's clip at any radius; it draws
+ * the ring along the member's sides on the clip. Its edge child covers the member's
+ * padding box less the gap and draws the member's other sides, so no part of the
+ * ring paints twice. Lengths are in the group's own layout pixels, so a scaled
+ * ancestor scales the ring once. A member that paints its own selected fill lends
+ * the ring its own selected text colour, from its own colour scope.
  */
 function observeToggleButtonFocus(root) {
   if (!root) return undefined;
@@ -406,72 +410,137 @@ function observeToggleButtonFocus(root) {
   root.prepend(layer);
   root.setAttribute(FOCUS_READY_ATTRIBUTE, 'true');
 
-  let frame = null;
   const gap = 'var(--muxui-toggle-button-group-focus-gap)';
+  const width = 'var(--muxui-toggle-button-group-focus-width)';
+  const sides = ['Top', 'Right', 'Bottom', 'Left'];
+  const observedMembers = new Set();
+  const resizeObserver = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(() => schedule()) : null;
+  resizeObserver?.observe(root);
+
   const place = () => {
-    frame = null;
-    const button = directButtons(root).find((node) => node.matches(FOCUS_SELECTOR));
+    cancel();
+    const members = directButtons(root);
+    // A member that grows or shrinks moves the others without resizing the group.
+    for (const member of observedMembers) {
+      if (!members.includes(member)) {
+        resizeObserver?.unobserve(member);
+        observedMembers.delete(member);
+      }
+    }
+    for (const member of members) {
+      if (!observedMembers.has(member)) {
+        resizeObserver?.observe(member);
+        observedMembers.add(member);
+      }
+    }
+    const button = members.find((node) => node.matches(FOCUS_SELECTOR));
     layer.toggleAttribute('data-muxui-toggle-focus-visible', Boolean(button));
     if (!button) return;
-    layer.toggleAttribute('data-muxui-toggle-focus-selected', button.matches(SELECTED_SELECTOR));
+    const selected = button.matches(SELECTED_SELECTOR);
+    layer.toggleAttribute('data-muxui-toggle-focus-selected', selected);
+    const sharedFill = root.matches(`[data-muxui-toggle-motion='single'][${READY_ATTRIBUTE}]`);
+    if (selected && !sharedFill) {
+      layer.style.setProperty('--muxui-toggle-button-group-focus-member-color', view.getComputedStyle(button).getPropertyValue('--muxui-semantic-color-neutral-80-fg'));
+    } else {
+      layer.style.removeProperty('--muxui-toggle-button-group-focus-member-color');
+    }
+
     const group = root.getBoundingClientRect();
-    const groupStyle = view.getComputedStyle(root);
     const rect = button.getBoundingClientRect();
+    const groupStyle = view.getComputedStyle(root);
     const style = view.getComputedStyle(button);
     const border = (from, side) => Number.parseFloat(from[`border${side}Width`]) || 0;
+    // Viewport pixels per layout pixel, which a scaled ancestor changes. The computed width is the group's own,
+    // unscaled and unrounded, where offsetWidth would round it.
+    const layoutSize = (axis, [start, end]) => {
+      const size = Number.parseFloat(groupStyle[axis]);
+      if (groupStyle.boxSizing === 'border-box') return size;
+      return size + [start, end].reduce((sum, side) => sum + border(groupStyle, side) + (Number.parseFloat(groupStyle[`padding${side}`]) || 0), 0);
+    };
+    const scaleX = group.width / layoutSize('width', ['Left', 'Right']) || 1;
+    const scaleY = group.height / layoutSize('height', ['Top', 'Bottom']) || 1;
     // Boxes paint on whole device pixels, so the clip and the edge do too, or their edges would blur.
     const ratio = view.devicePixelRatio || 1;
     const snap = (value) => Math.round(value * ratio) / ratio;
-    // The member's padding box, as insets from the group's border box.
-    const top = snap(rect.top + border(style, 'Top')) - snap(group.top);
-    const right = snap(group.right) - snap(rect.right - border(style, 'Right'));
-    const bottom = snap(group.bottom) - snap(rect.bottom - border(style, 'Bottom'));
-    const left = snap(rect.left + border(style, 'Left')) - snap(group.left);
-    const width = snap(group.right) - snap(group.left);
-    const height = snap(group.bottom) - snap(group.top);
-    // The group's border box, as the group paints it on whole pixels.
+    // The member's padding box, as insets from the group's border box, in layout pixels.
+    const inset = {
+      Top: (snap(rect.top + (border(style, 'Top') * scaleY)) - snap(group.top)) / scaleY,
+      Right: (snap(group.right) - snap(rect.right - (border(style, 'Right') * scaleX))) / scaleX,
+      Bottom: (snap(group.bottom) - snap(rect.bottom - (border(style, 'Bottom') * scaleY))) / scaleY,
+      Left: (snap(rect.left + (border(style, 'Left') * scaleX)) - snap(group.left)) / scaleX,
+    };
+    // A side on the group's clip is the layer's to draw; the edge draws the rest.
+    const onClip = Object.fromEntries(sides.map((side) => [side, Math.abs(inset[side] - border(groupStyle, side)) < 0.5]));
+    const boxWidth = (snap(group.right) - snap(group.left)) / scaleX;
+    const boxHeight = (snap(group.bottom) - snap(group.top)) / scaleY;
     Object.assign(layer.style, {
-      left: `${snap(group.left) - group.left + root.scrollLeft - border(groupStyle, 'Left')}px`,
-      top: `${snap(group.top) - group.top + root.scrollTop - border(groupStyle, 'Top')}px`,
-      width: `${width}px`,
-      height: `${height}px`,
-      borderWidth: ['Top', 'Right', 'Bottom', 'Left'].map((side) => `calc(${border(groupStyle, side)}px + ${gap})`).join(' '),
-      clipPath: `inset(${[top, right, bottom, left].map((inset) => `calc(${inset}px + ${gap})`).join(' ')})`,
+      left: `${((snap(group.left) - group.left) / scaleX) + root.scrollLeft - border(groupStyle, 'Left')}px`,
+      top: `${((snap(group.top) - group.top) / scaleY) + root.scrollTop - border(groupStyle, 'Top')}px`,
+      width: `${boxWidth}px`,
+      height: `${boxHeight}px`,
+      borderWidth: sides.map((side) => `calc(${border(groupStyle, side)}px + ${gap})`).join(' '),
+      clipPath: `inset(${sides.map((side) => `calc(${inset[side]}px + ${gap})`).join(' ')})`,
     });
-    // The layer's padding box starts at the group's border plus the gap, so the gap cancels from the edge's offset.
+    // The layer's padding box starts at the group's border plus the gap, so the gap cancels from the edge's offset. The
+    // edge stops short of the layer's band along each side on the clip, where it draws nothing.
+    const short = (side) => (onClip[side] ? width : '0px');
     Object.assign(edge.style, {
-      left: `${left - border(groupStyle, 'Left')}px`,
-      top: `${top - border(groupStyle, 'Top')}px`,
-      width: `calc(${width - left - right}px - 2 * ${gap})`,
-      height: `calc(${height - top - bottom}px - 2 * ${gap})`,
+      left: `calc(${inset.Left - border(groupStyle, 'Left')}px + ${short('Left')})`,
+      top: `calc(${inset.Top - border(groupStyle, 'Top')}px + ${short('Top')})`,
+      width: `calc(${boxWidth - inset.Left - inset.Right}px - 2 * ${gap} - ${short('Left')} - ${short('Right')})`,
+      height: `calc(${boxHeight - inset.Top - inset.Bottom}px - 2 * ${gap} - ${short('Top')} - ${short('Bottom')})`,
+      borderWidth: sides.map((side) => (onClip[side] ? '0px' : width)).join(' '),
     });
-  };
-  const schedule = () => {
-    if (frame === null) frame = view.requestAnimationFrame(place);
   };
 
-  const mutationObserver = new view.MutationObserver((records) => {
-    if (records.some((record) => !record.target.closest?.(`[${INTERNAL_ATTRIBUTE}]`))) schedule();
-  });
-  mutationObserver.observe(root, {
+  // One frame coalesces a burst of changes; a window without frames, such as jsdom's, uses a timer.
+  let cancelPending = null;
+  function cancel() {
+    cancelPending?.();
+    cancelPending = null;
+  }
+  function schedule() {
+    if (cancelPending) return;
+    if (typeof view.requestAnimationFrame === 'function') {
+      const frame = view.requestAnimationFrame(place);
+      cancelPending = () => view.cancelAnimationFrame(frame);
+    } else {
+      const timer = view.setTimeout(place, 0);
+      cancelPending = () => view.clearTimeout(timer);
+    }
+  }
+
+  const mutationObserver = typeof view.MutationObserver === 'function' ? new view.MutationObserver((records) => {
+    if (records.some((record) => !record.target.parentElement?.closest(`[${INTERNAL_ATTRIBUTE}]`) && !record.target.closest?.(`[${INTERNAL_ATTRIBUTE}]`))) schedule();
+  }) : null;
+  mutationObserver?.observe(root, {
     subtree: true,
     childList: true,
+    characterData: true,
     attributes: true,
-    attributeFilter: ['data-muxui-state-focus-visible', 'aria-checked', 'aria-pressed', 'data-muxui-state-selected', 'dir', 'class', 'style'],
+    // Focus, selection, whether the shared fill paints the selection, and what lays the members out.
+    attributeFilter: ['data-muxui-state-focus-visible', 'aria-checked', 'aria-pressed', 'data-muxui-state-selected', READY_ATTRIBUTE, 'data-muxui-state-orientation', 'aria-orientation', 'dir', 'class', 'style'],
   });
-  const resizeObserver = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
-  resizeObserver?.observe(root);
-  root.addEventListener('focusin', schedule);
+  // An ancestor's direction mirrors the members without resizing anything.
+  const stopAncestors = observeAncestorAttributes([root.parentElement].filter(Boolean), ['dir'], schedule);
+  // Focus entering places the ring at once, and again a frame later, since an engine can match :focus-visible only
+  // after the event; leaving waits for where focus lands.
+  const onFocusIn = () => {
+    place();
+    schedule();
+  };
+  root.addEventListener('focusin', onFocusIn);
   root.addEventListener('focusout', schedule);
   root.addEventListener('scroll', schedule, { passive: true });
   view.addEventListener('resize', schedule);
   place();
 
   return () => {
-    if (frame !== null) view.cancelAnimationFrame(frame);
-    mutationObserver.disconnect();
+    cancel();
+    mutationObserver?.disconnect();
     resizeObserver?.disconnect();
-    root.removeEventListener('focusin', schedule);
+    stopAncestors();
+    root.removeEventListener('focusin', onFocusIn);
     root.removeEventListener('focusout', schedule);
     root.removeEventListener('scroll', schedule);
     view.removeEventListener('resize', schedule);

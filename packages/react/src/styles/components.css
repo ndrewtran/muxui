@@ -959,10 +959,12 @@
    (2) and its label copies (3), so nothing a page sets on the button can bury it. The layer takes the group's border
    box and corner radii, with a border as wide as the group's plus the ring's gap, so its padding edge is the group's
    clip set in by the gap. Clipped to the focused button, its inset shadow draws the ring along the group's edges and
-   arcs, and its edge child draws it along the button's sides against other buttons. A selected button that paints the
-   selected fill, its own or the group's once it has landed, takes the ring in its text colour. */
+   arcs, and its edge child's border draws it along the button's sides against other buttons. A selected button that
+   paints the selected fill takes the ring in its text colour: its own, which the module lends the layer, or the
+   group's once the shared fill has landed. */
 .muxui-toggle-button-group__focus {
   --muxui-toggle-button-group-focus-gap: 2px;
+  --muxui-toggle-button-group-focus-width: 2px;
   --muxui-toggle-button-group-focus-color: var(--muxui-focus-ring-inner);
   position: absolute;
   z-index: 4;
@@ -971,7 +973,7 @@
   overflow: hidden;
   border: 0 solid transparent;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 2px var(--muxui-toggle-button-group-focus-color);
+  box-shadow: inset 0 0 0 var(--muxui-toggle-button-group-focus-width) var(--muxui-toggle-button-group-focus-color);
   pointer-events: none;
 }
 
@@ -980,12 +982,13 @@
 }
 
 .muxui-toggle-button-group__focus[data-muxui-toggle-focus-selected] {
-  --muxui-toggle-button-group-focus-color: var(--muxui-semantic-color-neutral-80-fg);
+  --muxui-toggle-button-group-focus-color: var(--muxui-toggle-button-group-focus-member-color, var(--muxui-semantic-color-neutral-80-fg));
 }
 
 .muxui-toggle-button-group__focus-edge {
   position: absolute;
-  box-shadow: inset 0 0 0 2px var(--muxui-toggle-button-group-focus-color);
+  box-sizing: border-box;
+  border: 0 solid var(--muxui-toggle-button-group-focus-color);
 }
 
 /* While the fill slides the ring keeps focus/inner, which shows on the page and on the fill alike. With the ring layer
