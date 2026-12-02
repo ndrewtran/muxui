@@ -599,7 +599,7 @@
 
 /* ─── Dark mode ────────────────────────────────────────────────────────────── */
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__content .ProseMirror {
     background-color: var(--muxui-semantic-color-neutral-14);
     color: var(--muxui-semantic-color-neutral-90);
@@ -607,7 +607,7 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__content .ProseMirror:focus {
     box-shadow:
       0 0 0 1px var(--muxui-field-focus-border),
@@ -615,27 +615,27 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__content .ProseMirror strong {
     color: var(--muxui-semantic-color-neutral-94);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__toolbar--floating {
     background: var(--muxui-semantic-color-neutral-14);
     border-color: var(--muxui-semantic-color-neutral-22);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__separator {
     background: var(--muxui-semantic-color-neutral-22);
   }
 }
 
 /* The bar floats above the field, so it takes a lighter surface than the field's. */
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__selection-actions {
     background-color: var(--muxui-semantic-color-neutral-18);
   }
@@ -645,41 +645,41 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__btn:hover:not(.muxui-text-editor__btn--active) {
     background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
     color: var(--muxui-semantic-color-neutral-90);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__btn:active:not(.muxui-text-editor__btn--active) {
     background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 12%, transparent);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__btn--active:hover {
     background-color: var(--muxui-semantic-color-neutral-18);
     color: var(--muxui-semantic-color-neutral-90);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__btn--active {
     background-color: var(--muxui-semantic-color-neutral-22);
     color: var(--muxui-semantic-color-neutral-96);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__color-popup {
     background: var(--muxui-semantic-color-neutral-14);
     border-color: var(--muxui-semantic-color-neutral-22);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__select {
     background-color: transparent;
     color: var(--muxui-semantic-color-neutral-60);
@@ -687,14 +687,14 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor__select:hover {
     border-color: var(--muxui-semantic-color-neutral-40);
     color: var(--muxui-semantic-color-neutral-80);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-text-editor[data-muxui-state-disabled] .muxui-text-editor__content .ProseMirror {
     background-color: var(--muxui-semantic-color-neutral-12);
     box-shadow: 0 0 0 1px var(--muxui-semantic-color-neutral-18);
@@ -746,7 +746,7 @@
     );
   }
 
-  @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+  @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
     :scope .muxui-text-editor__toolbar .muxui-text-editor__btn--active:hover:not([data-muxui-state-disabled], :disabled),
     :scope .muxui-text-editor__bubble-menu .muxui-text-editor__btn--active:hover:not([data-muxui-state-disabled], :disabled) {
       background-color: var(--muxui-semantic-color-neutral-22);

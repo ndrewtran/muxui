@@ -40,14 +40,16 @@ test('no authored stylesheet or script names the removed data-reduced-motion att
 test('authored color-mode descendants use nearest explicit @scope boundaries', async () => {
   const sources = await Promise.all(sourceFiles.map((url) => readFile(url, 'utf8')));
   const combined = sources.join('\n');
-  const scopes = [...combined.matchAll(/@scope \(([^)]+)\) to \(\[data-muxui-color-scheme\]\)/gu)];
+  const scopes = [...combined.matchAll(/@scope \(([^)]+)\) to \(([^)]+)\)/gu)].map(([, root, limit]) => `${root} to ${limit}`);
   assert.ok(scopes.length > 0, 'authored styles contain scoped color-mode rules');
+  // A theme preset without a scheme of its own is light, so dark rules stop at a nested preset scope as well as at a
+  // nested scheme scope.
   assert.deepEqual(
-    new Set(scopes.map(([, root]) => root)),
+    new Set(scopes),
     new Set([
-      "[data-muxui-color-scheme='light']",
-      "[data-muxui-color-scheme='dark']",
-      '[data-muxui-color-scheme]',
+      "[data-muxui-color-scheme='light'] to [data-muxui-color-scheme]",
+      "[data-muxui-color-scheme='dark'] to [data-muxui-color-scheme], [data-muxui-theme]",
+      '[data-muxui-color-scheme] to [data-muxui-color-scheme]',
     ]),
   );
   assert.doesNotMatch(

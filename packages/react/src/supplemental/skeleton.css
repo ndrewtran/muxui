@@ -109,7 +109,7 @@
   animation-name: muxui-skeleton-sweep-rtl;
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
   :scope .muxui-skeleton__band {
     background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent), transparent);
   }
