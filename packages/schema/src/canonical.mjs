@@ -8,9 +8,13 @@ export class CanonicalJsonError extends Error {
   }
 }
 
+function normalizeLineEndings(text) {
+  return text.includes('\r') ? text.replace(/\r\n?/g, '\n') : text;
+}
+
 function normalize(value, seen) {
   if (value === null || typeof value === 'boolean') return value;
-  if (typeof value === 'string') return value.replace(/\r\n?/g, '\n');
+  if (typeof value === 'string') return normalizeLineEndings(value);
   if (typeof value === 'number') {
     if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
       throw new CanonicalJsonError(
@@ -40,7 +44,7 @@ function normalize(value, seen) {
     }
     result = Object.create(null);
     for (const key of Object.keys(value).sort()) {
-      const normalizedKey = key.replace(/\r\n?/g, '\n');
+      const normalizedKey = normalizeLineEndings(key);
       if (Object.hasOwn(result, normalizedKey)) {
         throw new CanonicalJsonError(
           'CANONICAL_KEY_COLLISION',
