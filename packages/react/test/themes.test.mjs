@@ -21,9 +21,12 @@ const themeCss = await readFile(resolve(packageRoot, 'generated/themes.css'), 'u
 const apcaThemeCss = await readFile(resolve(packageRoot, 'generated/themes-apca.css'), 'utf8');
 const baseCss = await readFile(resolve(packageRoot, 'generated/styles.css'), 'utf8');
 
+// A light block matches a preset scope that is not dark. A dark block sits in the one dark scope, where it matches the dark
+// scope itself and every preset scope in it without a scheme of its own. The scheme conditions add no specificity.
+const darkScope = "@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {";
 function cssSelector(collection, id, colorScheme, contrast) {
   const themeId = `${collection}-${id}`;
-  const scheme = colorScheme === 'dark' ? `[data-muxui-color-scheme='dark']` : `:not([data-muxui-color-scheme='dark'])`;
+  const scheme = colorScheme === 'dark' ? ':where(:scope, :not([data-muxui-color-scheme]))' : `:where(:not([data-muxui-color-scheme='dark']))`;
   const contrastSelector = contrast === 'more' ? `[data-muxui-contrast='more']` : `:not([data-muxui-contrast='more'])`;
   return `[data-muxui-theme='${themeId}']${scheme}${contrastSelector}`;
 }
@@ -31,9 +34,9 @@ function cssSelector(collection, id, colorScheme, contrast) {
 function declarationsFor(selector) {
   const start = themeCss.indexOf(`${selector} {`);
   assert.notEqual(start, -1, `generated theme selector exists: ${selector}`);
-  const end = themeCss.indexOf('\n}', start);
+  const end = themeCss.indexOf('}', start);
   assert.ok(end > start, `generated theme selector closes: ${selector}`);
-  return new Map([...themeCss.slice(start, end).matchAll(/^  (--[^:]+): (.+);$/gmu)].map((match) => [match[1], match[2]]));
+  return new Map([...themeCss.slice(start, end).matchAll(/^ +(--[^:]+): (.+);$/gmu)].map((match) => [match[1], match[2]]));
 }
 
 const collections = [
@@ -114,21 +117,22 @@ test('preset CSS covers all combined color and contrast modes without layout rep
   assert.match(baseCss, /--muxui-component-button-background:/u);
 });
 
-// themes.css and themes-apca.css hold the same 60 blocks (15 presets x light/dark x standard/more) and differ in
-// the method that picks each shade's text color. The fixture compiles every block once per method.
+// themes.css and themes-apca.css hold the same 60 blocks (15 presets x light/dark x standard/more), the light ones first and
+// the dark ones once each in the dark scope, and differ in the method that picks each shade's text color. The fixture
+// compiles every block once per method.
 const WCAG2 = 'wcag2-endpoint-v1';
 const APCA = 'apca-endpoint-v1';
-const blockOrder = collections.flatMap(([collection, presets]) => presets.flatMap(({ id }) => ['light', 'dark'].flatMap(
-  (colorScheme) => ['standard', 'more'].map((contrast) => ({ collection, id, colorScheme, contrast, selector: cssSelector(collection, id, colorScheme, contrast) })),
-)));
+const blockOrder = ['light', 'dark'].flatMap((colorScheme) => collections.flatMap(([collection, presets]) => presets.flatMap(({ id }) => (
+  ['standard', 'more'].map((contrast) => ({ collection, id, colorScheme, contrast, selector: cssSelector(collection, id, colorScheme, contrast) }))
+))));
 const compilations = Object.fromEntries([WCAG2, APCA].map((contrastAlgorithm) => [contrastAlgorithm, blockOrder.map((block) => compileScalePresetTheme({
   source, collection: block.collection, presetId: block.id, contrastAlgorithm, modes: { colorScheme: block.colorScheme, contrast: block.contrast },
 }))]));
 
-/** Selector -> (custom property -> value), in file order. */
+/** Selector -> (custom property -> value), in file order, the dark scope's blocks included. */
 function blocksOf(css) {
-  return new Map([...css.matchAll(/^(\[data-muxui-theme=[^\n]+) \{\n([\s\S]*?)\n\}$/gmu)].map(([, selector, body]) => [
-    selector, new Map([...body.matchAll(/^  (--[^:]+): (.+);$/gmu)].map(([, property, value]) => [property, value])),
+  return new Map([...css.matchAll(/^( *)(\[data-muxui-theme=[^\n]+) \{\n([\s\S]*?)\n\1\}$/gmu)].map(([, , selector, body]) => [
+    selector, new Map([...body.matchAll(/^ +(--[^:]+): (.+);$/gmu)].map(([, property, value]) => [property, value])),
   ]));
 }
 const wcagBlocks = blocksOf(themeCss);
@@ -164,18 +168,15 @@ test('themes-apca.css is a second export, and each stylesheet is its own method 
   }
 });
 
-// A preset without a scheme of its own follows the scheme around it: inside a dark scope, up to the next nested scheme, it takes
-// the dark block of its contrast, declaration for declaration.
-test('a preset without a scheme of its own takes its dark blocks inside a dark scope', () => {
-  for (const [css, blocks, algorithm] of [[themeCss, wcagBlocks, WCAG2], [apcaThemeCss, apcaBlocks, APCA]]) {
-    const prelude = "\n@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {\n";
-    assert.equal(css.split(prelude).length, 2, `${algorithm}: one dark scope for inherited presets`);
-    const scoped = new Map([...css.slice(css.indexOf(prelude)).matchAll(/^  (\[data-muxui-theme=[^\n]+) \{\n([\s\S]*?)\n  \}$/gmu)].map(([, selector, body]) => [
-      selector, new Map([...body.matchAll(/^    (--[^:]+): (.+);$/gmu)].map(([, property, value]) => [property, value])),
-    ]));
-    const dark = blockOrder.filter(({ colorScheme }) => colorScheme === 'dark');
-    assert.deepEqual([...scoped.keys()], dark.map(({ collection, id, contrast }) => `[data-muxui-theme='${collection}-${id}']:not([data-muxui-color-scheme])${contrast === 'more' ? `[data-muxui-contrast='more']` : `:not([data-muxui-contrast='more'])`}`), `${algorithm}: one inherited block per dark block`);
-    dark.forEach(({ selector }, index) => assert.deepEqual([...scoped.values()][index], blocks.get(selector), `${algorithm}: ${selector}`));
+// Every dark block is inside the one dark scope and every light block outside it. The palettes they resolve to in nested
+// scopes are checked in the browser, in preset-scheme.test.mjs.
+test('the dark blocks sit once in one dark scope that stops at the next scheme', () => {
+  for (const [css, algorithm] of [[themeCss, WCAG2], [apcaThemeCss, APCA]]) {
+    assert.equal(css.split(darkScope).length, 2, `${algorithm}: one dark scope`);
+    const [outside, inside] = css.split(darkScope);
+    for (const { selector, colorScheme } of blockOrder) {
+      assert.equal((colorScheme === 'dark' ? inside : outside).split(`${selector} {`).length, 2, `${algorithm}: ${selector} once, ${colorScheme === 'dark' ? 'inside' : 'outside'} the dark scope`);
+    }
   }
 });
 

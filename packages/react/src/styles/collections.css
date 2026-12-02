@@ -3540,13 +3540,6 @@
   }
 }
 
-/* Only the arrow: the trigger keeps the field content colour, so a selected value stays readable on hover and focus. */
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope :where(.muxui-select__arrow) {
-    color: var(--muxui-semantic-color-neutral-50);
-  }
-}
-
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope :where(.muxui-select__option, .muxui-combo-box__option) {
     color: var(--muxui-semantic-color-neutral-default-30);

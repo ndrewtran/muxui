@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import { MUXUI_THEME_ACTION_BACKGROUNDS } from '../../generated/themes.mjs';
 import { contrastRatio } from '../support/contrast.mjs';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, launchBrowser, packageRoot, pageShell, startServer } from './harness.mjs';
 
 // A theme preset without a scheme of its own follows the scheme around it (catalog/guides/themes.md), so everything inside it
 // agrees with that scheme: the preset's palette, the colour-scheme rules of every component, and a Tooltip's inverted content.
@@ -126,5 +128,62 @@ test('a preset without a scheme of its own follows the scheme around it in overl
   } finally {
     await browser.close();
     await close();
+  }
+});
+
+const [stylesheet, themes] = await Promise.all(['styles', 'themes'].map((name) => readFile(resolve(packageRoot, `generated/${name}.css`), 'utf8')));
+const presetIds = Object.keys(MUXUI_THEME_ACTION_BACKGROUNDS);
+const themeProperties = [...new Set([...themes.matchAll(/^ +(--muxui-[^:]+):/gmu)].map(([, property]) => property))];
+const staticPage = (body, extra = '') => `<!doctype html><html data-muxui-color-scheme="dark"><head><meta charset="utf-8"><style>${stylesheet}</style><style>${themes}</style>${extra}</head><body>${body}</body></html>`;
+
+// Each arrangement wraps a preset scope (`%`) and names the scheme it resolves in. A scope with a scheme of its own is the
+// reference for that scheme; every other arrangement must resolve every preset property to the reference's value.
+const arrangements = [
+  { name: 'unschemed under a dark page', scheme: 'dark', wrap: (scope) => scope },
+  { name: 'unschemed under dark in light', scheme: 'dark', wrap: (scope) => `<div data-muxui-color-scheme="light"><div data-muxui-color-scheme="dark">${scope}</div></div>` },
+  { name: 'unschemed in another unschemed preset', scheme: 'dark', wrap: (scope) => `<div data-muxui-theme="standard-lagoon">${scope}</div>` },
+  { name: 'dark in light', scheme: 'dark', own: true, wrap: (scope) => `<div data-muxui-color-scheme="light">${scope}</div>` },
+  { name: 'unschemed under light', scheme: 'light', wrap: (scope) => `<div data-muxui-color-scheme="light">${scope}</div>` },
+  { name: 'unschemed under light in dark', scheme: 'light', wrap: (scope) => `<div data-muxui-color-scheme="light"><div data-muxui-color-scheme="dark"><div data-muxui-color-scheme="light">${scope}</div></div></div>` },
+];
+
+test('a preset resolves the same palette wherever its scheme comes from, in Chromium', { timeout: 120_000 }, async () => {
+  const browser = await launchBrowser();
+  try {
+    const tab = await browser.newPage();
+    const scope = (preset, contrast, scheme, id) => `<div id="${id}" data-muxui-theme="${preset}"${scheme ? ` data-muxui-color-scheme="${scheme}"` : ''}${contrast === 'more' ? ' data-muxui-contrast="more"' : ''}></div>`;
+    const cases = presetIds.flatMap((preset) => ['standard', 'more'].flatMap((contrast) => [
+      ...['light', 'dark'].map((scheme) => ({ id: `${preset}-${contrast}-${scheme}-reference`, preset, contrast, scheme, markup: scope(preset, contrast, scheme, `${preset}-${contrast}-${scheme}-reference`) })),
+      ...arrangements.map(({ name, scheme, own, wrap }, index) => {
+        const id = `${preset}-${contrast}-${index}`;
+        return { id, preset, contrast, scheme, name, markup: wrap(scope(preset, contrast, own ? scheme : null, id)) };
+      }),
+    ]));
+    await tab.setContent(staticPage(cases.map(({ markup }) => markup).join('')));
+    assert.ok(themeProperties.length > 200, 'the preset properties are read from themes.css');
+    const mismatches = await tab.evaluate(({ cases, properties }) => cases.filter(({ name }) => name).flatMap(({ id, preset, contrast, scheme, name }) => {
+      const actual = getComputedStyle(document.getElementById(id));
+      const reference = getComputedStyle(document.getElementById(`${preset}-${contrast}-${scheme}-reference`));
+      const differing = properties.filter((property) => actual.getPropertyValue(property) !== reference.getPropertyValue(property));
+      return differing.length === 0 ? [] : [`${preset} ${contrast} ${name}: ${differing.length} properties differ from ${scheme}, first ${differing[0]}`];
+    }), { cases, properties: themeProperties });
+    assert.deepEqual(mismatches, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+// The preset's scheme conditions add no specificity, so a consumer's later rule that names the preset with one more condition
+// wins over the preset's own blocks, whichever scheme the preset follows.
+test('a consumer rule for an unschemed preset overrides its palette in either scheme, in Chromium', { timeout: 60_000 }, async () => {
+  const browser = await launchBrowser();
+  try {
+    const tab = await browser.newPage();
+    const override = "<style>@layer muxui.tokens { [data-muxui-theme='standard-harbour']:not([data-muxui-color-scheme]):not([data-muxui-contrast='more']) { --muxui-semantic-content-default: #123456; } }</style>";
+    await tab.setContent(staticPage('<div id="dark" data-muxui-theme="standard-harbour"></div><div data-muxui-color-scheme="light"><div id="light" data-muxui-theme="standard-harbour"></div></div>', override));
+    const values = await tab.evaluate(() => ['dark', 'light'].map((id) => getComputedStyle(document.getElementById(id)).getPropertyValue('--muxui-semantic-content-default')));
+    assert.deepEqual(values, ['#123456', '#123456']);
+  } finally {
+    await browser.close();
   }
 });

@@ -384,21 +384,21 @@ function themeDeclarations(compiled) {
 function themeBlock(selector, compiled) {
   return `${selector} {\n${themeDeclarations(compiled)}\n}`;
 }
-// A preset without a scheme of its own follows the scheme around it: the light blocks match it, and inside a dark scope,
-// up to the next nested scheme, the scoped dark blocks win over them by scope proximity at equal specificity.
+// A preset without a scheme of its own follows the scheme around it. Its light blocks match any preset scope that is not dark;
+// its dark blocks sit once in a dark scope, up to the next nested scheme, and match the dark scope itself and every preset scope
+// in it without a scheme, where they win over the light blocks by scope proximity at equal specificity. The scheme conditions
+// are in :where(), so a consumer's later rule that names the preset with any further condition outranks both.
 function themeCssBodyOf(compilations) {
-  const blocks = compilations.flatMap(({ preset, variants }) => [
-    themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme='dark']):not([data-muxui-contrast='more'])`, variants.lightStandard),
-    themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme='dark'])[data-muxui-contrast='more']`, variants.lightMore),
-    themeBlock(`[data-muxui-theme='${preset.id}'][data-muxui-color-scheme='dark']:not([data-muxui-contrast='more'])`, variants.darkStandard),
-    themeBlock(`[data-muxui-theme='${preset.id}'][data-muxui-color-scheme='dark'][data-muxui-contrast='more']`, variants.darkMore),
+  const light = compilations.flatMap(({ preset, variants }) => [
+    themeBlock(`[data-muxui-theme='${preset.id}']:where(:not([data-muxui-color-scheme='dark'])):not([data-muxui-contrast='more'])`, variants.lightStandard),
+    themeBlock(`[data-muxui-theme='${preset.id}']:where(:not([data-muxui-color-scheme='dark']))[data-muxui-contrast='more']`, variants.lightMore),
   ]);
-  const inherited = compilations.flatMap(({ preset, variants }) => [
-    themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme]):not([data-muxui-contrast='more'])`, variants.darkStandard),
-    themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme])[data-muxui-contrast='more']`, variants.darkMore),
+  const dark = compilations.flatMap(({ preset, variants }) => [
+    themeBlock(`[data-muxui-theme='${preset.id}']:where(:scope, :not([data-muxui-color-scheme])):not([data-muxui-contrast='more'])`, variants.darkStandard),
+    themeBlock(`[data-muxui-theme='${preset.id}']:where(:scope, :not([data-muxui-color-scheme]))[data-muxui-contrast='more']`, variants.darkMore),
   ]);
-  const scoped = inherited.join('\n\n').replace(/^(?=.)/gmu, '  ');
-  return `${blocks.join('\n\n')}\n\n@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {\n${scoped}\n}`;
+  const scoped = dark.join('\n\n').replace(/^(?=.)/gmu, '  ');
+  return `${light.join('\n\n')}\n\n@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {\n${scoped}\n}`;
 }
 const themeCssBody = themeCssBodyOf(scalePresetCompilations);
 const apcaThemeCssBody = themeCssBodyOf(apcaScalePresetCompilations);

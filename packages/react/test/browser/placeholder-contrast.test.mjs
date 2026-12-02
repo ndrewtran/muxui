@@ -6,6 +6,9 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import * as M from '../../generated/index.mjs';
 import { MUXUI_THEME_ACTION_BACKGROUNDS } from '../../generated/themes.mjs';
+import { compileTokenGraph } from '@muxui/tokens';
+import { compileScalePresetTheme } from '@muxui/tokens/authoring';
+import source from '../../../../catalog/tokens/default-theme.json' with { type: 'json' };
 import { contrastRatio } from '../support/contrast.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, packageRoot, pageShell, startServer } from './harness.mjs';
 
@@ -70,7 +73,10 @@ const valueFamilies = {
   'date-picker': h(M.DatePicker, { label: 'Due date', defaultValue: '2026-08-26' }),
   'date-range-picker': h(M.DateRangePicker, { label: 'Stay', defaultValue: { start: '2026-08-26', end: '2026-09-01' } }),
   sidebar: h('div', { style: { width: '16rem' } }, h(M.Sidebar.Root, { 'aria-label': 'Workspace' }, h(M.Sidebar.Header, null, h(M.Sidebar.Search)))),
+  'prompt-composer': h(M.PromptComposer, { defaultValue: 'Summarise the thread' }),
 };
+// The value families named only for assistive technology, with no visible label.
+const unlabelled = new Set(['sidebar', 'prompt-composer']);
 
 // Disabled placeholders are exempt from the contrast rule and keep the colour they had before it: the role each family drew a
 // disabled placeholder in, per scheme. The disabled treatment's opacity is declared elsewhere and comes on top of that colour.
@@ -95,16 +101,33 @@ const disabledFamilies = {
   // The Sidebar's search is disabled only by a disabled fieldset around it.
   sidebar: h('fieldset', { disabled: true, style: { width: '16rem' } }, h(M.Sidebar.Root, { 'aria-label': 'Workspace' }, h(M.Sidebar.Header, null, h(M.Sidebar.Search)))),
 };
-const neutral50 = '--muxui-semantic-color-neutral-50';
-const fixed60 = '--muxui-semantic-color-neutral-default-60';
+const neutral50 = 'semantic.color.neutral-50';
+const fixed60 = 'semantic.color.neutral-default-60';
 const disabledRoles = {
-  'number-field': { light: '--muxui-semantic-content-muted', dark: fixed60 },
+  'number-field': { light: 'semantic.content.muted', dark: fixed60 },
   'color-field': { light: fixed60, dark: fixed60 },
-  'multi-select': { light: '--muxui-semantic-color-neutral-60', dark: '--muxui-semantic-color-neutral-60' },
-  sidebar: { light: '--muxui-semantic-color-neutral-70', dark: '--muxui-semantic-color-neutral-40' },
+  'multi-select': { light: 'semantic.color.neutral-60', dark: 'semantic.color.neutral-60' },
+  sidebar: { light: 'semantic.color.neutral-70', dark: 'semantic.color.neutral-40' },
   ...Object.fromEntries(['date-field', 'time-field', 'date-picker', 'date-range-picker'].map((family) => [family, { light: fixed60, dark: fixed60 }])),
 };
 const disabledRole = (family, scheme) => disabledRoles[family]?.[scheme] ?? neutral50;
+/**
+ * The colour a disabled placeholder must paint, compiled from the token source rather than read from the page: the family's role
+ * in `scheme`, from `preset` (an ID such as `standard-lagoon`) or, without one, from the default theme.
+ */
+const compiledTokens = new Map();
+function disabledColour(family, scheme, preset) {
+  const key = `${preset} ${scheme}`;
+  if (!compiledTokens.has(key)) {
+    const [collection, ...name] = preset?.split('-') ?? [];
+    compiledTokens.set(key, preset
+      ? compileScalePresetTheme({ source, collection, presetId: name.join('-'), modes: { colorScheme: scheme, contrast: 'standard' } }).compiled.tokens
+      : compileTokenGraph(source, { modes: { colorScheme: scheme } }).tokens);
+  }
+  const hex = compiledTokens.get(key)[disabledRole(family, scheme)].value;
+  const [r, g, b] = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+  return { r, g, b };
+}
 
 const [stylesheet, themes] = await Promise.all(['styles', 'themes'].map((name) => readFile(resolve(packageRoot, `generated/${name}.css`), 'utf8')));
 /** Each family's server markup in a wrapper that names it, `prefix|family` when a prefix names its scope. */
@@ -118,9 +141,10 @@ const documentFor = (scheme, set = families) => `<!doctype html><html data-muxui
  * Runs in the page: each placeholder's colour and the surface below it, both composited through a canvas so every engine resolves
  * colour functions the same way. The surface is every background from the root down to the field, over white; the placeholder adds
  * its colour at its own opacity. A native placeholder is read from `::placeholder`, a placeholder value, segment or token-field prompt from itself.
- * `values` reads entered and selected values too, and `within` limits the reading to one element.
+ * `values` reads entered and selected values and field labels too, `parts` the elements it names (an icon, held to 3:1), and
+ * `within` limits the reading to one element.
  */
-function placeholders({ values = false, within } = {}) {
+function placeholders({ values = false, parts, within } = {}) {
   const scope = within ? document.querySelector(within) : document;
   const canvas = document.createElement('canvas');
   canvas.width = 1;
@@ -145,14 +169,14 @@ function placeholders({ values = false, within } = {}) {
     return layers;
   };
   const rows = [];
-  const add = (element, style, own) => {
+  const add = (element, style, own, kind = own === undefined ? 'value' : 'placeholder') => {
     const ground = surfaces(element);
     rows.push({
       // A portaled popup is outside every [data-family] wrapper; its page names the family on the body.
       family: (element.closest('[data-family]') ?? document.body).dataset.family,
       part: [...element.classList].find((name) => name.startsWith('muxui-')) ?? element.localName,
       own,
-      kind: own === undefined ? 'value' : 'placeholder',
+      kind,
       color: style.color,
       text: paint([...ground, { color: style.color, opacity: Number(style.opacity) }]),
       // The colour itself, and the field placeholder role where the element sits, to tell whether it follows the role.
@@ -166,12 +190,14 @@ function placeholders({ values = false, within } = {}) {
     add(element, getComputedStyle(element, '::placeholder'), getComputedStyle(element).color);
   }
   for (const element of scope.querySelectorAll('.ProseMirror p.is-editor-empty:first-child')) add(element, getComputedStyle(element, '::before'), null);
+  // Only what is shown counts: an element hidden by display, visibility or a transparent ancestor is left out, so a value that
+  // disappears is missing rather than measured. A date field's native input is hidden from assistive technology and left out.
+  const seen = (element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const shown = (element) => seen(element) && !element.closest('[aria-hidden="true"]');
   if (values) {
-    // An entered value, read the same way: a text control's own value, a filled date or time segment, a selected value or tag,
-    // and the field's label. A control hidden from view and from assistive technology (a date field's native input) is left out.
+    // An entered value, read the same way: a text control's own value, a filled date or time segment, a selected value or tag.
     for (const element of scope.querySelectorAll('input, textarea')) {
-      if (element.value === '' || element.getClientRects().length === 0 || element.closest('[aria-hidden="true"]')) continue;
-      add(element, getComputedStyle(element), undefined);
+      if (element.value !== '' && shown(element)) add(element, getComputedStyle(element), undefined);
     }
     for (const element of scope.querySelectorAll([
       '.muxui-date-segment:not([data-muxui-state-placeholder], [data-muxui-state-type="literal"])',
@@ -180,12 +206,24 @@ function placeholders({ values = false, within } = {}) {
       '.muxui-tag-select__tag-text',
       '.muxui-input-tags__tag',
       '.muxui-token-field__token',
-      '.muxui-field-label',
     ].join(', '))) {
-      if (element.getClientRects().length === 0 || element.textContent.trim() === '') continue;
-      add(element, getComputedStyle(element), undefined);
+      if (element.textContent.trim() !== '' && shown(element)) add(element, getComputedStyle(element), undefined);
+    }
+    // Each family's visible label.
+    for (const element of scope.querySelectorAll([
+      '.muxui-field-label',
+      '.muxui-text-area__label',
+      '.muxui-input__label',
+      '.muxui-payment-input__label',
+      '.muxui-multi-select__label',
+      '.muxui-tag-select__label',
+      '.muxui-input-tags__label',
+    ].join(', '))) {
+      if (element.textContent.trim() !== '' && shown(element)) add(element, getComputedStyle(element), undefined, 'label');
     }
   }
+  // A part is decorative, so it may be hidden from assistive technology, but it is still seen.
+  if (parts) for (const element of scope.querySelectorAll(parts)) if (seen(element)) add(element, getComputedStyle(element), undefined, 'part');
   for (const element of scope.querySelectorAll('[data-muxui-state-placeholder]:not([data-muxui-state-type="literal"]), .muxui-multi-select__value--placeholder, .muxui-token-field__placeholder')) {
     if (element.getClientRects().length === 0 || element.querySelector('[data-muxui-state-placeholder]') || element.textContent.trim() === '') continue;
     add(element, getComputedStyle(element), null);
@@ -257,10 +295,10 @@ const scoped = (row) => {
   return { ...row, scope, family };
 };
 
-/** The rows of `rows` below 4.5:1, labelled for the failure list. */
-const below = (rows, label) => rows.flatMap(({ family, part, kind, text, ground }) => {
+/** The rows of `rows` below `minimum` (4.5:1 for text), labelled for the failure list. */
+const below = (rows, label, minimum = 4.5) => rows.flatMap(({ family, part, kind, text, ground }) => {
   const ratio = contrastRatio(text, ground);
-  return ratio < 4.5 ? [`${label} ${family} ${part}${kind === 'value' ? ' value' : ''}: ${ratio.toFixed(2)}`] : [];
+  return ratio < minimum ? [`${label} ${family} ${part}${kind === 'placeholder' ? '' : ` ${kind}`}: ${ratio.toFixed(2)}`] : [];
 });
 
 // The client-rendered parts. A translucent CommandPalette shows the page through its search row, so it is measured over the
@@ -309,26 +347,6 @@ const clientPage = (url) => pageShell({
 /** Reads each row's colours where the browser resolved them; `painted` must equal `want` channel for channel. */
 const same = (left, right) => left.r === right.r && left.g === right.g && left.b === right.b;
 
-/** Runs in the page: what each custom property named in `names` paints, resolved on a probe inside `scope` (the body when unset). */
-function paintedRoles({ names, scope }) {
-  const probe = document.createElement('div');
-  (scope ? document.querySelector(scope) : document.body).append(probe);
-  const canvas = document.createElement('canvas');
-  canvas.width = 1;
-  canvas.height = 1;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  const painted = Object.fromEntries(names.map((name) => {
-    probe.style.color = `var(${name})`;
-    context.clearRect(0, 0, 1, 1);
-    context.fillStyle = getComputedStyle(probe).color;
-    context.fillRect(0, 0, 1, 1);
-    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-    return [name, { r, g, b }];
-  }));
-  probe.remove();
-  return painted;
-}
-
 for (const engine of browserEngines()) {
   test(`Enabled placeholder text reaches 4.5:1 on its field surface in both schemes in ${engine}`, { timeout: 120_000 }, async () => {
     const browser = await launchBrowser(engine);
@@ -371,32 +389,29 @@ for (const engine of browserEngines()) {
     try {
       const tab = await browser.newPage();
       const changed = [];
-      const compare = (rows, expected, scheme, label) => {
+      const compare = (rows, scheme, preset, label) => {
         for (const { family, part, painted } of rows) {
-          const want = expected[disabledRole(family, scheme)];
-          if (!same(painted, want)) changed.push(`${label} ${family} ${part}: ${JSON.stringify(painted)}, was ${JSON.stringify(want)}`);
+          const want = disabledColour(family, scheme, preset);
+          if (!same(painted, want)) changed.push(`${label} ${family} ${part}: ${JSON.stringify(painted)}, wants ${JSON.stringify(want)}`);
         }
       };
-      const names = (scheme) => [...new Set(Object.keys(disabledFamilies).map((family) => disabledRole(family, scheme)))];
       for (const scheme of ['light', 'dark']) {
         await tab.setContent(disabledDocument(scheme));
         const rows = await tab.evaluate(placeholders);
         assert.deepEqual(Object.keys(disabledFamilies).filter((family) => !rows.some((row) => row.family === family)), [], `${scheme}: every disabled family shows a placeholder`);
-        compare(rows, await tab.evaluate(paintedRoles, { names: names(scheme) }), scheme, scheme);
+        compare(rows, scheme, null, scheme);
       }
-      // A preset without a scheme of its own follows the scheme around it, so its disabled placeholders take that scheme's roles,
-      // resolved on the preset's scope: under a dark page the dark preset's neutral step 50, step 60 for MultiSelect, fixed step 60
-      // for ColorField, NumberField and the date and time fields, and step 40 for the Sidebar search.
+      // A preset without a scheme of its own follows the scheme around it, so its disabled placeholders take that scheme's roles
+      // from the preset: under a dark page the dark preset's neutral step 50, step 60 for MultiSelect, fixed step 60 for
+      // ColorField, NumberField and the date and time fields, and step 40 for the Sidebar search. An unknown ID, or a preset
+      // without themes.css, takes the default theme's.
       for (const fixture of presetFixtures) {
         const nested = fixture.scopes.filter((scope) => scope.nested);
         await tab.setContent(presetDocument(disabledFamilies, { ...fixture, scopes: nested }));
         await assertPalettes(tab, nested);
         const rows = (await tab.evaluate(placeholders)).map(scoped);
         assert.deepEqual(nested.filter(({ name }) => !Object.keys(disabledFamilies).every((family) => rows.some((row) => row.scope === name && row.family === family))).map(({ name }) => name), [], 'every scope shows every disabled family');
-        for (const { name, scheme } of nested) {
-          const expected = await tab.evaluate(paintedRoles, { names: names(scheme), scope: `[data-scope="${name}"]` });
-          compare(rows.filter((row) => row.scope === name), expected, scheme, name);
-        }
+        for (const { name, scheme, preset } of nested) compare(rows.filter((row) => row.scope === name), scheme, preset, name);
       }
       assert.deepEqual([...new Set(changed)], []);
     } finally {
@@ -438,18 +453,23 @@ for (const engine of browserEngines()) {
         await tab.evaluate(() => {
           for (const input of document.querySelectorAll('.muxui-sidebar__search-input')) input.value = 'Docs';
         });
-        const rows = (await tab.evaluate(placeholders, { values: true })).filter((row) => row.kind === 'value').map(scoped);
-        const missing = fixture.scopes.flatMap(({ name }) => Object.keys(valueFamilies).filter((family) => !rows.some((row) => row.scope === name && row.family === family)).map((family) => `${name} ${family}`));
+        const rows = (await tab.evaluate(placeholders, { values: true })).filter((row) => row.kind !== 'placeholder').map(scoped);
+        // A visible value and a visible label of its own, each, in every family and scope.
+        const missing = fixture.scopes.flatMap(({ name }) => Object.keys(valueFamilies).flatMap((family) => ['value', ...(unlabelled.has(family) ? [] : ['label'])]
+          .filter((kind) => !rows.some((row) => row.scope === name && row.family === family && row.kind === kind)).map((kind) => `${name} ${family} ${kind}`)));
         assert.deepEqual(missing, [], 'every scope shows every value and label');
         shortfalls.push(...rows.flatMap((row) => below([row], row.scope)));
-        // A selected Select value on a hovered and on a keyboard-focused trigger, where the trigger takes another surface, in each
-        // scope.
+        // A selected Select value, and its arrow at 3:1, on a hovered and on a keyboard-focused trigger, where the trigger takes
+        // another surface, in each scope.
         for (const { name } of fixture.scopes) {
           const trigger = tab.locator(`[data-family="${name}|select"] .muxui-select__trigger`);
           const read = async (state) => {
-            const selected = (await tab.evaluate(placeholders, { values: true, within: `[data-family="${name}|select"]` })).filter((row) => row.part === 'muxui-select__value');
+            const read = await tab.evaluate(placeholders, { values: true, parts: '.muxui-select__arrow', within: `[data-family="${name}|select"]` });
+            const selected = read.filter((row) => row.part === 'muxui-select__value');
+            const arrows = read.filter((row) => row.kind === 'part');
             assert.equal(selected.length, 1, `${name}: the ${state} Select shows its value`);
-            shortfalls.push(...below(selected, `${name} ${state}`));
+            assert.equal(arrows.length, 1, `${name}: the ${state} Select shows its arrow`);
+            shortfalls.push(...below(selected, `${name} ${state}`), ...below(arrows, `${name} ${state}`, 3));
           };
           await trigger.hover();
           await read('hovered');
