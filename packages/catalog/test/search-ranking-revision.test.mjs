@@ -1,68 +1,75 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { canonicalDigest } from '@muxui/schema';
-import { catalogJson } from '../generated/catalog.mjs';
-import { searchArtifacts } from '../src/index.mjs';
+import { sha256Digest } from '@muxui/schema';
 
-const { apiVersion } = JSON.parse(catalogJson);
+const sourceDirectory = new URL('../src/', import.meta.url);
 
-// The search ranking these fingerprints were taken under: SEARCH_RANKING_REVISION in src/index.mjs, which every
-// search cursor binds. Each fingerprint is a short digest of one query's first PINNED_DEPTH results, by id: id queries
-// match several hundred examples, so pinning a whole result list would move on any example added. The queries cover
-// the score order and the family grouping: discovery queries that #522 moved or measured, a family name, and id and
-// name queries, some of which do not rank their own example first.
-const PINNED_DEPTH = 20;
+// The source that orders search results. Each piece is a whole file, or the text of `file` from the one occurrence of
+// `from` through the first `to` after it. A new function or constant that changes scores, grouping, exceptions or
+// tie-breaks belongs here. The search index's terms (collectSearchFields in compiler.mjs) are left out: they are part
+// of the bundle, so changing them changes the catalog digest, which already refuses every older cursor.
+const RANKING_SOURCE = [
+  // Query parsing and term matching: parseSearchQuery, matchSearchTerm and their limits.
+  { name: 'search grammar', file: 'search.mjs' },
+  // The tie-break compare used by the score sort.
+  { name: 'compareText', file: 'index.mjs', from: 'function compareText(left, right) {', to: '\n}\n' },
+  // Example families, their id and name words, and the family grouping with its exceptions.
+  {
+    name: 'family grouping',
+    file: 'index.mjs',
+    from: "  // Each component example's family",
+    to: '    return [...kept, ...further];\n  }',
+  },
+  // searchArtifacts' filters, points per match, score sort and the grouping call.
+  { name: 'scoring', file: 'index.mjs', from: '    const matches = [];', to: '      SEARCH_RANKING_REVISION,\n    );' },
+];
+
+// The digest of each RANKING_SOURCE piece, under the SEARCH_RANKING_REVISION they were taken at.
 const PINNED = {
   revision: 1,
-  fingerprints: {
-    'tool calls': 'e52ee43214116b44',
-    'command palette': '1f8ee6f0a3886e23',
-    'billing toggle': 'bb43a7792c208db8',
-    tooltip: '6579e483ac24fba7',
-    'button-basic-react': '68cea7602ba39661',
-    'button-hierarchy-react': 'b7fcadad1d5ca886',
-    'table-sorting-react': '48482089d9c8087c',
-    'agent-trace-thinking': '65fa19f9428ba1df',
-    'TokenField in a form': 'e711470858d8c7ff',
-    Popover: '48e8b4a390d7ed7a',
+  digests: {
+    'search grammar': '8d1cc46a8e1c2b3944654630ac074c3524c53589891e52a52886d1f2ab30a130',
+    compareText: '81c48a2d91255b5330474c79924334cfab8cc5352646ccbff6d0531134a3c713',
+    'family grouping': '0bfd6f5a5564b3d149f5472a718aacb82999b990608ca4ad3dc7ef86cc4309c4',
+    scoring: '44ba242d5e5de07c54bf3b28895b856d290d906b341ace75b2bee76a5fa5771d',
   },
 };
 
-const fingerprint = (ids) => canonicalDigest(ids).slice('sha256:'.length, 'sha256:'.length + 16);
-
-// A search cursor's request digest includes the ranking revision, so a cursor shows which revision ranked it.
-function cursorRevisionIs(revision) {
-  const request = { query: 'tool calls', limit: 1, detail: 'brief', platform: null, purpose: null, uses: null };
-  const { nextCursor } = searchArtifacts(request).meta;
-  const { requestDigest } = JSON.parse(Buffer.from(nextCursor, 'base64url').toString('utf8'));
-  return requestDigest === canonicalDigest({
-    operation: 'searchArtifacts',
-    request: { ...request, section: null, cursor: null, queryApiVersion: apiVersion },
-    ranking: revision,
-  });
+function piece(text, { name, from, to }) {
+  if (from === undefined) return text;
+  const start = text.indexOf(from);
+  assert.ok(
+    start !== -1 && text.indexOf(from, start + 1) === -1,
+    `The start of the "${name}" ranking source is gone or repeated: update RANKING_SOURCE in this test.`,
+  );
+  const end = text.indexOf(to, start + from.length);
+  assert.ok(end !== -1, `The end of the "${name}" ranking source is gone: update RANKING_SOURCE in this test.`);
+  return text.slice(start, end + to.length);
 }
 
-// Search cursors are refused across catalogs (by digest) and across rankings (by revision), so a change to the
-// ranking code that reorders results must bump the revision, or a saved cursor would skip or repeat results. This
-// test fails when the pinned queries reorder while the revision stays the same.
-test('a search ranking change bumps SEARCH_RANKING_REVISION', () => {
+// Search cursors bind SEARCH_RANKING_REVISION, so a saved cursor is refused under another ranking instead of skipping
+// or repeating results. That only holds when a ranking code change bumps the revision, which this test asks for.
+test('a search ranking code change is pinned with SEARCH_RANKING_REVISION', async () => {
+  const files = new Map();
+  const read = async (file) => {
+    if (!files.has(file)) files.set(file, await readFile(new URL(file, sourceDirectory), 'utf8'));
+    return files.get(file);
+  };
+  const revision = Number((await read('index.mjs')).match(/^const SEARCH_RANKING_REVISION = (\d+);$/mu)?.[1]);
+  assert.ok(Number.isInteger(revision), 'SEARCH_RANKING_REVISION is no longer an integer constant in src/index.mjs.');
+  const digests = {};
+  for (const source of RANKING_SOURCE) {
+    digests[source.name] = sha256Digest(piece(await read(source.file), source)).slice('sha256:'.length);
+  }
+  const changed = Object.keys(digests).filter((name) => digests[name] !== PINNED.digests[name]);
+  const pin = JSON.stringify({ revision, digests }, null, 2);
   assert.ok(
-    cursorRevisionIs(PINNED.revision),
-    `Search cursors no longer carry ranking revision ${PINNED.revision}. If SEARCH_RANKING_REVISION was bumped, set `
-      + 'PINNED.revision to it and update the fingerprints this test reports.',
-  );
-  const actual = Object.fromEntries(Object.keys(PINNED.fingerprints).map((query) => {
-    const { items } = searchArtifacts({ query, limit: PINNED_DEPTH, detail: 'brief' }).data;
-    return [query, fingerprint(items.map(({ id }) => id))];
-  }));
-  const moved = Object.keys(actual).filter((query) => actual[query] !== PINNED.fingerprints[query]);
-  assert.deepEqual(
-    moved,
-    [],
-    `The search ranking of ${moved.map((query) => JSON.stringify(query)).join(', ')} changed under ranking revision `
-      + `${PINNED.revision}. If ranking code reordered them, bump SEARCH_RANKING_REVISION in `
-      + 'packages/catalog/src/index.mjs, then set PINNED.revision to it and PINNED.fingerprints to the values below. '
-      + 'If only catalog content moved them, the catalog digest already refuses old cursors: update the fingerprints '
-      + `alone.\n${JSON.stringify(actual, null, 2)}`,
+    changed.length === 0 && revision === PINNED.revision,
+    changed.length === 0
+      ? `SEARCH_RANKING_REVISION is ${revision} but this test pins ${PINNED.revision}. Set PINNED to:\n${pin}`
+      : `You changed search ranking code (${changed.join(', ')}) at SEARCH_RANKING_REVISION ${revision}. If results `
+        + 'can reorder, bump SEARCH_RANKING_REVISION in packages/catalog/src/index.mjs. Either way, set PINNED in '
+        + `this test to the revision and these digests:\n${pin}`,
   );
 });
