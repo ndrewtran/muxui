@@ -1299,6 +1299,59 @@ test('TextEditor undo of a paste at the caret after a label, past a command that
   });
 });
 
+// Text moved within the document by one scripted transaction that stays out of history: each `[from, to, at]` deletes
+// `from`–`to`, then puts the same content back at `at` in the document after the deletion.
+const moveOutOfHistory = (t, ...moves) => act(async () => {
+  const { tr } = t.editor.state;
+  for (const [from, to, at] of moves) {
+    const slice = tr.doc.slice(from, to);
+    tr.delete(from, to).insert(at, slice.content);
+  }
+  t.editor.view.dispatch(tr.setMeta('addToHistory', false));
+});
+
+test('TextEditor undo past text moved across the caret after a label holds no label marks away from the label', async () => {
+  // The label `ba` joins `nana`, and the pair `an` across the caret moves past the same pair after it.
+  await withEditor({ type: 'doc', content: [paragraph(text('see '), text('nana', [linkMark(linkA)]), text(' end'))] }, async (t) => {
+    await t.select(t.at('nana'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'ba' }), true);
+    const label = t.selection()[0];
+    assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+    await moveOutOfHistory(t, [label - 1, label + 1, label + 1]);
+    assert.deepEqual(t.content(), [text('see '), text('banana', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+    await t.undo();
+    await t.type('!');
+    assert.ok(typedInOneLink(t.content()), `typed text splits the link away from the label: ${JSON.stringify(t.content())}`);
+  });
+});
+
+test('TextEditor undo past the last letter of a label deleted and put back keeps the caret after it holding its marks, and only there', async () => {
+  await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+    const label = t.selection()[0];
+    assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+    await moveOutOfHistory(t, [label - 1, label, label - 1]);
+    assert.deepEqual(t.content(), [text('see '), text('newdocs', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+    await t.undo();
+    await t.type('!');
+    assert.deepEqual(t.content(), typedAfterLabel);
+  });
+  // The same with linked text pasted at that caret, whose first letter is deleted and put back too: the undo then takes back
+  // only part of the paste, and the caret comes back two letters past the label.
+  await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+    const label = t.selection()[0];
+    await act(async () => { t.editor.view.pasteHTML(`<a href="${linkA}">do</a>`, new window.Event('paste')); });
+    await moveOutOfHistory(t, [label - 1, label, label - 1], [label, label + 1, label]);
+    assert.deepEqual(t.content(), [text('see '), text('newdodocs', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+    await t.undo();
+    await t.type('!');
+    assert.ok(typedInOneLink(t.content()), `typed text splits the link away from the label: ${JSON.stringify(t.content())}`);
+  });
+});
+
 // The owner of a controlled editor: it keeps each value the editor reports, and `owner.current(value)` sets one of its own.
 function ControlledOwner({ initialValue, owner, onChange, ...props }) {
   const [value, setValue] = React.useState(initialValue);

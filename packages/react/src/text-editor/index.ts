@@ -635,9 +635,11 @@ class HeldMarksSelection extends TextSelection {
 /**
  * The bookmark of a HeldMarksSelection, shaped as the text bookmark it stands in for, with the caret's held marks, or null
  * once they are dropped. History maps it through the steps it keeps out of undo, such as text replaced by the same text, and
- * through what an undo takes back only in part. The marks hold only between the two characters they were taken between: a
- * mapping that replaces the text across the caret, or leaves content at it, maps the caret's two sides apart, which drops
- * them, and the caret comes back plain, as any caret there.
+ * through what an undo takes back only in part. The marks hold only between the two characters they were taken between, so
+ * the caret is mapped with left and with right association. A deletion across it, on either side, drops them, even where
+ * both sides land together, as when text across the caret moves past the same text. Sides that land apart drop them too,
+ * except where the character before the caret was deleted and one character put back in its place: the right side, still
+ * just before the character after the caret, keeps them. Once dropped, the caret comes back plain, as any caret there.
  */
 class HeldMarksBookmark implements SelectionBookmark {
   readonly anchor: number;
@@ -651,8 +653,11 @@ class HeldMarksBookmark implements SelectionBookmark {
   }
 
   map(mapping: Mappable): HeldMarksBookmark {
-    const pos = mapping.map(this.head);
-    return new HeldMarksBookmark(pos, mapping.map(this.head, -1) === pos ? this.held : null);
+    const left = mapping.mapResult(this.head, -1);
+    const right = mapping.mapResult(this.head, 1);
+    const together = left.pos === right.pos || (left.deleted && !right.deleted && right.pos === left.pos + 1);
+    const kept = together && !left.deletedAcross && !right.deletedAcross;
+    return new HeldMarksBookmark(right.pos, kept ? this.held : null);
   }
 
   resolve(doc: ProseMirrorNode): Selection {
