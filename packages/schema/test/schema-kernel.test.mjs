@@ -583,10 +583,36 @@ test('the validator keeps exact diagnostics and resolves references per call', (
     'MUXUI_SCHEMA_INVALID: $/labels/0 does not match ^[A-Z]+$',
   );
   validateProbe({ labels: ['ok'] });
-  // A failed resolution is never remembered.
+  // ...even when the same documents change between calls.
+  lower['probe.schema.json'].$defs.label = { type: 'string', pattern: '^[0-9]+$' };
+  rejects(
+    () => validateProbe({ labels: ['ok'] }),
+    'MUXUI_SCHEMA_INVALID: $/labels/0 does not match ^[0-9]+$',
+  );
+  // A failed resolution is never remembered: it throws again, then resolves once repaired.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     assert.throws(() => validateProbe({ broken: 1 }), /^Error: SCHEMA_POINTER_INVALID: #\/\$defs\/missing$/);
   }
+  lower['probe.schema.json'].$defs.missing = { type: 'integer' };
+  validateProbe({ broken: 1 });
+  rejects(() => validateProbe({ broken: 'x' }), 'MUXUI_SCHEMA_INVALID: $/broken must be integer');
+
+  // One local pointer names a different definition in each document of one call.
+  const twoFiles = {
+    ...probe('^[a-z]+$'),
+    'other.schema.json': {
+      $defs: {
+        label: { type: 'string', pattern: '^[0-9]+$' },
+        entry: { $ref: '#/$defs/label' },
+      },
+    },
+  };
+  twoFiles['probe.schema.json'].properties.other = { $ref: 'other.schema.json#/$defs/entry' };
+  validateProbe({ labels: ['ok'], other: '12' }, twoFiles);
+  rejects(
+    () => validateProbe({ labels: ['12'], other: 'ok' }, twoFiles),
+    'MUXUI_SCHEMA_INVALID: $/labels/0 does not match ^[a-z]+$; $/other does not match ^[0-9]+$',
+  );
 });
 
 test('E-G0.1-02: canonical bytes ignore key order and whitespace but preserve meaning', () => {

@@ -33,35 +33,38 @@ function sameValue(left, right) {
   return canonicalJson(left) === canonicalJson(right);
 }
 
-// Schema patterns carry no flags, so one compiled RegExp per source is stateless.
-const patterns = new Map();
-
-function compiledPattern(source) {
-  let pattern = patterns.get(source);
-  if (pattern === undefined) {
-    pattern = new RegExp(source);
-    patterns.set(source, pattern);
-  }
-  return pattern;
-}
-
 /**
- * One validation run: the schema documents it reads and the `$ref` targets it
- * has resolved. A fresh context per top-level call keeps the memo from
- * outliving caller-supplied `schemas`.
+ * One validation run: the schema documents it reads, the `$ref` targets it has
+ * resolved (per source document, by reference) and the patterns it has
+ * compiled. A fresh context per top-level call keeps both memos from outliving
+ * caller-supplied `schemas`.
  */
 function validationContext(documents) {
-  return { documents, references: new Map() };
+  return { documents, references: new Map(), patterns: new Map() };
 }
 
 function resolveReference(reference, currentFile, context) {
-  const key = `${currentFile}\0${reference}`;
-  let resolved = context.references.get(key);
+  let references = context.references.get(currentFile);
+  if (references === undefined) {
+    references = new Map();
+    context.references.set(currentFile, references);
+  }
+  let resolved = references.get(reference);
   if (resolved === undefined) {
     resolved = resolveSchemaReference(reference, currentFile, context.documents);
-    context.references.set(key, resolved);
+    references.set(reference, resolved);
   }
   return resolved;
+}
+
+// Schema patterns carry no flags, so one compiled RegExp per source is stateless.
+function compiledPattern(source, context) {
+  let pattern = context.patterns.get(source);
+  if (pattern === undefined) {
+    pattern = new RegExp(source);
+    context.patterns.set(source, pattern);
+  }
+  return pattern;
 }
 
 const SEMVER_PATTERN = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
@@ -187,7 +190,7 @@ function evaluate(schema, value, path, currentFile, issues, context) {
     if (schema.minLength !== undefined && value.length < schema.minLength) {
       issues.push({ path, message: `must have length at least ${schema.minLength}` });
     }
-    if (schema.pattern && !compiledPattern(schema.pattern).test(value)) {
+    if (schema.pattern && !compiledPattern(schema.pattern, context).test(value)) {
       issues.push({ path, message: `does not match ${schema.pattern}` });
     }
     if (schema.maxLength !== undefined && value.length > schema.maxLength) {
@@ -242,7 +245,8 @@ function evaluate(schema, value, path, currentFile, issues, context) {
       }
     }
     const properties = schema.properties ?? {};
-    const patternProperties = Object.entries(schema.patternProperties ?? {});
+    // Built on the first key that `properties` does not declare.
+    let patternProperties;
     for (const key of keys) {
       if (schema.propertyNames) {
         evaluate(schema.propertyNames, key, `${path}/{propertyName}`, currentFile, issues, context);
@@ -252,8 +256,9 @@ function evaluate(schema, value, path, currentFile, issues, context) {
         evaluate(propertySchema, value[key], `${path}/${key}`, currentFile, issues, context);
         continue;
       }
+      patternProperties ??= Object.entries(schema.patternProperties ?? {});
       const patternSchema = patternProperties
-        .find(([pattern]) => compiledPattern(pattern).test(key))?.[1];
+        .find(([pattern]) => compiledPattern(pattern, context).test(key))?.[1];
       if (patternSchema) {
         evaluate(patternSchema, value[key], `${path}/${key}`, currentFile, issues, context);
       } else if (schema.additionalProperties === false) {
