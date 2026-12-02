@@ -7,7 +7,9 @@ import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 const BUTTON_SELECTOR = '.muxui-toggle-button';
 const SELECTED_SELECTOR = '[data-muxui-state-selected], [aria-checked="true"], [aria-pressed="true"]';
 const UNAVAILABLE_SELECTOR = '[data-muxui-state-disabled], [aria-disabled="true"], [disabled]';
+const FOCUS_SELECTOR = ':focus-visible, [data-muxui-state-focus-visible]';
 const HOVER_READY_ATTRIBUTE = 'data-muxui-toggle-hover-ready';
+const FOCUS_READY_ATTRIBUTE = 'data-muxui-toggle-focus-ready';
 const READY_ATTRIBUTE = 'data-muxui-toggle-motion-ready';
 const REDUCED_ATTRIBUTE = 'data-muxui-toggle-motion-reduced';
 const INTERNAL_ATTRIBUTE = 'data-muxui-toggle-motion-internal';
@@ -380,6 +382,104 @@ function observeToggleButtonHover(root) {
   };
 }
 
+/**
+ * The keyboard focus ring of a group in either selection mode: one layer above the
+ * single-select fill and its label copies, clipped to the focused member's padding
+ * box. The CSS owns its look; this places it. The layer covers the group's border
+ * box and inherits its radii, so its padding edge, which its border sets in by the
+ * group's border plus the CSS gap, follows the group's clip at any radius. Its edge
+ * child covers the member's padding box less the gap.
+ */
+function observeToggleButtonFocus(root) {
+  if (!root) return undefined;
+
+  const document = root.ownerDocument;
+  const view = document.defaultView;
+  const layer = document.createElement('span');
+  const edge = document.createElement('span');
+  layer.className = 'muxui-toggle-button-group__focus';
+  edge.className = 'muxui-toggle-button-group__focus-edge';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.setAttribute(INTERNAL_ATTRIBUTE, 'true');
+  layer.append(edge);
+  // First, like the hover layer, so the last button stays the group's last child.
+  root.prepend(layer);
+  root.setAttribute(FOCUS_READY_ATTRIBUTE, 'true');
+
+  let frame = null;
+  const gap = 'var(--muxui-toggle-button-group-focus-gap)';
+  const place = () => {
+    frame = null;
+    const button = directButtons(root).find((node) => node.matches(FOCUS_SELECTOR));
+    layer.toggleAttribute('data-muxui-toggle-focus-visible', Boolean(button));
+    if (!button) return;
+    layer.toggleAttribute('data-muxui-toggle-focus-selected', button.matches(SELECTED_SELECTOR));
+    const group = root.getBoundingClientRect();
+    const groupStyle = view.getComputedStyle(root);
+    const rect = button.getBoundingClientRect();
+    const style = view.getComputedStyle(button);
+    const border = (from, side) => Number.parseFloat(from[`border${side}Width`]) || 0;
+    // Boxes paint on whole device pixels, so the clip and the edge do too, or their edges would blur.
+    const ratio = view.devicePixelRatio || 1;
+    const snap = (value) => Math.round(value * ratio) / ratio;
+    // The member's padding box, as insets from the group's border box.
+    const top = snap(rect.top + border(style, 'Top')) - snap(group.top);
+    const right = snap(group.right) - snap(rect.right - border(style, 'Right'));
+    const bottom = snap(group.bottom) - snap(rect.bottom - border(style, 'Bottom'));
+    const left = snap(rect.left + border(style, 'Left')) - snap(group.left);
+    const width = snap(group.right) - snap(group.left);
+    const height = snap(group.bottom) - snap(group.top);
+    // The group's border box, as the group paints it on whole pixels.
+    Object.assign(layer.style, {
+      left: `${snap(group.left) - group.left + root.scrollLeft - border(groupStyle, 'Left')}px`,
+      top: `${snap(group.top) - group.top + root.scrollTop - border(groupStyle, 'Top')}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+      borderWidth: ['Top', 'Right', 'Bottom', 'Left'].map((side) => `calc(${border(groupStyle, side)}px + ${gap})`).join(' '),
+      clipPath: `inset(${[top, right, bottom, left].map((inset) => `calc(${inset}px + ${gap})`).join(' ')})`,
+    });
+    // The layer's padding box starts at the group's border plus the gap, so the gap cancels from the edge's offset.
+    Object.assign(edge.style, {
+      left: `${left - border(groupStyle, 'Left')}px`,
+      top: `${top - border(groupStyle, 'Top')}px`,
+      width: `calc(${width - left - right}px - 2 * ${gap})`,
+      height: `calc(${height - top - bottom}px - 2 * ${gap})`,
+    });
+  };
+  const schedule = () => {
+    if (frame === null) frame = view.requestAnimationFrame(place);
+  };
+
+  const mutationObserver = new view.MutationObserver((records) => {
+    if (records.some((record) => !record.target.closest?.(`[${INTERNAL_ATTRIBUTE}]`))) schedule();
+  });
+  mutationObserver.observe(root, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['data-muxui-state-focus-visible', 'aria-checked', 'aria-pressed', 'data-muxui-state-selected', 'dir', 'class', 'style'],
+  });
+  const resizeObserver = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
+  resizeObserver?.observe(root);
+  root.addEventListener('focusin', schedule);
+  root.addEventListener('focusout', schedule);
+  root.addEventListener('scroll', schedule, { passive: true });
+  view.addEventListener('resize', schedule);
+  place();
+
+  return () => {
+    if (frame !== null) view.cancelAnimationFrame(frame);
+    mutationObserver.disconnect();
+    resizeObserver?.disconnect();
+    root.removeEventListener('focusin', schedule);
+    root.removeEventListener('focusout', schedule);
+    root.removeEventListener('scroll', schedule);
+    view.removeEventListener('resize', schedule);
+    layer.remove();
+    root.removeAttribute(FOCUS_READY_ATTRIBUTE);
+  };
+}
+
 export const ToggleButtonGroupMotion = /*#__PURE__*/ (() => {
   const component = function ToggleButtonGroupMotion({ children, selectionMode = 'single', disabled = false, rootRef }) {
     const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -387,11 +487,13 @@ export const ToggleButtonGroupMotion = /*#__PURE__*/ (() => {
 
     useIsomorphicLayoutEffect(() => {
       if (disabled) return undefined;
-      // The hover layer joins first so the selection observer never sees it arrive, and leaves last.
+      // The hover and focus layers join first so the selection observer never sees them arrive, and leave last.
       const stopHover = observeToggleButtonHover(root);
+      const stopFocus = observeToggleButtonFocus(root);
       const stopSelection = observeToggleButtonSelection(root, selectionMode);
       return () => {
         stopSelection?.();
+        stopFocus?.();
         stopHover?.();
       };
     }, [root, selectionMode, disabled]);
