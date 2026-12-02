@@ -1434,6 +1434,44 @@
   max-inline-size: 100%;
 }
 
+/* The rail's padding as a typed length, so a theme's unitless zero still adds to the lengths below. */
+@property --muxui-tabs-rail-inset {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* A vertical pill or overflow rail takes the corners its horizontal rail renders with: half that rail's height, which is
+   one tab row from the tokens that size it plus the rail's padding on both sides, capped at the pill radius so a smaller
+   theme radius is unchanged. The pill radius alone rounds a vertical rail to half its width, a capsule a selected first
+   or last tab pokes past. A label taller than a text line makes a taller row than these tokens describe, and the
+   vertical rail keeps the token corners. The padding is clamped at zero, as the list's own padding is, before it sizes
+   the corners, the arrow gutter and the arrows' places. The rail is never narrower than a tab's minimum and its padding,
+   so a long panel beside it cannot squeeze the tabs past its sides. */
+.muxui-tabs__motion[data-muxui-state-orientation='vertical']:is([data-muxui-tabs-variant='pill'], [data-muxui-tabs-variant='overflow']) {
+  --muxui-tabs-rail-inset: var(--muxui-semantic-layout-inset-tiny);
+  --muxui-tabs-rail-padding: max(0px, var(--muxui-tabs-rail-inset));
+  --muxui-tabs-rail-size: calc(
+    max(var(--muxui-control-target-size, var(--muxui-control-size-md)), var(--muxui-semantic-typography-text-line-height) * var(--muxui-semantic-typography-body-size))
+      + var(--muxui-tabs-rail-padding) * 2
+  );
+  --muxui-tabs-rail-radius: min(var(--muxui-semantic-shape-pill-radius), var(--muxui-tabs-rail-size) / 2);
+  min-inline-size: calc(var(--muxui-tabs-tab-min-inline-size) + var(--muxui-tabs-rail-padding) * 2);
+  border-radius: var(--muxui-tabs-rail-radius);
+}
+
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='pill'] > .muxui-tabs__list,
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='overflow'] .muxui-tabs__motion-overflow-viewport {
+  border-radius: var(--muxui-tabs-rail-radius);
+}
+
+/* A vertical rail's list counts its padding inside the rail's width, so a tab is set in from both sides of the rail and
+   no wider than it. Child combinators keep a horizontal Tabs nested in a vertical one's panel out of this. */
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='pill'] > .muxui-tabs__list,
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='overflow'] > .muxui-tabs__motion-overflow-viewport > .muxui-tabs__motion-overflow-content > .muxui-tabs__list {
+  box-sizing: border-box;
+}
+
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] {
   inline-size: fit-content;
   max-inline-size: 100%;
@@ -1614,8 +1652,8 @@
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] {
-  /* The room a round scroll control takes at each end of the rail. */
-  --muxui-tabs-edge-gutter: calc(var(--muxui-control-target-size, var(--muxui-control-size-md)) + var(--muxui-semantic-layout-inset-tiny));
+  /* The room a round scroll control takes at each end of the rail. A vertical rail supplies its clamped padding. */
+  --muxui-tabs-edge-gutter: calc(var(--muxui-control-target-size, var(--muxui-control-size-md)) + var(--muxui-tabs-rail-padding, var(--muxui-semantic-layout-inset-tiny)));
   max-inline-size: 100%;
   min-inline-size: 0;
   overflow: hidden;
@@ -1713,11 +1751,11 @@
 }
 
 .muxui-tabs__motion-edge--before {
-  inset-block-start: var(--muxui-semantic-layout-inset-tiny);
+  inset-block-start: var(--muxui-tabs-rail-padding);
 }
 
 .muxui-tabs__motion-edge--after {
-  inset-block-end: var(--muxui-semantic-layout-inset-tiny);
+  inset-block-end: var(--muxui-tabs-rail-padding);
 }
 
 .muxui-tabs__motion-edge:focus-visible {
@@ -1755,6 +1793,11 @@
 
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion[data-muxui-tabs-overflow] .muxui-tabs__motion-overflow-viewport {
   clip-path: inset(var(--muxui-tabs-edge-gutter) 0);
+}
+
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='overflow'] > .muxui-tabs__motion-overflow-viewport {
+  /* Scrolling runs along the block axis only, so the horizontal rail's inline scroll padding must not shift it sideways. */
+  scroll-padding-inline: 0;
 }
 
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion-overflow-content {
@@ -2207,6 +2250,11 @@
     0 0 0 4px var(--muxui-semantic-focus-ring);
 }
 /* MuxUI component source: tabs.css */
+/* A tab's minimum width, which a vertical rail also keeps room for. */
+:where(.muxui-tabs, .muxui-tabs__tab) {
+  --muxui-tabs-tab-min-inline-size: 5rem;
+}
+
 .muxui-tabs {
   display: flex;
   flex-direction: column;
@@ -2253,7 +2301,7 @@
   white-space: nowrap;
   position: relative;
   gap: var(--muxui-semantic-layout-control-gap);
-  min-inline-size: 5rem;
+  min-inline-size: var(--muxui-tabs-tab-min-inline-size);
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
 }
 
