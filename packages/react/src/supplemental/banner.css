@@ -67,7 +67,7 @@
   --muxui-banner-icon: var(--muxui-banner-foreground);
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-banner[data-muxui-tone='custom'] {
     --muxui-banner-tint: color-mix(in srgb, var(--muxui-banner-custom) 25%, transparent);
   }

@@ -384,13 +384,21 @@ function themeDeclarations(compiled) {
 function themeBlock(selector, compiled) {
   return `${selector} {\n${themeDeclarations(compiled)}\n}`;
 }
+// A preset without a scheme of its own follows the scheme around it: the light blocks match it, and inside a dark scope,
+// up to the next nested scheme, the scoped dark blocks win over them by scope proximity at equal specificity.
 function themeCssBodyOf(compilations) {
-  return compilations.flatMap(({ preset, variants }) => [
+  const blocks = compilations.flatMap(({ preset, variants }) => [
     themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme='dark']):not([data-muxui-contrast='more'])`, variants.lightStandard),
     themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme='dark'])[data-muxui-contrast='more']`, variants.lightMore),
     themeBlock(`[data-muxui-theme='${preset.id}'][data-muxui-color-scheme='dark']:not([data-muxui-contrast='more'])`, variants.darkStandard),
     themeBlock(`[data-muxui-theme='${preset.id}'][data-muxui-color-scheme='dark'][data-muxui-contrast='more']`, variants.darkMore),
-  ]).join('\n\n');
+  ]);
+  const inherited = compilations.flatMap(({ preset, variants }) => [
+    themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme]):not([data-muxui-contrast='more'])`, variants.darkStandard),
+    themeBlock(`[data-muxui-theme='${preset.id}']:not([data-muxui-color-scheme])[data-muxui-contrast='more']`, variants.darkMore),
+  ]);
+  const scoped = inherited.join('\n\n').replace(/^(?=.)/gmu, '  ');
+  return `${blocks.join('\n\n')}\n\n@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {\n${scoped}\n}`;
 }
 const themeCssBody = themeCssBodyOf(scalePresetCompilations);
 const apcaThemeCssBody = themeCssBodyOf(apcaScalePresetCompilations);
@@ -635,7 +643,9 @@ export function ThemeScope({ children }: { children: React.ReactNode }) {
 }
 \`\`\`
 
-Theme and mode attributes belong on the same scope element. The preset CSS
+Theme and mode attributes belong on the same scope element. A preset scope
+without its own \`data-muxui-color-scheme\` follows the nearest scheme around
+it, light or dark. The preset CSS
 recomputes the color dependency closure for light/dark and standard/more
 contrast combinations while leaving spacing, typography, motion, and density
 values in the base theme. An unknown ID matches no preset declarations; normal

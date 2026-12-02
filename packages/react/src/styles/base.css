@@ -296,9 +296,7 @@
   --muxui-progress-value-color: var(--muxui-semantic-content-secondary);
 }
 
-/* Every dark-scheme rule stops at a nested scheme and at a nested theme preset: a preset without a scheme of its own is
-   light, so a dark page's rules must not reach its parts. */
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope {
     --muxui-focus-ring-color: var(--muxui-semantic-focus-neutral-ring);
     --muxui-focus-ring-inner: var(--muxui-semantic-focus-inner);
@@ -1325,7 +1323,7 @@
   box-shadow: 0 4px 16px var(--muxui-component-datepicker-popover-shadow-color);
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope :where(
     .muxui-date-trigger,
     .muxui-date-picker__control .muxui-date-trigger,

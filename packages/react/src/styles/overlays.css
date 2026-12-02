@@ -39,14 +39,14 @@
   pointer-events: none;
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-drop-zone {
     background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-default-100) 85%, black);
     border-color: var(--muxui-semantic-color-neutral-26);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-drop-zone[data-muxui-state-drop-target] {
     border-color: var(--muxui-semantic-action-selection-background);
     color: var(--muxui-semantic-action-selection-background);
@@ -342,20 +342,20 @@
   line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-popover {
     background-color: var(--muxui-semantic-color-neutral-default-18);
     border-color: var(--muxui-semantic-color-neutral-default-5);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-popover__title {
     color: var(--muxui-semantic-color-neutral-default-90);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-popover__description {
     color: var(--muxui-semantic-color-neutral-default-70);
   }
@@ -371,7 +371,7 @@
   box-shadow: var(--muxui-popup-shadow);
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-preview-trigger__content {
     color: var(--muxui-semantic-color-neutral-default-20);
   }
@@ -726,7 +726,7 @@
 }
 
 /* Overlay surfaces follow neutral recipes in dark mode. */
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-dialog,
   :scope .muxui-preview-trigger,
   :scope .muxui-toast {
@@ -735,49 +735,49 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toast {
     color: var(--muxui-semantic-color-neutral-default-20);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toast[data-muxui-variant='neutral'] {
     border-inline-start-color: var(--muxui-semantic-color-neutral-60);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toast[data-muxui-variant='success'] {
     border-inline-start-color: var(--muxui-semantic-status-success);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toast[data-muxui-variant='warning'] {
     border-inline-start-color: var(--muxui-semantic-status-warning);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toast[data-muxui-variant='danger'] {
     border-inline-start-color: var(--muxui-semantic-feedback-invalid);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toast__title {
     color: var(--muxui-semantic-color-neutral-default-20);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toast__message {
     color: var(--muxui-semantic-color-neutral-default-40);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-popover {
     background-color: var(--muxui-semantic-color-neutral-default-20);
     border-color: var(--muxui-semantic-color-neutral-default-10);
@@ -785,20 +785,20 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-tooltip {
     background-color: var(--muxui-semantic-color-neutral-default-30);
     color: var(--muxui-semantic-color-neutral-default-100);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-dialog__title {
     color: var(--muxui-semantic-color-neutral-default-16);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-dialog__description,
   :scope .muxui-dialog__content,
   :scope .muxui-dialog__content > p {
@@ -806,7 +806,7 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-dialog__close {
     color: var(--muxui-semantic-color-neutral-default-40);
   }

@@ -225,7 +225,7 @@
   color: var(--muxui-semantic-content-muted);
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field__control > .muxui-field-input:is(:disabled, [data-muxui-state-disabled])::placeholder {
     color: var(--muxui-semantic-color-neutral-default-60);
   }
@@ -674,7 +674,7 @@
 }
 
 /* Dark fields use a neutral control surface distinct from the MuxUI canvas. */
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope :where(
     .muxui-number-field,
     .muxui-search-field,
@@ -718,14 +718,14 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-date-picker:not([data-muxui-state-disabled]):not([data-muxui-state-invalid]) .muxui-field-label,
   :scope .muxui-date-range-picker:not([data-muxui-state-disabled]):not([data-muxui-state-invalid]) .muxui-field-label {
     color: var(--muxui-semantic-color-neutral-default-30);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-search-field .muxui-field-input:not(:hover, :focus, [data-muxui-state-focused], [data-muxui-state-open], [data-muxui-state-disabled], [data-muxui-state-invalid]),
   :scope .muxui-autocomplete__search:not([data-muxui-state-disabled], [data-muxui-state-invalid]) .muxui-field-input:not(:hover, :focus, [data-muxui-state-focused], [data-muxui-state-open], [data-muxui-state-disabled], [data-muxui-state-invalid]),
   :scope .muxui-color-field .muxui-field-input:not(:hover, :focus, [data-muxui-state-focused], [data-muxui-state-open], [data-muxui-state-disabled], [data-muxui-state-invalid]) {
@@ -735,33 +735,33 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-search-field .muxui-field-input[data-muxui-state-disabled],
   :scope .muxui-search-field .muxui-field-input:disabled {
     background-color: var(--muxui-semantic-color-neutral-default-96);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-select[data-muxui-state-disabled] > .muxui-select__trigger[data-muxui-state-disabled] {
     background-color: var(--muxui-semantic-color-neutral-default-96);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-autocomplete__popover {
     background-color: var(--muxui-semantic-overlay-background);
     border-color: var(--muxui-semantic-color-neutral-default-90);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-autocomplete__option {
     color: var(--muxui-semantic-color-neutral-default-40);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope :where(
     .muxui-date-input,
     .muxui-number-field__control > .muxui-field-input
@@ -770,33 +770,33 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-date-segment {
     color: var(--muxui-semantic-color-neutral-default-20);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-date-segment[data-muxui-state-read-only] {
     color: var(--muxui-semantic-color-neutral-60);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-date-segment[data-muxui-state-type='literal'] {
     color: var(--muxui-semantic-color-neutral-default-60);
   }
 }
 
 /* The dark segment colour above would otherwise reach a placeholder segment. */
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-date-segment[data-muxui-state-placeholder] {
     color: var(--muxui-field-placeholder-color);
   }
 }
 
 @media (forced-colors: none) {
-  @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+  @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
     :scope :where(
       .muxui-date-field,
       .muxui-time-field,
@@ -808,32 +808,32 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field__stepper {
     background-color: var(--muxui-semantic-color-neutral-default-100);
     color: var(--muxui-semantic-color-neutral-default-40);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field__control > .muxui-field-input {
     background-color: transparent;
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field__decrement {
     border-right-color: var(--muxui-semantic-color-neutral-default-88);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field__increment {
     border-left-color: var(--muxui-semantic-color-neutral-default-88);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-date-picker[data-muxui-state-disabled] .muxui-date-picker__control,
   :scope .muxui-date-range-picker[data-muxui-state-disabled] .muxui-date-range-picker__control,
   :scope .muxui-number-field[data-muxui-state-disabled] .muxui-number-field__control,
@@ -843,37 +843,37 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field:not([data-muxui-state-disabled], [data-muxui-state-invalid]) .muxui-field-label {
     color: var(--muxui-semantic-color-neutral-default-30);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-form .muxui-field-input {
     border-radius: var(--muxui-semantic-shape-option-radius);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field__control {
     border-radius: var(--muxui-semantic-control-radius);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field__control > .muxui-field-input {
     color: var(--muxui-semantic-color-neutral-default-18);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field__decrement {
     border-right-color: var(--muxui-semantic-color-neutral-default-88);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-number-field__increment {
     border-left-color: var(--muxui-semantic-color-neutral-default-88);
   }
@@ -922,14 +922,14 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-date-field > .muxui-date-input,
   :scope .muxui-time-field > .muxui-date-input {
     background-color: var(--muxui-field-bg);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope :where(
     .muxui-date-field,
     .muxui-time-field
@@ -1061,14 +1061,14 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-date-picker__control,
   :scope .muxui-date-range-picker__control {
     background-color: var(--muxui-field-bg);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-date-picker__control .muxui-date-trigger,
   :scope .muxui-date-range-picker__control .muxui-date-trigger {
     border-left-color: var(--muxui-semantic-color-neutral-default-84);
@@ -1098,13 +1098,13 @@
   background-color: var(--muxui-semantic-surface-raised);
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-search-field__clear {
     color: var(--muxui-semantic-color-neutral-default-60);
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-search-field__clear[data-muxui-state-hovered]:not([data-muxui-state-disabled], :disabled),
   :scope .muxui-search-field__clear[data-muxui-state-pressed]:not([data-muxui-state-disabled], :disabled) {
     color: var(--muxui-semantic-content-default);
@@ -1298,7 +1298,7 @@
   border-color: var(--muxui-semantic-border-indicator);
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-radio-group__radio:not([data-muxui-state-selected]):has(input:checked) .muxui-radio-group__indicator {
     border-color: var(--muxui-semantic-action-selection-background);
   }

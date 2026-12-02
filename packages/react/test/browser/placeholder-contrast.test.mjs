@@ -5,6 +5,7 @@ import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import * as M from '../../generated/index.mjs';
+import { MUXUI_THEME_ACTION_BACKGROUNDS } from '../../generated/themes.mjs';
 import { contrastRatio } from '../support/contrast.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, packageRoot, pageShell, startServer } from './harness.mjs';
 
@@ -166,8 +167,8 @@ function placeholders({ values = false, within } = {}) {
   }
   for (const element of scope.querySelectorAll('.ProseMirror p.is-editor-empty:first-child')) add(element, getComputedStyle(element, '::before'), null);
   if (values) {
-    // An entered value, read the same way: a text control's own value, a filled date or time segment, a selected value or tag.
-    // A control hidden from view and from assistive technology (a date field's native input) is left out.
+    // An entered value, read the same way: a text control's own value, a filled date or time segment, a selected value or tag,
+    // and the field's label. A control hidden from view and from assistive technology (a date field's native input) is left out.
     for (const element of scope.querySelectorAll('input, textarea')) {
       if (element.value === '' || element.getClientRects().length === 0 || element.closest('[aria-hidden="true"]')) continue;
       add(element, getComputedStyle(element), undefined);
@@ -179,6 +180,7 @@ function placeholders({ values = false, within } = {}) {
       '.muxui-tag-select__tag-text',
       '.muxui-input-tags__tag',
       '.muxui-token-field__token',
+      '.muxui-field-label',
     ].join(', '))) {
       if (element.getClientRects().length === 0 || element.textContent.trim() === '') continue;
       add(element, getComputedStyle(element), undefined);
@@ -193,20 +195,62 @@ function placeholders({ values = false, within } = {}) {
 
 // Every shipped theme preset, read from the generated theme stylesheet.
 const presets = [...new Set([...themes.matchAll(/\[data-muxui-theme='([a-z-]+)'\]/gu)].map(([, id]) => id))];
-// Each preset four ways, scheme and contrast named on its scope, and once more nested under a dark page without a scheme of
-// its own, where it is light: a variable resolved on the page and not on the preset's scope would keep the page's value, and a
-// dark rule that reached past the preset's scope would draw dark colours on the preset's light fields.
+// Every preset four ways, scheme and contrast named on its scope; dark again with the scope transparent over the dark page; and
+// without a scheme of its own under a dark and under a light scheme, painted and transparent, where it follows that scheme. An
+// unknown preset ID, and a known one without themes.css, match no preset declarations and inherit the scope around them. Each
+// scope names the scheme in force, and the compiled preset whose palette must be in force there (none where the page's is).
+const canvas = 'var(--muxui-semantic-surface-canvas)';
+const inherited = (name, attributes, preset) => ['dark', 'light'].flatMap((under) => [true, false].map((painted) => ({
+  name: `${name} under ${under}${painted ? '' : ' transparent'}`, attributes, preset, scheme: under, under, painted, nested: true,
+})));
 const presetScopes = presets.flatMap((preset) => [
   ...['light', 'dark'].flatMap((scheme) => ['standard', 'more'].map((contrast) => ({
     name: `${preset} ${scheme} ${contrast}`,
     attributes: `data-muxui-theme="${preset}" data-muxui-color-scheme="${scheme}"${contrast === 'more' ? ' data-muxui-contrast="more"' : ''}`,
+    preset, scheme, under: 'dark', painted: true,
   }))),
-  { name: `${preset} nested under dark`, attributes: `data-muxui-theme="${preset}"`, nested: true },
+  ...['standard', 'more'].map((contrast) => ({
+    name: `${preset} dark ${contrast} transparent`,
+    attributes: `data-muxui-theme="${preset}" data-muxui-color-scheme="dark"${contrast === 'more' ? ' data-muxui-contrast="more"' : ''}`,
+    preset, scheme: 'dark', under: 'dark', painted: false,
+  })),
+  ...inherited(preset, `data-muxui-theme="${preset}"`, preset),
 ]);
-const presetDocument = (set, scopes = presetScopes) => `<!doctype html><html data-muxui-color-scheme="dark"><head><meta charset="utf-8"><style>${stylesheet}</style><style>${themes}</style></head>`
-  + '<body style="margin:0;background:var(--muxui-semantic-surface-canvas)">'
-  + scopes.map(({ name, attributes }) => `<section ${attributes} data-scope="${name}" style="background:var(--muxui-semantic-surface-canvas)">${markup(set, `${name}|`)}</section>`).join('')
-  + '</body></html>';
+// The documents a preset check reads: every preset and an unknown ID with themes.css, and one preset without it.
+const presetFixtures = [
+  { themes: true, scopes: [...presetScopes, ...inherited('unknown preset', 'data-muxui-theme="no-such-preset"', null)] },
+  { themes: false, scopes: inherited('standard-lagoon without themes.css', 'data-muxui-theme="standard-lagoon"', null) },
+];
+const section = ({ name, attributes, under, painted }, set) => {
+  const scope = `<section ${attributes} data-scope="${name}"${painted ? ` style="background:${canvas}"` : ''}>${markup(set, `${name}|`)}</section>`;
+  return under === 'light' ? `<div data-muxui-color-scheme="light" style="background:${canvas}">${scope}</div>` : scope;
+};
+const presetDocument = (set, { scopes, themes: withThemes }) => `<!doctype html><html data-muxui-color-scheme="dark"><head><meta charset="utf-8"><style>${stylesheet}</style>${withThemes ? `<style>${themes}</style>` : ''}</head>`
+  + `<body style="margin:0;background:${canvas}">${scopes.map((scope) => section(scope, set)).join('')}</body></html>`;
+
+/** Runs in the page: each scope's action background, its parent's, and the compiled one it expects, as the colours they paint. */
+function palettes(scopes) {
+  const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const paint = (color) => {
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)].join(',');
+  };
+  const role = (element) => paint(getComputedStyle(element).getPropertyValue('--muxui-semantic-action-background'));
+  return scopes.map(({ name, selector, expected }) => {
+    const element = document.querySelector(selector ?? `[data-scope="${name}"]`);
+    return { name, actual: role(element), around: role(element.parentElement), expected: expected && paint(expected) };
+  });
+}
+
+/** The palette in force in each scope is the compiled preset's for its scheme, or the one around it where no preset applies. */
+async function assertPalettes(tab, scopes) {
+  const expected = scopes.map((scope) => ({ ...scope, expected: scope.preset && MUXUI_THEME_ACTION_BACKGROUNDS[scope.preset][scope.scheme] }));
+  const wrong = (await tab.evaluate(palettes, expected)).filter(({ actual, around, expected: want }) => actual !== (want ?? around));
+  assert.deepEqual(wrong, [], 'each scope draws the palette in force there');
+}
+
 /** Splits a row's `scope|family` label. */
 const scoped = (row) => {
   const [scope, family] = row.family.split('|');
@@ -340,15 +384,19 @@ for (const engine of browserEngines()) {
         assert.deepEqual(Object.keys(disabledFamilies).filter((family) => !rows.some((row) => row.family === family)), [], `${scheme}: every disabled family shows a placeholder`);
         compare(rows, await tab.evaluate(paintedRoles, { names: names(scheme) }), scheme, scheme);
       }
-      // A preset without a scheme of its own is light under a dark page too, so its disabled placeholders take the light roles,
-      // resolved on the preset's scope.
-      const nested = presetScopes.filter((scope) => scope.nested);
-      await tab.setContent(presetDocument(disabledFamilies, nested));
-      const rows = (await tab.evaluate(placeholders)).map(scoped);
-      assert.deepEqual(nested.filter(({ name }) => !Object.keys(disabledFamilies).every((family) => rows.some((row) => row.scope === name && row.family === family))).map(({ name }) => name), [], 'every preset shows every disabled family');
-      for (const { name } of nested) {
-        const expected = await tab.evaluate(paintedRoles, { names: names('light'), scope: `[data-scope="${name}"]` });
-        compare(rows.filter((row) => row.scope === name), expected, 'light', name);
+      // A preset without a scheme of its own follows the scheme around it, so its disabled placeholders take that scheme's roles,
+      // resolved on the preset's scope: under a dark page the dark preset's neutral step 50, step 60 for MultiSelect, fixed step 60
+      // for ColorField, NumberField and the date and time fields, and step 40 for the Sidebar search.
+      for (const fixture of presetFixtures) {
+        const nested = fixture.scopes.filter((scope) => scope.nested);
+        await tab.setContent(presetDocument(disabledFamilies, { ...fixture, scopes: nested }));
+        await assertPalettes(tab, nested);
+        const rows = (await tab.evaluate(placeholders)).map(scoped);
+        assert.deepEqual(nested.filter(({ name }) => !Object.keys(disabledFamilies).every((family) => rows.some((row) => row.scope === name && row.family === family))).map(({ name }) => name), [], 'every scope shows every disabled family');
+        for (const { name, scheme } of nested) {
+          const expected = await tab.evaluate(paintedRoles, { names: names(scheme), scope: `[data-scope="${name}"]` });
+          compare(rows.filter((row) => row.scope === name), expected, scheme, name);
+        }
       }
       assert.deepEqual([...new Set(changed)], []);
     } finally {
@@ -360,47 +408,58 @@ for (const engine of browserEngines()) {
     const browser = await launchBrowser(engine);
     try {
       const tab = await browser.newPage();
-      await tab.setContent(presetDocument(families));
-      const rows = (await tab.evaluate(placeholders)).map(scoped);
       assert.equal(presets.length, 15, 'the shipped presets are found');
-      assert.deepEqual(presetScopes.filter(({ name }) => !rows.some((row) => row.scope === name)).map(({ name }) => name), [], 'every scope shows placeholders');
-      const strays = rows.filter((row) => !same(row.painted, row.role)).map((row) => `${row.scope} ${row.family} ${row.part}`);
+      const strays = [];
+      const shortfalls = [];
+      for (const fixture of presetFixtures) {
+        await tab.setContent(presetDocument({ ...families, ...ownColourFamilies }, fixture));
+        await assertPalettes(tab, fixture.scopes);
+        const rows = (await tab.evaluate(placeholders)).map(scoped);
+        assert.deepEqual(fixture.scopes.flatMap(({ name }) => [...Object.keys(families), ...Object.keys(ownColourFamilies)].filter((family) => !rows.some((row) => row.scope === name && row.family === family)).map((family) => `${name} ${family}`)), [], 'every scope shows every placeholder');
+        // PromptComposer and TokenField keep colours of their own, so only their ratio is held.
+        strays.push(...rows.filter((row) => !Object.hasOwn(ownColourFamilies, row.family) && !same(row.painted, row.role)).map((row) => `${row.scope} ${row.family} ${row.part}`));
+        shortfalls.push(...rows.flatMap((row) => below([row], row.scope)));
+      }
       assert.deepEqual([...new Set(strays)], [], 'each placeholder takes the field placeholder role of its scope');
-      assert.deepEqual([...new Set(rows.flatMap((row) => below([row], row.scope)))], []);
+      assert.deepEqual([...new Set(shortfalls)], []);
     } finally {
       await browser.close();
     }
   });
 
-  test(`Entered and selected values reach 4.5:1 in every theme preset in each scheme and contrast in ${engine}`, { timeout: 180_000 }, async () => {
+  test(`Entered and selected values reach 4.5:1 in every theme preset in each scheme and contrast in ${engine}`, { timeout: 300_000 }, async () => {
     const browser = await launchBrowser(engine);
     try {
       const tab = await browser.newPage();
-      await tab.setContent(presetDocument(valueFamilies));
-      await tab.evaluate(() => {
-        for (const input of document.querySelectorAll('.muxui-sidebar__search-input')) input.value = 'Docs';
-      });
-      const rows = (await tab.evaluate(placeholders, { values: true })).filter((row) => row.kind === 'value').map(scoped);
-      const missing = presetScopes.flatMap(({ name }) => Object.keys(valueFamilies).filter((family) => !rows.some((row) => row.scope === name && row.family === family)).map((family) => `${name} ${family}`));
-      assert.deepEqual(missing, [], 'every scope shows every value');
-      const shortfalls = rows.flatMap((row) => below([row], row.scope));
-      // A selected Select value on a hovered and on a keyboard-focused trigger, where the trigger takes another surface, in each
-      // preset without a scheme of its own. A dark preset's hovered trigger is not held here: it falls below 4.5:1 there.
-      for (const { name } of presetScopes.filter((scope) => scope.nested)) {
-        const trigger = tab.locator(`[data-family="${name}|select"] .muxui-select__trigger`);
-        const read = async (state) => {
-          const selected = (await tab.evaluate(placeholders, { values: true, within: `[data-family="${name}|select"]` })).filter((row) => row.kind === 'value');
-          assert.equal(selected.length, 1, `${name}: the ${state} Select shows its value`);
-          shortfalls.push(...below(selected, `${name} ${state}`));
-        };
-        await trigger.hover();
-        await read('hovered');
-        await tab.mouse.move(0, 0);
-        await tab.keyboard.press('Shift');
-        await trigger.focus();
-        assert.ok(await trigger.evaluate((element) => element.matches(':focus-visible')), `${name}: the Select trigger shows keyboard focus`);
-        await read('focused');
-        await trigger.blur();
+      const shortfalls = [];
+      for (const fixture of presetFixtures) {
+        await tab.setContent(presetDocument(valueFamilies, fixture));
+        await assertPalettes(tab, fixture.scopes);
+        await tab.evaluate(() => {
+          for (const input of document.querySelectorAll('.muxui-sidebar__search-input')) input.value = 'Docs';
+        });
+        const rows = (await tab.evaluate(placeholders, { values: true })).filter((row) => row.kind === 'value').map(scoped);
+        const missing = fixture.scopes.flatMap(({ name }) => Object.keys(valueFamilies).filter((family) => !rows.some((row) => row.scope === name && row.family === family)).map((family) => `${name} ${family}`));
+        assert.deepEqual(missing, [], 'every scope shows every value and label');
+        shortfalls.push(...rows.flatMap((row) => below([row], row.scope)));
+        // A selected Select value on a hovered and on a keyboard-focused trigger, where the trigger takes another surface, in each
+        // scope.
+        for (const { name } of fixture.scopes) {
+          const trigger = tab.locator(`[data-family="${name}|select"] .muxui-select__trigger`);
+          const read = async (state) => {
+            const selected = (await tab.evaluate(placeholders, { values: true, within: `[data-family="${name}|select"]` })).filter((row) => row.part === 'muxui-select__value');
+            assert.equal(selected.length, 1, `${name}: the ${state} Select shows its value`);
+            shortfalls.push(...below(selected, `${name} ${state}`));
+          };
+          await trigger.hover();
+          await read('hovered');
+          await tab.mouse.move(0, 0);
+          await tab.keyboard.press('Shift');
+          await trigger.focus();
+          assert.ok(await trigger.evaluate((element) => element.matches(':focus-visible')), `${name}: the Select trigger shows keyboard focus`);
+          await read('focused');
+          await trigger.blur();
+        }
       }
       assert.deepEqual([...new Set(shortfalls)], []);
     } finally {
@@ -417,18 +476,32 @@ for (const engine of browserEngines()) {
       const seen = [];
       // Measures the placeholder, or the typed value where `value` is set, in the default theme and then, for a part that asks
       // for it, in each preset in each contrast, named on the root.
-      const measure = async ({ family, presets: inPresets }, label, values = false) => {
-        const scopes = [{ name: '', theme: null, contrast: null }];
-        if (inPresets) scopes.push(...presets.flatMap((theme) => ['standard', 'more'].map((contrast) => ({ name: ` ${theme} ${contrast}`, theme, contrast }))));
-        for (const { name, theme, contrast } of scopes) {
-          await tab.evaluate(([theme, contrast]) => {
-            const root = document.documentElement;
-            if (theme) root.dataset.muxuiTheme = theme;
-            else delete root.dataset.muxuiTheme;
+      // Measures the placeholder, or the typed value where `values` is set, in the default theme and then, for a part that asks
+      // for it, in each preset: named on the root in each contrast, and on <body> without a scheme of its own, where it follows
+      // the root's, with the backdrop painted on <body> and on the root. The popup portals into <body>, inside the preset.
+      const measure = async ({ family, presets: inPresets }, scheme, label, values = false) => {
+        const scopes = [{ name: '' }];
+        if (inPresets) {
+          scopes.push(...presets.flatMap((theme) => [
+            ...['standard', 'more'].map((contrast) => ({ name: ` ${theme} ${contrast}`, theme, contrast, on: 'root' })),
+            ...['body', 'root'].map((paint) => ({ name: ` ${theme} on body, backdrop on ${paint}`, theme, on: 'body', paint })),
+          ]));
+        }
+        for (const { name, theme, contrast, on, paint } of scopes) {
+          await tab.evaluate(({ theme, contrast, on, paint }) => {
+            const { documentElement: root, body } = document;
+            window.backdrop ??= body.style.background;
+            for (const element of [root, body]) {
+              delete element.dataset.muxuiTheme;
+              delete element.dataset.muxuiContrast;
+              element.style.background = '';
+            }
+            (paint === 'root' ? root : body).style.background = window.backdrop;
+            if (theme) (on === 'body' ? body : root).dataset.muxuiTheme = theme;
             if (contrast === 'more') root.dataset.muxuiContrast = contrast;
-            else delete root.dataset.muxuiContrast;
-          }, [theme, contrast]);
+          }, { theme, contrast, on, paint });
           await awaitFontsAndFrames(tab);
+          if (theme) await assertPalettes(tab, [{ name, selector: '.muxui-command-palette__popup', preset: theme, scheme }]);
           const rows = (await tab.evaluate(placeholders, { values })).filter((row) => (row.kind === 'value') === values);
           assert.ok(rows.length > 0, `${label}${name}: ${family} shows its ${values ? 'value' : 'placeholder'}`);
           shortfalls.push(...below(rows, `${label}${name}${values ? ' value' : ''}`));
@@ -446,12 +519,12 @@ for (const engine of browserEngines()) {
             const label = `${scheme} over ${backdrop}`;
             // The canvas follows the preset, so only the black and white pages are measured in presets.
             const where = { ...clientCase, presets: clientCase.presets && backdrop !== 'canvas' };
-            await measure(where, label);
+            await measure(where, scheme, label);
             seen.push(family);
             if (value) {
               // The typed value in the same row, over the same backdrop, stays readable too.
               await tab.locator(ready).first().fill(value);
-              await measure(where, label, true);
+              await measure(where, scheme, label, true);
             }
           }
         }

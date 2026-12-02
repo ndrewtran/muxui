@@ -92,7 +92,7 @@
   background-color: var(--muxui-theme-picker-swatch-light);
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) {
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-theme-picker__swatch[data-muxui-color-paint] {
     background-color: var(--muxui-theme-picker-swatch-dark);
   }

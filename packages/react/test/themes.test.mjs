@@ -164,6 +164,21 @@ test('themes-apca.css is a second export, and each stylesheet is its own method 
   }
 });
 
+// A preset without a scheme of its own follows the scheme around it: inside a dark scope, up to the next nested scheme, it takes
+// the dark block of its contrast, declaration for declaration.
+test('a preset without a scheme of its own takes its dark blocks inside a dark scope', () => {
+  for (const [css, blocks, algorithm] of [[themeCss, wcagBlocks, WCAG2], [apcaThemeCss, apcaBlocks, APCA]]) {
+    const prelude = "\n@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {\n";
+    assert.equal(css.split(prelude).length, 2, `${algorithm}: one dark scope for inherited presets`);
+    const scoped = new Map([...css.slice(css.indexOf(prelude)).matchAll(/^  (\[data-muxui-theme=[^\n]+) \{\n([\s\S]*?)\n  \}$/gmu)].map(([, selector, body]) => [
+      selector, new Map([...body.matchAll(/^    (--[^:]+): (.+);$/gmu)].map(([, property, value]) => [property, value])),
+    ]));
+    const dark = blockOrder.filter(({ colorScheme }) => colorScheme === 'dark');
+    assert.deepEqual([...scoped.keys()], dark.map(({ collection, id, contrast }) => `[data-muxui-theme='${collection}-${id}']:not([data-muxui-color-scheme])${contrast === 'more' ? `[data-muxui-contrast='more']` : `:not([data-muxui-contrast='more'])`}`), `${algorithm}: one inherited block per dark block`);
+    dark.forEach(({ selector }, index) => assert.deepEqual([...scoped.values()][index], blocks.get(selector), `${algorithm}: ${selector}`));
+  }
+});
+
 test('themes-apca.css differs from themes.css only in text tokens and the declarations that read them', () => {
   const allowed = new Set([...withDependents(Object.keys(source.tokens).filter((id) => /^semantic\.color\.(?:color|neutral)-\d+-fg$/u.test(id)))].map(cssName));
 

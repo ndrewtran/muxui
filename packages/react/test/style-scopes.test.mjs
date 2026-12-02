@@ -37,18 +37,29 @@ test('no authored stylesheet or script names the removed data-reduced-motion att
   assert.equal(namesRemovedMotionAttribute(":where([data-muxui-motion='reduced']) .a { transition-duration: 0s; }"), false);
 });
 
+/** Every @scope whose prelude names the colour-scheme attribute, as `root to limit`, with `(none)` for a missing limit. */
+function colorSchemeScopes(css) {
+  return [...css.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/@scope\s*([^{]*)\{/gu)]
+    .map(([, prelude]) => prelude.replace(/\s+/gu, ' ').trim())
+    .filter((prelude) => prelude.includes('data-muxui-color-scheme'))
+    .map((prelude) => {
+      const parts = /^\(([^()]*)\)(?: to \(([^()]*)\))?$/u.exec(prelude);
+      return parts ? `${parts[1]} to ${parts[2] ?? '(none)'}` : prelude;
+    });
+}
+
 test('authored color-mode descendants use nearest explicit @scope boundaries', async () => {
   const sources = await Promise.all(sourceFiles.map((url) => readFile(url, 'utf8')));
   const combined = sources.join('\n');
-  const scopes = [...combined.matchAll(/@scope \(([^)]+)\) to \(([^)]+)\)/gu)].map(([, root, limit]) => `${root} to ${limit}`);
-  assert.ok(scopes.length > 0, 'authored styles contain scoped color-mode rules');
-  // A theme preset without a scheme of its own is light, so dark rules stop at a nested preset scope as well as at a
-  // nested scheme scope.
+  const scopes = colorSchemeScopes(combined);
+  assert.ok(scopes.length > 200, 'authored styles contain scoped color-mode rules');
+  // A theme preset without a scheme of its own follows the scheme around it, so every colour-scheme rule reaches it and stops
+  // only at the next nested scheme.
   assert.deepEqual(
     new Set(scopes),
     new Set([
       "[data-muxui-color-scheme='light'] to [data-muxui-color-scheme]",
-      "[data-muxui-color-scheme='dark'] to [data-muxui-color-scheme], [data-muxui-theme]",
+      "[data-muxui-color-scheme='dark'] to [data-muxui-color-scheme]",
       '[data-muxui-color-scheme] to [data-muxui-color-scheme]',
     ]),
   );
@@ -58,6 +69,12 @@ test('authored color-mode descendants use nearest explicit @scope boundaries', a
     'mode descendants are not globally scoped',
   );
   assert.match(combined, /:scope\s+:where\(\.muxui-meter__fill, \.muxui-progress-bar__fill\)/u);
+});
+
+test('the colour-scheme scope reader reports a missing or widened limit', () => {
+  assert.deepEqual(colorSchemeScopes("@scope ([data-muxui-color-scheme='dark']) { .a { color: red; } }"), ["[data-muxui-color-scheme='dark'] to (none)"]);
+  assert.deepEqual(colorSchemeScopes("@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) { .a { color: red; } }"), ["[data-muxui-color-scheme='dark'] to [data-muxui-color-scheme], [data-muxui-theme]"]);
+  assert.deepEqual(colorSchemeScopes('@scope (.x) to (.y) { .a { color: red; } }'), []);
 });
 
 // Returns every rule selector inside light or dark colour-scheme @scope blocks,
