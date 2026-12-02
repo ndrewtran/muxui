@@ -417,3 +417,145 @@ for (const engine of browserEngines()) {
     }
   });
 }
+
+// A vertical pill or overflow rail takes the corners its horizontal rail renders with, so a selected first or last tab,
+// and each overflow arrow, sits inside the rail's rounded corner rather than past a capsule's curve. A rendered radius is
+// the computed one capped at half the box, since a pill radius reports its declared value.
+const railSizes = ['sm', 'md', 'lg'];
+const railVariants = ['pill', 'overflow'];
+
+const railEntry = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { Tabs } from '/src/collections.mjs';
+
+const h = React.createElement;
+const items = (count) => Array.from({ length: count }, (_, index) => ({ id: 'tab-' + index, label: 'Tab ' + (index + 1), panel: h('p', null, 'Panel ' + (index + 1)) }));
+createRoot(document.getElementById('root')).render(h(React.Fragment, null,
+  ${JSON.stringify(railSizes)}.flatMap((size) => ${JSON.stringify(railVariants)}.flatMap((variant) => ['horizontal', 'vertical'].map((orientation) =>
+    h('div', { key: [variant, orientation, size].join('-'), id: [variant, orientation, size].join('-'), className: 'rail rail-' + orientation },
+      h(Tabs, { 'aria-label': [variant, orientation, size].join(' '), items: items(variant === 'overflow' ? 10 : 4), defaultValue: 'tab-0', variant, orientation, size })))))));
+`;
+
+const railPage = pageShell({
+  attributes: 'data-muxui-color-scheme="light" data-muxui-density="comfortable" data-muxui-motion="reduced"',
+  head: `<link rel="stylesheet" href="/generated/styles.css"><style>
+    .rail { margin-block-end: 24px; max-inline-size: 24rem; }
+    .rail .muxui-tabs__panels { display: none; }
+    .rail-vertical .muxui-tabs { block-size: 14rem; }
+  </style>`,
+  bodyAttributes: 'style="margin: 24px; background: var(--muxui-semantic-surface-canvas)"',
+  body: '<div id="root"></div>',
+  entry: '/tabs-rail-entry.mjs',
+});
+
+// Serialized into the page. Reads the rail's rounded box, the selected tab's, the overflow viewport's and each arrow's,
+// and samples every rounded corner of the inner shapes to find any point outside the rail's rounded outline.
+function readRail(root) {
+  const shape = (node) => {
+    const box = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    const declared = Math.min(...['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((corner) => parseFloat(style[`border${corner}Radius`])));
+    return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, radius: Math.min(declared, box.width / 2, box.height / 2) };
+  };
+  const rail = shape(root.querySelector('.muxui-tabs__motion'));
+  const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
+  const outside = (inner) => {
+    let worst = 0;
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const centreX = x < 0 ? inner.left + inner.radius : inner.right - inner.radius;
+      const centreY = y < 0 ? inner.top + inner.radius : inner.bottom - inner.radius;
+      for (let step = 0; step <= 16; step += 1) {
+        const angle = (step / 16) * (Math.PI / 2);
+        const pointX = centreX + (x * inner.radius * Math.cos(angle));
+        const pointY = centreY + (y * inner.radius * Math.sin(angle));
+        const nearestX = clamp(pointX, rail.left + rail.radius, rail.right - rail.radius);
+        const nearestY = clamp(pointY, rail.top + rail.radius, rail.bottom - rail.radius);
+        const beyondEdge = Math.max(rail.left - pointX, pointX - rail.right, rail.top - pointY, pointY - rail.bottom, 0);
+        worst = Math.max(worst, beyondEdge, Math.hypot(pointX - nearestX, pointY - nearestY) - rail.radius);
+      }
+    }
+    return worst;
+  };
+  const viewport = root.querySelector('.muxui-tabs__motion-overflow-viewport');
+  return {
+    radius: rail.radius,
+    selectedOutside: outside(shape(root.querySelector('[role="tab"][aria-selected="true"]'))),
+    viewportRadius: viewport ? shape(viewport).radius : null,
+    viewportOutside: viewport ? outside(shape(viewport)) : 0,
+    edgesOutside: [...root.querySelectorAll('.muxui-tabs__motion-edge')].map((edge) => outside(shape(edge))),
+  };
+}
+
+for (const engine of browserEngines()) {
+  test(`a vertical pill or overflow Tabs rail has its horizontal rail's corners in ${engine}`, { timeout: 180_000 }, async (t) => {
+    const { url, close } = await startServer({
+      entries: ['src/collections.mjs'],
+      pages: { '/tabs-rail.html': railPage },
+      modules: { '/tabs-rail-entry.mjs': railEntry },
+    });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, locale: 'en-US' });
+      const errors = [];
+      tab.on('pageerror', (error) => errors.push(error.message));
+      await tab.goto(`${url}/tabs-rail.html`, { waitUntil: 'load' });
+      await tab.waitForFunction((count) => document.querySelectorAll('.muxui-tabs__motion[data-muxui-tabs-ready]').length === count, railSizes.length * railVariants.length * 2);
+      await awaitFontsAndFrames(tab);
+      // Selects a tab by keyboard and waits until it lies inside its overflow viewport, so a scrolled rail has settled.
+      const selectEnd = async (root, key) => {
+        await root.locator('[role="tab"][aria-selected="true"]').focus();
+        await tab.keyboard.press(key);
+        await tab.waitForFunction(([selector, first]) => {
+          const node = document.querySelector(selector);
+          const tabs = [...node.querySelectorAll('[role="tab"]')];
+          const selected = first ? tabs[0] : tabs.at(-1);
+          if (selected.getAttribute('aria-selected') !== 'true') return false;
+          const viewport = node.querySelector('.muxui-tabs__motion-overflow-viewport');
+          if (!viewport) return true;
+          const frame = viewport.getBoundingClientRect();
+          const box = selected.getBoundingClientRect();
+          return box.top >= frame.top - 0.5 && box.bottom <= frame.bottom + 0.5;
+        }, [`#${await root.getAttribute('id')}`, key === 'Home']);
+        await awaitFontsAndFrames(tab);
+      };
+      for (const scheme of ['light', 'dark']) {
+        for (const density of ['comfortable', 'compact']) {
+          await t.test(`${scheme} ${density}`, async () => {
+            await tab.evaluate(([colorScheme, densityMode]) => {
+              document.documentElement.setAttribute('data-muxui-color-scheme', colorScheme);
+              document.documentElement.setAttribute('data-muxui-density', densityMode);
+            }, [scheme, density]);
+            await awaitFontsAndFrames(tab);
+            const problems = [];
+            for (const size of railSizes) {
+              for (const variant of railVariants) {
+                const where = `${variant} ${size} in ${scheme} ${density}`;
+                const horizontal = await tab.locator(`#${variant}-horizontal-${size}`).evaluate(readRail);
+                const root = tab.locator(`#${variant}-vertical-${size}`);
+                const first = await root.evaluate(readRail);
+                if (Math.abs(first.radius - horizontal.radius) > 0.5) problems.push(`${where}: vertical rail radius ${first.radius}px, horizontal ${horizontal.radius}px`);
+                if (first.selectedOutside > 0.5) problems.push(`${where}: the selected first tab is ${first.selectedOutside.toFixed(2)}px past the rail's corner`);
+                if (variant === 'overflow') {
+                  if (first.edgesOutside.length !== 2) problems.push(`${where}: ${first.edgesOutside.length} arrows, wanted 2`);
+                  if (first.edgesOutside.some((distance) => distance > 0.5)) problems.push(`${where}: an arrow is past the rail's corner (${first.edgesOutside})`);
+                  if (first.viewportOutside > 0.5 || Math.abs(first.viewportRadius - first.radius) > 0.5) problems.push(`${where}: the viewport (radius ${first.viewportRadius}px) does not fill the rail's corners (radius ${first.radius}px)`);
+                }
+                await selectEnd(root, 'End');
+                const last = await root.evaluate(readRail);
+                if (last.selectedOutside > 0.5) problems.push(`${where}: the selected last tab is ${last.selectedOutside.toFixed(2)}px past the rail's corner`);
+                await selectEnd(root, 'Home');
+              }
+            }
+            assert.deepEqual(problems, []);
+          });
+        }
+      }
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+}

@@ -1434,6 +1434,24 @@
   max-inline-size: 100%;
 }
 
+/* A vertical pill or overflow rail takes the corners its horizontal rail renders with: half that rail's height, which is
+   one tab row from the tokens that size it plus the rail's padding on both sides, capped at the pill radius so a smaller
+   theme radius is unchanged. The pill radius alone rounds a vertical rail to half its width, a capsule a selected first
+   or last tab pokes past. */
+.muxui-tabs__motion[data-muxui-state-orientation='vertical']:is([data-muxui-tabs-variant='pill'], [data-muxui-tabs-variant='overflow']) {
+  --muxui-tabs-rail-size: calc(
+    max(var(--muxui-control-target-size, var(--muxui-control-size-md)), var(--muxui-semantic-typography-text-line-height) * var(--muxui-semantic-typography-body-size))
+      + var(--muxui-semantic-layout-inset-tiny) * 2
+  );
+  --muxui-tabs-rail-radius: min(var(--muxui-semantic-shape-pill-radius), var(--muxui-tabs-rail-size) / 2);
+  border-radius: var(--muxui-tabs-rail-radius);
+}
+
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='pill'] > .muxui-tabs__list,
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='overflow'] .muxui-tabs__motion-overflow-viewport {
+  border-radius: var(--muxui-tabs-rail-radius);
+}
+
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] {
   inline-size: fit-content;
   max-inline-size: 100%;
@@ -1788,7 +1806,9 @@
   }
 }
 
+/* The list's padding sits inside the rail's width, so a tab is set in from both sides of the rail and no wider than it. */
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__list {
+  box-sizing: border-box;
   inline-size: 100%;
   min-block-size: max-content;
 }
