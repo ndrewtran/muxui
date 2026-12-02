@@ -24,7 +24,44 @@ export class SchemaValidationError extends Error {
 }
 
 function sameValue(left, right) {
+  // Strings without CR compare exactly; everything else goes through canonical
+  // JSON, which folds CRLF and rejects non-JSON values.
+  if (typeof left === 'string' && typeof right === 'string') {
+    if (left === right) return true;
+    if (!left.includes('\r') && !right.includes('\r')) return false;
+  }
   return canonicalJson(left) === canonicalJson(right);
+}
+
+// Schema patterns carry no flags, so one compiled RegExp per source is stateless.
+const patterns = new Map();
+
+function compiledPattern(source) {
+  let pattern = patterns.get(source);
+  if (pattern === undefined) {
+    pattern = new RegExp(source);
+    patterns.set(source, pattern);
+  }
+  return pattern;
+}
+
+/**
+ * One validation run: the schema documents it reads and the `$ref` targets it
+ * has resolved. A fresh context per top-level call keeps the memo from
+ * outliving caller-supplied `schemas`.
+ */
+function validationContext(documents) {
+  return { documents, references: new Map() };
+}
+
+function resolveReference(reference, currentFile, context) {
+  const key = `${currentFile}\0${reference}`;
+  let resolved = context.references.get(key);
+  if (resolved === undefined) {
+    resolved = resolveSchemaReference(reference, currentFile, context.documents);
+    context.references.set(key, resolved);
+  }
+  return resolved;
 }
 
 const SEMVER_PATTERN = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
@@ -90,23 +127,23 @@ function discriminatedBranchIndex(branches, value) {
   return null;
 }
 
-function evaluate(schema, value, path, currentFile, issues, documents) {
+function evaluate(schema, value, path, currentFile, issues, context) {
   if (schema === true) return;
   if (schema === false) {
     issues.push({ path, message: 'is denied by the closed schema' });
     return;
   }
   if (schema.$ref) {
-    const resolved = resolveSchemaReference(schema.$ref, currentFile, documents);
-    evaluate(resolved.schema, value, path, resolved.fileName, issues, documents);
+    const resolved = resolveReference(schema.$ref, currentFile, context);
+    evaluate(resolved.schema, value, path, resolved.fileName, issues, context);
   }
   if (schema.allOf) {
-    for (const item of schema.allOf) evaluate(item, value, path, currentFile, issues, documents);
+    for (const item of schema.allOf) evaluate(item, value, path, currentFile, issues, context);
   }
   if (schema.anyOf) {
     const matches = schema.anyOf.some((item) => {
       const candidateIssues = [];
-      evaluate(item, value, path, currentFile, candidateIssues, documents);
+      evaluate(item, value, path, currentFile, candidateIssues, context);
       return candidateIssues.length === 0;
     });
     if (!matches) issues.push({ path, message: 'matches no allowed schema' });
@@ -114,7 +151,7 @@ function evaluate(schema, value, path, currentFile, issues, documents) {
   if (schema.oneOf) {
     const candidates = schema.oneOf.map((item) => {
       const candidateIssues = [];
-      evaluate(item, value, path, currentFile, candidateIssues, documents);
+      evaluate(item, value, path, currentFile, candidateIssues, context);
       return candidateIssues;
     });
     const matches = candidates.filter((candidateIssues) => candidateIssues.length === 0).length;
@@ -128,7 +165,7 @@ function evaluate(schema, value, path, currentFile, issues, documents) {
   }
   if (schema.not) {
     const candidateIssues = [];
-    evaluate(schema.not, value, path, currentFile, candidateIssues, documents);
+    evaluate(schema.not, value, path, currentFile, candidateIssues, context);
     if (candidateIssues.length === 0) issues.push({ path, message: 'matches a forbidden schema' });
   }
   if (schema.const !== undefined && !sameValue(value, schema.const)) {
@@ -150,7 +187,7 @@ function evaluate(schema, value, path, currentFile, issues, documents) {
     if (schema.minLength !== undefined && value.length < schema.minLength) {
       issues.push({ path, message: `must have length at least ${schema.minLength}` });
     }
-    if (schema.pattern && !new RegExp(schema.pattern).test(value)) {
+    if (schema.pattern && !compiledPattern(schema.pattern).test(value)) {
       issues.push({ path, message: `does not match ${schema.pattern}` });
     }
     if (schema.maxLength !== undefined && value.length > schema.maxLength) {
@@ -181,12 +218,18 @@ function evaluate(schema, value, path, currentFile, issues, documents) {
         `${path}/${index}`,
         currentFile,
         issues,
-        documents,
+        context,
       ));
     }
   }
   if (isObject(value)) {
-    const keys = Object.keys(value);
+    // Listing keys is costly on large records; `required` alone never needs it.
+    const keyed = schema.minProperties !== undefined
+      || schema.propertyNames
+      || schema.properties != null
+      || schema.patternProperties != null
+      || schema.additionalProperties !== undefined;
+    const keys = keyed ? Object.keys(value) : [];
     if (schema.minProperties !== undefined && keys.length < schema.minProperties) {
       issues.push({ path, message: `must contain at least ${schema.minProperties} properties` });
     }
@@ -198,21 +241,21 @@ function evaluate(schema, value, path, currentFile, issues, documents) {
         });
       }
     }
+    const properties = schema.properties ?? {};
+    const patternProperties = Object.entries(schema.patternProperties ?? {});
     for (const key of keys) {
       if (schema.propertyNames) {
-        evaluate(schema.propertyNames, key, `${path}/{propertyName}`, currentFile, issues, documents);
+        evaluate(schema.propertyNames, key, `${path}/{propertyName}`, currentFile, issues, context);
       }
-      const propertySchema = Object.hasOwn(schema.properties ?? {}, key)
-        ? schema.properties[key]
-        : undefined;
+      const propertySchema = Object.hasOwn(properties, key) ? properties[key] : undefined;
       if (propertySchema !== undefined) {
-        evaluate(propertySchema, value[key], `${path}/${key}`, currentFile, issues, documents);
+        evaluate(propertySchema, value[key], `${path}/${key}`, currentFile, issues, context);
         continue;
       }
-      const patternSchema = Object.entries(schema.patternProperties ?? {})
-        .find(([pattern]) => new RegExp(pattern).test(key))?.[1];
+      const patternSchema = patternProperties
+        .find(([pattern]) => compiledPattern(pattern).test(key))?.[1];
       if (patternSchema) {
-        evaluate(patternSchema, value[key], `${path}/${key}`, currentFile, issues, documents);
+        evaluate(patternSchema, value[key], `${path}/${key}`, currentFile, issues, context);
       } else if (schema.additionalProperties === false) {
         issues.push({ path: `${path}/${key}`, message: 'is an unknown field' });
       } else if (isObject(schema.additionalProperties)) {
@@ -222,7 +265,7 @@ function evaluate(schema, value, path, currentFile, issues, documents) {
           `${path}/${key}`,
           currentFile,
           issues,
-          documents,
+          context,
         );
       }
     }
@@ -234,9 +277,7 @@ function walkObjects(value, visit, path = '$') {
     value.forEach((item, index) => walkObjects(item, visit, `${path}/${index}`));
   } else if (isObject(value)) {
     visit(value, path);
-    for (const [key, item] of Object.entries(value)) {
-      walkObjects(item, visit, `${path}/${key}`);
-    }
+    for (const key of Object.keys(value)) walkObjects(value[key], visit, `${path}/${key}`);
   }
 }
 
@@ -740,7 +781,7 @@ function semanticIssues(family, value, ownership) {
 export function validateFamily(family, value, { schemas, ownership } = {}) {
   const { fileName, schema } = loadFamilySchema(family, schemas);
   const issues = [];
-  evaluate(schema, value, '$', fileName, issues, schemas);
+  evaluate(schema, value, '$', fileName, issues, validationContext(schemas));
   issues.push(...semanticIssues(family, value, ownership));
   if (issues.length > 0) throw new SchemaValidationError('MUXUI_SCHEMA_INVALID', issues);
   return value;
@@ -750,7 +791,7 @@ export function validateFamily(family, value, { schemas, ownership } = {}) {
 export function validateContractDocument(fileName, value, { schemas } = {}) {
   const schema = schemas?.[fileName] ?? loadJsonDocument(fileName);
   const issues = [];
-  evaluate(schema, value, '$', fileName, issues, schemas);
+  evaluate(schema, value, '$', fileName, issues, validationContext(schemas));
   if (issues.length > 0) throw new SchemaValidationError('MUXUI_SCHEMA_INVALID', issues);
   return value;
 }
@@ -879,7 +920,7 @@ export function validateRelationRegistry() {
     relations: registrySchema['x-muxui-registry'],
   };
   const issues = [];
-  evaluate(registrySchema, registry, '$', 'relation.schema.json', issues);
+  evaluate(registrySchema, registry, '$', 'relation.schema.json', issues, validationContext());
   if (issues.length > 0) throw new SchemaValidationError('MUXUI_RELATION_INVALID', issues);
   return registry;
 }

@@ -495,6 +495,100 @@ test('E-G0.5-01: discriminated binding branches retain exact required-field diag
   ));
 });
 
+test('the validator keeps exact diagnostics and resolves references per call', () => {
+  const rejects = (validate, message) => assert.throws(
+    validate,
+    (error) => error instanceof SchemaValidationError && error.message === message,
+  );
+
+  const record = tokenSource();
+  const [first, second] = Object.keys(record.tokens);
+  delete record.tokens[first].meaning;
+  record.tokens[first].value = true;
+  record.tokens[second].modes = { 'colorScheme.dark': { alias: 'Reference.color.black' } };
+  const aliasPattern = '^(reference|semantic|component)\\.[a-z][a-z0-9]*(?:\\.[a-z][a-z0-9-]*)+$';
+  rejects(() => validateFamily('token-source', record), [
+    `MUXUI_SCHEMA_INVALID: $/tokens/${first} matches no allowed schema`,
+    `$/tokens/${first}/value matches no allowed schema`,
+    `$/tokens/${first}/meaning is missing required field meaning`,
+    `$/tokens/${first}/value matches no allowed schema`,
+    `$/tokens/${second}/modes/colorScheme.dark/alias does not match ${aliasPattern}`,
+    `$/tokens/${second}/modes/colorScheme.dark matches no allowed schema`,
+  ].join('; '));
+
+  const probe = (labelPattern) => ({
+    'probe.schema.json': {
+      $defs: {
+        label: { type: 'string', pattern: labelPattern },
+        size: { type: 'integer' },
+      },
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        toggle: {
+          oneOf: [
+            {
+              type: 'object',
+              additionalProperties: false,
+              required: ['kind', 'size'],
+              properties: { kind: { const: 'on' }, size: { $ref: '#/$defs/size' } },
+            },
+            {
+              type: 'object',
+              additionalProperties: false,
+              required: ['kind'],
+              properties: { kind: { const: 'off' } },
+            },
+          ],
+        },
+        either: { oneOf: [{ type: 'string' }, { type: 'string', minLength: 1 }] },
+        text: { const: 'a\nb' },
+        labels: { type: 'array', items: { $ref: '#/$defs/label' } },
+        broken: { $ref: '#/$defs/missing' },
+      },
+    },
+  });
+  const lower = probe('^[a-z]+$');
+  const validateProbe = (value, schemas = lower) => validateContractDocument(
+    'probe.schema.json',
+    value,
+    { schemas },
+  );
+  // A oneOf miss reports the discriminated branch's own issues, or the count.
+  rejects(
+    () => validateProbe({ toggle: { kind: 'on', size: 'x', extra: 1 } }),
+    'MUXUI_SCHEMA_INVALID: $/toggle/size must be integer; $/toggle/extra is an unknown field',
+  );
+  rejects(
+    () => validateProbe({ toggle: { kind: 'dim' } }),
+    'MUXUI_SCHEMA_INVALID: $/toggle must match exactly one schema; matched 0',
+  );
+  rejects(
+    () => validateProbe({ either: 'x' }),
+    'MUXUI_SCHEMA_INVALID: $/either must match exactly one schema; matched 2',
+  );
+  // const compares canonical JSON, so CRLF still equals LF.
+  validateProbe({ text: 'a\r\nb' });
+  rejects(() => validateProbe({ text: 'a\nc' }), 'MUXUI_SCHEMA_INVALID: $/text must equal "a\\nb"');
+  rejects(
+    () => validateProbe({ labels: ['ok', 'Bad', 'ok', 'no-'] }),
+    'MUXUI_SCHEMA_INVALID: $/labels/1 does not match ^[a-z]+$; $/labels/3 does not match ^[a-z]+$',
+  );
+
+  // Each call resolves references against its own documents.
+  const upper = probe('^[A-Z]+$');
+  validateProbe({ labels: ['ok'] });
+  rejects(
+    () => validateProbe({ labels: ['ok'] }, upper),
+    'MUXUI_SCHEMA_INVALID: $/labels/0 does not match ^[A-Z]+$',
+  );
+  validateProbe({ labels: ['ok'] });
+  // A failed resolution is never remembered.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    assert.throws(() => validateProbe({ broken: 1 }), /^Error: SCHEMA_POINTER_INVALID: #\/\$defs\/missing$/);
+  }
+});
+
 test('E-G0.1-02: canonical bytes ignore key order and whitespace but preserve meaning', () => {
   const first = parseJsonStrict('{"b":"line\\r\\nvalue","a":1}');
   const second = parseJsonStrict(' { "a" : 1, "b" : "line\\nvalue" } ');
