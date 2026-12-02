@@ -617,53 +617,61 @@ function relink(tr: Transaction, link: LinkRange, href: string): boolean {
  * The caret the link command leaves after a label it inserted, with the marks it holds there for typing, which leave out the
  * label's link. Undo history keeps a selection's bookmark from the start of each change and from each undo, and resolves it
  * in the document it restores, so an undo or redo that brings this caret back brings back its marks too, which
- * linkTypingBoundary holds again. Any edit maps it to a plain caret, and its bookmark keeps the marks only where they were held.
+ * linkTypingBoundary holds again. Any edit maps it to a plain caret, and its bookmark keeps the marks only after the label.
  */
 class HeldMarksSelection extends TextSelection {
   readonly held: readonly Mark[];
+  /** The label's text node, which ends at the caret. */
+  readonly label: ProseMirrorNode;
 
-  constructor($pos: ResolvedPos, held: readonly Mark[]) {
+  constructor($pos: ResolvedPos, held: readonly Mark[], label: ProseMirrorNode) {
     super($pos);
     this.held = held;
+    this.label = label;
   }
 
   override getBookmark(): HeldMarksBookmark {
-    return new HeldMarksBookmark(this.head, this.held);
+    const start = this.head - this.label.nodeSize;
+    return new HeldMarksBookmark(this.head, [start, start], this.held, this.label);
   }
 }
 
 /**
- * The bookmark of a HeldMarksSelection, shaped as the text bookmark it stands in for, with the caret's held marks, or null
- * once they are dropped. History maps it through the steps it keeps out of undo, such as text replaced by the same text, and
- * through what an undo takes back only in part. The marks hold only between the two characters they were taken between, so
- * the caret is mapped with left and with right association. A deletion across it, on either side, drops them, even where
- * both sides land together, as when text across the caret moves past the same text. Sides that land apart drop them too,
- * except where the character before the caret was deleted and one character put back in its place: the right side, still
- * just before the character after the caret, keeps them. Once dropped, the caret comes back plain, as any caret there.
+ * The bookmark of a HeldMarksSelection, shaped as the text bookmark it stands in for, with the caret's held marks. History
+ * maps it through the steps it keeps out of undo, such as text replaced by the same text, and through what an undo takes
+ * back only in part, which can move the caret away from the label. So it maps the label's start too, and the caret holds
+ * the marks again only where the text from that start to it is the label, with the label's marks; elsewhere it comes back
+ * plain, as any caret there. The start is mapped with left and with right association, so text put back at the label's
+ * start or just before it does not move the start off the label.
  */
 class HeldMarksBookmark implements SelectionBookmark {
   readonly anchor: number;
   readonly head: number;
-  readonly held: readonly Mark[] | null;
+  readonly starts: readonly [number, number];
+  readonly held: readonly Mark[];
+  readonly label: ProseMirrorNode;
 
-  constructor(pos: number, held: readonly Mark[] | null) {
+  constructor(pos: number, starts: readonly [number, number], held: readonly Mark[], label: ProseMirrorNode) {
     this.anchor = pos;
     this.head = pos;
+    this.starts = starts;
     this.held = held;
+    this.label = label;
   }
 
   map(mapping: Mappable): HeldMarksBookmark {
-    const left = mapping.mapResult(this.head, -1);
-    const right = mapping.mapResult(this.head, 1);
-    const together = left.pos === right.pos || (left.deleted && !right.deleted && right.pos === left.pos + 1);
-    const kept = together && !left.deletedAcross && !right.deletedAcross;
-    return new HeldMarksBookmark(right.pos, kept ? this.held : null);
+    const [left, right] = this.starts;
+    return new HeldMarksBookmark(mapping.map(this.head), [mapping.map(left, -1), mapping.map(right, 1)], this.held, this.label);
   }
 
   resolve(doc: ProseMirrorNode): Selection {
     const $pos = doc.resolve(this.head);
-    if (!$pos.parent.inlineContent) return Selection.near($pos);
-    return this.held ? new HeldMarksSelection($pos, this.held) : new TextSelection($pos);
+    const { parent } = $pos;
+    if (!parent.inlineContent) return Selection.near($pos);
+    const offset = $pos.start();
+    const label = Fragment.from(this.label);
+    const afterLabel = this.starts.some((start) => start >= offset && start <= this.head && parent.content.cut(start - offset, this.head - offset).eq(label));
+    return afterLabel ? new HeldMarksSelection($pos, this.held, this.label) : new TextSelection($pos);
   }
 }
 
@@ -689,10 +697,11 @@ function insertLink(tr: Transaction, href: string, text: string, link: LinkRange
   const mark = type.create({ ...(link?.mark ?? type.isInSet(inherited))?.attrs, href });
   const marks = mark.addToSet(inherited.filter((other) => $from.parent.type.allowsMarkType(other.type)));
   const steps = tr.steps.length;
-  tr.replaceWith(from, to, schema.text(text.replace(/\r\n|\r|\n/gu, ' '), marks));
+  const label = schema.text(text.replace(/\r\n|\r|\n/gu, ' '), marks);
+  tr.replaceWith(from, to, label);
   // The link mark is inclusive, so without these held marks the text typed straight after the new link would extend it.
   const held = mark.removeFromSet(marks);
-  tr.setSelection(new HeldMarksSelection(tr.doc.resolve(tr.mapping.slice(steps).map(to, 1)), held));
+  tr.setSelection(new HeldMarksSelection(tr.doc.resolve(tr.mapping.slice(steps).map(to, 1)), held, label));
   tr.setStoredMarks(held);
   tr.scrollIntoView();
   return true;

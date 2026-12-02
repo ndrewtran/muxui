@@ -1299,16 +1299,17 @@ test('TextEditor undo of a paste at the caret after a label, past a command that
   });
 });
 
-// Text moved within the document by one scripted transaction that stays out of history: each `[from, to, at]` deletes
-// `from`–`to`, then puts the same content back at `at` in the document after the deletion.
-const moveOutOfHistory = (t, ...moves) => act(async () => {
+// One scripted transaction that stays out of history, and `move`, which deletes `from`–`to` and then puts the same content
+// back at `at` in the document after the deletion.
+const outOfHistory = (t, change) => act(async () => {
   const { tr } = t.editor.state;
-  for (const [from, to, at] of moves) {
-    const slice = tr.doc.slice(from, to);
-    tr.delete(from, to).insert(at, slice.content);
-  }
+  change(tr);
   t.editor.view.dispatch(tr.setMeta('addToHistory', false));
 });
+const move = (tr, from, to, at) => {
+  const { content } = tr.doc.slice(from, to);
+  tr.delete(from, to).insert(at, content);
+};
 
 test('TextEditor undo past text moved across the caret after a label holds no label marks away from the label', async () => {
   // The label `ba` joins `nana`, and the pair `an` across the caret moves past the same pair after it.
@@ -1317,7 +1318,7 @@ test('TextEditor undo past text moved across the caret after a label holds no la
     assert.equal(await t.execute({ type: 'link', href: linkA, text: 'ba' }), true);
     const label = t.selection()[0];
     assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
-    await moveOutOfHistory(t, [label - 1, label + 1, label + 1]);
+    await outOfHistory(t, (tr) => move(tr, label - 1, label + 1, label + 1));
     assert.deepEqual(t.content(), [text('see '), text('banana', [linkMark(linkA)]), text(' end')], 'the document is as it was');
     await t.undo();
     await t.type('!');
@@ -1325,30 +1326,92 @@ test('TextEditor undo past text moved across the caret after a label holds no la
   });
 });
 
-test('TextEditor undo past the last letter of a label deleted and put back keeps the caret after it holding its marks, and only there', async () => {
+// The last character of a label deleted and put back: a letter, a character two UTF-16 code units long, and that character
+// in a label at the end of the document.
+const linkedA = (value) => text(value, [linkMark(linkA)]);
+for (const [name, document, label, typed] of [
+  ['a letter', markedDocument, 'new', [text('see '), linkedA('new'), text('!'), linkedA('docs'), text(' end')]],
+  ['a long character', markedDocument, '𠮷', [text('see '), linkedA('𠮷'), text('!'), linkedA('docs'), text(' end')]],
+  ['a long character at the end', { type: 'doc', content: [paragraph(text('see'))] }, '𠮷', [text('see'), linkedA('𠮷'), text('!')]],
+]) {
+  test(`TextEditor undo past the last character of a label deleted and put back keeps the caret after it holding its marks: ${name}`, async () => {
+    await withEditor(document, async (t) => {
+      await t.select(t.at('docs') ?? t.at('see') + 3);
+      assert.equal(await t.execute({ type: 'link', href: linkA, text: label }), true);
+      const caret = t.selection()[0];
+      const before = t.json();
+      assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+      const last = caret - [...label].at(-1).length;
+      await outOfHistory(t, (tr) => move(tr, last, caret, last));
+      await t.undo();
+      assert.deepEqual(t.json(), before, 'the document is as it was');
+      await t.type('!');
+      assert.deepEqual(t.content(), typed);
+    });
+  });
+}
+
+test('TextEditor undo past the first letter of a label, or the space before it, deleted and put back keeps the caret after it holding its marks', async () => {
+  for (const [name, offset] of [['the first letter', 3], ['the space before it', 4]]) {
+    await withEditor(markedDocument, async (t) => {
+      await t.select(t.at('docs'));
+      assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+      const label = t.selection()[0];
+      assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+      await outOfHistory(t, (tr) => move(tr, label - offset, label - offset + 1, label - offset));
+      await t.undo();
+      await t.type('!');
+      assert.deepEqual(t.content(), typedAfterLabel, name);
+    });
+  }
+});
+
+// Linked text pasted at the caret after a label, then letters around the label's end put back, so the undo takes back only
+// part of the paste and the caret comes back one letter past the label: there it types as any caret in that link does.
+for (const [name, change] of Object.entries({
+  'both letters deleted and put back': (tr, label) => { move(tr, label - 1, label, label - 1); move(tr, label, label + 1, label); },
+  'the label letter replaced by itself': (tr, label) => { tr.replace(label - 1, label, tr.doc.slice(label - 1, label)); move(tr, label, label + 1, label); },
+})) {
+  test(`TextEditor undo of a paste after a label, past ${name}, holds no label marks away from the label`, async () => {
+    await withEditor(markedDocument, async (t) => {
+      await t.select(t.at('docs'));
+      assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+      const label = t.selection()[0];
+      await act(async () => { t.editor.view.pasteHTML(`<a href="${linkA}">do</a>`, new window.Event('paste')); });
+      await outOfHistory(t, (tr) => change(tr, label));
+      assert.deepEqual(t.content(), [text('see '), text('newdodocs', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+      await t.undo();
+      assert.deepEqual(t.selection(), [label + 1, label + 1]);
+      await t.type('!');
+      assert.deepEqual(t.content(), [text('see '), text('newd!docs', [linkMark(linkA)]), text(' end')]);
+    });
+  });
+}
+
+test('TextEditor undo past a whole label deleted and a letter of the link after it put in its place holds no label marks', async () => {
   await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'ab' }), true);
+    const label = t.selection()[0];
+    assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+    await outOfHistory(t, (tr) => { const { content } = tr.doc.slice(label, label + 1); tr.delete(label - 2, label).insert(label - 2, content); });
+    await t.undo();
+    await t.type('!');
+    assert.deepEqual(t.content(), [text('see '), text('d!docs', [linkMark(linkA)]), text(' end')]);
+  });
+});
+
+test('TextEditor undo past the last letter of a bold label replaced by an unmarked line break holds no bold after it', async () => {
+  const bold = { type: 'bold' };
+  await withEditor({ type: 'doc', content: [paragraph(text('see ', [bold]), text('docs', [linkMark(linkA)]))] }, async (t) => {
     await t.select(t.at('docs'));
     assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
     const label = t.selection()[0];
     assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
-    await moveOutOfHistory(t, [label - 1, label, label - 1]);
-    assert.deepEqual(t.content(), [text('see '), text('newdocs', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+    await outOfHistory(t, (tr) => tr.delete(label - 1, label).insert(label - 1, tr.doc.type.schema.nodes.hardBreak.create()));
     await t.undo();
     await t.type('!');
-    assert.deepEqual(t.content(), typedAfterLabel);
-  });
-  // The same with linked text pasted at that caret, whose first letter is deleted and put back too: the undo then takes back
-  // only part of the paste, and the caret comes back two letters past the label.
-  await withEditor(markedDocument, async (t) => {
-    await t.select(t.at('docs'));
-    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
-    const label = t.selection()[0];
-    await act(async () => { t.editor.view.pasteHTML(`<a href="${linkA}">do</a>`, new window.Event('paste')); });
-    await moveOutOfHistory(t, [label - 1, label, label - 1], [label, label + 1, label]);
-    assert.deepEqual(t.content(), [text('see '), text('newdodocs', [linkMark(linkA)]), text(' end')], 'the document is as it was');
-    await t.undo();
-    await t.type('!');
-    assert.ok(typedInOneLink(t.content()), `typed text splits the link away from the label: ${JSON.stringify(t.content())}`);
+    assert.deepEqual(t.content().find((node) => node.text?.includes('!')), text('!'));
   });
 });
 
