@@ -40,7 +40,8 @@ check; a full check runs the forced full Storybook audit.
 
 `.github/workflows/ci.yml` runs the same fixed jobs on every pull request, push
 to `main`, manual dispatch, and weekly schedule. Each job installs, generates
-every package in dependency order, then runs its own commands:
+every package in dependency order (or restores that output from the cache below),
+then runs its own commands:
 
 | Job | Commands |
 |---|---|
@@ -66,6 +67,27 @@ the image tag to the `playwright-core` version `packages/react` pins. The
 Storybook jobs run with `MUXUI_STORYBOOK_AUDIT_EVENT=check:all`,
 `MUXUI_STORYBOOK_AUDIT_FORCE=1`, and no family or story selection. Check steps
 are limited to 20 minutes.
+
+`src/generated-output-cache.mjs` caches the five ignored generated directories
+with `actions/cache`. The key is the platform, architecture and exact Node
+version plus a sha256 over the committed Git object of every generation input
+(`generationInputs`: the toolchain, lockfile and `.gitattributes`, `catalog/`, `packages/`, the
+shared `apps/*.mjs` modules, `apps/react-storybook`, and the policy sources and
+configuration generation imports), every workspace `package.json`, and the
+generation command; a test holds every module a generator imports to those
+inputs. Restores match the exact key only. A restore is used only when the
+generated directories match the manifest saved with them
+(`node_modules/.cache/muxui-generated-output.json`); otherwise the job empties
+them and generates. The `packages` job saves the host entry and `browser firefox
+1/2` the container entry (the image has no zstd, so the two differ), straight
+after generating and only when generation left the tracked tree clean, so a hit
+also means the committed generated files under the inputs were current. Checks
+that compare generated output (each package's `generate --check` and Storybook's
+`generate:check`) still regenerate in memory, and `pnpm generate:check` generates
+in fresh worktrees and never reads the cache. A change to an input misses, and a
+PR reads only `main`'s entries and its own, so hits come from changes outside the
+inputs (workflows, policy tests, docs, other apps) and from re-runs or later
+pushes that leave the inputs alone.
 
 The aggregate `check` job passes only when every job passed; a failed,
 cancelled, or skipped job fails it. The job names are `CI_JOBS` in

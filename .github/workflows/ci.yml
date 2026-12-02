@@ -19,8 +19,9 @@ concurrency:
 
 jobs:
   # Every event runs the same fixed jobs. Each job is self-contained: it installs,
-  # generates every projection in dependency order, then runs its own checks, so
-  # "re-run failed jobs" repeats only the failed ones. The job names are the
+  # generates every projection in dependency order (or restores the same output
+  # from the generated-output cache), then runs its own checks, so "re-run failed
+  # jobs" repeats only the failed ones. The job names are the
   # release proof's expected list (CI_JOBS in
   # tooling/audits/repository-policy/src/release-lineage.mjs); keep them in step.
   run:
@@ -147,9 +148,37 @@ jobs:
         if: matrix.job == 'packages'
         run: pnpm store prune
 
+      # Generated output is cached by everything generation reads, as committed
+      # (src/generated-output-cache.mjs): exact keys only, no prefix restore. A
+      # restore is used only when it matches the manifest saved with it; anything
+      # else generates from empty directories. A host and a container entry differ
+      # (the image has no zstd), so each has one saving job.
+      - name: Generated output key
+        id: generated-key
+        run: node tooling/audits/repository-policy/src/generated-output-cache.mjs key
+
+      - name: Restore generated output
+        id: generated-restore
+        if: steps.generated-key.outputs.key != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.generated-key.outputs.paths }}
+          key: ${{ steps.generated-key.outputs.key }}
+
       - name: Generate
         id: generate
-        run: pnpm --recursive --sort --workspace-concurrency=1 --if-present run generate
+        env:
+          RESTORED: ${{ steps.generated-restore.outputs.cache-hit }}
+        run: node tooling/audits/repository-policy/src/generated-output-cache.mjs generate
+
+      # Saved straight after generating, before any check can rewrite the output,
+      # and only when generation left the tracked tree clean.
+      - name: Save generated output
+        if: steps.generated-key.outputs.key != '' && steps.generate.outputs.save == 'true' && (matrix.job == 'packages' || matrix.job == 'browser firefox 1/2')
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.generated-key.outputs.paths }}
+          key: ${{ steps.generated-key.outputs.key }}
 
       # Each check step still runs when an earlier check step failed, so one run
       # reports every failing step; none runs when generation failed.
