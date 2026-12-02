@@ -417,13 +417,18 @@ test('ToggleButtonGroup selection fill follows state with a restrained trailing 
     assert.notEqual(disabledChild.selectedBackground, 'rgba(0, 0, 0, 0)');
     assert.ok(Number.parseFloat(disabledChild.selectedOpacity) < 1);
 
-    // The group border and dividers are the only edges: grouped buttons stay square and draw no outline, even at sm.
-    const small = await page.locator('#small-toggle > .muxui-toggle-button').evaluateAll((buttons) => buttons.map((button) => ({
-      sm: button.classList.contains('muxui-toggle-button--sm'),
-      radius: getComputedStyle(button).borderRadius,
-      outline: getComputedStyle(button).outlineStyle,
-    })));
-    assert.deepEqual(small, Array(3).fill({ sm: true, radius: '0px', outline: 'none' }));
+    // The group border and dividers are the only edges: grouped buttons keep square inner corners and draw no outline,
+    // even at sm. The end buttons round their outer corners to the group's inner radius, where the group clips them.
+    const small = await page.locator('#small-toggle').evaluate((group) => ({
+      inner: `${Number.parseFloat(getComputedStyle(group).borderTopLeftRadius) - 1}px`,
+      buttons: [...group.querySelectorAll(':scope > .muxui-toggle-button')].map((button) => ({
+        sm: button.classList.contains('muxui-toggle-button--sm'),
+        radius: getComputedStyle(button).borderRadius,
+        outline: getComputedStyle(button).outlineStyle,
+      })),
+    }));
+    assert.deepEqual(small.buttons, [`${small.inner} 0px 0px ${small.inner}`, '0px', `0px ${small.inner} ${small.inner} 0px`]
+      .map((radius) => ({ sm: true, radius, outline: 'none' })));
 
     // A 24px icon beside each label takes the sm icon size, in the buttons and in the fill's label copy, so the group
     // keeps the sm control height.
@@ -483,5 +488,212 @@ test('a wrapping ToggleButton label stays inside its button and its group at eve
     assert.deepEqual(failures, []);
   } finally {
     await browser.close();
+  }
+});
+
+/**
+ * Pixels across the middle of each side of `locator`'s border box, from two outside it (-2, -1) to three inside (0 to 2),
+ * and along the diagonal into each of its corners, read from a screenshot.
+ */
+async function edgePixels(page, locator) {
+  const box = await locator.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    return { left: Math.round(rect.left), top: Math.round(rect.top), right: Math.round(rect.right), bottom: Math.round(rect.bottom) };
+  });
+  const clip = { x: box.left - 4, y: box.top - 4, width: box.right - box.left + 8, height: box.bottom - box.top + 8 };
+  const shot = await page.screenshot({ clip });
+  return page.evaluate(async ({ data, box, clip }) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    context.drawImage(bitmap, 0, 0);
+    const at = (x, y) => [...context.getImageData(x - clip.x, y - clip.y, 1, 1).data.slice(0, 3)];
+    const x = Math.floor((box.left + box.right) / 2);
+    const y = Math.floor((box.top + box.bottom) / 2);
+    const depths = [-2, -1, 0, 1, 2];
+    const diagonal = [0, 1, 2, 3, 4, 5];
+    return {
+      sides: {
+        top: depths.map((d) => at(x, box.top + d)),
+        bottom: depths.map((d) => at(x, box.bottom - 1 - d)),
+        left: depths.map((d) => at(box.left + d, y)),
+        right: depths.map((d) => at(box.right - 1 - d, y)),
+      },
+      corners: {
+        topLeft: diagonal.map((d) => at(box.left + d, box.top + d)),
+        topRight: diagonal.map((d) => at(box.right - 1 - d, box.top + d)),
+        bottomLeft: diagonal.map((d) => at(box.left + d, box.bottom - 1 - d)),
+        bottomRight: diagonal.map((d) => at(box.right - 1 - d, box.bottom - 1 - d)),
+      },
+    };
+  }, { data: shot.toString('base64'), box, clip });
+}
+
+/** A CSS colour, such as a token or a system colour, as the RGB a screenshot pixel shows. */
+function resolvedColour(page, value) {
+  return page.evaluate((colour) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = colour;
+    const rgb = getComputedStyle(probe).color.match(/\d+/gu).slice(0, 3).map(Number);
+    probe.remove();
+    return rgb;
+  }, value);
+}
+
+const colourDistance = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+
+// A pixel this close to the standalone ring's colour is ring.
+const RING_TOLERANCE = 30;
+
+const ringCount = (pixels, ring) => pixels.filter((pixel) => colourDistance(pixel, ring) <= RING_TOLERANCE).length;
+
+/** The sides, and the group's rounded outer corners, where a focused grouped button shows no ring. */
+function ringGaps(name, measured, ring, thickness, outerCorners) {
+  const gaps = Object.entries(measured.sides)
+    .filter(([side, pixels]) => ringCount(pixels, ring) !== thickness[side])
+    .map(([side, pixels]) => `${name} ${side}: ${JSON.stringify(pixels)}`);
+  // The ring follows the group's corner arc, so some pixel on the diagonal into the corner is nearer the ring than the
+  // button's own paint just inside the ring.
+  for (const corner of outerCorners) {
+    const pixels = measured.corners[corner];
+    const inside = pixels.at(-1);
+    if (Math.min(...pixels.map((pixel) => colourDistance(pixel, ring))) * 2 > colourDistance(inside, ring)) gaps.push(`${name} ${corner} corner: ${JSON.stringify(pixels)}`);
+  }
+  return gaps;
+}
+
+// The group's own rounded corners, for its first and last buttons, in a left-to-right page.
+function outerCorners(index, count, vertical) {
+  const corners = [];
+  if (index === 0) corners.push(...(vertical ? ['topLeft', 'topRight'] : ['topLeft', 'bottomLeft']));
+  if (index === count - 1) corners.push(...(vertical ? ['bottomLeft', 'bottomRight'] : ['topRight', 'bottomRight']));
+  return corners;
+}
+
+// The group clips its buttons to its rounded corners, so a grouped button draws its keyboard focus ring inside its own
+// box, as thick and in the same colour as a standalone ToggleButton's ring outside it.
+test('a keyboard-focused grouped ToggleButton shows its whole focus ring at every size, orientation and scheme', { timeout: 120_000 }, async () => {
+  const css = await readFile(resolve(import.meta.dirname, '../../generated/styles.css'), 'utf8');
+  const h = React.createElement;
+  const blocks = ['light', 'dark'].map((scheme) => h('div', {
+    key: scheme, 'data-muxui-color-scheme': scheme, style: { display: 'flex', flexWrap: 'wrap', alignItems: 'start', gap: 24, padding: 24, background: 'var(--muxui-semantic-surface-canvas)' },
+  }, h(ToggleButton, { id: `standalone-${scheme}` }, 'Standalone'), ...['sm', 'md', 'lg'].flatMap((size) => ['horizontal', 'vertical'].map((orientation) => h(ToggleButtonGroup, {
+    key: `${size}-${orientation}`, size, orientation, 'aria-label': `${scheme} ${size} ${orientation}`, defaultSelectedIds: ['b'],
+  }, h(ToggleButton, { id: 'a' }, 'One'), h(ToggleButton, { id: 'b' }, 'Selected'), h(ToggleButton, { id: 'c' }, 'Three'))))));
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    // Transitions off, so a sample reads the settled ring.
+    await page.setContent(`<!doctype html><html data-muxui-color-scheme="light"><head><style>${css}</style><style>*, ::before, ::after { transition-duration: 0s !important; }</style></head><body style="margin: 0">${renderToString(h('div', null, ...blocks))}</body></html>`);
+    await awaitFontsAndFrames(page);
+    const focusable = await page.locator('button').count();
+    const references = {};
+    const gaps = [];
+    // Tab walks every button, so focus is the keyboard's, as :focus-visible needs.
+    for (let step = 0; step < focusable; step += 1) {
+      await page.keyboard.press('Tab');
+      const focused = page.locator(':focus');
+      const where = await focused.evaluate((button) => {
+        const group = button.closest('.muxui-toggle-button-group');
+        const buttons = group ? [...group.querySelectorAll(':scope > .muxui-toggle-button')] : [];
+        return {
+          focusVisible: button.matches(':focus-visible'),
+          scheme: button.closest('[data-muxui-color-scheme]').dataset.muxuiColorScheme,
+          group: group?.getAttribute('aria-label'),
+          index: buttons.indexOf(button),
+          count: buttons.length,
+          vertical: group?.dataset.muxuiStateOrientation === 'vertical',
+        };
+      });
+      assert.equal(where.focusVisible, true, `step ${step} is keyboard focus`);
+      const measured = await edgePixels(page, focused);
+      if (!where.group) {
+        // The standalone ring, one pixel outside the button, sets the colour and thickness a grouped ring keeps.
+        const ring = measured.sides.top[1];
+        const thickness = Object.fromEntries(Object.entries(measured.sides).map(([side, pixels]) => [side, ringCount(pixels, ring)]));
+        assert.deepEqual(thickness, { top: 1, bottom: 1, left: 1, right: 1 }, `standalone ${where.scheme} ring: ${JSON.stringify(measured.sides)}`);
+        references[where.scheme] = { ring, thickness };
+        continue;
+      }
+      const { ring, thickness } = references[where.scheme];
+      gaps.push(...ringGaps(`${where.group} button ${where.index}`, measured, ring, thickness, outerCorners(where.index, where.count, where.vertical)));
+    }
+    assert.deepEqual(gaps, []);
+
+    // Forced colours draw a Highlight outline instead, inside a grouped button too.
+    await page.emulateMedia({ forcedColors: 'active' });
+    // Back through the last group: its middle, selected button outlined in HighlightText on its Highlight fill, then
+    // its first, outlined in that Highlight.
+    const outlined = (measured, colour) => Object.fromEntries(Object.entries(measured.sides).map(([side, pixels]) => [side, ringCount(pixels.slice(2), colour) > 0]));
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.locator(':focus').evaluate((button) => button.matches('[data-muxui-state-selected]:nth-of-type(2)')), true);
+    const selected = await edgePixels(page, page.locator(':focus'));
+    const highlight = selected.sides.top[4];
+    const highlightText = await resolvedColour(page, 'HighlightText');
+    assert.deepEqual(outlined(selected, highlightText), { top: true, bottom: true, left: true, right: true }, `forced colours selected: ${JSON.stringify(selected)}`);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.locator(':focus').evaluate((button) => button.matches(':first-of-type')), true);
+    const first = await edgePixels(page, page.locator(':focus'));
+    assert.deepEqual(outlined(first, highlight), { top: true, bottom: true, left: true, right: true }, `forced colours first: ${JSON.stringify(first)}`);
+  } finally {
+    await browser.close();
+  }
+});
+
+// The single-select fill and its label copies paint over the real buttons, so the ring paints over them in turn: on the
+// selected button, on an unselected one, and on a button while the fill slides onto it. A pointer press shows none.
+test('a keyboard-focused ToggleButton keeps its whole ring over the single-select fill, while it slides too', { timeout: 90_000 }, async () => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-motion-browser-entry.mjs'], pages: { '/toggle-button-group-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser();
+    const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+    await page.goto(`${url}/toggle-button-group-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.toggleButtonGroupMotionHydrated === 'true');
+    await awaitFontsAndFrames(page);
+    const primary = '#primary-toggle';
+    const buttons = page.locator(`${primary} > .muxui-toggle-button`);
+    await waitForAlignment(page, primary);
+    const settledFocus = () => page.evaluate(() => Promise.all(document.activeElement.getAnimations().map((animation) => animation.finished)));
+    const one = { top: 1, bottom: 1, left: 1, right: 1 };
+    const none = { top: 0, bottom: 0, left: 0, right: 0 };
+    const gapsAt = async (index, name, thickness = one) => {
+      await settledFocus();
+      return ringGaps(name, await edgePixels(page, buttons.nth(index)), await resolvedColour(page, 'var(--muxui-focus-ring-inner)'), thickness, thickness === none ? [] : outerCorners(index, 3, false));
+    };
+
+    // Tab lands on the selected first button, under the fill.
+    await page.keyboard.press('Tab');
+    assert.equal(await buttons.nth(0).evaluate((button) => document.activeElement === button && button.matches(':focus-visible')), true);
+    assert.deepEqual(await gapsAt(0, 'selected light'), []);
+    await page.evaluate(() => document.documentElement.setAttribute('data-muxui-color-scheme', 'dark'));
+    assert.deepEqual(await gapsAt(0, 'selected dark'), []);
+    await page.evaluate(() => document.documentElement.setAttribute('data-muxui-color-scheme', 'light'));
+
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await buttons.nth(1).evaluate((button) => document.activeElement === button), true);
+    assert.deepEqual(await gapsAt(1, 'unselected middle'), []);
+
+    // Space selects the focused button and the slow fill slides onto it.
+    await page.keyboard.press('Space');
+    await page.waitForFunction((selector) => document.querySelector(selector)?.hasAttribute('data-muxui-toggle-motion-trailing'), primary);
+    const sliding = await gapsAt(1, 'while the fill slides');
+    const inFlight = await readGroup(page, primary);
+    assert.equal(inFlight.trailing, true, 'the fill is still sliding when the ring is read');
+    assert.deepEqual(sliding, []);
+    await waitForAlignment(page, primary);
+    assert.deepEqual(await gapsAt(1, 'selected middle'), []);
+    assert.equal(await page.locator(`${primary} .muxui-toggle-button-group__motion-label[data-muxui-state-focus-visible]`).count(), 0, 'the fill\'s label copies carry no focus ring');
+
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual(await gapsAt(2, 'unselected last'), []);
+
+    await buttons.nth(0).click();
+    await waitForSelected(page, primary, 'One');
+    await waitForAlignment(page, primary);
+    assert.deepEqual(await gapsAt(0, 'pointer press', none), []);
+  } finally {
+    await browser?.close();
+    await close();
   }
 });

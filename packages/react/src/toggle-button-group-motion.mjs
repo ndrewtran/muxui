@@ -113,6 +113,7 @@ function refreshForeground(foreground, root) {
     copy.removeAttribute('aria-checked');
     copy.removeAttribute('aria-pressed');
     copy.removeAttribute('data-muxui-state-focused');
+    copy.removeAttribute('data-muxui-state-focus-visible');
     copy.removeAttribute('data-muxui-state-hovered');
     copy.removeAttribute('data-muxui-state-pressed');
     copy.removeAttribute('disabled');

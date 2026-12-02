@@ -794,7 +794,10 @@
   gap: 0;
   border-radius: var(--muxui-semantic-control-radius);
   overflow: hidden;
+  /* Keeps the focus ring's layer, below, inside the group. */
+  isolation: isolate;
   border: 1px solid var(--muxui-semantic-color-neutral-22);
+  --muxui-toggle-button-group-inner-radius: calc(var(--muxui-semantic-control-radius) - 1px);
 }
 
 .muxui-toggle-button-group .muxui-toggle-button {
@@ -953,6 +956,27 @@
   transition: none;
 }
 
+/* The group clips everything outside it, so a grouped button draws the standalone ring's 1px inside its own box. The
+   focused button gives up its stacking context, so its ring layer joins the group's above the single-select fill (2)
+   and its label copies (3). Direct children only: the fill's label copies are buttons too. */
+@media (forced-colors: none) {
+  .muxui-toggle-button-group > .muxui-toggle-button:is(:focus-visible, [data-muxui-state-focus-visible]) {
+    position: relative;
+    z-index: auto;
+    box-shadow: none;
+  }
+
+  .muxui-toggle-button-group > .muxui-toggle-button:is(:focus-visible, [data-muxui-state-focus-visible])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--muxui-focus-ring-inner);
+    pointer-events: none;
+  }
+}
+
 @media (forced-colors: none) {
   .muxui-toggle-button-group[data-muxui-toggle-hover-ready] > .muxui-toggle-button:hover:not([data-muxui-state-disabled], [data-muxui-state-selected]) {
     background-color: transparent;
@@ -1005,6 +1029,28 @@
 /* The group rounds its own corners, so a grouped button stays square at every size. */
 .muxui-toggle-button-group .muxui-toggle-button.muxui-toggle-button--sm {
   border-radius: 0;
+}
+
+/* The end buttons round their outer corners to the group's inner radius, which the group's clip already shows, so the
+   focus ring and the forced-colours outline follow the group's corners. */
+.muxui-toggle-button-group:not([data-muxui-state-orientation='vertical']) > .muxui-toggle-button:first-of-type {
+  border-start-start-radius: var(--muxui-toggle-button-group-inner-radius);
+  border-end-start-radius: var(--muxui-toggle-button-group-inner-radius);
+}
+
+.muxui-toggle-button-group:not([data-muxui-state-orientation='vertical']) > .muxui-toggle-button:last-of-type {
+  border-start-end-radius: var(--muxui-toggle-button-group-inner-radius);
+  border-end-end-radius: var(--muxui-toggle-button-group-inner-radius);
+}
+
+.muxui-toggle-button-group[data-muxui-state-orientation='vertical'] > .muxui-toggle-button:first-of-type {
+  border-start-start-radius: var(--muxui-toggle-button-group-inner-radius);
+  border-start-end-radius: var(--muxui-toggle-button-group-inner-radius);
+}
+
+.muxui-toggle-button-group[data-muxui-state-orientation='vertical'] > .muxui-toggle-button:last-of-type {
+  border-end-start-radius: var(--muxui-toggle-button-group-inner-radius);
+  border-end-end-radius: var(--muxui-toggle-button-group-inner-radius);
 }
 
 /* The RAC input remains the focus target; the indicator is the only painted control. */
@@ -1451,6 +1497,16 @@
     outline: 2px solid Highlight !important;
     outline-offset: 2px;
     box-shadow: none !important;
+  }
+
+  /* The group clips outside its buttons, so a grouped button draws its outline inside, in HighlightText on a
+     selected button's Highlight fill. */
+  .muxui-toggle-button-group > .muxui-toggle-button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .muxui-toggle-button-group > .muxui-toggle-button[data-muxui-state-selected]:focus-visible {
+    outline-color: HighlightText !important;
   }
 }
 
