@@ -58,7 +58,7 @@ Set `persist={false}` when something else owns the mode, for example a preview t
 
 ## Preset themes
 
-Import `@muxui/react/themes.css` after `@muxui/react/styles.css` to enable the preset palettes, and read their IDs from `MUXUI_THEME_PRESETS` in `@muxui/react/themes`. Set `data-muxui-theme` on the same element as any `data-muxui-color-scheme` or `data-muxui-contrast` attribute, because the preset palette is chosen from the attributes on that element. `ColorModeToggle` and `ColorModePicker` write to the document root, so put `data-muxui-theme` on `<html>` for them to drive a preset. Presets recompute the color dependency closure; spacing, typography, motion, and density come from the base theme. An unknown preset ID matches no preset declarations, so normal base and inherited styles apply.
+Import `@muxui/react/themes.css` after `@muxui/react/styles.css` to enable the preset palettes, and read their IDs from `MUXUI_THEME_PRESETS` in `@muxui/react/themes`. Set `data-muxui-theme` on the same element as any `data-muxui-color-scheme` or `data-muxui-contrast` attribute, because the preset palette is chosen from the attributes on that element. A preset element without its own `data-muxui-color-scheme` follows the scheme around it: inside a dark scope it takes the preset's dark palette. `ColorModeToggle` and `ColorModePicker` write to the document root, so put `data-muxui-theme` on `<html>` for them to drive a preset. Presets recompute the color dependency closure; spacing, typography, motion, and density come from the base theme. An unknown preset ID matches no preset declarations, so normal base and inherited styles apply.
 
 ```tsx
 <div data-muxui-theme="standard-harbour" data-muxui-color-scheme="dark">{children}</div>

@@ -737,9 +737,9 @@
 }
 
 /* The search row holds the placeholder and the typed query, so it covers enough of the page behind it for both to keep
-   4.5:1 over the darkest and the lightest page a translucent popup can show. */
+   4.5:1 over the darkest and the lightest page a translucent popup can show, in every theme preset. */
 .muxui-command-palette__popup--translucent .muxui-command-palette__search-field {
-  background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-10) 80%, transparent);
+  background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-10) 81%, transparent);
 }
 
 .muxui-command-palette__search-field--inline {
@@ -2474,6 +2474,11 @@ header.muxui-header-nav.muxui-header-nav--background {
   color: var(--muxui-field-placeholder-color);
 }
 
+/* A disabled search (in a disabled fieldset) keeps its own placeholder colour: neutral step 70, step 40 in dark. */
+.muxui-sidebar__search-input:disabled {
+  --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-70);
+}
+
 .muxui-sidebar__search-input:focus {
   outline: none;
   box-shadow: 0 0 0 2px var(--muxui-semantic-focus-ring);
@@ -3757,6 +3762,10 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   /* The rule above would otherwise outrank the base :focus ring. */
   :scope .muxui-sidebar__search-input:focus {
     box-shadow: 0 0 0 2px var(--muxui-semantic-focus-ring);
+  }
+
+  :scope .muxui-sidebar__search-input:disabled {
+    --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-40);
   }
 }
 

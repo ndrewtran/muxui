@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:8fa572de2d07262493bc28a03a00f3ba58c767eb9c600d5e7bebfce5c26ac49a -->
+<!-- @generated-content-sha256: sha256:78c483b28599244ae9bf8f3186cc1dbac70d8714a934250e87553ce11ea13ddb -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -115,7 +115,9 @@ export function ThemeScope({ children }: { children: React.ReactNode }) {
 }
 ```
 
-Theme and mode attributes belong on the same scope element. The preset CSS
+Theme and mode attributes belong on the same scope element. A preset scope
+without its own `data-muxui-color-scheme` follows the nearest scheme around
+it, light or dark. The preset CSS
 recomputes the color dependency closure for light/dark and standard/more
 contrast combinations while leaving spacing, typography, motion, and density
 values in the base theme. An unknown ID matches no preset declarations; normal
