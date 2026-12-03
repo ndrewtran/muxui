@@ -11,7 +11,8 @@ const buttons = (prefix) => ['One', 'Selected', 'Three'].map((label, index) => h
  * Hydrated groups for the focus ring: every size and orientation in both schemes beside a standalone ToggleButton, then
  * the ways a page can bend a group: a stacking context on its buttons, a `display: contents` wrapper, a group radius
  * override, a large radius token on a vertical group, a left-to-right button in a right-to-left group, and selected
- * members in their own colour scope. Then groups whose members move: fixed sizes, a direction flip and a scale.
+ * members in their own colour scope. Then groups whose members move: fixed sizes, a direction flip and a scale, and
+ * a group whose member widths the test sets to fractions of a pixel.
  */
 export function ToggleButtonGroupFocusFixture() {
   const [orientation, setOrientation] = React.useState('horizontal');
@@ -54,5 +55,7 @@ export function ToggleButtonGroupFocusFixture() {
       group('fixed-width'),
       group('fixed-size', { orientation }),
       h('div', { id: 'dir-flip', dir: 'ltr' }, group('dir-flip')),
-      h('div', { style: { transform: 'scale(0.75)', transformOrigin: '0 0' } }, group('scaled'))));
+      h('div', { style: { transform: 'scale(0.75)', transformOrigin: '0 0' } }, group('scaled')),
+      // A member and a group edge that land between device pixels, as other fonts can make them.
+      h('div', null, group('fractional', { size: 'lg' }))));
 }

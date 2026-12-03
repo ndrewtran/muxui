@@ -828,6 +828,19 @@ engineTest('a keyboard-focused grouped ToggleButton draws its whole inset focus 
       assert.deepEqual(await button.evaluate(placementGaps), []);
     });
 
+    await t.test('the ring lands on a member\'s painted edges at fractional widths', async () => {
+      const gaps = [];
+      const members = page.locator('#fractional .muxui-toggle-button');
+      // The group's offset and the first member's width put member edges on and around half pixels, where rounding
+      // either way decides which pixel an edge paints.
+      for (const [offset, fraction] of [[0, 0.5], [0.5, 0], [0.3, 0.125], [0.3, 0.25], [0.7, 0.75]]) {
+        await page.locator('#fractional').evaluate((node, left) => { node.parentElement.style.paddingLeft = `${left}px`; }, offset);
+        await members.first().evaluate((node, width) => { node.style.minWidth = `${width}px`; }, 100 + fraction);
+        for (let index = 0; index < 3; index += 1) gaps.push(...await insetGaps(`${offset} ${fraction} ${index}`, members.nth(index)));
+      }
+      assert.deepEqual(gaps, []);
+    });
+
     await t.test('forced colours draw a 2px system-colour ring at the clip\'s edge on all four sides', async () => {
       await page.emulateMedia({ forcedColors: 'active' });
       const gaps = [];

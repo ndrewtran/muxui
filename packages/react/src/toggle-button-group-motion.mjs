@@ -457,8 +457,14 @@ function observeToggleButtonFocus(root) {
       if (groupStyle.boxSizing === 'border-box') return size;
       return size + [start, end].reduce((sum, side) => sum + border(groupStyle, side) + (Number.parseFloat(groupStyle[`padding${side}`]) || 0), 0);
     };
-    const scaleX = group.width / layoutSize('width', ['Left', 'Right']) || 1;
-    const scaleY = group.height / layoutSize('height', ['Top', 'Bottom']) || 1;
+    // The computed size is serialized to a few decimals, so an unscaled group reads a hair off 1, which would tip a
+    // member edge that lies on half a pixel to the other side of its rounding. Such a scale is 1.
+    const scale = (painted, layout) => {
+      const ratio = painted / layout || 1;
+      return Math.abs(ratio - 1) < 0.001 ? 1 : ratio;
+    };
+    const scaleX = scale(group.width, layoutSize('width', ['Left', 'Right']));
+    const scaleY = scale(group.height, layoutSize('height', ['Top', 'Bottom']));
     // Boxes paint on whole device pixels, so the clip and the edge do too, or their edges would blur.
     const ratio = view.devicePixelRatio || 1;
     const snap = (value) => Math.round(value * ratio) / ratio;
