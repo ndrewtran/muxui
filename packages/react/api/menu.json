@@ -570,7 +570,7 @@
               }
             },
             "required": false,
-            "description": "Called with the next checked item ids when an item is checked or unchecked, before the item's and the list's `onAction`. Pressing the checked item of a `single` list changes nothing, so it calls only `onAction`. It is not called while the list or the menu is disabled."
+            "description": "Called with the next checked item ids when an activated item is checked or unchecked (a click, Shift+click, Enter or Space), before the item's and the list's `onAction`. Moving focus, with Shift or not, checks nothing. Pressing the checked item of a `single` list changes nothing, so it calls only `onAction`. A submenu's item id is never among the ids. It is not called while the list or the menu is disabled."
           }
         },
         "types": {
