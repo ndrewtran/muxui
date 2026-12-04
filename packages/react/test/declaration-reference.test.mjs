@@ -228,7 +228,7 @@ const labelOnly = ['autocomplete', 'calendar', 'checkbox-group', 'color-area', '
 const EXPLAINED_DIFFERENCES = [
   // The arm of a props type re-declares the member without its comment (Omit drops it), so the comment the
   // catalog carries is the one on the same-named member of the family's OwnProps type, which the model keeps.
-  ...[...labelOnly.map((slug) => `${slug}.label`), 'resizable.sizes', 'resizable.defaultSizes', 'dialog.title', 'code-block.mode', 'code-block.source', 'code-block.before', 'code-block.after', 'virtualizer.layout', 'virtualizer.children', 'banner.placement', 'banner.actions', 'select.description', 'text.variant', 'text.size', 'color-mode-toggle.appearance', 'color-mode-toggle.persist', 'color-mode-picker.persist']
+  ...[...labelOnly.map((slug) => `${slug}.label`), 'resizable.sizes', 'resizable.defaultSizes', 'dialog.title', 'code-block.mode', 'code-block.source', 'code-block.before', 'code-block.after', 'virtualizer.layout', 'virtualizer.children', 'banner.placement', 'banner.actions', 'select.description', 'text.variant', 'text.size', 'color-mode-toggle.appearance', 'color-mode-toggle.persist', 'color-mode-picker.persist', 'menu.list.selectedIds']
     .map((key) => `own-props-comment ${key}`),
   // Select's arms re-declare errorMessage with a comment of their own, so the declaration and the catalog say different things.
   'arm-comment select.errorMessage',
@@ -248,6 +248,8 @@ const EXPLAINED_DIFFERENCES = [
   // The unpersisted arm requires onModeChange, which the persisted arm leaves optional.
   'arm-required color-mode-toggle.modeChange',
   'arm-required color-mode-picker.modeChange',
+  // A checkable Menu.List requires onSelectionChange, and a plain action list forbids it.
+  'arm-required menu.list.selectionChange',
   // The catalog spells the lib type without its namespace; the model names it as the declaration does.
   'lib-namespace meter.formatOptions',
   'lib-namespace number-field.formatOptions',

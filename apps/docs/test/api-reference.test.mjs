@@ -53,7 +53,7 @@ test('an alternative is named by the member that tells the alternatives apart, t
 	assert.equal(alternativeLabel([{ members: [required('id'), required('a')] }, { members: [required('id'), member('a')] }], 1), 'otherwise');
 });
 
-test('every one of the 46 parts with alternatives gets a distinct label for each alternative', () => {
+test('every one of the 47 parts with alternatives gets a distinct label for each alternative', () => {
 	let multi = 0;
 	for (const [, file] of reference.files) {
 		for (const item of file.exports) {
@@ -65,7 +65,7 @@ test('every one of the 46 parts with alternatives gets a distinct label for each
 			}
 		}
 	}
-	assert.equal(multi, 46);
+	assert.equal(multi, 47);
 });
 
 test('type text links the Mux UI types a member names, and only where the whole word stands outside a string literal', () => {

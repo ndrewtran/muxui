@@ -10,6 +10,7 @@ import type {
   RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
+import CheckIcon from 'lucide-react/dist/esm/icons/check.mjs';
 import { MenuMotion } from './menu-motion.mjs';
 import { MenuSection as AriaMenuSection, MenuTrigger as AriaMenuTrigger, SubmenuTrigger as AriaSubmenuTrigger, Separator as AriaSeparator, Header as AriaHeader, PopoverContext, RootMenuTriggerStateContext, useSlottedContext } from 'react-aria-components';
 import { AriaMenu, AriaMenuItem } from './substrate.ts';
@@ -24,8 +25,8 @@ import { createFocusManager } from 'react-aria/private/focus/FocusScope';
 import { PopoverMotion } from './popover-motion.mjs';
 import type { ButtonActivationEvent } from './button.ts';
 import { classNames, accessibleName, withHostAttributes } from './control-utils.ts';
-import { textContent, normalizeItems, collectionItem } from './collection-items.ts';
-import type { MuxUICollectionItem, MuxUIItems, NormalizedItem } from './collection-items.ts';
+import { textContent, normalizeItems, collectionItem, keySet, keyList } from './collection-items.ts';
+import type { MuxUICollectionItem, MuxUIItems, MuxUISelection, NormalizedItem } from './collection-items.ts';
 import { CollectionTrigger } from './collection-trigger.ts';
 import type { MuxUIAriaAccessibleName } from './fields.ts';
 import type { MuxUIPlacement } from './overlays.ts';
@@ -96,11 +97,27 @@ export type MenuListOwnProps = {
   onAction?: (item?: MuxUICollectionItem) => void;
   /** Called with the same item as `onAction`, right after it. */
   onSelect?: (item?: MuxUICollectionItem) => void;
+  /** Whether the items can be checked. `single` makes them radio items, one checked at a time, and pressing the checked item keeps it checked; `multiple` makes them checkbox items, each pressed on and off. Each item of a checkable list shows a check mark while it is checked. Left unset, the items are plain actions. A checkable list also takes `selectedIds` and `onSelectionChange`. */
+  selectionMode?: 'single' | 'multiple';
+  /** The checked item ids, or `'all'`, which the application owns. A `single` list takes at most one id. */
+  selectedIds?: MuxUISelection;
+  /** Called with the next checked item ids, or `'all'`, when an item is checked or unchecked. It is not called while the list is disabled. */
+  onSelectionChange?: (ids: MuxUISelection) => void;
 };
 
-export type MenuProps = MenuListOwnProps & { children?: ReactNode; className?: string } & MuxUIAriaAccessibleName;
+// A checkable list takes its mode, its checked ids and their callback together; a plain action list takes none of them.
+// The checkable arm picks MenuListOwnProps' mode and callback and requires each, the mode by spelling its values again and
+// the callback by a `{}`, which adds nothing to a function type (as ColorModeToggle's onModeChange). It declares the ids
+// itself, since TypeScript keeps an intersection of the picked ids with their own type unreduced.
+type MenuSelectionArms =
+  | { selectionMode?: never; selectedIds?: never; onSelectionChange?: never }
+  | (Pick<MenuListOwnProps, 'selectionMode' | 'onSelectionChange'> & { selectionMode: 'single' | 'multiple'; selectedIds: MuxUISelection; onSelectionChange: {} });
 
-export type MenuListProps = MenuListOwnProps & { children?: ReactNode; className?: string } & { 'aria-label'?: string; 'aria-labelledby'?: string };
+type MenuListFields = Omit<MenuListOwnProps, 'selectionMode' | 'selectedIds' | 'onSelectionChange'> & MenuSelectionArms & { children?: ReactNode; className?: string };
+
+export type MenuProps = MenuListFields & MuxUIAriaAccessibleName;
+
+export type MenuListProps = MenuListFields & { 'aria-label'?: string; 'aria-labelledby'?: string };
 
 /** The props Mux UI defines for Menu.Item. Every other attribute of a div passes through to the item. */
 export type MenuItemOwnProps = {
@@ -249,13 +266,25 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       React.createElement(MenuAnchorContext.Provider, { value: anchorRef ?? null }, children));
   });
 
-  const MenuList = React.forwardRef<HTMLDivElement, MenuListInnerProps>(function MenuList({ items, children, disabled = false, shouldCloseOnSelect, onAction, onSelect, className, standalone = false, ...props }, ref) {
+  const MenuList = React.forwardRef<HTMLDivElement, MenuListInnerProps>(function MenuList({ items, children, disabled = false, shouldCloseOnSelect, onAction, onSelect, selectionMode, selectedIds, onSelectionChange, className, standalone = false, ...props }, ref) {
     const context = React.useContext(MenuContext);
     const effectiveDisabled = context.disabled || disabled;
     // normalizeItems takes no items as an empty list, so an omitted list has no default here to state.
     const normalized = normalizeItems(items);
     const hasChildren = children !== undefined && children !== null;
     const disabledKeys = new Set(normalized.filter((item) => effectiveDisabled || item.disabled).map((item) => item.id));
+    // A radio list checks at most one item.
+    if (selectionMode === 'single' && (selectedIds === 'all' || (selectedIds !== undefined && selectedIds.length > 1))) {
+      throw new TypeError("Menu.List selectedIds of a single-selection list takes at most one id, not 'all' or several");
+    }
+    // The application owns the checked ids, so a checkable list is always controlled: one given no ids checks none.
+    const selection = selectionMode === undefined ? {} : {
+      selectionMode,
+      // A radio list keeps its checked item when that item is pressed again.
+      disallowEmptySelection: selectionMode === 'single',
+      selectedKeys: selectedIds === undefined ? new Set<string>() : keySet(selectedIds),
+      onSelectionChange: (keys: 'all' | Set<Key>) => { if (!effectiveDisabled) onSelectionChange?.(keyList(keys)); },
+    };
     // Tab leaves an open menu, as it does for a menu button. Only the root list handles it, since a submenu's Tab bubbles
     // to it through the React tree.
     const popover = React.useContext(PopoverContext) as AriaPopoverProps | null;
@@ -284,6 +313,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       }) : undefined,
       items: hasChildren ? undefined : normalized,
       disabledKeys,
+      ...selection,
       // A conditional, not ??: extraction reads a fallback on an owned prop as an executed default, and the root's setting is the next fallback.
       shouldCloseOnSelect: shouldCloseOnSelect == null ? (context.shouldCloseOnSelect ?? true) : shouldCloseOnSelect,
       onAction: (key: Key) => {
@@ -322,7 +352,13 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       ...{ 'data-muxui-state-disabled': effectiveDisabled || undefined, 'aria-disabled': effectiveDisabled || undefined },
       className: classNames('muxui-menu__item', className),
       render: (domProps: object) => React.createElement(itemElement, withHostAttributes(hostAttributes, domProps)),
-    }, children);
+      // An item of a checkable list leads with a slot for its check mark, empty while unchecked, so the labels stay
+      // aligned. The mark is decoration: the item's role and aria-checked carry the checked state.
+      children: ({ selectionMode, isSelected }: { selectionMode: 'none' | 'single' | 'multiple'; isSelected: boolean }) => selectionMode === 'none' ? children : React.createElement(React.Fragment, null,
+        React.createElement('span', { className: 'muxui-menu__item-indicator', 'aria-hidden': 'true' },
+          isSelected ? React.createElement(CheckIcon, { className: 'muxui-menu__item-check', 'aria-hidden': 'true', focusable: 'false', size: 16 }) : null),
+        children),
+    });
   });
 
   const MenuSection = React.forwardRef<HTMLElement, MenuSectionProps>(function MenuSection({ children, title, className, ...props }, ref) {
