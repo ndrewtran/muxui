@@ -635,16 +635,6 @@
       "refs": ["collection-items#MuxUICollectionItem"]
     },
     {
-      "id": "collection-items#MuxUISelection",
-      "name": "MuxUISelection",
-      "module": "collection-items",
-      "public": [
-        { "entry": ".", "name": "MuxUISelection" }
-      ],
-      "owner": "shared",
-      "text": "type MuxUISelection = string[] | 'all';"
-    },
-    {
       "id": "icon-button#IconButtonName",
       "name": "IconButtonName",
       "module": "icon-button",
@@ -716,7 +706,7 @@
       "id": "menu#MenuListOwnProps",
       "name": "MenuListOwnProps",
       "module": "menu",
-      "text": "type MenuListOwnProps = {\n  items?: MuxUIItems;\n  disabled?: boolean;\n  shouldCloseOnSelect?: boolean;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  onSelect?: (item?: MuxUICollectionItem) => void;\n  selectionMode?: 'single' | 'multiple';\n  selectedIds?: MuxUISelection;\n  onSelectionChange?: (ids: MuxUISelection) => void;\n};",
+      "text": "type MenuListOwnProps = {\n  items?: MuxUIItems;\n  disabled?: boolean;\n  shouldCloseOnSelect?: boolean;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  onSelect?: (item?: MuxUICollectionItem) => void;\n  selectionMode?: 'single' | 'multiple';\n  selectedIds?: string[];\n  onSelectionChange?: (ids: string[]) => void;\n};",
       "members": [
         {
           "name": "items",
@@ -735,7 +725,7 @@
           "name": "shouldCloseOnSelect",
           "optional": true,
           "type": "boolean",
-          "doc": "Whether choosing an item closes the menu, in place of the root's setting. A Menu.Item can still set its own."
+          "doc": "Whether choosing an item closes the menu, in place of the root's setting. A Menu.Item can still set its own. Left unset with the root's unset too, a plain list closes and a checkable list follows the menu pattern, as the root describes."
         },
         {
           "name": "onAction",
@@ -761,23 +751,17 @@
         {
           "name": "selectedIds",
           "optional": true,
-          "type": "MuxUISelection",
-          "refs": ["collection-items#MuxUISelection"],
-          "doc": "The checked item ids, or `'all'`, which the application owns. A `single` list takes at most one id."
+          "type": "string[]",
+          "doc": "The checked item ids, which the application owns. A `single` list takes at most one distinct id."
         },
         {
           "name": "onSelectionChange",
           "optional": true,
-          "type": "(ids: MuxUISelection) => void",
-          "refs": ["collection-items#MuxUISelection"],
-          "doc": "Called with the next checked item ids, or `'all'`, when an item is checked or unchecked. It is not called while the list is disabled."
+          "type": "(ids: string[]) => void",
+          "doc": "Called with the next checked item ids when an item is checked or unchecked, before the item's and the list's `onAction`. Pressing the checked item of a `single` list changes nothing, so it calls only `onAction`. It is not called while the list or the menu is disabled."
         }
       ],
-      "refs": [
-        "collection-items#MuxUIItems",
-        "collection-items#MuxUICollectionItem",
-        "collection-items#MuxUISelection"
-      ]
+      "refs": ["collection-items#MuxUIItems", "collection-items#MuxUICollectionItem"]
     },
     {
       "id": "menu#MenuListProps",
@@ -804,8 +788,8 @@
       "id": "menu#MenuSelectionArms",
       "name": "MenuSelectionArms",
       "module": "menu",
-      "text": "type MenuSelectionArms = {\n  selectionMode?: never;\n  selectedIds?: never;\n  onSelectionChange?: never;\n} | (Pick<MenuListOwnProps, 'selectionMode' | 'onSelectionChange'> & { selectionMode: 'single' | 'multiple'; selectedIds: MuxUISelection; onSelectionChange: {} });",
-      "refs": ["menu#MenuListOwnProps", "collection-items#MuxUISelection"]
+      "text": "type MenuSelectionArms = {\n  selectionMode?: never;\n  selectedIds?: never;\n  onSelectionChange?: never;\n} | (Pick<MenuListOwnProps, 'selectionMode' | 'onSelectionChange'> & { selectionMode: 'single' | 'multiple'; selectedIds: string[]; onSelectionChange: {} });",
+      "refs": ["menu#MenuListOwnProps"]
     },
     {
       "id": "part-utils#PartProps",

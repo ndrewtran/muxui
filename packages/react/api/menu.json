@@ -18,8 +18,7 @@
     ],
     "defaults": {
       "defaultOpen": false,
-      "disabled": false,
-      "shouldCloseOnSelect": true
+      "disabled": false
     },
     "propDetails": {
       "open": {
@@ -48,7 +47,7 @@
           "kind": "boolean"
         },
         "required": false,
-        "description": "Whether choosing an item closes the menu. A Menu.List or Menu.Item can set its own, which wins over this."
+        "description": "Whether choosing an item closes the menu. A Menu.List or Menu.Item can set its own, which wins over this. Left unset, an action closes the menu; checking an item closes it as the menu pattern does: a pointer press closes a `single` list and keeps a `multiple` list open, Enter closes either, and Space keeps either open."
       }
     },
     "eventDetails": {
@@ -471,7 +470,7 @@
               "kind": "boolean"
             },
             "required": false,
-            "description": "Whether choosing an item closes the menu, in place of the root's setting. A Menu.Item can still set its own."
+            "description": "Whether choosing an item closes the menu, in place of the root's setting. A Menu.Item can still set its own. Left unset with the root's unset too, a plain list closes and a checkable list follows the menu pattern, as the root describes."
           },
           "selectionMode": {
             "type": {
@@ -496,11 +495,14 @@
           },
           "selectedIds": {
             "type": {
-              "kind": "reference",
-              "name": "MuxUISelection"
+              "kind": "array",
+              "element": {
+                "kind": "string"
+              },
+              "readonly": false
             },
             "required": false,
-            "description": "The checked item ids, or `'all'`, which the application owns. A `single` list takes at most one id."
+            "description": "The checked item ids, which the application owns. A `single` list takes at most one distinct id."
           }
         },
         "eventDetails": {
@@ -554,8 +556,11 @@
                 {
                   "name": "ids",
                   "type": {
-                    "kind": "reference",
-                    "name": "MuxUISelection"
+                    "kind": "array",
+                    "element": {
+                      "kind": "string"
+                    },
+                    "readonly": false
                   },
                   "required": true
                 }
@@ -565,7 +570,7 @@
               }
             },
             "required": false,
-            "description": "Called with the next checked item ids, or `'all'`, when an item is checked or unchecked. It is not called while the list is disabled."
+            "description": "Called with the next checked item ids when an item is checked or unchecked, before the item's and the list's `onAction`. Pressing the checked item of a `single` list changes nothing, so it calls only `onAction`. It is not called while the list or the menu is disabled."
           }
         },
         "types": {
@@ -644,24 +649,6 @@
                 ]
               },
               "readonly": false
-            }
-          },
-          "MuxUISelection": {
-            "type": {
-              "kind": "union",
-              "members": [
-                {
-                  "kind": "array",
-                  "element": {
-                    "kind": "string"
-                  },
-                  "readonly": false
-                },
-                {
-                  "kind": "literal",
-                  "value": "all"
-                }
-              ]
             }
           }
         }
