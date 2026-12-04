@@ -101,7 +101,7 @@ export type MenuListOwnProps = {
   selectionMode?: 'single' | 'multiple';
   /** The checked item ids, which the application owns. A `single` list takes at most one distinct id. */
   selectedIds?: string[];
-  /** Called with the next checked item ids when an item is checked or unchecked, before the item's and the list's `onAction`. Pressing the checked item of a `single` list changes nothing, so it calls only `onAction`. It is not called while the list or the menu is disabled. */
+  /** Called with the next checked item ids when an activated item is checked or unchecked (a click, Shift+click, Enter or Space), before the item's and the list's `onAction`. Moving focus, with Shift or not, checks nothing. Pressing the checked item of a `single` list changes nothing, so it calls only `onAction`. A submenu's item id is never among the ids. It is not called while the list or the menu is disabled. */
   onSelectionChange?: (ids: string[]) => void;
 };
 
@@ -181,7 +181,14 @@ interface MenuContextValue {
   shouldCloseOnSelect?: boolean | undefined;
   onAction?: ((item?: MuxUICollectionItem) => void) | undefined;
   onSelect?: ((item?: MuxUICollectionItem) => void) | undefined;
+  // A checkable list's: checks or unchecks an activated item, and the ids of its submenus' items, kept by MenuSubmenuItemMark.
+  check?: ((id: string) => void) | undefined;
+  submenuIds?: Set<string> | undefined;
 }
+
+// The selection props of React Aria's Menu that Mux sets. disallowSelectAll reaches React Aria's collection through its
+// Menu, whose props type does not name it.
+type AriaMenuSelectionProps = { selectionMode?: 'single' | 'multiple'; selectedKeys?: Set<string>; disallowSelectAll?: boolean };
 
 const useMenuLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 
@@ -215,6 +222,17 @@ function leaveMenuOnTab(menuTrigger: NonNullable<ContextType<typeof RootMenuTrig
     }
     return;
   }
+}
+
+// Keeps a submenu item's id in its checkable list's set while the item is mounted, after render, so the list never reports it.
+function MenuSubmenuItemMark({ id }: { id: string }): null {
+  const { submenuIds } = React.useContext(MenuContext);
+  useMenuLayoutEffect(() => {
+    if (submenuIds === undefined) return undefined;
+    submenuIds.add(id);
+    return () => { submenuIds.delete(id); };
+  }, [submenuIds, id]);
+  return null;
 }
 
 function MenuSubmenu({ children, delay = 200 }: MenuSubmenuProps): ReactElement {
@@ -277,16 +295,24 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
     if (selectionMode === 'single' && selectedIds !== undefined && new Set(selectedIds).size > 1) {
       throw new TypeError('Menu.List selectedIds of a single-selection list takes at most one id');
     }
-    // The application owns the checked ids, so a checkable list is always controlled: one given no ids checks none.
-    const selection = selectionMode === undefined ? {} : {
+    // The application owns the checked ids, so a checkable list is always controlled: one given no ids checks none. React
+    // Aria draws them, but its own selection changes are not reported: it also selects on Shift with the navigation keys and
+    // extends a range on Shift+click, and neither is a check in a menu. An item is checked only when it is activated (a
+    // click, Enter or Space, Shift or not), through `check`, which Menu.Item calls before its own onAction.
+    const submenuIds = React.useRef(new Set<string>());
+    const selection: AriaMenuSelectionProps = selectionMode === undefined ? {} : {
       selectionMode,
-      // A radio list keeps its checked item when that item is pressed again.
-      disallowEmptySelection: selectionMode === 'single',
       selectedKeys: new Set(selectedIds === undefined ? [] : selectedIds),
-      // No select-all: Cmd or Ctrl+A would check a submenu's item too, and the ids stay a plain list.
+      // No select-all: Cmd or Ctrl+A is left to the browser.
       disallowSelectAll: true,
-      // React Aria never reports 'all' once select-all is off.
-      onSelectionChange: (keys: 'all' | Set<Key>) => { if (!effectiveDisabled && keys !== 'all') onSelectionChange?.([...keys].map(String)); },
+    };
+    const check = selectionMode === undefined ? undefined : (id: string) => {
+      const current = selectedIds === undefined ? [] : selectedIds;
+      // Pressing the checked item of a radio list changes nothing.
+      if (effectiveDisabled || (selectionMode === 'single' && current.includes(id))) return;
+      const next = selectionMode === 'single' ? [id] : current.includes(id) ? current.filter((each) => each !== id) : [...current, id];
+      // A submenu's item is never checked, so its id is never reported, even when the application's ids name it.
+      onSelectionChange?.(next.filter((each) => !submenuIds.current.has(each)));
     };
     // Tab leaves an open menu, as it does for a menu button. Only the root list handles it, since a submenu's Tab bubbles
     // to it through the React tree.
@@ -334,7 +360,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       className: classNames(standalone ? 'muxui-menu' : 'muxui-menu muxui-menu__list', className),
       children: hasChildren ? children : (item: NormalizedItem) => React.createElement(MenuItem, { id: item.id, textValue: item.textValue, disabled: item.disabled }, item.label),
     });
-    return React.createElement(MenuContext.Provider, { value: { ...context, disabled: effectiveDisabled } },
+    return React.createElement(MenuContext.Provider, { value: { ...context, disabled: effectiveDisabled, check, submenuIds: submenuIds.current } },
       React.createElement(MenuMotion, { rootRef: ref, children: menu }));
   });
 
@@ -352,7 +378,12 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       isDisabled: effectiveDisabled,
       // Forwarded as given: left unset, React Aria applies the menu's setting.
       shouldCloseOnSelect,
-      onAction: onAction ? () => { if (!effectiveDisabled) onAction(); } : undefined,
+      // An item of a checkable list is checked first, then runs its own onAction; React Aria never calls it for a submenu's item.
+      onAction: onAction || context.check ? () => {
+        if (effectiveDisabled) return;
+        context.check?.(id);
+        onAction?.();
+      } : undefined,
       ...{ 'data-muxui-state-disabled': effectiveDisabled || undefined, 'aria-disabled': effectiveDisabled || undefined },
       className: classNames('muxui-menu__item', className),
       render: (domProps: object) => React.createElement(itemElement, withHostAttributes(hostAttributes, domProps)),
@@ -362,6 +393,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       children: ({ selectionMode, isSelected, hasSubmenu }: { selectionMode: 'none' | 'single' | 'multiple'; isSelected: boolean; hasSubmenu: boolean }) => selectionMode === 'none' ? children : React.createElement(React.Fragment, null,
         React.createElement('span', { className: 'muxui-menu__item-indicator', 'aria-hidden': 'true' },
           isSelected && !hasSubmenu ? React.createElement(CheckIcon, { className: 'muxui-menu__item-check', 'aria-hidden': 'true', focusable: 'false', size: 16 }) : null),
+        hasSubmenu ? React.createElement(MenuSubmenuItemMark, { id }) : null,
         children),
     });
   });

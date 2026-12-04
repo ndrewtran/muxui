@@ -16,6 +16,8 @@ import { Menu } from '/src/collections.mjs';
 
 const h = React.createElement;
 window.events = [];
+// The last key press, kept from the capture phase, since a handler may stop it, and read once React Aria has handled it.
+window.addEventListener('keydown', (event) => { window.lastKey = event; }, true);
 const params = new URLSearchParams(location.search);
 document.documentElement.dataset.muxuiColorScheme = params.get('scheme') ?? 'light';
 document.documentElement.dataset.muxuiMotion = 'reduced';
@@ -66,7 +68,8 @@ function Nested() {
     },
       h(Menu.Section, { title: 'Panels' }, h(Menu.Item, { id: 'grid' }, 'Show grid'), h(Menu.Item, { id: 'rulers' }, 'Show rulers')),
       h(Menu.Submenu, { delay: 0 }, h(Menu.Item, { id: 'share' }, 'Share'),
-        h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'copy-link' }, 'Copy link')))))));
+        h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'copy-link' }, 'Copy link')))),
+      h(Menu.Item, { id: 'guides' }, 'Show guides'))));
 }
 // A disabled checkable list, and a checkable list under a disabled root, neither of which reports a change.
 function Disabled() {
@@ -223,7 +226,9 @@ for (const engine of browserEngines()) {
       });
 
       // A submenu's item in a checkable list keeps the slot but is never checked, though the ids name it, and select-all is off.
-      await t.test('a submenu item in a checkable list is a plain menu item, and select-all checks nothing', async () => {
+      const checkboxes = () => tab.getByRole('menuitemcheckbox').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-checked')));
+
+      await t.test('a submenu item in a checkable list is a plain menu item, and is never reported as checked', async () => {
         await open('case=nested');
         const share = tab.getByRole('menuitem', { name: 'Share' });
         assert.deepEqual(await share.evaluate((node) => ({
@@ -231,11 +236,62 @@ for (const engine of browserEngines()) {
           slot: Boolean(node.querySelector('.muxui-menu__item-indicator')),
           mark: Boolean(node.querySelector('.muxui-menu__item-check')),
         })), { checked: null, slot: true, mark: false });
-        assert.deepEqual(await tab.getByRole('menuitemcheckbox').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-checked'))), ['true', 'false']);
+        assert.deepEqual(await checkboxes(), ['true', 'false', 'false']);
+        // The application's ids name the submenu's item, and the change the list reports leaves it out.
+        await tab.getByRole('menuitemcheckbox', { name: 'Show rulers' }).click();
+        assert.deepEqual(await events(), [['selection', ['grid', 'rulers']]]);
+      });
+
+      // Select-all is off: React Aria leaves Cmd or Ctrl+A alone, so the key is not default-prevented and nothing is checked.
+      await t.test('Cmd or Ctrl+A in a checkbox list selects nothing and is left to the browser', async () => {
+        await open('case=nested');
         await tab.getByRole('menuitemcheckbox', { name: 'Show rulers' }).focus();
         await tab.keyboard.press('ControlOrMeta+a');
-        assert.deepEqual(await tab.getByRole('menuitemcheckbox').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-checked'))), ['true', 'false'], 'select-all checks nothing');
+        assert.deepEqual(await tab.evaluate(() => [window.lastKey.key, window.lastKey.defaultPrevented]), ['a', false], 'the list does not take the key');
+        assert.deepEqual(await checkboxes(), ['true', 'false', 'false'], 'select-all checks nothing');
         assert.deepEqual(await events(), [], 'and reports nothing');
+      });
+
+      // Shift with the navigation keys only moves focus in a checkable list, onto a submenu's item too. React Aria extends a
+      // range on Ctrl+Shift+Home and End only off a Mac (there its Ctrl combinations take Alt and never extend), so this page
+      // reports a Linux platform and the Control combinations extend in every engine.
+      await t.test('Shift with arrows, Home and End moves focus without checking or reporting anything', async () => {
+        const context = await browser.newContext({ viewport: { width: 800, height: 600 }, locale: 'en-US' });
+        try {
+          await context.addInitScript(() => {
+            Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'Linux x86_64' });
+            Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined });
+          });
+          const page = await context.newPage();
+          page.on('pageerror', (error) => errors.push(error.message));
+          await page.goto(`${url}/menu-selection.html?case=nested`, { waitUntil: 'load' });
+          await page.locator('.muxui-menu__item').first().waitFor();
+          await awaitFontsAndFrames(page);
+          const focused = () => page.evaluate(() => document.activeElement?.textContent);
+          await page.getByRole('menuitemcheckbox', { name: 'Show rulers' }).focus();
+          await page.keyboard.press('Shift+ArrowDown');
+          assert.equal(await focused(), 'Share', 'Shift+ArrowDown moves onto the submenu item');
+          await page.keyboard.press('Shift+ArrowDown');
+          assert.equal(await focused(), 'Show guides');
+          await page.keyboard.press('Shift+ArrowUp');
+          assert.equal(await focused(), 'Share');
+          await page.keyboard.press('Control+Shift+Home');
+          assert.equal(await focused(), 'Show grid');
+          await page.keyboard.press('Control+Shift+End');
+          assert.equal(await focused(), 'Show guides');
+          assert.deepEqual(await page.getByRole('menuitemcheckbox').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-checked'))), ['true', 'false', 'false'], 'nothing is checked');
+          assert.deepEqual(await page.evaluate(() => window.events), [], 'and nothing is reported');
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('Shift+click toggles a checkbox item as a click does', async () => {
+        await open('case=multiple');
+        await tab.getByRole('menuitemcheckbox', { name: 'Show grid' }).click({ modifiers: ['Shift'] });
+        await tab.getByRole('menuitemcheckbox', { name: 'Show rulers' }).click({ modifiers: ['Shift'] });
+        assert.deepEqual((await items()).map(({ checked }) => checked), ['false', 'true']);
+        assert.deepEqual(await events(), [['selection', []], ['selection', ['rulers']]]);
       });
 
       await t.test('a disabled checkable list and a list under a disabled root report no change', async () => {
