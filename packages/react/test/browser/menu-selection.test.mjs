@@ -4,9 +4,10 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // A checkable Menu.List exposes its items as radio or checkbox items whose aria-checked follows the ids the application
 // passes, draws a check mark only on a checked item, and keeps that state apart from aria-current. A radio list keeps its
-// checked item when it is pressed again, the action callbacks still run for a checked item, the menu closes by
-// shouldCloseOnSelect as for any item, and a list in a popup shows the application's ids when it opens again. Runs in
-// every engine named by MUXUI_BROWSER_ENGINES.
+// checked item when it is pressed again, the action callbacks still run for a checked item, the menu closes as the menu
+// pattern does unless shouldCloseOnSelect says otherwise, a submenu's item is never checked, select-all is off, a disabled
+// list reports nothing, and a list in a popup shows the application's ids when it opens again. Runs in every engine named
+// by MUXUI_BROWSER_ENGINES.
 
 const entry = `
 import React from 'react';
@@ -41,18 +42,42 @@ function Options() {
     onSelectionChange: (next) => { log('selection')(next); setIds(next); },
   }, h(Menu.Item, { id: 'grid' }, 'Show grid'), h(Menu.Item, { id: 'rulers' }, 'Show rulers'));
 }
-// A list in a popup, which unmounts while the menu is closed. ?mode picks single or multiple, and ?stay keeps it open.
+// A list in a popup, which unmounts while the menu is closed. ?mode picks single or multiple, or plain actions without one,
+// and ?close sets the root's shouldCloseOnSelect.
 function Popup() {
   const mode = params.get('mode');
   const [ids, setIds] = React.useState(['grid']);
-  return h(Menu.Root, params.has('stay') ? { shouldCloseOnSelect: false } : null,
+  const selection = mode === 'plain' ? { onAction: (item) => log('action')(item?.id) } : {
+    selectionMode: mode, selectedIds: ids, onSelectionChange: (next) => { log('selection')(next); setIds(next); },
+  };
+  return h(Menu.Root, params.has('close') ? { shouldCloseOnSelect: params.get('close') === 'true' } : null,
+    h(Menu.Trigger, null, 'View'),
+    h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'View', ...selection },
+      h(Menu.Item, { id: 'grid' }, 'Show grid'), h(Menu.Item, { id: 'rulers' }, 'Show rulers'))));
+}
+// A checkbox list with a section and a submenu whose item id the checked ids name.
+function Nested() {
+  const [ids, setIds] = React.useState(['grid', 'share']);
+  return h(Menu.Root, { defaultOpen: true },
     h(Menu.Trigger, null, 'View'),
     h(Menu.Popup, null, h(Menu.List, {
-      'aria-label': 'View', selectionMode: mode, selectedIds: ids,
+      'aria-label': 'View', selectionMode: 'multiple', selectedIds: ids,
       onSelectionChange: (next) => { log('selection')(next); setIds(next); },
-    }, h(Menu.Item, { id: 'grid' }, 'Show grid'), h(Menu.Item, { id: 'rulers' }, 'Show rulers'))));
+    },
+      h(Menu.Section, { title: 'Panels' }, h(Menu.Item, { id: 'grid' }, 'Show grid'), h(Menu.Item, { id: 'rulers' }, 'Show rulers')),
+      h(Menu.Submenu, { delay: 0 }, h(Menu.Item, { id: 'share' }, 'Share'),
+        h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'copy-link' }, 'Copy link')))))));
 }
-const cases = { multiple: Options, popup: Popup };
+// A disabled checkable list, and a checkable list under a disabled root, neither of which reports a change.
+function Disabled() {
+  const list = (label, props) => h(Menu.List, {
+    'aria-label': label, selectionMode: 'multiple', selectedIds: ['grid'], onSelectionChange: log('selection'), ...props,
+  }, h(Menu.Item, { id: 'grid' }, 'Show grid'), h(Menu.Item, { id: 'rulers' }, 'Show rulers'));
+  return h(React.Fragment, null,
+    h(Menu, { ...list('Disabled view', { disabled: true }).props }),
+    h(Menu.Root, { disabled: true, defaultOpen: true }, h(Menu.Trigger, null, 'Disabled menu'), h(Menu.Popup, null, list('Root view'))));
+}
+const cases = { multiple: Options, popup: Popup, nested: Nested, disabled: Disabled };
 createRoot(document.getElementById('root')).render(h(cases[params.get('case')] ?? Levels));
 document.documentElement.dataset.ready = 'true';
 `;
@@ -127,38 +152,105 @@ for (const engine of browserEngines()) {
         assert.deepEqual(await events(), [['selection', ['grid', 'rulers']], ['selection', ['rulers']]]);
       });
 
-      // The list in a popup unmounts while the menu is closed; reopening shows the ids the application kept.
-      for (const [mode, role] of [['single', 'menuitemradio'], ['multiple', 'menuitemcheckbox']]) {
-        await t.test(`a ${mode}-selection list in a popup closes when an item is checked and shows the kept ids when reopened`, async () => {
-          await tab.goto(`${url}/menu-selection.html?case=popup&mode=${mode}`, { waitUntil: 'load' });
-          const trigger = tab.getByRole('button', { name: 'View' });
-          await trigger.waitFor();
-          await awaitFontsAndFrames(tab);
-          await trigger.click();
-          await tab.getByRole(role, { name: 'Show rulers' }).click();
-          await tab.getByRole('menu').waitFor({ state: 'detached' });
-          await trigger.click();
-          await tab.getByRole('menu').waitFor();
-          const expected = mode === 'single' ? ['false', 'true'] : ['true', 'true'];
-          assert.deepEqual((await items()).map(({ checked }) => checked), expected, 'the reopened list shows the checked items');
-          assert.deepEqual(await events(), [['selection', mode === 'single' ? ['rulers'] : ['grid', 'rulers']]]);
-          await tab.keyboard.press('Escape');
-          await tab.getByRole('menu').waitFor({ state: 'detached' });
-        });
-      }
-
-      await t.test('a checkbox list in a popup with shouldCloseOnSelect false stays open while items are checked', async () => {
-        await tab.goto(`${url}/menu-selection.html?case=popup&mode=multiple&stay`, { waitUntil: 'load' });
+      const openPopup = async (search) => {
+        await tab.goto(`${url}/menu-selection.html?case=popup&${search}`, { waitUntil: 'load' });
         const trigger = tab.getByRole('button', { name: 'View' });
         await trigger.waitFor();
         await awaitFontsAndFrames(tab);
         await trigger.click();
+        await tab.getByRole('menu').waitFor();
+        return trigger;
+      };
+      const menuOpen = async () => (await tab.getByRole('menu').count()) > 0;
+      const closed = () => tab.getByRole('menu').waitFor({ state: 'detached' });
+
+      // The list in a popup unmounts while the menu is closed; reopening shows the ids the application kept.
+      await t.test('a checkable list in a popup shows the kept ids when it opens again', async () => {
+        const trigger = await openPopup('mode=single');
+        await tab.getByRole('menuitemradio', { name: 'Show rulers' }).click();
+        await closed();
+        await trigger.click();
+        await tab.getByRole('menu').waitFor();
+        assert.deepEqual((await items()).map(({ checked }) => checked), ['false', 'true'], 'the reopened list shows the checked item');
+        assert.deepEqual(await events(), [['selection', ['rulers']]]);
+        await tab.keyboard.press('Escape');
+        await closed();
+      });
+
+      // Without a shouldCloseOnSelect, a checkable list closes as the menu pattern does, and a plain list closes.
+      await t.test('a pointer check closes a single list and keeps a multiple list open, and a plain list closes', async () => {
+        await openPopup('mode=single');
+        await tab.getByRole('menuitemradio', { name: 'Show rulers' }).click();
+        await closed();
+        await openPopup('mode=multiple');
         await tab.getByRole('menuitemcheckbox', { name: 'Show rulers' }).click();
         await tab.getByRole('menuitemcheckbox', { name: 'Show grid' }).click();
-        assert.ok(await tab.getByRole('menu').isVisible(), 'the menu stays open');
+        assert.ok(await menuOpen(), 'the multiple list stays open');
         assert.deepEqual((await items()).map(({ checked }) => checked), ['false', 'true']);
         await tab.keyboard.press('Escape');
-        await tab.getByRole('menu').waitFor({ state: 'detached' });
+        await closed();
+        await openPopup('mode=plain');
+        await tab.getByRole('menuitem', { name: 'Show rulers' }).click();
+        await closed();
+        assert.deepEqual(await events(), [['action', 'rulers']], 'the plain list ran its action and closed');
+      });
+
+      for (const [mode, role] of [['single', 'menuitemradio'], ['multiple', 'menuitemcheckbox']]) {
+        await t.test(`Space toggles a ${mode} item and keeps the menu open, and Enter toggles one and closes it`, async () => {
+          await openPopup(`mode=${mode}`);
+          await tab.getByRole(role, { name: 'Show grid' }).focus();
+          await tab.keyboard.press('ArrowDown');
+          await tab.keyboard.press('Space');
+          assert.ok(await menuOpen(), 'Space keeps the menu open');
+          assert.equal((await items())[1].checked, 'true', 'Space checked the item');
+          await tab.keyboard.press('ArrowUp');
+          await tab.keyboard.press('Enter');
+          await closed();
+          // Show grid starts checked: Enter checks it in a radio list and unchecks it in a checkbox list.
+          assert.deepEqual(await events(), [['selection', mode === 'single' ? ['rulers'] : ['grid', 'rulers']], ['selection', mode === 'single' ? ['grid'] : ['rulers']]]);
+        });
+      }
+
+      await t.test("the root's shouldCloseOnSelect wins over the menu pattern", async () => {
+        await openPopup('mode=multiple&close=true');
+        await tab.getByRole('menuitemcheckbox', { name: 'Show rulers' }).click();
+        await closed();
+        await openPopup('mode=single&close=false');
+        await tab.getByRole('menuitemradio', { name: 'Show rulers' }).click();
+        assert.ok(await menuOpen(), 'the single list stays open');
+        await tab.keyboard.press('Escape');
+        await closed();
+      });
+
+      // A submenu's item in a checkable list keeps the slot but is never checked, though the ids name it, and select-all is off.
+      await t.test('a submenu item in a checkable list is a plain menu item, and select-all checks nothing', async () => {
+        await open('case=nested');
+        const share = tab.getByRole('menuitem', { name: 'Share' });
+        assert.deepEqual(await share.evaluate((node) => ({
+          checked: node.getAttribute('aria-checked'),
+          slot: Boolean(node.querySelector('.muxui-menu__item-indicator')),
+          mark: Boolean(node.querySelector('.muxui-menu__item-check')),
+        })), { checked: null, slot: true, mark: false });
+        assert.deepEqual(await tab.getByRole('menuitemcheckbox').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-checked'))), ['true', 'false']);
+        await tab.getByRole('menuitemcheckbox', { name: 'Show rulers' }).focus();
+        await tab.keyboard.press('ControlOrMeta+a');
+        assert.deepEqual(await tab.getByRole('menuitemcheckbox').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-checked'))), ['true', 'false'], 'select-all checks nothing');
+        assert.deepEqual(await events(), [], 'and reports nothing');
+      });
+
+      await t.test('a disabled checkable list and a list under a disabled root report no change', async () => {
+        await tab.goto(`${url}/menu-selection.html?case=disabled`, { waitUntil: 'load' });
+        await tab.locator('.muxui-menu__item').first().waitFor();
+        await awaitFontsAndFrames(tab);
+        await tab.getByRole('menuitemcheckbox', { name: 'Show rulers' }).click({ force: true });
+        await tab.getByRole('menuitemcheckbox', { name: 'Show rulers' }).focus();
+        await tab.keyboard.press('Space');
+        await tab.keyboard.press('Enter');
+        // A disabled root keeps its menu closed, so its list cannot be reached to check.
+        await tab.getByRole('button', { name: 'Disabled menu' }).click({ force: true });
+        assert.equal(await tab.getByRole('menu', { name: 'Root view' }).count(), 0, 'the disabled root stays closed');
+        assert.deepEqual(await tab.getByRole('menu', { name: 'Disabled view' }).getByRole('menuitemcheckbox').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-checked'))), ['true', 'false']);
+        assert.deepEqual(await events(), []);
       });
 
       for (const scheme of ['light', 'dark']) {

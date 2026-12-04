@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { Menu, type MuxUISelection } from '@muxui/react';
+import { Menu } from '@muxui/react';
 
 export function CheckableMenuExample() {
   // The application owns the checked ids, so they stay checked when the menu closes and opens again.
-  const [textStyle, setTextStyle] = useState<MuxUISelection>(['paragraph']);
-  const [panels, setPanels] = useState<MuxUISelection>(['outline']);
+  const [textStyle, setTextStyle] = useState(['paragraph']);
+  const [panels, setPanels] = useState(['outline']);
   return (
     <div style={{ display: 'flex', gap: 'var(--muxui-semantic-layout-control-gap)' }}>
       <Menu.Root>
         <Menu.Trigger>Text style</Menu.Trigger>
         <Menu.Popup>
-          {/* Radio items, one checked at a time; choosing one closes the menu. */}
+          {/* Radio items, one checked at a time; clicking one closes the menu. */}
           <Menu.List aria-label="Text style" selectionMode="single" selectedIds={textStyle} onSelectionChange={setTextStyle}>
             <Menu.Item id="paragraph">Normal text</Menu.Item>
             {/* The key caps are decoration; aria-keyshortcuts states the shortcut, which the application registers. */}
@@ -24,7 +24,7 @@ export function CheckableMenuExample() {
         </Menu.Popup>
       </Menu.Root>
       {/* Checkbox items, each on or off; the menu stays open so people can set several in one visit. */}
-      <Menu.Root shouldCloseOnSelect={false}>
+      <Menu.Root>
         <Menu.Trigger>View</Menu.Trigger>
         <Menu.Popup>
           <Menu.List aria-label="View" selectionMode="multiple" selectedIds={panels} onSelectionChange={setPanels}>

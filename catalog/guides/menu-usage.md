@@ -17,12 +17,12 @@ The Menu for secondary commands example puts the main action beside the menu and
 
 ## Checked items
 
-- Set `selectionMode` to `single` when the menu picks one option of several that applies to what people are working on, such as a text style or the current workspace, and to `multiple` for settings that are each on or off, such as which panels show.
+- Set `selectionMode` to `single` when the menu picks one option of several that applies to what people are working on, such as a text style or which workspace to work in, and to `multiple` for settings that are each on or off, such as which panels show.
 - Use [Select](/components/select/) for a value people fill in as part of a form, a [ToggleButtonGroup](/components/toggle-button-group/) when a few options are used often enough to stay on screen, and a [RadioGroup](/components/radio-group/) when the choices and their descriptions should stay visible.
 - The application owns the checked ids: pass them as `selectedIds` and keep the ids `onSelectionChange` reports, so they stay checked when the menu opens again. A `single` menu takes at most one id.
 - A checked item shows a check mark, and every item keeps the space for one so the labels align. Pressing the checked item of a `single` menu keeps it checked.
 - Checked is not current. Mark the item for the page or view people are on with `aria-current`, and use checking for a choice they make.
-- Choosing an item still closes the menu by `shouldCloseOnSelect`; set it to `false` on a `multiple` menu so people can change several settings in one visit.
+- A click on a `single` menu closes it and a click on a `multiple` menu keeps it open, so people can change several settings in one visit. Enter closes either and Space keeps either open. Set `shouldCloseOnSelect` only to change that.
 
 The Menu with checked items example checks one text style at a time and turns view panels on and off.
 

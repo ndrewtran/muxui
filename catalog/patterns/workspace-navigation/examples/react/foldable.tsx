@@ -36,7 +36,7 @@ const navigation = (workspace: string, setWorkspace: (workspace: string) => void
             items={workspaces}
             selectionMode="single"
             selectedIds={[workspace]}
-            onSelectionChange={(ids) => { if (ids !== 'all' && ids[0]) setWorkspace(ids[0]); }}
+            onSelectionChange={(ids) => { if (ids[0]) setWorkspace(ids[0]); }}
           />
         </Menu.Popup>
       </Menu.Root>
