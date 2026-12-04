@@ -863,10 +863,11 @@
   }
 
   /* A disabled FileTrigger, by its own prop or a disabled DropZone around it, draws its text and edge in GrayText, as a
-     disabled Button does, instead of the ButtonText above. */
+     disabled Button does, instead of the ButtonText above. Important, as the zone's rule is, so a consumer's own
+     colours on an element trigger do not override the system colour. */
   .muxui-file-trigger:is([data-muxui-state-disabled], [disabled]) {
-    border-color: GrayText;
-    color: GrayText;
+    border-color: GrayText !important;
+    color: GrayText !important;
   }
 
   /* A disabled DropZone keeps full opacity below and draws its text and dashed edge in GrayText, so it reads as

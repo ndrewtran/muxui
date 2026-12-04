@@ -210,6 +210,7 @@ interface TriggerElementProps {
   className?: string;
   disabled?: boolean;
   'aria-disabled'?: boolean;
+  tabIndex?: number;
   onKeyDown?: (event: KeyboardEvent) => void;
   onPointerEnter?: (event: PointerEvent) => void;
   onPointerDown?: (event: PointerEvent) => void;
@@ -299,8 +300,10 @@ export const DropZone: ForwardRefExoticComponent<DropZoneProps & RefAttributes<H
     onActivate?.({ type: 'activate', x: event.clientX ?? 0, y: event.clientY ?? 0 });
   }, [onActivate]);
   const ariaLabelledby = props['aria-labelledby'];
+  // A trigger is disabled when any DropZone around it is, so an enabled zone inside a disabled one keeps it disabled.
+  const triggersDisabled = React.useContext(DropZoneDisabledContext) || disabled;
   // RAC sets data-muxui-state-disabled on the root but does not forward aria-disabled, so the render function adds it.
-  return React.createElement(DropZoneDisabledContext.Provider, { value: disabled }, React.createElement(AriaDropZone, {
+  return React.createElement(DropZoneDisabledContext.Provider, { value: triggersDisabled }, React.createElement(AriaDropZone, {
     ...props,
     ref,
     isDisabled: disabled,
@@ -355,7 +358,9 @@ export const FileTrigger: ForwardRefExoticComponent<FileTriggerProps & RefAttrib
   const disabledRef = React.useRef(triggerDisabled);
   disabledRef.current = triggerDisabled;
   const trigger = React.isValidElement<TriggerElementProps>(children)
-    ? React.cloneElement(children, { className: classNames('muxui-file-trigger', classNames(children.props.className, className)), disabled: triggerDisabled ? true : children.props.disabled, 'aria-disabled': triggerDisabled ? true : undefined })
+    ? React.cloneElement(children, { className: classNames('muxui-file-trigger', classNames(children.props.className, className)), disabled: triggerDisabled ? true : children.props.disabled, 'aria-disabled': triggerDisabled ? true : undefined,
+      // A disabled Pressable leaves tabIndex alone, so an element that is focusable by its own tabIndex or href leaves the Tab order here.
+      tabIndex: triggerDisabled ? -1 : children.props.tabIndex })
     : React.createElement(MuxUIButton, { className: classNames('muxui-file-trigger', className), disabled: triggerDisabled }, children);
   return React.createElement(AriaFileTrigger, {
     ...props,
