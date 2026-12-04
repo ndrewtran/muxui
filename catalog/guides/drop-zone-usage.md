@@ -15,6 +15,7 @@ Choose by what the user is doing.
 - Both entry points feed the same application pipeline, so write one function that checks the File objects and call it from each. Show what it rejects beside the area.
 - Keep the two reads separate: the drop event lists items that need an asynchronous read, while the FileTrigger reports a File array.
 - `onActivate` does not open the picker, and a click on a FileTrigger inside the drop area does not call it.
+- Disabling the DropZone disables a FileTrigger inside it too. Disable any other control you put inside the area yourself.
 
 The DropZone with a picker example checks the type of dropped and picked files, shows rejections, and adds the rest to one list.
 
