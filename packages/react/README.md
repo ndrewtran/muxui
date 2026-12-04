@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:78c483b28599244ae9bf8f3186cc1dbac70d8714a934250e87553ce11ea13ddb -->
+<!-- @generated-content-sha256: sha256:2461e89b42d8b092397981c671ea9c02db68c43fce2b3c36e83c0fb684890b43 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -191,7 +191,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Link | experimental | . | .muxui-link | href, disabled, current, target, rel |
 | ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, layout, orientation; section: title; item: id, textValue, disabled |
 | Markdown | experimental | ./markdown | .muxui-markdown | source, baseUrl, invalidFallback |
-| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect; item: id, textValue, disabled, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
+| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
 | Message | experimental | . | .muxui-message | sender, author, actions, sources, sourcesExpanded, defaultSourcesExpanded, followUps, streaming, streamingLabel |
 | Meter | experimental | . | .muxui-meter | value, minValue, maxValue, label, formatOptions |
 | MultiSelect | experimental | . | .muxui-multi-select | size, label, placeholder, description, errorMessage, disabled, required, invalid, supportingText, emptyStateTitle, emptyStateDescription, items, selectedKeys, defaultSelectedKeys, showSearch, showFooter, selectedCountFormatter; item: disabled, textValue |
@@ -248,13 +248,16 @@ These contracts are projected from the component bindings in the canonical catal
 - A Menu.Trigger inside a Toolbar sends Tab or Shift+Tab out of the Toolbar, as Tab from the closed trigger does.
 - Menu.Submenu accepts exactly a Menu.Item trigger and a Menu.Popup as its two children. It has no DOM host, className, or ref; style its item using .muxui-menu__item[data-muxui-state-has-submenu] and [data-muxui-state-open].
 - Items require stable string IDs. Supply textValue for rich content. A per-item onAction runs before list and root onAction/onSelect. Data-backed actions preserve normalized item metadata; compound actions return identity fields id, key, and value.
+- Menu.List and the standalone Menu take selectionMode, selectedIds, and onSelectionChange together for checkable items; the types require all three once selectionMode is set. The application owns the checked ids, a list of strings, so they persist while the popup is closed. single makes radio items, one checked at a time, and pressing the checked item keeps it checked; its selectedIds takes at most one distinct id, and several throw. multiple makes checkbox items that toggle. An item is checked only when it is activated, by a click, Shift+click, Enter, or Space; Shift with the arrow keys, Home, End, Page Up, or Page Down only moves focus, and Cmd or Ctrl+A checks nothing. Left unset, the items are plain action items.
+- A checkable item exposes aria-checked and leads with a check mark slot that shows the mark only while it is checked, so labels stay aligned. A submenu's item in a checkable list keeps the slot, is never checked, has no aria-checked, and its id is never reported. Checked state is separate from aria-current, which an item still forwards.
+- Checking an item calls onSelectionChange, then the item's and the list's onAction and the root's onAction and onSelect; pressing the checked item of a single list calls only the action callbacks. Without a shouldCloseOnSelect on the list or the root, a plain list closes when an item is chosen, and a checkable list follows the menu pattern: a pointer press closes a single list and keeps a multiple list open, Enter closes either, and Space keeps either open. A shouldCloseOnSelect on the item, the list, or the root wins.
 - Menu.Shortcut shows key caps at the end of an item, one kbd per entry of keys, or its children when keys is empty or absent, and is hidden from assistive technology. Give the item its real shortcut with aria-keyshortcuts.
 - Menu.Popup accepts placement, offset, crossOffset, shouldFlip, containerPadding, anchorRef, and modal. Placement uses top, bottom, start, end, or a logical alignment such as bottom-start or end-top. Geometry numbers must be finite, containerPadding and delay must be nonnegative. Without a placement, a top-level popup opens at bottom-start and a popup inside a Menu.Submenu opens beside its item at end-top.
 - For context coordinates, position a consumer-owned element at the desired point and pass its element ref as anchorRef while controlling Menu.Root open. modal=false allows outside content to remain accessible.
-- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled.
+- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled.
 - Trigger refs target native buttons and preserve native handlers. Root, Popup, List, and Item refs target divs; Section and Header refs target section/header elements; Separator refs target an hr; Shortcut refs target a span.
 
-Public parts: `root`, `trigger`, `popup`, `list`, `item`, `shortcut`, `submenu`, `section`, `header`, `separator`.
+Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `shortcut`, `submenu`, `section`, `header`, `separator`.
 
 ### ListBox
 

@@ -214,8 +214,8 @@ export function crossCheckDerived({ files, components = DERIVED_API_COMPONENTS }
         const members = everyMember(event.prop).filter((member) => member !== undefined && !member.never);
         if (members.length === 0) { problems.push(`${key}: no alternative declares ${event.prop}`); continue; }
         if (members.some((member) => Boolean(member.optional) === event.required)) {
-          // An arm requires the handler the others leave optional, so the catalog, which records the union, calls it optional.
-          if (!event.required && members.some((member) => member.optional)) explain('arm-required', key);
+          // An arm requires the handler the others leave optional or forbid (`?: never`), so the catalog, which records the union, calls it optional.
+          if (!event.required && (members.some((member) => member.optional) || everyMember(event.prop).some((member) => member?.never))) explain('arm-required', key);
           else problems.push(`${key}: catalog required ${event.required}, declared ${members.map((member) => !member.optional)}`);
         }
         const catalogText = catalogTypeText(event.type);

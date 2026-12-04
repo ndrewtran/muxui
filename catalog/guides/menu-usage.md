@@ -6,7 +6,7 @@ Use the Mux UI Menu contract and provide an accessible name.
 
 - Use Menu for secondary commands that would crowd the screen if every one were shown.
 - Keep the commands people use most visible, as [Button](/components/button/) controls or in a [Toolbar](/components/toolbar/), not inside a menu.
-- Use [Select](/components/select/) to choose a value that stays set, not to run a command.
+- Use [Select](/components/select/) to choose a value in a form, not to run a command.
 
 ## Grouping commands
 
@@ -14,6 +14,17 @@ Use the Mux UI Menu contract and provide an accessible name.
 - Use a submenu only for a clearly subordinate group, such as Share, and keep it to one level.
 
 The Menu for secondary commands example puts the main action beside the menu and groups the rest in named sections. The Nested React Menu example adds one Share submenu.
+
+## Checked items
+
+- Set `selectionMode` to `single` when the menu picks one option of several that applies to what people are working on, such as a text style or which workspace to work in, and to `multiple` for settings that are each on or off, such as which panels show.
+- Use [Select](/components/select/) for a value people fill in as part of a form, a [ToggleButtonGroup](/components/toggle-button-group/) when a few options are used often enough to stay on screen, and a [RadioGroup](/components/radio-group/) when the choices and their descriptions should stay visible.
+- The application owns the checked ids: pass them as `selectedIds` and keep the ids `onSelectionChange` reports, so they stay checked when the menu opens again. A `single` menu takes at most one id.
+- A checked item shows a check mark, and every item keeps the space for one so the labels align. Pressing the checked item of a `single` menu keeps it checked.
+- Checked is not current. Mark the item for the page or view people are on with `aria-current`, and use checking for a choice they make.
+- A click on a `single` menu closes it and a click on a `multiple` menu keeps it open, so people can change several settings in one visit. Enter closes either and Space keeps either open. Set `shouldCloseOnSelect` only to change that.
+
+The Menu with checked items example checks one text style at a time and turns view panels on and off.
 
 ## Shortcuts
 

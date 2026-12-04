@@ -63,12 +63,12 @@
     "A folded rail keeps every link's full name and shows it in a tooltip on hover and keyboard focus.",
     "Nested groups are native disclosures, and the current link carries aria-current.",
     "Below 40rem of container width the navigation opens from a header button as a dialog named Navigation that holds focus and returns it to the button on close.",
-    "The workspace menu button is a Menu trigger, and its focus ring is the component's: a box-shadow plus a transparent outline, so an outline still shows where forced colors drop the shadow."
+    "The workspace menu button is a Menu trigger named by the current workspace, and its focus ring is the component's: a box-shadow plus a transparent outline, so an outline still shows where forced colors drop the shadow. The menu lists the workspaces as radio items with the current one checked."
   ],
   "unsupported": [
     "Routing: every link is a #fragment and the current link is fixed in the source",
     "Remembering the folded state: it is local state that resets on reload",
-    "Switching workspaces: the menu items do nothing until you add handlers",
+    "Switching workspaces: choosing one checks it and renames the menu button, but the links and page stay the same until you load that workspace",
     "Searching: the Search field filters nothing",
     "Live counts: the badges are placeholders"
   ],

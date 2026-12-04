@@ -1887,6 +1887,10 @@
     {
       "family": "example",
       "path": "catalog/components/banner/examples/react/inline.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/menu/examples/react/checkable.example.json"
     }
   ]
 }

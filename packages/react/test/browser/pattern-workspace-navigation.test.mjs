@@ -7,7 +7,8 @@ import { pollUntil, warmUpServer } from './grid-list-probes.mjs';
 // Cross-engine proof that the workspace navigation block, loaded from its canonical
 // catalog source through the public `@muxui/react` entry, folds its column to an icon
 // rail with the Toggle and Cmd or Ctrl plus B, names every folded link in a tooltip,
-// opens the workspace menu and its groups, keeps the current link and every href
+// opens the workspace menu and its groups, checks the chosen workspace and names the
+// menu button after it, keeps the current link and every href
 // static, turns into a focus-trapping drawer below 40rem of container width, keeps one
 // keyboard order with visible focus in light and dark, keeps a forced-colors outline on
 // the workspace menu button, and never overflows the page (E-BL1-04, E-BL1-06). Runs
@@ -277,27 +278,29 @@ for (const engine of browserEngines()) {
         }
       });
 
-      await t.test('opens the workspace menu by pointer and keyboard, expanded and folded, and its items change nothing', async () => {
+      await t.test('opens the workspace menu by pointer and keyboard, expanded and folded, and checks the chosen workspace', async () => {
         const { context, tab, errors } = await openBlock(browser, url);
         try {
-          const trigger = tab.getByRole('button', { name: 'Sample workspace' });
+          const trigger = tab.locator('aside .workspace-switcher');
           const menu = tab.getByRole('menu');
+          const checks = () => menu.getByRole('menuitemradio').evaluateAll((nodes) => nodes.map((node) => [node.textContent, node.getAttribute('aria-checked')]));
           await trigger.click();
           await menu.waitFor();
-          assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Sample workspace', 'Example team']);
-          await menu.getByRole('menuitem', { name: 'Example team' }).click();
+          assert.deepEqual(await checks(), [['Sample workspace', 'true'], ['Example team', 'false']], 'the current workspace is the checked radio item');
+          await menu.getByRole('menuitemradio', { name: 'Example team' }).click();
           await menu.waitFor({ state: 'detached' });
           assert.ok((await tab.evaluate(readFold)).collapsed === false, 'an item leaves the column unfolded');
           assert.deepEqual(await tab.locator('aside [aria-current]').evaluateAll((nodes) => nodes.map((node) => node.textContent)), ['Overview'], 'and the current link');
-          assert.equal(await trigger.count(), 1, 'and the workspace name');
+          assert.equal(await tab.getByRole('button', { name: 'Example team' }).count(), 1, 'the workspace button takes the chosen name');
           await expectFocusIn(tab, '.workspace-switcher', 'focus returns to the workspace button');
 
-          // Enter opens it, ArrowDown moves, and Escape closes it and returns focus.
+          // Enter opens it on the checked item, ArrowUp moves, and Escape closes it and returns focus.
           await tab.keyboard.press('Enter');
           await menu.waitFor();
-          await pollUntil(tab, () => document.activeElement?.getAttribute('role') === 'menuitem', undefined, { message: 'the menu takes focus', report: () => document.activeElement?.outerHTML.slice(0, 120) });
-          await tab.keyboard.press('ArrowDown');
-          await pollUntil(tab, () => document.activeElement?.textContent === 'Example team', undefined, { message: 'ArrowDown moves to the next item', report: () => document.activeElement?.outerHTML.slice(0, 120) });
+          assert.deepEqual(await checks(), [['Sample workspace', 'false'], ['Example team', 'true']], 'the check moved to the chosen workspace');
+          await pollUntil(tab, () => document.activeElement?.getAttribute('role') === 'menuitemradio', undefined, { message: 'the menu takes focus', report: () => document.activeElement?.outerHTML.slice(0, 120) });
+          await tab.keyboard.press('ArrowUp');
+          await pollUntil(tab, () => document.activeElement?.textContent === 'Sample workspace', undefined, { message: 'ArrowUp moves to the other item', report: () => document.activeElement?.outerHTML.slice(0, 120) });
           await tab.keyboard.press('Escape');
           await menu.waitFor({ state: 'detached' });
           await expectFocusIn(tab, '.workspace-switcher', 'Escape returns focus to the workspace button');
@@ -307,7 +310,7 @@ for (const engine of browserEngines()) {
           await expectFolded(tab, true, 'the column folds');
           await trigger.click();
           await menu.waitFor();
-          const item = await menu.getByRole('menuitem', { name: 'Example team' }).boundingBox();
+          const item = await menu.getByRole('menuitemradio', { name: 'Example team' }).boundingBox();
           assert.ok(item.width > 80 && item.x >= 0, 'the folded menu shows whole items');
           assert.ok(await tab.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="menu"]') != null, { x: item.x + item.width / 2, y: item.y + item.height / 2 }), 'the menu is the topmost layer');
           await tab.keyboard.press('Escape');
@@ -421,12 +424,13 @@ for (const engine of browserEngines()) {
           await trigger.click();
           const menu = tab.getByRole('menu');
           await menu.waitFor();
-          const item = await menu.getByRole('menuitem', { name: 'Example team' }).boundingBox();
+          const item = await menu.getByRole('menuitemradio', { name: 'Example team' }).boundingBox();
           assert.ok(await tab.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="menu"]') != null, { x: item.x + item.width / 2, y: item.y + item.height / 2 }), 'the menu opens above the drawer');
           await tab.keyboard.press('ArrowDown');
           await tab.keyboard.press('Enter');
           await menu.waitFor({ state: 'detached' });
           assert.ok(await dialog.isVisible(), 'choosing a workspace leaves the drawer open');
+          assert.equal(await dialog.getByRole('button', { name: 'Example team' }).count(), 1, 'the drawer\'s workspace button takes the chosen name');
           await expectFocusIn(tab, '[role="dialog"] .workspace-switcher', 'focus returns to the workspace button in the drawer');
           assert.deepEqual(errors, []);
         } finally {
