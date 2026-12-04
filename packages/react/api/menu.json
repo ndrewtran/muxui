@@ -438,11 +438,14 @@
         "props": [
           "items",
           "disabled",
-          "shouldCloseOnSelect"
+          "shouldCloseOnSelect",
+          "selectionMode",
+          "selectedIds"
         ],
         "events": [
           "action",
-          "select"
+          "select",
+          "selectionChange"
         ],
         "defaults": {
           "disabled": false
@@ -469,6 +472,35 @@
             },
             "required": false,
             "description": "Whether choosing an item closes the menu, in place of the root's setting. A Menu.Item can still set its own."
+          },
+          "selectionMode": {
+            "type": {
+              "kind": "union",
+              "members": [
+                {
+                  "kind": "literal",
+                  "value": "single"
+                },
+                {
+                  "kind": "literal",
+                  "value": "multiple"
+                }
+              ]
+            },
+            "required": false,
+            "enum": [
+              "single",
+              "multiple"
+            ],
+            "description": "Whether the items can be checked. `single` makes them radio items, one checked at a time, and pressing the checked item keeps it checked; `multiple` makes them checkbox items, each pressed on and off. Each item of a checkable list shows a check mark while it is checked. Left unset, the items are plain actions. A checkable list also takes `selectedIds` and `onSelectionChange`."
+          },
+          "selectedIds": {
+            "type": {
+              "kind": "reference",
+              "name": "MuxUISelection"
+            },
+            "required": false,
+            "description": "The checked item ids, or `'all'`, which the application owns. A `single` list takes at most one id."
           }
         },
         "eventDetails": {
@@ -513,6 +545,27 @@
             },
             "required": false,
             "description": "Called with the same item as `onAction`, right after it."
+          },
+          "selectionChange": {
+            "prop": "onSelectionChange",
+            "type": {
+              "kind": "function",
+              "parameters": [
+                {
+                  "name": "ids",
+                  "type": {
+                    "kind": "reference",
+                    "name": "MuxUISelection"
+                  },
+                  "required": true
+                }
+              ],
+              "returns": {
+                "kind": "void"
+              }
+            },
+            "required": false,
+            "description": "Called with the next checked item ids, or `'all'`, when an item is checked or unchecked. It is not called while the list is disabled."
           }
         },
         "types": {
@@ -591,6 +644,24 @@
                 ]
               },
               "readonly": false
+            }
+          },
+          "MuxUISelection": {
+            "type": {
+              "kind": "union",
+              "members": [
+                {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  },
+                  "readonly": false
+                },
+                {
+                  "kind": "literal",
+                  "value": "all"
+                }
+              ]
             }
           }
         }

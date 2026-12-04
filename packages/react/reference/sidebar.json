@@ -635,6 +635,16 @@
       "refs": ["collection-items#MuxUICollectionItem"]
     },
     {
+      "id": "collection-items#MuxUISelection",
+      "name": "MuxUISelection",
+      "module": "collection-items",
+      "public": [
+        { "entry": ".", "name": "MuxUISelection" }
+      ],
+      "owner": "shared",
+      "text": "type MuxUISelection = string[] | 'all';"
+    },
+    {
       "id": "icon-button#IconButtonName",
       "name": "IconButtonName",
       "module": "icon-button",
@@ -696,10 +706,17 @@
       "refs": ["icon-button#IconButtonOwnProps", "button#ButtonProps", "icon-button#IconButtonName"]
     },
     {
+      "id": "menu#MenuListFields",
+      "name": "MenuListFields",
+      "module": "menu",
+      "text": "type MenuListFields = Omit<MenuListOwnProps, 'selectionMode' | 'selectedIds' | 'onSelectionChange'> & MenuSelectionArms & {\n  children?: React.ReactNode;\n  className?: string;\n};",
+      "refs": ["menu#MenuListOwnProps", "menu#MenuSelectionArms"]
+    },
+    {
       "id": "menu#MenuListOwnProps",
       "name": "MenuListOwnProps",
       "module": "menu",
-      "text": "type MenuListOwnProps = {\n  items?: MuxUIItems;\n  disabled?: boolean;\n  shouldCloseOnSelect?: boolean;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  onSelect?: (item?: MuxUICollectionItem) => void;\n};",
+      "text": "type MenuListOwnProps = {\n  items?: MuxUIItems;\n  disabled?: boolean;\n  shouldCloseOnSelect?: boolean;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  onSelect?: (item?: MuxUICollectionItem) => void;\n  selectionMode?: 'single' | 'multiple';\n  selectedIds?: MuxUISelection;\n  onSelectionChange?: (ids: MuxUISelection) => void;\n};",
       "members": [
         {
           "name": "items",
@@ -733,9 +750,34 @@
           "type": "(item?: MuxUICollectionItem) => void",
           "refs": ["collection-items#MuxUICollectionItem"],
           "doc": "Called with the same item as `onAction`, right after it."
+        },
+        {
+          "name": "selectionMode",
+          "optional": true,
+          "type": "'single' | 'multiple'",
+          "values": ["single", "multiple"],
+          "doc": "Whether the items can be checked. `single` makes them radio items, one checked at a time, and pressing the checked item keeps it checked; `multiple` makes them checkbox items, each pressed on and off. Each item of a checkable list shows a check mark while it is checked. Left unset, the items are plain actions. A checkable list also takes `selectedIds` and `onSelectionChange`."
+        },
+        {
+          "name": "selectedIds",
+          "optional": true,
+          "type": "MuxUISelection",
+          "refs": ["collection-items#MuxUISelection"],
+          "doc": "The checked item ids, or `'all'`, which the application owns. A `single` list takes at most one id."
+        },
+        {
+          "name": "onSelectionChange",
+          "optional": true,
+          "type": "(ids: MuxUISelection) => void",
+          "refs": ["collection-items#MuxUISelection"],
+          "doc": "Called with the next checked item ids, or `'all'`, when an item is checked or unchecked. It is not called while the list is disabled."
         }
       ],
-      "refs": ["collection-items#MuxUIItems", "collection-items#MuxUICollectionItem"]
+      "refs": [
+        "collection-items#MuxUIItems",
+        "collection-items#MuxUICollectionItem",
+        "collection-items#MuxUISelection"
+      ]
     },
     {
       "id": "menu#MenuListProps",
@@ -747,18 +789,23 @@
       "owner": "menu",
       "extends": [
         {
-          "type": "MenuListOwnProps",
-          "refs": ["menu#MenuListOwnProps"]
+          "type": "MenuListFields",
+          "refs": ["menu#MenuListFields"]
         }
       ],
-      "text": "type MenuListProps = MenuListOwnProps & {\n  children?: React.ReactNode;\n  className?: string;\n} & {\n  'aria-label'?: string;\n  'aria-labelledby'?: string;\n};",
+      "text": "type MenuListProps = MenuListFields & {\n  'aria-label'?: string;\n  'aria-labelledby'?: string;\n};",
       "members": [
-        { "name": "children", "optional": true, "type": "React.ReactNode" },
-        { "name": "className", "optional": true, "type": "string" },
         { "name": "aria-label", "optional": true, "type": "string" },
         { "name": "aria-labelledby", "optional": true, "type": "string" }
       ],
-      "refs": ["menu#MenuListOwnProps"]
+      "refs": ["menu#MenuListFields"]
+    },
+    {
+      "id": "menu#MenuSelectionArms",
+      "name": "MenuSelectionArms",
+      "module": "menu",
+      "text": "type MenuSelectionArms = {\n  selectionMode?: never;\n  selectedIds?: never;\n  onSelectionChange?: never;\n} | (Pick<MenuListOwnProps, 'selectionMode' | 'onSelectionChange'> & { selectionMode: 'single' | 'multiple'; selectedIds: MuxUISelection; onSelectionChange: {} });",
+      "refs": ["menu#MenuListOwnProps", "collection-items#MuxUISelection"]
     },
     {
       "id": "part-utils#PartProps",
