@@ -857,6 +857,14 @@
     color: ButtonText;
   }
 
+  /* A disabled DropZone keeps full opacity below and draws its text and dashed edge in GrayText, so it reads as
+     disabled beside an enabled one, whose edge and text are the system text colour. Important, as forced-colour
+     adaptations are, so neither the dark scheme's scoped edge nor a consumer colour takes it away. */
+  .muxui-drop-zone[data-muxui-state-disabled] {
+    border-color: GrayText !important;
+    color: GrayText !important;
+  }
+
   /* Opacity would hide the system disabled/GrayText contrast treatment. */
   :is(.muxui-button, .muxui-toggle-button, .muxui-checkbox, .muxui-radio-group__radio, .muxui-switch)[data-muxui-state-disabled],
   .muxui-disclosure[data-muxui-state-disabled] .muxui-disclosure__trigger,
