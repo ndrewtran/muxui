@@ -178,6 +178,19 @@ test('Menu.Popup reads the popover context through its own slot', () => {
   assert.equal(sentPlacement({ [DEFAULT_SLOT]: top, sub: nested }, {}), 'bottom start');
 });
 
+// A single-selection list checks at most one radio item, so more than one id, or 'all', is refused. A popup's list does
+// not render on the server, so the standalone Menu, which is the same list, stands for it. A multiple list takes any ids.
+test('a single-selection Menu refuses more than one checked id', () => {
+  const items = [h(Menu.Item, { key: 'a', id: 'a' }, 'A'), h(Menu.Item, { key: 'b', id: 'b' }, 'B')];
+  const props = (selectedIds, selectionMode = 'single') => ({ 'aria-label': 'Style', selectionMode, selectedIds, onSelectionChange: () => {} });
+  for (const ids of [['a', 'b'], 'all']) {
+    assert.throws(() => renderToString(h(Menu, props(ids), items)), /single.*one/u, JSON.stringify(ids));
+  }
+  assert.equal(renderToString(h(Menu, props(['a']), items)).match(/aria-checked="true"/gu)?.length, 1);
+  assert.equal(renderToString(h(Menu, props([]), items)).match(/aria-checked="true"/gu), null, 'no id checks nothing');
+  assert.equal(renderToString(h(Menu, props('all', 'multiple'), items)).match(/aria-checked="true"/gu)?.length, 2);
+});
+
 // Menu.Shortcut shows its children when it has no keys to show, including an empty list.
 test('Menu.Shortcut falls back to its children without keys', () => {
   for (const keys of [undefined, []]) assert.match(renderToString(h(Menu.Shortcut, { keys }, 'Ctrl S')), />Ctrl S</u, JSON.stringify(keys));
