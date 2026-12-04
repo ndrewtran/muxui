@@ -858,8 +858,8 @@
   }
 
   /* A disabled DropZone keeps full opacity below and draws its text and dashed edge in GrayText, so it reads as
-     disabled beside an enabled one, whose edge and text are the system text colour. Important, as forced-colour
-     adaptations are, so neither the dark scheme's scoped edge nor a consumer colour takes it away. */
+     disabled beside an enabled one, whose edge and text are the system text colour. Important, as the other
+     forced-colour rules are, so a consumer's own colours do not override the system colour. */
   .muxui-drop-zone[data-muxui-state-disabled] {
     border-color: GrayText !important;
     color: GrayText !important;

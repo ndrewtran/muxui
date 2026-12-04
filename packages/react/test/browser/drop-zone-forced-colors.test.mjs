@@ -4,7 +4,8 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // Under forced colours a disabled DropZone keeps full opacity and draws its text and dashed edge in GrayText, so it reads
 // as disabled beside an enabled one, whose text and edge are not GrayText. Runs in every engine named by
-// MUXUI_BROWSER_ENGINES (see harness.mjs) that can emulate forced colours.
+// MUXUI_BROWSER_ENGINES (see harness.mjs) that can emulate forced colours. Each Mux UI scheme runs under the matching
+// system palette, so GrayText is read in both.
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -36,7 +37,7 @@ for (const engine of browserEngines()) {
       for (const scheme of ['light', 'dark']) {
         const page = await browser.newPage();
         try {
-          await page.emulateMedia({ forcedColors: 'active' });
+          await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
           await page.goto(`${server.url}/drop-zone.html?scheme=${scheme}`, { waitUntil: 'load' });
           await page.waitForFunction(() => document.documentElement.dataset.ready === 'true' && document.querySelectorAll('.muxui-drop-zone').length === 2);
           await awaitFontsAndFrames(page);

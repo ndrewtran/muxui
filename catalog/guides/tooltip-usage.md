@@ -18,12 +18,18 @@ A Tooltip describes its trigger. It does not name it, so a trigger that shows on
 
 ## Shortcuts
 
-A Tooltip can show a tool's keyboard shortcut after its text. Write each key in a kbd element and hide the keys from assistive technology, then state the same shortcut on the trigger with `aria-keyshortcuts`. The Tooltip only shows the keys: the application registers the shortcut itself, and the keys should match the platform it runs on.
+A Tooltip can show a tool's keyboard shortcut after its text. Write each key in a kbd element and hide the keys from assistive technology, then state the same shortcut on the trigger with `aria-keyshortcuts`. Keep text before the keys, because the hidden keys alone give the trigger no description. The Tooltip only shows the keys: the application registers the shortcut itself. The visible keys and `aria-keyshortcuts` both follow the platform, such as ⌘ B with Meta+B on macOS. Tooltip does not style kbd elements, so they show as the browser's monospace text unless the application styles them as key caps.
 
 ```tsx
 import { IconButton, Tooltip } from '@muxui/react';
 
-const bold = <IconButton aria-label="Bold" aria-keyshortcuts="Control+B"><BoldIcon /></IconButton>;
+const bold = (
+  <IconButton aria-label="Bold" aria-keyshortcuts="Control+B">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+      <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" />
+    </svg>
+  </IconButton>
+);
 
 <Tooltip
   trigger={bold}
