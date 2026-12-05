@@ -219,11 +219,12 @@ test('Image and Avatar load, recover, preserve native callbacks, and hydrate in 
 
 // Server markup only. The 1.5 line height stands in for a host's taller
 // inherited line, which a 20px avatar must still fit and centre.
-const fallbackSizes = [['small-a', 'A', { inlineSize: 20, blockSize: 20 }], ['small-ab', 'AB', { inlineSize: 20, blockSize: 20 }], ['md-a', 'A', undefined]];
+const small = { inlineSize: 20, blockSize: 20 };
+const fallbackSizes = [['small-a', 'A', small], ['small-ab', 'AB', small], ['md-a', 'A', {}]];
 const fallbackPage = pageShell({
   head: '<link rel="stylesheet" href="/generated/styles.css">',
-  body: renderToString(React.createElement('div', { style: { lineHeight: 1.5, display: 'flex', gap: 8 } },
-    ...fallbackSizes.map(([id, text, style]) => React.createElement(Avatar.Root, { key: id, id, style }, React.createElement(Avatar.Fallback, null, text))))),
+  body: renderToString(React.createElement('div', { style: { display: 'flex', gap: 8 } },
+    ...fallbackSizes.map(([id, text, size]) => React.createElement(Avatar.Root, { key: id, id, style: { ...size, lineHeight: 1.5 } }, React.createElement(Avatar.Fallback, null, text))))),
 });
 
 for (const engine of browserEngines()) {
@@ -241,9 +242,12 @@ for (const engine of browserEngines()) {
         const range = document.createRange();
         range.selectNodeContents(fallback);
         const [a, f, t] = [avatar.getBoundingClientRect(), fallback.getBoundingClientRect(), range.getBoundingClientRect()];
-        return [id, { box: [f.width - a.width, f.height - a.height], top: t.top - a.top, bottom: a.bottom - t.bottom, left: t.left - a.left, right: a.right - t.right }];
+        return [id, { lineHeight: getComputedStyle(fallback).lineHeight, box: [f.width - a.width, f.height - a.height], top: t.top - a.top, bottom: a.bottom - t.bottom, left: t.left - a.left, right: a.right - t.right }];
       })), fallbackSizes.map(([id]) => id));
-      for (const [id, gap] of Object.entries(gaps)) assert.deepEqual(gap.box, [0, 0], `${id} fallback should match the avatar box`);
+      for (const [id, gap] of Object.entries(gaps)) {
+        assert.ok(Number.parseFloat(gap.lineHeight) > 19, `${id} should inherit the taller line`);
+        assert.deepEqual(gap.box, [0, 0], `${id} fallback should match the avatar box`);
+      }
       // Engines place a text range a little off its line's centre, so compare the
       // small avatar's vertical offset with md's rather than with zero.
       const offset = (gap) => gap.top - gap.bottom;
