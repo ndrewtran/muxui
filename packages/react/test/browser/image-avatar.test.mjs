@@ -3,8 +3,9 @@ import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
+import { Avatar } from '../../src/supplemental/avatar.ts';
 import { ImageAvatarConsumerFixture } from '../fixtures/image-avatar-consumer-fixture.mjs';
-import { launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 function contrastRatio(first, second) {
   const parse = (value) => {
@@ -215,3 +216,43 @@ test('Image and Avatar load, recover, preserve native callbacks, and hydrate in 
     await close();
   }
 });
+
+// Server markup only. The 1.5 line height stands in for a host's taller
+// inherited line, which a 20px avatar must still fit and centre.
+const fallbackSizes = [['small-a', 'A', { inlineSize: 20, blockSize: 20 }], ['small-ab', 'AB', { inlineSize: 20, blockSize: 20 }], ['md-a', 'A', undefined]];
+const fallbackPage = pageShell({
+  head: '<link rel="stylesheet" href="/generated/styles.css">',
+  body: renderToString(React.createElement('div', { style: { lineHeight: 1.5, display: 'flex', gap: 8 } },
+    ...fallbackSizes.map(([id, text, style]) => React.createElement(Avatar.Root, { key: id, id, style }, React.createElement(Avatar.Fallback, null, text))))),
+});
+
+for (const engine of browserEngines()) {
+  test(`Avatar fallback fills the avatar and centres its text below the sm size in ${engine}`, { timeout: 60_000 }, async () => {
+    const server = await startServer({ entries: [], pages: { '/avatar-fallback.html': fallbackPage } });
+    const browser = await launchBrowser(engine);
+    try {
+      const page = await browser.newPage();
+      await page.goto(`${server.url}/avatar-fallback.html`, { waitUntil: 'load' });
+      await page.locator('#md-a').waitFor();
+      await awaitFontsAndFrames(page);
+      const gaps = await page.evaluate((ids) => Object.fromEntries(ids.map((id) => {
+        const avatar = document.getElementById(id);
+        const fallback = avatar.querySelector('.muxui-avatar__fallback');
+        const range = document.createRange();
+        range.selectNodeContents(fallback);
+        const [a, f, t] = [avatar.getBoundingClientRect(), fallback.getBoundingClientRect(), range.getBoundingClientRect()];
+        return [id, { box: [f.width - a.width, f.height - a.height], top: t.top - a.top, bottom: a.bottom - t.bottom, left: t.left - a.left, right: a.right - t.right }];
+      })), fallbackSizes.map(([id]) => id));
+      for (const [id, gap] of Object.entries(gaps)) assert.deepEqual(gap.box, [0, 0], `${id} fallback should match the avatar box`);
+      // Engines place a text range a little off its line's centre, so compare the
+      // small avatar's vertical offset with md's rather than with zero.
+      const offset = (gap) => gap.top - gap.bottom;
+      assert.ok(Math.abs(offset(gaps['small-a']) - offset(gaps['md-a'])) < 0.5, JSON.stringify(gaps));
+      assert.ok(Math.abs(gaps['small-ab'].left - gaps['small-ab'].right) < 0.5, JSON.stringify(gaps['small-ab']));
+      assert.ok(gaps['small-ab'].left > 0, 'two letters stay inside a 20px avatar');
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  });
+}

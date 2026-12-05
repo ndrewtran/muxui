@@ -176,10 +176,15 @@
   object-fit: cover;
 }
 
+/* Border-box keeps the padded fallback inside the avatar. Inline padding only:
+   block padding left a small avatar's line taller than its content box, so the
+   text sat low. Centring the track, not just the item, keeps text wider than
+   the padded box centred as it overflows. */
 .muxui-avatar__fallback {
+  box-sizing: border-box;
   display: grid;
-  place-items: center;
-  padding: var(--muxui-semantic-layout-inset-tight);
+  place-content: center;
+  padding-inline: var(--muxui-semantic-layout-inset-tight);
   text-align: center;
   overflow: hidden;
 }
