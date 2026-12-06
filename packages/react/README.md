@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:3815e9885c48ad71d716c4f4fa438f4c737104c9cdef72d9ed3a21fd37a9527d -->
+<!-- @generated-content-sha256: sha256:6451865467054500a8a998bf12736d84417ac68128dece7af4c6498cafa800de -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -535,7 +535,7 @@ Public parts: `trigger`, `tooltip`.
 - Releasing a drag after the pointer has moved down further than the smaller of 96 pixels and half the sheet's height from where it was pressed, or flinging it down at 800 pixels a second or faster after at least 16 pixels, dismisses the sheet as Escape does; any other release returns it to rest, even while the sheet is still sliding in.
 - A drag dismissal calls onOpenChange(false) as Escape does, so a controlled owner that keeps the Dialog open keeps the sheet open, and the sheet returns to rest.
 - Pressing a sheet's grip or title moves neither focus nor the selection of a focused field.
-- A sheet scrolls as one, so a title or description of any length scrolls with the content, while the close button, a target of at least 44 pixels at the logical end of the top band, and the grip under it stay at the top and the actions stay at the bottom.
+- A sheet scrolls as one, so a title or description of any length scrolls with the content, while the close button, a filled circle of the small control size centred in a target of at least 44 pixels at the logical end of the top band and inset to clear the sheet's corner radius, and the grip under it stay at the top and the actions stay at the bottom.
 - A sheet rests on the bottom edge of the visible viewport however far an on-screen keyboard shrinks or scrolls it, holds its place while the page is pinch-zoomed, and pads each physical side by that side's safe-area inset in either direction.
 - A sheet that is not dismissable has no grip and cannot be dragged.
 - Under reduced motion a sheet appears and leaves at once, shows no grip, and cannot be dragged.
