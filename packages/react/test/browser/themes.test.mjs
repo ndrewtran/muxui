@@ -514,7 +514,8 @@ test('a raw CSS rule that swaps only the neutral reference colours paints the de
     .flatMap((id) => { const layer = layerOf(id, colorScheme); return layer ? [[surfaceName(id), layer]] : []; }))]));
   for (const colorScheme of ['light', 'dark']) {
     assert.deepEqual(Object.keys(layers[colorScheme]).sort(), ['hover', 'pressed', 'raised', 'subtle', 'track'], `${colorScheme}: the translucent layers`);
-    const unchecked = surfaceIds.map(surfaceName).filter((name) => !Object.hasOwn(expected[colorScheme], name) && !Object.hasOwn(layers[colorScheme], name));
+    // Raised-opaque is raised over the page colour, so it is checked against raised painted on the page.
+    const unchecked = surfaceIds.map(surfaceName).filter((name) => name !== 'raised-opaque' && !Object.hasOwn(expected[colorScheme], name) && !Object.hasOwn(layers[colorScheme], name));
     assert.deepEqual(unchecked, colorScheme === 'dark' ? ['background'] : [], `${colorScheme}: every surface but the dark page colour is checked`);
   }
   const swap = `:root {\n${Object.entries(ramp).map(([id, value]) => `  ${cssName(id)}: ${value};`).join('\n')}\n}`;
@@ -552,6 +553,14 @@ test('a raw CSS rule that swaps only the neutral reference colours paints the de
         const exact = channels?.every((channel, index) => Math.abs(channel - hexChannels(ramp[step])[index]) < 0.01) && Math.abs(alpha - weight) < 1e-6;
         if (!exact) failures.push(`${colorScheme} ${name}: computed ${value} against ${step} ${ramp[step]} at ${weight}`);
       }
+    }
+    // Raised-opaque follows the swapped neutrals and page colour: it paints what raised paints on the page, within rounding.
+    const both = { light: ['raised-opaque'], dark: ['raised-opaque'] };
+    const opaque = await paintSurfaces(page, both);
+    const onPage = await paintSurfaces(page, { light: ['raised'], dark: ['raised'] }, { onPage: true });
+    for (const colorScheme of ['light', 'dark']) {
+      const [actual, raised] = [opaque[colorScheme]['raised-opaque'], onPage[colorScheme].raised];
+      if (actual[3] !== 255 || actual.some((channel, index) => Math.abs(channel - raised[index]) > 1)) failures.push(`${colorScheme} raised-opaque: painted rgba(${actual.join(', ')}) against raised on the page rgba(${raised.join(', ')})`);
     }
     assert.deepEqual(failures, [], failures.join('\n'));
   } finally {

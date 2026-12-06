@@ -77,7 +77,15 @@ canonical source through `{ source }`:
   can reach it. A layer marked `contrastFloor` (the track) also
   keeps at least its step's contrast against the page colour, taking the
   nearest tint that does; where none does within the limit, it is the solid
-  step. Hover and
+  step. A layer's `opaque` token (raised's is
+  `semantic.surface.raised-opaque`, for anything that covers other content) is
+  in `surfacesByMode` beside it: the layer's tint and weight over the page
+  colour, or the layer's solid step where it is solid. A document that overrides
+  raised itself moves the opaque token with it, and one that overrides the
+  opaque token is rejected (`MUXUI_THEME_DERIVED_TOKEN`). As with surface
+  fitting, only the authoring path (`compileThemeAuthoringDocument` and
+  `compileThemeStylesheet`) derives it and rejects an override of it;
+  `compileTokenGraph` and `compileWebTheme` with `overrides` do neither. Hover and
   pressed are not in either table: every theme keeps the source's own recipe
   for them, resolved against its own `semantic.color.neutral-50`. Surfaces stay
   out of `assignments`, so a document's own value for a surface wins.

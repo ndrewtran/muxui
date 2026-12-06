@@ -5,9 +5,8 @@
   overflow: hidden;
   border: 1px solid var(--muxui-semantic-border-default);
   border-radius: var(--muxui-semantic-shape-container-radius);
-  /* Raised over the opaque page colour, the same base the pinned cells paint, so the two meet without a seam
-     whatever the table sits on. */
-  background: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background);
+  /* Opaque raised, the same base the pinned cells paint, so the two meet without a seam whatever the table sits on. */
+  background-color: var(--muxui-semantic-surface-raised-opaque);
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
@@ -49,10 +48,10 @@
 .muxui-data-diff__after ins { text-decoration: none; }
 .muxui-data-diff__arrow { flex: none; align-self: center; color: var(--muxui-semantic-content-default); }
 .muxui-data-diff__selection { position: sticky; inset-inline-start: 0; z-index: 1; inline-size: var(--muxui-control-size-sm); padding: var(--muxui-semantic-layout-inset-small); text-align: center; vertical-align: top; }
-.muxui-data-diff__head .muxui-data-diff__selection { z-index: 2; background: linear-gradient(var(--muxui-semantic-surface-subtle), var(--muxui-semantic-surface-subtle)), linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background); }
-/* A pinned cell scrolls over the others, so it paints the table's own base, raised over the opaque page colour, under
-   the translucent change paint, matching the cells beside it. */
-.muxui-data-diff__row > .muxui-data-diff__selection { background: linear-gradient(var(--muxui-data-diff-row-background), var(--muxui-data-diff-row-background)), linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background); box-shadow: inherit; }
+.muxui-data-diff__head .muxui-data-diff__selection { z-index: 2; background: linear-gradient(var(--muxui-semantic-surface-subtle), var(--muxui-semantic-surface-subtle)) var(--muxui-semantic-surface-raised-opaque); }
+/* A pinned cell scrolls over the others, so it paints the table's own opaque raised base under the translucent change
+   paint, matching the cells beside it. */
+.muxui-data-diff__row > .muxui-data-diff__selection { background: linear-gradient(var(--muxui-data-diff-row-background), var(--muxui-data-diff-row-background)) var(--muxui-semantic-surface-raised-opaque); box-shadow: inherit; }
 .muxui-data-diff__row[data-muxui-state-selected] > .muxui-data-diff__selection::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; border-inline-start: 2px solid var(--muxui-semantic-selection-track); pointer-events: none; }
 .muxui-data-diff__selection .muxui-checkbox { position: relative; justify-content: center; inline-size: var(--muxui-control-size-sm); vertical-align: middle; }
 /* Hit-test the native input across the label target, so activation bubbles once. */

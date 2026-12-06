@@ -547,7 +547,8 @@
         "layers": {
           "semantic.surface.raised": {
             "light": "semantic.color.neutral-10",
-            "dark": "semantic.color.neutral-10"
+            "dark": "semantic.color.neutral-10",
+            "opaque": "semantic.surface.raised-opaque"
           },
           "semantic.surface.subtle": {
             "light": "semantic.color.neutral-12",
@@ -1577,7 +1578,7 @@
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Translucent raised layer for controls and content above the canvas; on the page colour it matches neutral step 10, and it tints whatever surface it sits on. A floating panel paints it over an opaque surface.background.",
+      "meaning": "Translucent raised layer for controls and content above the canvas; on the page colour it matches neutral step 10, and it tints whatever surface it sits on. A floating panel or anything that covers other content uses surface.raised-opaque instead.",
       "overridePolicy": "theme",
       "mix": {
         "space": "srgb",
@@ -1591,6 +1592,29 @@
             "space": "srgb",
             "token": "semantic.color.neutral-30",
             "color": "#00000000",
+            "weight": 0.047
+          }
+        }
+      }
+    },
+    "semantic.surface.raised-opaque": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Opaque raised surface for a floating panel or anything that covers other content: raised's own tint over surface.background, so it paints what raised paints on the page colour and, on an opaque page colour, hides what is under it. Always derived from raised: override raised instead, since a theme cannot override this token on its own.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-30",
+        "color": "semantic.surface.background",
+        "weight": 0.126
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-30",
+            "color": "semantic.surface.background",
             "weight": 0.047
           }
         }

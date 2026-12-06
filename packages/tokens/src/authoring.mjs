@@ -125,14 +125,24 @@ function assertSourceMetadata(source) {
     assertKeys(steps, ['light', 'dark'], `theme.scale.surfaces.solids.${id}`);
     if (!Object.values(steps).every(colorToken)) invalid(`theme.scale.surfaces.solids.${id}`);
   }
+  // Each layer's opaque token is a token of its own that no other surface table, the ground or another layer names.
+  const opaques = Object.values(surfaces.layers).flatMap((steps) => (isRecord(steps) && steps.opaque !== undefined ? [steps.opaque] : []));
+  const claimed = [surfaces.ground, ...Object.keys(surfaces.solids), ...Object.keys(surfaces.layers)];
+  if (new Set(opaques).size !== opaques.length || opaques.some((id) => !colorToken(id) || claimed.includes(id))) invalid('theme.scale.surfaces.layers');
   for (const [id, steps] of Object.entries(surfaces.layers)) {
     if (!colorToken(id) || Object.hasOwn(surfaces.solids, id) || !isRecord(steps)) invalid('theme.scale.surfaces.layers');
-    assertKeys(steps, ['light', 'dark', 'contrastFloor'], `theme.scale.surfaces.layers.${id}`);
+    assertKeys(steps, ['light', 'dark', 'contrastFloor', 'opaque'], `theme.scale.surfaces.layers.${id}`);
     if (steps.contrastFloor !== undefined && steps.contrastFloor !== true) invalid(`theme.scale.surfaces.layers.${id}`);
+    // The opaque token varies on the layer's mode axes only.
+    if (steps.opaque !== undefined && !sameValue(Object.keys(source.tokens[steps.opaque].modes ?? {}), Object.keys(source.tokens[id].modes ?? {}))) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
     for (const colorScheme of ['light', 'dark']) {
       // The token's own recipe in each scheme is a tint over transparent, so a palette fit can only change its tint and weight.
       const { mix } = source.tokens[id].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[id];
       if (!colorToken(steps[colorScheme]) || mix?.color !== TRANSPARENT || !colorToken(mix.token)) invalid(`theme.scale.surfaces.layers.${id}`);
+      if (steps.opaque === undefined) continue;
+      // The opaque token is the same tint at the same weight over the ground, never a recipe of its own.
+      const opaque = source.tokens[steps.opaque].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[steps.opaque];
+      if (opaque.alias !== undefined || opaque.value !== undefined || !sameValue(opaque.mix, { ...mix, color: surfaces.ground })) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
     }
   }
   if (!isRecord(scale.defaults)) invalid('theme.scale.defaults');
@@ -246,6 +256,10 @@ export function validateThemeAuthoringDocument(document, { source } = {}) {
   }
   for (const [id, token] of Object.entries(tokens)) {
     if (token.overridePolicy === 'fixed' && Object.hasOwn(document.overrides, id) && !generated?.[id]) throw new TypeError(`MUXUI_THEME_FIXED_TOKEN: ${id}`);
+  }
+  // A layer's opaque token is always derived from the layer, so a document overrides the layer instead.
+  for (const { opaque } of Object.values(source.theme.scale.surfaces.layers)) {
+    if (opaque !== undefined && Object.hasOwn(document.overrides, opaque)) throw new TypeError(`MUXUI_THEME_DERIVED_TOKEN: ${opaque}`);
   }
   compilePureTokenGraph(source, {
     overrides: document.overrides,
@@ -443,8 +457,39 @@ function composedSurfaces(source, overrides, colorScheme) {
       ? { ...typedColor(mixColor(tokens[fit.tint].value, TRANSPARENT, fit.weight)), mix: { space: 'srgb', token: fit.tint, color: TRANSPARENT, weight: fit.weight } }
       // The solid step itself, as an opaque composed surface paints it: at weight 1 the ground does not show.
       : { ...typedColor(request.solid), mix: { space: 'srgb', token: step[colorScheme], color: ground, weight: 1 } };
+    if (step.opaque !== undefined) output[step.opaque] = opaqueLayer({ ...tokens, [id]: output[id] }, id, ground);
   }
   return output;
+}
+
+/*
+ * A layer's opaque token: what the layer paints over the page colour, as one colour. An opaque tint over transparent is
+ * the same tint at the same weight over the page colour; an opaque layer (its solid step, or a document's opaque colour)
+ * keeps its own recipe; any other colour a document gives the layer is composited onto the page colour. `tokens` holds the
+ * layer as `id`, as composedChannels reads it.
+ */
+function opaqueLayer(tokens, id, ground) {
+  const { value, mix } = tokens[id];
+  if (mix?.color === TRANSPARENT && composedChannels(tokens, mix.token)[3] === 1) {
+    return { ...typedColor(mixColor(tokens[mix.token].value, tokens[ground].value, mix.weight)), mix: { ...mix, color: ground } };
+  }
+  const layer = composedChannels(tokens, id);
+  if (layer[3] === 1) return { ...typedColor(value), ...(mix ? { mix: structuredClone(mix) } : {}) };
+  // Source over: the layer at its alpha on the page colour, rounded once.
+  const page = composedChannels(tokens, ground);
+  const alpha = layer[3] + page[3] * (1 - layer[3]);
+  const composite = [0, 1, 2].map((index) => (alpha === 0 ? 0 : (layer[index] * layer[3] + page[index] * page[3] * (1 - layer[3])) / alpha));
+  const encoded = [...composite, alpha * 255].map((channel) => Math.round(channel).toString(16).padStart(2, '0'));
+  return typedColor(`#${encoded.slice(0, alpha === 1 ? 3 : 4).join('')}`);
+}
+
+// Where a document sets a layer itself, its opaque token follows that value rather than the fitted one.
+function documentOpaqueLayers(source, overrides, assigned, options) {
+  const { ground, layers } = source.theme.scale.surfaces;
+  const set = Object.entries(layers).filter(([id, { opaque }]) => opaque !== undefined && Object.hasOwn(assigned, id));
+  if (set.length === 0) return {};
+  const { tokens } = compilePureTokenGraph(source, { ...options, overrides });
+  return Object.fromEntries(set.map(([id, { opaque }]) => [opaque, opaqueLayer(tokens, id, ground)]));
 }
 
 export function generateScaleTheme(inputs) {
@@ -570,14 +615,15 @@ export function compileThemeAuthoringDocument(document, { source, target = 'web.
   };
   // Surfaces are fitted to the theme's own steps, Scale or not, and sit under the document's overrides;
   // every other generated value sits over them.
-  const overrides = { ...composedSurfaces(source, assigned, selectedModes.colorScheme), ...assigned };
-  const graph = compilePureTokenGraph(source, {
+  const fitted = { ...composedSurfaces(source, assigned, selectedModes.colorScheme), ...assigned };
+  const options = {
     modes: selectedModes,
     responsive,
-    overrides,
     allowReferenceOverrides: (id) => generated !== null && Object.hasOwn(generated.assignments, id),
     fail: (code, message) => { throw new TypeError(`${code}: ${message}`); },
-  });
+  };
+  const overrides = { ...fitted, ...documentOpaqueLayers(source, fitted, assigned, options) };
+  const graph = compilePureTokenGraph(source, { ...options, overrides });
   const tokens = graph.tokens;
   if (target === 'web.css') return { css: `${selector} {\n${Object.values(tokens).sort((left, right) => left.id.localeCompare(right.id)).map((token) => cssDeclaration(token, graph.dependencies)).join('\n')}\n}`, tokens, modes: graph.modes, diagnostics };
   const native = nativeTheme(tokens, target, rootFontSizePx);

@@ -48,8 +48,8 @@
 	padding: var(--muxui-reference-dimension-space-3xs) var(--muxui-reference-dimension-space-xs);
 	border: 1px solid var(--muxui-semantic-border-default);
 	border-radius: var(--muxui-semantic-control-radius);
-	/* It floats over the header when focused, so raised sits on an opaque page colour. */
-	background: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background);
+	/* It floats over the header when focused, so it paints opaque raised. */
+	background-color: var(--muxui-semantic-surface-raised-opaque);
 	color: var(--muxui-semantic-content-strong);
 	transform: translateY(-300%);
 }

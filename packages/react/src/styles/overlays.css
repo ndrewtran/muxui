@@ -63,8 +63,8 @@
   max-inline-size: calc(100vw - (2 * var(--muxui-semantic-layout-viewport-inset)) - (2 * var(--muxui-semantic-layout-inset-large)) - 2px);
   max-height: min(90vh, 40rem);
   overflow-y: auto;
-  /* The raised surface is translucent, so the dialog paints it over the opaque page colour. */
-  background: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background);
+  /* Opaque raised, so the dialog hides the page under it. */
+  background-color: var(--muxui-semantic-surface-raised-opaque);
   border: 1px solid var(--muxui-semantic-border-subtle);
   border-radius: var(--muxui-semantic-shape-overlay-radius);
   box-shadow: var(--muxui-semantic-elevation-modal);
@@ -452,8 +452,7 @@
    strong surface an unscoped Popover uses is inverted against its page, so Mux UI components inside, whose text follows
    the scope's scheme, would not read on it. */
 .muxui-popover__positioner[data-muxui-color-scheme] .muxui-popover {
-  /* The popup surface is translucent, so it is painted over the opaque page colour. */
-  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
+  background-color: var(--muxui-popup-bg);
   border-color: var(--muxui-popup-border-color);
   color: var(--muxui-semantic-content-default);
   box-shadow: var(--muxui-popup-shadow);
@@ -578,7 +577,7 @@
   font-size: var(--muxui-semantic-typography-small-size);
   line-height: var(--muxui-semantic-typography-body-line-height);
   pointer-events: auto;
-  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
+  background-color: var(--muxui-popup-bg);
   border: 1px solid var(--muxui-popup-border-color);
   border-inline-start-width: 0.25rem;
   border-radius: var(--muxui-semantic-control-radius);

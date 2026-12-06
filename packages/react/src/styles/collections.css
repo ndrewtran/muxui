@@ -819,7 +819,7 @@
   isolation: isolate;
   max-height: 17.5rem;
   padding: var(--muxui-semantic-layout-inset-tight);
-  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
+  background-color: var(--muxui-popup-bg);
   border: 1px solid var(--muxui-popup-border-color);
   border-radius: var(--muxui-semantic-control-radius);
   box-shadow: var(--muxui-popup-shadow);
@@ -960,7 +960,7 @@
   width: max-content;
   position: relative;
   isolation: isolate;
-  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
+  background-color: var(--muxui-popup-bg);
   border-color: var(--muxui-semantic-border-strong);
   color: var(--muxui-semantic-content-default);
 }
@@ -3757,7 +3757,7 @@
   display: block;
   max-height: none;
   padding: var(--muxui-semantic-layout-inset-tight);
-  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
+  background-color: var(--muxui-popup-bg);
   border: 1px solid var(--muxui-popup-border-color);
   border-radius: var(--muxui-semantic-control-radius);
   box-shadow: var(--muxui-popup-shadow);
