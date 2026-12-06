@@ -1,0 +1,159 @@
+{
+  "schema": "muxui-declaration-reference-v1",
+  "owner": "empty-state",
+  "sources": { "empty-state": "packages/react/src/supplemental/empty-state.ts" },
+  "exports": [
+    {
+      "name": "EmptyState",
+      "entry": ".",
+      "module": "empty-state",
+      "kind": "component",
+      "parts": [
+        {
+          "member": null,
+          "form": "forwardRef",
+          "members": [
+            {
+              "name": "title",
+              "type": "React.ReactNode",
+              "doc": "What is empty, in a few words, such as No bookmarks or No results."
+            },
+            {
+              "name": "description",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A sentence or two on why it is empty or what to do next."
+            },
+            {
+              "name": "icon",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A decorative icon above the title, hidden from assistive technology."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "Controls under the text, such as a Button that adds the first item or clears the filters."
+            },
+            {
+              "name": "size",
+              "optional": true,
+              "type": "EmptyStateSize",
+              "values": ["sm", "md"],
+              "refs": ["empty-state#EmptyStateSize"],
+              "doc": "md for a page or a panel; sm, with a smaller icon, title and inset, for a side pane or a collection's empty slot."
+            },
+            {
+              "name": "headingLevel",
+              "optional": true,
+              "type": "EmptyStateHeadingLevel",
+              "values": [2, 3, 4, 5, 6],
+              "refs": ["empty-state#EmptyStateHeadingLevel"],
+              "doc": "Makes the title a heading of this level, for an empty state that stands for a whole page or section. Without it the title is a paragraph."
+            }
+          ],
+          "ref": { "type": "HTMLDivElement" },
+          "natives": [
+            {
+              "type": "React.HTMLAttributes<HTMLDivElement>",
+              "omit": [
+                "title",
+                "description",
+                "icon",
+                "actions",
+                "size",
+                "headingLevel",
+                "children",
+                "dangerouslySetInnerHTML"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "types": [
+    {
+      "id": "empty-state#EmptyStateHeadingLevel",
+      "name": "EmptyStateHeadingLevel",
+      "module": "empty-state",
+      "public": [
+        { "entry": ".", "name": "EmptyStateHeadingLevel" }
+      ],
+      "owner": "empty-state",
+      "text": "type EmptyStateHeadingLevel = 2 | 3 | 4 | 5 | 6;",
+      "values": [2, 3, 4, 5, 6]
+    },
+    {
+      "id": "empty-state#EmptyStateOwnProps",
+      "name": "EmptyStateOwnProps",
+      "module": "empty-state",
+      "text": "type EmptyStateOwnProps = {\n  title: React.ReactNode;\n  description?: React.ReactNode;\n  icon?: React.ReactNode;\n  actions?: React.ReactNode;\n  size?: EmptyStateSize;\n  headingLevel?: EmptyStateHeadingLevel;\n};",
+      "members": [
+        {
+          "name": "title",
+          "type": "React.ReactNode",
+          "doc": "What is empty, in a few words, such as No bookmarks or No results."
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A sentence or two on why it is empty or what to do next."
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative icon above the title, hidden from assistive technology."
+        },
+        {
+          "name": "actions",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "Controls under the text, such as a Button that adds the first item or clears the filters."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "EmptyStateSize",
+          "values": ["sm", "md"],
+          "refs": ["empty-state#EmptyStateSize"],
+          "doc": "md for a page or a panel; sm, with a smaller icon, title and inset, for a side pane or a collection's empty slot."
+        },
+        {
+          "name": "headingLevel",
+          "optional": true,
+          "type": "EmptyStateHeadingLevel",
+          "values": [2, 3, 4, 5, 6],
+          "refs": ["empty-state#EmptyStateHeadingLevel"],
+          "doc": "Makes the title a heading of this level, for an empty state that stands for a whole page or section. Without it the title is a paragraph."
+        }
+      ],
+      "refs": ["empty-state#EmptyStateSize", "empty-state#EmptyStateHeadingLevel"]
+    },
+    {
+      "id": "empty-state#EmptyStateProps",
+      "name": "EmptyStateProps",
+      "module": "empty-state",
+      "public": [
+        { "entry": ".", "name": "EmptyStateProps" }
+      ],
+      "owner": "empty-state",
+      "text": "type EmptyStateProps = EmptyStateOwnProps & Omit<React.HTMLAttributes<HTMLDivElement>, keyof EmptyStateOwnProps | 'children' | 'dangerouslySetInnerHTML'>;",
+      "refs": ["empty-state#EmptyStateOwnProps"]
+    },
+    {
+      "id": "empty-state#EmptyStateSize",
+      "name": "EmptyStateSize",
+      "module": "empty-state",
+      "public": [
+        { "entry": ".", "name": "EmptyStateSize" }
+      ],
+      "owner": "empty-state",
+      "text": "type EmptyStateSize = 'sm' | 'md';",
+      "values": ["sm", "md"]
+    }
+  ]
+}

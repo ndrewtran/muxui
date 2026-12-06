@@ -563,6 +563,25 @@
         { "name": "DisclosureProps", "kind": "type", "owner": "disclosure", "module": "components" },
         { "name": "DropZone", "kind": "value", "owner": "drop-zone", "module": "overlays" },
         { "name": "DropZoneProps", "kind": "type", "owner": "drop-zone", "module": "overlays" },
+        { "name": "EmptyState", "kind": "value", "owner": "empty-state", "module": "empty-state" },
+        {
+          "name": "EmptyStateHeadingLevel",
+          "kind": "type",
+          "owner": "empty-state",
+          "module": "empty-state"
+        },
+        {
+          "name": "EmptyStateProps",
+          "kind": "type",
+          "owner": "empty-state",
+          "module": "empty-state"
+        },
+        {
+          "name": "EmptyStateSize",
+          "kind": "type",
+          "owner": "empty-state",
+          "module": "empty-state"
+        },
         {
           "name": "FieldInputProps",
           "kind": "type",
@@ -1801,6 +1820,7 @@
     "disclosure": "disclosure.json",
     "disclosure-group": "disclosure-group.json",
     "drop-zone": "drop-zone.json",
+    "empty-state": "empty-state.json",
     "file-trigger": "file-trigger.json",
     "form": "form.json",
     "grid-list": "grid-list.json",

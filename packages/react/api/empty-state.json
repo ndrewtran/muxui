@@ -1,0 +1,129 @@
+{
+  "schema": "muxui-derived-api-v1",
+  "generatedFrom": "packages/react/src/supplemental/empty-state.ts",
+  "component": "muxui:component:empty-state",
+  "binding": "web.react",
+  "export": "EmptyState",
+  "api": {
+    "props": [
+      "title",
+      "description",
+      "icon",
+      "actions",
+      "size",
+      "headingLevel"
+    ],
+    "events": [],
+    "defaults": {
+      "size": "md"
+    },
+    "propDetails": {
+      "title": {
+        "type": {
+          "kind": "host",
+          "name": "React.ReactNode"
+        },
+        "required": true,
+        "description": "What is empty, in a few words, such as No bookmarks or No results."
+      },
+      "description": {
+        "type": {
+          "kind": "host",
+          "name": "React.ReactNode"
+        },
+        "required": false,
+        "description": "A sentence or two on why it is empty or what to do next."
+      },
+      "icon": {
+        "type": {
+          "kind": "host",
+          "name": "React.ReactNode"
+        },
+        "required": false,
+        "description": "A decorative icon above the title, hidden from assistive technology."
+      },
+      "actions": {
+        "type": {
+          "kind": "host",
+          "name": "React.ReactNode"
+        },
+        "required": false,
+        "description": "Controls under the text, such as a Button that adds the first item or clears the filters."
+      },
+      "size": {
+        "type": {
+          "kind": "reference",
+          "name": "EmptyStateSize"
+        },
+        "required": false,
+        "enum": [
+          "sm",
+          "md"
+        ],
+        "description": "md for a page or a panel; sm, with a smaller icon, title and inset, for a side pane or a collection's empty slot."
+      },
+      "headingLevel": {
+        "type": {
+          "kind": "reference",
+          "name": "EmptyStateHeadingLevel"
+        },
+        "required": false,
+        "enum": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "description": "Makes the title a heading of this level, for an empty state that stands for a whole page or section. Without it the title is a paragraph."
+      }
+    },
+    "eventDetails": {},
+    "types": {
+      "EmptyStateHeadingLevel": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": 2
+            },
+            {
+              "kind": "literal",
+              "value": 3
+            },
+            {
+              "kind": "literal",
+              "value": 4
+            },
+            {
+              "kind": "literal",
+              "value": 5
+            },
+            {
+              "kind": "literal",
+              "value": 6
+            }
+          ]
+        },
+        "description": "The heading levels an EmptyState title can take."
+      },
+      "EmptyStateSize": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "sm"
+            },
+            {
+              "kind": "literal",
+              "value": "md"
+            }
+          ]
+        },
+        "description": "The sizes of an EmptyState: md for a page or a panel, sm for a side pane or a collection's empty slot."
+      }
+    }
+  }
+}

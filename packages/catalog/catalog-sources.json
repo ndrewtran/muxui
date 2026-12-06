@@ -1899,6 +1899,22 @@
     {
       "family": "example",
       "path": "catalog/components/tree/examples/react/trailing.example.json"
+    },
+    {
+      "family": "component",
+      "path": "catalog/components/empty-state/artifact.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/empty-state/examples/react/basic.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/empty-state/examples/react/side-pane.example.json"
+    },
+    {
+      "family": "guide",
+      "path": "catalog/guides/empty-state-usage.json"
     }
   ]
 }

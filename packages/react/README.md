@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:2461e89b42d8b092397981c671ea9c02db68c43fce2b3c36e83c0fb684890b43 -->
+<!-- @generated-content-sha256: sha256:ffcb0a80e5386f0845ba2134907104a7ed1f8df1b9cc44a805847f21481f405b -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -178,6 +178,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Disclosure | experimental | . | .muxui-disclosure | title, expanded, defaultExpanded, disabled, id |
 | DisclosureGroup | experimental | . | .muxui-disclosure-group | expandedIds, defaultExpandedIds, multiple, disabled |
 | DropZone | experimental | . | .muxui-drop-zone | disabled |
+| EmptyState | experimental | . | .muxui-empty-state | title, description, icon, actions, size, headingLevel |
 | FileTrigger | experimental | . | .muxui-file-trigger | acceptedFileTypes, allowsMultiple, acceptDirectory, defaultCamera, disabled |
 | Form | experimental | . | .muxui-form | validationBehavior, validationErrors |
 | GridList | experimental | . | .muxui-grid-list | items, selectedIds, defaultSelectedIds, disabled, selectionMode, layout, orientation; item: id, textValue, disabled |
