@@ -416,13 +416,18 @@ function parseInline(source: string, images: boolean): Piece[] {
   while (pos < source.length) {
     const code = source.charCodeAt(pos);
     if (code === 10) {
-      // Two or more spaces before a line end make a hard break; otherwise the line end is a space.
+      // Two or more spaces right before a line end make a hard break; otherwise the line end is a space. Either way the
+      // spaces and tabs that end the line go, as do those that start the next.
       let spaces = 0;
+      let counting = true;
       while (chunks.length > 0) {
         const chunk = chunks[chunks.length - 1];
         let index = chunk.length;
-        while (index > 0 && chunk.charCodeAt(index - 1) === 32) index -= 1;
-        spaces += chunk.length - index;
+        while (index > 0 && isBlank(chunk.charCodeAt(index - 1))) {
+          if (chunk.charCodeAt(index - 1) !== 32) counting = false;
+          if (counting) spaces += 1;
+          index -= 1;
+        }
         if (index > 0) {
           if (index < chunk.length) chunks[chunks.length - 1] = chunk.slice(0, index);
           break;
@@ -432,7 +437,7 @@ function parseInline(source: string, images: boolean): Piece[] {
       if (spaces >= 2) push(ATOM_BREAK, '');
       else chunks.push(' ');
       pos += 1;
-      while (source.charCodeAt(pos) === 32) pos += 1;
+      while (isBlank(source.charCodeAt(pos))) pos += 1;
     } else if (code === 92) {
       const next = source.charCodeAt(pos + 1);
       if (next === 10) {

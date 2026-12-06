@@ -65,6 +65,8 @@ test('headings 1 to 6 round trip, setext headings read as ATX, and a closing seq
 
 test('paragraphs join soft line breaks with a space and lose the spaces at their edges', () => {
   roundTrip('one\ntwo\n\n  three  \n\n   four\n\n\tcode', doc(p(t('one two')), p(t('three')), p(t('four')), code('code')), 'one two\n\nthree\n\nfour\n\n```\ncode\n```');
+  // Tabs at a line end go too; only two or more spaces right before it make a hard break.
+  roundTrip('a\t\nb \t\nc  \t\nd\t  \ne', doc(p(t('a b c d'), br, t('e'))), 'a b c d\\\ne');
 });
 
 test('nested bullet and ordered lists keep their structure and start numbers', () => {
