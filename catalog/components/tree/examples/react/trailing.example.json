@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:tree-trailing-react",
+  "kind": "example",
+  "name": "Tree with counts",
+  "summary": "End each folder row with its item count in a column that lines up across depths, read with the row's name.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:tree#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 3
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/tree/examples/react/trailing.tsx"
+}

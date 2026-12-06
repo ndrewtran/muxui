@@ -571,6 +571,7 @@ export const partRows: readonly PartRow[] = [
   { family: 'tooltip', part: 'tooltip', disposition: 'root-element', hook: 'muxui-tooltip' },
   { family: 'tree', part: 'root', disposition: 'class', hook: 'muxui-tree' },
   { family: 'tree', part: 'item', disposition: 'class', hook: 'muxui-tree__item' },
+  { family: 'tree', part: 'trailing', disposition: 'class', hook: 'muxui-tree__trailing' },
   { family: 'tree', part: 'children', disposition: 'none', reason: 'children' },
   { family: 'virtualizer', part: 'root', disposition: 'class', hook: 'muxui-virtualizer' },
   { family: 'virtualizer', part: 'viewport', disposition: 'root-element', hook: 'muxui-virtualizer' },

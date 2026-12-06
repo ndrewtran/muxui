@@ -3907,6 +3907,17 @@
 
 .muxui-tree__item-label {
   position: static;
+  min-inline-size: 0;
+}
+
+/* The trailing slot ends every row at the same inline edge, whatever the row's depth or label, so counts and actions line up in
+   a column. It keeps its own width; a long label wraps before it. */
+.muxui-tree__trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--muxui-semantic-layout-tight-gap);
+  margin-inline-start: auto;
 }
 
 @scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {

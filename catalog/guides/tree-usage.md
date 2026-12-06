@@ -23,6 +23,15 @@ Tree defaults to single selection, where a click runs `onAction` only while noth
 
 Items nest through a children list. Give every item an id that is unique across the whole tree, not only among its siblings, and keep it stable when the data changes. The selected and expanded lists name items by id, so an id taken from an item's position, or shared between branches, can end up attached to a different item after the items reorder. A disabled item also disables every item inside it. The Controlled Tree example keeps selection and expansion in state and reverses the sibling order, and both stay with the same items.
 
+## Counts and actions
+
+Give an item `trailing` content to end its row with a count or an action. Every row's trailing content ends at the same edge, whatever its depth, so the counts line up in a column. Use a plain [Badge](/components/badge/) for a count.
+
+- The row is read by its `textValue`, not by its trailing content, so put the words of a count there too, such as Reading, 12 items.
+- Use a Mux UI control, such as a [Button](/components/button/), for an action. It is reached from its row with the Right arrow, and pressing it neither selects nor expands the row.
+
+The Tree with counts example ends each folder with its item count.
+
 ## Content
 
 - Label each item with its own name, such as Components or README.md, not its path.

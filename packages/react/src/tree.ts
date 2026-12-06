@@ -15,6 +15,8 @@ import type { MuxUIAriaAccessibleName } from './fields.ts';
 export interface MuxUITreeItem extends MuxUICollectionItem {
   children?: MuxUITreeItem[];
   items?: MuxUITreeItem[];
+  /** Content at the inline end of the row, such as a count or an action, aligned with every other row's. It is not part of the row's name, which is its `textValue`, so put the words of a count there when the row should be read with it. A Mux UI control in it, such as a Button, is reached from its row with the Right arrow, and pressing it neither selects nor expands the row. */
+  trailing?: ReactNode;
 }
 
 // The accessible name's arms (aria-label and aria-labelledby) and className stay in the public type and are
@@ -23,7 +25,7 @@ export interface MuxUITreeItem extends MuxUICollectionItem {
 
 /** The props Mux UI defines for Tree. Tree takes no `children`: its items come from `items`. */
 export type TreeOwnProps = {
-  /** The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants. */
+  /** The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, `trailing` content, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants. */
   items?: MuxUITreeItem[];
   /** The selected item ids when the caller controls the selection, or `'all'`. */
   selectedIds?: MuxUISelection;
@@ -56,6 +58,7 @@ type TreeRenderProps = TreeProps & { children?: unknown };
 interface NormalizedTreeItem extends NormalizedItem {
   disabled: boolean;
   children: NormalizedTreeItem[];
+  trailing?: ReactNode;
 }
 
 function normalizeTreeItems(items: MuxUITreeItem[] = [], used = new Set<string>(), parentDisabled = false): NormalizedTreeItem[] {
@@ -144,7 +147,8 @@ function treeItem(item: NormalizedTreeItem, expansionTrigger: TreeExpansionTrigg
         rowExpansion.toggleKey = rowExpansionEnabled ? () => state.toggleKey(item.id) : undefined;
         return React.createElement('div', { className: 'muxui-tree__item-content' },
           nested.length ? React.createElement(IconButton, { slot: 'chevron', 'aria-label': 'Toggle', disabled: item.disabled, className: 'muxui-tree__toggle' }, React.createElement(ChevronRightIcon, { className: 'muxui-tree__toggle-icon', 'aria-hidden': 'true', focusable: 'false', fill: 'currentColor', strokeWidth: 0, size: 16 })) : null,
-          React.createElement('span', { className: 'muxui-tree__item-label' }, item.label));
+          React.createElement('span', { className: 'muxui-tree__item-label' }, item.label),
+          item.trailing != null && item.trailing !== false ? React.createElement('span', { className: 'muxui-tree__trailing' }, item.trailing) : null);
       },
     }),
     nested.map((child) => React.cloneElement(treeItem(child, expansionTrigger, treeDisabled), { key: child.id })));
