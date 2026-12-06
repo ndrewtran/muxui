@@ -798,8 +798,8 @@ test('E-G1.0-04 requirement digests track exact semantic closure only', () => {
 });
 
 // What each component's code reads from the motion tokens, per its record: a bounce change on a consumed spring role, or an edit to a
-// consumed spinner token, must move the requirement digest, and a change to any other spring or spinner token must not. IconButton shows
-// its pending spinner without animation, so it reads the Button spring but none of the spinner tokens.
+// consumed spinner token, must move the requirement digest, and a change to any other spring or spinner token must not. IconButton spins
+// Button's pending spinner, so it reads the Button spring and every spinner token.
 const SPINNER_EDITS = {
   'semantic.motion.progress-spin-duration': (token) => { token.value += 100; },
   'semantic.motion.progress-sweep-duration': (token) => { token.value += 100; },
@@ -809,7 +809,7 @@ const SPINNER_EDITS = {
 const MOTION_CONSUMERS = {
   tooltip: { springs: ['dismiss', 'reveal'], spinner: [] },
   button: { springs: ['interaction'], spinner: Object.keys(SPINNER_EDITS) },
-  'icon-button': { springs: ['interaction'], spinner: [] },
+  'icon-button': { springs: ['interaction'], spinner: Object.keys(SPINNER_EDITS) },
   'alert-dialog': { springs: ['interaction', 'modal', 'modal-dismiss'], spinner: [] },
   disclosure: { springs: ['content-resize', 'dismiss', 'interaction', 'reveal', 'state'], spinner: [] },
 };

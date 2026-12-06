@@ -54,7 +54,16 @@ test('IconButton hydrates, activates by keyboard, preserves pending focus/name/s
       }
       assert.ok(widths[0] < widths[1] && widths[1] < widths[2]);
     }
-    assert.equal(await action.locator('.muxui-button__spinner').evaluate((node) => getComputedStyle(node).animationName), 'none');
+    // The pending spinner runs Button's animations; both reduced-motion routes stop them.
+    const spinnerAnimations = () => action.evaluate((node) => ['.muxui-button__spinner', '.muxui-button__spinner-arc'].map((part) => getComputedStyle(node.querySelector(part)).animationName));
+    assert.deepEqual(await spinnerAnimations(), ['muxui-button-spinner-rotate', 'muxui-button-spinner-dash']);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.deepEqual(await spinnerAnimations(), ['none', 'none']);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.locator('html').evaluate((node) => node.setAttribute('data-muxui-motion', 'reduced'));
+    assert.deepEqual(await spinnerAnimations(), ['none', 'none']);
+    await page.locator('html').evaluate((node) => node.removeAttribute('data-muxui-motion'));
+    assert.deepEqual(await spinnerAnimations(), ['muxui-button-spinner-rotate', 'muxui-button-spinner-dash']);
     await page.getByRole('button', { name: 'Save form', exact: true }).click();
     assert.equal(await page.locator('#submitted').textContent(), 'save');
     assert.deepEqual(errors, [], errors.join('\n'));

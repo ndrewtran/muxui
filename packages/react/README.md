@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:e94c073e827b40e8e09bed8918cd854f1298aecc33e187018f8326eb6f5dd4d0 -->
+<!-- @generated-content-sha256: sha256:444308efe7b61a1bfd05f8d4f8284ea5d9231f48dd1b5e829c6bb48fbb9e02ee -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -548,7 +548,7 @@ Public parts: `root`, `label`.
 - Composes Mux Button; onActivate, refs, form attributes, and finite variants follow Button.
 - Renders caller-supplied icon children in a decorative wrapper.
 - Square sm, md, and lg sizes follow Mux minimum control heights; pending replaces the icon without changing geometry.
-- The pending indicator is static; showTextWhileLoading is not part of this icon-only API.
+- The pending spinner animates like Button's and stops under reduced motion; showTextWhileLoading is not part of this icon-only API.
 - The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate.
 
 Public parts: `root`, `icon`.

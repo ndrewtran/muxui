@@ -31,7 +31,7 @@
           "kind": "boolean"
         },
         "required": false,
-        "description": "Marks an action in flight: a static indicator replaces the icon, and the IconButton stays focusable and named but does not activate."
+        "description": "Marks an action in flight: a spinner replaces the icon, and the IconButton stays focusable and named but does not activate."
       },
       "variant": {
         "type": {

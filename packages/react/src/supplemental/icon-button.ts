@@ -13,7 +13,7 @@ import type { ButtonActivationEvent, ButtonProps, ButtonSize, ButtonVariant } fr
 type IconButtonOwnProps = {
   /** Applies the native disabled attribute: the IconButton is neither focusable nor activatable. */
   disabled?: boolean;
-  /** Marks an action in flight: a static indicator replaces the icon, and the IconButton stays focusable and named but does not activate. */
+  /** Marks an action in flight: a spinner replaces the icon, and the IconButton stays focusable and named but does not activate. */
   pending?: boolean;
   /** Button's visual recipe, chosen by where the icon sits and what it does. */
   variant?: ButtonVariant;
