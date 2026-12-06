@@ -24,6 +24,7 @@ test('EmptyState renders its parts in order, with a decorative icon and no role'
 });
 
 test('an EmptyState title is a heading of headingLevel when one is given', () => {
+  assert.equal(parse(h(EmptyState, { title: 'No projects', headingLevel: 1 })).querySelector('.muxui-empty-state__title').tagName, 'H1');
   assert.equal(parse(h(EmptyState, { title: 'No projects', headingLevel: 2 })).querySelector('.muxui-empty-state__title').tagName, 'H2');
   assert.equal(parse(h(EmptyState, { title: 'No projects', headingLevel: 6 })).querySelector('.muxui-empty-state__title').tagName, 'H6');
 });
@@ -31,9 +32,20 @@ test('an EmptyState title is a heading of headingLevel when one is given', () =>
 test('EmptyState refuses a missing title, an unknown size or heading level, and keeps children and HTML off the root', () => {
   assert.throws(() => renderToString(h(EmptyState, { title: '' })), /EmptyState needs a title that says what is empty\./u);
   assert.throws(() => renderToString(h(EmptyState, {})), /EmptyState needs a title/u);
+  for (const title of ['  ', h(React.Fragment), h(React.Fragment, null, ' ', null), [false, ''], h('span', null, '')]) {
+    assert.throws(() => renderToString(h(EmptyState, { title })), /EmptyState needs a title/u);
+  }
+  assert.equal(parse(h(EmptyState, { title: h(React.Fragment, null, h('b', null, 3), ' tabs') })).querySelector('.muxui-empty-state__title').textContent, '3 tabs');
   assert.throws(() => renderToString(h(EmptyState, { title: 'x', size: 'lg' })), /EmptyState size must be one of: sm, md\./u);
-  assert.throws(() => renderToString(h(EmptyState, { title: 'x', headingLevel: 1 })), /EmptyState headingLevel must be one of: 2, 3, 4, 5, 6\./u);
+  for (const headingLevel of [0, 7, '2']) {
+    assert.throws(() => renderToString(h(EmptyState, { title: 'x', headingLevel })), /EmptyState headingLevel must be one of: 1, 2, 3, 4, 5, 6\./u);
+  }
   const root = parse(h(EmptyState, { title: 'Empty', dangerouslySetInnerHTML: { __html: '<b>raw</b>' } }, 'stray child'));
   assert.equal(root.querySelector('b'), null);
   assert.doesNotMatch(root.textContent, /stray child/u);
+});
+
+test('EmptyState is silent by default and takes a role the caller gives it', () => {
+  assert.equal(parse(h(EmptyState, { title: 'No results' })).getAttribute('role'), null);
+  assert.equal(parse(h(EmptyState, { title: 'No results', role: 'status' })).getAttribute('role'), 'status');
 });

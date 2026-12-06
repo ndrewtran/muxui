@@ -16,8 +16,8 @@ Use EmptyState for an area that holds nothing yet or nothing that matches, such 
 
 ## Headings and announcements
 
-- Give a `headingLevel` when the empty state stands for a whole page or section, so the page outline keeps its heading. Inside a list or a pane, leave it out and the title is a paragraph.
-- EmptyState announces nothing. When it replaces results after a search or a filter, announce the result count from the search, such as No results, so people who cannot see the area hear it.
+- Give a `headingLevel` when the empty state stands for a whole page or section, so the page outline keeps its heading: 1 when it is the whole page, otherwise the level of the section. Inside a list or a pane, leave it out and the title is a paragraph.
+- By default EmptyState announces nothing. When it replaces results after a search or a filter, announce the result count from the search, such as No results, so people who cannot see the area hear it. Give the EmptyState the status role only when nothing else announces the change.
 
 The Basic React EmptyState example fills an empty bookmarks page. The Small EmptyState in a side pane example shows a search with no matches in a narrow pane.
 
