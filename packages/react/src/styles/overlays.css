@@ -10,7 +10,7 @@
   font-size: var(--muxui-semantic-typography-body-size);
   color: var(--muxui-semantic-color-neutral-50);
   background-color: var(--muxui-semantic-surface-canvas);
-  border: 2px dashed var(--muxui-semantic-color-neutral-26);
+  border: 2px dashed var(--muxui-semantic-field-border);
   border-radius: var(--muxui-semantic-shape-radius-s);
   outline: none;
   transition:
@@ -41,15 +41,13 @@
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-drop-zone {
-    background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-default-100) 85%, black);
-    border-color: var(--muxui-semantic-color-neutral-26);
+    background-color: var(--muxui-semantic-surface-canvas);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-drop-zone[data-muxui-state-drop-target] {
-    border-color: var(--muxui-semantic-action-selection-background);
-    color: var(--muxui-semantic-action-selection-background);
+    border-color: var(--muxui-semantic-selection-track);
   }
 }
 /* MuxUI component source: file-trigger.css */
@@ -102,7 +100,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-weight: var(--muxui-semantic-typography-body-weight);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-prose-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 .muxui-dialog__description,
@@ -110,7 +108,7 @@
   margin: 0;
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-prose-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 .muxui-dialog__actions {
@@ -122,11 +120,7 @@
 /* Match the modal recipe while keeping Mux UI's RAC dialog
  * structure, focus scope, and close-button semantics intact. */
 .muxui-dialog {
-  box-shadow:
-    0 2.7px 3.6px -5px rgb(0 0 0 / 4%),
-    0 7.5px 10px -5px rgb(0 0 0 / 6%),
-    0 18px 24.1px -5px rgb(0 0 0 / 8%),
-    0 60px 80px -5px rgb(0 0 0 / 10%);
+  box-shadow: var(--muxui-semantic-elevation-modal);
 }
 
 .muxui-dialog__title {
@@ -136,7 +130,7 @@
 .muxui-dialog__description,
 .muxui-dialog__content,
 .muxui-dialog__content > p {
-  color: var(--muxui-semantic-color-neutral-default-70);
+  color: var(--muxui-semantic-content-label-muted);
 }
 
 .muxui-dialog__close {
@@ -314,10 +308,7 @@
   color: var(--muxui-semantic-content-on-strong);
   font-family: var(--muxui-semantic-typography-text-font-family);
   line-height: var(--muxui-semantic-typography-text-line-height);
-  box-shadow:
-    0 4px 4px -10px rgb(0 0 0 / 4%),
-    0 13px 13px -10px rgb(0 0 0 / 6%),
-    0 40px 60px -10px rgb(0 0 0 / 8%);
+  box-shadow: var(--muxui-semantic-elevation-overlay);
 }
 
 /* RAC positions bottom popovers one pixel lower than the base popup recipe. */
@@ -340,13 +331,6 @@
   font-size: var(--muxui-semantic-typography-small-size);
   font-weight: var(--muxui-semantic-typography-body-weight);
   line-height: var(--muxui-semantic-typography-text-line-height);
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-popover {
-    background-color: var(--muxui-semantic-color-neutral-default-18);
-    border-color: var(--muxui-semantic-color-neutral-default-5);
-  }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
@@ -383,10 +367,7 @@
   background-color: var(--muxui-semantic-color-neutral-default-10);
   border: 1px solid var(--muxui-semantic-color-neutral-default-20);
   border-radius: var(--muxui-semantic-shape-container-radius);
-  box-shadow:
-    0 4px 4px -10px rgb(0 0 0 / 4%),
-    0 13px 13px -10px rgb(0 0 0 / 6%),
-    0 40px 60px -10px rgb(0 0 0 / 8%);
+  box-shadow: var(--muxui-semantic-elevation-overlay);
   padding: var(--muxui-semantic-layout-inset-medium);
   max-width: 20rem;
   outline: none;
@@ -481,7 +462,7 @@
   align-items: start;
   width: 100%;
   padding: var(--muxui-semantic-layout-control-inset);
-  color: var(--muxui-semantic-color-neutral-90);
+  color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
   line-height: var(--muxui-semantic-typography-body-line-height);
@@ -496,7 +477,7 @@
 }
 
 .muxui-toast[data-muxui-variant='neutral'] {
-  border-inline-start-color: var(--muxui-semantic-color-neutral-60);
+  border-inline-start-color: var(--muxui-semantic-focus-neutral-glow);
 }
 
 .muxui-toast[data-muxui-variant='success'] {
@@ -524,7 +505,7 @@
 .muxui-toast__title {
   margin: 0;
   color: var(--muxui-semantic-content-strong);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .muxui-toast__title-fallback {
@@ -542,7 +523,7 @@
 
 .muxui-toast__message {
   margin: 0;
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-semantic-content-label-muted);
 }
 
 .muxui-toast__dismiss {
@@ -735,20 +716,14 @@
   :scope .muxui-dialog,
   :scope .muxui-preview-trigger,
   :scope .muxui-toast {
-    background-color: var(--muxui-semantic-color-neutral-default-100);
-    border-color: var(--muxui-semantic-color-neutral-default-90);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast {
-    color: var(--muxui-semantic-color-neutral-default-20);
+    background-color: var(--muxui-semantic-surface-canvas);
+    border-color: var(--muxui-semantic-border-popup);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toast[data-muxui-variant='neutral'] {
-    border-inline-start-color: var(--muxui-semantic-color-neutral-60);
+    border-inline-start-color: var(--muxui-semantic-focus-neutral-glow);
   }
 }
 
@@ -771,29 +746,8 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast__title {
-    color: var(--muxui-semantic-color-neutral-default-20);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast__message {
-    color: var(--muxui-semantic-color-neutral-default-40);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-popover {
-    background-color: var(--muxui-semantic-color-neutral-default-20);
-    border-color: var(--muxui-semantic-color-neutral-default-10);
     color: var(--muxui-semantic-color-neutral-default-90);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-tooltip {
-    background-color: var(--muxui-semantic-color-neutral-default-30);
-    color: var(--muxui-semantic-color-neutral-default-100);
   }
 }
 
@@ -807,7 +761,7 @@
   :scope .muxui-dialog__description,
   :scope .muxui-dialog__content,
   :scope .muxui-dialog__content > p {
-    color: var(--muxui-semantic-color-neutral-default-40);
+    color: var(--muxui-semantic-content-label-muted);
   }
 }
 

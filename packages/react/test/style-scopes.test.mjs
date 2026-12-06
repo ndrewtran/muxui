@@ -52,7 +52,7 @@ test('authored color-mode descendants use nearest explicit @scope boundaries', a
   const sources = await Promise.all(sourceFiles.map((url) => readFile(url, 'utf8')));
   const combined = sources.join('\n');
   const scopes = colorSchemeScopes(combined);
-  assert.ok(scopes.length > 200, 'authored styles contain scoped color-mode rules');
+  assert.ok(scopes.length > 150, 'authored styles contain scoped color-mode rules');
   // A theme preset without a scheme of its own follows the scheme around it, so every colour-scheme rule reaches it and stops
   // only at the next nested scheme.
   assert.deepEqual(

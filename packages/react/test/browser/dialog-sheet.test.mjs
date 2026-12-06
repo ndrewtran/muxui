@@ -68,7 +68,9 @@ async function openSheet(page) {
   await waitForRest(page);
 }
 
-const waitForClosed = (page) => page.locator('.muxui-dialog__backdrop').waitFor({ state: 'detached' });
+// Every backdrop gone. A count, not a strict locator: while a Dialog opened inside the sheet closes with it, two backdrops
+// are on the page for a moment, and a strict locator fails on two.
+const waitForClosed = (page) => page.waitForFunction(() => document.querySelectorAll('.muxui-dialog__backdrop').length === 0);
 
 // How far the nested Popover sits from its trigger, on whichever side of it the Popover is, and how far its top is below
 // the trigger's top, once the Popover has held still for five frames.

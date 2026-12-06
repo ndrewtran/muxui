@@ -111,6 +111,12 @@ test('literal conversions keep Figma units and effect layers', () => {
   assert.equal(textStyle('Title/L').fontSize, 24.09);
   assert.deepEqual(Object.values(variableById.get('semantic.typography.title-l-font-size').values), [{ value: 24.09 }, { value: 24.09 }]);
   assert.deepEqual(textStyle('Text/M').lineHeight, { unit: 'PERCENT', value: 150 });
+  // The strong role: the label sizes at semibold, on the same 150% line.
+  assert.deepEqual(
+    ['Strong/XS', 'Strong/S', 'Strong/M'].map((name) => [textStyle(name).fontSize, textStyle(name).fontName.style, textStyle(name).lineHeight.value]),
+    [[12.3, 'Semi Bold', 150], [13.3, 'Semi Bold', 150], [16, 'Semi Bold', 150]],
+  );
+  assert.deepEqual(textStyle('Strong/S').bindings, { fontSize: 'semantic.typography.strong-s-font-size', fontWeight: 'semantic.typography.strong-font-weight' });
 
   const { effects } = document.effectStyles.find(({ tokenId }) => tokenId === 'semantic.elevation.control');
   const layers = source.tokens['semantic.elevation.control'].value.layers;

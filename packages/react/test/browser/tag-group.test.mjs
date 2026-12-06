@@ -26,7 +26,8 @@ async function loadStyles() {
 function markup() {
   const items = colours.map((color) => ({ id: color, label: color, color }));
   const group = (key, props) => h(TagGroup, { key, 'aria-label': key, items, selectionMode: 'multiple', ...props });
-  return renderToString(h('main', null,
+  // The page background sits under every section, so the translucent hover surface has something to tint.
+  return renderToString(h('main', { style: { backgroundColor: 'var(--muxui-semantic-surface-background)' } },
     ...surfaces.map((surface) => h('section', { key: surface, 'data-surface': surface, style: { backgroundColor: `var(--muxui-semantic-surface-${surface})` } },
       ...variants.map((variant) => group(`${surface}-${variant}`, { variant })))),
     h('section', { 'data-surface': 'background', style: { backgroundColor: 'var(--muxui-semantic-surface-background)' } },
@@ -60,8 +61,10 @@ function measureContrast({ colours: measured, states }) {
     const colour = tag.getAttribute('data-muxui-color');
     if (!measured.includes(colour)) continue;
     const surface = tag.closest('[data-surface]');
-    const backdrop = parse(getComputedStyle(surface).backgroundColor);
-    if (backdrop.alpha !== 1) throw new Error('a surface must be opaque');
+    // surface.hover is translucent: composite it over the opaque page background behind it.
+    const page = parse(getComputedStyle(surface.parentElement).backgroundColor);
+    if (page.alpha !== 1) throw new Error('the page background must be opaque');
+    const backdrop = over(parse(getComputedStyle(surface).backgroundColor), page);
     for (const state of states) {
       for (const name of stateAttributes[state]) tag.setAttribute(name, '');
       const style = getComputedStyle(tag);

@@ -23,7 +23,7 @@
   background: var(--muxui-semantic-surface-subtle);
 }
 
-.muxui-data-diff__title { font-weight: var(--muxui-semantic-typography-label-weight); overflow-wrap: anywhere; }
+.muxui-data-diff__title { font-weight: var(--muxui-semantic-typography-strong-font-weight); overflow-wrap: anywhere; }
 .muxui-data-diff__description,
 .muxui-data-diff__totals { color: var(--muxui-semantic-content-default); font-size: var(--muxui-semantic-typography-text-xs-font-size); overflow-wrap: anywhere; }
 .muxui-data-diff__viewport { overflow: auto; border-block: 1px solid var(--muxui-semantic-border-default); }
@@ -37,7 +37,7 @@
 .muxui-data-diff__row { --muxui-data-diff-row-background: transparent; }
 .muxui-data-diff__row[data-muxui-change='added'] { --muxui-data-diff-row-background: var(--muxui-component-datadiff-added-background); background: var(--muxui-data-diff-row-background); }
 .muxui-data-diff__row[data-muxui-change='removed'] { --muxui-data-diff-row-background: var(--muxui-component-datadiff-removed-background); background: var(--muxui-data-diff-row-background); }
-.muxui-data-diff__change { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; inline-size: 1rem; margin-inline-end: var(--muxui-semantic-layout-tight-gap); font-weight: var(--muxui-semantic-typography-label-weight); }
+.muxui-data-diff__change { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; inline-size: 1rem; margin-inline-end: var(--muxui-semantic-layout-tight-gap); font-weight: var(--muxui-semantic-typography-strong-font-weight); }
 .muxui-data-diff__row[data-muxui-change='unchanged'] .muxui-data-diff__change { display: none; }
 .muxui-data-diff__row[data-muxui-change='added'] .muxui-data-diff__change { color: var(--muxui-semantic-status-success); }
 .muxui-data-diff__row[data-muxui-change='removed'] .muxui-data-diff__change { color: var(--muxui-semantic-feedback-invalid); }
@@ -55,7 +55,7 @@
 /* Hit-test the native input across the label target, so activation bubbles once. */
 .muxui-data-diff__selection .muxui-checkbox input[type='checkbox'] { position: absolute; inset: 0; z-index: 1; inline-size: 100%; block-size: 100%; margin: 0; padding: 0; border: 0; opacity: 0; clip-path: none; pointer-events: auto; appearance: auto; cursor: inherit; }
 .muxui-data-diff__selection .muxui-checkbox:has(input:focus-visible) .muxui-checkbox__indicator { box-shadow: 0 0 0 2px var(--muxui-semantic-focus-inner), 0 0 0 4px var(--muxui-focus-ring-color); }
-.muxui-data-diff__selection .muxui-checkbox:hover:not([data-muxui-state-disabled], [data-muxui-state-selected], [data-muxui-state-indeterminate]) .muxui-checkbox__indicator { border-color: var(--muxui-component-checkbox-indicator-border-hover); background-color: var(--muxui-semantic-surface-hover); }
+.muxui-data-diff__selection .muxui-checkbox:hover:not([data-muxui-state-disabled], [data-muxui-state-selected], [data-muxui-state-indeterminate]) .muxui-checkbox__indicator { border-color: var(--muxui-component-checkbox-indicator-border-hover); background: linear-gradient(var(--muxui-semantic-surface-hover), var(--muxui-semantic-surface-hover)) var(--muxui-component-checkbox-indicator-background); }
 .muxui-data-diff__selection .muxui-checkbox[data-muxui-state-selected]:hover:not([data-muxui-state-disabled]) .muxui-checkbox__indicator { border-color: var(--muxui-semantic-color-color-50); background-color: var(--muxui-semantic-color-color-50); }
 .muxui-data-diff__selection .muxui-checkbox[data-muxui-state-selected]:hover:not([data-muxui-state-disabled]) .muxui-checkbox__indicator svg { color: var(--muxui-component-checkbox-selected-foreground-hover); }
 .muxui-data-diff__row[data-muxui-selectable]:hover { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--muxui-semantic-surface-contrast) 5%, transparent); }

@@ -85,23 +85,17 @@ export function collectStorybookPaints({ tokens, scope = 'manager', canvasPaints
     const tokensById = new Map(Object.values(graph).map((token) => [token.id, token]));
     for (const token of Object.values(graph)) {
       if (token.type === 'color') {
-        canonical.set(normalize(token.value), token.id);
+        // The 30% neutral focus halo is a canonical shadow effect, not a palette colour: it is accepted on shadows only.
+        const colours = token.id === 'semantic.focus.neutral-halo' ? effects : canonical;
+        colours.set(normalize(token.value), token.id);
         // The token CSS generator emits mix tokens as color-mix(), which keeps
         // fractional channels that the compiled hex token value rounds away.
-        if (token.mix) canonical.set(normalize(tokenColorExpression(token, tokensById)), token.id);
+        if (token.mix) colours.set(normalize(tokenColorExpression(token, tokensById)), token.id);
       }
       if (token.type === 'effect' && token.value?.kind === 'shadow') {
         for (const layer of token.value.layers) {
           effects.set(applyAlpha(normalize(layer.color.value), layer.color.alpha ?? 1), token.id);
         }
-      }
-    }
-
-    // The authored 30% neutral focus glow is a canonical shadow effect, not a palette color.
-    for (const tokenId of ['semantic.focus.neutral-glow', 'semantic.color.neutral-60']) {
-      const token = graph[tokenId];
-      if (token?.type === 'color') {
-        effects.set(normalize(`color-mix(in srgb, ${token.value} 30%, transparent)`), token.id);
       }
     }
 

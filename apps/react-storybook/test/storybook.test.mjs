@@ -95,6 +95,13 @@ function canonicalColorValue(colorScheme, tokenId) {
   return token.value;
 }
 
+// surface.hover is translucent, so the manager chrome takes the opaque neutral step it matches over the page.
+function managerHoverValue(colorScheme) {
+  const hover = canonicalColorValue(colorScheme, 'semantic.surface.hover');
+  assert.match(hover, /^#[0-9a-f]{8}$/u, `${colorScheme} surface.hover is translucent`);
+  return canonicalColorValue(colorScheme, 'semantic.color.neutral-14');
+}
+
 function generatedBody(source, fileName) {
   const match = source.match(
     /^\/\/ @generated-from: ([^\n]+)\n\/\/ @generated-content-sha256: (sha256:[a-f0-9]{64})\n([\s\S]+)$/u,
@@ -2515,10 +2522,16 @@ test('a change that only writes an attribute, such as a hover, updates the Live 
 // The On cell says where the canvas shows a hook: the tags of a class row's live nodes, the parts that carry an attribute, and the parts a rule
 // selects it on that the canvas does not show, marked styled. The recount above says nothing about it, so it has its own.
 test('the On cell of every row is what the document shows: its tags, each carrying part once, and the styled fallback', async () => {
+  // The total follows the hooks blocks the tables are generated from, so a family that gains a hook row needs no edit here.
+  const rowCount = (groups) => groups.reduce((count, { rows }) => count + rows.length, 0);
+  const listed = manifest.families.reduce((count, { family }) => count + rowCount(expectedHookRows(embeddedHooks.get(family))), 0);
   let cells = 0;
+  let shown = 0;
   for (const record of manifest.families) {
     const binding = descriptorSource.bindings.find(({ export: name }) => name === record.family);
     const { groups, expectedOn } = await renderAnatomy(record, binding);
+    assert.ok(rowCount(groups) > 0, `${record.family}: the table is not empty`);
+    shown += rowCount(groups);
     for (const [index, { rows }] of expectedHookRows(embeddedHooks.get(record.family)).entries()) {
       for (const [position, row] of rows.entries()) {
         // A "not set by" row names no element, so its cell is the reference's own text.
@@ -2528,7 +2541,8 @@ test('the On cell of every row is what the document shows: its tags, each carryi
       }
     }
   }
-  assert.equal(cells, 980, 'every row of every table was compared');
+  assert.equal(shown, listed, 'the tables show every row the hooks blocks list, and no other');
+  assert.equal(cells, listed, 'every row of every table was compared');
 });
 
 // The expectation above is derived in the test from the document; these cells are written out, so it cannot drift with the code: a part in a
@@ -3512,7 +3526,7 @@ test('preview exposes the Mux UI theme and direction host contract', async () =>
 test('manager theme derives every hover surface from the canonical Mux UI token', () => {
   for (const colorScheme of ['light', 'dark']) {
     const theme = buildTheme(colorScheme);
-    const hover = canonicalColorValue(colorScheme, 'semantic.surface.hover');
+    const hover = managerHoverValue(colorScheme);
     assert.equal(theme.appHoverBg, hover, `${colorScheme} public Storybook hover theme`);
     assert.equal(convert(theme).background.hoverable, hover, `${colorScheme} derived manager hover theme`);
     assert.notEqual(theme.appHoverBg, colorScheme === 'light' ? '#DBECFF' : '#233952', `${colorScheme} Storybook default hover color`);
@@ -3529,7 +3543,7 @@ test('manager projection covers internal chrome and keeps docs syntax scoped', a
   assert.match(managerCss, /\[aria-label='Story status: Fail'\]/u);
   assert.match(managerCss, /\[aria-label='Story status: Runs'\]/u);
   for (const colorScheme of ['light', 'dark']) {
-    const hover = canonicalColorValue(colorScheme, 'semantic.surface.hover');
+    const hover = managerHoverValue(colorScheme);
     const success = canonicalColorValue(colorScheme, 'semantic.status.success');
     assert.match(managerCss, new RegExp(`--muxui-storybook-surface-hover: ${hover}`, 'u'));
     assert.match(managerCss, new RegExp(`--muxui-storybook-status-success: ${success}`, 'u'));

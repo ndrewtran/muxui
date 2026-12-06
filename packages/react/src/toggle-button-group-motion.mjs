@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { observeHoverLayer } from './hover-layer-motion.mjs';
-import { observeAncestorAttributes, sameGeometry, useRootRef } from './motion-geometry.mjs';
+import { applyCornerRadii, cornerRadii, insetRadius, observeAncestorAttributes, sameGeometry, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
 const BUTTON_SELECTOR = '.muxui-toggle-button';
@@ -39,6 +39,8 @@ function geometry(root, button) {
     top: buttonRect.top - rootRect.top + root.scrollTop - root.clientTop,
     width: buttonRect.width,
     height: buttonRect.height,
+    // The fill takes the shape of the button it covers, so a consumer's rounded or spaced buttons need no fill override.
+    radii: cornerRadii(button),
   };
 }
 
@@ -58,13 +60,14 @@ function setGeometry(node, target) {
     width: `${target.width}px`,
     height: `${target.height}px`,
   });
+  applyCornerRadii(node, target.radii);
 }
 
 function applyClip(foreground, target) {
   if (!foreground || !target) return;
   const right = `calc(100% - ${target.left + target.width}px)`;
   const bottom = `calc(100% - ${target.top + target.height}px)`;
-  foreground.style.clipPath = `inset(${target.top}px ${right} ${bottom} ${target.left}px round 0px)`;
+  foreground.style.clipPath = `inset(${target.top}px ${right} ${bottom} ${target.left}px round ${insetRadius(target.radii, target.width, target.height)})`;
   foreground.style.opacity = '1';
 }
 
@@ -79,13 +82,16 @@ function interpolateTrailingGeometry(from, target, progress, vertical) {
   const sizeDelta = vertical ? target.height - from.height : target.width - from.width;
   const direction = Math.sign(distance) || Math.sign(sizeDelta);
   const stretch = Math.sin(Math.PI * value) * Math.min(12, Math.max(Math.abs(distance) * 0.12, Math.abs(sizeDelta) * 0.2));
-  if (!direction || stretch < 0.01) return { left, top, width, height };
+  // The travelling fill already has the shape of the button it travels to.
+  const { radii } = target;
+  if (!direction || stretch < 0.01) return { left, top, width, height, radii };
   if (vertical) {
     return {
       left,
       top: top - (direction > 0 ? stretch * 0.3 : stretch * 0.7),
       width,
       height: height + stretch,
+      radii,
     };
   }
   return {
@@ -93,6 +99,7 @@ function interpolateTrailingGeometry(from, target, progress, vertical) {
     top,
     width: width + stretch,
     height,
+    radii,
   };
 }
 
@@ -251,7 +258,7 @@ function observeToggleButtonSelection(root, selectionMode) {
       return;
     }
 
-    const from = readGeometry(indicator, currentTarget ?? target);
+    const from = { ...readGeometry(indicator, currentTarget ?? target), radii: target.radii };
     currentKey = nextKey;
     currentTarget = target;
     refreshForeground(foreground, root);
@@ -372,7 +379,7 @@ function observeToggleButtonHover(root) {
   layer.setAttribute(INTERNAL_ATTRIBUTE, 'true');
   // First, so the last button stays the group's last child for its divider rule.
   root.prepend(layer);
-  const stop = observeHoverLayer({ root, layer, items: () => directButtons(root) });
+  const stop = observeHoverLayer({ root, layer, items: () => directButtons(root), shaped: true });
   root.setAttribute(HOVER_READY_ATTRIBUTE, 'true');
 
   return () => {

@@ -3,7 +3,7 @@
   "id": "muxui:pattern:theme-settings",
   "kind": "pattern",
   "name": "Theme settings",
-  "summary": "A Theme button that opens a dark popover, whatever the page's colour scheme, with a colour mode, a theme grid with Random, and the current theme's name.",
+  "summary": "A Theme button that opens a dark popover, whatever the page's colour scheme, with a colour mode, a theme grid with a Random toggle, and the current theme's name.",
   "lifecycle": "experimental",
   "keywords": [
     "theme",
@@ -65,7 +65,8 @@
   "accessibility": [
     "The icon button is named Theme and opens a dialog named Theme settings; Escape closes it and returns focus to the button.",
     "The popover is a dark colour scheme scope on a light page and on a dark one, so the pickers and the foot read on it; it carries the page's preset theme and follows a pick while it is open.",
-    "The color mode and the themes are each one radio group with a single tab stop, so Tab crosses the popover in two stops.",
+    "The color mode and the themes are each one radio group with a single tab stop, and Random is a toggle button after the themes, so Tab crosses the popover in three stops.",
+    "The Theme heading names the theme grid through aria-labelledby, as the Mode heading's own picker is named Color mode.",
     "The foot names the current theme, or the one Random rolled, in a role=status element, so a new theme is announced, including the one Random picks."
   ],
   "unsupported": [

@@ -478,7 +478,7 @@ test('motion compositions preserve references and regenerate spring CSS from the
 });
 
 test('modal transition overrides from the previous contract are rejected with a clear diagnostic', () => {
-  assert.equal(source.tokenContractVersion, '8.0.0');
+  assert.equal(source.tokenContractVersion, '9.0.0');
   for (const [id, visualDuration] of [
     ['semantic.motion.modal-transition', 'semantic.motion.modal-enter-duration'],
     ['semantic.motion.modal-dismiss-transition', 'semantic.motion.exit-duration'],
@@ -663,6 +663,24 @@ test('default theme color modes preserve canonical shade positions', () => {
     assert.equal(dark.tokens[`semantic.color.neutral-${shade}`].value, dark.tokens[target].value);
   }
   assert.equal(dark.tokens['semantic.color.neutral-5'].value, '#0e0e0d');
+});
+
+test('the translucent hover surface matches the former neutral-14 on the page and follows a raised surface', () => {
+  const channels = (hex) => [1, 3, 5, 7].map((offset) => (hex.length > offset ? Number.parseInt(hex.slice(offset, offset + 2), 16) : 255));
+  const over = ([r, g, b, a], ground) => [r, g, b].map((channel, index) => channel * (a / 255) + ground[index] * (1 - a / 255));
+  for (const colorScheme of ['light', 'dark']) {
+    const { tokens } = compileTokenGraph(source, { modes: { colorScheme } });
+    const value = (id) => channels(tokens[id].value);
+    const hover = value('semantic.surface.hover');
+    assert.ok(hover[3] < 255, `${colorScheme}: surface.hover is translucent`);
+    const onPage = over(hover, value('semantic.surface.background'));
+    const former = value('semantic.color.neutral-14');
+    for (const [index, channel] of onPage.entries()) {
+      assert.ok(Math.abs(channel - former[index]) <= 1, `${colorScheme}: hover over surface.background is within 1/255 of neutral-14 (${onPage} vs ${former})`);
+    }
+    const onRaised = over(hover, value('semantic.surface.raised'));
+    assert.notDeepEqual(onRaised.map(Math.round), onPage.map(Math.round), `${colorScheme}: hover over surface.raised tints the raised surface`);
+  }
 });
 
 test('changing source identity changes provenance while preserving renderer output', () => {

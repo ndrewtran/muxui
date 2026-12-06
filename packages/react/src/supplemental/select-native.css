@@ -11,7 +11,7 @@
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-field-label-font-size);
   font-weight: var(--muxui-field-label-font-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
 }
 
 .muxui-select-native__field[data-muxui-state-required] > .muxui-select-native__label::after {
@@ -63,14 +63,14 @@
 }
 
 .muxui-select-native[data-muxui-state-invalid]:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-select-native[data-muxui-state-disabled],
 .muxui-select-native:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  /* Mode-aware: resolves to neutral-default-96 in the dark scheme. */
+  /* Translucent: it tints the surface behind the field. */
   background-color: var(--muxui-semantic-surface-hover);
 }
 
@@ -106,9 +106,11 @@
     box-shadow: none;
   }
 
+  /* Forced colours keep a colour's alpha, so the translucent hover surface would leave the box almost clear. */
   .muxui-select-native[data-muxui-state-disabled],
   .muxui-select-native:disabled {
     opacity: 1 !important;
+    background-color: Canvas;
     color: GrayText !important;
   }
 

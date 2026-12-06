@@ -349,9 +349,15 @@ test('NumberField steppers expose stable direction hooks and edge geometry', asy
   assert.equal(increment.getAttribute('slot'), 'increment');
   const css = await readFile(new URL('../generated/styles.css', import.meta.url), 'utf8');
   assert.match(css, /:where\([\s\S]*\.muxui-number-field__stepper[\s\S]*border:\s*0;[\s\S]*outline:\s*1px solid transparent;[\s\S]*appearance:\s*none;/u);
-  assert.match(css, /\.muxui-number-field__decrement\s*\{[^}]*border-right:\s*1px solid var\(--muxui-semantic-color-neutral-default-22\);[^}]*border-radius:\s*var\(--muxui-semantic-control-radius\) 0 0 var\(--muxui-semantic-control-radius\)/u);
-  assert.match(css, /\.muxui-number-field__increment\s*\{[^}]*border-left:\s*1px solid var\(--muxui-semantic-color-neutral-default-22\);[^}]*border-radius:\s*0 var\(--muxui-semantic-control-radius\) var\(--muxui-semantic-control-radius\) 0/u);
+  assert.match(css, /\.muxui-number-field__decrement\s*\{[^}]*border-right:\s*1px solid var\(--muxui-semantic-border-divider\);[^}]*border-radius:\s*var\(--muxui-semantic-control-radius\) 0 0 var\(--muxui-semantic-control-radius\)/u);
+  assert.match(css, /\.muxui-number-field__increment\s*\{[^}]*border-left:\s*1px solid var\(--muxui-semantic-border-divider\);[^}]*border-radius:\s*0 var\(--muxui-semantic-control-radius\) var\(--muxui-semantic-control-radius\) 0/u);
+  // The divider role resolves to neutral step 22 (#d5d2d1) in light and neutral step 88 (#302d2b) in dark.
+  assert.match(css, /--muxui-semantic-border-divider:\s*var\(--muxui-semantic-border-default\);/u);
+  assert.match(css, /--muxui-semantic-border-default:\s*var\(--muxui-reference-color-neutral-22\);/u);
   assert.match(css, /--muxui-reference-color-neutral-22:\s*#d5d2d1;/u);
+  assert.match(css, /--muxui-semantic-border-divider:\s*var\(--muxui-semantic-color-neutral-default-88\);/u);
+  assert.match(css, /--muxui-semantic-color-neutral-default-88:\s*var\(--muxui-reference-color-neutral-88\);/u);
+  assert.match(css, /--muxui-reference-color-neutral-88:\s*#302d2b;/u);
   dom.window.close();
 });
 
@@ -793,8 +799,9 @@ test('DateRangePicker takes defaultOpen from DateRangePickerContext', () => asse
 
 test('read-only date segments retain accessible semantic contrast', async () => {
   const styles = await readFile(new URL('../generated/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.muxui-date-segment\[data-muxui-state-read-only\]\s*\{[^}]*color:\s*var\(--muxui-semantic-color-neutral-60\);/u);
-  assert.match(styles, /@scope \(\[data-muxui-color-scheme='dark'\]\) to \(\[data-muxui-color-scheme\]\) \{\s*:scope \.muxui-date-segment\[data-muxui-state-read-only\]\s*\{[^}]*color:\s*var\(--muxui-semantic-color-neutral-60\);/u);
+  assert.match(styles, /\.muxui-date-segment\[data-muxui-state-read-only\]\s*\{[^}]*color:\s*var\(--muxui-semantic-content-faint\);/u);
+  assert.match(styles, /@scope \(\[data-muxui-color-scheme='dark'\]\) to \(\[data-muxui-color-scheme\]\) \{\s*:scope \.muxui-date-segment\[data-muxui-state-read-only\]\s*\{[^}]*color:\s*var\(--muxui-semantic-content-faint\);/u);
+  assert.match(styles, /--muxui-semantic-content-faint:\s*var\(--muxui-semantic-color-neutral-60\);/u);
   assert.match(styles, /--muxui-reference-color-neutral-60:\s*#79716b;/u);
   assert.match(styles, /--muxui-reference-color-neutral-50:\s*#918b86;/u);
   assert.match(styles, /--muxui-semantic-content-default:\s*var\(--muxui-semantic-color-neutral-90\);/u);

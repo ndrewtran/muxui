@@ -244,7 +244,7 @@
   --muxui-focus-ring-color: var(--muxui-semantic-focus-neutral-ring);
   --muxui-focus-ring-inner: var(--muxui-semantic-focus-inner);
   --muxui-focus-ring-outer: var(--muxui-semantic-focus-neutral-ring);
-  --muxui-focus-ring-glow: color-mix(in srgb, var(--muxui-semantic-focus-neutral-glow) 30%, transparent);
+  --muxui-focus-ring-glow: var(--muxui-semantic-focus-neutral-halo);
   --muxui-control-size-sm: var(--muxui-semantic-control-size-sm);
   --muxui-control-size-md: var(--muxui-semantic-control-size-md);
   --muxui-control-size-lg: var(--muxui-semantic-control-size-lg);
@@ -294,17 +294,6 @@
   --muxui-progress-indicator-bg: var(--muxui-semantic-color-neutral-24-fg);
   --muxui-progress-label-color: var(--muxui-semantic-content-default);
   --muxui-progress-value-color: var(--muxui-semantic-content-secondary);
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope {
-    --muxui-focus-ring-color: var(--muxui-semantic-focus-neutral-ring);
-    --muxui-focus-ring-inner: var(--muxui-semantic-focus-inner);
-    --muxui-focus-ring-outer: var(--muxui-semantic-focus-neutral-ring);
-    --muxui-focus-ring-glow: color-mix(in srgb, var(--muxui-semantic-focus-neutral-glow) 30%, transparent);
-    --muxui-field-focus-border: var(--muxui-focus-ring-color);
-    --muxui-field-focus-glow: 0 0 0 0px var(--muxui-focus-ring-glow);
-  }
 }
 
 /* Mux UI's low-specificity foundation defaults keep typography aligned with
@@ -791,7 +780,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-field-label-font-size);
   font-weight: var(--muxui-field-label-font-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
   cursor: default;
 }
 
@@ -812,7 +801,7 @@
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-field-label-font-size);
   font-weight: var(--muxui-field-label-font-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
   cursor: default;
 }
 :where(.muxui-text-field, .muxui-search-field, .muxui-number-field, .muxui-date-field, .muxui-date-picker, .muxui-date-range-picker, .muxui-time-field, .muxui-combo-box, .muxui-select, .muxui-autocomplete, .muxui-color-field, .muxui-token-field, .muxui-color-area__field, .muxui-color-slider, .muxui-color-wheel, .muxui-radio-group)[data-muxui-state-disabled] .muxui-field-label {
@@ -823,7 +812,7 @@
 }
 
 .muxui-autocomplete__search[data-muxui-state-disabled] > .muxui-field-label {
-  color: var(--muxui-semantic-content-default);
+  color: var(--muxui-semantic-content-label);
   opacity: 0.45;
 }
 :where(.muxui-text-field, .muxui-search-field, .muxui-number-field, .muxui-date-field, .muxui-date-picker, .muxui-date-range-picker, .muxui-time-field, .muxui-combo-box, .muxui-select, .muxui-autocomplete, .muxui-color-field, .muxui-slider, .muxui-radio-group)[data-muxui-state-invalid] .muxui-field-label {
@@ -845,7 +834,7 @@
   .muxui-tag-select__label,
   .muxui-payment-input__label
 ) {
-  color: var(--muxui-semantic-content-default);
+  color: var(--muxui-semantic-content-label);
   opacity: 0.45;
 }
 
@@ -874,7 +863,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
   color: var(--muxui-semantic-content-default);
   cursor: default;
   margin-bottom: 0;
@@ -1028,7 +1017,7 @@
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-prose-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 .muxui-field-description {
@@ -1058,7 +1047,7 @@
   color: var(--muxui-field-error-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
-  line-height: var(--muxui-semantic-typography-supporting-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 :where(
@@ -1074,7 +1063,7 @@
   color: var(--muxui-field-error-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
-  line-height: var(--muxui-semantic-typography-supporting-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 .muxui-date-input,
@@ -1094,7 +1083,7 @@
 
 .muxui-date-field[data-muxui-state-invalid] > .muxui-date-input:focus-within,
 .muxui-time-field[data-muxui-state-invalid] > .muxui-date-input:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-date-input[data-muxui-state-disabled] {
@@ -1153,7 +1142,7 @@
 
 .muxui-date-picker[data-muxui-state-invalid] .muxui-date-picker__control:focus-within,
 .muxui-date-range-picker[data-muxui-state-invalid] .muxui-date-range-picker__control:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-date-picker[data-muxui-state-disabled] .muxui-date-picker__control,
@@ -1212,7 +1201,7 @@
 }
 
 .muxui-date-segment[data-muxui-state-read-only] {
-  color: var(--muxui-semantic-color-neutral-60);
+  color: var(--muxui-semantic-content-faint);
 }
 
 .muxui-date-segment[data-muxui-state-type='literal'] {
@@ -1517,7 +1506,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-modal-title-font-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
 }
 
 :where(
@@ -1531,7 +1520,7 @@
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-modal-title-font-size);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
 }
 
 /* CommandPalette inherits its dialog text scale. This double-class reset is
@@ -1558,7 +1547,7 @@
   color: var(--muxui-modal-description-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-modal-description-font-size);
-  line-height: var(--muxui-semantic-typography-prose-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 :where(
@@ -1748,7 +1737,7 @@
 
 .muxui-combo-box[data-muxui-state-invalid] .muxui-combo-box__control:focus-within,
 .muxui-combo-box__control[data-muxui-state-invalid]:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-combo-box__control[data-muxui-state-disabled] {

@@ -158,7 +158,7 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.typography.label-weight",
+            "token": "semantic.typography.strong-font-weight",
             "requirement": "required"
           }
         ]

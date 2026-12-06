@@ -129,8 +129,8 @@ for (const engine of browserEngines()) {
           assert.equal(await positioner.getAttribute('data-muxui-theme'), 'monochrome-mountain-meadow');
           const before = await paintOf(page);
 
-          await page.evaluate(() => document.documentElement.setAttribute('data-muxui-theme', 'monochrome-terracotta'));
-          const reference = await paint({ scheme: 'dark', theme: 'monochrome-terracotta' });
+          await page.evaluate(() => document.documentElement.setAttribute('data-muxui-theme', 'monochrome-sienna'));
+          const reference = await paint({ scheme: 'dark', theme: 'monochrome-sienna' });
           // The button inside transitions its colours, so wait for the whole panel to settle on the reference.
           let followed = await paintOf(page);
           for (let attempt = 0; attempt < 60 && JSON.stringify(resolvedIn(followed)) !== JSON.stringify(resolvedIn(reference.paint)); attempt += 1) {
@@ -139,7 +139,7 @@ for (const engine of browserEngines()) {
           }
           assert.deepEqual(resolvedIn(followed), resolvedIn(reference.paint), 'the open panel resolves as a dark page with the new theme does');
           assert.equal(followed.surface['background-color'], followed.tokens['--muxui-semantic-surface-raised']);
-          assert.equal(await positioner.getAttribute('data-muxui-theme'), 'monochrome-terracotta');
+          assert.equal(await positioner.getAttribute('data-muxui-theme'), 'monochrome-sienna');
           assert.notEqual(before.surface['background-color'], followed.surface['background-color'], 'the two themes differ, so the change is visible');
 
           await page.evaluate(() => document.documentElement.removeAttribute('data-muxui-theme'));

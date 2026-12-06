@@ -23,6 +23,11 @@ function documentHtml() {
     main { display: grid; gap: 20px; max-width: 760px; }
     section { display: grid; gap: 8px; justify-items: start; }
     output { font-size: 12px; }
+    .fixture-rounded-group { gap: 6px; border: none; overflow: visible; }
+    .fixture-rounded-group > .muxui-toggle-button { border: none; border-radius: 12px 4px 12px 4px; }
+    .fixture-swatch-group { gap: 8px; border: none; overflow: visible; }
+    .fixture-swatch-group > .muxui-toggle-button { border: none; border-radius: 50%; inline-size: 40px; block-size: 40px; padding: 0; }
+    .fixture-swatch { display: block; flex: none; inline-size: 16px; block-size: 16px; border-radius: 50%; background: currentColor; }
   </style>`, body: `<div id="root">${renderToString(React.createElement(ToggleButtonGroupMotionFixture))}</div>`, entry: '/test/fixtures/toggle-button-group-motion-browser-entry.mjs' });
 }
 
@@ -167,6 +172,8 @@ test('ToggleButtonGroup selection fill follows state with a restrained trailing 
       `hover layer paints under the buttons, the moving fill over their dividers, and the label copy over the fill: ${JSON.stringify(initial.zIndex)}`);
 
     await page.locator(`${primary} > .muxui-toggle-button`).first().hover();
+    // The fill fades to its hover colour; read it once the fade ends.
+    await settleFill(page, primary);
     const selectedHover = await readGroup(page, primary);
     assert.notEqual(selectedHover.indicatorBackground, initial.indicatorBackground, 'selected hover should use the existing neutral90 fill token');
     await page.mouse.move(0, 0);
@@ -449,6 +456,155 @@ test('ToggleButtonGroup selection fill follows state with a restrained trailing 
     assert.deepEqual(icons.heights, [32, 32, 32]);
     assert.ok(icons.icons.length > 3, 'the fill copies at least one label');
     assert.deepEqual(icons.icons, Array(icons.icons.length).fill('16x16'));
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
+const CORNERS = ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'];
+
+function corners(page, selector, index = 0) {
+  return page.locator(selector).nth(index).evaluate((node, keys) => keys.map((key) => getComputedStyle(node)[key]), CORNERS);
+}
+
+// Consumers shape grouped buttons and space them apart; the hover layer and the selection fill take the shape of the
+// button they cover, so no consumer restyles either layer.
+engineTest('ToggleButtonGroup hover layer and selection fill take the shape of the button they cover', { timeout: 60_000 }, async (t, engine) => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-motion-browser-entry.mjs'], pages: { '/toggle-button-group-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+    await page.goto(`${url}/toggle-button-group-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.toggleButtonGroupMotionHydrated === 'true');
+    await awaitFontsAndFrames(page);
+    await setStateDuration(page, '160ms');
+
+    // The default segmented group keeps square layers under its square buttons.
+    await waitForAlignment(page, '#primary-toggle');
+    assert.deepEqual(await corners(page, '#primary-toggle .muxui-toggle-button-group__motion-indicator'), Array(4).fill('0px'));
+
+    // A percentage radius clips the label copies against the button, not the whole group.
+    for (const [root, clipRadius] of [['#rounded-toggle', 'round 12px 4px)'], ['#swatch-toggle', 'round 20px)']]) {
+      const items = `${root} > .muxui-toggle-button`;
+      const indicator = `${root} .muxui-toggle-button-group__motion-indicator`;
+      const subject = { page, layer: `${root} .muxui-toggle-button-group__hover`, items };
+      const shape = await corners(page, items, 1);
+      assert.notDeepEqual(shape, Array(4).fill('0px'), `${root} buttons are shaped`);
+
+      await waitForAlignment(page, root);
+      assert.deepEqual(await corners(page, indicator), await corners(page, items, 0), `${root} fill takes the selected button's shape`);
+
+      await pointOnto(subject, 1);
+      await settledOn(subject, 1);
+      assert.deepEqual(await corners(page, subject.layer), shape, `${root} hover layer takes the hovered button's shape`);
+
+      await page.locator(items).nth(2).click();
+      await page.waitForFunction((selector) => document.querySelectorAll(selector)[2]?.hasAttribute('data-muxui-state-selected'), items);
+      await waitForAlignment(page, root);
+      await page.waitForFunction((selector) => !document.querySelector(selector).hasAttribute('data-muxui-toggle-motion-trailing'), root);
+      assert.deepEqual(await corners(page, indicator), await corners(page, items, 2), `${root} fill takes the newly selected button's shape`);
+      const clip = await page.locator(`${root} .muxui-toggle-button-group__motion-foreground`).evaluate((node) => getComputedStyle(node).clipPath);
+      assert.ok(clip.endsWith(clipRadius), `${root} label copies are clipped to the button's shape: ${clip}`);
+      await page.mouse.move(0, 0);
+      await faded(subject);
+    }
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
+// Reads the fill's colour transitions and the state duration the page resolves, in ms.
+function readFillMotion(page, root) {
+  return page.locator(root).evaluate((group) => {
+    const indicator = group.querySelector('.muxui-toggle-button-group__motion-indicator');
+    const transitions = indicator.getAnimations()
+      .filter((animation) => animation instanceof CSSTransition && animation.transitionProperty === 'background-color');
+    return {
+      background: getComputedStyle(indicator).backgroundColor,
+      durations: transitions.map((animation) => animation.effect.getTiming().duration),
+      stateDuration: Number.parseFloat(getComputedStyle(group).getPropertyValue('--muxui-semantic-motion-state-transition-duration')),
+    };
+  });
+}
+
+// Records the duration of each background-color transition the fill starts. A listener added before the pointer moves
+// sees a transition however late the driver resumes, where reading the running animations could find it already over.
+function recordFillTransitions(page, root) {
+  return page.locator(`${root} .muxui-toggle-button-group__motion-indicator`).evaluate((indicator) => {
+    indicator.fillTransitions = [];
+    indicator.addEventListener('transitionrun', (event) => {
+      if (event.target !== indicator || event.propertyName !== 'background-color') return;
+      const [transition] = indicator.getAnimations().filter((animation) => animation instanceof CSSTransition && animation.transitionProperty === 'background-color');
+      indicator.fillTransitions.push(transition?.effect.getTiming().duration ?? null);
+    });
+  });
+}
+
+// The durations recorded since the last call: once one is (or 120 frames pass), or after two frames when `expectOne` is false.
+function takeFillTransitions(page, root, expectOne = true) {
+  return page.locator(`${root} .muxui-toggle-button-group__motion-indicator`).evaluate(async (indicator, wait) => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    for (let count = 0; wait ? indicator.fillTransitions.length === 0 && count < 120 : count < 2; count += 1) await frame();
+    return indicator.fillTransitions.splice(0);
+  }, expectOne);
+}
+
+function settleFill(page, root) {
+  return page.locator(`${root} .muxui-toggle-button-group__motion-indicator`)
+    .evaluate((indicator) => Promise.all(indicator.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+}
+
+// The selected fill changes colour on hover in the state role, as the hover layer fades, in and out; reduced motion
+// changes it at once.
+engineTest('ToggleButtonGroup selection fill fades its hover colour in and out', { timeout: 60_000 }, async (t, engine) => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-motion-browser-entry.mjs'], pages: { '/toggle-button-group-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+    await page.goto(`${url}/toggle-button-group-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.toggleButtonGroupMotionHydrated === 'true');
+    await awaitFontsAndFrames(page);
+    await setStateDuration(page, '400ms');
+
+    const root = '#primary-toggle';
+    const selected = page.locator(`${root} > .muxui-toggle-button`).first();
+    await waitForAlignment(page, root);
+    const rest = await readFillMotion(page, root);
+    assert.deepEqual(rest.durations, [], 'the fill is at rest');
+    await recordFillTransitions(page, root);
+
+    await selected.hover();
+    assert.deepEqual(await takeFillTransitions(page, root), [rest.stateDuration], 'hovering the selected button fades the fill colour in the state duration');
+    await settleFill(page, root);
+    const hovered = (await readFillMotion(page, root)).background;
+    assert.notEqual(hovered, rest.background, 'the fill reaches its hover colour');
+
+    await page.mouse.move(0, 0);
+    assert.deepEqual(await takeFillTransitions(page, root), [rest.stateDuration], 'leaving the selected button fades the fill colour back');
+    await settleFill(page, root);
+    assert.equal((await readFillMotion(page, root)).background, rest.background, 'the fill returns to its rest colour');
+
+    const reducedCases = [
+      ['a reduced scope', () => page.locator(root).evaluate((group) => group.setAttribute('data-muxui-motion', 'reduced')),
+        () => page.locator(root).evaluate((group) => group.removeAttribute('data-muxui-motion'))],
+      ['the system preference', () => page.emulateMedia({ reducedMotion: 'reduce' }), () => page.emulateMedia({ reducedMotion: 'no-preference' })],
+    ];
+    for (const [name, reduce, restore] of reducedCases) {
+      await reduce();
+      await page.waitForFunction((selector) => document.querySelector(selector).hasAttribute('data-muxui-toggle-motion-reduced'), root);
+      await selected.hover();
+      assert.equal((await readFillMotion(page, root)).background, hovered, `${name} shows the hover colour at once`);
+      assert.deepEqual(await takeFillTransitions(page, root, false), [], `${name} changes the fill colour at once on hover`);
+      await page.mouse.move(0, 0);
+      assert.equal((await readFillMotion(page, root)).background, rest.background, `${name} shows the rest colour at once`);
+      assert.deepEqual(await takeFillTransitions(page, root, false), [], `${name} changes the fill colour at once on hover out`);
+      await restore();
+      await page.waitForFunction((selector) => !document.querySelector(selector).hasAttribute('data-muxui-toggle-motion-reduced'), root);
+    }
   } finally {
     await browser?.close();
     await close();

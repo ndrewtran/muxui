@@ -71,7 +71,48 @@ Import `@muxui/react/themes.css` after `@muxui/react/styles.css` to enable the p
 @import '@muxui/react/themes-apca.css';
 ```
 
-[ThemePicker](/components/theme-picker/) lets people choose a preset from swatches grouped by collection, and can offer a Random option. It reports the chosen theme ID and changes nothing outside itself, so the application sets `data-muxui-theme` to that ID, and decides which theme Random means. Its swatches carry each preset's own colours for the color scheme in force, so the picker needs neither `themes.css` nor a theme scope. The component's generated reference lists its props, defaults, and events.
+[ThemePicker](/components/theme-picker/) lets people choose a preset from one grid of swatches, and can end it with a Random toggle. It reports the chosen theme ID, and Random turning on or off, and changes nothing outside itself, so the application sets `data-muxui-theme` to that ID. When Random turns on, the application rolls a preset and passes it back as the picker's value. Its swatches carry each preset's own colours for the color scheme in force, so the picker needs neither `themes.css` nor a theme scope. The component's generated reference lists its props, defaults, and events.
+
+## Custom compiled themes
+
+A theme authored in Scale can ship the way the presets do: one generated stylesheet that paints the theme on any element carrying its `data-muxui-theme` attribute, in light and dark, with standard and more contrast.
+
+1. Author the theme in Scale and save its `muxui-theme-authoring-v1` document, for example `theme.json` with the id `muxui:theme:example-moss`. The document must allow both colour schemes and both contrasts, since the stylesheet has a block for each; one restricted to a single scheme, contrast or density is refused.
+2. In a checkout of Mux UI at the version you install, compile it:
+
+   ```sh
+   pnpm --filter @muxui/tokens theme:css path/to/theme.json --out path/to/theme.css
+   ```
+
+   Paths are relative to where you run pnpm. Without `--out` the stylesheet goes to stdout; run `pnpm --silent` then, so pnpm's script banner stays out of the file. `--scope` takes `:root` or a class instead of the attribute; whichever you use must match the element that carries `data-muxui-contrast`, because each block tests it on the scope element itself. A scope without its own `data-muxui-color-scheme` follows the scheme around it, as a preset does. The compiler's contrast warnings go to stderr. A document on another token contract version is refused, not migrated.
+3. Load the file after Mux UI's stylesheet. Its rules sit in `muxui.tokens`, like `themes.css`.
+
+   ```css
+   @import '@muxui/react/styles.css';
+   @import './theme.css';
+   ```
+
+4. Set `data-muxui-theme="example-moss"` on the document root, the element that carries `data-muxui-color-scheme` and `data-muxui-contrast`.
+
+The file declares every colour the document's Scale inputs assign, every token the document changes from the default theme in any of the four states (a radius, a weight), and every token that reads one of those, with values resolved. Everything else comes from the base theme: those tokens are inherited, not declared. So give an element one theme only. With `--scope :root` or a class on an element that `themes.css` or a second custom file also matches, the tokens this file leaves alone come from the other theme. A token that a motion, density, direction or responsive block changes cannot be carried this way, so the command refuses a document that changes one.
+
+Regenerate the file on every Mux UI upgrade: the token source and the compiler change with it. Its header shows when the file is stale or was edited:
+
+```css
+/* @generated-from: muxui:theme:example-moss
+ * @generated-content-sha256: sha256:<digest of everything after this line>
+ * token-contract: <token contract version>
+ * token-source-sha256: <hash of the token source>
+ * document-sha256: <hash of theme.json>
+ * muxui-commit: <Mux UI commit>
+ * Do not edit: regenerate from the document on every Mux UI upgrade.
+ */
+```
+
+- `@generated-content-sha256` is the sha256 of the file's UTF-8 bytes after the newline that ends that line, through the final newline: the rest of the header and the CSS. A hand edit anywhere below it no longer matches. The file uses LF line endings, so a tool that rewrites them (git's `autocrlf`) makes it read as edited.
+- `token-source-sha256` must equal `tokenSource.sha256` in the installed `@muxui/react/compatibility`. When it differs, the file was compiled against another token source.
+- `document-sha256` is the sha256 of the document file's bytes, so it changes when the document does.
+- `muxui-commit` is the commit the compiler ran from, with `+dirty` when tracked files differed from it, or `unknown` outside a git checkout of Mux UI. Only a clean commit identifies the compiler; compare it with the release tag of the Mux UI version you install.
 
 ## Cascade layers
 
@@ -92,11 +133,32 @@ For ordinary declarations, CSS outside any layer beats Mux UI, whatever its spec
 Use the generated Mux UI roles for content, surfaces, borders, actions, focus, typography, and motion. Component styles consume the roles exposed by the generated stylesheet. Consumers should not copy resolved color values into application CSS. Prefer semantic typography family roles such as `semantic.typography.text-font-family` and `semantic.typography.label-font-family`; raw reference family aliases are implementation details.
 
 Scale's private Typography role matrix is an authoring projection over these
-semantic roles. It derives the seven roles and six metric groups from the
+semantic roles. It derives the eight roles and seven metric groups from the
 canonical source, and stores Weight, Leading, and Tracking changes as explicit
 typed overrides. Expressive content keeps its own family but shares the body/
 text metric tokens, so its linked values update with the text group and do not
 create expressive metric token IDs.
+
+## Surfaces
+
+The default theme's opaque `semantic.surface.*` roles are plain aliases of neutral steps: `canvas` is `neutral-10`, `subtle` is `neutral-12`, `strong` is `neutral-90`, and so on. `hover` and `pressed` are translucent layers of the mid neutral, `neutral-50`, over transparency (hover 16% in light and 12% in dark, pressed 30% and 76%), so they tint the surface behind them. A theme that swaps only the neutral colours in raw CSS keeps exact surfaces, with no surface variables to declare: hover and pressed follow its `neutral-50` step.
+
+Presets and themes compiled through the authoring tools, Scale or not, keep the `neutral-50` layers for `hover` and `pressed`, and compose each other surface except `background`, `muted`, `strong`, `contrast` and dark `track` from the page colour with a neutral tint mixed over it:
+
+```css
+--muxui-semantic-surface-canvas: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 13.6%, var(--muxui-semantic-surface-background));
+```
+
+The tint is the theme's own neutral-50, neutral-90, neutral-100 or neutral-30 step (the lighter neutral-30 lets a tinted ramp keep its colour at the light end), and its strength is fitted to the theme's own palette per colour scheme, so each surface, composed as the browser composes it, stays within 2 of 255 per channel of the neutral step it stands for (`theme.scale.surfaces` lists those steps). The result is opaque, so a surface hides what is under it and its contrast with text is one known value. Where no tint gets that close, or the page colour or tint is translucent, the surface keeps its plain alias. Monochrome presets keep plain aliases for some surfaces this way, mostly in dark, because their ramps have little neutral to tint with. A document that leaves the page colour, tints and those steps as the default's keeps the plain aliases too.
+
+To set a surface yourself, give its token a hex `value` in an authoring document's `overrides`, or a `value` with a `mix`. Your value wins over the generated one. Overrides cannot alias another token: a `mix` at weight `1` paints that token alone.
+
+```json
+"semantic.surface.canvas": {
+  "type": "color", "unit": "hex", "value": "#f2f1f0",
+  "mix": { "space": "srgb", "token": "semantic.color.neutral-50", "color": "semantic.surface.background", "weight": 0.08 }
+}
+```
 
 ## Responsive dimensions
 

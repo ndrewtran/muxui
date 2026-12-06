@@ -28,7 +28,7 @@ palette edits, saves, and exports. The theme slug is its saved identity. Use
 window has since changed that file. **Reset to defaults** resets the draft;
 it does not delete saved themes.
 
-The Typography role matrix derives seven roles, six metric groups, and all 25
+The Typography role matrix derives eight roles, seven metric groups, and all 28
 size variants from the canonical default theme. Select one or more roles to
 edit Weight, Leading, or Tracking together. Each commit writes an explicit
 typed semantic override, so a role keeps its default or custom state through

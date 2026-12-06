@@ -1184,7 +1184,7 @@ test('MuxUI styles bind states and public theme hooks', async () => {
   assert.match(css, /\.muxui-link[^\{]*\{[\s\S]*var\(--muxui-semantic-content-link\)/u);
   assert.match(css, /\.muxui-tabs__tab\[aria-selected='true'\][\s\S]*var\(--muxui-semantic-content-link\)/u);
   assert.match(css, /\.muxui-autocomplete__option\[aria-selected='true'\][\s\S]*var\(--muxui-semantic-content-link\)/u);
-  assert.match(css, /\.muxui-breadcrumbs__item\[data-muxui-state-current\][\s\S]*font-weight: var\(--muxui-semantic-typography-label-weight\)/u);
+  assert.match(css, /\.muxui-breadcrumbs__item\[data-muxui-state-current\][\s\S]*font-weight: var\(--muxui-semantic-typography-strong-font-weight\)/u);
   assert.match(css, /\.muxui-breadcrumbs__item\[data-muxui-state-disabled\]:not\(\[data-muxui-state-current\]\)[^}]*color: var\(--muxui-semantic-content-default\)/u);
   assert.doesNotMatch(css, /\.muxui-breadcrumbs__item\[data-muxui-state-disabled\][^}]*opacity:/u);
 

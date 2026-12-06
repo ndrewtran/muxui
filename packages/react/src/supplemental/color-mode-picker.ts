@@ -1,5 +1,8 @@
 import React from 'react';
 import type { ForwardRefExoticComponent, RefAttributes } from 'react';
+import MonitorIcon from 'lucide-react/dist/esm/icons/monitor.mjs';
+import MoonIcon from 'lucide-react/dist/esm/icons/moon.mjs';
+import SunIcon from 'lucide-react/dist/esm/icons/sun.mjs';
 import { ToggleButton } from '../components.ts';
 import { ToggleButtonGroup } from '../toggle-button-group.ts';
 import { assertColorModePersistence, useColorMode } from './color-mode.ts';
@@ -49,10 +52,12 @@ export type ColorModePickerProps = Pick<ColorModePickerOwnProps, 'disabled'>
   & (ColorModePickerPersistedProps | ColorModePickerUnpersistedProps)
   & { className?: string; 'aria-label'?: string; 'aria-labelledby'?: string };
 
-const OPTIONS: readonly { id: ColorModeChoice; label: string }[] = [
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
-  { id: 'system', label: 'System' },
+// Each option leads with a decorative icon, a direct child of its button, so ToggleButton's icon rule sizes it and its gap
+// spaces it. The label alone names the option.
+const OPTIONS: readonly { id: ColorModeChoice; label: string; Icon: typeof SunIcon }[] = [
+  { id: 'light', label: 'Light', Icon: SunIcon },
+  { id: 'dark', label: 'Dark', Icon: MoonIcon },
+  { id: 'system', label: 'System', Icon: MonitorIcon },
 ];
 
 export const ColorModePicker: ForwardRefExoticComponent<ColorModePickerProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ React.forwardRef<HTMLDivElement, ColorModePickerProps>(function ColorModePicker({
@@ -83,5 +88,7 @@ export const ColorModePicker: ForwardRefExoticComponent<ColorModePickerProps & R
       select(next.id);
       onModeChange?.(next.id);
     },
-  }, OPTIONS.map(({ id, label }) => h(ToggleButton, { key: id, id }, label)));
+  }, OPTIONS.map(({ id, label, Icon }) => h(ToggleButton, { key: id, id },
+    h(Icon, { className: 'muxui-color-mode-picker__icon', 'aria-hidden': 'true', focusable: 'false' }),
+    label)));
 });

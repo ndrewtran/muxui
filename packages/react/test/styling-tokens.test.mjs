@@ -139,7 +139,7 @@ const rowFailures = (rows = partRows) => partFailures(catalog.anatomy, rows, con
 const reactAriaName = (state) => `data-${state === 'read-only' ? 'readonly' : state}`;
 const closedStates = [...booleanStates, ...Object.keys(enumeratedStates)];
 // States no authored rule selects, which the closed list keeps because consumers style them and the docs name them.
-const notSelectedByStyles = ['has-submenu'];
+const notSelectedByStyles = ['has-child-items', 'has-submenu'];
 
 test('the closed state list is spelled once and the authored styles select exactly its states, in the Mux spelling', () => {
   assert.equal(new Set(closedStates).size, closedStates.length);
@@ -274,7 +274,7 @@ function hookOnlyRuleFailures(css, rows) {
 test('the hookOnly fixture stylesheet has one unlayered consumer rule for each hookOnly row and no other', async () => {
   const css = await readFile(new URL('./support/hook-only.css', import.meta.url), 'utf8');
   assert.deepEqual(hookOnlyRuleFailures(css, partRows), []);
-  assert.equal(partRows.filter((row) => row.hookOnly !== undefined).length, 16);
+  assert.equal(partRows.filter((row) => row.hookOnly !== undefined).length, 17);
   // Controls: a missing rule, an extra one, a layered one, a duplicate and a rule that paints something else each fail.
   const failures = (changed, rows = partRows) => hookOnlyRuleFailures(changed, rows).join('\n');
   assert.match(failures(css.replace('.muxui-menu__list { outline-color: rgb(1, 2, 3); }\n', '')), /\.muxui-menu__list: a hookOnly row without a fixture rule/u);

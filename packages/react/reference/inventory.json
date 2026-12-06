@@ -1319,12 +1319,6 @@
           "owner": "theme-picker",
           "module": "theme-picker"
         },
-        {
-          "name": "ThemePickerValue",
-          "kind": "type",
-          "owner": "theme-picker",
-          "module": "theme-picker"
-        },
         { "name": "TimeField", "kind": "value", "owner": "time-field", "module": "fields" },
         { "name": "TimeFieldProps", "kind": "type", "owner": "time-field", "module": "fields" },
         { "name": "Toast", "kind": "value", "owner": "toast", "module": "overlays" },
