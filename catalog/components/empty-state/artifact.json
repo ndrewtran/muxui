@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:component:empty-state",
+  "kind": "component",
+  "name": "EmptyState",
+  "summary": "Fill an empty area, such as a list with no items or a search with no results, with a title, an optional description, icon and actions.",
+  "lifecycle": "experimental",
+  "intent": {
+    "useWhen": [
+      "Telling people why an area holds nothing and what to do next, such as a folder with no bookmarks, a search with no results, or a side pane before its first item."
+    ],
+    "avoidWhen": [
+      "Reporting an error or a notice about the page; use Banner.",
+      "Showing that content is still loading; use Skeleton or ProgressCircle.",
+      "Confirming an action briefly; use Toast."
+    ]
+  },
+  "anatomy": [
+    "root",
+    "icon",
+    "title",
+    "description",
+    "actions"
+  ],
+  "states": [
+    "default"
+  ],
+  "accessibility": {
+    "nameRequired": false,
+    "obligations": [
+      "An EmptyState has no role and announces nothing. When it replaces results after a search or a filter, the search or the page announces the count, such as No results, through its own live region.",
+      "The title says what is empty in words, so the area is understood without the icon; with headingLevel it is a heading of that level, otherwise a paragraph.",
+      "The icon is decorative and hidden from assistive technology.",
+      "The actions are ordinary controls in reading order after the text, operated by keyboard.",
+      "On the default theme the title measures at least 4.5:1 and the description at least 4.5:1 on the page and the raised surface in light and dark; under forced colours every part takes system colours."
+    ]
+  },
+  "bindings": {
+    "web.react": {
+      "schemaVersion": "2.0.0",
+      "lifecycle": "experimental",
+      "strategy": "direct",
+      "behavior": [
+        "EmptyState is a div with no role. Its children are not used: the title, description, icon and actions are props, and a title that renders nothing is an error.",
+        "The icon comes first, then the title, the description and the actions, centred in a column that fills the width it is given.",
+        "The title is a paragraph, or a heading of headingLevel 2 to 6. Another headingLevel or size is a TypeError.",
+        "size md suits a page or a panel; sm has a smaller icon, title and inset for a side pane or a collection's empty slot.",
+        "The description and the title keep to a readable measure and wrap long words; the actions wrap and stay centred.",
+        "Nothing on the EmptyState animates."
+      ],
+      "accessibility": [
+        "An EmptyState has no role and announces nothing. When it replaces results after a search or a filter, the search or the page announces the count, such as No results, through its own live region.",
+        "The title says what is empty in words, so the area is understood without the icon; with headingLevel it is a heading of that level, otherwise a paragraph.",
+        "The icon is decorative and hidden from assistive technology.",
+        "The actions are ordinary controls in reading order after the text, operated by keyboard.",
+        "On the default theme the title measures at least 4.5:1 and the description at least 4.5:1 on the page and the raised surface in light and dark; under forced colours every part takes system colours."
+      ],
+      "tokenRecipe": {
+        "source": "muxui:token:default-theme",
+        "requirements": [
+          {
+            "token": "semantic.content.default",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.content.muted",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.content.secondary",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.layout.action-gap",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.layout.description-gap",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.layout.group-gap",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.layout.inset-medium",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.layout.inset-xlarge",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.label-l-font-size",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.label-m-font-size",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.label-weight",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.supporting-line-height",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.text-font-family",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.text-s-font-size",
+            "requirement": "required"
+          }
+        ]
+      },
+      "runtimeProfiles": {}
+    }
+  }
+}

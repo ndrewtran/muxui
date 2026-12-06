@@ -1,0 +1,72 @@
+/* EmptyState: the content of an empty area, centred in the space it is given. The title is the default text colour and the
+   description the muted one, which keeps 4.5:1 on every surface in both schemes; the icon is decorative and takes the secondary
+   content colour. Nothing here is coloured by meaning, so forced colours need no rule of their own. */
+.muxui-empty-state {
+  --muxui-empty-state-icon-size: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--muxui-semantic-layout-description-gap);
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: var(--muxui-semantic-layout-inset-xlarge);
+  color: var(--muxui-semantic-content-muted);
+  font-family: var(--muxui-semantic-typography-text-font-family);
+  font-size: var(--muxui-semantic-typography-text-s-font-size);
+  line-height: var(--muxui-semantic-typography-supporting-line-height);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.muxui-empty-state[data-muxui-size='sm'] {
+  --muxui-empty-state-icon-size: 1.5rem;
+  padding: var(--muxui-semantic-layout-inset-medium);
+}
+
+/* Every text part keeps Mux UI's own box and type, so a host's heading or paragraph rules do not reach it. */
+.muxui-empty-state__title,
+.muxui-empty-state__description {
+  box-sizing: border-box;
+  max-inline-size: 40ch;
+  margin: 0;
+  font-family: inherit;
+  line-height: inherit;
+}
+
+.muxui-empty-state__icon {
+  display: inline-flex;
+  flex: none;
+  inline-size: var(--muxui-empty-state-icon-size);
+  block-size: var(--muxui-empty-state-icon-size);
+  margin-block-end: var(--muxui-semantic-layout-group-gap);
+  color: var(--muxui-semantic-content-secondary);
+}
+
+.muxui-empty-state__icon svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.muxui-empty-state__title {
+  color: var(--muxui-semantic-content-default);
+  font-size: var(--muxui-semantic-typography-label-l-font-size);
+  font-weight: var(--muxui-semantic-typography-label-weight);
+}
+
+.muxui-empty-state[data-muxui-size='sm'] .muxui-empty-state__title {
+  font-size: var(--muxui-semantic-typography-label-m-font-size);
+}
+
+.muxui-empty-state__description {
+  font-size: inherit;
+}
+
+.muxui-empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--muxui-semantic-layout-group-gap);
+  margin-block-start: var(--muxui-semantic-layout-action-gap);
+}

@@ -1473,6 +1473,15 @@ Object.assign(ADAPTERS, {
     link: fallback(args.link, { label: 'Status page', href: '#status' }),
     dismissible: true,
   }, 'The site is read-only on Saturday from 02:00 to 04:00 UTC.'),
+  // EmptyState owns its size and heading level; the adapter fills every part, an icon, a title, a description and an action,
+  // when none is passed.
+  EmptyState: (args) => e(MuxUI.EmptyState, {
+    ...args,
+    icon: fallback(args.icon, e(SidebarSpecimenIcon)),
+    title: fallback(args.title, 'No bookmarks yet'),
+    description: fallback(args.description, 'Bookmark a page to keep it here.'),
+    actions: fallback(args.actions, e(MuxUI.Button, { size: args.size === 'sm' ? 'sm' : 'md', variant: 'neutral' }, 'Import bookmarks')),
+  }),
   ButtonGroup: (args) => e(MuxUI.ButtonGroup, { ...args },
     e(MuxUI.Button, { disabled: args.disabled }, 'Primary'),
     e(MuxUI.Button, { disabled: args.disabled, variant: 'neutral' }, 'Secondary'),
@@ -3020,6 +3029,8 @@ const R16_BROWSER_PROOF_ROOTS = Object.freeze({
   // An action, which does nothing: the dismiss button would remove the Banner under the proof.
   Banner: '.muxui-banner__action',
   ButtonGroup: '.muxui-button-group button',
+  // EmptyState is passive apart from its action; the proof presses the action, which does nothing.
+  EmptyState: '.muxui-empty-state__actions button',
   Card: '.muxui-card',
   CodeBlock: '.muxui-code-block__copy',
   PromptComposer: '.muxui-prompt-composer__input',

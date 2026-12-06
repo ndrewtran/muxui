@@ -85,6 +85,7 @@ const GUIDES = {
   message: { native: ['http', 'https'] },
   activity: {},
   'data-diff': { native: ['0', 'false', 'null'] },
+  'empty-state': {},
   checkbox: { native: ['aria-describedby', 'FormData.get', 'FormData.has', 'false', 'null'] },
   separator: { native: ['hr'] },
   'disclosure-group': {},

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:empty-state-side-pane-react",
+  "kind": "example",
+  "name": "Small EmptyState in a side pane",
+  "summary": "Show a compact no-results state in a narrow pane, with one action that clears the search.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:empty-state#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "generation",
+      "explanation",
+      "validation"
+    ],
+    "preference": 1
+  },
+  "complexity": "minimal",
+  "prerequisites": [],
+  "source": "catalog/components/empty-state/examples/react/side-pane.tsx"
+}

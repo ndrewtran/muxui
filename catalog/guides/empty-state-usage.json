@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:guide:empty-state-usage",
+  "kind": "guide",
+  "name": "EmptyState usage",
+  "summary": "Use EmptyState through the Mux UI React binding.",
+  "lifecycle": "experimental",
+  "keywords": [
+    "empty state",
+    "no results",
+    "blank slate",
+    "react"
+  ],
+  "platforms": [
+    "web.react"
+  ],
+  "source": "catalog/guides/empty-state-usage.md"
+}
