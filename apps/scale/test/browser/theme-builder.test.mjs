@@ -119,14 +119,13 @@ async function verifyPreviewColours(page, url) {
           ['.muxui-switch[data-muxui-state-selected]', '::before', 'backgroundColor', '--muxui-semantic-selection-track'],
           ['.muxui-grid-list__item[data-muxui-state-selected]', null, 'backgroundColor', '--muxui-semantic-selection-track'],
           ['.muxui-calendar', null, 'backgroundColor', '--muxui-semantic-surface-raised'],
-          // A menu floats, so it paints the translucent raised surface over the opaque page colour.
-          ['.muxui-menu', null, 'backgroundColor', '--muxui-semantic-surface-background'],
-          ['.muxui-menu', null, 'backgroundImage', '--muxui-semantic-surface-raised'],
+          // A menu floats, so it paints the opaque raised surface with no image over it.
+          ['.muxui-menu', null, 'backgroundColor', '--muxui-semantic-surface-raised-opaque'],
+          ['.muxui-menu', null, 'backgroundImage', null],
         ].map(([selector, pseudo, property, token]) => {
           const node = canvas.querySelector(selector);
           if (!node) throw new Error(`Missing colour proof target: ${selector}`);
-          const colour = resolveColour(token);
-          return { selector: `${selector} ${property}`, actual: getComputedStyle(node, pseudo)[property], expected: property === 'backgroundImage' ? `linear-gradient(${colour}, ${colour})` : colour };
+          return { selector: `${selector} ${property}`, actual: getComputedStyle(node, pseudo)[property], expected: token === null ? 'none' : resolveColour(token) };
         });
         // Exercise the endpoint/outside-month cascade using the renderer's exact state hooks.
         for (const endpoint of ['data-muxui-state-selection-start', 'data-muxui-state-selection-end']) {

@@ -90,7 +90,7 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.surface.raised",
+            "token": "semantic.surface.raised-opaque",
             "requirement": "required"
           },
           {

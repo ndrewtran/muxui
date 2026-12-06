@@ -101,10 +101,10 @@ html[data-theme] {
 
 :where(.expressive-code) {
 	color-scheme: dark;
-	/* Raised is a translucent tint, and nothing paints this dark scope's own page colour, so the
-	   code fills carry it underneath; else a light page shows through a dark code block. Expressive
-	   Code reads these colours only as background shorthands. */
-	--docs-code-surface: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background);
+	/* Opaque raised, which carries this dark scope's own page colour: nothing else paints it, and a
+	   light page would show through a translucent dark code block. Expressive Code reads these
+	   colours only as background shorthands. */
+	--docs-code-surface: var(--muxui-semantic-surface-raised-opaque);
 	--ec-codeBg: var(--docs-code-surface) !important;
 	--ec-codeFg: var(--muxui-semantic-content-default) !important;
 	--ec-codeSelBg: var(--muxui-semantic-surface-hover) !important;
@@ -1193,8 +1193,8 @@ pre code {
 .guide-projection :where(.astro-code, .expressive-code) {
 	border: 1px solid var(--muxui-semantic-border-subtle) !important;
 	border-radius: var(--muxui-semantic-shape-container-radius) !important;
-	/* Over the scope's own page colour: an Expressive Code group is a dark scope nothing else paints. */
-	background: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background) !important;
+	/* Opaque raised carries the scope's own page colour: an Expressive Code group is a dark scope nothing else paints. */
+	background-color: var(--muxui-semantic-surface-raised-opaque) !important;
 	color: var(--muxui-semantic-content-default) !important;
 }
 
@@ -1322,8 +1322,8 @@ mobile-starlight-toc .dropdown {
 }
 
 site-search dialog {
-	/* A dialog over the page: the translucent raised surface sits on the opaque page colour. */
-	background: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background);
+	/* A dialog over the page, so it paints opaque raised. */
+	background-color: var(--muxui-semantic-surface-raised-opaque);
 	border-color: var(--muxui-semantic-border-default);
 	border-radius: var(--muxui-semantic-shape-overlay-radius);
 	box-shadow: var(--muxui-semantic-elevation-modal);
@@ -1653,8 +1653,8 @@ site-search button > kbd {
 	padding: var(--muxui-reference-dimension-space-s);
 	border: 1px solid var(--muxui-semantic-border-default);
 	border-radius: var(--muxui-semantic-shape-container-radius);
-	/* Pinned over the list it details, so the translucent raised surface sits on the opaque page colour. */
-	background: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background);
+	/* Pinned over the list it details, so it paints opaque raised. */
+	background-color: var(--muxui-semantic-surface-raised-opaque);
 }
 
 .foundation-detail-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--muxui-reference-dimension-space-s); }

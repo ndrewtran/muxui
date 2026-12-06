@@ -266,8 +266,8 @@
   --muxui-field-description-color: var(--muxui-semantic-field-description);
   /* The red-60 role is mode-aware in the canonical semantic mapping. */
   --muxui-field-error-color: var(--muxui-semantic-feedback-invalid);
-  /* Translucent: a popup paints it over the opaque page colour, as `linear-gradient(bg, bg) page`. */
-  --muxui-popup-bg: var(--muxui-semantic-surface-raised);
+  /* Opaque: a popup covers what is under it, so it paints raised over the page colour as one colour. */
+  --muxui-popup-bg: var(--muxui-semantic-surface-raised-opaque);
   --muxui-popup-border-color: var(--muxui-semantic-border-popup);
   --muxui-popup-radius: var(--muxui-semantic-control-radius);
   --muxui-popup-shadow: var(--muxui-semantic-elevation-overlay);
@@ -903,6 +903,8 @@
   color: var(--muxui-semantic-content-default);
 }
 
+/* The popup surface is opaque raised, so a floating panel never shows what is under it. The Popover paints the strong
+   surface unless it sets a scheme, and the alert dialog and command palette set fills of their own. */
 .muxui-select__popup,
 .muxui-combo-box__popover,
 .muxui-autocomplete__list,
@@ -922,17 +924,6 @@
   transition:
     opacity var(--muxui-popup-transition-duration) var(--muxui-popup-transition-easing),
     transform var(--muxui-popup-transition-duration) var(--muxui-popup-transition-easing);
-}
-
-/* The popup surface is translucent, so a floating panel paints it over the opaque page colour and never shows what is
-   under it. The autocomplete list sits in an opaque popover, and the alert dialog and command palette set opaque fills. */
-.muxui-select__popup,
-.muxui-combo-box__popover,
-.muxui-menu,
-.muxui-multi-select__popup,
-.muxui-tag-select__popup,
-.muxui-text-editor__color-popover {
-  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
 }
 
 /* PopoverMotion owns the finite shell cycle. Keep RAC's placement transform
@@ -1312,7 +1303,7 @@
 }
 
 .muxui-date-popover {
-  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
+  background-color: var(--muxui-popup-bg);
   border: 1px solid var(--muxui-semantic-border-faint);
   border-radius: var(--muxui-semantic-control-radius);
   box-shadow: 0 4px 16px color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 10%, transparent);

@@ -123,16 +123,17 @@ test('DataDiff native keyboard selection, Apply, narrow/long data, and forced co
         const region = await viewport.boundingBox();
         assert.ok(Math.abs(direction === 'ltr' ? initial.x - region.x : initial.x + initial.width - region.x - region.width) <= 1);
         assert.equal(await selection.evaluate((node) => getComputedStyle(node).position), 'sticky');
-        // The pinned cell's base colour is opaque: the page colour, under the table's translucent raised surface.
+        // The pinned cell's base colour is opaque raised, under the row's change paint.
+        const raisedOpaque = await selection.evaluate((node) => { const probe = document.createElement('span'); probe.style.color = 'var(--muxui-semantic-surface-raised-opaque)'; node.append(probe); const { color } = getComputedStyle(probe); probe.remove(); return color; });
         assert.match(await selection.evaluate((node) => getComputedStyle(node).backgroundColor), /^(?:rgb\([^/]*\)|color\(srgb [^/]*\))$/u);
+        assert.equal(await selection.evaluate((node) => getComputedStyle(node).backgroundColor), raisedOpaque);
         assert.notEqual(await selection.evaluate((node) => getComputedStyle(node).backgroundImage), 'none');
-        // The table paints the same base under its raised surface, so a pinned cell meets its neighbours without a seam on any page.
+        // The table paints the same opaque base, so a pinned cell meets its neighbours without a seam on any page.
         const tableBase = await selection.evaluate((node) => {
           const style = getComputedStyle(node.closest('.muxui-data-diff'));
           return { color: style.backgroundColor, layer: style.backgroundImage };
         });
-        assert.equal(tableBase.color, await selection.evaluate((node) => getComputedStyle(node).backgroundColor));
-        assert.notEqual(tableBase.layer, 'none');
+        assert.deepEqual(tableBase, { color: raisedOpaque, layer: 'none' });
         await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
         const beforeScroll = await selection.screenshot();
         await viewport.evaluate((node) => node.scrollLeft = document.documentElement.dir === 'rtl' ? -node.scrollWidth : node.scrollWidth);

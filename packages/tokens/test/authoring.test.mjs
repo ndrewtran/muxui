@@ -432,16 +432,26 @@ test('authoring cannot substitute defaults for absent canonical metadata', () =>
 test('malformed surface layers are rejected, by the schema where it can say so and always by authoring', () => {
   const inputs = { source, mode: 'standard', namedColor: '#025768', neutralColor: '#79716b' };
   const track = 'semantic.surface.track';
+  const raised = 'semantic.surface.raised';
+  const opaque = 'semantic.surface.raised-opaque';
   const cases = {
     'layers missing': (invalid) => { delete invalid.theme.scale.surfaces.layers; },
     'contrastFloor false': (invalid) => { invalid.theme.scale.surfaces.layers[track].contrastFloor = false; },
     'dark step missing': (invalid) => { delete invalid.theme.scale.surfaces.layers[track].dark; },
     'a layer also listed in solids': (invalid) => { invalid.theme.scale.surfaces.solids[track] = { light: 'reference.color.neutral-22' }; },
     'a layer that is not a mix over transparent': (invalid) => { invalid.tokens[track].mix.color = 'semantic.surface.background'; },
+    'an opaque token not in the reference format': (invalid) => { invalid.theme.scale.surfaces.layers[raised].opaque = 'semantic.color.neutral-10'; },
+    // The opaque token is never authored on its own: its recipe is the layer's tint and weight over the ground.
+    'an opaque token at its own weight': (invalid) => { invalid.tokens[opaque].modes['colorScheme.dark'].mix.weight = 0.05; },
+    'an opaque token over transparent': (invalid) => { invalid.tokens[opaque].mix.color = '#00000000'; },
+    'an opaque token that is an alias': (invalid) => { delete invalid.tokens[opaque].mix; invalid.tokens[opaque].alias = 'semantic.color.neutral-10'; },
+    'an opaque token without the layer\'s modes': (invalid) => { delete invalid.tokens[opaque].modes; },
+    'an opaque token that is another surface': (invalid) => { invalid.theme.scale.surfaces.layers[raised].opaque = 'semantic.surface.subtle'; },
+    'two layers sharing an opaque token': (invalid) => { invalid.theme.scale.surfaces.layers['semantic.surface.subtle'].opaque = opaque; },
   };
-  // A JSON schema cannot compare one map's keys with another's or follow a token id into the token table, so the last
-  // two pass the schema and only authoring rejects them.
-  const schemaRejects = ['layers missing', 'contrastFloor false', 'dark step missing'];
+  // A JSON schema cannot compare one map's keys with another's or follow a token id into the token table, so only the
+  // shape cases fail the schema and the rest only authoring rejects.
+  const schemaRejects = ['layers missing', 'contrastFloor false', 'dark step missing', 'an opaque token not in the reference format'];
   for (const [name, corrupt] of Object.entries(cases)) {
     const invalid = structuredClone(source);
     corrupt(invalid);

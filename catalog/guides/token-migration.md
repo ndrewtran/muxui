@@ -7,7 +7,7 @@ id: muxui:guide:token-migration
 The current versions are `schemaVersion` and `tokenContractVersion` in the
 `muxui:token:default-theme` source. Token contract `9.0.0` renamed the semibold
 weight token and the Monochrome Terracotta preset, added the strong typography
-role, and made the hover, pressed, raised, subtle and track surfaces translucent, `8.0.0` replaced the
+role, made the hover, pressed, raised, subtle and track surfaces translucent and added an opaque raised surface, `8.0.0` replaced the
 source's single Scale contrast algorithm with a list and a default, `7.0.0`
 replaced the TagGroup colour tokens, and `6.0.0` changed the meaning of the
 spring-bearing transition tokens; all four are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
@@ -126,12 +126,28 @@ surface in dark, `semantic.content.on-strong` reaches about 3:1, for large text
 and UI only. A theme that swaps only the
 neutral colours in raw CSS no longer lands these three exactly on the swapped
 neutral-10, neutral-12 and neutral-22 steps: each is the swapped neutral-30 (or
-neutral-60) at the default strength. No token was added or removed.
-A floating or pinned element that paints one of them now layers it over the
-opaque page colour on the same element, for example
-`background: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background)`;
-Mux UI's popups, menus, list boxes and pinned cells do. A theme document that
-overrides any of them with an opaque colour keeps that opaque colour.
+neutral-60) at the default strength.
+It adds `semantic.surface.raised-opaque` (`--muxui-semantic-surface-raised-opaque`),
+the opaque colour raised paints on `semantic.surface.background`: raised's tint
+at raised's strength over the page colour, or raised's solid step where raised
+is solid. A floating or pinned element that covered what is under it with the
+former opaque raised now paints
+`background-color: var(--muxui-semantic-surface-raised-opaque)`; Mux UI's
+popups, menus, list boxes, dialogs, toasts and pinned cells do, and
+`--muxui-popup-bg` now holds it and is painted as it is, with no page colour
+under it, so a value you give it must be opaque. Keep `semantic.surface.raised` for a fill that
+may tint what it sits on. The new token is derived from raised in every theme:
+an authoring document cannot override it (`MUXUI_THEME_DERIVED_TOKEN`), and an
+override of raised, its neutrals or the page colour moves it. In raw CSS the
+generated value reads the neutral and the page colour, not raised, so CSS that
+overrides `--muxui-semantic-surface-raised` always sets
+`--muxui-semantic-surface-raised-opaque` too, at any scope including the root;
+raw CSS that redeclares the page colour or a neutral on a nested scope
+redeclares the new token there too. It is opaque wherever the page colour is.
+The source's
+`theme.scale.surfaces.layers` names it as raised's `opaque` token, and the source
+must author it as raised's recipe over the page colour. A theme document that
+overrides raised, subtle or track with an opaque colour keeps that opaque colour.
 
 Token contract `8.0.0` is a breaking change to the source's Scale contrast
 metadata, to neutral Auto, and to the generated palettes.
