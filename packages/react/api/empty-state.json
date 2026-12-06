@@ -24,7 +24,7 @@
           "name": "React.ReactNode"
         },
         "required": true,
-        "description": "What is empty, in a few words, such as No bookmarks or No results."
+        "description": "What is empty, in a few words, such as No bookmarks or No results. A blank title, such as an empty string or fragment, is a TypeError."
       },
       "description": {
         "type": {
@@ -69,13 +69,14 @@
         },
         "required": false,
         "enum": [
+          1,
           2,
           3,
           4,
           5,
           6
         ],
-        "description": "Makes the title a heading of this level, for an empty state that stands for a whole page or section. Without it the title is a paragraph."
+        "description": "Makes the title a heading of this level, 1 to 6, for an empty state that stands for a whole page (1) or a section. Without it the title is a paragraph."
       }
     },
     "eventDetails": {},
@@ -84,6 +85,10 @@
         "type": {
           "kind": "union",
           "members": [
+            {
+              "kind": "literal",
+              "value": 1
+            },
             {
               "kind": "literal",
               "value": 2
