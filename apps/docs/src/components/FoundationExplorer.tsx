@@ -767,7 +767,7 @@ function LayerExample({ data }: { data: FoundationData }) {
 }
 
 // Ordering is presentation only; family membership comes from the canonical token paths.
-const SEMANTIC_FAMILY_ORDER = ['content', 'surface', 'border', 'action', 'feedback', 'focus', 'selection', 'field', 'overlay', 'status', 'elevation', 'typography', 'layout', 'shape', 'control', 'motion', 'color', 'effect'];
+const SEMANTIC_FAMILY_ORDER = ['content', 'surface', 'border', 'action', 'feedback', 'focus', 'selection', 'field', 'overlay', 'status', 'category', 'elevation', 'typography', 'layout', 'shape', 'control', 'motion', 'color', 'effect'];
 
 function semanticFamily(token: FoundationToken): string {
 	return token.id.split('.')[1];
@@ -841,6 +841,9 @@ function SemanticTokenPreview({ token, value }: { token: FoundationToken; value:
 			sample = leaf.endsWith('border') ? <span className="semantic-sample-input" style={{ borderColor: variable }}>Invalid input</span>
 				: leaf.endsWith('content') ? <span style={{ color: variable }}>Check this value</span>
 					: <span className="semantic-sample-status"><span className="semantic-sample-dot" style={{ backgroundColor: variable }} />{leaf === 'success' ? 'Success' : leaf === 'warning' ? 'Warning' : 'Invalid'}</span>;
+		} else if (family === 'category') {
+			kind = 'feedback';
+			sample = <span className="semantic-sample-status"><span className="semantic-sample-dot" style={{ backgroundColor: variable }} />{leaf.charAt(0).toUpperCase() + leaf.slice(1)}</span>;
 		} else if (family === 'border') {
 			kind = 'border';
 			sample = <span className="semantic-sample-surface" style={{ borderColor: variable, borderWidth: '2px' }} />;

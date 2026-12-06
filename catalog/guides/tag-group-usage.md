@@ -23,6 +23,7 @@ Each tag shows a remove button only when TagGroup is given a removal callback; w
 - Set `color` on the group for one colour, or on an item to override it. `neutral` is the default, `brand` follows the active theme preset, and `success`, `warning`, and `error` are the status colours. The hue families, from red to rose, never change with the theme.
 - `variant` sets the treatment of every tag: `soft` by default, `outline` for an edge, `dot` for a coloured dot beside neutral text, and `strong` for a deeper fill.
 - Colour is never the only signal. Say the status in the label, such as Blocked, not only in red.
+- To mark a category outside TagGroup, such as a row in a tag list or a chart legend, paint the dot with the category token of the same colour, such as `--muxui-semantic-category-red` for red. The `dot` variant reads the same tokens, so a theme that changes a category changes both.
 
 The Coloured TagGroup example colours a status group and a category group, and compares the four variants.
 

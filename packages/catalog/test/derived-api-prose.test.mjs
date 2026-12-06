@@ -165,7 +165,8 @@ const GUIDES = {
   'color-swatch-picker': { native: ['#fff', '#ffffff'] },
   // aria-label and aria-labelledby are the native attributes that name the tabs, which the public type offers beside the derived props.
   tabs: { native: ['aria-label', 'aria-labelledby'] },
-  'tag-group': {},
+  // A category token is the public mark colour the dot variant reads, named for drawing the same dot outside TagGroup.
+  'tag-group': { native: ['--muxui-semantic-category-red'] },
   table: {},
   tree: {},
   // **bold** is the Markdown a paste is measured after; the three helpers are exports of the module whose declarations the derived

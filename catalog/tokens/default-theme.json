@@ -2707,13 +2707,296 @@
         }
       }
     },
+    "semantic.category.neutral": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the neutral category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's neutral dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "semantic.content.muted",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.category.brand": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the brand category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's brand dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.color-50",
+      "equivalence": "semantic-equivalence",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.color-60"
+        }
+      }
+    },
+    "semantic.category.success": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the success category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's success dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.success-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.success-40"
+        }
+      }
+    },
+    "semantic.category.warning": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the warning category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's warning dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.warning-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.warning-40"
+        }
+      }
+    },
+    "semantic.category.error": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the error category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's error dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.error-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.error-40"
+        }
+      }
+    },
+    "semantic.category.red": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the red category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's red dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.red-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.red-40"
+        }
+      }
+    },
+    "semantic.category.orange": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the orange category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's orange dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.orange-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.orange-40"
+        }
+      }
+    },
+    "semantic.category.amber": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the amber category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's amber dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.amber-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.amber-40"
+        }
+      }
+    },
+    "semantic.category.yellow": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the yellow category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's yellow dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.yellow-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.yellow-40"
+        }
+      }
+    },
+    "semantic.category.lime": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the lime category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's lime dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.lime-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.lime-40"
+        }
+      }
+    },
+    "semantic.category.green": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the green category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's green dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.green-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.green-40"
+        }
+      }
+    },
+    "semantic.category.emerald": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the emerald category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's emerald dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.emerald-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.emerald-40"
+        }
+      }
+    },
+    "semantic.category.teal": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the teal category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's teal dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.teal-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.teal-40"
+        }
+      }
+    },
+    "semantic.category.bluegreen": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the bluegreen category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's bluegreen dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.bluegreen-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.bluegreen-40"
+        }
+      }
+    },
+    "semantic.category.cyan": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the cyan category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's cyan dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.cyan-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.cyan-40"
+        }
+      }
+    },
+    "semantic.category.sky": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the sky category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's sky dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.sky-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.sky-40"
+        }
+      }
+    },
+    "semantic.category.indigo": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the indigo category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's indigo dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.indigo-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.indigo-40"
+        }
+      }
+    },
+    "semantic.category.violet": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the violet category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's violet dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.violet-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.violet-40"
+        }
+      }
+    },
+    "semantic.category.purple": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the purple category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's purple dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.purple-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.purple-40"
+        }
+      }
+    },
+    "semantic.category.fuchsia": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the fuchsia category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's fuchsia dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.fuchsia-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.fuchsia-40"
+        }
+      }
+    },
+    "semantic.category.pink": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the pink category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's pink dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.pink-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.pink-40"
+        }
+      }
+    },
+    "semantic.category.rose": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Mark of the rose category: a dot, swatch or legend key beside a label that names it, never text. TagGroup's rose dot reads it.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.rose-50",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.rose-40"
+        }
+      }
+    },
     "component.taggroup.neutral-dot": {
       "layer": "component",
       "type": "color",
       "unit": "hex",
       "meaning": "Dot before the label of a neutral dot tag.",
       "overridePolicy": "theme",
-      "alias": "semantic.content.muted"
+      "alias": "semantic.category.neutral"
     },
     "component.taggroup.neutral-selected-background": {
       "layer": "component",
@@ -2779,12 +3062,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a brand dot tag.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.color-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "semantic.color.color-60"
-        }
-      }
+      "alias": "semantic.category.brand"
     },
     "component.taggroup.brand-tint-weak": {
       "layer": "component",
@@ -2880,12 +3158,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a success dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.success-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.success-40"
-        }
-      }
+      "alias": "semantic.category.success"
     },
     "component.taggroup.success-tint-weak": {
       "layer": "component",
@@ -2991,12 +3264,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a warning dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.warning-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.warning-40"
-        }
-      }
+      "alias": "semantic.category.warning"
     },
     "component.taggroup.warning-tint-weak": {
       "layer": "component",
@@ -3102,12 +3370,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a error dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.error-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.error-40"
-        }
-      }
+      "alias": "semantic.category.error"
     },
     "component.taggroup.error-tint-weak": {
       "layer": "component",
@@ -3213,12 +3476,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a red dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.red-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.red-40"
-        }
-      }
+      "alias": "semantic.category.red"
     },
     "component.taggroup.red-tint-weak": {
       "layer": "component",
@@ -3324,12 +3582,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a orange dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.orange-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.orange-40"
-        }
-      }
+      "alias": "semantic.category.orange"
     },
     "component.taggroup.orange-tint-weak": {
       "layer": "component",
@@ -3435,12 +3688,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a amber dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.amber-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.amber-40"
-        }
-      }
+      "alias": "semantic.category.amber"
     },
     "component.taggroup.amber-tint-weak": {
       "layer": "component",
@@ -3546,12 +3794,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a yellow dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.yellow-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.yellow-40"
-        }
-      }
+      "alias": "semantic.category.yellow"
     },
     "component.taggroup.yellow-tint-weak": {
       "layer": "component",
@@ -3657,12 +3900,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a lime dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.lime-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.lime-40"
-        }
-      }
+      "alias": "semantic.category.lime"
     },
     "component.taggroup.lime-tint-weak": {
       "layer": "component",
@@ -3768,12 +4006,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a green dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.green-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.green-40"
-        }
-      }
+      "alias": "semantic.category.green"
     },
     "component.taggroup.green-tint-weak": {
       "layer": "component",
@@ -3879,12 +4112,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a emerald dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.emerald-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.emerald-40"
-        }
-      }
+      "alias": "semantic.category.emerald"
     },
     "component.taggroup.emerald-tint-weak": {
       "layer": "component",
@@ -3990,12 +4218,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a teal dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.teal-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.teal-40"
-        }
-      }
+      "alias": "semantic.category.teal"
     },
     "component.taggroup.teal-tint-weak": {
       "layer": "component",
@@ -4101,12 +4324,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a bluegreen dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.bluegreen-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.bluegreen-40"
-        }
-      }
+      "alias": "semantic.category.bluegreen"
     },
     "component.taggroup.bluegreen-tint-weak": {
       "layer": "component",
@@ -4212,12 +4430,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a cyan dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.cyan-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.cyan-40"
-        }
-      }
+      "alias": "semantic.category.cyan"
     },
     "component.taggroup.cyan-tint-weak": {
       "layer": "component",
@@ -4323,12 +4536,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a sky dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.sky-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.sky-40"
-        }
-      }
+      "alias": "semantic.category.sky"
     },
     "component.taggroup.sky-tint-weak": {
       "layer": "component",
@@ -4434,12 +4642,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a indigo dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.indigo-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.indigo-40"
-        }
-      }
+      "alias": "semantic.category.indigo"
     },
     "component.taggroup.indigo-tint-weak": {
       "layer": "component",
@@ -4545,12 +4748,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a violet dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.violet-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.violet-40"
-        }
-      }
+      "alias": "semantic.category.violet"
     },
     "component.taggroup.violet-tint-weak": {
       "layer": "component",
@@ -4656,12 +4854,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a purple dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.purple-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.purple-40"
-        }
-      }
+      "alias": "semantic.category.purple"
     },
     "component.taggroup.purple-tint-weak": {
       "layer": "component",
@@ -4767,12 +4960,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a fuchsia dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.fuchsia-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.fuchsia-40"
-        }
-      }
+      "alias": "semantic.category.fuchsia"
     },
     "component.taggroup.fuchsia-tint-weak": {
       "layer": "component",
@@ -4878,12 +5066,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a pink dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.pink-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.pink-40"
-        }
-      }
+      "alias": "semantic.category.pink"
     },
     "component.taggroup.pink-tint-weak": {
       "layer": "component",
@@ -4989,12 +5172,7 @@
       "unit": "hex",
       "meaning": "Dot before the label of a rose dot tag.",
       "overridePolicy": "theme",
-      "alias": "reference.color.rose-50",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "reference.color.rose-40"
-        }
-      }
+      "alias": "semantic.category.rose"
     },
     "component.taggroup.rose-tint-weak": {
       "layer": "component",
