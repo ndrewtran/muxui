@@ -103,10 +103,14 @@
 }
 
 /* Forced colours replace the fills with Canvas, so the edge drawn in CanvasText keeps the badge's outline, solid or soft. A plain
-   badge has no edge to draw and reads as CanvasText text. */
+   badge has no fill or edge, so it takes the system colour of the text around it, such as HighlightText in a selected row. */
 @media (forced-colors: active) {
   .muxui-badge {
     border-color: CanvasText;
     color: CanvasText;
+  }
+
+  .muxui-badge[data-muxui-variant='plain'] {
+    color: inherit;
   }
 }

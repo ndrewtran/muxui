@@ -100,6 +100,23 @@ test('Tree trailing content lines up across rows, stays out of the row name, and
     assert.notEqual(await focusedId(), 'locked-action');
     assert.deepEqual((await state()).presses, { 'row-action': 2, 'native-action': 3, 'parent-action': 1 });
 
+    // Under forced colours a plain count takes its row's text colour, so a selected row's count is HighlightText on Highlight.
+    // With onAction set and nothing selected a click runs the action, so Space selects the row.
+    await tab.getByRole('row', { name: 'Archive, 128 tabs', exact: true }).focus();
+    await tab.keyboard.press('Space');
+    await tab.waitForFunction(() => document.querySelector('#trailing-fixture')?.dataset.selectedIds === 'archive');
+    await tab.emulateMedia({ forcedColors: 'active' });
+    const [row, count] = await tab.getByRole('row', { name: 'Archive, 128 tabs', exact: true }).evaluate((node) => [getComputedStyle(node).color, getComputedStyle(node.querySelector('.muxui-badge')).color]);
+    const highlightText = await tab.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.color = 'HighlightText';
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return value;
+    });
+    assert.equal(row, highlightText);
+    assert.equal(count, row);
+    await tab.emulateMedia({ forcedColors: 'none' });
     assert.deepEqual(errors, [], errors.join('\n'));
   } finally {
     await browser?.close();

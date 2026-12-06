@@ -28,7 +28,7 @@
     "nameRequired": false,
     "obligations": [
       "A Badge is passive text: it has no role, takes no focus stop and does nothing when pressed.",
-      "Its visible text says what it means; the tone never carries meaning alone, and under forced colours every badge is CanvasText, with a CanvasText edge unless it is plain.",
+      "Its visible text says what it means; the tone never carries meaning alone, and under forced colours a soft or solid badge is CanvasText with a CanvasText edge, and a plain badge takes the system colour of the text around it, such as HighlightText in a selected row.",
       "When the visible text is not enough, such as a bare count, label gives the words assistive technology reads in its place; inside a link they become part of the link's name.",
       "The icon is decorative and hidden from assistive technology, so a badge whose only content is an icon needs a label."
     ]
@@ -47,7 +47,7 @@
       ],
       "accessibility": [
         "A Badge is passive text: it has no role, takes no focus stop and does nothing when pressed.",
-        "Its visible text says what it means; the tone never carries meaning alone, and under forced colours every badge is CanvasText, with a CanvasText edge unless it is plain.",
+        "Its visible text says what it means; the tone never carries meaning alone, and under forced colours a soft or solid badge is CanvasText with a CanvasText edge, and a plain badge takes the system colour of the text around it, such as HighlightText in a selected row.",
         "When the visible text is not enough, such as a bare count, label gives the words assistive technology reads in its place; inside a link they become part of the link's name.",
         "The icon is decorative and hidden from assistive technology, so a badge whose only content is an icon needs a label."
       ],
