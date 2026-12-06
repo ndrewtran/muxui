@@ -41,7 +41,7 @@
       "lifecycle": "experimental",
       "strategy": "direct",
       "behavior": [
-        "EmptyState is a div with no role unless the caller passes one. Its children are not used: the title, description, icon and actions are props, and a blank title, such as an empty string or an empty fragment, is a TypeError. A custom component in the title is not inspected.",
+        "EmptyState is a div with no role unless the caller passes one. Its children are not used: the title, description, icon and actions are props, and a blank title, such as an empty string or an empty fragment, or a list or Set of blank strings, is a TypeError. A custom component in the title is not inspected.",
         "The icon comes first, then the title, the description and the actions, centred in a column that fills the width it is given.",
         "The title is a paragraph, or a heading of headingLevel, a number from 1 to 6. Another headingLevel or size is a TypeError.",
         "size md suits a page or a panel; sm has a smaller icon, title and inset for a side pane or a collection's empty slot.",

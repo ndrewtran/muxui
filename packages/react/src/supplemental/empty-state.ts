@@ -12,7 +12,7 @@ export type EmptyStateHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
  * It is a type literal, not an interface, so the public props type stays assignable to Record<string, unknown>.
  */
 type EmptyStateOwnProps = {
-  /** What is empty, in a few words, such as No bookmarks or No results. A blank title, such as an empty string or fragment, is a TypeError. */
+  /** What is empty, in a few words, such as No bookmarks or No results. A blank title, such as an empty string, fragment, or list or Set of blank strings, is a TypeError. */
   title: ReactNode;
   /** A sentence or two on why it is empty or what to do next. */
   description?: ReactNode;
@@ -36,8 +36,18 @@ const LEVELS: Record<EmptyStateHeadingLevel, true> = { 1: true, 2: true, 3: true
 const renders = (node: ReactNode) => node != null && typeof node !== 'boolean' && node !== '' && !(Array.isArray(node) && node.length === 0);
 
 /**
- * Whether a title has text: a blank string, and a fragment, list or element holding only blank content, have none. A component
- * other than an element is opaque until React renders it, so it counts as text.
+ * A title as plain arrays: React.Children.toArray takes any iterable, such as a Set or a generator, apart once, and fragments
+ * and host elements get their children the same way, so the title is validated and rendered from the same nodes.
+ */
+function normalizeTitle(node: ReactNode): ReactNode[] {
+  return React.Children.toArray(node).map((child) => React.isValidElement<{ children?: ReactNode }>(child) && (child.type === React.Fragment || typeof child.type === 'string') && child.props.children !== undefined
+    ? React.cloneElement(child, { children: normalizeTitle(child.props.children) })
+    : child);
+}
+
+/**
+ * Whether a normalised title has text: a blank string, and a fragment, list or element holding only blank content, have none.
+ * A component other than an element is opaque until React renders it, so it counts as text.
  */
 function hasText(node: unknown): boolean {
   if (typeof node === 'string') return node.trim().length > 0;
@@ -62,10 +72,11 @@ export const EmptyState: ForwardRefExoticComponent<EmptyStateProps & RefAttribut
 }: EmptyStateProps & { children?: unknown; dangerouslySetInnerHTML?: unknown }, ref) {
   if (typeof size !== 'string' || !Object.hasOwn(SIZES, size)) throw new TypeError(`EmptyState size must be one of: ${Object.keys(SIZES).join(', ')}.`);
   if (headingLevel !== undefined && (typeof headingLevel !== 'number' || !Object.hasOwn(LEVELS, headingLevel))) throw new TypeError(`EmptyState headingLevel must be one of: ${Object.keys(LEVELS).join(', ')}.`);
-  if (!hasText(title)) throw new TypeError('EmptyState needs a title that says what is empty.');
+  const titleNodes = normalizeTitle(title);
+  if (!hasText(titleNodes)) throw new TypeError('EmptyState needs a title that says what is empty.');
   return h('div', { ...props, ref, className: cx('muxui-empty-state', className), 'data-muxui-size': size },
     renders(icon) && h('span', { className: 'muxui-empty-state__icon', 'aria-hidden': true }, icon),
-    h(headingLevel === undefined ? 'p' : `h${headingLevel}`, { className: 'muxui-empty-state__title' }, title),
+    h(headingLevel === undefined ? 'p' : `h${headingLevel}`, { className: 'muxui-empty-state__title' }, titleNodes),
     renders(description) && h('div', { className: 'muxui-empty-state__description' }, description),
     renders(actions) && h('div', { className: 'muxui-empty-state__actions' }, actions));
 });
