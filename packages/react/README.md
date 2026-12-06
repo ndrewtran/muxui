@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:6451865467054500a8a998bf12736d84417ac68128dece7af4c6498cafa800de -->
+<!-- @generated-content-sha256: sha256:d386d40c30c0e1b7e849d35b4c68b59153b1c777b6ffea0a5605dfd408d6616d -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -471,6 +471,11 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - start and end resolve through the current locale direction.
 - An unsupported placement, a non-finite offset or crossOffset, a non-boolean shouldFlip, or a negative or non-finite containerPadding throws a TypeError.
 - anchorRef positions the Popover against another DOM element, while the trigger still opens it and keeps its accessibility relationships.
+- The Popover's height is held within the visible viewport, less containerPadding and offset, on whichever side it opens, a flipped side included, and the limit follows the visible viewport as it shrinks or grows, keeping a focused control where it was in the Popover.
+- Content taller than that scrolls inside the muxui-popover surface, whose padding scrolls with it so the focus ring of a control at any edge is not clipped.
+- Scrolling past the end of a tall Popover does not scroll the page behind it.
+- Focus that moves to a control below the fold, by Tab or programmatically, scrolls it into view with room for its focus ring.
+- A Popover whose content fits keeps its size and does not scroll.
 - With modal set to false, the Popover is non-blocking: it has no focus containment, outside-content exclusion, or scroll locking.
 - Changing modal while open keeps the existing content, uncontrolled values, and child state.
 - Entering modal mode focuses the dialog surface when focus is outside it.
