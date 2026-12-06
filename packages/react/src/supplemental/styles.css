@@ -151,12 +151,19 @@
   inline-size: var(--muxui-control-size-md);
   block-size: var(--muxui-control-size-md);
   border-radius: var(--muxui-semantic-shape-pill-radius);
-  background: var(--muxui-semantic-surface-subtle);
-  color: var(--muxui-semantic-content-strong);
+  /* The initial follows the surrounding text, and the disc is that colour at 5%, so the avatar reads on any surface whose text
+     reads, an inverted strong one included. */
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  color: inherit;
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-semantic-typography-label-s-font-size);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
   line-height: var(--muxui-semantic-typography-label-line-height);
+}
+
+/* Forced colours keep a fill's alpha, so the disc is set opaque, as it was before the tint. */
+@media (forced-colors: active) {
+  .muxui-avatar { background: Canvas; }
 }
 
 .muxui-avatar--sm { inline-size: var(--muxui-control-size-sm); block-size: var(--muxui-control-size-sm); }

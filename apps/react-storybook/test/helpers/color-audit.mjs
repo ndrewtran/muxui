@@ -129,6 +129,15 @@ export function collectStorybookPaints({ tokens, scope = 'manager', canvasPaints
     return edge?.key === key ? edge.tokenId : undefined;
   }
 
+  // An Avatar's disc is its own text colour at 5% (supplemental/styles.css). When the disc is that mix of a token-backed text
+  // colour, this is the text colour's token. Anything else is undefined.
+  function avatarDiscToken(element, pseudo, property, key, sets) {
+    if (pseudo || property !== 'background-color' || !element.matches('.muxui-avatar')) return undefined;
+    const { color } = getComputedStyle(element);
+    const token = sets.canonical.get(normalize(color));
+    return token && normalize(`color-mix(in srgb, ${color} 5%, transparent)`) === key ? token : undefined;
+  }
+
   const pageSets = canonicalSetsOf(tokens, 'page');
   const { canonical } = pageSets;
   const nestedSets = new Map(Object.entries(schemeTokens ?? {}).map(([scheme, graph]) => [scheme, canonicalSetsOf(graph, scheme)]));
@@ -165,9 +174,10 @@ export function collectStorybookPaints({ tokens, scope = 'manager', canvasPaints
     const sets = setsFor(element);
     const owned = sets.canonical.get(key) ?? (/shadow/iu.test(property) ? sets.effects.get(key) : undefined);
     const edge = owned ? undefined : bannerEdgeToken(element, pseudo, property, key, sets);
-    const token = owned ?? edge;
-    // A Banner edge is accepted per element, so it never shares an entry with the same colour painted elsewhere.
-    const id = `${property}|${key}|${sets.name}${edge ? '|banner-edge' : ''}`;
+    const disc = owned || edge ? undefined : avatarDiscToken(element, pseudo, property, key, sets);
+    const token = owned ?? edge ?? disc;
+    // A Banner edge or an Avatar disc is accepted per element, so it never shares an entry with the same colour painted elsewhere.
+    const id = `${property}|${key}|${sets.name}${edge ? '|banner-edge' : ''}${disc ? '|avatar-disc' : ''}`;
     const paint = paints.get(id) ?? { property, value, rgba: key, token, count: 0, examples: [] };
     paint.count += 1;
     if (paint.examples.length < 3) paint.examples.push(describe(element, pseudo));

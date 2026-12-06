@@ -344,6 +344,44 @@ test('Storybook colour audit accepts only an inline Banner\'s own tone edge, the
   }
 });
 
+test('Storybook colour audit accepts only an Avatar\'s own disc, its token-backed text colour at 5%', async () => {
+  const styles = await readFile(resolve(appRoot, '../../packages/react/src/supplemental/styles.css'), 'utf8');
+  // The allowance mirrors this line; a change to it must revisit it.
+  assert.match(styles, /\.muxui-avatar\s*\{[^}]*background:\s*color-mix\(in srgb, currentColor 5%, transparent\);/u);
+
+  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  try {
+    const page = await browser.newPage();
+    const text = (scheme) => graphs[scheme]['semantic.content.default'].value;
+    const disc = (scheme, colour = text(scheme), weight = 5) => `color-mix(in srgb, ${colour} ${weight}%, transparent)`;
+    const box = 'display:inline-block;width:24px;height:24px';
+    const avatar = (id, scheme, background, colour = text(scheme)) => `<span id="${id}" class="muxui-avatar" style="${box};color:${colour};background:${background}">A</span>`;
+    const load = (scheme, body) => page.setContent(`<html data-muxui-color-scheme="${scheme}"><body style="color:${text(scheme)};background:${graphs[scheme]['semantic.surface.canvas'].value}">${body}</body></html>`);
+    const audit = (scheme) => page.evaluate(collectStorybookPaints, { tokens: graphs[scheme], schemeTokens: graphs });
+    const reported = (result, id) => result.nonToken.some((paint) => paint.property === 'background-color' && paint.examples.some((example) => example.includes(`#${id}`)));
+
+    for (const scheme of ['light', 'dark']) {
+      const accepted = avatar('accepted', scheme, disc(scheme));
+      await load(scheme, accepted);
+      const result = await audit(scheme);
+      assert.deepEqual(result.nonToken, [], `${scheme}: ${JSON.stringify(result.nonToken)}`);
+      assert.ok(result.paints.some(({ property, token }) => property === 'background-color' && graphs[scheme][token]?.value === text(scheme)), `${scheme}: the disc is its text colour's token`);
+      // Each offender follows an accepted disc, so it cannot ride on that disc's entry.
+      const offenders = [
+        ['other-weight', avatar('other-weight', scheme, disc(scheme, text(scheme), 10))],
+        ['other-colour', avatar('other-colour', scheme, disc(scheme, '#ff0000'), '#ff0000')],
+        ['plain', `<span id="plain" style="${box};color:${text(scheme)};background:${disc(scheme)}">A</span>`],
+      ];
+      for (const [id, html] of offenders) {
+        await load(scheme, accepted + html);
+        assert.ok(reported(await audit(scheme), id), `${scheme}: ${id} is reported`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Storybook colour audit reads a nested colour scheme scope against its own scheme\'s tokens', async () => {
   const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
   try {

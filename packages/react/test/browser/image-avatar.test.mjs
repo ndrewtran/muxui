@@ -37,8 +37,35 @@ async function pixelAt(page, x, y) {
   return `rgb(${red}, ${green}, ${blue})`;
 }
 
+// Runs in the page: the avatar's translucent disc composited over every background
+// from the root down (over white, as the page is drawn), the surface behind it, and
+// its initials' colour, all as rgb() strings.
+function avatarColors(node) {
+  const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const paint = (colors) => {
+    context.clearRect(0, 0, 1, 1);
+    for (const color of ['white', ...colors]) {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    }
+    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+    return `rgb(${red}, ${green}, ${blue})`;
+  };
+  const ground = [];
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) ground.unshift(getComputedStyle(parent).backgroundColor);
+  const style = getComputedStyle(node);
+  return { disc: paint([...ground, style.backgroundColor]), ground: paint(ground), color: style.color };
+}
+
+// Two rgb() strings within two channel steps, the rounding between a canvas and a screenshot.
+function near(first, second) {
+  const channels = (value) => value.match(/\d+/gu).map(Number);
+  const [left, right] = [channels(first), channels(second)];
+  return left.every((channel, index) => Math.abs(channel - right[index]) <= 2);
+}
+
 // What the avatar paints: each part's computed display, and the colour drawn
-// near the left edge (clear of fallback text) compared with the avatar surface.
+// near the left edge (clear of fallback text) compared with the composited disc.
 async function avatarPaint(page, selector, imageColor) {
   const avatar = page.locator(selector).first();
   const state = await avatar.evaluate((node) => {
@@ -47,13 +74,13 @@ async function avatarPaint(page, selector, imageColor) {
     return {
       image: display('image'),
       fallback: display('fallback'),
-      surface: getComputedStyle(node).backgroundColor,
       x: Math.round(box.left + Math.max(3, box.width * 0.12)),
       y: Math.round(box.top + box.height / 2),
     };
   });
+  const { disc } = await avatar.evaluate(avatarColors);
   const pixel = await pixelAt(page, state.x, state.y);
-  const drawn = pixel === imageColor ? 'image' : pixel === state.surface ? 'surface' : pixel;
+  const drawn = pixel === imageColor ? 'image' : near(pixel, disc) ? 'surface' : pixel;
   return { image: state.image, fallback: state.fallback, drawn };
 }
 
@@ -67,7 +94,8 @@ test('Image and Avatar load, recover, preserve native callbacks, and hydrate in 
   const heldSources = [];
   const releaseSlowSources = () => heldSources.splice(0).forEach((release) => release());
   // A linked stylesheet lets the no-JavaScript pass paint with Mux styles.
-  const html = pageShell({ head: '<link rel="stylesheet" href="/packages/react/generated/styles.css">', body: `<div id="root">${renderToString(React.createElement(ImageAvatarConsumerFixture))}</div>`, entry: '/packages/react/test/fixtures/image-avatar-browser-entry.mjs' });
+  // The page paints the canvas surface, which the avatar's translucent disc tints.
+  const html = pageShell({ head: '<link rel="stylesheet" href="/packages/react/generated/styles.css">', bodyAttributes: 'style="background:var(--muxui-semantic-surface-canvas)"', body: `<div id="root">${renderToString(React.createElement(ImageAvatarConsumerFixture))}</div>`, entry: '/packages/react/test/fixtures/image-avatar-browser-entry.mjs' });
   const { url, close } = await startServer({
     root: 'repository',
     entries: ['packages/react/test/fixtures/image-avatar-browser-entry.mjs'],
@@ -161,19 +189,15 @@ test('Image and Avatar load, recover, preserve native callbacks, and hydrate in 
     const schemeColors = {};
     for (const colorScheme of ['light', 'dark']) {
       await page.evaluate((scheme) => { document.documentElement.dataset.muxuiColorScheme = scheme; }, colorScheme);
-      const colors = await page.locator('#avatar-case .muxui-avatar').first().evaluate((node) => {
-        const style = getComputedStyle(node);
-        return { background: style.backgroundColor, color: style.color };
-      });
+      const colors = await page.locator('#avatar-case .muxui-avatar').first().evaluate(avatarColors);
       schemeColors[colorScheme] = colors;
-      assert.notEqual(colors.background, 'rgba(0, 0, 0, 0)', `${colorScheme} avatar should use a token-backed surface`);
-      assert.notEqual(colors.color, '', `${colorScheme} avatar should expose computed foreground`);
+      assert.notEqual(colors.disc, colors.ground, `${colorScheme} avatar disc should show against the page`);
       assert.ok(
-        contrastRatio(colors.background, colors.color) >= 4.5,
-        `${colorScheme} avatar fallback foreground/background must meet 4.5:1 contrast (${colors.color} on ${colors.background})`,
+        contrastRatio(colors.disc, colors.color) >= 4.5,
+        `${colorScheme} avatar fallback foreground/disc must meet 4.5:1 contrast (${colors.color} on ${colors.disc})`,
       );
     }
-    assert.notEqual(schemeColors.dark.background, schemeColors.light.background, 'the dark pass paints the dark surface');
+    assert.notEqual(schemeColors.dark.disc, schemeColors.light.disc, 'the dark pass paints the dark disc');
     await page.evaluate(() => { delete document.documentElement.dataset.muxuiColorScheme; });
     const cachedImage = page.locator('#cached-image');
     await page.waitForFunction(() => document.querySelector('#cached-avatar')?.getAttribute('data-muxui-image-state') === 'loaded');
