@@ -36,8 +36,8 @@ const LEVELS: Record<EmptyStateHeadingLevel, true> = { 1: true, 2: true, 3: true
 const renders = (node: ReactNode) => node != null && typeof node !== 'boolean' && node !== '' && !(Array.isArray(node) && node.length === 0);
 
 /**
- * A title as plain arrays: React.Children.toArray takes any iterable, such as a Set or a generator, apart once, and fragments
- * and host elements get their children the same way, so the title is validated and rendered from the same nodes.
+ * A title as plain arrays: React.Children.toArray takes an iterable, such as a Set, apart, and fragments and host elements get
+ * their children the same way, so the title is validated and rendered from the same nodes.
  */
 function normalizeTitle(node: ReactNode): ReactNode[] {
   return React.Children.toArray(node).map((child) => React.isValidElement<{ children?: ReactNode }>(child) && (child.type === React.Fragment || typeof child.type === 'string') && child.props.children !== undefined
