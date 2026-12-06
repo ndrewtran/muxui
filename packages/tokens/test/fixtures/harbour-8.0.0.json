@@ -1,0 +1,474 @@
+{
+  "id": "muxui:theme:harbour-8-0-0",
+  "modes": {
+    "colorScheme": [
+      "dark"
+    ],
+    "contrast": [
+      "standard",
+      "more"
+    ],
+    "density": [
+      "compact"
+    ],
+    "direction": [
+      "ltr"
+    ],
+    "motion": [
+      "reduced"
+    ]
+  },
+  "overrides": {
+    "reference.color.brand-10": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#dde9ed"
+    },
+    "reference.color.brand-100": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#001c23"
+    },
+    "reference.color.brand-20": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#b4cad1"
+    },
+    "reference.color.brand-30": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#96b7c1"
+    },
+    "reference.color.brand-40": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#648f9b"
+    },
+    "reference.color.brand-5": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#f7fbfc"
+    },
+    "reference.color.brand-50": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#3b7381"
+    },
+    "reference.color.brand-60": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#025768"
+    },
+    "reference.color.brand-70": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#004958"
+    },
+    "reference.color.brand-80": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#003b48"
+    },
+    "reference.color.brand-90": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#002e39"
+    },
+    "reference.color.neutral-10": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#f6f4f1"
+    },
+    "reference.color.neutral-100": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "reference.color.neutral-12": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#f3f0ee"
+    },
+    "reference.color.neutral-14": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#efedeb"
+    },
+    "reference.color.neutral-16": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#eceae8"
+    },
+    "reference.color.neutral-18": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#e9e7e4"
+    },
+    "reference.color.neutral-20": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#e5e3e1"
+    },
+    "reference.color.neutral-22": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#e2e0de"
+    },
+    "reference.color.neutral-24": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#dedcda"
+    },
+    "reference.color.neutral-26": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#dad8d7"
+    },
+    "reference.color.neutral-28": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#d6d5d3"
+    },
+    "reference.color.neutral-30": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#d3d1cf"
+    },
+    "reference.color.neutral-40": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#bebcbb"
+    },
+    "reference.color.neutral-5": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "reference.color.neutral-50": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#b8b7b6"
+    },
+    "reference.color.neutral-60": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#878685"
+    },
+    "reference.color.neutral-70": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#706f6e"
+    },
+    "reference.color.neutral-80": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#5b5a59"
+    },
+    "reference.color.neutral-82": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#565554"
+    },
+    "reference.color.neutral-84": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#525150"
+    },
+    "reference.color.neutral-86": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#4e4d4c"
+    },
+    "reference.color.neutral-88": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#4a4948"
+    },
+    "reference.color.neutral-90": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#464544"
+    },
+    "reference.color.neutral-92": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#424140"
+    },
+    "reference.color.neutral-94": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#3e3d3c"
+    },
+    "reference.color.neutral-96": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#3a3938"
+    },
+    "reference.color.neutral-98": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#363534"
+    },
+    "reference.dimension.radius-2xl": {
+      "relative": {
+        "unit": "rem",
+        "value": 3
+      },
+      "type": "dimension",
+      "unit": "px",
+      "value": 48
+    },
+    "reference.dimension.radius-l": {
+      "relative": {
+        "unit": "rem",
+        "value": 1.5
+      },
+      "type": "dimension",
+      "unit": "px",
+      "value": 24
+    },
+    "reference.dimension.radius-m": {
+      "relative": {
+        "unit": "rem",
+        "value": 1
+      },
+      "type": "dimension",
+      "unit": "px",
+      "value": 16
+    },
+    "reference.dimension.radius-s": {
+      "relative": {
+        "unit": "rem",
+        "value": 0.75
+      },
+      "type": "dimension",
+      "unit": "px",
+      "value": 12
+    },
+    "reference.dimension.radius-xl": {
+      "relative": {
+        "unit": "rem",
+        "value": 2
+      },
+      "type": "dimension",
+      "unit": "px",
+      "value": 32
+    },
+    "reference.dimension.radius-xs": {
+      "relative": {
+        "unit": "rem",
+        "value": 0.5
+      },
+      "type": "dimension",
+      "unit": "px",
+      "value": 8
+    },
+    "semantic.color.color-10-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#001c23"
+    },
+    "semantic.color.color-100-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#f7fbfc"
+    },
+    "semantic.color.color-20-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#001c23"
+    },
+    "semantic.color.color-30-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#001c23"
+    },
+    "semantic.color.color-40-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#001c23"
+    },
+    "semantic.color.color-5-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#001c23"
+    },
+    "semantic.color.color-50-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#f7fbfc"
+    },
+    "semantic.color.color-60-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#f7fbfc"
+    },
+    "semantic.color.color-70-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#f7fbfc"
+    },
+    "semantic.color.color-80-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#f7fbfc"
+    },
+    "semantic.color.color-90-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#f7fbfc"
+    },
+    "semantic.color.neutral-10-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-100-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-12-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-14-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-16-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-18-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-20-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-22-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-24-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-26-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-28-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-30-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-40-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-5-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-50-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-60-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#2a2928"
+    },
+    "semantic.color.neutral-70-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-80-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-82-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-84-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-86-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-88-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-90-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-92-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-94-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-96-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.color.neutral-98-fg": {
+      "type": "color",
+      "unit": "hex",
+      "value": "#fbfaf9"
+    },
+    "semantic.typography.display-font-weight": {
+      "type": "number",
+      "unit": "unitless",
+      "value": 700
+    }
+  },
+  "scale": {
+    "contrastPivot": "auto",
+    "curvature": 1,
+    "mode": "standard",
+    "namedColor": "#025768",
+    "neutralColor": "#878685",
+    "presetId": "harbour",
+    "whiteAnchor": false
+  },
+  "schema": "muxui-theme-authoring-v1",
+  "source": "muxui:token:default-theme",
+  "tokenContractVersion": "8.0.0"
+}

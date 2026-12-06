@@ -3,6 +3,7 @@ import test from 'node:test';
 import { validateFamily } from '@muxui/schema';
 import { compilePureTokenGraph, cssValue } from '../src/core.mjs';
 import source from '../../../catalog/tokens/default-theme.json' with { type: 'json' };
+import written800 from './fixtures/harbour-8.0.0.json' with { type: 'json' };
 import { compileNativeTheme, compileTokenGraph, compileWebTheme } from '../src/index.mjs';
 import { generatePalette } from '../src/scale-palette.mjs';
 import {
@@ -88,12 +89,12 @@ test('authoring documents written for the previous contract version are rejected
   );
 });
 
-// 8.1.0 only added the category tokens, so an 8.0.0 document, Scale inputs and all, migrates by declaring the new version.
+// 8.1.0 only added the category tokens, so an 8.0.0 document, Scale inputs, an extra override and modes, migrates by declaring
+// the new version. The fixture is a real 8.0.0 document: serializeThemeAuthoringDocument output from the 8.0.0 source and code.
 test('an 8.0.0 document migrates by changing its version alone', () => {
-  const scale = { mode: 'standard', presetId: 'harbour', namedColor: '#025768', neutralColor: '#878685', whiteAnchor: false, contrastPivot: 'auto', curvature: 1 };
-  const written = { ...base, tokenContractVersion: '8.0.0', overrides: generateScaleTheme({ source, ...scale }).assignments, scale };
-  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 8\.0\.0, required 8\.1\.0/u);
-  const migrated = { ...written, tokenContractVersion: '8.1.0' };
+  assert.equal(written800.tokenContractVersion, '8.0.0');
+  assert.throws(() => validateThemeAuthoringDocument(written800, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 8\.0\.0, required 8\.1\.0/u);
+  const migrated = { ...written800, tokenContractVersion: '8.1.0' };
   assert.equal(validateThemeAuthoringDocument(migrated, { source }), migrated);
 });
 
