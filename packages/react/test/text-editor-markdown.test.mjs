@@ -8,6 +8,7 @@ import { JSDOM } from 'jsdom';
 import { fromMarkdown, toMarkdown } from '../src/text-editor/text-editor-markdown.ts';
 import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normalizeTextEditorUrl } from '../src/text-editor/index.ts';
 import { installDom } from './support/dom.mjs';
+import { assertLinearTime } from './support/linear-time.mjs';
 
 // Document builders, in the shape the editor reports: marks in its schema order (link, bold, italic, strike).
 const doc = (...content) => ({ type: 'doc', content });
@@ -155,9 +156,9 @@ test('bold, italic, strike, code and links round trip, alone and together', () =
     doc(p(t('a', link('https://example.com/'), bold), t(' b', link('https://example.com/')), t(' '), t('c', link('https://example.com/'), bold))));
   // Only a pair of tildes strikes.
   roundTrip('~a~ ~~~b~~~', doc(p(t('~a~ ~~~b~~~'))), '\\~a\\~ \\~\\~\\~b\\~\\~\\~');
-  roundTrip('<https://example.com> <a@example.com> [w](https://en.wikipedia.org/wiki/A_(b))',
-    doc(p(t('https://example.com', link('https://example.com/')), t(' '), t('a@example.com', link('mailto:a@example.com')), t(' '), t('w', link('https://en.wikipedia.org/wiki/A_(b)')))),
-    '<https://example.com> <a@example.com> [w](<https://en.wikipedia.org/wiki/A_(b)>)');
+  roundTrip('<https://example.com> <a@example.com> [w](https://example.org/wiki/A_(b))',
+    doc(p(t('https://example.com', link('https://example.com/')), t(' '), t('a@example.com', link('mailto:a@example.com')), t(' '), t('w', link('https://example.org/wiki/A_(b)')))),
+    '<https://example.com> <a@example.com> [w](<https://example.org/wiki/A_(b)>)');
   roundTrip('[t](https://example.com/?a=1&b=2 "title")', doc(p(t('t', link('https://example.com/?a=1&b=2')))), '[t](https://example.com/?a=1&b=2)');
 });
 
@@ -558,25 +559,29 @@ test('a megabyte of Markdown, ordinary or pathological, converts in linear time'
     prose: fill('Some *emphasis*, **strong**, ~~struck~~, `code` and [a link](https://example.com/).\n\n- item\n  1. nested\n\n> a quote\n\n```js\nconst x = 1;\n```\n\n'),
     stars: fill('*a'), underscores: fill('_a'), tildes: fill('~~a'), ticks: fill('`a'), links: fill('[a]('), images: fill('!['), brackets: fill('['),
     closers: fill(']'), tags: fill('<a b="'), comments: fill('<!--'), declarations: fill('<!a'), instructions: fill('<?'), entities: fill('&amp;'),
-    escapes: fill('\\*'), spaces: `a${' '.repeat(size)}b`, tabs: `a${'\t'.repeat(size)}b`, mailto: `[x](mailto:${':'.repeat(size)})`, lines: fill('a\n'),
-    breaks: fill('a  \n'), pipes: fill('| a '), quotes: fill('> '), dashes: fill('- '), hashes: fill('#'), headings: fill('# a #\n'), fences: fill('```\n'),
+    escapes: fill('\\*'), spaces: (size) => `a${' '.repeat(size)}b`, tabs: (size) => `a${'\t'.repeat(size)}b`,
+    mailto: (size) => `[x](mailto:${':'.repeat(size)})`, lines: fill('a\n'), breaks: fill('a  \n'), pipes: fill('| a '), quotes: fill('> '),
+    dashes: fill('- '), hashes: fill('#'), headings: fill('# a #\n'), fences: fill('```\n'),
     // The patterns with neighbouring quantifiers over one class: an email autolink's labels, a tag's spaces and attributes,
     // and an HTML block's first line, each with no end.
-    labels: `<a@${'b.'.repeat(size / 2)}!`, tagSpaces: `<a${' '.repeat(size)}x`, attributes: `<a${' b'.repeat(size / 2)}`, block: `<a${' b'.repeat(size / 2)} x`,
+    labels: (size) => `<a@${'b.'.repeat(size / 2)}!`, tagSpaces: (size) => `<a${' '.repeat(size)}x`, attributes: (size) => `<a${' b'.repeat(size / 2)}`,
+    block: (size) => `<a${' b'.repeat(size / 2)} x`,
   };
   // The same patterns on writing: a line start that almost reads as a rule or an underline, link text that almost reads as
   // an email address, and a heading that almost ends in a closing sequence.
   const documents = {
-    rule: doc(p(t(`${'- '.repeat(size / 2)}x`))), underline: doc(p(t(`${'='.repeat(size)} x`))),
-    email: doc(p(t(`a@${'b.'.repeat(size / 2)}!`, link('mailto:a@example.com')))), closing: doc(h(1, t(`a ${'#'.repeat(size)}x`))),
+    rule: (size) => doc(p(t(`${'- '.repeat(size / 2)}x`))), underline: (size) => doc(p(t(`${'='.repeat(size)} x`))),
+    email: (size) => doc(p(t(`a@${'b.'.repeat(size / 2)}!`, link('mailto:a@example.com')))), closing: (size) => doc(h(1, t(`a ${'#'.repeat(size)}x`))),
   };
-  for (const [name, source] of [...Object.entries(cases), ...Object.entries(documents)]) {
-    const started = performance.now();
-    const value = typeof source === 'string' ? fromMarkdown(source) : source;
-    const written = toMarkdown(value);
-    const elapsed = performance.now() - started;
-    // A quadratic step would take minutes here; linear work takes a second at most.
-    assert.ok(elapsed < 5_000, `${name} took ${Math.round(elapsed)} ms`);
+  for (const [name, make] of [...Object.entries(cases), ...Object.entries(documents)]) {
+    // From 100 kB to a megabyte: a quadratic step would take a hundred times as long, and minutes.
+    const { source, value, written } = assertLinearTime(name, (size) => {
+      const source = make(size);
+      return () => {
+        const value = typeof source === 'string' ? fromMarkdown(source) : source;
+        return { source, value, written: toMarkdown(value) };
+      };
+    }, 100_000);
     assert.deepEqual(fromMarkdown(written), typeof source === 'string' ? value : settle(value), name);
   }
 });
@@ -586,14 +591,12 @@ test('emphasis whose closers find no opener reads in linear time, also where a m
   // down to the delimiter below it. The word's closing `_` then matches, which takes that delimiter out of the list; a
   // search that stopped only on meeting it went back to the start of the paragraph every time.
   const unit = '_~~def~~_bc_bc**~~bc~~**_ ';
-  for (const size of [100_000, 1_000_000]) {
-    const count = Math.ceil(size / unit.length);
-    const started = performance.now();
-    const value = fromMarkdown(unit.repeat(count));
-    const elapsed = performance.now() - started;
-    assert.ok(elapsed < (size === 100_000 ? 1_000 : 5_000), `${size} characters took ${Math.round(elapsed)} ms`);
-    assert.equal(value.content[0].content.filter((node) => node.marks?.some((mark) => mark.type === 'strike')).length, 2 * count);
-  }
+  const count = Math.ceil(1_000_000 / unit.length);
+  const value = assertLinearTime('closers', (size) => {
+    const source = unit.repeat(Math.ceil(size / unit.length));
+    return () => fromMarkdown(source);
+  }, 100_000);
+  assert.equal(value.content[0].content.filter((node) => node.marks?.some((mark) => mark.type === 'strike')).length, 2 * count);
 });
 
 test('a malformed table delimiter row reads in linear time, at 100 kB and at a megabyte', () => {
@@ -603,15 +606,15 @@ test('a malformed table delimiter row reads in linear time, at 100 kB and at a m
     spaces: (size) => `|-${' '.repeat(size)}x`, tabs: (size) => `|-${'\t'.repeat(size)}x`, cells: (size) => `${'| - '.repeat(size / 4)}x`,
     aligned: (size) => `${'|:-: '.repeat(size / 5)}x`, dashes: (size) => `|${'-'.repeat(size)}x`,
   };
-  for (const size of [100_000, 1_000_000]) {
-    for (const [name, row] of Object.entries(rows)) {
-      const started = performance.now();
-      const value = fromMarkdown(`a|b\n${row(size)}`);
-      const elapsed = performance.now() - started;
-      // A pattern that tries every split of the spaces took seconds at 100 kB and minutes at a megabyte.
-      assert.ok(elapsed < (size === 100_000 ? 1_000 : 5_000), `${name} at ${size} characters took ${Math.round(elapsed)} ms`);
-      assert.deepEqual(fromMarkdown(toMarkdown(value)), value, name);
-    }
+  for (const [name, row] of Object.entries(rows)) {
+    // A pattern that tries every split of the spaces took seconds at 100 kB and minutes at a megabyte.
+    const value = assertLinearTime(name, (size) => {
+      const source = `a|b\n${row(size)}`;
+      return () => fromMarkdown(source);
+    }, 100_000);
+    assert.deepEqual(fromMarkdown(toMarkdown(value)), value, name);
+    const small = fromMarkdown(`a|b\n${row(100_000)}`);
+    assert.deepEqual(fromMarkdown(toMarkdown(small)), small, name);
   }
   // A delimiter row of as many cells as the line above still makes a table, kept as its literal lines.
   assert.deepEqual(fromMarkdown('| a | b |\n| :- | -: |'), doc(p(t('| a | b |'), br, t('| :- | -: |'))));
@@ -622,17 +625,21 @@ test('a malformed table delimiter row reads in linear time, at 100 kB and at a m
 test('a paragraph in which every word must drop a mark writes in linear time, at 100 kB and at a megabyte', () => {
   // Italic and strike, then plain, italic, and all three: italic and strike cannot both close before a letter, as the
   // outer delimiter would have the inner one's punctuation before it, and nothing goes on to reopen around them. Of the
-  // words of up to four runs, this one takes longest.
-  const word = [t('def', italic, strike), t('bc'), t('bc', italic), t('bc', bold, italic, strike), t(' ')];
-  for (const size of [100_000, 1_000_000]) {
-    const value = { type: 'doc', content: [{ type: 'paragraph', content: Array.from({ length: size / 10 }, () => word).flat() }] };
-    const started = performance.now();
-    const markdown = toMarkdown(value);
-    const elapsed = performance.now() - started;
+  // words of up to four runs, this one takes longest without a link, and with a link over all of it, which is tried with
+  // its marks inside the link too, longest of all.
+  const linked = link('https://example.org/');
+  const words = {
+    plain: [[t('def', italic, strike), t('bc'), t('bc', italic), t('bc', bold, italic, strike), t(' ')], 'defbcbc**bc** defbcbc**bc** '],
+    linked: [[t('def', linked, italic, strike), t('bc', linked), t('bc', linked, italic), t('bc', linked, bold, italic, strike), t(' ')], '[defbcbc**bc**](https://example.org/) [defbcbc**bc**]'],
+  };
+  for (const [name, [word, start]] of Object.entries(words)) {
     // Every word is tried whole, then alone in each style, reopening too, then with its marks dropped: more work than a
     // word that writes at once, but no more for a longer paragraph.
-    assert.ok(elapsed < (size === 100_000 ? 2_000 : 15_000), `${size} characters took ${Math.round(elapsed)} ms`);
-    assert.ok(markdown.startsWith('defbcbc**bc** defbcbc**bc** '), markdown.slice(0, 40));
+    const markdown = assertLinearTime(name, (size) => {
+      const value = doc({ type: 'paragraph', content: Array.from({ length: size / 10 }, () => word).flat() });
+      return () => toMarkdown(value);
+    }, 100_000);
+    assert.ok(markdown.startsWith(start), markdown.slice(0, 60));
   }
 });
 

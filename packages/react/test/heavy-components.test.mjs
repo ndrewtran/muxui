@@ -13,6 +13,7 @@ import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normaliz
 import { Resizable, ResizableHandle, ResizablePanel } from '../src/supplemental/resizable.ts';
 import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxNext, LightboxPopup, LightboxTrigger } from '../src/supplemental/lightbox.ts';
 import { installDom } from './support/dom.mjs';
+import { assertLinearTime } from './support/linear-time.mjs';
 
 function reactProps(element) {
   const key = Object.keys(element).find((name) => name.startsWith('__reactProps'));
@@ -1784,17 +1785,20 @@ test('normalizeTextEditorUrl applies the rule that the link and image commands e
 });
 
 test('TextEditor looks for a user name in a mailto address in linear time, so a megabyte of colons takes no minutes', () => {
-  const href = `mailto:${':'.repeat(1_000_000)}`;
-  const document = { type: 'doc', content: [paragraph(text('x', [linkMark(href)]))] };
-  const started = performance.now();
-  assert.equal(normalizeTextEditorUrl(href, 'link'), href);
-  assert.equal(isTextEditorDocument(document), true);
-  assert.deepEqual(normalizeTextEditorDocument(document), document);
+  // From 100 kB to a megabyte of colons: a quadratic check takes a hundred times as long, and minutes.
+  const checked = assertLinearTime('mailto', (size) => {
+    const href = `mailto:${':'.repeat(size)}`;
+    const document = { type: 'doc', content: [paragraph(text('x', [linkMark(href)]))] };
+    return () => ({
+      href, document, kept: normalizeTextEditorUrl(href, 'link'), valid: isTextEditorDocument(document), normalized: normalizeTextEditorDocument(document),
+      named: normalizeTextEditorUrl(`${href}@example.com`, 'link'),
+    });
+  }, 100_000);
+  assert.equal(checked.kept, checked.href);
+  assert.equal(checked.valid, true);
+  assert.deepEqual(checked.normalized, checked.document);
   // With an @ after them, the colons read as a user name and password, and the address is refused.
-  assert.equal(normalizeTextEditorUrl(`${href}@example.com`, 'link'), null);
-  const elapsed = performance.now() - started;
-  // A quadratic check takes minutes here; a linear one takes a second at most.
-  assert.ok(elapsed < 5_000, `the checks took ${Math.round(elapsed)} ms`);
+  assert.equal(checked.named, null);
 });
 
 // Mounts a TextEditor with a selection bar in its own jsdom. The editor text is
