@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ForwardRefExoticComponent, KeyboardEvent, MouseEvent, ReactElement, ReactNode, RefAttributes, SyntheticEvent } from 'react';
+import type { ForwardRefExoticComponent, MouseEvent, ReactElement, ReactNode, RefAttributes } from 'react';
 import { TreeMotion } from './tree-motion.mjs';
 import ChevronRightIcon from 'lucide-react/dist/esm/icons/chevron-right.mjs';
 import { TreeItemContent as AriaTreeItemContent } from 'react-aria-components';
@@ -43,7 +43,7 @@ export type TreeOwnProps = {
   onSelectionChange?: (ids: MuxUISelection) => void;
   /** Called with the expanded item ids, or `'all'`, when an item expands or collapses. It is not called while the tree is disabled. */
   onExpandedChange?: (ids: MuxUISelection) => void;
-  /** Renders content at the inline end of an item's row, such as a count or an action, given the item record; return nothing for a row without any. Every row's content ends at the same inline edge, whatever its depth or label. It is not part of the row's name, which is the item's `textValue`. A control in it is reached from its row with the Right arrow (on a collapsed parent, the first Right arrow expands it), and pressing it, by pointer, Enter or Space, neither selects, expands nor runs the row's action. In a disabled item or a disabled Tree, the content cannot be focused or pressed. */
+  /** Renders presentational content at the inline end of an item's row, such as a count or a status, given the item record; return nothing for a row without any. Every row's content ends at the same inline edge, whatever its depth or label. The content is inert and hidden from assistive technology: it never takes focus or pointer events, so a click on it is a click on the row, and it is not part of the row's name. Put anything it means in the item's `textValue` as well, such as Reading, 12 items. Do not put controls in it. */
   renderTrailing?: (item: MuxUITreeItem) => ReactNode;
   /** Called with the item record when the user activates an item. With selection on, a click or Enter runs it while nothing is selected and Space starts a selection; once an item is selected, a click changes the selection instead. It is not called for a disabled item or while the tree is disabled. */
   onAction?: (item?: MuxUITreeItem) => void;
@@ -120,31 +120,11 @@ function isTreeInteractiveTarget(target: EventTarget, boundary: Element): boolea
   return false;
 }
 
-// A press on a control in the trailing slot is the control's alone: the row's press, selection and action handlers never see
-// it, whether the control is a Mux UI control (which stops its own presses) or a native one. Arrow keys still pass, so the
-// row's keyboard path in and out of the slot keeps working.
-function isolateTrailingPress(event: SyntheticEvent<HTMLElement>) {
-  if (isTreeInteractiveTarget(event.target, event.currentTarget)) event.stopPropagation();
-}
-
-function isolateTrailingKey(event: KeyboardEvent<HTMLElement>) {
-  if (event.key === 'Enter' || event.key === ' ') isolateTrailingPress(event);
-}
-
-function trailingSlot(content: ReactNode, disabled: boolean): ReactElement | null {
+// The slot is presentational only: inert takes it out of focus, pointer and accessibility reach, so whatever renderTrailing
+// returns, the row's press, keyboard and focus behaviour is the same as without it.
+function trailingSlot(content: ReactNode): ReactElement | null {
   if (content == null || typeof content === 'boolean' || content === '') return null;
-  return React.createElement('span', {
-    className: 'muxui-tree__trailing',
-    // Inert takes every control in a disabled row out of focus and pointer reach, whatever kind of control it is.
-    inert: disabled || undefined,
-    onPointerDown: isolateTrailingPress,
-    onPointerUp: isolateTrailingPress,
-    onMouseDown: isolateTrailingPress,
-    onMouseUp: isolateTrailingPress,
-    onClick: isolateTrailingPress,
-    onKeyDown: isolateTrailingKey,
-    onKeyUp: isolateTrailingKey,
-  }, content);
+  return React.createElement('span', { className: 'muxui-tree__trailing', inert: true, 'aria-hidden': 'true' }, content);
 }
 
 function treeItem(item: NormalizedTreeItem, expansionTrigger: TreeExpansionTrigger, treeDisabled: boolean, renderTrailing: TreeOwnProps['renderTrailing']): ReactElement {
@@ -174,7 +154,7 @@ function treeItem(item: NormalizedTreeItem, expansionTrigger: TreeExpansionTrigg
         return React.createElement('div', { className: 'muxui-tree__item-content' },
           nested.length ? React.createElement(IconButton, { slot: 'chevron', 'aria-label': 'Toggle', disabled: item.disabled, className: 'muxui-tree__toggle' }, React.createElement(ChevronRightIcon, { className: 'muxui-tree__toggle-icon', 'aria-hidden': 'true', focusable: 'false', fill: 'currentColor', strokeWidth: 0, size: 16 })) : null,
           React.createElement('span', { className: 'muxui-tree__item-label' }, item.label),
-          renderTrailing ? trailingSlot(renderTrailing(item), treeDisabled || item.disabled) : null);
+          renderTrailing ? trailingSlot(renderTrailing(item)) : null);
       },
     }),
     nested.map((child) => React.cloneElement(treeItem(child, expansionTrigger, treeDisabled, renderTrailing), { key: child.id })));

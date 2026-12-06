@@ -23,13 +23,12 @@ Tree defaults to single selection, where a click runs `onAction` only while noth
 
 Items nest through a children list. Give every item an id that is unique across the whole tree, not only among its siblings, and keep it stable when the data changes. The selected and expanded lists name items by id, so an id taken from an item's position, or shared between branches, can end up attached to a different item after the items reorder. A disabled item also disables every item inside it. The Controlled Tree example keeps selection and expansion in state and reverses the sibling order, and both stay with the same items.
 
-## Counts and actions
+## Counts
 
-Pass `renderTrailing` to end a row with a count or an action. It gets each item record and returns the content for that row, or nothing. Every row's trailing content ends at the same edge, whatever its depth, so the counts line up in a column. Use a plain [Badge](/components/badge/) for a count.
+Pass `renderTrailing` to end a row with a count or a status. It gets each item record and returns the content for that row, or nothing. Every row's trailing content ends at the same edge, whatever its depth, so the counts line up in a column. Use a plain [Badge](/components/badge/) for a count.
 
-- The row is read by its `textValue`, not by its trailing content, so put the words of a count there too, such as Reading, 12 items.
-- An action in the slot is reached from its row with the Right arrow. On a collapsed parent the first Right arrow expands the row and the next reaches the action. Pressing it, by pointer, Enter or Space, neither selects nor expands the row, nor runs the row's action, whether it is a Mux UI control such as a [Button](/components/button/) or a native button.
-- In a disabled item, or a disabled Tree, the trailing content cannot be focused or pressed.
+- The content is for looking at only. It is inert: it never takes focus or pointer events, so a click on it is a click on the row. Do not put a button, link or field in it.
+- It is hidden from assistive technology, and the row is read by its `textValue`, so put the words of a count there too, such as Reading, 12 items.
 
 The Tree with counts example ends each folder with its item count.
 

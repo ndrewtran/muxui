@@ -11,7 +11,7 @@ const page = () => pageShell({
   entry: '/packages/react/test/fixtures/tree-trailing-browser-entry.mjs',
 });
 
-test('Tree trailing content lines up across rows, stays out of the row name, and its controls leave the row alone', { timeout: 90_000 }, async () => {
+test('Tree trailing content lines up across rows, stays out of the row name, and never takes focus or a press', { timeout: 90_000 }, async () => {
   const { url, close } = await startServer({
     root: 'repository',
     entries: ['packages/react/test/fixtures/tree-trailing-browser-entry.mjs'],
@@ -25,80 +25,48 @@ test('Tree trailing content lines up across rows, stays out of the row name, and
     tab.on('pageerror', (error) => errors.push(error.message));
     tab.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     await tab.goto(`${url}/tree-trailing.html`, { waitUntil: 'load' });
-    await tab.locator('#row-action').waitFor();
+    await tab.locator('#slot-button').waitFor();
     await awaitFontsAndFrames(tab);
     assert.deepEqual(errors, [], errors.join('\n'));
 
     const fixture = tab.locator('#trailing-fixture');
     const state = async () => ({
-      presses: JSON.parse(await fixture.getAttribute('data-presses')),
       actions: await fixture.getAttribute('data-actions'),
       selected: await fixture.getAttribute('data-selected-ids'),
       expanded: await fixture.getAttribute('data-expanded-ids'),
     });
-    const waitForPresses = (id, count) => tab.waitForFunction(([key, value]) => (JSON.parse(document.querySelector('#trailing-fixture')?.dataset.presses ?? '{}')[key] ?? 0) === value, [id, count]);
-    const focusedId = () => tab.evaluate(() => document.activeElement?.id);
+    const focused = () => tab.evaluate(() => ({ id: document.activeElement?.id, role: document.activeElement?.getAttribute('role'), name: document.activeElement?.getAttribute('aria-label') }));
     const tree = tab.getByRole('treegrid', { name: 'Folders', exact: true });
 
     // One slot per row renderTrailing gives content, each ending at the same inline edge whatever its depth or label. An
     // item's own trailing field is consumer data and renders nothing.
-    const edges = await tree.locator('.muxui-tree__trailing').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().right)));
-    assert.equal(edges.length, 7);
+    const slots = tree.locator('.muxui-tree__trailing');
+    const edges = await slots.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().right)));
+    assert.equal(edges.length, 4);
     assert.equal(new Set(edges).size, 1, JSON.stringify(edges));
     assert.equal(await tab.locator('[role="row"][aria-label="No count"] .muxui-tree__trailing').count(), 0);
 
-    // The row is named by its textValue, not by the count beside the label.
+    // Every slot is inert and hidden from assistive technology, and the row is named by its textValue alone.
+    assert.deepEqual(await slots.evaluateAll((nodes) => nodes.map((node) => [node.inert, node.getAttribute('aria-hidden')])), Array(4).fill([true, 'true']));
     assert.equal(await tab.getByRole('row', { name: 'Reading, 12 tabs', exact: true }).count(), 1);
     assert.equal(await tab.getByRole('row', { name: 'Essays with a longer name', exact: true }).count(), 1);
+    assert.equal(await tab.getByRole('row', { name: 'Papers', exact: true }).count(), 1);
 
-    // Pressing a Mux UI action runs it, and neither selects the row nor collapses its parent.
-    await tab.locator('#row-action').click();
-    await waitForPresses('row-action', 1);
-    assert.deepEqual(await state(), { presses: { 'row-action': 1 }, actions: '0', selected: '', expanded: 'reading' });
-
-    // From a leaf, the Right arrow reaches the action, and Enter on it runs the action alone.
+    // A control put in the slot anyway takes no focus, from script, the Right arrow or Tab.
+    await tab.evaluate(() => document.getElementById('slot-button')?.focus());
+    assert.notEqual((await focused()).id, 'slot-button');
     await tab.getByRole('row', { name: 'Papers', exact: true }).focus();
     await tab.keyboard.press('ArrowRight');
-    assert.equal(await focusedId(), 'row-action');
-    await tab.keyboard.press('Enter');
-    await waitForPresses('row-action', 2);
-    assert.deepEqual(await state(), { presses: { 'row-action': 2 }, actions: '0', selected: '', expanded: 'reading' });
-
-    // A native button is isolated too: a click, Enter and Space each run it once, and none selects the row or runs its action.
-    await tab.locator('#native-action').click();
-    await waitForPresses('native-action', 1);
-    await tab.getByRole('row', { name: 'Notes', exact: true }).focus();
-    await tab.keyboard.press('ArrowRight');
-    assert.equal(await focusedId(), 'native-action');
-    await tab.keyboard.press('Enter');
-    await waitForPresses('native-action', 2);
-    await tab.keyboard.press('Space');
-    await waitForPresses('native-action', 3);
-    assert.deepEqual(await state(), { presses: { 'row-action': 2, 'native-action': 3 }, actions: '0', selected: '', expanded: 'reading' });
-
-    // On a collapsed parent the first Right arrow expands it, and the next reaches its action.
-    await tab.getByRole('row', { name: 'Drafts', exact: true }).focus();
-    await tab.keyboard.press('ArrowRight');
-    await tab.waitForFunction(() => document.querySelector('#trailing-fixture')?.dataset.expandedIds === 'reading,drafts');
-    assert.equal(await tab.evaluate(() => document.activeElement?.getAttribute('role')), 'row');
-    await tab.keyboard.press('ArrowRight');
-    assert.equal(await focusedId(), 'parent-action');
-    await tab.keyboard.press('Space');
-    await waitForPresses('parent-action', 1);
-    assert.deepEqual(await state(), { presses: { 'row-action': 2, 'native-action': 3, 'parent-action': 1 }, actions: '0', selected: '', expanded: 'reading,drafts' });
-
-    // A disabled item's slot, and a disabled Tree's, takes no focus and no press.
-    for (const id of ['locked-action', 'disabled-tree-action']) {
-      const control = tab.locator(`#${id}`);
-      const box = await control.boundingBox();
-      await tab.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await tab.evaluate((target) => document.getElementById(target)?.focus(), id);
-      assert.notEqual(await focusedId(), id);
-    }
-    await tab.getByRole('row', { name: 'Notes', exact: true }).focus();
+    const afterArrow = await focused();
+    assert.deepEqual([afterArrow.role, afterArrow.name], ['row', 'Papers']);
     await tab.keyboard.press('Tab');
-    assert.notEqual(await focusedId(), 'locked-action');
-    assert.deepEqual((await state()).presses, { 'row-action': 2, 'native-action': 3, 'parent-action': 1 });
+    assert.notEqual((await focused()).id, 'slot-button');
+
+    // A click on the slot is a click on the row: with onAction set and nothing selected it runs the row's action.
+    const box = await tab.locator('#slot-button').boundingBox();
+    await tab.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await tab.waitForFunction(() => document.querySelector('#trailing-fixture')?.dataset.actions === 'papers');
+    assert.deepEqual(await state(), { actions: 'papers', selected: '', expanded: 'reading' });
 
     // Under forced colours a plain count takes its row's text colour, so a selected row's count is HighlightText on Highlight.
     // With onAction set and nothing selected a click runs the action, so Space selects the row.

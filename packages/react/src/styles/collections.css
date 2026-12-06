@@ -3910,8 +3910,8 @@
   min-inline-size: 0;
 }
 
-/* The trailing slot ends every row at the same inline edge, whatever the row's depth or label, so counts and actions line up in
-   a column. It keeps its own width; a long label wraps before it. */
+/* The trailing slot ends every row at the same inline edge, whatever the row's depth or label, so counts line up in a column.
+   It keeps its own width; a long label wraps before it. */
 .muxui-tree__trailing {
   display: inline-flex;
   flex: none;
