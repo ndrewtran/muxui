@@ -821,10 +821,21 @@ const STYLES: readonly Style[] = [
   { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: false, apart: false },
   { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: false, apart: false },
 ];
-// The same styles, reopening, in the same order.
-const REOPENING: readonly Style[] = STYLES.map((style) => ({ ...style, reopen: true }));
-// The reopening styles with links apart.
-const APART: readonly Style[] = REOPENING.map((style) => ({ ...style, apart: true }));
+// The same styles, reopening, in the same order. Written out, as work at module scope would keep a bundler from
+// dropping the module.
+const REOPENING: readonly Style[] = [
+  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: true, apart: false },
+  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: true, apart: false },
+  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: true, apart: false },
+  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: true, apart: false },
+];
+// The reopening styles with links apart, in the same order.
+const APART: readonly Style[] = [
+  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: true, apart: true },
+  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: true, apart: true },
+  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: true, apart: true },
+  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: true, apart: true },
+];
 const DROPS: readonly (readonly EmphasisMark[])[] = [[], ['italic'], ['italic', 'strike'], ['italic', 'strike', 'bold']];
 
 const alternate = (delimiter: string) => (delimiter === '**' ? '__' : delimiter === '__' ? '**' : delimiter === '*' ? '_' : delimiter === '_' ? '*' : delimiter);
