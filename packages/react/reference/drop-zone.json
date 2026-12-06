@@ -17,7 +17,7 @@
               "name": "disabled",
               "optional": true,
               "type": "boolean",
-              "doc": "Disables the DropZone: it accepts no drop and reports no activation."
+              "doc": "Disables the DropZone: it accepts no drop and reports no activation, and a FileTrigger inside it is disabled too."
             },
             {
               "name": "onDrop",
@@ -54,7 +54,7 @@
           "name": "disabled",
           "optional": true,
           "type": "boolean",
-          "doc": "Disables the DropZone: it accepts no drop and reports no activation."
+          "doc": "Disables the DropZone: it accepts no drop and reports no activation, and a FileTrigger inside it is disabled too."
         },
         {
           "name": "onDrop",

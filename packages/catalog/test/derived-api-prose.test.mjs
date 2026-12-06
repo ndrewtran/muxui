@@ -73,7 +73,7 @@ test('the Button guide covers exactly the variants its derived API declares', as
 // `described` lists, by derived type name, the spans a guide states about a format that type's description
 // states, such as the date format; each must appear in that description, so a changed format fails the guide.
 // It excuses prose spans only too.
-const SIDEBAR_CUSTOM_PROPERTIES = ['--muxui-component-sidebar-open-size', '--muxui-component-sidebar-rail-size', '--muxui-component-sidebar-background', '--muxui-component-sidebar-border-color'];
+const SIDEBAR_CUSTOM_PROPERTIES = ['--muxui-component-sidebar-open-size', '--muxui-component-sidebar-rail-size', '--muxui-component-sidebar-background', '--muxui-component-sidebar-border-color', '--muxui-component-sidebar-fold-transition-duration', '--muxui-component-sidebar-fold-transition-easing'];
 const GUIDES = {
   button: { native: ['type', 'submit', 'reset', 'requestSubmit'] },
   'icon-button': { native: ['aria-label', 'aria-labelledby', 'type="button"', 'type="submit"'] },
@@ -100,7 +100,8 @@ const GUIDES = {
   'file-trigger': { native: ['capture'] },
   // `getFile()` is the file item's read; aria-label names the area.
   'drop-zone': { native: ['aria-label', 'getFile()'] },
-  tooltip: {},
+  // aria-keyshortcuts is the native attribute a trigger states its shortcut with.
+  tooltip: { native: ['aria-keyshortcuts'] },
   'preview-trigger': {},
   // aria-label names the dialog surface.
   popover: { native: ['aria-label'] },
@@ -154,8 +155,8 @@ const GUIDES = {
   'toggle-button-group': {},
   toolbar: {},
   'list-box': {},
-  // aria-keyshortcuts is the native attribute an item forwards to state its shortcut.
-  menu: { native: ['aria-keyshortcuts'] },
+  // aria-current and aria-keyshortcuts are native attributes an item forwards.
+  menu: { native: ['aria-current', 'aria-keyshortcuts'] },
   // className and style are the native attributes of the item and the list. The rest are CSS the guide teaches (a responsive column track, a size container, the card's gap and sizing) and the width and height attributes of the Image it names.
   'grid-list': { native: ['className', 'style', 'grid-template-columns', '@container', '@media', 'container-type: inline-size', 'gap', 'width', 'height', 'inline-size: 100%', 'overflow: hidden'] },
   // The two JSX snippets show the grid composition, whose GridList carries its own layout; the rest are CSS (the gap and column tracks, the container and media queries), the browser APIs the column-count advice names, and the GridList's block size.

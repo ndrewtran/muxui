@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Avatar, Breadcrumbs, Menu, Sidebar, Text } from '@muxui/react';
 
 // One stroke path per icon.
@@ -18,18 +18,26 @@ const Reports = icon('M5 20V10M12 20V4M19 20v-7');
 const Settings = icon('M4 8h9M17 8h3M4 16h3M11 16h9M15 5v6M9 13v6');
 const Switch = icon('m7 15 5 5 5-5M7 9l5-5 5 5');
 
-// One navigation fills the column and the drawer.
-const navigation = (
+const workspaces = ['Sample workspace', 'Example team'];
+
+// One navigation fills the column and the drawer, and both show the workspace the page holds.
+const navigation = (workspace: string, setWorkspace: (workspace: string) => void) => (
   <>
     <Sidebar.Header>
       <Menu.Root>
         <Menu.Trigger className="workspace-switcher">
-          <Avatar.Root size="sm" aria-hidden="true"><Avatar.Fallback>S</Avatar.Fallback></Avatar.Root>
-          Sample workspace
+          <Avatar.Root size="sm" aria-hidden="true"><Avatar.Fallback>{workspace[0]}</Avatar.Fallback></Avatar.Root>
+          {workspace}
           <Switch />
         </Menu.Trigger>
         <Menu.Popup>
-          <Menu.List items={['Sample workspace', 'Example team']} />
+          {/* The current workspace is the checked radio item; choosing another moves the check. */}
+          <Menu.List
+            items={workspaces}
+            selectionMode="single"
+            selectedIds={[workspace]}
+            onSelectionChange={(ids) => { if (ids[0]) setWorkspace(ids[0]); }}
+          />
         </Menu.Popup>
       </Menu.Root>
       <Sidebar.Search />
@@ -57,6 +65,7 @@ const navigation = (
 
 export function WorkspaceNavigationFoldableExample() {
   const titleId = useId();
+  const [workspace, setWorkspace] = useState(workspaces[0]);
   return (
     <div className="workspace-frame">
       {/* From 40rem wide the column shows; below it a drawer opens. */}
@@ -144,9 +153,9 @@ export function WorkspaceNavigationFoldableExample() {
       <Sidebar.Provider shortcut="b">
         <div className="workspace">
           <div className="workspace-mobile">
-            <Sidebar.MobileTrigger logo="Sample workspace">{navigation}</Sidebar.MobileTrigger>
+            <Sidebar.MobileTrigger logo={workspace}>{navigation(workspace, setWorkspace)}</Sidebar.MobileTrigger>
           </div>
-          <Sidebar.Root className="workspace-sidebar" aria-label="Workspace">{navigation}</Sidebar.Root>
+          <Sidebar.Root className="workspace-sidebar" aria-label="Workspace">{navigation(workspace, setWorkspace)}</Sidebar.Root>
           <section className="workspace-main" aria-labelledby={titleId}>
             <div className="workspace-bar">
               <Sidebar.Toggle className="workspace-fold" size="sm" />

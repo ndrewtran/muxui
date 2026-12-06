@@ -72,7 +72,7 @@
           "kind": "boolean"
         },
         "required": false,
-        "description": "Disables the trigger: the picker does not open, and onSelect is not called."
+        "description": "Disables the trigger: the picker does not open, and onSelect is not called. Inside a disabled DropZone the trigger is disabled whatever this prop says."
       }
     },
     "eventDetails": {

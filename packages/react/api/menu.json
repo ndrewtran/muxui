@@ -18,8 +18,7 @@
     ],
     "defaults": {
       "defaultOpen": false,
-      "disabled": false,
-      "shouldCloseOnSelect": true
+      "disabled": false
     },
     "propDetails": {
       "open": {
@@ -48,7 +47,7 @@
           "kind": "boolean"
         },
         "required": false,
-        "description": "Whether choosing an item closes the menu. A Menu.List or Menu.Item can set its own, which wins over this."
+        "description": "Whether choosing an item closes the menu. A Menu.List or Menu.Item can set its own, which wins over this. Left unset, an action closes the menu; checking an item closes it as the menu pattern does: a pointer press closes a `single` list and keeps a `multiple` list open, Enter closes either, and Space keeps either open."
       }
     },
     "eventDetails": {
@@ -438,11 +437,14 @@
         "props": [
           "items",
           "disabled",
-          "shouldCloseOnSelect"
+          "shouldCloseOnSelect",
+          "selectionMode",
+          "selectedIds"
         ],
         "events": [
           "action",
-          "select"
+          "select",
+          "selectionChange"
         ],
         "defaults": {
           "disabled": false
@@ -468,7 +470,39 @@
               "kind": "boolean"
             },
             "required": false,
-            "description": "Whether choosing an item closes the menu, in place of the root's setting. A Menu.Item can still set its own."
+            "description": "Whether choosing an item closes the menu, in place of the root's setting. A Menu.Item can still set its own. Left unset with the root's unset too, a plain list closes and a checkable list follows the menu pattern, as the root describes."
+          },
+          "selectionMode": {
+            "type": {
+              "kind": "union",
+              "members": [
+                {
+                  "kind": "literal",
+                  "value": "single"
+                },
+                {
+                  "kind": "literal",
+                  "value": "multiple"
+                }
+              ]
+            },
+            "required": false,
+            "enum": [
+              "single",
+              "multiple"
+            ],
+            "description": "Whether the items can be checked. `single` makes them radio items, one checked at a time, and pressing the checked item keeps it checked; `multiple` makes them checkbox items, each pressed on and off. Each item of a checkable list shows a check mark while it is checked. Left unset, the items are plain actions. A checkable list also takes `selectedIds` and `onSelectionChange`."
+          },
+          "selectedIds": {
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "string"
+              },
+              "readonly": false
+            },
+            "required": false,
+            "description": "The checked item ids, which the application owns. A `single` list takes at most one distinct id."
           }
         },
         "eventDetails": {
@@ -513,6 +547,30 @@
             },
             "required": false,
             "description": "Called with the same item as `onAction`, right after it."
+          },
+          "selectionChange": {
+            "prop": "onSelectionChange",
+            "type": {
+              "kind": "function",
+              "parameters": [
+                {
+                  "name": "ids",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "string"
+                    },
+                    "readonly": false
+                  },
+                  "required": true
+                }
+              ],
+              "returns": {
+                "kind": "void"
+              }
+            },
+            "required": false,
+            "description": "Called with the next checked item ids when an activated item is checked or unchecked (a click, Shift+click, Enter or Space), before the item's and the list's `onAction`. Moving focus, with Shift or not, checks nothing. Pressing the checked item of a `single` list changes nothing, so it calls only `onAction`. A submenu's item id is never among the ids. It is not called while the list or the menu is disabled."
           }
         },
         "types": {

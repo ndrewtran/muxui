@@ -62,8 +62,12 @@
         { "name": "BannerAction", "kind": "type", "owner": "banner", "module": "banner" },
         { "name": "BannerAlign", "kind": "type", "owner": "banner", "module": "banner" },
         { "name": "BannerEmphasis", "kind": "type", "owner": "banner", "module": "banner" },
+        { "name": "BannerInlineProps", "kind": "type", "owner": "banner", "module": "banner" },
         { "name": "BannerLink", "kind": "type", "owner": "banner", "module": "banner" },
+        { "name": "BannerPageProps", "kind": "type", "owner": "banner", "module": "banner" },
+        { "name": "BannerPlacement", "kind": "type", "owner": "banner", "module": "banner" },
         { "name": "BannerProps", "kind": "type", "owner": "banner", "module": "banner" },
+        { "name": "BannerRole", "kind": "type", "owner": "banner", "module": "banner" },
         { "name": "BannerTone", "kind": "type", "owner": "banner", "module": "banner" },
         {
           "name": "BreadcrumbItem",
@@ -198,6 +202,18 @@
         {
           "name": "ColorModeToggle",
           "kind": "value",
+          "owner": "color-mode-toggle",
+          "module": "color-mode-toggle"
+        },
+        {
+          "name": "ColorModeToggleAppearance",
+          "kind": "type",
+          "owner": "color-mode-toggle",
+          "module": "color-mode-toggle"
+        },
+        {
+          "name": "ColorModeToggleIcons",
+          "kind": "type",
           "owner": "color-mode-toggle",
           "module": "color-mode-toggle"
         },

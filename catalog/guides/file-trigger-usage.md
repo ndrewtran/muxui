@@ -6,6 +6,7 @@ Use FileTrigger with a clearly named trigger and handle the selected File array.
 
 - Use FileTrigger alone for compact selection, such as an attachment in a form.
 - Put it inside a [DropZone](/components/drop-zone/) for an upload area, so there is a named picker beside the drop target. The DropZone guide compares the two.
+- Inside a disabled DropZone the FileTrigger is disabled too, whatever its own `disabled` prop says.
 
 ## Picker options
 

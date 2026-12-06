@@ -1875,6 +1875,22 @@
     {
       "family": "example",
       "path": "catalog/components/text-editor/examples/react/reply.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/color-mode-toggle/examples/react/icon.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/color-mode-toggle/examples/react/unpersisted.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/banner/examples/react/inline.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/menu/examples/react/checkable.example.json"
     }
   ]
 }

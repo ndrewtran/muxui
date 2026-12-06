@@ -749,6 +749,13 @@ function assertControlOptions(control, declarations, { family, name, component, 
     assert.equal(control.options, undefined, `${label}: nonfinite declaration has no enumerated options`);
     return;
   }
+  // A boolean split into a true arm and a false arm (ColorModePicker's persist) is the whole boolean, so it keeps the
+  // boolean control a prop declared boolean has, which offers exactly those two values, and no select list.
+  if (values.length === 2 && values.includes(true) && values.includes(false)) {
+    assert.equal(control.control, 'boolean', `${label}: true and false together are a boolean control`);
+    assert.equal(control.options, undefined, `${label}: a boolean control lists no options`);
+    return;
+  }
   assert.ok(Array.isArray(control.options), `${label}: the finite control retains its options`);
   assert.deepEqual([...control.options].sort(), [...values].sort(), label);
 }
@@ -823,8 +830,8 @@ test('the Controls describe each prop with its member comment and its declared t
   assert.deepEqual(derivedButUndeclared, [], 'no derived family has a Controls row that no part declares');
   assert.equal(typed + undeclared, total, 'every Controls row is typed or left alone');
   assert.ok(differing > 0, 'some props are declared differently by different alternatives, as Text\'s variant and size are');
-  // Menu's popup (six props), list (items) and submenu (delay), which the adapter folds into the root's Controls.
-  assert.equal(merged.get('Menu'), 8, 'merged-part rows name their owner');
+  // Menu's popup (six props), list (items, selectionMode and selectedIds) and submenu (delay), which the adapter folds into the root's Controls.
+  assert.equal(merged.get('Menu'), 10, 'merged-part rows name their owner');
   assert.ok([...merged.keys()].every((family) => family in STORY_API_PARTS), 'only a family the adapter folds parts into has merged-part rows');
   // CommandPalette's trigger (1), backdrop (1) and item (5) props, which the adapter folds into the root's Controls.
   assert.equal(merged.get('CommandPalette'), 7, 'merged-part rows name their owner');

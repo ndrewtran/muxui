@@ -210,6 +210,7 @@ interface TriggerElementProps {
   className?: string;
   disabled?: boolean;
   'aria-disabled'?: boolean;
+  tabIndex?: number;
   onKeyDown?: (event: KeyboardEvent) => void;
   onPointerEnter?: (event: PointerEvent) => void;
   onPointerDown?: (event: PointerEvent) => void;
@@ -241,7 +242,7 @@ function pressableTrigger(trigger: ReactNode, disabled = false, className?: stri
  * name is the native aria-label or aria-labelledby.
  */
 export interface DropZoneOwnProps {
-  /** Disables the DropZone: it accepts no drop and reports no activation. */
+  /** Disables the DropZone: it accepts no drop and reports no activation, and a FileTrigger inside it is disabled too. */
   disabled?: boolean;
   /** Reports the items a drop, a paste, or a keyboard selection supplies. The items are file, directory, and text items rather than a File array, and they are read asynchronously. */
   onDrop?: (event: MuxUIDropEvent) => void;
@@ -271,6 +272,9 @@ function withOwnLabels(children: ReactNode, ariaLabelledby: string | undefined):
   return [React.cloneElement(hidden, undefined, React.cloneElement(button, { 'aria-labelledby': kept.length > 0 ? kept.join(' ') : undefined })), ...rest];
 }
 
+// Tells a FileTrigger inside a disabled DropZone to disable itself as well.
+const DropZoneDisabledContext = React.createContext(false);
+
 /**
  * MuxUI owns the public callback shape while RAC owns drop, clipboard, hover, and focus semantics.
  */
@@ -296,8 +300,10 @@ export const DropZone: ForwardRefExoticComponent<DropZoneProps & RefAttributes<H
     onActivate?.({ type: 'activate', x: event.clientX ?? 0, y: event.clientY ?? 0 });
   }, [onActivate]);
   const ariaLabelledby = props['aria-labelledby'];
+  // A trigger is disabled when any DropZone around it is, so an enabled zone inside a disabled one keeps it disabled.
+  const triggersDisabled = React.useContext(DropZoneDisabledContext) || disabled;
   // RAC sets data-muxui-state-disabled on the root but does not forward aria-disabled, so the render function adds it.
-  return React.createElement(AriaDropZone, {
+  return React.createElement(DropZoneDisabledContext.Provider, { value: triggersDisabled }, React.createElement(AriaDropZone, {
     ...props,
     ref,
     isDisabled: disabled,
@@ -305,7 +311,7 @@ export const DropZone: ForwardRefExoticComponent<DropZoneProps & RefAttributes<H
     onDrop: handleDrop,
     onClickCapture: handleActivate,
     className: classNames('muxui-drop-zone', className),
-  }, children);
+  }, children));
 });
 
 DropZone.displayName = 'DropZone';
@@ -324,7 +330,7 @@ export interface FileTriggerOwnProps {
   acceptDirectory?: boolean;
   /** Picks the camera a capture uses, the front one for user or the rear one for environment, through the native capture attribute. */
   defaultCamera?: 'user' | 'environment';
-  /** Disables the trigger: the picker does not open, and onSelect is not called. */
+  /** Disables the trigger: the picker does not open, and onSelect is not called. Inside a disabled DropZone the trigger is disabled whatever this prop says. */
   disabled?: boolean;
   /** Reports the chosen files as an array of File objects. */
   onSelect?: (files: File[]) => void;
@@ -347,11 +353,15 @@ export const FileTrigger: ForwardRefExoticComponent<FileTriggerProps & RefAttrib
   className,
   ...props
 }, ref) {
-  const disabledRef = React.useRef(disabled);
-  disabledRef.current = disabled;
+  // A disabled DropZone around the trigger wins over its own disabled prop.
+  const triggerDisabled = React.useContext(DropZoneDisabledContext) || disabled;
+  const disabledRef = React.useRef(triggerDisabled);
+  disabledRef.current = triggerDisabled;
   const trigger = React.isValidElement<TriggerElementProps>(children)
-    ? React.cloneElement(children, { className: classNames('muxui-file-trigger', classNames(children.props.className, className)), disabled: disabled ? disabled : children.props.disabled, 'aria-disabled': disabled ? disabled : undefined })
-    : React.createElement(MuxUIButton, { className: classNames('muxui-file-trigger', className), disabled }, children);
+    ? React.cloneElement(children, { className: classNames('muxui-file-trigger', classNames(children.props.className, className)), disabled: triggerDisabled ? true : children.props.disabled, 'aria-disabled': triggerDisabled ? true : undefined,
+      // A disabled Pressable leaves tabIndex alone, so an element that is focusable by its own tabIndex or href leaves the Tab order here.
+      tabIndex: triggerDisabled ? -1 : children.props.tabIndex })
+    : React.createElement(MuxUIButton, { className: classNames('muxui-file-trigger', className), disabled: triggerDisabled }, children);
   return React.createElement(AriaFileTrigger, {
     ...props,
     ref,
@@ -363,7 +373,7 @@ export const FileTrigger: ForwardRefExoticComponent<FileTriggerProps & RefAttrib
       if (disabledRef.current) return;
       onSelect?.(fileList(files));
     },
-  }, pressableTrigger(trigger, disabled));
+  }, pressableTrigger(trigger, triggerDisabled));
 });
 
 FileTrigger.displayName = 'FileTrigger';

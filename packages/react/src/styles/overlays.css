@@ -725,6 +725,11 @@
   opacity: 0.45;
 }
 
+/* A disabled DropZone disables the FileTrigger inside it and already dims it, so the trigger does not dim again. */
+.muxui-drop-zone[data-muxui-state-disabled] .muxui-file-trigger {
+  opacity: 1;
+}
+
 /* Overlay surfaces follow neutral recipes in dark mode. */
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-dialog,
@@ -855,6 +860,22 @@
   .muxui-file-trigger {
     background: ButtonFace;
     color: ButtonText;
+  }
+
+  /* A disabled FileTrigger, by its own prop or a disabled DropZone around it, draws its text and edge in GrayText, as a
+     disabled Button does, instead of the ButtonText above. Important, as the zone's rule is, so a consumer's own
+     colours on an element trigger do not override the system colour. */
+  .muxui-file-trigger:is([data-muxui-state-disabled], [disabled]) {
+    border-color: GrayText !important;
+    color: GrayText !important;
+  }
+
+  /* A disabled DropZone keeps full opacity below and draws its text and dashed edge in GrayText, so it reads as
+     disabled beside an enabled one, whose edge and text are the system text colour. Important, as the other
+     forced-colour rules are, so a consumer's own colours do not override the system colour. */
+  .muxui-drop-zone[data-muxui-state-disabled] {
+    border-color: GrayText !important;
+    color: GrayText !important;
   }
 
   /* Opacity would hide the system disabled/GrayText contrast treatment. */

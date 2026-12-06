@@ -40,8 +40,21 @@ const upstreamValue = <Select.Value>{() => 'City'}</Select.Value>;
 const submenuRef = <Menu.Submenu ref={itemRef}><Menu.Item id="one">One</Menu.Item><Menu.Popup /></Menu.Submenu>;
 // @ts-expect-error Menu.Submenu has no DOM class.
 const submenuClass = <Menu.Submenu className="submenu"><Menu.Item id="one">One</Menu.Item><Menu.Popup /></Menu.Submenu>;
+// A checkable Menu list takes its mode, checked ids and callback together, and a plain action list takes none of them.
+const checkable = <Menu aria-label="View" selectionMode="multiple" selectedIds={['grid']} onSelectionChange={(ids: string[]) => { void ids; }} />;
+const checkableList = <Menu.List aria-label="Style" selectionMode="single" selectedIds={[]} onSelectionChange={() => {}} />;
+// @ts-expect-error A checkable Menu requires the checked ids the application owns.
+const uncheckedIds = <Menu aria-label="View" selectionMode="multiple" onSelectionChange={() => {}} />;
+// @ts-expect-error A checkable Menu.List requires its selection callback.
+const unhandledSelection = <Menu.List aria-label="Style" selectionMode="single" selectedIds={['normal']} />;
+// @ts-expect-error A plain action Menu takes no checked ids.
+const idsWithoutMode = <Menu aria-label="View" selectedIds={['grid']} onSelectionChange={() => {}} />;
+// @ts-expect-error A Menu's checked ids are a list; there is no 'all'.
+const allIds = <Menu aria-label="Style" selectionMode="single" selectedIds="all" onSelectionChange={() => {}} />;
+// @ts-expect-error A Menu list is plain actions or checkable; none is not a mode.
+const noneMode = <Menu aria-label="View" selectionMode="none" selectedIds={[]} onSelectionChange={() => {}} />;
 // @ts-expect-error Logical placements do not admit physical left/right sides.
 const physicalPlacement = <Select label="City" placement="left" />;
 // @ts-expect-error Simple Select still requires an accessible name.
 const unnamed = <Select items={['one']} />;
-void [missingItemId, upstreamSelect, upstreamValue, submenuRef, submenuClass, physicalPlacement, unnamed];
+void [missingItemId, upstreamSelect, upstreamValue, submenuRef, submenuClass, checkable, checkableList, uncheckedIds, unhandledSelection, idsWithoutMode, allIds, noneMode, physicalPlacement, unnamed];

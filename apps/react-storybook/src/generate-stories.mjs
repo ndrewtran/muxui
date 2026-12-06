@@ -31,6 +31,14 @@ const canonicalStoryDefinitions = [
     helperName: 'icon-button-basic.example.mjs',
   },
   {
+    family: 'ColorModeToggle',
+    source: 'catalog/components/color-mode-toggle/examples/react/icon.tsx',
+    importName: 'IconColorModeToggleExample',
+    exportName: 'IconAppearance',
+    storyName: 'Icon appearance',
+    helperName: 'color-mode-toggle-icon.example.mjs',
+  },
+  {
     family: 'Link',
     source: 'catalog/components/link/examples/react/icon-composition.tsx',
     importName: 'LinkIconCompositionExample',

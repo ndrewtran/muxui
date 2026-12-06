@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:color-mode-toggle-icon-react",
+  "kind": "example",
+  "name": "Icon React ColorModeToggle",
+  "summary": "Show a static sun or moon drawn as an IconButton, at the small size, instead of the animated glyph.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:color-mode-toggle#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 1
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/color-mode-toggle/examples/react/icon.tsx"
+}

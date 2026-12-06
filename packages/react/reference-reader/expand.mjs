@@ -137,6 +137,13 @@ function mergeMember(left, right, types, chain) {
   if (left.member === right.member && sameMember({ ...left, optional: false }, { ...right, optional: false })) {
     return { ...left, optional: left.optional && right.optional, doc: left.doc ?? right.doc };
   }
+  // A required `{}` property adds nothing to an object type and drops its `undefined`, as `T & {}` is `T`: an arm requires a
+  // member OwnProps declares optional this way, so the type stays OwnProps's own (ColorModeToggle's onModeChange).
+  const isEmpty = (member) => member.member === 'property' && !member.optional && member.type.kind === 'object' && member.type.members.length === 0;
+  if (left.member === 'property' && right.member === 'property' && isEmpty(left) !== isEmpty(right)) {
+    const typed = isEmpty(left) ? right : left;
+    if (typed.type.kind === 'function') return { ...typed, optional: false, doc: left.doc ?? right.doc };
+  }
   const comparable = left.member === 'property' && right.member === 'property' && (left.readonly ?? false) === (right.readonly ?? false);
   if (comparable) {
     const leftValues = valuesOf(left.type, types);

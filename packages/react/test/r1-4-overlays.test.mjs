@@ -307,6 +307,17 @@ test('DropZone and FileTrigger normalize browser inputs to Mux UI-owned values',
   }
 });
 
+test('a disabled DropZone disables the FileTrigger inside it in server markup, through an enabled zone too', () => {
+  const h = React.createElement;
+  const markup = renderToString(h(DropZone, { 'aria-label': 'Upload', disabled: true },
+    h(FileTrigger, null, 'Choose files'),
+    h(DropZone, { 'aria-label': 'Inner upload' }, h(FileTrigger, null, h('div', { role: 'button', tabIndex: 0 }, 'Browse')))));
+  const trigger = (tag) => markup.match(new RegExp(`<${tag}[^>]*class="[^"]*muxui-file-trigger[^"]*"[^>]*>`, 'u'))?.[0] ?? '';
+  assert.match(trigger('button'), /\sdisabled=""/u);
+  assert.match(trigger('div'), /\saria-disabled="true"/u);
+  assert.match(trigger('div'), /\stabindex="-1"/u);
+});
+
 test('DropZone root carries aria-disabled only while disabled', async () => {
   const env = installDom();
   const host = document.querySelector('#root');
