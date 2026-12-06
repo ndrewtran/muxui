@@ -33,16 +33,17 @@ and the small size (`sm`) takes the theme's option radius, the radius that
 options, rows and fields share. The [Button](/components/button/) guide's
 Corner radius section shows how a theme changes each one.
 
-`pending` replaces the icon with a static indicator, preserves the accessible
-name and focusability, and blocks activation without changing the button size.
+`pending` replaces the icon with Button's spinner, which stops under reduced
+motion. It preserves the accessible name and focusability, and blocks
+activation without changing the button size.
 IconButton has no `showTextWhileLoading` prop. `disabled` uses the normal
 disabled button behavior. The default `type="button"` does not submit a form;
 set `type="submit"` explicitly for a submit action.
 
 When adapting an existing icon-button implementation, use `onActivate` for
 activation and `disabled` / `pending` for state. Mux adds Button's existing
-variant choices, uses its own square sizing, and shows a static pending
-indicator. No additional CSS or package dependency is required.
+variant choices, uses its own square sizing, and shows Button's pending
+spinner. No additional CSS or package dependency is required.
 
 ## Choosing a variant
 

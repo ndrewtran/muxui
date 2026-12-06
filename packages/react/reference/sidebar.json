@@ -85,7 +85,7 @@
               "name": "pending",
               "optional": true,
               "type": "boolean",
-              "doc": "Marks an action in flight: a static indicator replaces the icon, and the IconButton stays focusable and named but does not activate."
+              "doc": "Marks an action in flight: a spinner replaces the icon, and the IconButton stays focusable and named but does not activate."
             },
             {
               "name": "variant",
@@ -656,7 +656,7 @@
           "name": "pending",
           "optional": true,
           "type": "boolean",
-          "doc": "Marks an action in flight: a static indicator replaces the icon, and the IconButton stays focusable and named but does not activate."
+          "doc": "Marks an action in flight: a spinner replaces the icon, and the IconButton stays focusable and named but does not activate."
         },
         {
           "name": "variant",
