@@ -355,21 +355,20 @@ function safeContent(value: unknown, context: 'block', depth: number, strict: bo
 function safeContent(value: unknown, context: SafeContext, depth: number, strict: boolean): SafeChild[] | null {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return null;
+  // Text, in a paragraph, heading or code block alike, is a leaf: only blocks count towards the nesting limit.
   const content = value.map((child) => context === 'listItem'
     ? safeListItem(child, depth + 1, strict)
     : context === 'inline'
       ? safeInlineNode(child, depth + 1, strict)
-      : safeNode(child, context, depth + 1, strict));
+      : context === 'code'
+        ? safeTextNode(child, depth + 1, strict, false)
+        : safeNode(child, context, depth + 1, strict));
   if (strict && content.some((child) => child === null)) return null;
   return content.filter(Boolean) as SafeChild[];
 }
 
-function safeNode(value: Candidate, context?: 'block', depth?: number, strict?: boolean): TextEditorBlockNode | null;
-function safeNode(value: Candidate, context: 'block' | 'inline' | 'code', depth: number, strict: boolean): TextEditorBlockNode | TextEditorInlineNode | TextEditorPlainTextNode | null;
-function safeNode(value: Candidate, context = 'block', depth = 0, strict = false): TextEditorBlockNode | TextEditorInlineNode | TextEditorPlainTextNode | null {
+function safeNode(value: Candidate, context: 'block' = 'block', depth = 0, strict = false): TextEditorBlockNode | null {
   if (!value || typeof value !== 'object' || Array.isArray(value) || depth > 32) return null;
-  if (context === 'inline') return safeInlineNode(value, depth, strict);
-  if (context === 'code') return safeTextNode(value, depth, strict, false);
   if (!blockNodeTypes.has(value.type) || value.type === 'listItem') return null;
   if (value.type === 'image') {
     if ((strict && !hasOnlyKeys(value, new Set(['type', 'attrs']))) || !value.attrs || typeof value.attrs !== 'object' || Array.isArray(value.attrs)

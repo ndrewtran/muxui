@@ -676,6 +676,22 @@ test('nesting and descriptions stop where the editor\'s own grammar stops', () =
   assert.deepEqual(fromMarkdown(`${'> '.repeat(33)}x`), quotes(32, '> x'));
   assert.deepEqual(fromMarkdown(`${'- '.repeat(16)}x`), lists(16));
   assert.deepEqual(fromMarkdown(`${'- '.repeat(17)}x`), lists(16, '- x'));
+  // Every leaf at the deepest level holds its content there, the text of code as the text of a paragraph does.
+  const nested = (leaf, count, wrap) => {
+    let value = leaf;
+    for (let index = 0; index < count; index += 1) value = wrap(value);
+    return doc(value);
+  };
+  // A list item starts with a paragraph, so a paragraph is the innermost item's own and any other leaf follows an empty one.
+  const deepest = [[32, quote], [16, (value) => ul(value.type === 'paragraph' ? li(value) : li(p(), value))]];
+  for (const leaf of [p(t('x'), br, t('y')), h(2, t('x')), code('hello', 'js'), image('https://example.com/a.png', 'a'), hr]) {
+    for (const [count, wrap] of deepest) {
+      const value = nested(leaf, count, wrap);
+      assertEditorDocument(value);
+      assert.deepEqual(fromMarkdown(toMarkdown(value)), value, toMarkdown(value));
+    }
+  }
+  assert.deepEqual(fromMarkdown(`${'> '.repeat(32)}\`\`\`\n${'> '.repeat(32)}hello`), nested(code('hello'), 32, quote));
   // A description keeps the 1,000 characters the editor keeps.
   const long = fromMarkdown(`![${'a'.repeat(1500)}](https://example.com/a.png)`);
   assert.deepEqual(long, doc(image('https://example.com/a.png', 'a'.repeat(1000))));
