@@ -25,6 +25,12 @@ The PreviewTrigger on a link or a separate control example shows both.
 - Name a separate preview control for its item, such as Preview Annual report, not just Preview.
 - Keep a preview short. A preview never grows past the visible viewport, and content taller than the room on its side scrolls inside it.
 
+## Overlays inside the preview
+
+A preview can hold controls that open overlays of their own, such as links with tooltips, a Menu, or a nested preview. Opening one does not close the preview, and neither does a tooltip elsewhere on the page. The preview stays open while focus is in such an overlay or a nested preview is open. Escape closes the inner overlay first, then the preview. Once nothing inside holds it, and the pointer and focus are off the preview and its trigger, the preview closes after its close delay. A tooltip inside the preview waits for its own delay.
+
+Only one preview is open at a time. In a row of preview links, moving from one link to the next closes the first preview and opens the next at once.
+
 ## Common mistake
 
 Keeping something the user needs only in the preview. It appears only on hover, focus, or long press, so the user may never see it. Put anything essential in the page.
