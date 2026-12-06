@@ -13,7 +13,8 @@
       "defaultExpandedIds",
       "disabled",
       "selectionMode",
-      "expansionTrigger"
+      "expansionTrigger",
+      "renderTrailing"
     ],
     "events": [
       "selectionChange",
@@ -36,7 +37,7 @@
           "readonly": false
         },
         "required": false,
-        "description": "The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, `trailing` content, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants."
+        "description": "The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants."
       },
       "selectedIds": {
         "type": {
@@ -123,6 +124,27 @@
           "row"
         ],
         "description": "What expands a parent item. With `row`, a click or tap on its label or row space expands or collapses it; with `chevron`, only its chevron control does."
+      },
+      "renderTrailing": {
+        "type": {
+          "kind": "function",
+          "parameters": [
+            {
+              "name": "item",
+              "type": {
+                "kind": "reference",
+                "name": "MuxUITreeItem"
+              },
+              "required": true
+            }
+          ],
+          "returns": {
+            "kind": "host",
+            "name": "React.ReactNode"
+          }
+        },
+        "required": false,
+        "description": "Renders content at the inline end of an item's row, such as a count or an action, given the item record; return nothing for a row without any. Every row's content ends at the same inline edge, whatever its depth or label. It is not part of the row's name, which is the item's `textValue`. A control in it is reached from its row with the Right arrow (on a collapsed parent, the first Right arrow expands it), and pressing it, by pointer, Enter or Space, neither selects, expands nor runs the row's action. In a disabled item or a disabled Tree, the content cannot be focused or pressed."
       }
     },
     "eventDetails": {
@@ -288,16 +310,6 @@
               },
               "required": false,
               "readonly": false
-            },
-            {
-              "name": "trailing",
-              "type": {
-                "kind": "host",
-                "name": "React.ReactNode"
-              },
-              "required": false,
-              "readonly": false,
-              "description": "Content at the inline end of the row, such as a count or an action, aligned with every other row's. It is not part of the row's name, which is its `textValue`, so put the words of a count there when the row should be read with it. A Mux UI control in it, such as a Button, is reached from its row with the Right arrow, and pressing it neither selects nor expands the row."
             }
           ],
           "additional": "unknown"

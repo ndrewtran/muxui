@@ -22,7 +22,7 @@
               "optional": true,
               "type": "MuxUITreeItem[]",
               "refs": ["tree#MuxUITreeItem"],
-              "doc": "The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, `trailing` content, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants."
+              "doc": "The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants."
             },
             {
               "name": "selectedIds",
@@ -85,6 +85,13 @@
               "type": "(ids: MuxUISelection) => void",
               "refs": ["collection-items#MuxUISelection"],
               "doc": "Called with the expanded item ids, or `'all'`, when an item expands or collapses. It is not called while the tree is disabled."
+            },
+            {
+              "name": "renderTrailing",
+              "optional": true,
+              "type": "(item: MuxUITreeItem) => React.ReactNode",
+              "refs": ["tree#MuxUITreeItem"],
+              "doc": "Renders content at the inline end of an item's row, such as a count or an action, given the item record; return nothing for a row without any. Every row's content ends at the same inline edge, whatever its depth or label. It is not part of the row's name, which is the item's `textValue`. A control in it is reached from its row with the Right arrow (on a collapsed parent, the first Right arrow expands it), and pressing it, by pointer, Enter or Space, neither selects, expands nor runs the row's action. In a disabled item or a disabled Tree, the content cannot be focused or pressed."
             },
             {
               "name": "onAction",
@@ -172,7 +179,7 @@
           "refs": ["collection-items#MuxUICollectionItem"]
         }
       ],
-      "text": "interface MuxUITreeItem extends MuxUICollectionItem {\n  children?: MuxUITreeItem[];\n  items?: MuxUITreeItem[];\n  trailing?: React.ReactNode;\n}",
+      "text": "interface MuxUITreeItem extends MuxUICollectionItem {\n  children?: MuxUITreeItem[];\n  items?: MuxUITreeItem[];\n}",
       "members": [
         {
           "name": "children",
@@ -185,12 +192,6 @@
           "optional": true,
           "type": "MuxUITreeItem[]",
           "refs": ["tree#MuxUITreeItem"]
-        },
-        {
-          "name": "trailing",
-          "optional": true,
-          "type": "React.ReactNode",
-          "doc": "Content at the inline end of the row, such as a count or an action, aligned with every other row's. It is not part of the row's name, which is its `textValue`, so put the words of a count there when the row should be read with it. A Mux UI control in it, such as a Button, is reached from its row with the Right arrow, and pressing it neither selects nor expands the row."
         }
       ],
       "refs": ["collection-items#MuxUICollectionItem"]
@@ -199,14 +200,14 @@
       "id": "tree#TreeOwnProps",
       "name": "TreeOwnProps",
       "module": "tree",
-      "text": "type TreeOwnProps = {\n  items?: MuxUITreeItem[];\n  selectedIds?: MuxUISelection;\n  defaultSelectedIds?: MuxUISelection;\n  expandedIds?: MuxUISelection;\n  defaultExpandedIds?: MuxUISelection;\n  disabled?: boolean;\n  selectionMode?: 'none' | 'single' | 'multiple';\n  expansionTrigger?: 'chevron' | 'row';\n  onSelectionChange?: (ids: MuxUISelection) => void;\n  onExpandedChange?: (ids: MuxUISelection) => void;\n  onAction?: (item?: MuxUITreeItem) => void;\n};",
+      "text": "type TreeOwnProps = {\n  items?: MuxUITreeItem[];\n  selectedIds?: MuxUISelection;\n  defaultSelectedIds?: MuxUISelection;\n  expandedIds?: MuxUISelection;\n  defaultExpandedIds?: MuxUISelection;\n  disabled?: boolean;\n  selectionMode?: 'none' | 'single' | 'multiple';\n  expansionTrigger?: 'chevron' | 'row';\n  onSelectionChange?: (ids: MuxUISelection) => void;\n  onExpandedChange?: (ids: MuxUISelection) => void;\n  renderTrailing?: (item: MuxUITreeItem) => React.ReactNode;\n  onAction?: (item?: MuxUITreeItem) => void;\n};",
       "members": [
         {
           "name": "items",
           "optional": true,
           "type": "MuxUITreeItem[]",
           "refs": ["tree#MuxUITreeItem"],
-          "doc": "The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, `trailing` content, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants."
+          "doc": "The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants."
         },
         {
           "name": "selectedIds",
@@ -269,6 +270,13 @@
           "type": "(ids: MuxUISelection) => void",
           "refs": ["collection-items#MuxUISelection"],
           "doc": "Called with the expanded item ids, or `'all'`, when an item expands or collapses. It is not called while the tree is disabled."
+        },
+        {
+          "name": "renderTrailing",
+          "optional": true,
+          "type": "(item: MuxUITreeItem) => React.ReactNode",
+          "refs": ["tree#MuxUITreeItem"],
+          "doc": "Renders content at the inline end of an item's row, such as a count or an action, given the item record; return nothing for a row without any. Every row's content ends at the same inline edge, whatever its depth or label. It is not part of the row's name, which is the item's `textValue`. A control in it is reached from its row with the Right arrow (on a collapsed parent, the first Right arrow expands it), and pressing it, by pointer, Enter or Space, neither selects, expands nor runs the row's action. In a disabled item or a disabled Tree, the content cannot be focused or pressed."
         },
         {
           "name": "onAction",

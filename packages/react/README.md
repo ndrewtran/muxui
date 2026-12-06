@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:ffcb0a80e5386f0845ba2134907104a7ed1f8df1b9cc44a805847f21481f405b -->
+<!-- @generated-content-sha256: sha256:52264cd88181f796af94aef41ced505c17b8d215fb11d153e61ddcab82650f22 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -232,7 +232,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | TokenField | experimental | . | .muxui-token-field | label, value, defaultValue, disabled, readOnly, name, placeholder |
 | Toolbar | experimental | . | .muxui-toolbar | orientation, variant |
 | Tooltip | experimental | . | .muxui-tooltip | content, trigger, delay, closeDelay, placement, offset, crossOffset, shouldFlip, containerPadding, open, defaultOpen, disabled |
-| Tree | experimental | . | .muxui-tree | items, selectedIds, defaultSelectedIds, expandedIds, defaultExpandedIds, disabled, selectionMode, expansionTrigger |
+| Tree | experimental | . | .muxui-tree | items, selectedIds, defaultSelectedIds, expandedIds, defaultExpandedIds, disabled, selectionMode, expansionTrigger, renderTrailing |
 | Virtualizer | experimental | . | .muxui-virtualizer | layout, items, height, itemHeight, overscan, disabled, children, minItemWidth, maxItemWidth, estimatedItemHeight, maxColumns |
 
 ## Composition and native input contracts
