@@ -30,6 +30,7 @@ function documentHtml(url) {
 }
 
 const TOKENS = [
+  '--muxui-semantic-surface-background',
   '--muxui-semantic-surface-raised',
   '--muxui-semantic-content-default',
   '--muxui-semantic-surface-strong',
@@ -39,7 +40,8 @@ const TOKENS = [
 ];
 
 // What a panel paints: the surface, the text on it, and a Mux UI button in it, and the colours the scope's tokens
-// resolve to, read through a probe element inside the panel.
+// resolve to, read through a probe element inside the panel. The surface's `fill` is its colour layer: the translucent
+// raised surface a scoped panel paints as a gradient over the opaque page colour, or the plain background colour.
 const paintOf = (page) => page.evaluate((tokens) => {
   const panel = document.querySelector('.muxui-popover');
   const read = (selector, properties) => {
@@ -54,8 +56,10 @@ const paintOf = (page) => page.evaluate((tokens) => {
     probe.remove();
     return color;
   };
+  const surface = read('.muxui-popover', ['background-color', 'background-image', 'color', 'border-top-color']);
+  surface.fill = /^linear-gradient\((.+), \1\)$/u.exec(surface['background-image'])?.[1] ?? surface['background-color'];
   return {
-    surface: read('.muxui-popover', ['background-color', 'color', 'border-top-color']),
+    surface,
     text: read('#panel-text', ['color']),
     button: read('#panel-button', ['background-color', 'color', 'border-top-color']),
     tokens: Object.fromEntries(tokens.map((name) => [name, resolve(name)])),
@@ -110,7 +114,8 @@ for (const engine of browserEngines()) {
           const control = await paint(page);
           assert.deepEqual(scopedPaint.errors, []);
           const { surface, tokens } = scopedPaint.paint;
-          assert.equal(surface['background-color'], tokens['--muxui-semantic-surface-raised'], 'the surface is the scheme\'s raised surface');
+          assert.equal(surface.fill, tokens['--muxui-semantic-surface-raised'], 'the surface is the scheme\'s raised surface');
+          assert.equal(surface['background-color'], tokens['--muxui-semantic-surface-background'], 'over the scheme\'s opaque page colour');
           assert.equal(surface.color, tokens['--muxui-semantic-content-default'], 'the text on it is the scheme\'s default text');
           assert.equal(scopedPaint.paint.text.color, tokens['--muxui-semantic-content-default'], 'content inherits it');
           assert.deepEqual(resolvedIn(scopedPaint.paint), resolvedIn(reference.paint), `tokens and a button resolve as they do on a ${scoped} page`);
@@ -119,9 +124,9 @@ for (const engine of browserEngines()) {
           const [background, text] = page.scheme === 'light'
             ? ['--muxui-semantic-surface-strong', '--muxui-semantic-content-on-strong']
             : ['--muxui-semantic-color-neutral-default-20', '--muxui-semantic-color-neutral-default-90'];
-          assert.equal(control.paint.surface['background-color'], control.paint.tokens[background]);
+          assert.equal(control.paint.surface.fill, control.paint.tokens[background]);
           assert.equal(control.paint.surface.color, control.paint.tokens[text]);
-          assert.notEqual(control.paint.surface['background-color'], surface['background-color'], 'the scope changed the surface');
+          assert.notEqual(control.paint.surface.fill, surface.fill, 'the scope changed the surface');
         });
       }
 
@@ -141,9 +146,9 @@ for (const engine of browserEngines()) {
             followed = await paintOf(page);
           }
           assert.deepEqual(resolvedIn(followed), resolvedIn(reference.paint), 'the open panel resolves as a dark page with the new theme does');
-          assert.equal(followed.surface['background-color'], followed.tokens['--muxui-semantic-surface-raised']);
+          assert.equal(followed.surface.fill, followed.tokens['--muxui-semantic-surface-raised']);
           assert.equal(await positioner.getAttribute('data-muxui-theme'), 'monochrome-sienna');
-          assert.notEqual(before.surface['background-color'], followed.surface['background-color'], 'the two themes differ, so the change is visible');
+          assert.notEqual(before.surface.fill, followed.surface.fill, 'the two themes differ, so the change is visible');
 
           await page.evaluate(() => document.documentElement.removeAttribute('data-muxui-theme'));
           await pollUntil(page, () => !document.querySelector('.muxui-popover__positioner').hasAttribute('data-muxui-theme'), undefined, { message: 'the panel drops a theme the page no longer has' });
@@ -195,12 +200,19 @@ for (const engine of browserEngines()) {
         const { surface, text, tokens } = await paintOf(page);
         return {
           scheme: await page.locator('.muxui-popover__positioner').getAttribute('data-muxui-color-scheme'),
-          raised: surface['background-color'] === tokens['--muxui-semantic-surface-raised'],
+          raised: surface.fill === tokens['--muxui-semantic-surface-raised'],
           readable: surface.color === tokens['--muxui-semantic-content-default'] && text.color === tokens['--muxui-semantic-content-default'],
         };
       };
-      // Waits until the button inside the open panel paints as the reference page's does: it transitions its colours.
-      const settleOn = (page, reference) => pollUntil(page, (expected) => getComputedStyle(document.querySelector('#panel-button')).backgroundColor === expected, reference.paint.button['background-color'], { message: 'the panel button settles on the reference colour', report: () => getComputedStyle(document.querySelector('#panel-button')).backgroundColor });
+      // Waits until the button inside the open panel paints as the reference page's does: it transitions its fill, text and
+      // border colours, which can settle a frame apart.
+      const settleOn = (page, reference) => pollUntil(page, (expected) => {
+        const style = getComputedStyle(document.querySelector('#panel-button'));
+        return style.backgroundColor === expected['background-color'] && style.color === expected.color && style.borderTopColor === expected['border-top-color'];
+      }, reference.paint.button, { message: 'the panel button settles on the reference colours', report: () => {
+        const style = getComputedStyle(document.querySelector('#panel-button'));
+        return { 'background-color': style.backgroundColor, color: style.color, 'border-top-color': style.borderTopColor };
+      } });
       // Opens the Popover with a press on its trigger and reads the button inside on the first animation frame after, so
       // a panel that gains its scheme after its first style calculation shows the colour it transitions from.
       const firstFrameButton = (page) => page.evaluate(() => new Promise((resolve) => {
@@ -334,7 +346,7 @@ for (const engine of browserEngines()) {
 
       await t.test('an unset Popover ignores its trigger\'s scope and keeps the page\'s strong surface', async () => {
         const { paint: { surface, tokens } } = await paint({ scheme: 'light', around: JSON.stringify({ 'color-scheme': 'dark' }) });
-        assert.equal(surface['background-color'], tokens['--muxui-semantic-surface-strong']);
+        assert.equal(surface.fill, tokens['--muxui-semantic-surface-strong']);
         assert.equal(surface.color, tokens['--muxui-semantic-content-on-strong']);
       });
 

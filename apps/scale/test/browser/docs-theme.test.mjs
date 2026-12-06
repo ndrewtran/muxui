@@ -383,7 +383,8 @@ test('docs Scale applies one validated theme across shell, islands and portals',
     assert.equal(paginationStyles.shadow, await resolveToken(page, 'box-shadow', '--muxui-semantic-elevation-floating'));
     const darkSearch = await inspectSearch(page, 'theme-b-search-dark');
     assert.ok(darkSearch.resultCount > 0, 'Pagefind returned no real search results');
-    assert.equal(darkSearch.dialogBackground, darkSearch.mux.raised);
+    // The dialog layers the translucent raised tint over the page colour, so its background-color is the page colour.
+    assert.equal(darkSearch.dialogBackground, darkSearch.mux.background);
     assert.equal(darkSearch.dialogBorder, darkSearch.mux.border);
     assert.equal(darkSearch.dialogRadius, darkSearch.mux.overlayRadius);
     assert.equal(darkSearch.dialogShadow, await resolveToken(page, 'box-shadow', '--muxui-semantic-elevation-modal'));

@@ -1798,7 +1798,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 .muxui-multi-select__popup {
-  background-color: var(--muxui-popup-bg);
+  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
   border: 1px solid var(--muxui-popup-border-color);
   border-radius: var(--muxui-popup-radius);
   box-shadow: var(--muxui-semantic-elevation-overlay);
@@ -4185,7 +4185,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 
 .muxui-tag-select__popup {
-  background-color: var(--muxui-popup-bg);
+  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
   border: 1px solid var(--muxui-popup-border-color);
   border-radius: var(--muxui-popup-radius);
   box-shadow: var(--muxui-semantic-elevation-overlay);

@@ -678,7 +678,8 @@ test('the translucent hover surface matches the former neutral-14 on the page an
     for (const [index, channel] of onPage.entries()) {
       assert.ok(Math.abs(channel - former[index]) <= 1, `${colorScheme}: hover over surface.background is within 1/255 of neutral-14 (${onPage} vs ${former})`);
     }
-    const onRaised = over(hover, value('semantic.surface.raised'));
+    // Raised is itself a translucent layer, so it is painted on the page first.
+    const onRaised = over(hover, over(value('semantic.surface.raised'), value('semantic.surface.background')));
     assert.notDeepEqual(onRaised.map(Math.round), onPage.map(Math.round), `${colorScheme}: hover over surface.raised tints the raised surface`);
   }
 });

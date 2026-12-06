@@ -416,25 +416,40 @@ test('Mux preset themes resolve compiler colors and live React scopes in Chrome'
   }
 });
 
-// Each listed surface as painted under its probe: its colour filled over a transparent pixel, so alpha shows too.
-function paintSurfaces(page, namesByProbe) {
-  return page.evaluate((names) => {
+// Each listed surface as painted under its probe: its colour filled over a transparent pixel, so alpha shows too, or with
+// `onPage` over the probe's page colour, as the surface shows on the page.
+function paintSurfaces(page, namesByProbe, { onPage = false } = {}) {
+  return page.evaluate(({ names, onPage }) => {
     const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
     return Object.fromEntries([...document.querySelectorAll('[data-probe]')].map((probe) => [probe.dataset.probe, Object.fromEntries(names[probe.dataset.probe].map((name) => {
-      const sample = document.createElement('span');
-      sample.style.backgroundColor = `var(--muxui-semantic-surface-${name})`;
-      probe.append(sample);
+      const colorOf = (surface) => {
+        const sample = document.createElement('span');
+        sample.style.backgroundColor = `var(--muxui-semantic-surface-${surface})`;
+        probe.append(sample);
+        const color = getComputedStyle(sample).backgroundColor;
+        sample.remove();
+        return color;
+      };
       context.clearRect(0, 0, 1, 1);
-      context.fillStyle = getComputedStyle(sample).backgroundColor;
-      context.fillRect(0, 0, 1, 1);
-      sample.remove();
+      for (const surface of onPage ? ['background', name] : [name]) {
+        context.fillStyle = colorOf(surface);
+        context.fillRect(0, 0, 1, 1);
+      }
       return [name, [...context.getImageData(0, 0, 1, 1).data]];
     }))]));
-  }, namesByProbe);
+  }, { names: namesByProbe, onPage });
 }
 const hexChannels = (hex) => [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
 
-test('every shipped theme paints opaque surfaces within 2 of 255 of its former solid colours in Chrome', { timeout: 120_000 }, async (t) => {
+// Raised, subtle and track are translucent layers that land as near their former colours on the page as a tint at up to
+// 90% reaches: within 2 of 255, but a few steps for dark subtle and tracks, and 10.7 for Monochrome Mauve's dark track. A
+// track no tint matches at its former contrast stays solid, exactly its former colour, as most monochrome dark tracks do.
+// packages/tokens/test/surface-ground.test.mjs bounds the unrounded fits; painted, 8-bit alpha can add a step.
+const layerSurfaces = ['raised', 'subtle', 'track'];
+const layerDrift = (id, colorScheme, name) => (id === 'monochrome-mauve' && colorScheme === 'dark' && name === 'track' ? 12
+  : { 'light track': 3, 'dark subtle': 4, 'dark track': 5 }[`${colorScheme} ${name}`] ?? 2);
+
+test('every shipped theme paints its surfaces on the page near its former solid colours in Chrome', { timeout: 120_000 }, async (t) => {
   assert.deepEqual(Object.keys(surfaceSolids).sort(), ['default', ...MUXUI_THEME_PRESETS.map(({ id }) => id)].sort());
   const css = (await Promise.all(['generated/styles.css', 'generated/themes.css'].map((path) => readFile(resolve(packageRoot, path), 'utf8')))).join('\n');
   const probes = Object.keys(surfaceSolids).flatMap((id) => ['light', 'dark'].map((colorScheme) => (
@@ -445,18 +460,24 @@ test('every shipped theme paints opaque surfaces within 2 of 255 of its former s
     const page = await browser.newPage();
     await page.setContent(`<!doctype html><html><head><style>${css}</style></head><body>${probes}</body></html>`);
     // Hover and pressed are not fitted: every theme keeps the source's own recipe for them.
-    const painted = await paintSurfaces(page, Object.fromEntries(Object.entries(surfaceSolids).flatMap(([id, schemes]) => (
+    const names = Object.fromEntries(Object.entries(surfaceSolids).flatMap(([id, schemes]) => (
       Object.entries(schemes).map(([colorScheme, solids]) => [`${id}/${colorScheme}`, Object.keys(solids).filter((name) => !['hover', 'pressed'].includes(name))])
-    ))));
+    )));
+    const [alone, painted] = await Promise.all([paintSurfaces(page, names), paintSurfaces(page, names, { onPage: true })]);
     const failures = [];
     for (const [probe, surfaces] of Object.entries(painted)) {
       const [id, colorScheme] = probe.split('/');
       let largest = 0;
-      for (const [name, [red, green, blue, alpha]] of Object.entries(surfaces)) {
+      for (const [name, [red, green, blue]] of Object.entries(surfaces)) {
         const solid = surfaceSolids[id][colorScheme][name];
         const drift = Math.max(...[red, green, blue].map((value, index) => Math.abs(value - hexChannels(solid)[index])));
+        const alpha = alone[probe][name][3];
+        const layer = layerSurfaces.includes(name) && !(name === 'track' && alpha === 255);
+        const bound = layer ? layerDrift(id, colorScheme, name) : name === 'track' ? 0 : 2;
         largest = Math.max(largest, drift);
-        if (alpha !== 255 || drift > 2) failures.push(`${probe} ${name}: painted rgba(${red}, ${green}, ${blue}, ${alpha}) against ${solid}`);
+        if ((layer ? alpha === 255 || alpha === 0 : alpha !== 255) || drift > bound) {
+          failures.push(`${probe} ${name}: alpha ${alpha}, painted on the page rgb(${red}, ${green}, ${blue}) against ${solid}`);
+        }
       }
       t.diagnostic(`${probe}: largest painted drift ${largest}`);
     }
@@ -492,7 +513,7 @@ test('a raw CSS rule that swaps only the neutral reference colours paints the de
   const layers = Object.fromEntries(['light', 'dark'].map((colorScheme) => [colorScheme, Object.fromEntries(surfaceIds
     .flatMap((id) => { const layer = layerOf(id, colorScheme); return layer ? [[surfaceName(id), layer]] : []; }))]));
   for (const colorScheme of ['light', 'dark']) {
-    assert.deepEqual(Object.keys(layers[colorScheme]).sort(), ['hover', 'pressed'], `${colorScheme}: hover and pressed are the translucent layers`);
+    assert.deepEqual(Object.keys(layers[colorScheme]).sort(), ['hover', 'pressed', 'raised', 'subtle', 'track'], `${colorScheme}: the translucent layers`);
     const unchecked = surfaceIds.map(surfaceName).filter((name) => !Object.hasOwn(expected[colorScheme], name) && !Object.hasOwn(layers[colorScheme], name));
     assert.deepEqual(unchecked, colorScheme === 'dark' ? ['background'] : [], `${colorScheme}: every surface but the dark page colour is checked`);
   }

@@ -819,7 +819,7 @@
   isolation: isolate;
   max-height: 17.5rem;
   padding: var(--muxui-semantic-layout-inset-tight);
-  background-color: var(--muxui-popup-bg);
+  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
   border: 1px solid var(--muxui-popup-border-color);
   border-radius: var(--muxui-semantic-control-radius);
   box-shadow: var(--muxui-popup-shadow);
@@ -960,7 +960,7 @@
   width: max-content;
   position: relative;
   isolation: isolate;
-  background-color: var(--muxui-semantic-surface-raised);
+  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
   border-color: var(--muxui-semantic-border-strong);
   color: var(--muxui-semantic-content-default);
 }
@@ -3507,7 +3507,7 @@
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-select__popup,
   :scope .muxui-combo-box__popover {
-    background-color: var(--muxui-semantic-surface-canvas);
+    background: var(--muxui-semantic-surface-canvas);
     border-color: var(--muxui-semantic-border-popup);
   }
 }
@@ -3689,7 +3689,7 @@
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope :where(.muxui-list-box, .muxui-virtualizer) {
-    background-color: var(--muxui-semantic-surface-canvas);
+    background: var(--muxui-semantic-surface-canvas);
     border-color: var(--muxui-semantic-border-popup);
   }
 }
@@ -3757,7 +3757,7 @@
   display: block;
   max-height: none;
   padding: var(--muxui-semantic-layout-inset-tight);
-  background-color: var(--muxui-popup-bg);
+  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
   border: 1px solid var(--muxui-popup-border-color);
   border-radius: var(--muxui-semantic-control-radius);
   box-shadow: var(--muxui-popup-shadow);

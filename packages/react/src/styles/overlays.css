@@ -63,7 +63,8 @@
   max-inline-size: calc(100vw - (2 * var(--muxui-semantic-layout-viewport-inset)) - (2 * var(--muxui-semantic-layout-inset-large)) - 2px);
   max-height: min(90vh, 40rem);
   overflow-y: auto;
-  background-color: var(--muxui-semantic-surface-raised);
+  /* The raised surface is translucent, so the dialog paints it over the opaque page colour. */
+  background: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background);
   border: 1px solid var(--muxui-semantic-border-subtle);
   border-radius: var(--muxui-semantic-shape-overlay-radius);
   box-shadow: var(--muxui-semantic-elevation-modal);
@@ -177,7 +178,8 @@
   bottom: 0;
   z-index: 1;
   padding-block: var(--muxui-semantic-layout-inset-medium) max(var(--muxui-semantic-layout-inset-large), env(safe-area-inset-bottom, 0px));
-  background-color: inherit;
+  /* The whole layered fill, so the pinned band matches the panel it covers. */
+  background: inherit;
 }
 
 /* A dismissable sheet's close button is a target of at least 44 pixels whatever the root font size, at the logical end
@@ -310,7 +312,7 @@
   z-index: 1;
   block-size: calc(var(--muxui-dialog-sheet-close-target) + var(--muxui-dialog-sheet-close-target-inset));
   padding-block-start: var(--muxui-dialog-sheet-close-target-inset);
-  background-color: inherit;
+  background: inherit;
 }
 
 .muxui-dialog__grip::before {
@@ -450,7 +452,8 @@
    strong surface an unscoped Popover uses is inverted against its page, so Mux UI components inside, whose text follows
    the scope's scheme, would not read on it. */
 .muxui-popover__positioner[data-muxui-color-scheme] .muxui-popover {
-  background-color: var(--muxui-popup-bg);
+  /* The popup surface is translucent, so it is painted over the opaque page colour. */
+  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
   border-color: var(--muxui-popup-border-color);
   color: var(--muxui-semantic-content-default);
   box-shadow: var(--muxui-popup-shadow);
@@ -575,7 +578,7 @@
   font-size: var(--muxui-semantic-typography-small-size);
   line-height: var(--muxui-semantic-typography-body-line-height);
   pointer-events: auto;
-  background-color: var(--muxui-popup-bg);
+  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
   border: 1px solid var(--muxui-popup-border-color);
   border-inline-start-width: 0.25rem;
   border-radius: var(--muxui-semantic-control-radius);
@@ -824,7 +827,7 @@
   :scope .muxui-dialog,
   :scope .muxui-preview-trigger,
   :scope .muxui-toast {
-    background-color: var(--muxui-semantic-surface-canvas);
+    background: var(--muxui-semantic-surface-canvas);
     border-color: var(--muxui-semantic-border-popup);
   }
 }

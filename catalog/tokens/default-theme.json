@@ -535,6 +535,16 @@
             "light": "semantic.color.neutral-10",
             "dark": "semantic.color.neutral-10"
           },
+          "semantic.surface.disabled": {
+            "light": "semantic.color.neutral-40",
+            "dark": "semantic.color.neutral-40"
+          },
+          "semantic.surface.emphasis": {
+            "light": "semantic.color.neutral-80",
+            "dark": "semantic.color.neutral-80"
+          }
+        },
+        "layers": {
           "semantic.surface.raised": {
             "light": "semantic.color.neutral-10",
             "dark": "semantic.color.neutral-10"
@@ -544,15 +554,9 @@
             "dark": "semantic.color.neutral-12"
           },
           "semantic.surface.track": {
-            "light": "reference.color.neutral-22"
-          },
-          "semantic.surface.disabled": {
-            "light": "semantic.color.neutral-40",
-            "dark": "semantic.color.neutral-40"
-          },
-          "semantic.surface.emphasis": {
-            "light": "semantic.color.neutral-80",
-            "dark": "semantic.color.neutral-80"
+            "light": "reference.color.neutral-22",
+            "dark": "reference.color.neutral-60",
+            "contrastFloor": true
           }
         }
       }
@@ -914,12 +918,22 @@
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Neutral background of unfilled control tracks.",
+      "meaning": "Translucent neutral layer behind unfilled control tracks; on the page colour it matches neutral reference step 22 in light and 60 in dark with at least their contrast against the page, and it tints whatever surface it sits on.",
       "overridePolicy": "theme",
-      "alias": "reference.color.neutral-22",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-30",
+        "color": "#00000000",
+        "weight": 0.652
+      },
       "modes": {
         "colorScheme.dark": {
-          "alias": "reference.color.neutral-60"
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-60",
+            "color": "#00000000",
+            "weight": 0.798
+          }
         }
       }
     },
@@ -1563,19 +1577,47 @@
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Raised surface for controls and content above the canvas.",
+      "meaning": "Translucent raised layer for controls and content above the canvas; on the page colour it matches neutral step 10, and it tints whatever surface it sits on. A floating panel paints it over an opaque surface.background.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-10",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-30",
+        "color": "#00000000",
+        "weight": 0.126
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-30",
+            "color": "#00000000",
+            "weight": 0.047
+          }
+        }
+      }
     },
     "semantic.surface.subtle": {
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Subtle surface for secondary containers and tags.",
+      "meaning": "Translucent subtle layer for secondary containers and tags; on the page colour it matches neutral step 12, and it tints whatever surface it sits on.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-12",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-30",
+        "color": "#00000000",
+        "weight": 0.211
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-30",
+            "color": "#00000000",
+            "weight": 0.144
+          }
+        }
+      }
     },
     "semantic.surface.hover": {
       "layer": "semantic",

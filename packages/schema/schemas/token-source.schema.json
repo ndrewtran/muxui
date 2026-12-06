@@ -601,10 +601,10 @@
       }
     },
     "themeSurfaces": {
-      "description": "Each listed surface is the ground with one tint mixed over it, fitted to the solid step it stands for in each colour scheme. A scheme a surface does not list keeps the token's own alias.",
+      "description": "Each surface in solids is the ground with one tint mixed over it, fitted to the solid step it stands for in each colour scheme; a scheme a solid does not list keeps the token's own alias. Each surface in layers is one tint over transparent, at the weight that lands nearest its step on the ground, with contrastFloor the nearest that keeps at least the step's contrast against the ground; where no tint lands close to the step's colour, it is the solid step.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["ground", "tints", "solids"],
+      "required": ["ground", "tints", "solids", "layers"],
       "properties": {
         "ground": { "$ref": "#/$defs/tokenId" },
         "tints": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/tokenId" } },
@@ -612,6 +612,11 @@
           "type": "object",
           "propertyNames": { "pattern": "^semantic\\.surface\\.[a-z][a-z0-9-]*$" },
           "additionalProperties": { "type": "object", "additionalProperties": false, "minProperties": 1, "properties": { "light": { "$ref": "#/$defs/tokenId" }, "dark": { "$ref": "#/$defs/tokenId" } } }
+        },
+        "layers": {
+          "type": "object",
+          "propertyNames": { "pattern": "^semantic\\.surface\\.[a-z][a-z0-9-]*$" },
+          "additionalProperties": { "type": "object", "additionalProperties": false, "required": ["light", "dark"], "properties": { "light": { "$ref": "#/$defs/tokenId" }, "dark": { "$ref": "#/$defs/tokenId" }, "contrastFloor": { "const": true } } }
         }
       }
     },

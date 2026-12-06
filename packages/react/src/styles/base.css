@@ -266,6 +266,7 @@
   --muxui-field-description-color: var(--muxui-semantic-field-description);
   /* The red-60 role is mode-aware in the canonical semantic mapping. */
   --muxui-field-error-color: var(--muxui-semantic-feedback-invalid);
+  /* Translucent: a popup paints it over the opaque page colour, as `linear-gradient(bg, bg) page`. */
   --muxui-popup-bg: var(--muxui-semantic-surface-raised);
   --muxui-popup-border-color: var(--muxui-semantic-border-popup);
   --muxui-popup-radius: var(--muxui-semantic-control-radius);
@@ -923,6 +924,17 @@
     transform var(--muxui-popup-transition-duration) var(--muxui-popup-transition-easing);
 }
 
+/* The popup surface is translucent, so a floating panel paints it over the opaque page colour and never shows what is
+   under it. The autocomplete list sits in an opaque popover, and the alert dialog and command palette set opaque fills. */
+.muxui-select__popup,
+.muxui-combo-box__popover,
+.muxui-menu,
+.muxui-multi-select__popup,
+.muxui-tag-select__popup,
+.muxui-text-editor__color-popover {
+  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
+}
+
 /* PopoverMotion owns the finite shell cycle. Keep RAC's placement transform
    and avoid a second CSS transition on the same surface. */
 .muxui-select__popup,
@@ -1300,7 +1312,7 @@
 }
 
 .muxui-date-popover {
-  background: var(--muxui-popup-bg);
+  background: linear-gradient(var(--muxui-popup-bg), var(--muxui-popup-bg)) var(--muxui-semantic-surface-background);
   border: 1px solid var(--muxui-semantic-border-faint);
   border-radius: var(--muxui-semantic-control-radius);
   box-shadow: 0 4px 16px color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 10%, transparent);
@@ -1343,6 +1355,11 @@
   border-radius: var(--muxui-semantic-control-radius);
   user-select: none;
   inline-size: calc(var(--muxui-calendar-cell-size) * 7);
+}
+
+/* In a date popover the calendar shows the popover's opaque raised fill rather than tinting it a second time. */
+.muxui-date-dialog > :where(.muxui-calendar, .muxui-range-calendar) {
+  background: none;
 }
 
 .muxui-calendar__header-cell {

@@ -1,4 +1,4 @@
-import { compilePureTokenGraph, cssDeclaration, cssName, cssValue, validatePureLiteral } from './core.mjs';
+import { compilePureTokenGraph, cssDeclaration, cssName, cssValue, mixColor, validatePureLiteral } from './core.mjs';
 import { BLACKEN_WEIGHT, NAMED_SHADES, NEUTRAL_SHADES, blackenHex, generatePalette, generateMonochromePalette, getApcaContrast, getContrastRatio as contrastRatio } from './scale-palette.mjs';
 export { NAMED_SHADES, NEUTRAL_SHADES, randomScaleBaseColor } from './scale-palette.mjs';
 export { getApcaContrast as getScaleApcaContrast, getContrastRatio as getScaleContrastRatio } from './scale-palette.mjs';
@@ -27,6 +27,14 @@ const CONTRAST_ALGORITHMS = Object.freeze(['wcag2-endpoint-v1', 'apca-endpoint-v
 const SAFE_CONTRAST_SCORE = Object.freeze({ 'wcag2-endpoint-v1': 4.5, 'apca-endpoint-v1': 60 });
 // A composed surface may differ from its solid step by this much per channel (0 to 255).
 const SURFACE_DRIFT_LIMIT = 2;
+// A translucent surface layer keeps at least this much of what is under it showing through.
+const SURFACE_LAYER_MAX_WEIGHT = 0.9;
+// A layer stays a tint only within this many 0..255 steps of its solid colour per channel, else it is the solid step.
+// 12 keeps every shipped layer whose nearest tint is recognisably its own colour (the widest, Monochrome Mauve's dark
+// track, is 10.7 off); a saturated monochrome dark track keeps its contrast only in a grey tint 32 to 61 off, and a page
+// colour no neutral tint can reach leaves raised and subtle far off and out of order, so those stay solid instead.
+const SURFACE_LAYER_MATCH_LIMIT = 12;
+const TRANSPARENT = '#00000000';
 
 function isRecord(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function assertRecord(value, path) { if (!isRecord(value)) throw new TypeError(`MUXUI_THEME_OBJECT_INVALID: ${path}`); }
@@ -110,12 +118,22 @@ function assertSourceMetadata(source) {
   const surfaces = scale.surfaces;
   const colorToken = (id) => source.tokens[id]?.type === 'color';
   if (!isRecord(surfaces) || !colorToken(surfaces.ground) || !Array.isArray(surfaces.tints) || surfaces.tints.length === 0
-    || !surfaces.tints.every(colorToken) || !isRecord(surfaces.solids)) invalid('theme.scale.surfaces');
-  assertKeys(surfaces, ['ground', 'tints', 'solids'], 'theme.scale.surfaces');
+    || !surfaces.tints.every(colorToken) || !isRecord(surfaces.solids) || !isRecord(surfaces.layers)) invalid('theme.scale.surfaces');
+  assertKeys(surfaces, ['ground', 'tints', 'solids', 'layers'], 'theme.scale.surfaces');
   for (const [id, steps] of Object.entries(surfaces.solids)) {
     if (!colorToken(id) || !isRecord(steps) || Object.keys(steps).length === 0) invalid('theme.scale.surfaces.solids');
     assertKeys(steps, ['light', 'dark'], `theme.scale.surfaces.solids.${id}`);
     if (!Object.values(steps).every(colorToken)) invalid(`theme.scale.surfaces.solids.${id}`);
+  }
+  for (const [id, steps] of Object.entries(surfaces.layers)) {
+    if (!colorToken(id) || Object.hasOwn(surfaces.solids, id) || !isRecord(steps)) invalid('theme.scale.surfaces.layers');
+    assertKeys(steps, ['light', 'dark', 'contrastFloor'], `theme.scale.surfaces.layers.${id}`);
+    if (steps.contrastFloor !== undefined && steps.contrastFloor !== true) invalid(`theme.scale.surfaces.layers.${id}`);
+    for (const colorScheme of ['light', 'dark']) {
+      // The token's own recipe in each scheme is a tint over transparent, so a palette fit can only change its tint and weight.
+      const { mix } = source.tokens[id].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[id];
+      if (!colorToken(steps[colorScheme]) || mix?.color !== TRANSPARENT || !colorToken(mix.token)) invalid(`theme.scale.surfaces.layers.${id}`);
+    }
   }
   if (!isRecord(scale.defaults)) invalid('theme.scale.defaults');
   assertKeys(scale.defaults, ['standard', 'monochrome'], 'theme.scale.defaults');
@@ -321,17 +339,29 @@ export function composedChannels(tokens, id) {
   return [...mixed, alpha];
 }
 
+// WCAG 2 contrast between two opaque colours given as unrounded 0..255 channels.
+function channelContrast(left, right) {
+  const luminance = (color) => [0.2126, 0.7152, 0.0722].reduce((sum, factor, index) => {
+    const channel = color[index] / 255;
+    return sum + factor * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  const [lighter, darker] = [luminance(left), luminance(right)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 /**
- * Fit one composed surface: the tint and weight (in thousandths) whose srgb mix
- * over the ground lands nearest the solid colour, by the largest channel
- * difference, measured unrounded. Ties keep the smaller total difference, then
- * the earlier tint, then the lower weight. Only an opaque tint over an opaque
- * ground is a candidate, so the result is always opaque. Returns null when no
- * tint can move the ground.
+ * Fit one composed surface: the tint and weight (in thousandths, at most
+ * `maxWeight`) whose srgb mix over the ground lands nearest the solid colour, by
+ * the largest channel difference, measured unrounded. Ties keep the smaller
+ * total difference, then the earlier tint, then the lower weight. Only an opaque
+ * tint over an opaque ground is a candidate, so the mix is always opaque; the
+ * same tint at the same weight over transparent composites to the same colour
+ * on the ground. With `minContrast`, only a mix with at least that WCAG contrast
+ * against the ground is a candidate. Returns null when no tint qualifies.
  *
- * @param {{ ground: number[], solid: string, tints: Record<string, number[]> }} colors ground and tints as `composedChannels` gives them; the solid an opaque hex; tints keyed by token id
+ * @param {{ ground: number[], solid: string, tints: Record<string, number[]>, maxWeight?: number, minContrast?: number }} colors ground and tints as `composedChannels` gives them; the solid an opaque hex; tints keyed by token id
  */
-export function fitScaleSurface({ ground, solid, tints }) {
+export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContrast }) {
   if (ground[3] !== 1) return null;
   const solidChannels = channels(solid);
   let best = null;
@@ -340,11 +370,17 @@ export function fitScaleSurface({ ground, solid, tints }) {
     // The best weight lies between the channels' exact weights; search that window only.
     const exact = [0, 1, 2].flatMap((index) => tintChannels[index] === ground[index] ? [] : [(solidChannels[index] - ground[index]) / (tintChannels[index] - ground[index])]);
     if (exact.length === 0) continue;
-    const low = Math.max(0, Math.floor((Math.min(...exact) - 0.01) * 1000));
-    const high = Math.min(1000, Math.ceil((Math.max(...exact) + 0.01) * 1000));
+    // A contrast floor can push the weight anywhere up to the cap, so it searches the whole range.
+    const high = minContrast === undefined ? Math.min(Math.round(maxWeight * 1000), Math.ceil((Math.max(...exact) + 0.01) * 1000)) : Math.round(maxWeight * 1000);
+    // A tint on the far side of the ground from the solid only reaches it at a negative weight, which is no mix.
+    if (high < 0) continue;
+    const from = minContrast === undefined ? Math.max(0, Math.floor((Math.min(...exact) - 0.01) * 1000)) : 0;
+    // A window wholly past a cap below 1 searches the cap alone; uncapped, a tint that only reaches past 1 is no candidate.
+    const low = maxWeight < 1 ? Math.min(high, from) : from;
     for (let step = low; step <= high; step += 1) {
       const weight = step / 1000;
       const mixed = [0, 1, 2].map((index) => tintChannels[index] * weight + ground[index] * (1 - weight));
+      if (minContrast !== undefined && channelContrast(mixed, ground) < minContrast) continue;
       const differences = mixed.map((value, index) => Math.abs(value - solidChannels[index]));
       const drift = Math.max(...differences);
       const total = differences[0] + differences[1] + differences[2];
@@ -359,27 +395,54 @@ export function fitScaleSurface({ ground, solid, tints }) {
 /*
  * Each surface in `theme.scale.surfaces.solids` is the page colour with a
  * neutral tint over it, fitted to the solid step it stands for in this
- * palette. Only composed surfaces are returned: a surface no opaque tint can
- * reach within SURFACE_DRIFT_LIMIT, any surface over a translucent page
- * colour, and a scheme a surface does not list keep the source's own alias,
- * which is that solid step. A palette whose page colour, tints and solid steps
- * all equal the source's returns nothing, so it keeps the source's plain
- * aliases exactly. Surfaces the table leaves out, such as hover and pressed,
- * always keep the source's own definition.
+ * palette. A surface no opaque tint can reach within SURFACE_DRIFT_LIMIT, any
+ * surface over a translucent page colour, and a scheme a surface does not list
+ * keep the source's own alias, which is that solid step.
+ *
+ * Each surface in `theme.scale.surfaces.layers` is one tint over transparent,
+ * so it tints whatever it sits on. Its tint is one of the scale tints or the
+ * source recipe's own, at the weight (at most SURFACE_LAYER_MAX_WEIGHT) whose
+ * composite on the page colour lands nearest its step. A layer marked
+ * `contrastFloor` (the track) also keeps at least its step's contrast against
+ * the page colour: where the nearest fit falls short, it takes the nearest fit
+ * that reaches it. A layer is a tint only within SURFACE_LAYER_MATCH_LIMIT of its
+ * colour; where no tint qualifies, or the page colour is translucent, it is the
+ * solid step itself.
+ *
+ * Only fitted surfaces are returned. A palette whose page colour, tints, steps
+ * and layer tints all equal the source's returns nothing, so it keeps the
+ * source's own definitions exactly. Surfaces neither table lists, such as hover
+ * and pressed, always keep the source's own definition.
  */
 function composedSurfaces(source, overrides, colorScheme) {
-  const { ground, tints, solids } = source.theme.scale.surfaces;
-  const steps = Object.values(solids).flatMap((step) => step[colorScheme] ?? []);
+  const { ground, tints, solids, layers } = source.theme.scale.surfaces;
+  const layerTint = (id) => (source.tokens[id].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[id]).mix.token;
+  const steps = [...Object.values(solids), ...Object.values(layers)].flatMap((step) => step[colorScheme] ?? []);
   const { tokens } = compilePureTokenGraph(source, { modes: { colorScheme }, overrides, allowReferenceOverrides: true });
   const { tokens: sourceTokens } = compilePureTokenGraph(source, { modes: { colorScheme } });
-  if ([ground, ...tints, ...steps].every((id) => sameValue(composedChannels(tokens, id), composedChannels(sourceTokens, id)))) return {};
+  if ([ground, ...tints, ...steps, ...Object.keys(layers).map(layerTint)].every((id) => sameValue(composedChannels(tokens, id), composedChannels(sourceTokens, id)))) return {};
   const groundChannels = composedChannels(tokens, ground);
-  const tintChannels = Object.fromEntries(tints.map((id) => [id, composedChannels(tokens, id)]));
+  const channelsOf = (ids) => Object.fromEntries([...new Set(ids)].map((id) => [id, composedChannels(tokens, id)]));
+  const tintChannels = channelsOf(tints);
   const output = {};
   for (const [id, step] of Object.entries(solids)) {
     if (step[colorScheme] === undefined) continue;
     const fit = fitScaleSurface({ ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: tintChannels });
     if (fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1) output[id] = { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } };
+  }
+  for (const [id, step] of Object.entries(layers)) {
+    const request = { ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: channelsOf([...tints, layerTint(id)]), maxWeight: SURFACE_LAYER_MAX_WEIGHT };
+    let fit = fitScaleSurface(request);
+    if (fit && step.contrastFloor) {
+      const floor = channelContrast(channels(request.solid), groundChannels);
+      const mixed = [0, 1, 2].map((index) => request.tints[fit.tint][index] * fit.weight + groundChannels[index] * (1 - fit.weight));
+      if (channelContrast(mixed, groundChannels) < floor) fit = fitScaleSurface({ ...request, minContrast: floor });
+    }
+    // A weight of 0 is no tint at all, so it counts as none.
+    output[id] = fit && fit.weight > 0 && fit.drift <= SURFACE_LAYER_MATCH_LIMIT
+      ? { ...typedColor(mixColor(tokens[fit.tint].value, TRANSPARENT, fit.weight)), mix: { space: 'srgb', token: fit.tint, color: TRANSPARENT, weight: fit.weight } }
+      // The solid step itself, as an opaque composed surface paints it: at weight 1 the ground does not show.
+      : { ...typedColor(request.solid), mix: { space: 'srgb', token: step[colorScheme], color: ground, weight: 1 } };
   }
   return output;
 }
