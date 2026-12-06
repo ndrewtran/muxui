@@ -7,7 +7,7 @@ id: muxui:guide:token-migration
 The current versions are `schemaVersion` and `tokenContractVersion` in the
 `muxui:token:default-theme` source. Token contract `9.0.0` renamed the semibold
 weight token and the Monochrome Terracotta preset, added the strong typography
-role, made the hover, pressed, raised, subtle and track surfaces translucent and added an opaque raised surface, `8.0.0` replaced the
+role, made the hover, pressed, raised, subtle and track surfaces translucent and added an opaque raised surface and a faint surface, `8.0.0` replaced the
 source's single Scale contrast algorithm with a list and a default, `7.0.0`
 replaced the TagGroup colour tokens, and `6.0.0` changed the meaning of the
 spring-bearing transition tokens; all four are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
@@ -146,8 +146,19 @@ raw CSS that redeclares the page colour or a neutral on a nested scope
 redeclares the new token there too. It is opaque wherever the page colour is.
 The source's
 `theme.scale.surfaces.layers` names it as raised's `opaque` token, and the source
-must author it as raised's recipe over the page colour. A theme document that
-overrides raised, subtle or track with an opaque colour keeps that opaque colour.
+must author it as raised's recipe over the page colour.
+It also adds `semantic.surface.faint` (`--muxui-semantic-surface-faint`), a
+translucent surface for a panel that should sit more quietly than raised:
+quieter than raised, half its tint, so it lands halfway between the page colour
+and raised. Its default is `semantic.surface.raised` at 50% over transparency,
+so it follows raised in every theme, and a document may override it on its
+own. No Mux UI component paints it yet. In raw CSS it reads
+`--muxui-semantic-surface-raised` where it is declared, on `:root` and on every
+colour-scheme and preset theme scope, so CSS that overrides raised on one of those
+elements moves it; CSS that overrides raised on any other element redeclares
+`--muxui-semantic-surface-faint` beside it.
+A theme document that overrides raised, subtle or track with an opaque colour
+keeps that opaque colour.
 
 Token contract `8.0.0` is a breaking change to the source's Scale contrast
 metadata, to neutral Auto, and to the generated palettes.

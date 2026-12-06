@@ -1620,6 +1620,19 @@
         }
       }
     },
+    "semantic.surface.faint": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Translucent faint layer for a panel that should sit more quietly than raised: quieter than raised, half its tint, so it lands halfway between the page colour and raised, and it tints whatever surface it sits on. Its default is surface.raised at 50% over transparency, so it follows whatever raised is; a theme may also set it on its own.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.surface.raised",
+        "color": "#00000000",
+        "weight": 0.5
+      }
+    },
     "semantic.surface.subtle": {
       "layer": "semantic",
       "type": "color",
