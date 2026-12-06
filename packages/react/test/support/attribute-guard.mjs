@@ -97,7 +97,7 @@ export const reviewedRacImports = Object.freeze([
   'DateRangePickerContext', 'Dialog', 'DialogContext', 'DialogTrigger',
   'DisclosurePanel', 'FieldError', 'FieldErrorContext', 'FieldInputContext', 'FileTrigger', 'Focusable', 'Form', 'GridLayout', 'Header', 'Heading',
   'I18nProvider', 'InputContext', 'Label', 'ListBoxSection', 'ListLayout', 'MenuSection', 'MenuTrigger', 'OverlayTriggerStateContext',
-  'PopoverContext', 'Pressable', 'PreviewTrigger', 'ProgressBar', 'RadioGroupStateContext', 'RangeCalendarStateContext',
+  'PopoverContext', 'Pressable', 'ProgressBar', 'RadioGroupStateContext', 'RangeCalendarStateContext',
   'RootMenuTriggerStateContext', 'RouterProvider', 'Separator', 'Size', 'SubmenuTrigger', 'TabPanels', 'TagGroup', 'Text', 'TextAreaContext', 'TextContext',
   'TimeFieldContext', 'TokenFieldValue', 'TooltipContext', 'TooltipTrigger', 'TreeItemContent', 'UNSTABLE_ToastContent', 'UNSTABLE_ToastQueue',
   'Virtualizer', 'VisuallyHidden', 'parseColor', 'useFilter', 'useLocale', 'useSlottedContext',
@@ -118,9 +118,10 @@ export const reviewedRacWriters = Object.freeze({
 /** The react-aria values (hooks and utilities, `module:name`) outside React Aria Components that Mux imports; none writes an attribute. */
 export const reviewedAriaImports = Object.freeze([
   'react-aria/FocusScope:FocusScope', 'react-aria/mergeRefs:mergeRefs', 'react-aria/private/focus/FocusScope:createFocusManager',
-  'react-aria/private/interactions/PressResponder:ClearPressResponder', 'react-aria/private/interactions/useFocusVisible:getInteractionModality', 'react-aria/private/utils/isFocusable:isFocusable',
-  'react-aria/private/utils/runAfterTransition:runAfterTransition', 'react-aria/useInteractOutside:useInteractOutside', 'react-aria:UNSAFE_PortalProvider',
-  'react-aria:useField',
+  'react-aria/private/interactions/PressResponder:ClearPressResponder', 'react-aria/private/interactions/useFocusable:FocusableProvider',
+  'react-aria/private/interactions/useFocusVisible:getInteractionModality', 'react-aria/private/utils/isFocusable:isFocusable',
+  'react-aria/private/utils/runAfterTransition:runAfterTransition', 'react-aria/useInteractOutside:useInteractOutside',
+  'react-aria/usePreviewTrigger:usePreviewTrigger', 'react-aria:UNSAFE_PortalProvider', 'react-aria:useField',
 ]);
 
 const RAC_PACKAGE = /^react-aria-components(?:\/|$)/u;
