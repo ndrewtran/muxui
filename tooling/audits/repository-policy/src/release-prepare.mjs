@@ -33,9 +33,11 @@ import { canonicalJson } from './canonical-json.mjs';
 import { deterministicArchive, readArchive } from './release-archive.mjs';
 import { buildPortfolioManifest, committedFileReader, findCandidateSetProblems, releaseIdFor, verifyPortfolioRelease } from './release-manifest.mjs';
 import {
-  CANDIDATE_PUBLISH_CONFIG,
   assertPackedPackage,
+  candidatePublishConfig,
+  channelReadme,
   findDescriptorExportProblems,
+  readmeChannelProblem,
   rewritePackedManifest,
   stampDescriptorProvenance,
 } from './release-package.mjs';
@@ -51,10 +53,10 @@ import { partRows } from '../../../../packages/react/test/support/styling-parts.
 const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 const packages = await discoverWorkspacePackages(repositoryRoot);
 const reactVersionPattern = /^0\.1\.0-alpha\.(?:0|[1-9]\d*)$/u;
-// Release preparation packs the whole declared publish set: one rc version for each member, given as
+// Release preparation packs the whole declared publish set: one version for each member, all rc or all non-rc, given as
 // `MUXUI_RELEASE_VERSIONS=<name>=<version>,...` (the npm-publish workflow's version inputs). Without it each member
 // takes the first rc of its source version, so a local `pnpm release:prepare` runs as it always has. Whether each
-// version is ahead of the registry's `next` is the workflow's registry preflight, before this runs.
+// version is what the registry admits is the workflow's registry preflight, before this runs.
 const publishSet = readPublishSet(repositoryRoot);
 const versions = parseReleaseVersions(process.env.MUXUI_RELEASE_VERSIONS, publishSet, readSourceVersions(publishSet, repositoryRoot));
 // One commit and these exact versions name the release. The worktree must be that commit, whole.
@@ -81,7 +83,9 @@ const expectedPeerDependencies = {
 };
 // Only stylesheets have import-time effects, so bundlers may drop unused JS modules.
 const expectedSideEffects = ['*.css'];
-const expectedCandidatePublishConfig = CANDIDATE_PUBLISH_CONFIG;
+// Every tarball publishes to the dist-tag its versions name: `next` for an rc set, `latest` for a non-rc set.
+const expectedCandidatePublishConfig = candidatePublishConfig(versions);
+const distTag = expectedCandidatePublishConfig.tag;
 const fixedPackageEntries = Object.freeze([
   'package/LICENSE',
   'package/NOTICE',
@@ -410,11 +414,14 @@ const sourceTree = sourceTreeResult.stdout.trim();
 // The release is named by its commit and the versions it publishes; the React descriptor records it at pack time.
 const releaseId = releaseIdFor({ revision: sourceRevision, published: publishSet.packages.map(({ name }) => ({ name, version: versions.get(name) })) });
 
-// The catalog's generated files embed its package version (`catalogVersion`, ids, digest, release record), so the
-// candidate takes them from a compile for the rc, written outside the checkout.
+// The catalog's generated files embed its package version (`catalogVersion`, ids, digest, release record) and the range
+// its bindings name the renderer by, so the candidate takes them from a compile for this release's catalog and React
+// versions, written outside the checkout.
 function compileCatalogCandidate(candidatePackage, version, workDirectory) {
   const output = join(workDirectory, 'catalog-generated');
-  const compiled = spawnSync(process.execPath, ['packages/catalog/src/generate.mjs', '--package-version', version, '--output-directory', output], {
+  const compiled = spawnSync(process.execPath, [
+    'packages/catalog/src/generate.mjs', '--package-version', version, '--renderer-version', candidateVersion, '--output-directory', output,
+  ], {
     cwd: repositoryRoot,
     encoding: 'utf8',
   });
@@ -428,7 +435,8 @@ function compileCatalogCandidate(candidatePackage, version, workDirectory) {
 }
 
 // Packs a publish-set member other than React from its source tree and rewrites the tarball into its candidate
-// (the rc manifest and, for the catalog, the files compiled for the rc), then audits it.
+// (the release manifest, the README's channel guidance and, for the catalog, the files compiled for the release), then
+// audits it.
 function packSupportPackage(entry, destination) {
   const { workspace } = sourcePackages.find((candidate) => candidate.entry === entry);
   const source = workspace.manifest;
@@ -453,6 +461,11 @@ function packSupportPackage(entry, destination) {
     versions,
     sourceRevision,
   })), null, 2)}\n`);
+  const readmePath = join(candidatePackage, 'README.md');
+  const readme = channelReadme(readFileSync(readmePath, 'utf8'), { name: entry.name, distTag });
+  const readmeProblem = readmeChannelProblem(readme, { name: entry.name, distTag });
+  if (readmeProblem) fail('P2_1_PACK_GUIDANCE_INVALID', `${entry.name}: ${readmeProblem}`);
+  writeFileSync(readmePath, readme);
   if (entry.name === '@muxui/catalog') compileCatalogCandidate(candidatePackage, versions.get(entry.name), workDirectory);
   const archiveBytes = deterministicArchive(candidatePackage);
   const archive = join(destination, tarballFileName(entry.name, versions.get(entry.name)));
@@ -516,10 +529,15 @@ try {
       sourceRevision,
     });
     writeFileSync(join(candidatePackage, 'package.json'), `${JSON.stringify(sortedJsonValue(candidateManifest), null, 2)}\n`);
-    // The source alpha becomes the candidate, in the README and every generated file.
+    // The source alpha becomes the candidate, in the README and every generated file; the README's install guidance
+    // follows the release's dist-tag.
     const versionRewrites = new Map([[manifest.version, candidateVersion]]);
     const readmePath = join(candidatePackage, 'README.md');
-    writeFileSync(readmePath, rewriteGeneratedVersion(readFileSync(readmePath, 'utf8'), versionRewrites));
+    const readme = rewriteGeneratedBody(
+      rewriteGeneratedVersion(readFileSync(readmePath, 'utf8'), versionRewrites),
+      (body) => channelReadme(body, { name: '@muxui/react', distTag }),
+    );
+    writeFileSync(readmePath, readme);
     for (const entry of expectedGeneratedEntries) {
       const relative = entry.slice('package/'.length);
       if (relative.endsWith('.provenance')) continue;
@@ -573,6 +591,7 @@ try {
     || stableJson(manifest.sideEffects) !== stableJson(expectedSideEffects)
     || stableJson(packedManifest.sideEffects) !== stableJson(expectedSideEffects)
     || packedManifest.scripts !== undefined
+    || packedManifest.tag !== undefined
     || stableJson(packedManifest.publishConfig) !== stableJson(expectedCandidatePublishConfig)) {
     fail('R1_EXIT_PACK_MANIFEST_INVALID', 'name, version, privacy, runtime graph, peers, exports, files, side effects, lifecycle, or publish config drifted');
   }
@@ -658,7 +677,8 @@ try {
   for (const name of [...currentComponentExports, ...documentedSupportingExports]) assertIncludes(readme, name, 'R1.5_PACK_GUIDANCE_MISSING');
   assertIncludes(readme, 'web.react', 'R1_EXIT_PACK_GUIDANCE_MISSING');
   assertIncludes(readme, `./muxui-react-${candidateVersion}.tgz`, 'R1_EXIT_PACK_GUIDANCE_MISSING');
-  assertIncludes(readme, 'next', 'R1_EXIT_PACK_GUIDANCE_MISSING');
+  const readmeProblem = readmeChannelProblem(readme, { name: '@muxui/react', distTag });
+  if (readmeProblem) fail('R1_EXIT_PACK_GUIDANCE_MISSING', readmeProblem);
   assertIncludes(notice, 'Copyright (c) 2026 Andrew', 'R1.5_PACK_NOTICE_INVALID');
   assertIncludes(notice, 'Lucide', 'R1.5_PACK_NOTICE_INVALID');
   assertIncludes(notice, '@internationalized/date', 'R1.5_PACK_NOTICE_INVALID');
@@ -1051,23 +1071,6 @@ try {
   if (findDescriptorExportProblems(crossed, moduleExports, { packageName: '@muxui/react' }).length !== 1) fail('P2_1_DESCRIPTOR_AUDIT_INERT', '@muxui/react/markdown#Button was accepted');
   console.log(`P2.1 set consumer: ${tuple.size} tarballs installed together, ${Object.keys(exportNames).length} entries imported and ${resolvedEntries.length} resolved, ${Object.keys(installedDescriptor.bindings).length} descriptor bindings export their members`);
 
-  // Rehearse the publish of every tarball, in order; npm reports the exact tuple without lifecycle hooks or a registry write.
-  for (const [name, { archive: file }] of tuple) {
-    const publishDryRun = spawnSync('npm', ['publish', file, '--dry-run', '--registry=https://registry.npmjs.org'], {
-      cwd: repositoryRoot,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      env: { ...process.env, npm_config_engine_strict: 'false' },
-    });
-    if (publishDryRun.status !== 0) {
-      fail('R1_EXIT_PACK_PUBLISH_DRY_RUN_FAILED', `${name}: ${publishDryRun.stderr || publishDryRun.stdout}`);
-    }
-    if (!publishDryRun.stdout.includes(`+ ${name}@${versions.get(name)}`)) {
-      fail('R1_EXIT_PACK_PUBLISH_DRY_RUN_FAILED', `npm did not report ${name}@${versions.get(name)}`);
-    }
-  }
-  console.log(`R1 exit npm publish dry-run passed for ${[...tuple.keys()].join(', ')} without lifecycle hooks or registry mutation`);
-
   const readCommitted = committedFileReader(sourceRevision, repositoryRoot);
   // The manifest recomputes the React correlation from the tarballs and the committed lockfile and token source.
   const releaseManifest = buildPortfolioManifest({
@@ -1095,8 +1098,9 @@ try {
   for (const [name, { archiveBytes: bytes }] of tuple) writeFileSync(join(outputDirectory, tarballFileName(name, versions.get(name))), bytes);
   writeFileSync(join(outputDirectory, PORTFOLIO_MANIFEST_FILE), `${canonicalJson(releaseManifest)}\n`);
   // What was written, read back, must verify as the release this commit prepares.
+  const verifiedManifest = JSON.parse(readFileSync(join(outputDirectory, PORTFOLIO_MANIFEST_FILE), 'utf8'));
   verifyPortfolioRelease({
-    manifest: JSON.parse(readFileSync(join(outputDirectory, PORTFOLIO_MANIFEST_FILE), 'utf8')),
+    manifest: verifiedManifest,
     artifacts: new Map(publishSet.packages.map(({ name }) => [name, readFileSync(join(outputDirectory, tarballFileName(name, versions.get(name))))])),
     publishSet,
     expected: { revision: sourceRevision, tree: sourceTree },
@@ -1107,6 +1111,24 @@ try {
       fail('R1_EXIT_ARTIFACT_WRITE_FAILED', `${name} tarball size changed after persistence`);
     }
   }
+  // Rehearse the publish of every written tarball, in order, to the dist-tag of the verified manifest, as the publish job
+  // does; npm reports the exact tuple without lifecycle hooks or a registry write.
+  for (const name of tuple.keys()) {
+    const file = join(outputDirectory, tarballFileName(name, versions.get(name)));
+    const publishDryRun = spawnSync('npm', ['publish', file, '--dry-run', '--tag', verifiedManifest.publication.distTag, '--registry=https://registry.npmjs.org'], {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: { ...process.env, npm_config_engine_strict: 'false' },
+    });
+    if (publishDryRun.status !== 0) {
+      fail('R1_EXIT_PACK_PUBLISH_DRY_RUN_FAILED', `${name}: ${publishDryRun.stderr || publishDryRun.stdout}`);
+    }
+    if (!publishDryRun.stdout.includes(`+ ${name}@${versions.get(name)}`)) {
+      fail('R1_EXIT_PACK_PUBLISH_DRY_RUN_FAILED', `npm did not report ${name}@${versions.get(name)}`);
+    }
+  }
+  console.log(`R1 exit npm publish dry-run passed for ${[...tuple.keys()].join(', ')} without lifecycle hooks or registry mutation`);
   console.log(`Release candidate written to ${outputDirectory}`);
   console.log(JSON.stringify(releaseManifest));
 } finally {

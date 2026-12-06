@@ -1,14 +1,22 @@
 // What release preparation does to one package of the publish set, and what it checks about the result:
-// the candidate manifest (rc version, sibling ranges), the `E-P2.1-01` audit of a packed tarball, and the renderer
-// descriptor's pack-time provenance and export audit (`E-P2.1-02`). Pure functions; the callers hold the files.
+// the candidate manifest (release version, dist-tag, sibling ranges), the packed README's install guidance, the
+// `E-P2.1-01` audit of a packed tarball, and the renderer descriptor's pack-time provenance and export audit
+// (`E-P2.1-02`). Pure functions; the callers hold the files.
 import { posix } from 'node:path';
 import { canonicalJson } from './canonical-json.mjs';
+import { releaseDistTag } from './release-set.mjs';
 
-export const CANDIDATE_PUBLISH_CONFIG = Object.freeze({
-  access: 'public',
-  tag: 'next',
-  registry: 'https://registry.npmjs.org',
-});
+export const CANDIDATE_REGISTRY = 'https://registry.npmjs.org';
+
+/**
+ * The publish configuration of every candidate of a release (`versions`: package name to version). Its dist-tag follows
+ * the versions, `next` for an rc set and `latest` for a non-rc set, so the tarball bytes carry it; a mixed set has none.
+ */
+export function candidatePublishConfig(versions) {
+  const { distTag, problem } = releaseDistTag(versions);
+  if (problem) throw new Error(`P2_1_RELEASE_VERSIONS_INVALID: ${problem}`);
+  return { access: 'public', tag: distTag, registry: CANDIDATE_REGISTRY };
+}
 
 /** Fields a candidate carries over from its source manifest unchanged. */
 const carriedFields = ['type', 'license', 'repository', 'homepage', 'bugs', 'engines', 'bin', 'files', 'sideEffects', 'muxUi', 'peerDependencies'];
@@ -17,10 +25,11 @@ const carriedFields = ['type', 'license', 'repository', 'homepage', 'bugs', 'eng
 export const siblingRange = (version) => `^${version}`;
 
 /**
- * The manifest a candidate publishes, from the manifest `pnpm pack` wrote: the rc version, `private: false`, the
- * publish configuration, the commit it was built from (`gitHead`, which npm records at publish time as well), and
- * every edge to a publish-set member as a range on that member's rc. Lifecycle scripts and development dependencies
- * are not part of a published package.
+ * The manifest a candidate publishes, from the manifest `pnpm pack` wrote: the release version, `private: false`, the
+ * publish configuration with the release's dist-tag, the commit it was built from (`gitHead`, which npm records at
+ * publish time as well), and every edge to a publish-set member as a range on that member's release version. Lifecycle
+ * scripts and development dependencies are not part of a published package, and neither is a top-level `tag`: npm moves
+ * `manifest.tag` ahead of the `--tag` it was given, so only `publishConfig.tag` may name the dist-tag.
  */
 export function rewritePackedManifest({ packed, entry, versions, sourceRevision }) {
   const candidate = {
@@ -28,10 +37,11 @@ export function rewritePackedManifest({ packed, entry, versions, sourceRevision 
     version: versions.get(entry.name),
     private: false,
     gitHead: sourceRevision,
-    publishConfig: { ...CANDIDATE_PUBLISH_CONFIG },
+    publishConfig: candidatePublishConfig(versions),
   };
   delete candidate.scripts;
   delete candidate.devDependencies;
+  delete candidate.tag;
   if (packed.dependencies) {
     candidate.dependencies = Object.fromEntries(Object.entries(packed.dependencies).map(([name, range]) => [
       name,
@@ -39,6 +49,56 @@ export function rewritePackedManifest({ packed, entry, versions, sourceRevision 
     ]));
   }
   return candidate;
+}
+
+// The packed README's channel guidance. The source READMEs describe the rc channel (`next`); a non-rc release rewrites
+// these exact passages at pack time, and a passage that is missing fails the pack rather than shipping rc guidance.
+const latestGuidance = [
+  // @muxui/schema, @muxui/catalog, and @muxui/tooling.
+  [
+    'This package ships only as `-rc.N` prereleases on the `next` dist-tag of npm.\nEvery export is experimental, and no stable or support claim is made. npm also\npoints `latest` at a package\'s first published version; that is not a stable or\n`latest` support claim.',
+    'This version is a non-rc release on the `latest` dist-tag of npm; release\ncandidates ship as `-rc.N` prereleases on `next`. Every export is experimental,\nand no stable or support claim is made: `latest` is a release channel, not a\nsupport claim.',
+  ],
+  // @muxui/react.
+  [
+    'This package is a prerelease on the `next` dist-tag of the npm registry.',
+    'This version is a non-rc release on the `latest` dist-tag of the npm registry.',
+  ],
+  ['Install the prerelease from the `next` dist-tag on npm:', 'Install the release from the `latest` dist-tag on npm:'],
+  [
+    ' npm also points `latest` at the first published version; that is not a stable or `latest` support claim.',
+    ' `latest` is a release channel, not a stable or support claim; release candidates ship on `next`.',
+  ],
+];
+const nextInstall = /(@muxui\/[a-z0-9-]+)@next\b/gu;
+
+/**
+ * The README `name` packs for a release to `distTag`. The rc channel (`next`) packs the source README unchanged. A non-rc
+ * release (`latest`) installs without a dist-tag (`pnpm add @muxui/react`) and describes the `latest` channel; it throws
+ * unless the source README holds the rc guidance it replaces.
+ */
+export function channelReadme(text, { name, distTag }) {
+  if (distTag === 'next') return text;
+  if (distTag !== 'latest') throw new Error(`P2_1_PACK_GUIDANCE_INVALID: ${name}: no README guidance for the dist-tag ${JSON.stringify(distTag)}`);
+  let rewritten = text;
+  let replaced = 0;
+  for (const [from, to] of latestGuidance) {
+    if (rewritten.includes(from)) {
+      rewritten = rewritten.replace(from, to);
+      replaced += 1;
+    }
+  }
+  if (!rewritten.includes(`${name}@next`) || replaced === 0) {
+    throw new Error(`P2_1_PACK_GUIDANCE_INVALID: ${name}: the README has no rc channel guidance to rewrite for latest`);
+  }
+  return rewritten.replace(nextInstall, '$1');
+}
+
+/** Why a packed README's install guidance does not match the dist-tag its release publishes to, or null. */
+export function readmeChannelProblem(text, { name, distTag }) {
+  if (distTag === 'next') return text.includes(`${name}@next`) ? null : `the README does not install ${name}@next`;
+  if (text.includes('@next') || text.includes('`next` dist-tag of')) return 'the README still installs from or describes the next dist-tag';
+  return new RegExp(`pnpm add (?:-D )?${name.replace('/', '\\/')}(?:\\s|$)`, 'u').test(text) ? null : `the README does not install ${name} from latest`;
 }
 
 /**
@@ -69,7 +129,8 @@ export function findPackedPackageProblems({ entry, source, packed, entries, vers
   if (packed.scripts !== undefined) drift('lifecycle scripts are packed');
   if (packed.devDependencies !== undefined) drift('devDependencies are packed');
   if (packed.gitHead !== sourceRevision) drift(`gitHead is ${packed.gitHead}, not the release commit`);
-  if (canonicalJson(packed.publishConfig) !== canonicalJson(CANDIDATE_PUBLISH_CONFIG)) drift('publishConfig is not the candidate publish configuration');
+  if (canonicalJson(packed.publishConfig) !== canonicalJson(candidatePublishConfig(versions))) drift('publishConfig is not the candidate publish configuration');
+  if (packed.tag !== undefined) drift(`a top-level tag (${JSON.stringify(packed.tag)}) is packed; npm would publish to it instead of publishConfig.tag`);
   for (const field of carriedFields) {
     if (canonicalJson(packed[field] ?? null) !== canonicalJson(source[field] ?? null)) drift(`${field} differs from the source manifest`);
   }

@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { canonicalJson, parseJsonStrict } from '@muxui/schema';
 import { generatedText } from '../../../tooling/audits/repository-policy/src/policy.mjs';
+import { rendererVersionRange } from '../../../tooling/audits/repository-policy/src/release-set.mjs';
 import { compileCatalog } from './compiler.mjs';
 import { synchronizedSourceManifest } from './completeness.mjs';
 
@@ -15,13 +16,16 @@ const repositoryPolicy = parseJsonStrict(await readFile(
   'utf8',
 ));
 const checking = process.argv.includes('--check');
-// Release preparation compiles the rc it packs without touching the source tree:
-// `--package-version <rc> --output-directory <dir>` writes the package's generated files for that version into `<dir>/generated`.
+// Release preparation compiles the release it packs without touching the source tree:
+// `--package-version <version> --output-directory <dir>` writes the package's generated files for that version into
+// `<dir>/generated`, and `--renderer-version <version>` names the React version of the same release, which the bindings'
+// version range must admit.
 const option = (flag) => (process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag) + 1] : undefined);
 const packageVersion = option('--package-version') ?? packageManifest.version;
 const outputDirectory = option('--output-directory');
-if (outputDirectory === undefined ? packageVersion !== packageManifest.version : checking) {
-  throw new Error('CATALOG_PACKAGE_VERSION_OVERRIDE_INVALID: --package-version needs --output-directory, and neither combines with --check');
+const rendererReleaseVersion = option('--renderer-version');
+if (outputDirectory === undefined ? packageVersion !== packageManifest.version || rendererReleaseVersion !== undefined : checking) {
+  throw new Error('CATALOG_PACKAGE_VERSION_OVERRIDE_INVALID: --package-version and --renderer-version need --output-directory, and none combines with --check');
 }
 // The manifest lists exactly the canonical records on disk; only its settings
 // are authored. The compiler takes the synchronized manifest directly, so it
@@ -86,21 +90,15 @@ const platformSafetyRequirementSets = Object.fromEntries(platformSafetyDescripto
 ]));
 
 // The package that renders each binding id, by directory. The release record lists a binding only when its renderer is
-// declared here, and derives the package name and compatible version range from that package's source manifest.
+// declared here, and derives the package name and compatible version range from that package's source manifest, or
+// from the renderer version a release compile names.
 const rendererPackageRoots = { 'web.react': 'packages/react' };
 const rendererPackages = Object.fromEntries(await Promise.all(
-  Object.entries(rendererPackageRoots).map(async ([bindingId, root]) => [
-    bindingId,
-    parseJsonStrict(await readFile(join(repositoryRoot, root, 'package.json'), 'utf8')),
-  ]),
+  Object.entries(rendererPackageRoots).map(async ([bindingId, root]) => {
+    const manifest = parseJsonStrict(await readFile(join(repositoryRoot, root, 'package.json'), 'utf8'));
+    return [bindingId, { ...manifest, version: rendererReleaseVersion ?? manifest.version }];
+  }),
 ));
-
-/** `^X.Y.0-0`: the renderer's own minor line, from the first prerelease of X.Y.0, so its later builds stay compatible. */
-function compatibleVersionRange(version) {
-  const match = /^(\d+)\.(\d+)\.\d+(?:[-+].*)?$/u.exec(version);
-  if (match === null) throw new Error(`CATALOG_RENDERER_VERSION_INVALID: ${version} is not a semantic version`);
-  return `^${match[1]}.${match[2]}.0-0`;
-}
 
 // The digests of one binding, keyed by profile, from the package-level `<binding>:<profile>` requirement-set map.
 function profileDigests(requirementSets, ref) {
@@ -129,7 +127,7 @@ const releaseBindings = bundle.artifacts
         descriptor: `renderer:${renderer.name}`,
         binding: ref,
         package: renderer.name,
-        versionRange: compatibleVersionRange(renderer.version),
+        versionRange: rendererVersionRange(renderer.version),
         // The renderer exports the component under its artifact name; the subpath it lives at stays renderer-owned.
         exportName: artifact.name,
         specRevision: artifact.bindingSpecRevisions[bindingId],
