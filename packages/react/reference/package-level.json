@@ -297,7 +297,7 @@
         { "entry": ".", "name": "MuxProviderProps" }
       ],
       "owner": "package-level",
-      "text": "type MuxProviderProps = {\n  locale?: string;\n  labels?: Partial<MuxLabels>;\n  navigate?: (href: string) => void;\n  useHref?: (href: string) => string;\n  children?: React.ReactNode;\n};",
+      "text": "type MuxProviderProps = {\n  locale?: string;\n  labels?: { [Key in keyof MuxLabels]?: MuxLabels[Key] | null | undefined };\n  navigate?: (href: string) => void;\n  useHref?: (href: string) => string;\n  children?: React.ReactNode;\n};",
       "members": [
         {
           "name": "locale",
@@ -308,7 +308,7 @@
         {
           "name": "labels",
           "optional": true,
-          "type": "Partial<MuxLabels>",
+          "type": "{ [Key in keyof MuxLabels]?: MuxLabels[Key] | null | undefined }",
           "refs": ["mux-labels#MuxLabels"],
           "doc": "Replaces the strings components write on their own, such as Dialog's close button name, key by key. A key left\nout, or given as undefined, null or a blank string, keeps the enclosing provider's string, or the English one in\n`MUXUI_DEFAULT_LABELS`. A label prop on a component instance, such as Banner's `dismissLabel`, still wins."
         },

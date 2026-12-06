@@ -3015,6 +3015,13 @@
   height: 1.125rem;
 }
 
+/* A selected row's tint lowers the arrow colour's contrast, so there the chevron takes the row's own text colour. */
+@scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
+  :scope .muxui-tree__item:is([data-muxui-state-selected], [aria-selected='true']) .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-tree__toggle {
+    --muxui-button-foreground: currentColor;
+  }
+}
+
 /* The toggle is out of flow at the start of the row, so every label starts after a slot as wide as the chevron, plus the
    row's gap. A row without children keeps the empty slot, so sibling labels line up. */
 .muxui-tree__item-label {
@@ -3278,6 +3285,13 @@
      item's text, as a link does. */
   .muxui-tree .muxui-tree__item:is([data-muxui-state-selected], [aria-selected='true']):not([data-muxui-state-disabled], [aria-disabled='true']) .muxui-tree__toggle {
     color: HighlightText;
+  }
+
+  /* The Button's forced hover and pressed fill is ButtonFace, which would hide a HighlightText chevron; the toggle keeps
+     the row's fill, as it does outside forced colours. */
+  .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-tree__toggle {
+    --muxui-button-background-hover: transparent !important;
+    --muxui-button-background-pressed: transparent !important;
   }
 
   /* A colour scheme's tab colour rule ties the GrayText rule above on specificity and wins as a scoped rule, so a

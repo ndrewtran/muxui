@@ -515,6 +515,31 @@ test('Storybook colour declarations reference Mux tokens, including values that 
   } finally { await browser.close(); }
 });
 
+// semantic.surface.subtle is a translucent tint, and the manager has only the browser's white backing under it, so its page,
+// sidebar, toolbar and buttons draw the tint over the scheme's page colour as one opaque colour, and the manager's text
+// reads on it in either scheme whatever the operating system's scheme.
+test('Storybook manager draws the subtle tint opaque over the page colour', () => {
+  const channels = (hex) => [1, 3, 5, 7].map((start) => (hex.length > start ? Number.parseInt(hex.slice(start, start + 2), 16) : 255));
+  const luminance = (hex) => {
+    const [r, g, b] = channels(hex).slice(0, 3).map((value) => (value / 255 <= 0.03928 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (left, right) => {
+    const [high, low] = [luminance(left), luminance(right)].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const managerCss = managerThemeCss();
+  for (const scheme of ['light', 'dark']) {
+    const [tint, page] = ['semantic.surface.subtle', 'semantic.surface.background'].map((id) => channels(graphs[scheme][id].value));
+    const expected = `#${tint.slice(0, 3).map((channel, index) => Math.round((channel * tint[3] + page[index] * (255 - tint[3])) / 255).toString(16).padStart(2, '0')).join('')}`;
+    const theme = buildTheme(scheme);
+    assert.deepEqual([theme.appBg, theme.barBg, theme.buttonBg], [expected, expected, expected], `${scheme}: manager backgrounds`);
+    const block = managerCss.split('}').find((rule) => rule.trim().startsWith(scheme === 'light' ? ':root {' : ":root[data-muxui-color-scheme='dark'] {"));
+    assert.match(block, new RegExp(`--muxui-storybook-surface-subtle: ${expected};`, 'u'), `${scheme}: manager chrome surface`);
+    assert.ok(contrast(theme.textColor, expected) >= 4.5, `${scheme}: manager text on its background`);
+  }
+});
+
 test('Storybook canvas palette adapter rejects upstream drift and removes generated alpha', async () => {
   const source = await readFile(new URL(import.meta.resolve('storybook/internal/preview/runtime')), 'utf8');
   const projected = projectMeasurePalette(source);
