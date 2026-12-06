@@ -1950,10 +1950,12 @@
   top: 1px;
 }
 
+/* At the maximum a vertical thumb rises half its size above the track, so the header keeps a gap above it. */
 .muxui-slider[data-muxui-state-orientation='vertical'] .muxui-slider__header {
   width: max-content;
   justify-content: flex-start;
   gap: var(--muxui-semantic-layout-control-content-gap);
+  margin-bottom: var(--muxui-semantic-layout-group-gap);
 }
 
 .muxui-slider__control {
