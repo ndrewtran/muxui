@@ -429,6 +429,28 @@ test('authoring cannot substitute defaults for absent canonical metadata', () =>
   assert.throws(() => serializeThemeAuthoringDocument(document, { source: invalidTypography }), /MUXUI_THEME_SOURCE_METADATA_INVALID/u);
 });
 
+test('malformed surface layers are rejected, by the schema where it can say so and always by authoring', () => {
+  const inputs = { source, mode: 'standard', namedColor: '#025768', neutralColor: '#79716b' };
+  const track = 'semantic.surface.track';
+  const cases = {
+    'layers missing': (invalid) => { delete invalid.theme.scale.surfaces.layers; },
+    'contrastFloor false': (invalid) => { invalid.theme.scale.surfaces.layers[track].contrastFloor = false; },
+    'dark step missing': (invalid) => { delete invalid.theme.scale.surfaces.layers[track].dark; },
+    'a layer also listed in solids': (invalid) => { invalid.theme.scale.surfaces.solids[track] = { light: 'reference.color.neutral-22' }; },
+    'a layer that is not a mix over transparent': (invalid) => { invalid.tokens[track].mix.color = 'semantic.surface.background'; },
+  };
+  // A JSON schema cannot compare one map's keys with another's or follow a token id into the token table, so the last
+  // two pass the schema and only authoring rejects them.
+  const schemaRejects = ['layers missing', 'contrastFloor false', 'dark step missing'];
+  for (const [name, corrupt] of Object.entries(cases)) {
+    const invalid = structuredClone(source);
+    corrupt(invalid);
+    if (schemaRejects.includes(name)) assert.throws(() => validateFamily('token-source', invalid), /MUXUI_SCHEMA_INVALID/u, name);
+    else validateFamily('token-source', invalid);
+    assert.throws(() => generateScaleTheme({ ...inputs, source: invalid }), /MUXUI_THEME_SOURCE_METADATA_INVALID/u, name);
+  }
+});
+
 test('serialization rejects unknown mode axes and duplicate mode values', () => {
   for (const patch of [{ oops: ['x'] }, { colorScheme: ['light', 'light'] }]) {
     const document = { ...base, modes: { ...base.modes, ...patch }, overrides: {} };

@@ -321,7 +321,8 @@ test('readable text roles score at least APCA Lc 60 on their grounds in both she
       const page = colorScheme === 'dark' ? [0, 0, 0, 1] : [1, 1, 1, 1];
       for (const { text, grounds } of TEXT_CHECKS) {
         for (const layers of grounds) {
-          const ground = layers.reduce((below, layer) => over(color(layer), below), page);
+          // Every ground sits on the page colour, which the translucent surfaces tint.
+          const ground = ['semantic-surface-background', ...layers].reduce((below, layer) => over(color(layer), below), page);
           for (const role of text) {
             const lc = Math.abs(getScaleApcaContrast(toHex(over(color(role), ground)), toHex(ground)));
             scored += 1;

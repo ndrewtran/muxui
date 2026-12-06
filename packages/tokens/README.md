@@ -55,22 +55,36 @@ canonical source through `{ source }`:
   position stays as generated, so a custom base can still report an unsafe
   foreground.
   The default theme's opaque surfaces are plain aliases of neutral steps, and
-  hover and pressed are translucent layers of `semantic.color.neutral-50`, so a
-  theme that swaps only neutral colours in raw CSS keeps exact surfaces.
+  its translucent ones are a neutral step over transparency: hover and pressed
+  of `semantic.color.neutral-50`, raised, subtle and track of
+  `semantic.color.neutral-30` (the dark track of `semantic.color.neutral-60`). A
+  theme that swaps only neutral colours in raw CSS keeps its opaque surfaces
+  exactly; each layer follows its swapped step at the default weight, so raised,
+  subtle and track land near their swapped steps, not on them.
   `surfacesByMode` holds each scheme's composed surfaces: the page colour with
   the neutral tint (one of `theme.scale.surfaces.tints`: neutral-50, -90, -100
   and the lighter -30, earlier first on a tie) and weight that
   `fitScaleSurface` finds nearest each solid step in `theme.scale.surfaces`,
   measured on unrounded channels as the browser composes nested mixes
   (`composedChannels`). A surface where nothing opaque
-  lands within 2 of 255 is left out and keeps its plain alias. Hover and
-  pressed are not in that table: every theme keeps the source's own recipe
+  lands within 2 of 255 is left out and keeps its plain alias. The surfaces in
+  `theme.scale.surfaces.layers` (raised, subtle and track) take the same fit as
+  the tint over transparency, from the tints plus the layer's own, at most 90%,
+  each landing as near its step as it can. A layer is a tint only within 12 of 255
+  of its step's colour, and is otherwise the solid step itself, as it is over a
+  translucent page colour. A layer whose step is lighter than a light page, or
+  darker than a dark one, is always its solid step, since no tint over the page
+  can reach it. A layer marked `contrastFloor` (the track) also
+  keeps at least its step's contrast against the page colour, taking the
+  nearest tint that does; where none does within the limit, it is the solid
+  step. Hover and
+  pressed are not in either table: every theme keeps the source's own recipe
   for them, resolved against its own `semantic.color.neutral-50`. Surfaces stay
   out of `assignments`, so a document's own value for a surface wins.
   `compileThemeAuthoringDocument` runs the same fit on every document's own
   effective neutral steps, with or without Scale inputs; a document whose page
-  colour, tints and solid steps all equal the default's keeps the plain aliases
-  and the hover and pressed layers.
+  colour, tints and steps all equal the default's keeps the plain aliases and
+  the source's translucent layers.
 - `scaleForegrounds(palette, { pivot, algorithm })` returns the chosen text,
   alternative and scores per shade of a named or neutral palette, the same
   choice `generateScaleTheme` compiles. Auto picks the higher score under the

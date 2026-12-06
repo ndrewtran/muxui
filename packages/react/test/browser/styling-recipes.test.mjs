@@ -233,12 +233,29 @@ async function contrasts(page, { html, rules, steps, scheme }) {
     };
     const over = (top, bottom) => ({ r: top.r * top.a + bottom.r * (1 - top.a), g: top.g * top.a + bottom.g * (1 - top.a), b: top.b * top.a + bottom.b * (1 - top.a), a: 1 });
     const flatten = (layers) => [...layers].reverse().reduce((base, layer) => over(layer, base), { r: 255, g: 255, b: 255, a: 1 });
+    // An element that layers a translucent surface over an opaque one paints it as a one-colour gradient over its background colour:
+    // those gradients, top first, are part of its fill. Any other image is not a fill the guard can read.
+    const imageFills = (image) => {
+      const layers = [];
+      let depth = 0;
+      let start = 0;
+      for (let index = 0; index <= image.length; index += 1) {
+        const char = image[index];
+        if (char === '(') depth += 1;
+        if (char === ')') depth -= 1;
+        if (index === image.length || (char === ',' && depth === 0)) {
+          layers.push(image.slice(start, index).trim());
+          start = index + 1;
+        }
+      }
+      return layers.map((layer) => /^linear-gradient\((.+), \1\)$/u.exec(layer)?.[1]).filter(Boolean);
+    };
     /** What `part` is drawn on, from `element` up: backgrounds up to the first opaque one, translucent layers composited. */
     const surface = (element, part = element) => {
       const layers = [];
       for (let node = element; node; node = node.parentElement) {
         // A host's pseudo-element is drawn over the host's own background and under its children, for the parts the list names.
-        const painted = [...behind.filter((entry) => part.closest(entry.part) !== null && node.matches(entry.host)).map(({ pseudo }) => getComputedStyle(node, pseudo).backgroundColor), getComputedStyle(node).backgroundColor].map(parse);
+        const painted = [...behind.filter((entry) => part.closest(entry.part) !== null && node.matches(entry.host)).map(({ pseudo }) => getComputedStyle(node, pseudo).backgroundColor), ...imageFills(getComputedStyle(node).backgroundImage), getComputedStyle(node).backgroundColor].map(parse);
         for (const color of painted) {
           if (color.a > 0) layers.push(color);
           if (color.a === 1) return flatten(layers);
@@ -499,7 +516,7 @@ test('the contrast guard has teeth: the colors the recipe once assigned are reje
     // though they are `aria-hidden` (the screen reader has "Added row"). Each is lowered below what the shipped example gives it.
     const tints = '.my-scope { --muxui-component-datadiff-added-background: #7e62c940; --muxui-component-datadiff-removed-background: #287f7240; }';
     const rows = [{ target: ".muxui-data-diff__row[data-muxui-change='added']", property: 'background-color' }, removed];
-    for (const [scheme, lowered] of [['light', [[1.55, 1.94], [3.34, 3.94], [3.34, 3.94]]], ['dark', [[6.13, 6.98], [6.44, 7.19], [6.44, 7.19]]]]) {
+    for (const [scheme, lowered] of [['light', [[1.55, 1.94], [3.33, 3.93], [3.33, 3.93]]], ['dark', [[6.13, 6.97], [6.42, 7.18], [6.42, 7.18]]]]) {
       const measured = await contrasts(page, { html: basicHtml('data-diff'), rules: tints, steps: rows, scheme });
       const entries = measured.flatMap((one) => ratiosOf(one.readings));
       const glyphs = entries.filter(({ label }) => label.startsWith('span.muxui-data-diff__change'));

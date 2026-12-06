@@ -11,7 +11,7 @@ import { browserEngines, launchBrowser, packageRoot } from './harness.mjs';
 // surface, subtle included, and its initials reach 4.5:1 on the composited disc: on the page surfaces under default text, and on
 // the strong surface under its on-strong text, as an unscoped Popover draws. Checked in both schemes of the default theme and of
 // every theme preset, in standard and more contrast, at one size, since size never changes colour. Each scope sits inside a page of the other scheme, so its
-// colours are its own scope's, not the page's.
+// colours are its own scope's, not the page's, and paints its own page colour, which the translucent surfaces tint.
 const [stylesheet, themes] = await Promise.all(['styles', 'themes'].map((name) => readFile(resolve(packageRoot, `generated/${name}.css`), 'utf8')));
 const presets = [...new Set([...themes.matchAll(/\[data-muxui-theme='([a-z-]+)'\]/gu)].map(([, id]) => id))];
 // Each surface with the text role drawn on it.
@@ -23,7 +23,7 @@ const scopes = (scheme) => [null, ...presets].flatMap((preset) => ['standard', '
   const name = `${preset ?? 'default'} ${scheme} ${contrast}`;
   const theme = preset ? ` data-muxui-theme="${preset}"` : '';
   const cells = Object.entries(surfaces).map(([surface, text]) => `<div data-surface="${surface}" style="display:flex;gap:8px;padding:8px;background:var(--muxui-semantic-surface-${surface});color:var(--muxui-semantic-content-${text})">${avatars}</div>`).join('');
-  return { name, preset, markup: `<section data-scope="${name}"${theme} data-muxui-color-scheme="${scheme}" data-muxui-contrast="${contrast}">${cells}</section>` };
+  return { name, preset, markup: `<section data-scope="${name}"${theme} data-muxui-color-scheme="${scheme}" data-muxui-contrast="${contrast}" style="background:var(--muxui-semantic-surface-background)">${cells}</section>` };
 }));
 const documentFor = (scheme) => `<!doctype html><html data-muxui-color-scheme="${scheme === 'light' ? 'dark' : 'light'}"><head><meta charset="utf-8"><style>${stylesheet}</style><style>${themes}</style></head>`
   + `<body style="margin:0;background:var(--muxui-semantic-surface-canvas)">${scopes(scheme).map(({ markup }) => markup).join('')}</body></html>`;

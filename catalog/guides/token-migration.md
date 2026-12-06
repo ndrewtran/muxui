@@ -7,7 +7,7 @@ id: muxui:guide:token-migration
 The current versions are `schemaVersion` and `tokenContractVersion` in the
 `muxui:token:default-theme` source. Token contract `9.0.0` renamed the semibold
 weight token and the Monochrome Terracotta preset, added the strong typography
-role, and made the hover and pressed surfaces translucent, `8.0.0` replaced the
+role, and made the hover, pressed, raised, subtle and track surfaces translucent, `8.0.0` replaced the
 source's single Scale contrast algorithm with a list and a default, `7.0.0`
 replaced the TagGroup colour tokens, and `6.0.0` changed the meaning of the
 spring-bearing transition tokens; all four are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
@@ -102,6 +102,36 @@ the same element, for example
 `background: linear-gradient(var(--muxui-semantic-surface-hover), var(--muxui-semantic-surface-hover)) var(--muxui-semantic-surface-raised)`.
 A theme document that overrides either token with an opaque colour keeps that
 opaque colour.
+
+Token contract `9.0.0` also makes `semantic.surface.raised`,
+`semantic.surface.subtle` and `semantic.surface.track` translucent. They were
+opaque neutral steps (raised `semantic.color.neutral-10`, subtle
+`semantic.color.neutral-12`, track `reference.color.neutral-22` in light and
+`reference.color.neutral-60` in dark). Each is now a neutral step over
+transparency at the strength that paints the former step on
+`semantic.surface.background`: `semantic.color.neutral-30` at 12.6% in light
+and 4.7% in dark for raised, 21.1% and 14.4% for subtle, 65.2% in light for
+track, and `semantic.color.neutral-60` at 79.8% for the dark track, which keeps
+at least the former track's contrast against the page. On the page they land
+within 4/255 of their former colours in the default theme; on canvas, inside a subtle or
+raised panel, or on a strong surface they tint what is under them. Their CSS
+variables hold a `color-mix()` with alpha, and the Figma export writes each as a
+per-mode literal colour with alpha. The source's
+`theme.scale.surfaces` moves the three from `solids` to a new `layers` table,
+and presets fit each as a tint over transparency. Each is a tint only within
+12/255 of its former colour, and a track only at or above its former solid
+step's contrast against the page; where no neutral tint does that, it stays
+that solid step. On a tint over a strong
+surface in dark, `semantic.content.on-strong` reaches about 3:1, for large text
+and UI only. A theme that swaps only the
+neutral colours in raw CSS no longer lands these three exactly on the swapped
+neutral-10, neutral-12 and neutral-22 steps: each is the swapped neutral-30 (or
+neutral-60) at the default strength. No token was added or removed.
+A floating or pinned element that paints one of them now layers it over the
+opaque page colour on the same element, for example
+`background: linear-gradient(var(--muxui-semantic-surface-raised), var(--muxui-semantic-surface-raised)) var(--muxui-semantic-surface-background)`;
+Mux UI's popups, menus, list boxes and pinned cells do. A theme document that
+overrides any of them with an opaque colour keeps that opaque colour.
 
 Token contract `8.0.0` is a breaking change to the source's Scale contrast
 metadata, to neutral Auto, and to the generated palettes.

@@ -36,14 +36,10 @@
   line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
-/* Subtle neutral is the subtle surface itself, so it matches the theme's panels rather than a grey laid over the page. */
+/* Subtle neutral is the subtle surface itself, so it matches the theme's panels rather than a grey laid over the page. The
+   subtle surface is translucent, so it is the tint over the opaque page colour. */
 .muxui-banner[data-muxui-tone='neutral'][data-muxui-emphasis='subtle'] {
-  --muxui-banner-ground: var(--muxui-semantic-surface-subtle);
-}
-
-/* Subtle neutral is the subtle surface itself, so it matches the theme's panels rather than a grey laid over the page. */
-.muxui-banner[data-muxui-tone='neutral'][data-muxui-emphasis='subtle'] {
-  --muxui-banner-ground: var(--muxui-semantic-surface-subtle);
+  --muxui-banner-tint: var(--muxui-semantic-surface-subtle);
 }
 
 .muxui-banner[data-muxui-tone='brand'] {
