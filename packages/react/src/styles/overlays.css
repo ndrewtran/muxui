@@ -383,8 +383,24 @@
   --muxui-dialog-viewport-top: initial;
 }
 /* MuxUI component source: popover.css */
+/* React Aria sets the positioner's max-height inline to the room between the trigger's offset edge and the viewport, less
+   containerPadding, on whichever side the Popover opens, and updates it when the window or visual viewport resizes. As
+   a column, the positioner shrinks the surface into that height. */
+.muxui-popover__positioner {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The surface scrolls, not an inner element, so its padding scrolls with the content and the focus ring of a field at
+   any edge stays inside the scrollport; scroll padding as deep keeps a field that focus scrolls into view clear of the
+   edge by its ring. Overscroll containment keeps a wheel or swipe at the end of a tall non-modal Popover from scrolling
+   the page, which React Aria answers by closing the Popover, losing what was typed in it. */
 .muxui-popover {
   position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: var(--muxui-semantic-layout-inset-small);
   padding: var(--muxui-semantic-layout-inset-small);
   max-width: 20rem;
   border-radius: var(--muxui-semantic-control-radius);
@@ -447,8 +463,15 @@
 }
 
 /* MuxUI component source: preview-card.css */
+/* React Aria sets the preview's own max-height inline, as it does a Popover's positioner, so the preview scrolls itself,
+   with its padding inside the scrollport and scroll padding as deep, as a Popover's surface does, and clips what is too
+   wide instead of scrolling sideways. It leaves scroll chaining alone: a wheel over a hover card keeps scrolling the
+   page the reader is on. */
 .muxui-preview-trigger {
   box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-padding-block: var(--muxui-semantic-layout-inset-medium);
   background-color: var(--muxui-semantic-color-neutral-default-10);
   border: 1px solid var(--muxui-semantic-color-neutral-default-20);
   border-radius: var(--muxui-semantic-shape-container-radius);

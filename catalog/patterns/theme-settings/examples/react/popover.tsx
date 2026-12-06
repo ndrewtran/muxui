@@ -89,13 +89,11 @@ export function ThemeSettingsPopoverExample() {
         }
 
         /* The panel is a dark scope (colorScheme on the Popover), so its surface and text, and the pickers inside, are the dark
-           ones. Popover does not cap its own height, so the panel scrolls inside the room the viewport leaves, as it is tall. */
+           ones. */
         .muxui-popover.theme-popover {
           box-sizing: border-box;
           inline-size: min(23.25rem, calc(100vw - 1.5rem));
           max-inline-size: none;
-          max-block-size: inherit;
-          overflow-y: auto;
           padding: var(--muxui-semantic-layout-inset-medium);
           border-radius: var(--muxui-semantic-shape-feature-card-radius);
         }

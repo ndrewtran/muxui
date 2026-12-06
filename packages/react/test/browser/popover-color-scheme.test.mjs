@@ -219,8 +219,10 @@ for (const engine of browserEngines()) {
           const { context, page: tab, errors } = await open(query);
           try {
             assert.deepEqual(await inherited(tab), { scheme: expected, raised: true, readable: true });
+            // Read this page before the reference page opens: a second page can take focus and close this one's Popover.
+            const painted = await paintOf(tab);
             const reference = await paint({ scheme: expected });
-            assert.deepEqual(resolvedIn(await paintOf(tab)), resolvedIn(reference.paint), `tokens and a button resolve as they do on a ${expected} page`);
+            assert.deepEqual(resolvedIn(painted), resolvedIn(reference.paint), `tokens and a button resolve as they do on a ${expected} page`);
             assert.deepEqual(errors, []);
           } finally {
             await context.close();

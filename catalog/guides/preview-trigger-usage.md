@@ -23,6 +23,7 @@ The PreviewTrigger on a link or a separate control example shows both.
 
 - Lead the preview with what the user would learn by opening the item, such as Revenue by region, 4 pages.
 - Name a separate preview control for its item, such as Preview Annual report, not just Preview.
+- Keep a preview short. A preview never grows past the visible viewport, and content taller than the room on its side scrolls inside it.
 
 ## Common mistake
 

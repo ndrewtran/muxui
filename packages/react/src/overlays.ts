@@ -717,6 +717,7 @@ function useColorScope(source: () => Element | null, read: (node: Element) => Co
 
 interface PopoverSurfaceProps {
   modal: boolean;
+  surfaceRef: RefObject<HTMLElement | null>;
   children?: ReactNode;
   onPointerDownCapture: () => void;
   id?: string;
@@ -725,20 +726,38 @@ interface PopoverSurfaceProps {
   className: string;
 }
 
-function PopoverSurface({ modal, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
-  const surfaceRef = React.useRef<HTMLElement>(null);
+/**
+ * Brings a control that takes focus inside a scrolling Popover or preview fully inside the scroller's scroll padding, so
+ * its focus ring is not clipped. Chromium and Firefox already scroll that far when focus moves; WebKit's focus scroll
+ * ignores scroll padding and stops about two pixels from the edge, while its scrollIntoView honours it. Focus that
+ * reaches the handler through a portal, such as a nested Select's list, is outside the scroller and left alone.
+ */
+function revealFocusInScrollPadding(event: FocusEvent<HTMLElement>) {
+  const scroller = event.currentTarget.closest<HTMLElement>('.muxui-popover, .muxui-preview-trigger');
+  const target = event.target;
+  if (!scroller || target === scroller || !scroller.contains(target)) return;
+  const style = getComputedStyle(scroller);
+  const top = scroller.getBoundingClientRect().top + scroller.clientTop;
+  const rect = target.getBoundingClientRect();
+  // One pixel of slack keeps sub-pixel layout from scrolling a control that is already in place.
+  const above = rect.top < top + (parseFloat(style.scrollPaddingTop) || 0) - 1;
+  const below = rect.bottom > top + scroller.clientHeight - (parseFloat(style.scrollPaddingBottom) || 0) + 1;
+  if (above || below) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function PopoverSurface({ modal, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
   useOpenerFocusFallback();
   React.useEffect(() => {
     const surface = surfaceRef.current;
     if (modal && surface && !surface.contains(surface.ownerDocument.activeElement)) {
       surface.focus({ preventScroll: true });
     }
-  }, [modal]);
+  }, [modal, surfaceRef]);
   // A stable scope releases containment without resetting consumer content.
   // The enclosing RAC Popover remains the focus-restoration owner.
   return React.createElement(FocusScope, {
     contain: modal,
-    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: -1, onPointerDownCapture }, children),
+    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding }, children),
   });
 }
 
@@ -768,6 +787,7 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
     return (colorScheme === 'inherit' ? anchorRef?.current ?? triggerRef?.current : triggerRef?.current) ?? null;
   });
   const positionerRef = React.useRef<HTMLElement | null>(null);
+  const surfaceRef = React.useRef<HTMLElement | null>(null);
   const setRef = React.useMemo(() => mergeRefs(positionerRef, ref), [ref]);
   // RAC never dismisses a non-modal popover on outside press. Presses inside
   // this popover's React tree, including portaled descendants, are not outside;
@@ -797,6 +817,9 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
     crossOffset: geometry.crossOffset,
     shouldFlip: geometry.shouldFlip,
     containerPadding: geometry.containerPadding,
+    // The surface scrolls, not the positioner, so React Aria keeps the focused element where it was in the surface
+    // when it repositions, such as when the viewport shrinks.
+    scrollRef: surfaceRef,
     isNonModal: !modal,
     'data-muxui-modal': modal,
     // The positioner wraps the surface, so the scheme's rules reach the surface and everything inside it.
@@ -806,6 +829,7 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
     shouldCloseOnInteractOutside: dismissable ? undefined : () => false,
   }, React.createElement(PopoverSurface, {
     modal,
+    surfaceRef,
     // Capture phase: RAC's usePress stops pointerdown propagation.
     onPointerDownCapture: () => {
       pressedInsideRef.current = true;
@@ -1055,7 +1079,7 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
     // focus stays on the trigger until Tab moves into the preview.
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledby,
-  }, React.createElement('div', { className: 'muxui-preview-trigger__content' }, children)));
+  }, React.createElement('div', { className: 'muxui-preview-trigger__content', onFocus: revealFocusInScrollPadding }, children)));
 });
 
 PreviewTrigger.displayName = 'PreviewTrigger';
