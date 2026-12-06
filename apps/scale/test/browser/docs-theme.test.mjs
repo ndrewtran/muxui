@@ -520,7 +520,7 @@ test('docs Scale applies one validated theme across shell, islands and portals',
     await page.evaluate((value) => localStorage.setItem('muxui-scale:applied:v1', value), previousContract);
     await page.reload();
     await waitForScale(page);
-    await page.getByRole('alert').filter({ hasText: 'Saved site theme rejected: MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 8.0.0. See the token contract migration guide.' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: 'Saved site theme rejected: MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 8.1.0. See the token contract migration guide.' }).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('muxui-scale:applied:v1')), previousContract);
     await page.evaluate(() => localStorage.removeItem('muxui-scale:applied:v1'));
     await page.reload();

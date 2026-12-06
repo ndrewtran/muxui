@@ -162,7 +162,9 @@ test('themes-apca.css is a second export, and each stylesheet is its own method 
       const block = blocks.get(selector);
       // Each sheet is held to its own method's compile, so a property missing from both sheets still fails.
       assert.deepEqual([...block.keys()].sort(), expected.map(cssName).sort(), `${algorithm}: ${selector} declares exactly the seeded tokens and what reads them`);
-      for (const id of expected) assert.equal(block.get(cssName(id)), cssValue(compiled.tokens[id]), `${algorithm}: ${selector} ${id}`);
+      // A token that aliases a category keeps the alias (category-tokens.test.mjs); every other token is its resolved value.
+      const value = (id) => source.tokens[id].alias?.startsWith('semantic.category.') ? `var(${cssName(source.tokens[id].alias)})` : cssValue(compiled.tokens[id]);
+      for (const id of expected) assert.equal(block.get(cssName(id)), value(id), `${algorithm}: ${selector} ${id}`);
       assert.deepEqual(preset, MUXUI_THEME_PRESETS_BY_ID[preset.id], `${algorithm}: ${preset.id} metadata is method-independent`);
     });
   }

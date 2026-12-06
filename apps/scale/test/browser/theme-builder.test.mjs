@@ -463,7 +463,7 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     await page.locator('input[type=file]').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, unknown: true })) });
     await page.getByRole('status').filter({ hasText: 'Import rejected' }).waitFor();
     assert.deepEqual(await settingsIn(page), importedSettings);
-    const previousContract = 'document declares tokenContractVersion 7.0.0, required 8.0.0. See the token contract migration guide.';
+    const previousContract = 'document declares tokenContractVersion 7.0.0, required 8.1.0. See the token contract migration guide.';
     await page.locator('input[type=file]').setInputFiles({ name: 'previous-contract.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, tokenContractVersion: '7.0.0' })) });
     await page.getByRole('status').filter({ hasText: `Import rejected: MUXUI_THEME_CONTRACT_INVALID: ${previousContract}` }).waitFor();
     assert.deepEqual(await settingsIn(page), importedSettings, 'a rejected import changes nothing');

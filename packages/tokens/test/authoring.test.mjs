@@ -75,17 +75,26 @@ test('documents, sources and Scale generation stay on the canonical token contra
 });
 
 test('authoring documents written for the previous contract version are rejected with the versions and the guide to read', () => {
-  assert.equal(source.tokenContractVersion, '8.0.0');
+  assert.equal(source.tokenContractVersion, '8.1.0');
   assert.throws(
     () => validateThemeAuthoringDocument({ ...base, tokenContractVersion: '7.0.0', overrides: {} }, { source }),
-    { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 8.0.0. See the token contract migration guide.' },
+    { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 8.1.0. See the token contract migration guide.' },
   );
-  assert.throws(() => validateThemeAuthoringDocument({ ...base, tokenContractVersion: undefined, overrides: {} }, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion undefined, required 8\.0\.0/u);
+  assert.throws(() => validateThemeAuthoringDocument({ ...base, tokenContractVersion: undefined, overrides: {} }, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion undefined, required 8\.1\.0/u);
   // An off-contract source is a different fault, so it names the source and no guide.
   assert.throws(
     () => validateThemeAuthoringDocument({ ...base, overrides: {} }, { source: { ...source, tokenContractVersion: '7.0.0' } }),
-    { message: 'MUXUI_THEME_CONTRACT_INVALID: source declares tokenContractVersion 7.0.0, required 8.0.0' },
+    { message: 'MUXUI_THEME_CONTRACT_INVALID: source declares tokenContractVersion 7.0.0, required 8.1.0' },
   );
+});
+
+// 8.1.0 only added the category tokens, so an 8.0.0 document, Scale inputs and all, migrates by declaring the new version.
+test('an 8.0.0 document migrates by changing its version alone', () => {
+  const scale = { mode: 'standard', presetId: 'harbour', namedColor: '#025768', neutralColor: '#878685', whiteAnchor: false, contrastPivot: 'auto', curvature: 1 };
+  const written = { ...base, tokenContractVersion: '8.0.0', overrides: generateScaleTheme({ source, ...scale }).assignments, scale };
+  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 8\.0\.0, required 8\.1\.0/u);
+  const migrated = { ...written, tokenContractVersion: '8.1.0' };
+  assert.equal(validateThemeAuthoringDocument(migrated, { source }), migrated);
 });
 
 // The recovery recipe from catalog/guides/token-migration.md: regenerate the Scale-owned assignments from the document's
@@ -114,7 +123,7 @@ test('a 7.0.0 document with neutral Auto migrates by regenerating its Scale-owne
   assert.equal(current.assignments['semantic.color.neutral-60-fg'].value, '#2a2928');
 
   // Changing only the version leaves the old shade-60 foreground in place, which the document's own inputs no longer produce.
-  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7\.0\.0, required 8\.0\.0/u);
+  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7\.0\.0, required 8\.1\.0/u);
   assert.throws(() => validateThemeAuthoringDocument({ ...written, tokenContractVersion: source.tokenContractVersion }, { source }), /MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: semantic\.color\.neutral-60-fg/u);
 
   // The recovery: regenerate the assignments from the document's `scale` inputs, keep every other override and the modes.
@@ -150,7 +159,7 @@ test('a 7.0.0 Harbour document from muxui-oklch-v1 migrates by the same recovery
   ]);
 
   // Changing only the version fails on the first palette assignment its own inputs no longer produce.
-  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7\.0\.0, required 8\.0\.0/u);
+  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7\.0\.0, required 8\.1\.0/u);
   assert.throws(() => validateThemeAuthoringDocument({ ...written, tokenContractVersion: source.tokenContractVersion }, { source }), /MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: reference\.color\.brand-5/u);
 
   const { kept, migrated } = recover(written);

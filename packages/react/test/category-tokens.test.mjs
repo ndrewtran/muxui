@@ -22,3 +22,19 @@ test('every TagGroup colour has a public category token, and its dot reads that 
     assert.match(styles, new RegExp(`--muxui-semantic-category-${color}:`, 'u'), `${color} is emitted as a custom property`);
   }
 });
+
+// A preset declares resolved values, so the dots that a preset recolours (brand and neutral) must keep their alias there too, or
+// overriding the category under a preset would move the standalone mark and leave TagGroup's dot behind.
+test('every preset block keeps the brand and neutral dots aliased to their category', async () => {
+  for (const file of ['themes.css', 'themes-apca.css']) {
+    const css = await readFile(resolve(import.meta.dirname, `../generated/${file}`), 'utf8');
+    const blocks = [...css.matchAll(/\[data-muxui-theme='[^']+'\][^{]*\{([^}]*)\}/gu)].map((match) => match[1]);
+    assert.ok(blocks.length > 0, file);
+    for (const block of blocks) {
+      for (const color of ['brand', 'neutral']) {
+        assert.match(block, new RegExp(`--muxui-component-taggroup-${color}-dot: var\\(--muxui-semantic-category-${color}\\);`, 'u'), `${file} ${color}`);
+        assert.match(block, new RegExp(`--muxui-semantic-category-${color}: `, 'u'), `${file} ${color}: the block declares the category it reads`);
+      }
+    }
+  }
+});

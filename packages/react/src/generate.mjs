@@ -374,11 +374,20 @@ const unsupportedThemeTokenIds = themeTokenIds.filter((id) => !['color', 'effect
 if (unsupportedThemeTokenIds.length > 0) {
   throw new Error(`MUXUI_REACT_THEME_DEPENDENCY_POLICY_INVALID: ${unsupportedThemeTokenIds.join(',')}`);
 }
+// A preset otherwise declares each token's resolved value, but a token that aliases a category keeps the alias, so a theme that
+// overrides semantic.category.brand or semantic.category.neutral under a preset moves TagGroup's dot with the category's mark.
+const presetCategoryAliases = new Map(themeTokenIds.flatMap((id) => {
+  const { alias, modes } = tokenSource.tokens[id];
+  if (typeof alias !== 'string' || !alias.startsWith('semantic.category.')) return [];
+  if (modes || !themeTokenIds.includes(alias)) throw new Error(`MUXUI_REACT_THEME_CATEGORY_ALIAS_INVALID: ${id}`);
+  return [[id, alias]];
+}));
 function themeDeclarations(compiled) {
   return themeTokenIds.map((id) => {
     const token = compiled.compiled.tokens[id];
     if (!token || !['color', 'effect'].includes(token.type)) throw new Error(`MUXUI_REACT_THEME_TOKEN_MISSING: ${id}`);
-    return `  ${cssName(id)}: ${cssValue(token)};`;
+    const alias = presetCategoryAliases.get(id);
+    return `  ${cssName(id)}: ${alias ? `var(${cssName(alias)})` : cssValue(token)};`;
   }).join('\n');
 }
 function themeBlock(selector, compiled) {

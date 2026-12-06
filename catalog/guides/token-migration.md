@@ -5,10 +5,11 @@ id: muxui:guide:token-migration
 # Token contract migration
 
 The current versions are `schemaVersion` and `tokenContractVersion` in the
-`muxui:token:default-theme` source. Token contract `8.0.0` replaced the
+`muxui:token:default-theme` source. Token contract `8.1.0` added the public
+category tokens, `8.0.0` replaced the
 source's single Scale contrast algorithm with a list and a default, `7.0.0`
 replaced the TagGroup colour tokens, and `6.0.0` changed the meaning of the
-spring-bearing transition tokens; all three are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
+spring-bearing transition tokens; all four are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
 existing status accents, `5.1.0` added the separate CodeBlock change
 backgrounds, and `5.0.0`
 added typed easing and transition compositions while retaining the `4.0.0`
@@ -40,6 +41,17 @@ settings:
 }
 ```
 
+Token contract `8.1.0` is additive. It adds `semantic.category.<colour>` for
+each of TagGroup's 22 colours, neutral through rose: the mark of a category,
+such as a dot, swatch or legend key, never text. Each
+`component.taggroup.<colour>-dot` now aliases its category token, also in the
+preset stylesheets, so a theme that overrides a category moves TagGroup's dot
+with it. The emitted colours are unchanged, and no token was removed or renamed.
+Authoring documents declare `8.1.0`. An `8.0.0` document is rejected with
+`MUXUI_THEME_CONTRACT_INVALID` until it does, and changing its
+`tokenContractVersion` to `8.1.0` is the whole migration: its overrides, modes
+and Scale inputs stay valid as they are.
+
 Token contract `8.0.0` is a breaking change to the source's Scale contrast
 metadata, to neutral Auto, and to the generated palettes.
 `theme.scale.contrast.algorithm` is removed.
@@ -61,7 +73,7 @@ shades 5, 30 and 100 and its neutral shades 5, 50 and 100 change, so its
 `reference.color.brand-5` goes from `#f2f9fb` to `#f7fbfc`. No token was added
 or removed.
 
-Authoring documents declare `8.0.0`. A document that declares `7.0.0` is
+Authoring documents then declared `8.0.0`. A document that declares `7.0.0` is
 rejected with `MUXUI_THEME_CONTRACT_INVALID`, and its message names the version
 found and the version required. Changing the version alone is not enough for a
 document that carries Scale inputs: its palette overrides were generated under
@@ -70,7 +82,7 @@ differ as well, so it fails with `MUXUI_THEME_SCALE_ASSIGNMENT_INVALID`, naming
 the first assignment its own inputs no longer produce (`reference.color.brand-5`
 for a Harbour document). Regenerate the Scale-owned assignments, palettes and
 foregrounds alike, from the document's `scale` inputs and keep every other
-override and the modes:
+override and the modes, which also brings it to the current version:
 
 ```js
 import { generateScaleTheme, validateThemeAuthoringDocument } from '@muxui/tokens/authoring';
@@ -81,7 +93,7 @@ const migrated = { ...document, tokenContractVersion: source.tokenContractVersio
 validateThemeAuthoringDocument(migrated, { source });
 ```
 
-`source` is the `muxui:token:default-theme` record at `8.0.0`. Scale's Import and
+`source` is the current `muxui:token:default-theme` record. Scale's Import and
 Load apply the same checks, so they reject a `7.0.0` file until it has been
 migrated this way.
 
