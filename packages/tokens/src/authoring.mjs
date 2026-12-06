@@ -133,16 +133,21 @@ function assertSourceMetadata(source) {
     if (!colorToken(id) || Object.hasOwn(surfaces.solids, id) || !isRecord(steps)) invalid('theme.scale.surfaces.layers');
     assertKeys(steps, ['light', 'dark', 'contrastFloor', 'opaque'], `theme.scale.surfaces.layers.${id}`);
     if (steps.contrastFloor !== undefined && steps.contrastFloor !== true) invalid(`theme.scale.surfaces.layers.${id}`);
-    // The opaque token varies on the layer's mode axes only.
-    if (steps.opaque !== undefined && !sameValue(Object.keys(source.tokens[steps.opaque].modes ?? {}), Object.keys(source.tokens[id].modes ?? {}))) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
     for (const colorScheme of ['light', 'dark']) {
       // The token's own recipe in each scheme is a tint over transparent, so a palette fit can only change its tint and weight.
       const { mix } = source.tokens[id].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[id];
       if (!colorToken(steps[colorScheme]) || mix?.color !== TRANSPARENT || !colorToken(mix.token)) invalid(`theme.scale.surfaces.layers.${id}`);
-      if (steps.opaque === undefined) continue;
-      // The opaque token is the same tint at the same weight over the ground, never a recipe of its own.
-      const opaque = source.tokens[steps.opaque].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[steps.opaque];
-      if (opaque.alias !== undefined || opaque.value !== undefined || !sameValue(opaque.mix, { ...mix, color: surfaces.ground })) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
+    }
+    if (steps.opaque === undefined) continue;
+    // The opaque token has the layer's mode branches, in any order, and its base and every branch are the layer's tint
+    // at the same weight over the ground, never a recipe of its own.
+    const layer = source.tokens[id];
+    const opaque = source.tokens[steps.opaque];
+    const modeKeys = Object.keys(layer.modes ?? {});
+    if (!sameValue(Object.keys(opaque.modes ?? {}).sort(), [...modeKeys].sort())) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
+    for (const [branch, opaqueBranch] of [[layer, opaque], ...modeKeys.map((key) => [layer.modes[key], opaque.modes[key]])]) {
+      if (branch.mix?.color !== TRANSPARENT || opaqueBranch.alias !== undefined || opaqueBranch.value !== undefined
+        || !sameValue(opaqueBranch.mix, { ...branch.mix, color: surfaces.ground })) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
     }
   }
   if (!isRecord(scale.defaults)) invalid('theme.scale.defaults');
@@ -266,7 +271,29 @@ export function validateThemeAuthoringDocument(document, { source } = {}) {
     allowReferenceOverrides: (id) => generated !== null && Object.hasOwn(generated, id),
     fail: (code, message) => { throw new TypeError(`${code}: ${message}`); },
   });
+  assertGroundAcyclic(source, document.overrides);
   return document;
+}
+
+/*
+ * The composed surfaces are fitted over the page colour, so a page colour that reads one, through any reference in any
+ * mode, is circular. The token graph cannot see it, since the surfaces read the page colour only once they are fitted,
+ * so it is refused here with the graph's own cycle code, naming the path back to the page colour.
+ */
+function assertGroundAcyclic(source, overrides) {
+  const { ground, solids, layers } = source.theme.scale.surfaces;
+  const composed = new Set([...Object.keys(solids), ...Object.entries(layers).flatMap(([id, { opaque }]) => (opaque === undefined ? [id] : [id, opaque]))]);
+  const references = (branch) => [branch.alias, branch.mix?.token, branch.mix?.color, branch.formula?.token].filter((id) => typeof id === 'string' && TOKEN_REFERENCE.test(id));
+  const visited = new Set();
+  const walk = (id, path) => {
+    if (composed.has(id)) throw new TypeError(`MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: ${[...path, id, ground].join(' -> ')}`);
+    if (visited.has(id)) return;
+    visited.add(id);
+    const definition = source.tokens[id];
+    const branches = Object.hasOwn(overrides, id) ? [overrides[id]] : [definition, ...Object.values(definition.modes ?? {})];
+    for (const next of branches.flatMap(references)) walk(next, [...path, id]);
+  };
+  walk(ground, []);
 }
 
 export function serializeThemeAuthoringDocument(document, options) {
@@ -365,7 +392,7 @@ function channelContrast(left, right) {
 
 /**
  * Fit one composed surface: the tint and weight (in thousandths, at most
- * `maxWeight`) whose srgb mix over the ground lands nearest the solid colour, by
+ * `maxWeight`, a number from 0 to 1 floored to thousandths) whose srgb mix over the ground lands nearest the solid colour, by
  * the largest channel difference, measured unrounded. Ties keep the smaller
  * total difference, then the earlier tint, then the lower weight. Only an opaque
  * tint over an opaque ground is a candidate, so the mix is always opaque; the
@@ -376,6 +403,9 @@ function channelContrast(left, right) {
  * @param {{ ground: number[], solid: string, tints: Record<string, number[]>, maxWeight?: number, minContrast?: number }} colors ground and tints as `composedChannels` gives them; the solid an opaque hex; tints keyed by token id
  */
 export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContrast }) {
+  if (typeof maxWeight !== 'number' || !Number.isFinite(maxWeight) || maxWeight < 0 || maxWeight > 1) throw new TypeError('MUXUI_THEME_NUMBER_INVALID: maxWeight');
+  // Weights are searched in thousandths, so the cap is the last thousandth at or under it.
+  const cap = Math.floor(maxWeight * 1000);
   if (ground[3] !== 1) return null;
   const solidChannels = channels(solid);
   let best = null;
@@ -385,12 +415,12 @@ export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContra
     const exact = [0, 1, 2].flatMap((index) => tintChannels[index] === ground[index] ? [] : [(solidChannels[index] - ground[index]) / (tintChannels[index] - ground[index])]);
     if (exact.length === 0) continue;
     // A contrast floor can push the weight anywhere up to the cap, so it searches the whole range.
-    const high = minContrast === undefined ? Math.min(Math.round(maxWeight * 1000), Math.ceil((Math.max(...exact) + 0.01) * 1000)) : Math.round(maxWeight * 1000);
+    const high = minContrast === undefined ? Math.min(cap, Math.ceil((Math.max(...exact) + 0.01) * 1000)) : cap;
     // A tint on the far side of the ground from the solid only reaches it at a negative weight, which is no mix.
     if (high < 0) continue;
     const from = minContrast === undefined ? Math.max(0, Math.floor((Math.min(...exact) - 0.01) * 1000)) : 0;
     // A window wholly past a cap below 1 searches the cap alone; uncapped, a tint that only reaches past 1 is no candidate.
-    const low = maxWeight < 1 ? Math.min(high, from) : from;
+    const low = cap < 1000 ? Math.min(high, from) : from;
     for (let step = low; step <= high; step += 1) {
       const weight = step / 1000;
       const mixed = [0, 1, 2].map((index) => tintChannels[index] * weight + ground[index] * (1 - weight));
@@ -768,7 +798,8 @@ export function compileThemeStylesheet(document, { source, scope } = {}) {
     ...Object.keys(base).filter((id) => states.some(({ tokens, defaults }) => cssValue(tokens[id]) !== cssValue(defaults.tokens[id]))),
   ];
   const tokenIds = [...dependentClosure(seeds, [...states.map(({ defaults }) => defaults), ...modeGraphs])].sort((left, right) => left.localeCompare(right));
-  const hidden = tokenIds.filter((id) => modeBound.has(id));
+  // A token the document sets is hidden in a mode block even where it equals the default, which the seeds leave out.
+  const hidden = [...new Set([...Object.keys(document.overrides), ...tokenIds])].filter((id) => modeBound.has(id)).sort((left, right) => left.localeCompare(right));
   if (hidden.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${hidden.join(',')}`);
   // A transition is several declarations, which this one-declaration-per-token form cannot carry.
   const unsupported = tokenIds.filter((id) => source.tokens[id].type === 'transition');

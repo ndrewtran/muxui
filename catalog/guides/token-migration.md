@@ -65,8 +65,12 @@ so no two presets share a name. Its theme ID `monochrome-terracotta` is now
 `reference.color.preset-terracotta-color` is now
 `reference.color.preset-sienna-color`, with the same value. Replace the old ID
 in `data-muxui-theme` attributes and saved choices, and the old reference in
-authoring documents. The Standard Terracotta (`standard-terracotta`) keeps its
-name, ID and tokens.
+authoring documents. A Scale document saved from the preset also stores
+`"presetId": "terracotta"` in its `scale` inputs: change it to `"sienna"` as
+well. The old value still validates, since the document's colours are its own,
+but Scale then names the theme Terracotta, the Standard preset's name, and marks
+no Monochrome preset as current. The Standard Terracotta (`standard-terracotta`)
+keeps its name, ID and tokens.
 
 ThemePicker changes with it. Its presets are one grid with no collection
 headings, and Random is a toggle after them instead of a radio option.
@@ -90,16 +94,23 @@ dark, pressed at 30% in light and 76% in dark. They tint the surface behind
 them, so `--muxui-semantic-surface-hover` and `--muxui-semantic-surface-pressed`
 hold a `color-mix()` with alpha. The Figma export writes each as a per-mode
 literal colour with alpha, no longer as an alias of `semantic.color.neutral-14`
-or the neutral references. Over `semantic.surface.background` both land within
-1/255 of their former colours in both schemes; over `surface.raised` or
-`surface.subtle` they read a step darker. Both now follow
+or the neutral references. In the default theme both land within 1/255 of
+their former colours over `semantic.surface.background` in both schemes.
+Presets shift more, since each keeps the default strengths over its own
+neutrals: across the shipped themes, schemes and the two states, 52 of 64 move
+by more than 1/255, up to 18/255 (dark Monochrome Mountain Meadow pressed goes
+from `#176753` to `#056752`). Over `surface.raised` or `surface.subtle` they
+read a step darker. Both now follow
 `semantic.color.neutral-50`, not `semantic.color.neutral-14` or the neutral
 references: a document that changed only neutral-14 no longer moves the hover
 surface, and an override of neutral-50, or a Scale neutral palette, moves both.
 No token was added or removed. A fill that must hide what is behind it, such as
 a pinned or overlapping element, now layers the token over an opaque surface on
-the same element, for example
-`background: linear-gradient(var(--muxui-semantic-surface-hover), var(--muxui-semantic-surface-hover)) var(--muxui-semantic-surface-raised)`.
+the same element, such as `semantic.surface.raised-opaque` (described below),
+for example
+`background: linear-gradient(var(--muxui-semantic-surface-hover), var(--muxui-semantic-surface-hover)) var(--muxui-semantic-surface-raised-opaque)`.
+`semantic.surface.raised` is translucent too, so it does not hide what is under
+it.
 A theme document that overrides either token with an opaque colour keeps that
 opaque colour.
 
@@ -116,9 +127,14 @@ at least the former track's contrast against the page. On the page they land
 within 4/255 of their former colours in the default theme; on canvas, inside a subtle or
 raised panel, or on a strong surface they tint what is under them. Their CSS
 variables hold a `color-mix()` with alpha, and the Figma export writes each as a
-per-mode literal colour with alpha. The source's
-`theme.scale.surfaces` moves the three from `solids` to a new `layers` table,
-and presets fit each as a tint over transparency. Each is a tint only within
+per-mode literal colour with alpha. The source's `theme.scale.surfaces` table
+is new: it names the page colour (`ground`, `semantic.surface.background`), the
+neutral steps a preset may tint with (`tints`), the opaque surfaces a preset
+paints as the page colour with a tint over it (`solids`: canvas, disabled and
+emphasis, each within 2/255 of its step or else the step itself), and these three translucent surfaces
+(`layers`), which presets fit as a tint over transparency. The default theme
+keeps canvas, disabled and emphasis as plain aliases of their steps. Each layer
+is a tint only within
 12/255 of its former colour, and a track only at or above its former solid
 step's contrast against the page; where no neutral tint does that, it stays
 that solid step. On a tint over a strong
