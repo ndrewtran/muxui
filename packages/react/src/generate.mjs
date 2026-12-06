@@ -374,16 +374,17 @@ const unsupportedThemeTokenIds = themeTokenIds.filter((id) => !['color', 'effect
 if (unsupportedThemeTokenIds.length > 0) {
   throw new Error(`MUXUI_REACT_THEME_DEPENDENCY_POLICY_INVALID: ${unsupportedThemeTokenIds.join(',')}`);
 }
-// A preset otherwise declares each token's resolved value, but a token that aliases a category keeps the alias, so a theme that
-// overrides semantic.category.brand or semantic.category.neutral under a preset moves TagGroup's dot with the category's mark.
-const presetCategoryAliases = new Map(themeTokenIds.flatMap((id) => {
-  const { alias, modes } = tokenSource.tokens[id];
+// A preset otherwise declares each token's resolved value. A custom property that reads another resolves where it is declared,
+// so every token that aliases a category, such as each TagGroup dot, is declared again as that alias on the preset element:
+// a theme that overrides a category on a preset, at any nesting, then moves TagGroup's dot with the category's mark.
+const presetCategoryAliases = new Map(Object.entries(tokenSource.tokens).flatMap(([id, { alias, modes }]) => {
   if (typeof alias !== 'string' || !alias.startsWith('semantic.category.')) return [];
-  if (modes || !themeTokenIds.includes(alias)) throw new Error(`MUXUI_REACT_THEME_CATEGORY_ALIAS_INVALID: ${id}`);
+  if (modes) throw new Error(`MUXUI_REACT_THEME_CATEGORY_ALIAS_INVALID: ${id}`);
   return [[id, alias]];
 }));
+const presetTokenIds = [...new Set([...themeTokenIds, ...presetCategoryAliases.keys()])].sort((left, right) => left.localeCompare(right));
 function themeDeclarations(compiled) {
-  return themeTokenIds.map((id) => {
+  return presetTokenIds.map((id) => {
     const token = compiled.compiled.tokens[id];
     if (!token || !['color', 'effect'].includes(token.type)) throw new Error(`MUXUI_REACT_THEME_TOKEN_MISSING: ${id}`);
     const alias = presetCategoryAliases.get(id);

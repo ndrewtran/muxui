@@ -224,3 +224,32 @@ test('TagGroup fills and outline edges use the specified weights in each scheme'
     await browser.close();
   }
 });
+
+// A preset declares resolved values, and a custom property that reads another resolves where it is declared. So each preset
+// rebinds every dot to its category, or a category set on a preset nested in another scope would leave TagGroup's dot behind.
+test('a TagGroup dot follows its category token set on a preset at any nesting, in each scheme', { timeout: 30_000 }, async () => {
+  const css = await loadStyles();
+  const [outer, inner] = MUXUI_THEME_PRESETS.map(({ id }) => id);
+  const override = (offset) => Object.fromEntries(colours.map((color, index) => [`--muxui-semantic-category-${color}`, `rgb(${index + offset}, 90, 160)`]));
+  const group = (key) => h(TagGroup, { 'aria-label': key, variant: 'dot', items: colours.map((color) => ({ id: color, label: color, color })) });
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    // The outer preset and the nested one, which has no scheme of its own, each set every category.
+    await page.setContent(`<!doctype html><html data-muxui-motion="reduced"><head><style>${css}</style></head><body>${renderToString(
+      h('div', { 'data-muxui-theme': outer, id: 'outer', style: override(1) },
+        group('outer'),
+        h('div', { 'data-muxui-theme': inner, id: 'inner', style: override(101) }, group('inner'))),
+    )}</body></html>`);
+    for (const scheme of ['light', 'dark']) {
+      await page.evaluate((next) => document.documentElement.setAttribute('data-muxui-color-scheme', next), scheme);
+      for (const [scope, offset] of [['outer', 1], ['inner', 101]]) {
+        const dots = await page.evaluate((id) => [...document.querySelectorAll(`[aria-label="${id}"] .muxui-tag-group__tag`)]
+          .map((tag) => [tag.dataset.muxuiColor, getComputedStyle(tag, '::before').backgroundColor]), scope);
+        assert.deepEqual(dots, colours.map((color, index) => [color, `rgb(${index + offset}, 90, 160)`]), `${scheme} ${scope}`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});

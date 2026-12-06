@@ -158,11 +158,13 @@ test('themes-apca.css is a second export, and each stylesheet is its own method 
     blockOrder.forEach(({ selector }, index) => {
       const { compiled, generated, preset } = compilations[algorithm][index];
       const seeds = Object.keys(generated.assignments).filter((id) => source.tokens[id]?.type === 'color');
-      const expected = [...withDependents(seeds)].filter((id) => ['color', 'effect'].includes(compiled.tokens[id]?.type));
+      // Every token that aliases a category is declared on every preset too, so it reads the category there (category-tokens.test.mjs).
+      const categoryAliases = Object.keys(source.tokens).filter((id) => source.tokens[id].alias?.startsWith('semantic.category.'));
+      const expected = [...new Set([...withDependents(seeds), ...categoryAliases])].filter((id) => ['color', 'effect'].includes(compiled.tokens[id]?.type));
       const block = blocks.get(selector);
       // Each sheet is held to its own method's compile, so a property missing from both sheets still fails.
-      assert.deepEqual([...block.keys()].sort(), expected.map(cssName).sort(), `${algorithm}: ${selector} declares exactly the seeded tokens and what reads them`);
-      // A token that aliases a category keeps the alias (category-tokens.test.mjs); every other token is its resolved value.
+      assert.deepEqual([...block.keys()].sort(), expected.map(cssName).sort(), `${algorithm}: ${selector} declares exactly the seeded tokens, what reads them and the category aliases`);
+      // A token that aliases a category keeps the alias; every other token is its resolved value.
       const value = (id) => source.tokens[id].alias?.startsWith('semantic.category.') ? `var(${cssName(source.tokens[id].alias)})` : cssValue(compiled.tokens[id]);
       for (const id of expected) assert.equal(block.get(cssName(id)), value(id), `${algorithm}: ${selector} ${id}`);
       assert.deepEqual(preset, MUXUI_THEME_PRESETS_BY_ID[preset.id], `${algorithm}: ${preset.id} metadata is method-independent`);
