@@ -3,17 +3,27 @@
   "owner": "package-level",
   "sources": {
     "index": "packages/react/src/generate.mjs",
+    "mux-labels": "packages/react/src/mux-labels.ts",
     "mux-provider": "packages/react/src/mux-provider.ts",
     "supplemental": "packages/react/src/supplemental/index.ts",
     "themes": "packages/react/src/generate.mjs"
   },
   "exports": [
     {
+      "name": "MUXUI_DEFAULT_LABELS",
+      "entry": ".",
+      "module": "mux-labels",
+      "kind": "value",
+      "doc": "The English labels components use where no MuxProvider supplies one.",
+      "type": "Readonly<MuxLabels>",
+      "refs": ["mux-labels#MuxLabels"]
+    },
+    {
       "name": "MuxProvider",
       "entry": ".",
       "module": "mux-provider",
       "kind": "function",
-      "doc": "Sets the application-wide context Mux UI components read: the locale and, optionally, the router. It renders no\nelement, so place it once near the root, inside the document body. The page still owns `<html lang dir>`.",
+      "doc": "Sets the application-wide context Mux UI components read: the locale, the component labels and, optionally, the\nrouter. It renders no element, so place it once near the root, inside the document body. A nested provider overrides\nonly what it sets. The page still owns `<html lang dir>`.",
       "signature": "MuxProvider(props: MuxProviderProps): React.ReactNode",
       "parameters": [
         {
@@ -73,6 +83,213 @@
   ],
   "types": [
     {
+      "id": "mux-labels#MuxLabels",
+      "name": "MuxLabels",
+      "module": "mux-labels",
+      "public": [
+        { "entry": ".", "name": "MuxLabels" }
+      ],
+      "owner": "package-level",
+      "text": "type MuxLabels = {\n  activityActions: string;\n  activityQueued: string;\n  activityRunning: string;\n  activityCompleted: string;\n  activityFailed: string;\n  activityCancelled: string;\n  activityEmpty: string;\n  activityItemCount: (count: number) => string;\n  activityAnnouncement: (parts: { label: string; status?: string }) => string;\n  activityTime: (time: string) => string;\n  alertDialogClose: string;\n  bannerDismiss: string;\n  bannerName: string;\n  breadcrumbsName: string;\n  calendarNextMonth: string;\n  calendarPreviousMonth: string;\n  codeBlockAddedLine: string;\n  codeBlockRemovedLine: string;\n  codeBlockChanges: string;\n  codeBlockCode: string;\n  codeBlockCoarseNotice: string;\n  codeBlockCopied: string;\n  codeBlockCopiedAnnouncement: string;\n  codeBlockCopy: string;\n  codeBlockCopyDiff: string;\n  codeBlockCopyFailed: string;\n  codeBlockCopyDiffFailed: string;\n  codeBlockLineCounts: (counts: { added: number; removed: number }) => string;\n  codeBlockLineNumbersLegend: string;\n  colorModeDark: string;\n  colorModeLight: string;\n  colorModeSystem: string;\n  colorModePickerName: string;\n  colorModeToggleName: string;\n  comboBoxShowOptions: string;\n  commandPaletteClear: string;\n  commandPaletteClose: string;\n  commandPaletteRemoveChip: string;\n  commandPaletteResults: string;\n  commandPaletteSearch: string;\n  dataDiffAdded: string;\n  dataDiffBefore: string;\n  dataDiffAfter: string;\n  dataDiffRemoved: string;\n  dataDiffUnchanged: string;\n  dataDiffUpdated: string;\n  dataDiffApply: (count: number) => string;\n  dataDiffApplying: string;\n  dataDiffDescription: string;\n  dataDiffEmpty: string;\n  dataDiffRowSummary: (parts: { row: string; change: string }) => string;\n  dataDiffSelectAll: string;\n  dataDiffSelectRow: (parts: { row: string; change: string }) => string;\n  dataDiffTotals: (counts: { removals: number; additions: number; updates: number }) => string;\n  datePickerOpenCalendar: string;\n  dialogClose: string;\n  dropZonePrompt: string;\n  fileTriggerLabel: string;\n  headerNavCloseNavigation: string;\n  headerNavNavigationName: string;\n  headerNavOpenNavigation: string;\n  inputTagsName: string;\n  lightboxClose: string;\n  lightboxName: string;\n  lightboxNext: string;\n  lightboxPrevious: string;\n  messageActions: string;\n  messageFollowUps: string;\n  messageSourceCount: (count: number) => string;\n  messageStreaming: string;\n  multiSelectClearSearch: string;\n  multiSelectEmptyDescription: string;\n  multiSelectEmptyTitle: string;\n  multiSelectOptions: string;\n  multiSelectPlaceholder: string;\n  multiSelectReset: string;\n  multiSelectSearch: string;\n  multiSelectSelectAll: string;\n  multiSelectSelectedCount: (count: number) => string;\n  multiSelectStatus: (state: { required: boolean; invalid: boolean }) => string;\n  progressBarLoading: string;\n  promptComposerAttach: string;\n  promptComposerAttachments: string;\n  promptComposerCommands: string;\n  promptComposerDictation: string;\n  promptComposerInput: string;\n  promptComposerModel: string;\n  promptComposerPending: string;\n  promptComposerRemoveAttachment: (attachment: string) => string;\n  promptComposerSend: string;\n  promptComposerSources: string;\n  promptComposerStop: string;\n  promptComposerSuggestionHint: string;\n  searchFieldClear: string;\n  selectPlaceholder: string;\n  sidebarAccountOffline: string;\n  sidebarAccountOnline: string;\n  sidebarAccountOptions: string;\n  sidebarCloseNavigation: string;\n  sidebarDismiss: string;\n  sidebarNavigationName: string;\n  sidebarOpenNavigation: string;\n  sidebarSearch: string;\n  sidebarToggle: string;\n  skeletonLoading: string;\n  tabsScrollDown: string;\n  tabsScrollLeft: string;\n  tabsScrollRight: string;\n  tabsScrollUp: string;\n  tagSelectName: string;\n  tagSelectRemove: (tag: string) => string;\n  textEditorAlignCenter: string;\n  textEditorAlignLeft: string;\n  textEditorAlignRight: string;\n  textEditorBold: string;\n  textEditorBulletList: string;\n  textEditorCancel: string;\n  textEditorCharactersLeft: (count: number) => string;\n  textEditorColorPicker: string;\n  textEditorCustomColorName: string;\n  textEditorCustomColor: string;\n  textEditorDescribeEdits: string;\n  textEditorDiscard: string;\n  textEditorDismiss: string;\n  textEditorEditFailed: string;\n  textEditorEditPending: string;\n  textEditorEditReady: string;\n  textEditorFewerActions: string;\n  textEditorFontFamily: string;\n  textEditorFontSize: string;\n  textEditorGenerate: string;\n  textEditorImagePrompt: string;\n  textEditorInsertImage: string;\n  textEditorInsertLink: string;\n  textEditorItalic: string;\n  textEditorKeep: string;\n  textEditorLinkPrompt: string;\n  textEditorMoreActions: string;\n  textEditorSelectionActions: string;\n  textEditorSelectionToolbar: string;\n  textEditorSend: string;\n  textEditorTextColor: string;\n  textEditorToolbar: string;\n  textEditorTryAgain: string;\n  textEditorUnderline: string;\n  themePickerName: string;\n  themePickerRandomName: string;\n  themePickerRandom: string;\n  toastDismiss: string;\n  toastFallbackTitle: string;\n  toastRegion: string;\n  treeToggle: string;\n};",
+      "members": [
+        { "name": "activityActions", "type": "string" },
+        { "name": "activityQueued", "type": "string" },
+        { "name": "activityRunning", "type": "string" },
+        { "name": "activityCompleted", "type": "string" },
+        { "name": "activityFailed", "type": "string" },
+        { "name": "activityCancelled", "type": "string" },
+        { "name": "activityEmpty", "type": "string" },
+        { "name": "activityItemCount", "type": "(count: number) => string" },
+        {
+          "name": "activityAnnouncement",
+          "type": "(parts: { label: string; status?: string }) => string",
+          "doc": "The status announcement: the activity's label and its status text, which is undefined while it has no items."
+        },
+        {
+          "name": "activityTime",
+          "type": "(time: string) => string",
+          "doc": "The time after an item's status, with the space that separates them, such as ` in 3s`."
+        },
+        { "name": "alertDialogClose", "type": "string" },
+        { "name": "bannerDismiss", "type": "string" },
+        { "name": "bannerName", "type": "string" },
+        { "name": "breadcrumbsName", "type": "string" },
+        { "name": "calendarNextMonth", "type": "string" },
+        { "name": "calendarPreviousMonth", "type": "string" },
+        {
+          "name": "codeBlockAddedLine",
+          "type": "string",
+          "doc": "The hidden lead-in before an added line's code, punctuation included."
+        },
+        {
+          "name": "codeBlockRemovedLine",
+          "type": "string",
+          "doc": "The hidden lead-in before a removed line's code, punctuation included."
+        },
+        { "name": "codeBlockChanges", "type": "string" },
+        { "name": "codeBlockCode", "type": "string" },
+        { "name": "codeBlockCoarseNotice", "type": "string" },
+        { "name": "codeBlockCopied", "type": "string" },
+        { "name": "codeBlockCopiedAnnouncement", "type": "string" },
+        { "name": "codeBlockCopy", "type": "string" },
+        { "name": "codeBlockCopyDiff", "type": "string" },
+        { "name": "codeBlockCopyFailed", "type": "string" },
+        { "name": "codeBlockCopyDiffFailed", "type": "string" },
+        {
+          "name": "codeBlockLineCounts",
+          "type": "(counts: { added: number; removed: number }) => string"
+        },
+        { "name": "codeBlockLineNumbersLegend", "type": "string" },
+        { "name": "colorModeDark", "type": "string" },
+        { "name": "colorModeLight", "type": "string" },
+        { "name": "colorModeSystem", "type": "string" },
+        { "name": "colorModePickerName", "type": "string" },
+        { "name": "colorModeToggleName", "type": "string" },
+        { "name": "comboBoxShowOptions", "type": "string" },
+        { "name": "commandPaletteClear", "type": "string" },
+        { "name": "commandPaletteClose", "type": "string" },
+        { "name": "commandPaletteRemoveChip", "type": "string" },
+        { "name": "commandPaletteResults", "type": "string" },
+        { "name": "commandPaletteSearch", "type": "string" },
+        { "name": "dataDiffAdded", "type": "string" },
+        {
+          "name": "dataDiffBefore",
+          "type": "string",
+          "doc": "The hidden lead-in before an updated cell's old value, punctuation included."
+        },
+        {
+          "name": "dataDiffAfter",
+          "type": "string",
+          "doc": "The hidden lead-in before an updated cell's new value, punctuation included."
+        },
+        { "name": "dataDiffRemoved", "type": "string" },
+        { "name": "dataDiffUnchanged", "type": "string" },
+        { "name": "dataDiffUpdated", "type": "string" },
+        { "name": "dataDiffApply", "type": "(count: number) => string" },
+        { "name": "dataDiffApplying", "type": "string" },
+        { "name": "dataDiffDescription", "type": "string" },
+        { "name": "dataDiffEmpty", "type": "string" },
+        {
+          "name": "dataDiffRowSummary",
+          "type": "(parts: { row: string; change: string }) => string",
+          "doc": "The hidden lead-in of a row, punctuation included: its label and its change text."
+        },
+        { "name": "dataDiffSelectAll", "type": "string" },
+        {
+          "name": "dataDiffSelectRow",
+          "type": "(parts: { row: string; change: string }) => string",
+          "doc": "The name of a row's checkbox: the row's label and its change text."
+        },
+        {
+          "name": "dataDiffTotals",
+          "type": "(counts: { removals: number; additions: number; updates: number }) => string",
+          "doc": "The live summary of the selection: how many selected rows each change kind has. All three are 0 when nothing is selected."
+        },
+        { "name": "datePickerOpenCalendar", "type": "string" },
+        { "name": "dialogClose", "type": "string" },
+        { "name": "dropZonePrompt", "type": "string" },
+        { "name": "fileTriggerLabel", "type": "string" },
+        { "name": "headerNavCloseNavigation", "type": "string" },
+        { "name": "headerNavNavigationName", "type": "string" },
+        { "name": "headerNavOpenNavigation", "type": "string" },
+        { "name": "inputTagsName", "type": "string" },
+        { "name": "lightboxClose", "type": "string" },
+        { "name": "lightboxName", "type": "string" },
+        { "name": "lightboxNext", "type": "string" },
+        { "name": "lightboxPrevious", "type": "string" },
+        { "name": "messageActions", "type": "string" },
+        { "name": "messageFollowUps", "type": "string" },
+        { "name": "messageSourceCount", "type": "(count: number) => string" },
+        { "name": "messageStreaming", "type": "string" },
+        { "name": "multiSelectClearSearch", "type": "string" },
+        { "name": "multiSelectEmptyDescription", "type": "string" },
+        { "name": "multiSelectEmptyTitle", "type": "string" },
+        { "name": "multiSelectOptions", "type": "string" },
+        { "name": "multiSelectPlaceholder", "type": "string" },
+        { "name": "multiSelectReset", "type": "string" },
+        { "name": "multiSelectSearch", "type": "string" },
+        { "name": "multiSelectSelectAll", "type": "string" },
+        { "name": "multiSelectSelectedCount", "type": "(count: number) => string" },
+        {
+          "name": "multiSelectStatus",
+          "type": "(state: { required: boolean; invalid: boolean }) => string",
+          "doc": "The hidden state text of the trigger; called only when the field is required or invalid."
+        },
+        { "name": "progressBarLoading", "type": "string" },
+        { "name": "promptComposerAttach", "type": "string" },
+        { "name": "promptComposerAttachments", "type": "string" },
+        { "name": "promptComposerCommands", "type": "string" },
+        { "name": "promptComposerDictation", "type": "string" },
+        { "name": "promptComposerInput", "type": "string" },
+        { "name": "promptComposerModel", "type": "string" },
+        { "name": "promptComposerPending", "type": "string" },
+        { "name": "promptComposerRemoveAttachment", "type": "(attachment: string) => string" },
+        { "name": "promptComposerSend", "type": "string" },
+        { "name": "promptComposerSources", "type": "string" },
+        { "name": "promptComposerStop", "type": "string" },
+        { "name": "promptComposerSuggestionHint", "type": "string" },
+        { "name": "searchFieldClear", "type": "string" },
+        { "name": "selectPlaceholder", "type": "string" },
+        { "name": "sidebarAccountOffline", "type": "string" },
+        { "name": "sidebarAccountOnline", "type": "string" },
+        { "name": "sidebarAccountOptions", "type": "string" },
+        { "name": "sidebarCloseNavigation", "type": "string" },
+        { "name": "sidebarDismiss", "type": "string" },
+        { "name": "sidebarNavigationName", "type": "string" },
+        { "name": "sidebarOpenNavigation", "type": "string" },
+        { "name": "sidebarSearch", "type": "string" },
+        { "name": "sidebarToggle", "type": "string" },
+        { "name": "skeletonLoading", "type": "string" },
+        { "name": "tabsScrollDown", "type": "string" },
+        { "name": "tabsScrollLeft", "type": "string" },
+        { "name": "tabsScrollRight", "type": "string" },
+        { "name": "tabsScrollUp", "type": "string" },
+        { "name": "tagSelectName", "type": "string" },
+        { "name": "tagSelectRemove", "type": "(tag: string) => string" },
+        { "name": "textEditorAlignCenter", "type": "string" },
+        { "name": "textEditorAlignLeft", "type": "string" },
+        { "name": "textEditorAlignRight", "type": "string" },
+        { "name": "textEditorBold", "type": "string" },
+        { "name": "textEditorBulletList", "type": "string" },
+        { "name": "textEditorCancel", "type": "string" },
+        { "name": "textEditorCharactersLeft", "type": "(count: number) => string" },
+        { "name": "textEditorColorPicker", "type": "string" },
+        { "name": "textEditorCustomColorName", "type": "string" },
+        { "name": "textEditorCustomColor", "type": "string" },
+        { "name": "textEditorDescribeEdits", "type": "string" },
+        { "name": "textEditorDiscard", "type": "string" },
+        { "name": "textEditorDismiss", "type": "string" },
+        { "name": "textEditorEditFailed", "type": "string" },
+        { "name": "textEditorEditPending", "type": "string" },
+        { "name": "textEditorEditReady", "type": "string" },
+        { "name": "textEditorFewerActions", "type": "string" },
+        { "name": "textEditorFontFamily", "type": "string" },
+        { "name": "textEditorFontSize", "type": "string" },
+        { "name": "textEditorGenerate", "type": "string" },
+        { "name": "textEditorImagePrompt", "type": "string" },
+        { "name": "textEditorInsertImage", "type": "string" },
+        { "name": "textEditorInsertLink", "type": "string" },
+        { "name": "textEditorItalic", "type": "string" },
+        { "name": "textEditorKeep", "type": "string" },
+        { "name": "textEditorLinkPrompt", "type": "string" },
+        { "name": "textEditorMoreActions", "type": "string" },
+        { "name": "textEditorSelectionActions", "type": "string" },
+        { "name": "textEditorSelectionToolbar", "type": "string" },
+        { "name": "textEditorSend", "type": "string" },
+        { "name": "textEditorTextColor", "type": "string" },
+        { "name": "textEditorToolbar", "type": "string" },
+        { "name": "textEditorTryAgain", "type": "string" },
+        { "name": "textEditorUnderline", "type": "string" },
+        { "name": "themePickerName", "type": "string" },
+        { "name": "themePickerRandomName", "type": "string" },
+        { "name": "themePickerRandom", "type": "string" },
+        { "name": "toastDismiss", "type": "string" },
+        { "name": "toastFallbackTitle", "type": "string" },
+        { "name": "toastRegion", "type": "string" },
+        { "name": "treeToggle", "type": "string" }
+      ]
+    },
+    {
       "id": "mux-provider#MuxProviderProps",
       "name": "MuxProviderProps",
       "module": "mux-provider",
@@ -80,13 +297,20 @@
         { "entry": ".", "name": "MuxProviderProps" }
       ],
       "owner": "package-level",
-      "text": "type MuxProviderProps = {\n  locale?: string;\n  navigate?: (href: string) => void;\n  useHref?: (href: string) => string;\n  children?: React.ReactNode;\n};",
+      "text": "type MuxProviderProps = {\n  locale?: string;\n  labels?: Partial<MuxLabels>;\n  navigate?: (href: string) => void;\n  useHref?: (href: string) => string;\n  children?: React.ReactNode;\n};",
       "members": [
         {
           "name": "locale",
           "optional": true,
           "type": "string",
-          "doc": "The BCP 47 language tag components format numbers and dates in and read their text direction from, such as `de-DE`\nor `ar-EG`. Pass the same value on the server and the client so the markup hydrates unchanged. Without it,\ncomponents render `en-US` on the server and switch to the browser's language after hydration."
+          "doc": "The BCP 47 language tag components format numbers and dates in and read their text direction from, such as `de-DE`\nor `ar-EG`. Pass the same value on the server and the client so the markup hydrates unchanged. Without it,\ncomponents render `en-US` on the server and switch to the browser's language after hydration. A nested provider\nwithout one keeps its parent's."
+        },
+        {
+          "name": "labels",
+          "optional": true,
+          "type": "Partial<MuxLabels>",
+          "refs": ["mux-labels#MuxLabels"],
+          "doc": "Replaces the strings components write on their own, such as Dialog's close button name, key by key. A key left\nout, or given as undefined, null or a blank string, keeps the enclosing provider's string, or the English one in\n`MUXUI_DEFAULT_LABELS`. A label prop on a component instance, such as Banner's `dismissLabel`, still wins."
         },
         {
           "name": "navigate",
@@ -101,7 +325,8 @@
           "doc": "Turns a link's `href` into the URL the browser shows, such as a router's base path joined to it. It runs as a hook."
         },
         { "name": "children", "optional": true, "type": "React.ReactNode" }
-      ]
+      ],
+      "refs": ["mux-labels#MuxLabels"]
     },
     {
       "id": "themes#MuxUIMonochromeThemeId",

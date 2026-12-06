@@ -34,6 +34,7 @@ import { observeReducedMotion } from './motion.mjs';
 import { observeAncestorAttributes } from './motion-geometry.mjs';
 import { useMotionLayout, useMotionLifecycle } from './motion-components.mjs';
 import { IconButton } from './supplemental/icon-button.ts';
+import { useMuxLabels } from './mux-labels.ts';
 import type { ColorMode } from './supplemental/color-mode.ts';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -279,13 +280,15 @@ const DropZoneDisabledContext = React.createContext(false);
  * MuxUI owns the public callback shape while RAC owns drop, clipboard, hover, and focus semantics.
  */
 export const DropZone: ForwardRefExoticComponent<DropZoneProps & RefAttributes<HTMLDivElement>> = React.forwardRef<HTMLDivElement, DropZoneProps>(function DropZone({
-  children = 'Drop files here',
+  children: suppliedChildren,
   disabled = false,
   onDrop,
   onActivate,
   className,
   ...props
 }, ref) {
+  const labels = useMuxLabels();
+  const children = suppliedChildren === undefined ? labels.dropZonePrompt : suppliedChildren;
   const disabledRef = React.useRef(disabled);
   disabledRef.current = disabled;
   const handleDrop = React.useCallback((event: DropEvent) => {
@@ -343,7 +346,7 @@ export interface FileTriggerProps extends FileTriggerOwnProps {
 
 /** RAC resets the native input before each press, preserving same-file selection behavior. */
 export const FileTrigger: ForwardRefExoticComponent<FileTriggerProps & RefAttributes<HTMLInputElement>> = React.forwardRef<HTMLInputElement, FileTriggerProps>(function FileTrigger({
-  children = 'Choose files',
+  children: suppliedChildren,
   acceptedFileTypes,
   allowsMultiple = false,
   acceptDirectory = false,
@@ -353,6 +356,8 @@ export const FileTrigger: ForwardRefExoticComponent<FileTriggerProps & RefAttrib
   className,
   ...props
 }, ref) {
+  const labels = useMuxLabels();
+  const children = suppliedChildren === undefined ? labels.fileTriggerLabel : suppliedChildren;
   // A disabled DropZone around the trigger wins over its own disabled prop.
   const triggerDisabled = React.useContext(DropZoneDisabledContext) || disabled;
   const disabledRef = React.useRef(triggerDisabled);
@@ -443,6 +448,7 @@ interface DialogContentProps {
 }
 
 function DialogContent({ title, description, actions, children, ariaLabel, dismissable, presentation, explicitClose, className, panelClassName, titleClassName, descriptionClassName, contentClassName, actionsClassName, closeClassName, contentRef, 'aria-describedby': ariaDescribedby, ...props }: DialogContentProps) {
+  const labels = useMuxLabels();
   const descriptionId = React.useId();
   const describedby = [ariaDescribedby, description !== undefined && description !== null ? descriptionId : undefined].filter(Boolean).join(' ') || undefined;
   const triggerState = React.useContext(AriaOverlayTriggerStateContext);
@@ -458,7 +464,7 @@ function DialogContent({ title, description, actions, children, ariaLabel, dismi
     description !== undefined && description !== null ? React.createElement('p', { id: descriptionId, className: classNames('muxui-dialog__description', descriptionClassName) }, description) : null,
     React.createElement('div', { className: classNames('muxui-dialog__content', contentClassName) }, children),
     actions !== undefined && actions !== null ? React.createElement('div', { className: classNames('muxui-dialog__actions', actionsClassName) }, actions) : null,
-    dismissable ? React.createElement(IconButton, { slot: 'close', size: 'sm', className: classNames('muxui-dialog__close', closeClassName), 'aria-label': 'Close dialog' }, React.createElement(XIcon, { className: 'muxui-dialog__close-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })) : null);
+    dismissable ? React.createElement(IconButton, { slot: 'close', size: 'sm', className: classNames('muxui-dialog__close', closeClassName), 'aria-label': labels.dialogClose }, React.createElement(XIcon, { className: 'muxui-dialog__close-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })) : null);
   return React.createElement(AriaOverlayTriggerStateContext.Provider, { value: explicitCloseState }, dialog);
 }
 
@@ -1209,7 +1215,6 @@ const ToastContext = React.createContext<{
   dispose: (id: string, settle?: boolean) => void;
   refresh: () => void;
 } | null>(null);
-const TOAST_FALLBACK_TITLE = 'Notification';
 const TOAST_PLACEMENTS = new Set(['top-start', 'top-end', 'bottom-start', 'bottom-end']);
 
 function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, closingKeys: Set<string>) {
@@ -1340,6 +1345,7 @@ interface ToastViewProps {
 }
 
 function ToastView({ toast, queue, placement, layoutVersion, onExitComplete, originRef, returnFocusRef }: ToastViewProps) {
+  const labels = useMuxLabels();
   const value = toast.content;
   const hasTitle = hasRenderableLabel(value.title);
   const nodeRef = React.useRef<HTMLElement | null>(null);
@@ -1371,9 +1377,9 @@ function ToastView({ toast, queue, placement, layoutVersion, onExitComplete, ori
   }, [lifecycleRef]);
   return React.createElement(AriaToast, { ref: setRef, toast, className: classNames('muxui-toast', value.className), ...{ 'data-muxui-variant': value.variant, 'data-muxui-toast-exiting': toast.isExiting || undefined, 'aria-hidden': toast.isExiting || undefined, inert: toast.isExiting || undefined } },
     React.createElement(AriaToastContent, { className: 'muxui-toast__content' },
-      React.createElement(AriaText, { slot: 'title', className: classNames('muxui-toast__title', hasTitle ? undefined : 'muxui-toast__title-fallback') }, hasTitle ? value.title : TOAST_FALLBACK_TITLE),
+      React.createElement(AriaText, { slot: 'title', className: classNames('muxui-toast__title', hasTitle ? undefined : 'muxui-toast__title-fallback') }, hasTitle ? value.title : labels.toastFallbackTitle),
       React.createElement(AriaText, { slot: 'description', className: 'muxui-toast__message' }, value.message)),
-    React.createElement(IconButton, { slot: 'close', size: 'sm', className: 'muxui-toast__dismiss', 'aria-label': 'Dismiss notification' }, React.createElement(XIcon, { className: 'muxui-toast__dismiss-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })));
+    React.createElement(IconButton, { slot: 'close', size: 'sm', className: 'muxui-toast__dismiss', 'aria-label': labels.toastDismiss }, React.createElement(XIcon, { className: 'muxui-toast__dismiss-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })));
 }
 
 /** What a notification added through the manager can say and do. */
@@ -1401,6 +1407,7 @@ export interface ToastProviderProps {
 /** Stable MuxUI facade over RAC's unstable queue/region implementation. */
 export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ children, maxVisible = 5, className, placement = 'top-end' }) {
   if (!TOAST_PLACEMENTS.has(placement)) throw new TypeError('Toast placement must be one of top-start, top-end, bottom-start, or bottom-end');
+  const labels = useMuxLabels();
   const queueRef = React.useRef<UNSTABLE_ToastQueue<ToastContent> | null>(null);
   if (!queueRef.current) queueRef.current = new UNSTABLE_ToastQueue({ maxVisibleToasts: normalizeMaxVisible(maxVisible) });
   const queue = queueRef.current;
@@ -1483,7 +1490,7 @@ export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ ch
     React.createElement('span', { ref: motionOriginRef, className: 'muxui-toast__motion-origin', hidden: true, 'aria-hidden': 'true' }),
     // The region reads the queue only through its subscribe, visibleToasts, add, close, pauseAll, resumeAll, and clear;
     // React Aria types it as the ToastQueue class, whose private members no other object has.
-    React.createElement(UNSTABLE_ToastRegion<ToastContent>, { ref: trackRegionFocus, queue: animatedQueue as unknown as UNSTABLE_ToastQueue<ToastContent>, className: classNames('muxui-toast__region', className), 'aria-label': 'Notifications', ...{ placement, 'data-muxui-placement': placement },
+    React.createElement(UNSTABLE_ToastRegion<ToastContent>, { ref: trackRegionFocus, queue: animatedQueue as unknown as UNSTABLE_ToastQueue<ToastContent>, className: classNames('muxui-toast__region', className), 'aria-label': labels.toastRegion, ...{ placement, 'data-muxui-placement': placement },
       children: ({ toast }) => React.createElement(ToastView, { toast, queue: animatedQueue, placement, layoutVersion, originRef: motionOriginRef, returnFocusRef, onExitComplete: animatedQueue.commitClose }) }));
 };
 
@@ -1501,7 +1508,7 @@ export function useToast(): ToastManager {
 export interface ToastOwnProps {
   /** What the notification says, in one short sentence. It is required, and a blank string does not count. */
   message: Exclude<ReactNode, null | undefined | boolean>;
-  /** Says what the message is about. Without one, the notification shows Notification. */
+  /** Says what the message is about. Without one, the notification shows the `toastFallbackTitle` label (Notification). */
   title?: ReactNode;
   /** How the notification looks, by what happened. It does not change how long the notification stays. */
   variant?: 'neutral' | 'success' | 'warning' | 'danger';

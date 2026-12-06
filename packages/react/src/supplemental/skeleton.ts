@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CSSProperties, ForwardRefExoticComponent, HTMLAttributes, RefAttributes } from 'react';
 import { cx, h, useIsomorphicLayoutEffect } from './part-utils.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /** The sizes of a Skeleton.Circle, the same as Avatar's. */
 export type SkeletonCircleSize = 'sm' | 'md' | 'lg';
@@ -10,7 +11,7 @@ export type SkeletonCircleSize = 'sm' | 'md' | 'lg';
  * (Decision 0031). The group is the one loading status; the shapes inside it are hidden from assistive technology.
  */
 type SkeletonOwnProps = {
-  /** The loading status assistive technology reads for the whole group, such as Loading comments. */
+  /** The loading status assistive technology reads for the whole group, such as Loading comments. Defaults to the `skeletonLoading` label (Loading). */
   label?: string;
 };
 
@@ -115,7 +116,8 @@ function setRef<T>(ref: React.ForwardedRef<T>, value: T | null) {
   else if (ref) ref.current = value;
 }
 
-const SkeletonRoot = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SkeletonRootProps>(function SkeletonRoot({ label = 'Loading', className, children, ...props }, ref) {
+const SkeletonRoot = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SkeletonRootProps>(function SkeletonRoot({ label, className, children, ...props }, ref) {
+  const labels = useMuxLabels();
   const group = React.useRef<HTMLDivElement | null>(null);
   const outlines = useOutlines(group);
   // useId's characters are not all valid in a url() reference.
@@ -125,7 +127,7 @@ const SkeletonRoot = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SkeletonRoot
     setRef(ref, node);
   }, [ref]);
   return h('div', { ...props, ref: attach, role: 'status', className: cx('muxui-skeleton', className) },
-    h('span', { className: 'muxui-skeleton__label' }, label),
+    h('span', { className: 'muxui-skeleton__label' }, label === undefined ? labels.skeletonLoading : label),
     children,
     // One band for the whole group, clipped to the shapes' outlines, so one transform animation sweeps them all.
     outlines.length > 0 && h('span', { className: 'muxui-skeleton__sweep', 'aria-hidden': true, style: { clipPath: `url(#${clipId})` } },

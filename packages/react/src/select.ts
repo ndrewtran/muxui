@@ -30,6 +30,7 @@ import { CollectionTrigger } from './collection-trigger.ts';
 import { fieldError, lateErrorScope } from './field-error.ts';
 import type { FieldValidationProps, MuxUIAccessibleName, NamedFieldProps } from './fields.ts';
 import type { MuxUIPlacement } from './overlays.ts';
+import { useMuxLabels } from './mux-labels.ts';
 
 // The props each part defines, as one type per part: the catalog's web.react API is derived from them
 // (Decision 0031), the root's as the family-level block and every other part's under partApis. Each is a
@@ -71,7 +72,7 @@ export type SelectOwnProps = {
   invalid?: boolean;
   /** The form field name. A named Select submits the selected item's id, not the item's `value`. */
   name?: string;
-  /** The text the default trigger shows while nothing is selected. */
+  /** The text the default trigger shows while nothing is selected. Defaults to the `selectPlaceholder` label (Select an option). */
   placeholder?: string;
   /** Composes the field from Select parts in place of the default trigger, popup, and list; the simple `items`, `selectedContent`, and `trigger` are then not rendered. The `label`, `description`, and `errorMessage` still render. */
   children?: ReactNode;
@@ -188,8 +189,10 @@ function selectChildrenProvideLabel(children: ReactNode): boolean {
 }
 
 export const Select: SelectComponent = /*#__PURE__*/ (() => {
-  const Select = React.forwardRef<HTMLDivElement, SelectRootProps>(function SelectRoot({ label, description, errorMessage, items, value, defaultValue, open, defaultOpen = false, onOpenChange, onChange, disabled = false, readOnly = false, required = false, invalid = false, placeholder = 'Select an option', selectedContent, trigger, placement = SELECT_GEOMETRY.placement, offset = SELECT_GEOMETRY.offset, crossOffset = SELECT_GEOMETRY.crossOffset, shouldFlip = SELECT_GEOMETRY.shouldFlip, containerPadding = SELECT_GEOMETRY.containerPadding, anchorRef, modal = true, size = 'md', name, children, className, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...props }, ref) {
+  const Select = React.forwardRef<HTMLDivElement, SelectRootProps>(function SelectRoot({ label, description, errorMessage, items, value, defaultValue, open, defaultOpen = false, onOpenChange, onChange, disabled = false, readOnly = false, required = false, invalid = false, placeholder: suppliedPlaceholder, selectedContent, trigger, placement = SELECT_GEOMETRY.placement, offset = SELECT_GEOMETRY.offset, crossOffset = SELECT_GEOMETRY.crossOffset, shouldFlip = SELECT_GEOMETRY.shouldFlip, containerPadding = SELECT_GEOMETRY.containerPadding, anchorRef, modal = true, size = 'md', name, children, className, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...props }, ref) {
     if (!selectChildrenProvideLabel(children)) accessibleName({ label, ariaLabel, ariaLabelledby }, 'Select');
+    const labels = useMuxLabels();
+    const placeholder = suppliedPlaceholder === undefined ? labels.selectPlaceholder : suppliedPlaceholder;
     if (trigger !== undefined && (!React.isValidElement(trigger) || trigger.type !== 'button')) throw new TypeError('Select trigger must be a native button element');
     const resolvedSize = normalizeChoiceControlSize(size, 'Select');
     const geometry = overlayGeometry({ placement, offset, crossOffset, shouldFlip, containerPadding }, SELECT_GEOMETRY, 'Select');

@@ -99,7 +99,7 @@
               "name": "placeholder",
               "optional": true,
               "type": "string",
-              "doc": "The text the default trigger shows while nothing is selected."
+              "doc": "The text the default trigger shows while nothing is selected. Defaults to the `selectPlaceholder` label (Select an option)."
             },
             {
               "name": "children",
@@ -285,7 +285,7 @@
               "name": "placeholder",
               "optional": true,
               "type": "string",
-              "doc": "The text the default trigger shows while nothing is selected."
+              "doc": "The text the default trigger shows while nothing is selected. Defaults to the `selectPlaceholder` label (Select an option)."
             },
             {
               "name": "selectedContent",
@@ -868,7 +868,7 @@
           "name": "placeholder",
           "optional": true,
           "type": "string",
-          "doc": "The text the default trigger shows while nothing is selected."
+          "doc": "The text the default trigger shows while nothing is selected. Defaults to the `selectPlaceholder` label (Select an option)."
         },
         {
           "name": "children",

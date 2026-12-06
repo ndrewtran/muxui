@@ -68,7 +68,7 @@
               "name": "invalidFallback",
               "optional": true,
               "type": "React.ReactNode",
-              "doc": "What replaces the whole content when baseUrl is invalid or the source fails a limit."
+              "doc": "What replaces the whole content when baseUrl is invalid or the source fails a limit. Markdown reads no MuxProvider labels, so pass translated text here."
             }
           ],
           "ref": { "type": "HTMLDivElement" },
@@ -101,7 +101,7 @@
           "name": "invalidFallback",
           "optional": true,
           "type": "React.ReactNode",
-          "doc": "What replaces the whole content when baseUrl is invalid or the source fails a limit."
+          "doc": "What replaces the whole content when baseUrl is invalid or the source fails a limit. Markdown reads no MuxProvider labels, so pass translated text here."
         }
       ]
     },

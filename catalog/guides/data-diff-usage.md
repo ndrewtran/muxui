@@ -26,7 +26,7 @@ The Basic React DataDiff example proposes additions and removals. The Controlled
 ## Content
 
 - Make `label` a visible heading that says what is under review, such as Proposed token cleanup.
-- Use `description` to say what Apply will do. The default is Select changes to apply.
+- Use `description` to say what Apply will do. The default is the `dataDiffDescription` label of `MuxProvider`, Select changes to apply.
 - Keep column labels short. Long values wrap inside their cells.
 - `applyLabel` replaces the whole button label, which is otherwise Apply with the count of selected changes.
 

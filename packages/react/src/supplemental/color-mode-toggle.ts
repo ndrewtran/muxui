@@ -8,6 +8,7 @@ import type { ButtonSize, ButtonVariant } from '../button.ts';
 import { assertColorModePersistence, useColorMode } from './color-mode.ts';
 import type { ColorMode } from './color-mode.ts';
 import { h, cx } from './part-utils.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 export type { ColorMode };
 
@@ -129,6 +130,7 @@ export const ColorModeToggle: ForwardRefExoticComponent<ColorModeToggleProps & R
   if (drawn === 'animated' && (icons !== undefined || recipe !== 'ghost')) throw new TypeError('An animated ColorModeToggle takes no icons or variant; set appearance="icon" for them.');
   const maskId = `mask${React.useId().replace(/[^\w-]/gu, '-')}`;
   const { choice, select } = useColorMode({ mode, defaultMode, storageKey, persist, followSystem: false });
+  const labels = useMuxLabels();
   const update = (selected: boolean) => {
     const next = selected ? 'dark' : 'light';
     select(next);
@@ -145,5 +147,5 @@ export const ColorModeToggle: ForwardRefExoticComponent<ColorModeToggleProps & R
       icons === undefined ? h(dark ? MoonIcon : SunIcon, { className: 'muxui-color-mode-toggle__icon', 'aria-hidden': 'true', focusable: 'false' }) : dark ? icons.dark : icons.light))
     : glyph(maskId);
   // React Aria's props type the handlers on Element, and these on the label; the rest is the label's native attributes.
-  return h(AriaSwitch, { ...(props as AriaSwitchProps), ref, 'aria-label': props['aria-label'] ?? 'Toggle dark mode', isSelected: dark, isDisabled: disabled, onChange: update, ...host }, drawing, children);
+  return h(AriaSwitch, { ...(props as AriaSwitchProps), ref, 'aria-label': props['aria-label'] ?? labels.colorModeToggleName, isSelected: dark, isDisabled: disabled, onChange: update, ...host }, drawing, children);
 });

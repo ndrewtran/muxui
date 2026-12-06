@@ -3,6 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
+import { MUXUI_DEFAULT_LABELS } from '../../react/src/mux-labels.ts';
 
 const repositoryRoot = resolve(import.meta.dirname, '../../..');
 const read = (path) => readFile(resolve(repositoryRoot, path), 'utf8');
@@ -10,6 +11,16 @@ const reactRequire = createRequire(resolve(repositoryRoot, 'packages/react/packa
 const ts = reactRequire('typescript-6');
 const reference = (slug) => read(`packages/react/reference/${slug}.json`).then(JSON.parse);
 const derivedApi = (slug) => read(`packages/react/api/${slug}.json`).then(JSON.parse);
+
+/**
+ * A prop's default: its derived default, or, for a prop that falls back to a MuxProvider label, the label its
+ * derived description names and that label's English text.
+ */
+function propDefault(api, prop) {
+  if (Object.hasOwn(api.defaults, prop)) return { value: api.defaults[prop] };
+  const label = /Defaults to the `(\w+)` label/u.exec(api.propDetails[prop].description ?? '')?.[1];
+  return label === undefined ? {} : { label, value: MUXUI_DEFAULT_LABELS[label] };
+}
 
 /** The section of a guide under `## heading`. */
 function section(markdown, heading) {
@@ -362,10 +373,16 @@ const contradictedAbsences = (markdown, api) => absenceClaims(markdown).claimed
 // or import path in prose unless a check compares it with the block. Every code span in the
 // guide of each component with a derived API is checked here.
 test('every API name a derived component\'s guide states is in its derived API or the React package', async () => {
-  const [reactPackage, readme, components] = await Promise.all([
+  const [reactPackage, readme, components, packageLevel] = await Promise.all([
     read('packages/react/package.json').then(JSON.parse),
     read('packages/react/README.md'),
     readdir(resolve(repositoryRoot, 'catalog/components')),
+    reference('package-level'),
+  ]);
+  // The package-level exports, such as MuxProvider, and the MuxLabels keys a guide may name in prose; never example attributes.
+  const packageNames = new Set([
+    ...packageLevel.exports.map(({ name }) => name),
+    ...packageLevel.types.find(({ name }) => name === 'MuxLabels').members.map(({ name }) => name),
   ]);
   const derivedSlugs = (await readdir(resolve(repositoryRoot, 'packages/react/api'))).map((file) => file.replace(/\.json$/u, '')).sort();
   assert.deepEqual(Object.keys(GUIDES).sort(), derivedSlugs.filter((slug) => !WITHOUT_GUIDE.includes(slug)), 'each derived component\'s guide is checked');
@@ -402,7 +419,7 @@ test('every API name a derived component\'s guide states is in its derived API o
       assert.deepEqual(missingFromOwner((await derivedApi(owner)).api, spans), [], `${slug} guide states ${owner} spans its derived API does not own`);
     }
     const unchecked = [...prose.matchAll(/`([^`]+)`/gu)].map(([, span]) => span.replace(/\s+/gu, ' '))
-      .filter((span) => !proseChecked.has(span) && !attribute(span) && span !== layerOrder && !absent.includes(span));
+      .filter((span) => !proseChecked.has(span) && !packageNames.has(span) && !attribute(span) && span !== layerOrder && !absent.includes(span));
     assert.deepEqual(unchecked, [], `${slug} guide`);
     // An example imports from the package and gives the component only checked attributes.
     for (const code of fences) {
@@ -626,11 +643,13 @@ test('the defaults and finite values the derived guides state are their derived 
   const [markdownRecord, markdownApi] = await Promise.all([read('catalog/components/markdown/artifact.json').then(JSON.parse), derivedApi('markdown')]);
   assert.ok(markdownRecord.bindings['web.react'].behavior.some((line) => line.includes(`defaults to the text ${markdownApi.api.defaults.invalidFallback}.`)));
 
-  // DataDiff states its row kinds and its description default.
+  // DataDiff states its row kinds and its description default, the MuxProvider label it falls back to.
   const [dataDiff, dataDiffApi] = await Promise.all([guide('data-diff'), derivedApi('data-diff')]);
   const kinds = /already marked as ([a-z, ]+), and DataDiff/u.exec(dataDiff)?.[1].split(/, (?:or )?/u) ?? [];
   assert.deepEqual(kinds.sort(), [...new Set(literals(dataDiffApi.api.types.DataDiffRow.type, dataDiffApi.api.types, 'kind'))].sort());
-  assert.match(dataDiff, new RegExp(`The default is ${dataDiffApi.api.defaults.description}\\.`, 'u'));
+  const description = propDefault(dataDiffApi.api, 'description');
+  assert.ok(description.label, 'DataDiff.description falls back to a MuxProvider label');
+  assert.match(dataDiff, new RegExp(`The default is the \`${description.label}\` label of \`MuxProvider\`, ${description.value}\\.`, 'u'));
 });
 
 function assertCardChoices(guide, api) {
@@ -681,7 +700,7 @@ const DEFAULT_STATEMENTS = [
 function assertDefaultStatement(guide, api, prop, pattern) {
   const match = pattern.exec(guide);
   assert.ok(match, `the guide retains its checked ${prop} default statement`);
-  assert.equal(match[1], api.defaults[prop], `${prop} prose default`);
+  assert.equal(match[1], propDefault(api, prop).value, `${prop} prose default`);
 }
 
 test('the remaining inspected guide defaults equal their executed API defaults, including legal-value mutants', async () => {
@@ -689,7 +708,7 @@ test('the remaining inspected guide defaults equal their executed API defaults, 
     const [guide, { api }] = await Promise.all([read(`catalog/guides/${slug}-usage.md`), derivedApi(owner)]);
     assertDefaultStatement(guide, api, prop, pattern);
     const match = pattern.exec(guide);
-    assert.notEqual(alternative, api.defaults[prop], `${slug}.${prop} mutation changes the default`);
+    assert.notEqual(alternative, propDefault(api, prop).value, `${slug}.${prop} mutation changes the default`);
     if (api.propDetails[prop].enum) assert.ok(api.propDetails[prop].enum.includes(alternative), `${slug}.${prop} mutant remains legal`);
     const mutant = guide.replace(match[0], match[0].replace(match[1], alternative));
     assert.throws(() => assertDefaultStatement(mutant, api, prop, pattern), /prose default/u, `${slug}.${prop} rejects another legal default`);

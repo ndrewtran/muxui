@@ -10,6 +10,8 @@ import { classNames, accessibleName } from './control-utils.ts';
 import { textContent, keySet, keyList } from './collection-items.ts';
 import type { MuxUICollectionItem, MuxUISelection, NormalizedItem } from './collection-items.ts';
 import type { MuxUIAriaAccessibleName } from './fields.ts';
+import { useMuxLabels } from './mux-labels.ts';
+import type { MuxLabels } from './mux-labels.ts';
 
 /** A node of the tree: its nested items are `children`, or else `items`. */
 export interface MuxUITreeItem extends MuxUICollectionItem {
@@ -122,7 +124,7 @@ function isTreeInteractiveTarget(target: EventTarget, boundary: Element): boolea
 type TreeItemStyle = CSSProperties & { '--muxui-tree-item-level': number };
 
 /** One row and its nested rows. `level` counts from 1 at the top and sets the row's indent through --muxui-tree-item-level. */
-function treeItem(item: NormalizedTreeItem, expansionTrigger: TreeExpansionTrigger, treeDisabled: boolean, level: number): ReactElement {
+function treeItem(item: NormalizedTreeItem, expansionTrigger: TreeExpansionTrigger, treeDisabled: boolean, level: number, labels: MuxLabels): ReactElement {
   const nested = item.children ?? [];
   const rowExpansionEnabled = expansionTrigger === 'row' && !treeDisabled && !item.disabled && nested.length > 0;
   const rowExpansion: { toggleKey: (() => void) | undefined } = { toggleKey: undefined };
@@ -148,16 +150,17 @@ function treeItem(item: NormalizedTreeItem, expansionTrigger: TreeExpansionTrigg
       children: ({ state }) => {
         rowExpansion.toggleKey = rowExpansionEnabled ? () => state.toggleKey(item.id) : undefined;
         return React.createElement('div', { className: 'muxui-tree__item-content' },
-          nested.length ? React.createElement(IconButton, { slot: 'chevron', 'aria-label': 'Toggle', disabled: item.disabled, className: 'muxui-tree__toggle' }, React.createElement(ChevronRightIcon, { className: 'muxui-tree__toggle-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })) : null,
+          nested.length ? React.createElement(IconButton, { slot: 'chevron', 'aria-label': labels.treeToggle, disabled: item.disabled, className: 'muxui-tree__toggle' }, React.createElement(ChevronRightIcon, { className: 'muxui-tree__toggle-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })) : null,
           React.createElement('span', { className: 'muxui-tree__item-label' }, item.label));
       },
     }),
-    nested.map((child) => React.cloneElement(treeItem(child, expansionTrigger, treeDisabled, level + 1), { key: child.id })));
+    nested.map((child) => React.cloneElement(treeItem(child, expansionTrigger, treeDisabled, level + 1, labels), { key: child.id })));
 }
 
 export const Tree: ForwardRefExoticComponent<TreeProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ (() => {
   const component = React.forwardRef<HTMLDivElement, TreeRenderProps>(function Tree({ items, selectedIds, defaultSelectedIds, expandedIds, defaultExpandedIds, onSelectionChange, onExpandedChange, onAction, selectionMode = 'single', expansionTrigger = 'row', disabled = false, children: _children, className, ...props }, ref) {
     accessibleName({ ariaLabel: props['aria-label'], ariaLabelledby: props['aria-labelledby'] }, 'Tree');
+    const labels = useMuxLabels();
     const normalizedExpansionTrigger = normalizeTreeExpansionTrigger(expansionTrigger);
     // normalizeTreeItems takes no items as an empty list, so an omitted list has no default here to state.
     const normalized = normalizeTreeItems(items);
@@ -189,7 +192,7 @@ export const Tree: ForwardRefExoticComponent<TreeProps & RefAttributes<HTMLDivEl
       // React Aria's Tree props name no isDisabled, and TypeScript accepts such a key in a call only from a spread.
       ...{ isDisabled: disabled },
       className: classNames('muxui-tree', className),
-    }, normalized.map((item) => React.cloneElement(treeItem(item, normalizedExpansionTrigger, disabled, 1), { key: item.id })));
+    }, normalized.map((item) => React.cloneElement(treeItem(item, normalizedExpansionTrigger, disabled, 1, labels), { key: item.id })));
     return React.createElement(TreeMotion, { rootRef: ref, controllerRef: motionControllerRef, children: tree });
   });
   component.displayName = 'Tree';

@@ -11,6 +11,7 @@ import { classNames, accessibleName } from './control-utils.ts';
 import { normalizeItems } from './collection-items.ts';
 import type { MuxUICollectionItem, MuxUIItems, NormalizedItem } from './collection-items.ts';
 import type { NamedFieldProps } from './fields.ts';
+import { useMuxLabels } from './mux-labels.ts';
 
 // The props ComboBox defines, as one type: the catalog's web.react API is derived from it (Decision 0031).
 // It is a type literal, so the public props type stays assignable to Record<string, unknown>, as it was before
@@ -111,6 +112,7 @@ function renderOption(item: NormalizedItem) {
 export const ComboBox: ForwardRefExoticComponent<ComboBoxProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ (() => {
   const component = React.forwardRef<HTMLDivElement, ComboBoxProps & DiscardedComboBoxProps>(function ComboBox({ label, description, errorMessage, items, sections, value, defaultValue, selectedId, defaultSelectedId, onChange, onSelect, disabled = false, readOnly = false, required = false, invalid = false, placeholder, size = 'md', name, children: _children, className, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...props }, ref) {
     accessibleName({ label, ariaLabel, ariaLabelledby }, 'ComboBox');
+    const labels = useMuxLabels();
     if (selectedId === '') throw new TypeError('ComboBox selectedId must be an item id, or null for no selection; an empty string is not an id');
     if (defaultSelectedId === '') throw new TypeError('ComboBox defaultSelectedId must be an item id; omit it for no selection');
     const resolvedSize = normalizeChoiceControlSize(size, 'ComboBox');
@@ -146,7 +148,7 @@ export const ComboBox: ForwardRefExoticComponent<ComboBoxProps & RefAttributes<H
       label !== undefined ? React.createElement(AriaLabel, { className: 'muxui-field-label' }, label) : null,
       React.createElement(AriaGroup, { className: 'muxui-combo-box__control' },
         React.createElement(AriaInput, { className: 'muxui-field-input', placeholder }),
-        React.createElement(IconButton, { className: 'muxui-combo-box__trigger', 'aria-label': 'Show options' },
+        React.createElement(IconButton, { className: 'muxui-combo-box__trigger', 'aria-label': labels.comboBoxShowOptions },
           React.createElement(ChevronDownIcon, { className: 'muxui-combo-box__arrow', 'aria-hidden': 'true', focusable: 'false', size: 16 }))),
       description !== undefined ? React.createElement(AriaText, { slot: 'description', className: 'muxui-field-description' }, description) : null,
       errorMessage !== undefined ? React.createElement(AriaFieldError, { className: 'muxui-field-error' }, errorMessage) : null,

@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:4ab938c4ee9a30cd2a1c45ac275a981c288f3453eaa35c0813028697dd30cb63 -->
+<!-- @generated-content-sha256: sha256:3815e9885c48ad71d716c4f4fa438f4c737104c9cdef72d9ed3a21fd37a9527d -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -47,7 +47,7 @@ Responsive dimension recipes are opt-in. Add `data-muxui-responsive` to a theme 
 
 `styles.css` loads the bundled Inter and Roboto Mono faces from `assets/fonts` as woff2 slices by script and falls back to a face's complete TTF only for a character no slice holds, so a page of Latin text fetches the 106 kB Latin slice of upright Inter instead of its 877 kB TTF. Playfair Display loads as its complete TTFs.
 
-## Locale and routing
+## Locale, labels and routing
 
 `MuxProvider` sets the application-wide context components read. Its `locale` prop is the language tag components format numbers and dates in and take their text direction from. Pass the locale the server detected, on the server and the client, so the markup hydrates unchanged; without one, components render `en-US` on the server and switch to the browser's language after hydration. Its optional `navigate` (and `useHref`) props hand the `href` of a `Link` or a breadcrumb to a client-side router instead of a page load. The provider renders no element; the page still owns `<html lang dir>`.
 
@@ -56,6 +56,36 @@ import { MuxProvider } from '@muxui/react';
 
 export function Root({ locale, children }: { locale: string; children: React.ReactNode }) {
   return <MuxProvider locale={locale}>{children}</MuxProvider>;
+}
+```
+
+Its `labels` prop replaces the strings components write on their own: accessible names such as Dialog's close button, visible text such as ColorModePicker's options, and live-region announcements. Pass any subset of `MuxLabels`. A key left out, or given as a blank string, keeps the enclosing provider's string, or the English one in `MUXUI_DEFAULT_LABELS`, and a nested provider overrides only the keys it sets. A string that embeds a value, such as a count, is a function of it, and it builds the whole phrase, punctuation included. A label prop on one instance, such as Banner's `dismissLabel`, still wins. The package ships English strings only. Theme preset names and TextEditor font names are not labels and stay as written, and Markdown reads no labels: pass its `invalidFallback`.
+
+- Place `MuxProvider` above `ToastProvider`: toasts read the labels where `ToastProvider` sits.
+- Define `labels` once, outside the component or in `useMemo`. A new object on each render re-renders every component that reads labels.
+- Pass the same `labels` on the server and the client, as with `locale`, so the markup hydrates unchanged.
+- A function cannot cross from a Server Component to a Client Component, so build a table with function labels in client code.
+
+```tsx
+'use client';
+import { MuxProvider, ToastProvider } from '@muxui/react';
+import type { MuxLabels } from '@muxui/react';
+
+const german: Partial<MuxLabels> = {
+  dialogClose: 'Dialog schließen',
+  calendarNextMonth: 'Nächster Monat',
+  calendarPreviousMonth: 'Vorheriger Monat',
+  colorModeLight: 'Hell',
+  colorModeDark: 'Dunkel',
+  multiSelectSelectedCount: (count) => `${count} ausgewählt`,
+};
+
+export function Root({ children }: { children: React.ReactNode }) {
+  return (
+    <MuxProvider locale="de-DE" labels={german}>
+      <ToastProvider>{children}</ToastProvider>
+    </MuxProvider>
+  );
 }
 ```
 

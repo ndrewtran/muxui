@@ -34,7 +34,6 @@
       "actions": [],
       "dismissible": false,
       "defaultDismissed": false,
-      "dismissLabel": "Dismiss notice",
       "alert": false
     },
     "propDetails": {
@@ -167,14 +166,14 @@
           "kind": "string"
         },
         "required": false,
-        "description": "The dismiss button's accessible name."
+        "description": "The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice)."
       },
       "label": {
         "type": {
           "kind": "string"
         },
         "required": false,
-        "description": "The region's accessible name. Without it the title names the region, and without a title it is Notice. Page only."
+        "description": "The region's accessible name. Without it the title names the region, and without a title the `bannerName` label (Notice) does. Page only."
       },
       "alert": {
         "type": {

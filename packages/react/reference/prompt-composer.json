@@ -17,7 +17,7 @@
               "name": "inputLabel",
               "optional": true,
               "type": "string",
-              "doc": "The accessible name of the textarea, when `inputProps` gives it neither an `aria-label` nor an `aria-labelledby`."
+              "doc": "The accessible name of the textarea, when `inputProps` gives it neither an `aria-label` nor an `aria-labelledby`. Defaults to the `promptComposerInput` label (Message)."
             },
             {
               "name": "value",
@@ -208,7 +208,7 @@
           "name": "inputLabel",
           "optional": true,
           "type": "string",
-          "doc": "The accessible name of the textarea, when `inputProps` gives it neither an `aria-label` nor an `aria-labelledby`."
+          "doc": "The accessible name of the textarea, when `inputProps` gives it neither an `aria-label` nor an `aria-labelledby`. Defaults to the `promptComposerInput` label (Message)."
         },
         {
           "name": "value",
