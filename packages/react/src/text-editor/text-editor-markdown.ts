@@ -38,8 +38,9 @@
  * - Both ways, formatting edges: bold, italic or strike that starts or ends on a space, or on punctuation that a letter
  *   touches from outside, gives up that space or punctuation, as Markdown cannot open or close it there. Where a
  *   paragraph still would not read back as written, each stretch between the spaces of its plain text that would not
- *   is written with the marks that go on past others closed and opened again around them, and failing that drops its
- *   italic, then strike, then bold, until it does, so the rest of the paragraph keeps its formatting.
+ *   is written with the marks that go on past others closed and opened again around them, or inside a link they go on
+ *   around, and failing that drops its italic, then strike, then bold, until it does, so the rest of the paragraph keeps
+ *   its formatting.
  */
 import type { TextEditorBlockNode, TextEditorDocument, TextEditorInlineNode, TextEditorListItemNode, TextEditorMark } from './index.ts';
 import { normalizeAddress } from './text-editor-address.ts';
@@ -662,25 +663,27 @@ function lastWritten(runs: readonly Run[], unit: Unit): string {
  * Where a mark can be written over units. An opening delimiter must be followed by something other than a space, and
  * by punctuation only when a letter does not touch it from outside; a closing one likewise mirrored. So a span gives up
  * (cuts) the spaces and such punctuation at its edges, and a link at an edge that a letter touches from outside is
- * demoted: the mark is then written inside the link's text. `outside` is the character before and after the units.
+ * demoted: the mark is then written inside the link's text. `outside` is the character before and after the units. With
+ * `apart`, no span reaches over a link, so every link holds its own marks.
  */
-function markRanges(runs: readonly Run[], units: readonly Unit[], mark: EmphasisMark, outside: readonly [string, string]): Ranges {
+function markRanges(runs: readonly Run[], units: readonly Unit[], mark: EmphasisMark, outside: readonly [string, string], apart = false): Ranges {
   const ranges: [number, number][] = [];
   const demoted = new Set<number>();
   const cuts = new Map<number, [number, number]>();
   const before = (index: number) => (index === 0 ? outside[0] : lastWritten(runs, units[index - 1]));
   const after = (index: number) => (index === units.length - 1 ? outside[1] : firstWritten(runs, units[index + 1]));
+  const carried = (unit: Unit) => (apart && unit.kind === 'link' ? false : carries(runs, unit, mark));
   let index = 0;
   while (index < units.length) {
-    if (carries(runs, units[index], mark) !== true) {
+    if (carried(units[index]) !== true) {
       index += 1;
       continue;
     }
     let last = index;
     for (let next = index + 1; next < units.length; next += 1) {
-      const carried = carries(runs, units[next], mark);
-      if (carried === false) break;
-      if (carried) last = next;
+      const holds = carried(units[next]);
+      if (holds === false) break;
+      if (holds) last = next;
     }
     let start = index;
     let end = last;
@@ -798,26 +801,25 @@ function canonicalRuns(input: readonly Run[], heading: boolean): Run[] {
 // ---------------------------------------------------------------------------------------------------------------------
 // Writing inline content
 
-type Style = { readonly bold: string; readonly italic: string; readonly strike: string; readonly alternate: boolean; readonly reopen: boolean };
+type Style = { readonly bold: string; readonly italic: string; readonly strike: string; readonly alternate: boolean; readonly reopen: boolean; readonly apart: boolean };
 // `reopens` notes a boundary where a reopening style would differ, so that one is tried only where it can differ.
 type WriteState = { readonly out: string[]; lineStart: boolean; readonly style: Style; reopens: boolean };
 // `**` and `*` by default; `__` or `_` where a delimiter would otherwise fuse with a closing one beside it. An underscore
 // cannot open or close inside a word, so the fourth style keeps the asterisks side by side, which CommonMark can still
 // part, as in `**b***c*`. Each is tried again reopening: where several delimiters would open after a letter or close
-// before one, the marks that go on there close first and open again, as in `*a*~~***b***~~`.
+// before one, the marks that go on there close first and open again, as in `*a*~~***b***~~`. A mark open around a link
+// cannot close inside it, so last each reopening style is tried with every link holding its own marks, as in
+// `[**a**~~***b***~~](…)**c**`.
 const STYLES: readonly Style[] = [
-  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: false },
-  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: false },
-  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: false },
-  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: false },
+  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: false, apart: false },
+  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: false, apart: false },
+  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: false, apart: false },
+  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: false, apart: false },
 ];
 // The same styles, reopening, in the same order.
-const REOPENING: readonly Style[] = [
-  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: true },
-  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: true },
-  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: true },
-  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: true },
-];
+const REOPENING: readonly Style[] = STYLES.map((style) => ({ ...style, reopen: true }));
+// The reopening styles with links apart.
+const APART: readonly Style[] = REOPENING.map((style) => ({ ...style, apart: true }));
 const DROPS: readonly (readonly EmphasisMark[])[] = [[], ['italic'], ['italic', 'strike'], ['italic', 'strike', 'bold']];
 
 const alternate = (delimiter: string) => (delimiter === '**' ? '__' : delimiter === '__' ? '**' : delimiter === '*' ? '_' : delimiter === '_' ? '*' : delimiter);
@@ -878,7 +880,7 @@ function delimiterRuns(delimiters: string): number {
 
 /** Writes units with the marks given, opening the mark that runs furthest outermost and reopening one that a closing mark interrupts. */
 function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonly EmphasisMark[], outside: readonly [string, string], state: WriteState) {
-  const plans = marks.map((mark) => ({ mark, ranges: markRanges(runs, units, mark, outside).ranges }));
+  const plans = marks.map((mark) => ({ mark, ranges: markRanges(runs, units, mark, outside, state.style.apart).ranges }));
   const ends = plans.map(({ ranges }) => {
     const reach = new Int32Array(units.length).fill(-1);
     for (const [start, end] of ranges) for (let unit = start; unit <= end; unit += 1) reach[unit] = end;
@@ -965,9 +967,9 @@ function readsAs(markdown: string, runs: readonly Run[], heading: boolean): bool
 }
 
 /**
- * The runs as Markdown in each delimiter style, then in each again reopening, then with italic, strike and bold dropped
- * in turn from `drops`, until one reads back as written, and the runs it holds; links and code always hold, so the last
- * attempt, with no emphasis left, is the fallback.
+ * The runs as Markdown in each delimiter style, then in each again reopening, then reopening with links apart where a
+ * link holds a mark, then with italic, strike and bold dropped in turn from `drops`, until one reads back as written,
+ * and the runs it holds; links and code always hold, so the last attempt, with no emphasis left, is the fallback.
  */
 function writeRuns(runs: readonly Run[], heading: boolean, lineStart: boolean, drops: readonly (readonly EmphasisMark[])[]): { markdown: string; written: readonly Run[] } {
   let fallback: { markdown: string; written: readonly Run[] } = { markdown: '', written: runs };
@@ -977,8 +979,9 @@ function writeRuns(runs: readonly Run[], heading: boolean, lineStart: boolean, d
       : run)));
     // Each style that reopens follows the others, tried where its own style met a boundary at which it writes otherwise.
     const reopening: Style[] = [];
-    for (const style of drop.length === 0 ? [...STYLES, ...REOPENING] : STYLES.slice(0, 1)) {
-      if (style.reopen && !reopening.includes(style)) continue;
+    const apart = drop.length === 0 && target.some((run) => run.kind === 'text' && run.link !== null && (run.bold || run.italic || run.strike));
+    for (const style of drop.length === 0 ? [...STYLES, ...REOPENING, ...(apart ? APART : [])] : STYLES.slice(0, 1)) {
+      if (style.reopen && !style.apart && !reopening.includes(style)) continue;
       const state: WriteState = { out: [], lineStart, style, reopens: false };
       writeUnits(target, topUnits(target), EMPHASIS, ['', ''], state);
       const markdown = state.out.join('');

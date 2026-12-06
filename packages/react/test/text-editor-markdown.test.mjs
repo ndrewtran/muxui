@@ -341,6 +341,34 @@ test('every word of two or three runs that share bold, italic or strike with the
   }
 });
 
+test('the same words with a link over any of their runs read back with every mark, also before inline code', () => {
+  const sets = [[bold], [italic], [strike], [bold, italic], [bold, strike], [italic, strike], [bold, italic, strike]];
+  const shares = (a, b) => a !== b && a.some((mark) => b.includes(mark));
+  const words = sets.flatMap((first) => sets.filter((second) => shares(first, second)).flatMap((second) => [
+    [first, second], ...sets.filter((third) => shares(second, third)).map((third) => [first, second, third]),
+  ]));
+  assert.equal(words.length, 168);
+  let count = 0;
+  for (const word of words) {
+    // The link over every run from `from` up to `to`, so over one run, an edge or all of them.
+    for (let from = 0; from < word.length; from += 1) {
+      for (let to = from + 1; to <= word.length; to += 1) {
+        const runs = word.map((marks, index) => t('abc'[index], ...(index >= from && index < to ? [link('https://example.org/'), ...marks] : marks)));
+        for (const value of [doc(p(...runs)), doc(p(...runs, t('x', mono)))]) {
+          assert.deepEqual(fromMarkdown(toMarkdown(value)), value, toMarkdown(value));
+          count += 1;
+        }
+      }
+    }
+  }
+  assert.equal(count, 1_836);
+  // Bold that goes on past a link whose runs hold strike and italic: inside the link, strike and italic cannot open after
+  // its first letter while bold stays open around it, so bold closes before the link and opens again inside it.
+  const value = doc(p(t('a', link('https://example.org/'), bold), t('b', link('https://example.org/'), bold, italic, strike), t('c', bold), t('x', mono)));
+  assert.deepEqual(fromMarkdown('[**a**~~***b***~~](https://example.org/)**c**`x`'), value);
+  assert.deepEqual(fromMarkdown(toMarkdown(value)), value, toMarkdown(value));
+});
+
 test('random adjacent and nested bold, italic and strike: a paragraph reads back as its space-separated words do alone', () => {
   const styles = [[], [bold], [italic], [strike], [bold, italic], [bold, strike], [italic, strike], [bold, italic, strike]];
   for (let seed = 1; seed <= 2000; seed += 1) {
