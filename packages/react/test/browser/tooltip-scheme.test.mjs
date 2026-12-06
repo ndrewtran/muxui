@@ -2,6 +2,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
+function channels(color) {
+  const srgb = color.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/u);
+  if (srgb) return [...srgb.slice(1, 4).map((value) => Number(value) * 255), Number(srgb[4] ?? 1)];
+  const rgb = color.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/u);
+  assert.ok(rgb, `unparsed colour ${color}`);
+  return [...rgb.slice(1, 4).map(Number), Number(rgb[4] ?? 1)];
+}
+
+function assertSameColor(actual, expected, message) {
+  const [left, right] = [channels(actual), channels(expected)];
+  assert.ok(left.every((value, index) => Math.abs(value - right[index]) <= (index === 3 ? 0.01 : 1)), `${message}: ${actual} against ${expected}`);
+}
+
+
 // A Tooltip draws the inverse of its page, so its content resolves in that inverse scheme: a tinted hint and a Mux UI
 // component inside resolve as they do on a page of the other scheme, with the page's preset theme and contrast, and an
 // open tooltip follows a scheme change on the page. A plain text tooltip keeps the surface, shadow, and text it has
@@ -20,15 +34,16 @@ const hintPaint = (page, id) => page.evaluate((selector) => {
   return { kbd: read(hint.querySelector('kbd'), ['background-color', 'color', 'border-top-color']), swatch: read(hint.querySelector('.muxui-color-swatch'), ['border-top-color']) };
 }, `#${id}`);
 
-// A token resolved on the page itself, outside the tooltip, through the property that uses it.
-const pageToken = (page, name, property = 'background-color') => page.evaluate(([token, cssProperty]) => {
+// A value resolved on the page itself, outside the tooltip, through the property that uses it.
+const pageValue = (page, value, property = 'background-color') => page.evaluate(([cssValue, cssProperty]) => {
   const probe = document.createElement('div');
-  probe.style.setProperty(cssProperty, `var(${token})`);
+  probe.style.setProperty(cssProperty, cssValue);
   document.body.append(probe);
-  const value = getComputedStyle(probe).getPropertyValue(cssProperty);
+  const resolved = getComputedStyle(probe).getPropertyValue(cssProperty);
   probe.remove();
-  return value;
-}, [name, property]);
+  return resolved;
+}, [value, property]);
+const pageToken = (page, name, property) => pageValue(page, `var(${name})`, property);
 
 const inverse = { light: 'dark', dark: 'light' };
 const CASES = [
@@ -76,17 +91,23 @@ for (const engine of browserEngines()) {
 
         await t.test(`on ${name} a plain text tooltip keeps its surface, shadow, and text`, async () => {
           await withPage({ ...axes, content: 'text', open: '1' }, async (page) => {
+            // The stylesheet names surface.emphasis and content.on-solid in both schemes. Dark is held to resolved colours
+            // that do not go through those roles, so a wrong role would show: the surface is neutral step 30, and the
+            // text is neutral step 100 mixed 85% with black.
             const [background, text] = axes.scheme === 'light'
-              ? ['--muxui-semantic-surface-emphasis', '--muxui-semantic-content-on-solid']
-              : ['--muxui-semantic-color-neutral-default-30', '--muxui-semantic-color-neutral-default-100'];
+              ? ['var(--muxui-semantic-surface-emphasis)', 'var(--muxui-semantic-content-on-solid)']
+              : ['var(--muxui-semantic-color-neutral-default-30)', 'color-mix(in srgb, var(--muxui-semantic-color-neutral-default-100) 85%, #000000)'];
             const painted = await page.locator('.muxui-tooltip').evaluate((node) => {
               const style = getComputedStyle(node);
               const text = [...node.querySelectorAll('*')].map((element) => getComputedStyle(element).color);
               return { background: style.backgroundColor, color: style.color, shadow: style.boxShadow, text };
             });
-            assert.deepEqual(painted, {
-              background: await pageToken(page, background),
-              color: await pageToken(page, text, 'color'),
+            // A preset's surfaces are composed over its page colour, so Chrome can serialize the surface as an sRGB mix
+            // 1/255 away from the plain step; the background is compared by channel, the rest exactly.
+            const { background: paintedBackground, ...rest } = painted;
+            assertSameColor(paintedBackground, await pageValue(page, background), 'tooltip surface');
+            assert.deepEqual(rest, {
+              color: await pageValue(page, text, 'color'),
               shadow: await pageToken(page, '--muxui-semantic-elevation-tooltip', 'box-shadow'),
               text: painted.text.map(() => painted.color),
             });

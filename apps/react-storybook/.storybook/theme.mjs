@@ -19,7 +19,9 @@ const MANAGER_TOKEN_IDS = Object.freeze({
   overlayScrim: 'semantic.overlay.scrim',
   surfaceSubtle: 'semantic.surface.subtle',
   surfaceCanvas: 'semantic.surface.canvas',
-  surfaceHover: 'semantic.surface.hover',
+  // semantic.surface.hover is translucent, but the manager chrome needs an opaque hover: Storybook's sidebar context
+  // menu button sits over the end of the row and uses this fill and glow to cover the item label. neutral-14 is the opaque step the translucent hover matches over the page.
+  surfaceHover: 'semantic.color.neutral-14',
   statusDanger: 'semantic.action.danger-background',
   statusSuccess: 'semantic.status.success',
   // The success surface is the same green in both modes, so its glyph stays dark.
@@ -1406,9 +1408,14 @@ html:has(style[id^='addon-backgrounds']) .docs-story {
   background: var(--muxui-semantic-action-danger-background) !important;
 }
 
-.sb-errordisplay_main .sb-errordisplay_code,
-.sb-errordisplay_main .sb-errordisplay_code * {
+/* The code block paints the translucent hover surface once; its descendants stay clear so it does not stack. */
+.sb-errordisplay_main .sb-errordisplay_code {
   background: var(--muxui-semantic-surface-hover) !important;
+  color: var(--muxui-semantic-content-strong) !important;
+}
+
+.sb-errordisplay_main .sb-errordisplay_code * {
+  background: transparent !important;
   color: var(--muxui-semantic-content-strong) !important;
 }
 
@@ -1466,7 +1473,7 @@ function paletteFor(colorScheme) {
   return Object.freeze({
     appBg: tokenValue(colorScheme, 'semantic.surface.subtle'),
     appContentBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
-    appHoverBg: tokenValue(colorScheme, 'semantic.surface.hover'),
+    appHoverBg: tokenValue(colorScheme, MANAGER_TOKEN_IDS.surfaceHover),
     appPreviewBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
     appBorderColor: tokenValue(colorScheme, 'semantic.border.subtle'),
     appBorderRadius: tokenValue(colorScheme, 'semantic.shape.container-radius'),
@@ -1479,7 +1486,7 @@ function paletteFor(colorScheme) {
     textMutedColor: tokenValue(colorScheme, 'semantic.content.muted'),
     buttonBg: tokenValue(colorScheme, 'semantic.surface.subtle'),
     buttonBorder: tokenValue(colorScheme, 'semantic.border.default'),
-    booleanBg: tokenValue(colorScheme, 'semantic.surface.hover'),
+    booleanBg: tokenValue(colorScheme, MANAGER_TOKEN_IDS.surfaceHover),
     booleanSelectedBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
     inputBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
     inputBorder: tokenValue(colorScheme, 'semantic.border.default'),

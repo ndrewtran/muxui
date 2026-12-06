@@ -32,6 +32,8 @@ Modes are declared by the source: light and dark, standard and more contrast, co
 
 `semantic.action.neutral-background`, `semantic.action.neutral-background-hover`, and `semantic.action.neutral-background-pressed` name the shared neutral action fills used by buttons and disclosure triggers. Their defaults mix `semantic.surface.strong` with transparency at 8%, 12%, and 16%, respectively. Pair these fills with `semantic.content.strong`.
 
+`semantic.surface.hover` and `semantic.surface.pressed` are translucent layers too, of the theme's mid neutral: `semantic.color.neutral-50` mixed with transparency at 16% and 30% in light, and 12% and 76% in dark. A theme's neutral palette therefore colours them. They tint the surface behind them, so a hovered row is a step darker on a raised or subtle surface than on the page, and disabled fields that take the hover surface follow it too. A fill that must hide what is behind it layers the token over an opaque surface on the same element.
+
 `semantic.selection.background` provides the subtle selected-content fill used by table rows and tree items. Its default mixes `semantic.selection.track` with transparency at 12% and retains ordinary content colours. `semantic.selection.background-strong` remains the separate strong selected-content role.
 
 These are theme-overridable colour tokens. The web transform retains their `color-mix()` expressions, so changing the source colour updates the derived fill. Override the shared role when its treatment should change across consumers. Component-specific mixes remain owned by the component. Transparency blends with the underlying surface, so compare these fills over the surfaces where they will be used.

@@ -134,7 +134,8 @@ html[data-theme] {
 	--ec-frm-trmTtbBrdBtmCol: var(--muxui-semantic-border-subtle) !important;
 	--ec-frm-trmBg: var(--muxui-semantic-surface-raised) !important;
 	--ec-frm-inlBtnFg: var(--muxui-semantic-content-default) !important;
-	--ec-frm-inlBtnBg: var(--muxui-semantic-surface-hover) !important;
+	/* Expressive Code fades this fill to 20-30% itself, so it takes the opaque neutral step the translucent hover surface replaced. */
+	--ec-frm-inlBtnBg: var(--muxui-semantic-color-neutral-14) !important;
 	--ec-frm-inlBtnBrd: var(--muxui-semantic-border-default) !important;
 	--ec-frm-tooltipSuccessBg: var(--muxui-semantic-status-success) !important;
 	--ec-frm-tooltipSuccessFg: var(--muxui-semantic-content-inverse) !important;
@@ -288,7 +289,7 @@ main > .content-panel:nth-child(2) {
 
 .api-binding strong {
 	color: var(--muxui-semantic-content-strong);
-	font-weight: var(--muxui-semantic-typography-label-weight);
+	font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .docs-section > ul {
@@ -315,7 +316,7 @@ main > .content-panel:nth-child(2) {
 .sources-list dt {
 	margin-block-start: var(--muxui-reference-dimension-space-s);
 	color: var(--muxui-semantic-content-strong);
-	font-weight: var(--muxui-semantic-typography-label-weight);
+	font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .sources-list dd {
@@ -561,7 +562,7 @@ pre code {
 	overflow-wrap: anywhere;
 }
 
-.api-name { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-label-weight); }
+.api-name { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-strong-font-weight); }
 .api-import,
 .api-signature { display: block; color: var(--muxui-semantic-content-default); }
 .api-export-doc { margin: 0; color: var(--muxui-semantic-content-muted); font-size: var(--muxui-semantic-typography-text-s-font-size); }
@@ -683,7 +684,7 @@ pre code {
 	border-block-end-color: var(--muxui-semantic-border-default);
 	color: var(--muxui-semantic-content-muted);
 	font-size: var(--muxui-semantic-typography-text-xs-font-size);
-	font-weight: var(--muxui-semantic-typography-label-weight);
+	font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .api-table thead th:nth-child(1) { width: 16%; }
@@ -700,7 +701,7 @@ pre code {
 	padding-block-start: var(--muxui-reference-dimension-space-s);
 	border-block-end-color: var(--muxui-semantic-border-default);
 	color: var(--muxui-semantic-content-strong);
-	font-weight: var(--muxui-semantic-typography-label-weight);
+	font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .api-group-ref {
@@ -720,7 +721,7 @@ pre code {
 .api-values { display: block; margin-block-start: var(--muxui-reference-dimension-space-3xs); color: var(--muxui-semantic-content-muted); }
 .api-when { color: var(--muxui-semantic-content-muted); }
 .api-state { font-size: var(--muxui-semantic-typography-text-xs-font-size); white-space: nowrap; }
-.api-state[data-api-state='required'] { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-label-weight); }
+.api-state[data-api-state='required'] { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-strong-font-weight); }
 .api-state[data-api-state='optional'],
 .api-state[data-api-state='not declared'] { color: var(--muxui-semantic-content-muted); }
 .api-state[data-api-state='not declared'] { font-style: italic; }
@@ -897,7 +898,7 @@ pre code {
 	border-block-end-color: var(--muxui-semantic-border-default);
 	color: var(--muxui-semantic-content-muted);
 	font-size: var(--muxui-semantic-typography-text-xs-font-size);
-	font-weight: var(--muxui-semantic-typography-label-weight);
+	font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .styling-hooks thead th:nth-child(1) { width: 34%; }
@@ -913,7 +914,7 @@ pre code {
 	padding-block-start: var(--muxui-reference-dimension-space-s);
 	border-block-end-color: var(--muxui-semantic-border-default);
 	color: var(--muxui-semantic-content-strong);
-	font-weight: var(--muxui-semantic-typography-label-weight);
+	font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .styling-hint {
@@ -923,7 +924,7 @@ pre code {
 	font-weight: var(--muxui-semantic-typography-text-font-weight);
 }
 
-.styling-table th[scope='row'] > code { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-label-weight); }
+.styling-table th[scope='row'] > code { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-strong-font-weight); }
 .styling-table code { overflow-wrap: anywhere; }
 .styling-hooks td:nth-child(2) code + code { margin-inline-start: var(--muxui-reference-dimension-space-2xs); }
 .styling-evidence { color: var(--muxui-semantic-content-muted); font-size: var(--muxui-semantic-typography-text-xs-font-size); font-style: italic; }
@@ -943,7 +944,7 @@ pre code {
 .styling-sub code,
 .styling-var { font-family: var(--muxui-semantic-typography-mono-font-family); font-size: var(--muxui-semantic-typography-mono-xs-font-size); }
 .styling-tokens td:nth-child(3) { font-size: var(--muxui-semantic-typography-text-xs-font-size); }
-.styling-tokens td.styling-fixed { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-label-weight); }
+.styling-tokens td.styling-fixed { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-strong-font-weight); }
 .styling-value { display: block; }
 .styling-value + .styling-value { margin-block-start: var(--muxui-reference-dimension-space-3xs); }
 .styling-scheme { margin-inline-end: var(--muxui-reference-dimension-space-2xs); color: var(--muxui-semantic-content-muted); font-size: var(--muxui-semantic-typography-text-xs-font-size); }
@@ -961,7 +962,7 @@ pre code {
 }
 
 .styling-who td:nth-child(3) { font-size: var(--muxui-semantic-typography-text-s-font-size); }
-.styling-who td.styling-mux { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-label-weight); }
+.styling-who td.styling-mux { color: var(--muxui-semantic-content-strong); font-weight: var(--muxui-semantic-typography-strong-font-weight); }
 
 .styling-dom,
 .styling-pre {
@@ -1022,7 +1023,7 @@ pre code {
 
 .styling-checks li::before {
 	content: 'pass ';
-	font-weight: var(--muxui-semantic-typography-label-weight);
+	font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .styling-compare {
@@ -1125,7 +1126,7 @@ pre code {
 	margin-block-end: var(--muxui-reference-dimension-space-xs);
 	color: var(--muxui-semantic-content-strong);
 	font-size: var(--muxui-semantic-typography-label-s-font-size);
-	font-weight: var(--muxui-semantic-typography-label-weight);
+	font-weight: var(--muxui-semantic-typography-strong-font-weight);
 	letter-spacing: var(--muxui-semantic-typography-label-letter-spacing);
 	text-transform: none;
 }
@@ -1166,7 +1167,7 @@ pre code {
 
 .guide-identity strong {
 	color: var(--muxui-semantic-content-strong);
-	font-weight: var(--muxui-semantic-typography-label-weight);
+	font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .guide-identity a {

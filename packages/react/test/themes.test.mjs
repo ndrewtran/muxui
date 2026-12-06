@@ -290,7 +290,8 @@ const toHex = (color) => `#${color.slice(0, 3).map((channel) => Math.round(chann
 const TEXT_CHECKS = [
   {
     text: ['semantic-content-default', 'semantic-content-muted', 'semantic-field-label', 'semantic-content-link'],
-    grounds: ['surface-background', 'surface-canvas', 'surface-raised', 'surface-subtle', 'surface-hover'].map((role) => [`semantic-${role}`]),
+    // surface-hover is a translucent layer, so a hovered row is scored over each surface under it.
+    grounds: ['surface-background', 'surface-canvas', 'surface-raised', 'surface-subtle'].flatMap((role) => [[`semantic-${role}`], [`semantic-${role}`, 'semantic-surface-hover']]),
   },
   {
     // Unselected tab labels (collections.css). The tab list is transparent, so a label sits on the page surface;
@@ -331,7 +332,7 @@ test('readable text roles score at least APCA Lc 60 on their grounds in both she
     }
   }
   const pairs = TEXT_CHECKS.reduce((count, { text, grounds }) => count + text.length * grounds.length, 0);
-  assert.equal(pairs, 4 * 5 + 5);
+  assert.equal(pairs, 4 * 8 + 5);
   assert.equal(scored, 2 * expectedPresetCount * 2 * pairs);
   assert.deepEqual(failures, []);
 });

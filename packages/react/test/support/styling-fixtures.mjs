@@ -327,6 +327,10 @@ export const hookOnlyFixtures = {
     name: 'ColorModePicker',
     element: ({ h, M }) => h(M.ColorModePicker),
   },
+  'color-mode-picker.icon': {
+    name: 'ColorModePicker',
+    element: ({ h, M }) => h(M.ColorModePicker),
+  },
   'lightbox.root': {
     name: 'Lightbox open',
     element: ({ h, M }) => h(M.Lightbox, { items: [{ key: 'one', label: 'One' }], defaultOpen: true, renderContent: (item) => h('p', null, item.label) },

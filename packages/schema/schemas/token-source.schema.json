@@ -539,12 +539,13 @@
         "roles": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["display", "heading", "title", "label", "body", "mono", "expressive"],
+          "required": ["display", "heading", "title", "label", "strong", "body", "mono", "expressive"],
           "properties": {
             "display": { "$ref": "#/$defs/themeTypographyRole" },
             "heading": { "$ref": "#/$defs/themeTypographyRole" },
             "title": { "$ref": "#/$defs/themeTypographyRole" },
             "label": { "$ref": "#/$defs/themeTypographyRole" },
+            "strong": { "$ref": "#/$defs/themeTypographyRole" },
             "body": { "$ref": "#/$defs/themeTypographyRole" },
             "mono": { "$ref": "#/$defs/themeTypographyRole" },
             "expressive": { "$ref": "#/$defs/themeTypographyRole" }
@@ -595,7 +596,23 @@
         "standardPresets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/themePreset" } },
         "monochromePresets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/themeMonochromePreset" } },
         "radius": { "$ref": "#/$defs/themeRadius" },
-        "contrast": { "$ref": "#/$defs/themeContrast" }
+        "contrast": { "$ref": "#/$defs/themeContrast" },
+        "surfaces": { "$ref": "#/$defs/themeSurfaces" }
+      }
+    },
+    "themeSurfaces": {
+      "description": "Each listed surface is the ground with one tint mixed over it, fitted to the solid step it stands for in each colour scheme. A scheme a surface does not list keeps the token's own alias.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ground", "tints", "solids"],
+      "properties": {
+        "ground": { "$ref": "#/$defs/tokenId" },
+        "tints": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/tokenId" } },
+        "solids": {
+          "type": "object",
+          "propertyNames": { "pattern": "^semantic\\.surface\\.[a-z][a-z0-9-]*$" },
+          "additionalProperties": { "type": "object", "additionalProperties": false, "minProperties": 1, "properties": { "light": { "$ref": "#/$defs/tokenId" }, "dark": { "$ref": "#/$defs/tokenId" } } }
+        }
       }
     },
     "themeRadius": {

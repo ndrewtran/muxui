@@ -1,5 +1,5 @@
 import { animate } from 'motion/react';
-import { observeAncestorAttributes, sameGeometry } from './motion-geometry.mjs';
+import { applyCornerRadii, cornerRadii, observeAncestorAttributes, sameGeometry } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
 const HOVERED_ATTRIBUTE = 'data-muxui-state-hovered';
@@ -27,6 +27,7 @@ function interpolate(from, to, progress) {
     top: from.top + ((to.top - from.top) * progress),
     width: from.width + ((to.width - from.width) * progress),
     height: from.height + ((to.height - from.height) * progress),
+    radii: to.radii,
   };
 }
 
@@ -44,13 +45,14 @@ function interpolate(from, to, progress) {
  * continues without a jump. When no item is hovered it fades out where it is,
  * and an item hovered before that fade ends brings it back and it travels there.
  * Once faded it gives up its box, and the next item it enters places it straight
- * there. Layout, resize and scroll re-measure it with no spring. Nothing runs
- * while idle: the observers wake a single animation frame, and a spring runs only
- * while the layer travels.
+ * there. With `shaped`, the layer takes the corner radii of the item it lands on
+ * or travels to, in place of a radius from its own CSS. Layout, resize and scroll
+ * re-measure it with no spring. Nothing runs while idle: the observers wake a
+ * single animation frame, and a spring runs only while the layer travels.
  *
  * Returns the function that stops it and restores the layer to its idle state.
  */
-export function observeHoverLayer({ root, host = root, layer, items }) {
+export function observeHoverLayer({ root, host = root, layer, items, shaped = false }) {
   const view = root.ownerDocument.defaultView;
   const observed = new Set();
   let active = true;
@@ -72,6 +74,7 @@ export function observeHoverLayer({ root, host = root, layer, items }) {
     Object.assign(layer.style, {
       left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`,
     });
+    applyCornerRadii(layer, box.radii);
   };
 
   // An idle layer keeps no box: its last one would widen a scrollable host after the items move.
@@ -103,7 +106,8 @@ export function observeHoverLayer({ root, host = root, layer, items }) {
       hide();
       return;
     }
-    if (item === current && sameGeometry(destination, target)) return;
+    if (shaped) target.radii = cornerRadii(item);
+    if (item === current && sameGeometry(destination, target) && String(destination.radii) === String(target.radii)) return;
     // A move to another item travels from wherever the layer is painted, even mid-fade, so a pointer that slips out of
     // the items and straight back does not make it jump. A parked layer, or a re-measure of the same item, lands at once.
     // The spring is null under every reduced-motion source, so reduced motion jumps with no check of its own here.
@@ -211,6 +215,6 @@ export function observeHoverLayer({ root, host = root, layer, items }) {
     layer.removeEventListener('transitionend', onFadeSettled);
     layer.removeEventListener('transitioncancel', onFadeSettled);
     layer.removeAttribute(REDUCED_ATTRIBUTE);
-    for (const property of ['left', 'top', 'width', 'height', 'opacity']) layer.style.removeProperty(property);
+    for (const property of ['left', 'top', 'width', 'height', 'opacity', 'border-radius']) layer.style.removeProperty(property);
   };
 }

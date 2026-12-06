@@ -69,9 +69,14 @@ body {
   background: var(--muxui-semantic-action-danger-background) !important;
 }
 
-.sb-errordisplay_main .sb-errordisplay_code,
-.sb-errordisplay_main .sb-errordisplay_code * {
+/* The code block paints the translucent hover surface once; its descendants stay clear so it does not stack. */
+.sb-errordisplay_main .sb-errordisplay_code {
   background: var(--muxui-semantic-surface-hover) !important;
+  color: var(--muxui-semantic-content-strong) !important;
+}
+
+.sb-errordisplay_main .sb-errordisplay_code * {
+  background: transparent !important;
   color: var(--muxui-semantic-content-strong) !important;
 }
 
@@ -514,8 +519,9 @@ main.muxui-storybook-surface {
   transition-property: transform, opacity !important;
 }
 
+/* The source container paints the translucent hover surface, so the code inside stays clear rather than stacking. */
 :is(.sbdocs.sbdocs-preview, .docblock-source) .prismjs {
-  background: var(--muxui-semantic-surface-hover);
+  background: transparent;
   color: var(--muxui-semantic-content-strong);
   font-family: var(--muxui-semantic-typography-mono-font-family);
 }
@@ -566,7 +572,7 @@ main.muxui-storybook-surface {
 }
 
 :is(.sbdocs.sbdocs-preview, .docblock-source) .prismjs .token.directive.tag .tag {
-  background: var(--muxui-semantic-surface-hover);
+  background: transparent;
   color: var(--muxui-semantic-content-strong);
 }
 

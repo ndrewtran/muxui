@@ -695,8 +695,8 @@ test('token rows are the recipe requirements, each with the record\'s meaning, p
     assert.equal(row.dark, cssValue(darkGraph.tokens[row.token]), `${row.token} dark`);
     assert.equal(row.readBy === null, row.group === 'semantic');
   }
-  const darkAlias = rows.find(({ row }) => row.token === 'component.textfield.label').row;
-  assert.deepEqual([darkAlias.alias, darkAlias.darkAlias], ['semantic.content.default', 'semantic.color.neutral-default-40']);
+  const darkAlias = rows.find(({ row }) => row.token === 'component.tabs.panel-foreground').row;
+  assert.deepEqual([darkAlias.alias, darkAlias.darkAlias], ['semantic.content.default', 'semantic.color.neutral-default-30']);
   assert.notEqual(darkAlias.light, darkAlias.dark);
 });
 

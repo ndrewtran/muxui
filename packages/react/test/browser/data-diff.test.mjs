@@ -150,6 +150,15 @@ test('DataDiff native keyboard selection, Apply, narrow/long data, and forced co
         await page.getByRole('checkbox', { name: 'Select Outline (added)' }).click();
         assert.equal(await page.evaluate(() => window.dataDiffChanges.length), changesBefore + 1);
         assert.equal((await edge()).content, 'none');
+        // The pointer rests on the now unselected box: its hover tint layers over the box's own fill, not the row's green.
+        await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
+        const hovered = await selection.locator('.muxui-checkbox__indicator').evaluate((node) => {
+          const token = (name) => { const probe = document.createElement('span'); probe.style.color = `var(${name})`; document.body.append(probe); const { color } = getComputedStyle(probe); probe.remove(); return color; };
+          const style = getComputedStyle(node);
+          return { fill: style.backgroundColor, layer: style.backgroundImage, base: token('--muxui-component-checkbox-indicator-background'), hover: token('--muxui-semantic-surface-hover') };
+        });
+        assert.equal(hovered.fill, hovered.base, `${scheme} ${direction}: the hovered box keeps its opaque indicator fill`);
+        assert.equal(hovered.layer, `linear-gradient(${hovered.hover}, ${hovered.hover})`, `${scheme} ${direction}: the hover surface is layered over the indicator fill`);
         assert.deepEqual(await selection.boundingBox(), scrolled);
         await page.getByRole('checkbox', { name: 'Select Outline (added)' }).click();
         assert.equal(await page.evaluate(() => window.dataDiffChanges.length), changesBefore + 2);

@@ -1616,8 +1616,8 @@ Object.assign(ADAPTERS, {
     ...args,
     size: args.size === 'xs' && ['display', 'heading', 'title'].includes(args.variant) ? 'sm' : args.size,
   }, 'Manage your profile details.'),
-  // The picker is named by its default, and the stories show the Random option the page can turn on.
-  ThemePicker: (args) => e(MuxUI.ThemePicker, { ...args, random: args.random ?? true }),
+  // The picker is named by its default, and the stories show the Random toggle, which onRandomChange turns on.
+  ThemePicker: (args) => e(MuxUI.ThemePicker, { ...args, onRandomChange: args.onRandomChange ?? (() => {}) }),
   Resizable: ({ defaultSizes, ...args }) => e(MuxUI.Resizable, { ...args, ...(args.sizes === undefined ? { defaultSizes: defaultSizes ?? { main: 60, side: 40 } } : {}) },
     e(MuxUI.ResizablePanel, { id: 'main' }, 'Main'),
     e(MuxUI.ResizableHandle, { id: 'main-side', before: 'main', after: 'side', 'aria-label': 'Resize panels' }),

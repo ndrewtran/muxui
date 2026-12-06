@@ -51,6 +51,15 @@ test('ColorModePicker follows the emulated system preference live, saves Light a
     assert.deepEqual(await checked(), ['System']);
     assert.equal(await scheme(), 'light');
     assert.equal(await saved(), null);
+    // Each option is named by its label alone, and shows its icon first, at the button's icon size.
+    for (const name of ['Light', 'Dark', 'System']) assert.equal(await radio(name).count(), 1, `one radio is named ${name}`);
+    const options = await tab.evaluate(() => [...document.querySelectorAll('[role="radio"]')].map((button) => {
+      const icon = button.firstElementChild;
+      const range = document.createRange();
+      range.selectNodeContents(button.lastChild);
+      return { icon: icon.localName, size: icon.getBoundingClientRect().width, expected: parseFloat(getComputedStyle(button).getPropertyValue('--muxui-button-icon-size')) * parseFloat(getComputedStyle(document.documentElement).fontSize), before: icon.getBoundingClientRect().right <= range.getBoundingClientRect().left };
+    }));
+    for (const { icon, size, expected, before } of options) assert.deepEqual([icon, size, before], ['svg', expected, true]);
     await tab.emulateMedia({ colorScheme: 'dark' });
     await tab.waitForFunction(() => document.documentElement.getAttribute('data-muxui-color-scheme') === 'dark');
     await tab.emulateMedia({ colorScheme: 'light' });

@@ -16,7 +16,8 @@
   },
   "anatomy": [
     "root",
-    "option"
+    "option",
+    "icon"
   ],
   "states": [
     "idle",
@@ -38,7 +39,8 @@
       "lifecycle": "experimental",
       "strategy": "direct",
       "behavior": [
-        "The picker is a ToggleButtonGroup of three text options, Light, Dark, and System, with one selected and none able to be cleared.",
+        "The picker is a ToggleButtonGroup of three options, Light, Dark, and System, with one selected and none able to be cleared.",
+        "Each option leads with a decorative icon, a sun for Light, a moon for Dark, and a monitor for System, sized and spaced by the option. The icon is hidden from assistive technology, so each option is named by its label alone.",
         "The first render uses defaultMode, or System when it is not set, so server rendering and the first client render match.",
         "localStorage and the operating system preference are read only after mount, never during server rendering.",
         "After mount, the mode saved in localStorage under storageKey is restored when it is light or dark; any other saved value is ignored. Without one, defaultMode is used, and without that, System.",

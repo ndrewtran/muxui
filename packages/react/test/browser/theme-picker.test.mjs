@@ -4,7 +4,8 @@ import { MUXUI_THEME_ACTION_BACKGROUNDS, MUXUI_THEME_PRESETS } from '../../gener
 import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // One picker in the page's own scheme, one inside a scope that sets the opposite scheme, and buttons around them
-// to measure the tab stops. The page loads styles.css and never themes.css.
+// to measure the tab stops. The page's picker is controlled as the theme settings block does it: turning Random on rolls
+// window.rolled. The page loads styles.css and never themes.css.
 const entry = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -13,15 +14,30 @@ import { ThemePicker } from '/generated/theme-picker.js';
 const e = React.createElement;
 const root = createRoot(document.querySelector('#root'));
 window.changes = [];
+window.rolled = 'monochrome-mauve';
+function Page({ initial }) {
+  const [value, setValue] = React.useState(initial);
+  const [random, setRandom] = React.useState(false);
+  return e(ThemePicker, {
+    value,
+    random,
+    onChange: (id) => { window.changes.push(id); setValue(id); },
+    onRandomChange: (on) => {
+      window.changes.push(on ? 'random on' : 'random off');
+      setRandom(on);
+      if (on) setValue(window.rolled);
+    },
+  });
+}
 let generation = 0;
-// Each mount is a fresh picker, so an uncontrolled one starts from its own defaultValue.
-window.mount = (props = {}) => flushSync(() => root.render(e('main', null,
+// Each mount is a fresh picker, so it starts from its own value.
+window.mount = (initial) => flushSync(() => root.render(e('main', null,
   e('button', { id: 'before' }, 'Before'),
-  e('div', { id: 'page' }, e(ThemePicker, { key: generation++, onChange: (value) => window.changes.push(value), ...props })),
+  e('div', { id: 'page' }, e(Page, { key: generation++, initial })),
   e('button', { id: 'after' }, 'After'),
   e('div', { id: 'island', 'data-muxui-color-scheme': 'light' }, e(ThemePicker, { 'aria-label': 'Island theme' })),
 )));
-window.mount({ random: true, defaultValue: 'standard-harbour' });
+window.mount('standard-harbour');
 document.documentElement.dataset.ready = 'true';
 `;
 const page = pageShell({
@@ -47,59 +63,117 @@ test('ThemePicker keeps one tab stop, moves and selects by arrow keys, and shows
     await awaitFontsAndFrames(tab);
 
     const group = tab.locator('#page [role="radiogroup"]');
-    const focused = () => tab.evaluate(() => document.activeElement.value || document.activeElement.id);
+    const random = tab.locator('#page .muxui-theme-picker__random');
+    const focused = () => tab.evaluate(() => document.activeElement.value || document.activeElement.id || document.activeElement.textContent);
     const selected = () => tab.evaluate(() => document.querySelector('#page input:checked')?.value ?? null);
+    const changes = () => tab.evaluate(() => window.changes.splice(0));
 
-    // The page carries no preset stylesheet, and the group has a name, a layout of four columns, and Random on a row of its own.
+    // The page carries no preset stylesheet, and the group has a name.
     assert.equal(await tab.evaluate(() => [...document.styleSheets].some((sheet) => /themes\.css/u.test(sheet.href ?? ''))), false);
     assert.equal(await group.getAttribute('aria-label'), 'Theme');
-    const box = (selector) => tab.locator(selector).first().boundingBox();
-    const options = await tab.locator('#page .muxui-theme-picker__grid').first().locator('.muxui-theme-picker__option').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
-    assert.equal(new Set(options.map(({ top }) => Math.round(top))).size, 2, 'eight Standard presets make two rows of four');
-    assert.equal(new Set(options.slice(0, 4).map(({ top }) => Math.round(top))).size, 1);
-    const random = await box('#page .muxui-theme-picker__option--random');
-    const grid = await box('#page .muxui-theme-picker__grid');
-    assert.ok(random.y + random.height <= grid.y && random.width > grid.width / 2, 'Random is a row above the grid');
 
-    // Names: a repeated name carries its collection; the visible label does not.
-    assert.equal(await tab.locator('#page').getByRole('radio', { name: 'Monochrome Terracotta' }).count(), 1);
-    assert.equal(await tab.locator('#page').getByRole('radio', { name: 'Terracotta', exact: true }).count(), 1);
+    // One grid of four columns: the presets fill it in order, and Random is the cell after the last preset.
+    const cells = await tab.locator('#page').evaluate((node) => [...node.querySelectorAll('.muxui-theme-picker__option, .muxui-theme-picker__random')]
+      .map((cell) => { const { left, top, width, height } = cell.getBoundingClientRect(); return { left, top, width, height }; }));
+    assert.equal(cells.length, MUXUI_THEME_PRESETS.length + 1);
+    const columns = [...new Set(cells.map(({ left }) => Math.round(left)))];
+    assert.equal(columns.length, 4, 'four columns');
+    cells.forEach(({ left, top }, index) => {
+      assert.equal(Math.round(left), columns[index % 4], `cell ${index + 1} is in column ${(index % 4) + 1}`);
+      if (index % 4 > 0) assert.ok(Math.abs(top - cells[index - 1].top) < 0.5, `cell ${index + 1} shares its row`);
+    });
+    const randomCell = cells.at(-1);
+    const lastPreset = cells.at(-2);
+    assert.ok(Math.abs(randomCell.width - lastPreset.width) < 0.5 && Math.abs(randomCell.height - lastPreset.height) < 0.5, 'Random is a cell the size of a preset');
 
-    // One tab stop: Tab enters on the selected option and the next Tab leaves the whole group.
+    // Random is a toggle button outside the radio group, named Random theme, and off.
+    assert.equal(await tab.locator('#page').getByRole('button', { name: 'Random theme', exact: true }).count(), 1);
+    assert.equal(await tab.locator('#page').getByRole('radio', { name: 'Random' }).count(), 0);
+    assert.equal(await random.getAttribute('aria-pressed'), 'false');
+
+    // Two tab stops: Tab enters the group on the selected preset, the next Tab reaches Random, and the next leaves.
     await tab.locator('#before').focus();
     await tab.keyboard.press('Tab');
     assert.equal(await focused(), 'standard-harbour');
     assert.notEqual(await tab.locator('#page input:focus').locator('xpath=ancestor::label').evaluate((node) => getComputedStyle(node).outlineStyle), 'none', 'a keyboard focus ring');
     await tab.keyboard.press('Tab');
+    assert.equal(await focused(), 'Random');
+    assert.notEqual(await random.evaluate((node) => getComputedStyle(node).outlineStyle), 'none', 'Random shows a keyboard focus ring');
+    await tab.keyboard.press('Tab');
     assert.equal(await focused(), 'after');
+    await tab.keyboard.press('Shift+Tab');
     await tab.keyboard.press('Shift+Tab');
     assert.equal(await focused(), 'standard-harbour');
 
-    // Arrow keys move focus and select; Up and Down move by a row, across the headings.
+    // Arrow keys move focus and select, a row of four at a time, and never reach Random.
     await tab.keyboard.press('ArrowRight');
     assert.deepEqual([await focused(), await selected()], ['standard-lagoon', 'standard-lagoon']);
     await tab.keyboard.press('ArrowDown');
     assert.deepEqual([await focused(), await selected()], ['standard-terracotta', 'standard-terracotta']);
     await tab.keyboard.press('ArrowDown');
     assert.deepEqual([await focused(), await selected()], ['monochrome-forest', 'monochrome-forest']);
-    await tab.keyboard.press('ArrowUp');
-    await tab.keyboard.press('ArrowUp');
-    await tab.keyboard.press('ArrowUp');
-    assert.deepEqual([await focused(), await selected()], ['random', 'random'], 'Random is the row above the first preset row');
     await tab.keyboard.press('End');
-    assert.equal(await selected(), 'monochrome-terracotta');
+    assert.equal(await selected(), 'monochrome-sienna');
+    await tab.keyboard.press('ArrowRight');
+    assert.deepEqual([await focused(), await selected()], ['standard-harbour', 'standard-harbour'], 'Right from the last preset wraps past Random');
+    await tab.keyboard.press('ArrowLeft');
+    await tab.keyboard.press('ArrowDown');
+    assert.deepEqual([await focused(), await selected()], ['monochrome-sienna', 'monochrome-sienna'], 'nothing is below the last preset row');
     await tab.keyboard.press('Home');
-    assert.equal(await selected(), 'random');
-    assert.deepEqual(await tab.evaluate(() => window.changes), ['standard-lagoon', 'standard-terracotta', 'monochrome-forest', 'standard-terracotta', 'standard-lagoon', 'random', 'monochrome-terracotta', 'random']);
+    assert.equal(await selected(), 'standard-harbour');
+    assert.deepEqual(await changes(), ['standard-lagoon', 'standard-terracotta', 'monochrome-forest', 'monochrome-sienna', 'standard-harbour', 'monochrome-sienna', 'standard-harbour']);
 
-    // Nothing selected: Tab still enters the group once.
-    await tab.evaluate(() => window.mount({ random: true }));
+    // Space on Random turns it on: the page rolls a preset and the ring moves to it. Space again turns it off and keeps it.
+    await tab.keyboard.press('Tab');
+    await tab.keyboard.press('Space');
+    assert.equal(await random.getAttribute('aria-pressed'), 'true');
+    assert.equal(await selected(), 'monochrome-mauve');
+    await tab.keyboard.press('Space');
+    assert.equal(await random.getAttribute('aria-pressed'), 'false');
+    assert.equal(await selected(), 'monochrome-mauve');
+    assert.deepEqual(await changes(), ['random on', 'random off']);
+
+    // With Random on, a pointer press on a preset picks it and turns Random off, even on the rolled preset itself, and so
+    // does Space on the selected preset.
+    const option = (id) => tab.locator(`#page label:has(input[value="${id}"])`);
+    for (const [label, pickRolled] of [
+      ['another preset', () => option('standard-fern').click()],
+      ['the rolled preset', () => option('monochrome-mauve').click()],
+      ['Space on the rolled preset', async () => { await tab.keyboard.press('Shift+Tab'); await tab.keyboard.press('Space'); }],
+    ]) {
+      await random.click();
+      assert.equal(await random.getAttribute('aria-pressed'), 'true', label);
+      await pickRolled();
+      await tab.waitForFunction(() => document.querySelector('#page .muxui-theme-picker__random').getAttribute('aria-pressed') === 'false');
+      const expected = label === 'another preset' ? 'standard-fern' : 'monochrome-mauve';
+      assert.equal(await selected(), expected, label);
+      assert.deepEqual(await changes(), ['random on', expected, 'random off'], label);
+    }
+
+    // On, Random's swatch takes the strong fill and the glyph the on-solid colour; its label is strong. It has no ring.
+    await random.click();
+    const randomPaint = () => random.evaluate((node) => {
+      const swatch = node.querySelector('.muxui-theme-picker__swatch');
+      return { fill: getComputedStyle(swatch).backgroundColor, glyph: getComputedStyle(swatch).color, label: getComputedStyle(node).color, ring: getComputedStyle(swatch, '::after').opacity };
+    });
+    const tokens = await tab.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      const read = (name) => { probe.style.color = `var(--muxui-semantic-${name})`; return getComputedStyle(probe).color; };
+      const values = { fill: read('surface-strong'), strong: read('content-strong'), onSolid: read('content-on-solid') };
+      probe.remove();
+      return values;
+    });
+    await tab.waitForFunction(() => document.getAnimations().length === 0);
+    assert.deepEqual(await randomPaint(), { fill: tokens.fill, glyph: tokens.onSolid, label: tokens.strong, ring: '0' });
+
+    // Nothing selected: Tab enters the group once, then reaches Random.
+    await tab.evaluate(() => window.mount(undefined));
     await tab.locator('#before').focus();
     await tab.keyboard.press('Tab');
-    assert.equal(await focused(), 'random');
+    assert.equal(await focused(), 'standard-harbour');
     await tab.keyboard.press('Tab');
-    assert.equal(await focused(), 'after');
-    await tab.evaluate(() => window.mount({ random: true, defaultValue: 'standard-fern' }));
+    assert.equal(await focused(), 'Random');
+    await tab.evaluate(() => window.mount('standard-fern'));
 
     // The selected swatch has a ring (its ::after), and the page's scheme picks which colour every swatch shows.
     const swatch = (scope, id) => tab.locator(`${scope} label:has(input[value="${id}"]) .muxui-theme-picker__swatch`);
@@ -123,6 +197,21 @@ test('ThemePicker keeps one tab stop, moves and selects by arrow keys, and shows
       return { background: getComputedStyle(node).backgroundColor, ring: ring.borderStyle, transition: ring.transitionDuration };
     });
     assert.deepEqual(forced, { background: rgb(MUXUI_THEME_ACTION_BACKGROUNDS['standard-fern'].dark), ring: 'solid', transition: '0s' });
+
+    // Forced colors draw Random on as a CanvasText fill with a Canvas glyph, and off as no fill of its own.
+    const systemColours = await tab.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.forcedColorAdjust = 'none';
+      const read = (value) => { probe.style.color = value; return getComputedStyle(probe).color; };
+      const values = { canvasText: read('CanvasText'), canvas: read('Canvas') };
+      probe.remove();
+      return values;
+    });
+    const randomSwatch = (scope) => tab.locator(`${scope} .muxui-theme-picker__random .muxui-theme-picker__swatch`).evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, glyph: getComputedStyle(node).color }));
+    const off = await randomSwatch('#page');
+    assert.notEqual(off.fill, systemColours.canvasText, 'Random off has no CanvasText fill');
+    await tab.locator('#page .muxui-theme-picker__random').click();
+    assert.deepEqual(await randomSwatch('#page'), { fill: systemColours.canvasText, glyph: systemColours.canvas }, 'Random on is visible in forced colors');
 
     assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);

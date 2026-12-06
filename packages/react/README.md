@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:2461e89b42d8b092397981c671ea9c02db68c43fce2b3c36e83c0fb684890b43 -->
+<!-- @generated-content-sha256: sha256:e94c073e827b40e8e09bed8918cd854f1298aecc33e187018f8326eb6f5dd4d0 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -223,7 +223,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | TextArea | experimental | . | .muxui-text-area | value, defaultValue, disabled, invalid, required, readOnly, size |
 | TextEditor | experimental | ./text-editor | .muxui-text-editor | value, defaultValue, label, description, errorMessage, disabled, readOnly, required, invalid, placeholder, limit, toolbar, floating, bubbleMenu, selectionActions, selectionInstruction, autoFocus, minRows, maxRows |
 | TextField | experimental | . | .muxui-text-field | label, description, errorMessage, value, defaultValue, disabled, size, readOnly, required, invalid, name, placeholder, type, inputProps |
-| ThemePicker | experimental | . | .muxui-theme-picker | value, defaultValue, random, disabled |
+| ThemePicker | experimental | . | .muxui-theme-picker | value, defaultValue, random, defaultRandom, disabled |
 | TimeField | experimental | . | .muxui-time-field | label, description, errorMessage, value, defaultValue, minValue, maxValue, disabled, size, readOnly, required, invalid, name |
 | Toast | experimental | . | .muxui-toast | message, title, variant, duration |
 | ToggleButton | experimental | . | .muxui-toggle-button | selected, defaultSelected, disabled, size, variant, preventFocusOnPress |

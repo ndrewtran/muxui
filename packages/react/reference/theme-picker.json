@@ -19,7 +19,7 @@
             {
               "name": "value",
               "optional": true,
-              "type": "ThemePickerValue",
+              "type": "MuxUIThemeId",
               "values": [
                 "standard-harbour",
                 "standard-lagoon",
@@ -35,16 +35,15 @@
                 "monochrome-mountain-meadow",
                 "monochrome-rosewater",
                 "monochrome-teal",
-                "monochrome-terracotta",
-                "random"
+                "monochrome-sienna"
               ],
-              "refs": ["theme-picker#ThemePickerValue"],
-              "doc": "The selected theme ID, or random, when the page controls it."
+              "refs": ["themes#MuxUIThemeId"],
+              "doc": "The selected theme ID, when the page controls it."
             },
             {
               "name": "defaultValue",
               "optional": true,
-              "type": "ThemePickerValue",
+              "type": "MuxUIThemeId",
               "values": [
                 "standard-harbour",
                 "standard-lagoon",
@@ -60,24 +59,35 @@
                 "monochrome-mountain-meadow",
                 "monochrome-rosewater",
                 "monochrome-teal",
-                "monochrome-terracotta",
-                "random"
+                "monochrome-sienna"
               ],
-              "refs": ["theme-picker#ThemePickerValue"],
-              "doc": "The theme ID, or random, that starts selected, when the picker controls itself."
+              "refs": ["themes#MuxUIThemeId"],
+              "doc": "The theme ID that starts selected, when the picker controls itself."
             },
             {
               "name": "onChange",
               "optional": true,
-              "type": "(value: ThemePickerValue) => void",
-              "refs": ["theme-picker#ThemePickerValue"],
-              "doc": "Called with the theme ID, or random, each time the user selects an option."
+              "type": "(value: MuxUIThemeId) => void",
+              "refs": ["themes#MuxUIThemeId"],
+              "doc": "Called with the theme ID each time the user picks a preset."
             },
             {
               "name": "random",
               "optional": true,
               "type": "boolean",
-              "doc": "Adds a Random option before the presets. The picker only reports random; the page chooses the theme."
+              "doc": "Whether Random is on, when the page controls it."
+            },
+            {
+              "name": "defaultRandom",
+              "optional": true,
+              "type": "boolean",
+              "doc": "Whether Random starts on, when the picker controls it."
+            },
+            {
+              "name": "onRandomChange",
+              "optional": true,
+              "type": "(on: boolean) => void",
+              "doc": "Shows the Random toggle after the presets, and is called with each change to it. The page rolls the theme and sets value."
             },
             {
               "name": "disabled",
@@ -99,12 +109,12 @@
       "id": "theme-picker#ThemePickerOwnProps",
       "name": "ThemePickerOwnProps",
       "module": "theme-picker",
-      "text": "type ThemePickerOwnProps = {\n  value?: ThemePickerValue;\n  defaultValue?: ThemePickerValue;\n  onChange?: (value: ThemePickerValue) => void;\n  random?: boolean;\n  disabled?: boolean;\n};",
+      "text": "type ThemePickerOwnProps = {\n  value?: MuxUIThemeId;\n  defaultValue?: MuxUIThemeId;\n  onChange?: (value: MuxUIThemeId) => void;\n  random?: boolean;\n  defaultRandom?: boolean;\n  onRandomChange?: (on: boolean) => void;\n  disabled?: boolean;\n};",
       "members": [
         {
           "name": "value",
           "optional": true,
-          "type": "ThemePickerValue",
+          "type": "MuxUIThemeId",
           "values": [
             "standard-harbour",
             "standard-lagoon",
@@ -120,16 +130,15 @@
             "monochrome-mountain-meadow",
             "monochrome-rosewater",
             "monochrome-teal",
-            "monochrome-terracotta",
-            "random"
+            "monochrome-sienna"
           ],
-          "refs": ["theme-picker#ThemePickerValue"],
-          "doc": "The selected theme ID, or random, when the page controls it."
+          "refs": ["themes#MuxUIThemeId"],
+          "doc": "The selected theme ID, when the page controls it."
         },
         {
           "name": "defaultValue",
           "optional": true,
-          "type": "ThemePickerValue",
+          "type": "MuxUIThemeId",
           "values": [
             "standard-harbour",
             "standard-lagoon",
@@ -145,24 +154,35 @@
             "monochrome-mountain-meadow",
             "monochrome-rosewater",
             "monochrome-teal",
-            "monochrome-terracotta",
-            "random"
+            "monochrome-sienna"
           ],
-          "refs": ["theme-picker#ThemePickerValue"],
-          "doc": "The theme ID, or random, that starts selected, when the picker controls itself."
+          "refs": ["themes#MuxUIThemeId"],
+          "doc": "The theme ID that starts selected, when the picker controls itself."
         },
         {
           "name": "onChange",
           "optional": true,
-          "type": "(value: ThemePickerValue) => void",
-          "refs": ["theme-picker#ThemePickerValue"],
-          "doc": "Called with the theme ID, or random, each time the user selects an option."
+          "type": "(value: MuxUIThemeId) => void",
+          "refs": ["themes#MuxUIThemeId"],
+          "doc": "Called with the theme ID each time the user picks a preset."
         },
         {
           "name": "random",
           "optional": true,
           "type": "boolean",
-          "doc": "Adds a Random option before the presets. The picker only reports random; the page chooses the theme."
+          "doc": "Whether Random is on, when the page controls it."
+        },
+        {
+          "name": "defaultRandom",
+          "optional": true,
+          "type": "boolean",
+          "doc": "Whether Random starts on, when the picker controls it."
+        },
+        {
+          "name": "onRandomChange",
+          "optional": true,
+          "type": "(on: boolean) => void",
+          "doc": "Shows the Random toggle after the presets, and is called with each change to it. The page rolls the theme and sets value."
         },
         {
           "name": "disabled",
@@ -171,7 +191,7 @@
           "doc": "Disables the picker and every option in it."
         }
       ],
-      "refs": ["theme-picker#ThemePickerValue"]
+      "refs": ["themes#MuxUIThemeId"]
     },
     {
       "id": "theme-picker#ThemePickerProps",
@@ -196,35 +216,6 @@
       "refs": ["theme-picker#ThemePickerOwnProps"]
     },
     {
-      "id": "theme-picker#ThemePickerValue",
-      "name": "ThemePickerValue",
-      "module": "theme-picker",
-      "public": [
-        { "entry": ".", "name": "ThemePickerValue" }
-      ],
-      "owner": "theme-picker",
-      "text": "type ThemePickerValue = MuxUIThemeId | 'random';",
-      "values": [
-        "standard-harbour",
-        "standard-lagoon",
-        "standard-blueprint",
-        "standard-violet-dusk",
-        "standard-wildflower",
-        "standard-terracotta",
-        "standard-amber-grove",
-        "standard-fern",
-        "monochrome-antique",
-        "monochrome-forest",
-        "monochrome-mauve",
-        "monochrome-mountain-meadow",
-        "monochrome-rosewater",
-        "monochrome-teal",
-        "monochrome-terracotta",
-        "random"
-      ],
-      "refs": ["themes#MuxUIThemeId"]
-    },
-    {
       "id": "themes#MuxUIMonochromeThemeId",
       "name": "MuxUIMonochromeThemeId",
       "module": "themes",
@@ -232,7 +223,7 @@
         { "entry": "./themes", "name": "MuxUIMonochromeThemeId" }
       ],
       "owner": "package-level",
-      "text": "type MuxUIMonochromeThemeId = 'monochrome-antique' | 'monochrome-forest' | 'monochrome-mauve' | 'monochrome-mountain-meadow' | 'monochrome-rosewater' | 'monochrome-teal' | 'monochrome-terracotta';",
+      "text": "type MuxUIMonochromeThemeId = 'monochrome-antique' | 'monochrome-forest' | 'monochrome-mauve' | 'monochrome-mountain-meadow' | 'monochrome-rosewater' | 'monochrome-teal' | 'monochrome-sienna';",
       "values": [
         "monochrome-antique",
         "monochrome-forest",
@@ -240,7 +231,7 @@
         "monochrome-mountain-meadow",
         "monochrome-rosewater",
         "monochrome-teal",
-        "monochrome-terracotta"
+        "monochrome-sienna"
       ]
     },
     {
@@ -287,7 +278,7 @@
         "monochrome-mountain-meadow",
         "monochrome-rosewater",
         "monochrome-teal",
-        "monochrome-terracotta"
+        "monochrome-sienna"
       ],
       "refs": ["themes#MuxUIStandardThemeId", "themes#MuxUIMonochromeThemeId"]
     }

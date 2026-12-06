@@ -5,10 +5,12 @@ id: muxui:guide:token-migration
 # Token contract migration
 
 The current versions are `schemaVersion` and `tokenContractVersion` in the
-`muxui:token:default-theme` source. Token contract `8.0.0` replaced the
+`muxui:token:default-theme` source. Token contract `9.0.0` renamed the semibold
+weight token and the Monochrome Terracotta preset, added the strong typography
+role, and made the hover and pressed surfaces translucent, `8.0.0` replaced the
 source's single Scale contrast algorithm with a list and a default, `7.0.0`
 replaced the TagGroup colour tokens, and `6.0.0` changed the meaning of the
-spring-bearing transition tokens; all three are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
+spring-bearing transition tokens; all four are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
 existing status accents, `5.1.0` added the separate CodeBlock change
 backgrounds, and `5.0.0`
 added typed easing and transition compositions while retaining the `4.0.0`
@@ -39,6 +41,67 @@ settings:
   }
 }
 ```
+
+Token contract `9.0.0` is a breaking change to the typography tokens.
+`semantic.typography.label-weight` is now
+`semantic.typography.strong-font-weight`, the weight of the new `strong`
+typography role: the label role at semibold, in sizes `xs`, `s` and `m`. Its
+value is unchanged. An authoring document that overrides the old name is
+rejected as an unknown token (`MUXUI_THEME_OVERRIDE_UNKNOWN`, or
+`MUXUI_TOKEN_OVERRIDE_UNKNOWN` from the compiler); move the override to
+`semantic.typography.strong-font-weight`, and replace
+`--muxui-semantic-typography-label-weight` in CSS with
+`--muxui-semantic-typography-strong-font-weight`. The new tokens are
+`semantic.typography.strong-font-family`, `strong-xs-font-size`,
+`strong-s-font-size`, `strong-m-font-size`, `strong-line-height` and
+`strong-letter-spacing`, and the source's `theme.typography.roles` now requires
+`strong`. Authoring documents declare `9.0.0`. A document that declares `8.0.0`
+is rejected with `MUXUI_THEME_CONTRACT_INVALID`; one that does not override the
+renamed token needs only the new version.
+
+Token contract `9.0.0` also renames the Monochrome Terracotta preset to Sienna,
+so no two presets share a name. Its theme ID `monochrome-terracotta` is now
+`monochrome-sienna`, and its colour reference
+`reference.color.preset-terracotta-color` is now
+`reference.color.preset-sienna-color`, with the same value. Replace the old ID
+in `data-muxui-theme` attributes and saved choices, and the old reference in
+authoring documents. The Standard Terracotta (`standard-terracotta`) keeps its
+name, ID and tokens.
+
+ThemePicker changes with it. Its presets are one grid with no collection
+headings, and Random is a toggle after them instead of a radio option.
+`value`, `defaultValue` and `onChange` carry a preset's theme ID only: the
+`random` value and the `ThemePickerValue` type are removed, so type them with
+`MuxUIThemeId`. The Random toggle shows when `onRandomChange` is passed, and
+`onRandomChange(on)` reports each change. `random` now says whether Random is on
+when the page controls it, and `defaultRandom` whether it starts on. Where a
+page passed `random` to show the option and handled `onChange('random')`, pass
+`onRandomChange` instead: when it reports `true`, roll a preset and set it as
+`value`; when it reports `false`, keep the value. Picking a preset while Random
+is on reports the preset and turns Random off.
+
+Token contract `9.0.0` is also a breaking change to the meaning of
+`semantic.surface.hover` and `semantic.surface.pressed`. Both were opaque
+neutral steps (hover was `semantic.color.neutral-14`; pressed was
+`reference.color.neutral-20` in light and `reference.color.neutral-70` in dark).
+Both are now translucent layers of the theme's mid neutral,
+`semantic.color.neutral-50`, over transparency: hover at 16% in light and 12% in
+dark, pressed at 30% in light and 76% in dark. They tint the surface behind
+them, so `--muxui-semantic-surface-hover` and `--muxui-semantic-surface-pressed`
+hold a `color-mix()` with alpha. The Figma export writes each as a per-mode
+literal colour with alpha, no longer as an alias of `semantic.color.neutral-14`
+or the neutral references. Over `semantic.surface.background` both land within
+1/255 of their former colours in both schemes; over `surface.raised` or
+`surface.subtle` they read a step darker. Both now follow
+`semantic.color.neutral-50`, not `semantic.color.neutral-14` or the neutral
+references: a document that changed only neutral-14 no longer moves the hover
+surface, and an override of neutral-50, or a Scale neutral palette, moves both.
+No token was added or removed. A fill that must hide what is behind it, such as
+a pinned or overlapping element, now layers the token over an opaque surface on
+the same element, for example
+`background: linear-gradient(var(--muxui-semantic-surface-hover), var(--muxui-semantic-surface-hover)) var(--muxui-semantic-surface-raised)`.
+A theme document that overrides either token with an opaque colour keeps that
+opaque colour.
 
 Token contract `8.0.0` is a breaking change to the source's Scale contrast
 metadata, to neutral Auto, and to the generated palettes.
@@ -81,9 +144,11 @@ const migrated = { ...document, tokenContractVersion: source.tokenContractVersio
 validateThemeAuthoringDocument(migrated, { source });
 ```
 
-`source` is the `muxui:token:default-theme` record at `8.0.0`. Scale's Import and
+`source` is the current `muxui:token:default-theme` record. Scale's Import and
 Load apply the same checks, so they reject a `7.0.0` file until it has been
-migrated this way.
+migrated this way. They also reject an `8.0.0` file until it declares
+`9.0.0` and moves any override of the renamed tokens, as the `9.0.0` section
+above describes.
 
 Token contract `7.0.0` is a breaking change to the TagGroup component tokens.
 Tags take a colour (neutral, brand, the status colours, and 17 hue families) and
@@ -187,6 +252,6 @@ Regenerate or update a document by choosing current
 roles and preserving each explicit override and mode branch deliberately.
 
 Scale's private Typography role matrix remains a projection over the canonical
-source. It derives seven roles, six metric groups, and 25 size variants. Bulk
+source. It derives eight roles, seven metric groups, and 28 size variants. Bulk
 Weight, Leading, and Tracking edits are explicit typed semantic overrides;
 expressive content keeps its own family while sharing the text metric tokens.

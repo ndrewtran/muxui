@@ -111,7 +111,7 @@
         { "entry": "./themes", "name": "MuxUIMonochromeThemeId" }
       ],
       "owner": "package-level",
-      "text": "type MuxUIMonochromeThemeId = 'monochrome-antique' | 'monochrome-forest' | 'monochrome-mauve' | 'monochrome-mountain-meadow' | 'monochrome-rosewater' | 'monochrome-teal' | 'monochrome-terracotta';",
+      "text": "type MuxUIMonochromeThemeId = 'monochrome-antique' | 'monochrome-forest' | 'monochrome-mauve' | 'monochrome-mountain-meadow' | 'monochrome-rosewater' | 'monochrome-teal' | 'monochrome-sienna';",
       "values": [
         "monochrome-antique",
         "monochrome-forest",
@@ -119,7 +119,7 @@
         "monochrome-mountain-meadow",
         "monochrome-rosewater",
         "monochrome-teal",
-        "monochrome-terracotta"
+        "monochrome-sienna"
       ]
     },
     {
@@ -177,7 +177,7 @@
         "monochrome-mountain-meadow",
         "monochrome-rosewater",
         "monochrome-teal",
-        "monochrome-terracotta"
+        "monochrome-sienna"
       ],
       "refs": ["themes#MuxUIStandardThemeId", "themes#MuxUIMonochromeThemeId"]
     },
@@ -210,7 +210,7 @@
             "monochrome-mountain-meadow",
             "monochrome-rosewater",
             "monochrome-teal",
-            "monochrome-terracotta"
+            "monochrome-sienna"
           ],
           "refs": ["themes#MuxUIThemeId"]
         },

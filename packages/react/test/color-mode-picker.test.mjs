@@ -56,6 +56,15 @@ test('ColorModePicker renders a named radio group of Light, Dark and System, on 
   const radios = [...doc.querySelectorAll('[role="radio"]')];
   assert.deepEqual(radios.map((radio) => radio.textContent), ['Light', 'Dark', 'System']);
   assert.deepEqual(radios.map((radio) => radio.getAttribute('aria-checked')), ['false', 'false', 'true']);
+  // Each option leads with its decorative Lucide icon, a direct child before the label, which alone names the option.
+  assert.deepEqual(radios.map((radio) => {
+    const [icon, label] = radio.childNodes;
+    return [icon.localName, icon.getAttribute('class'), icon.getAttribute('aria-hidden'), icon.getAttribute('focusable'), label.nodeType === label.TEXT_NODE && label.textContent];
+  }), [
+    ['svg', 'lucide lucide-sun muxui-color-mode-picker__icon', 'true', 'false', 'Light'],
+    ['svg', 'lucide lucide-moon muxui-color-mode-picker__icon', 'true', 'false', 'Dark'],
+    ['svg', 'lucide lucide-monitor muxui-color-mode-picker__icon', 'true', 'false', 'System'],
+  ]);
   // The group has no state to read during server rendering: nothing but the default is written.
   assert.equal(doc.documentElement.hasAttribute(SCHEME), false);
 
@@ -138,7 +147,8 @@ test('ColorModePicker follows the system preference while System is chosen, and 
 test('ColorModePicker restores a saved mode after mount, ahead of defaultMode, and hydrates cleanly', async () => {
   const props = { storageKey: 'hydrate-mode', defaultMode: 'light' };
   const markup = renderToString(h(ColorModePicker, props));
-  assert.match(markup, /aria-checked="true"[^>]*>Light</u);
+  // The selected button's content is its icon, then the label.
+  assert.match(markup, /aria-checked="true"[^>]*><svg[^>]*>.*?<\/svg>Light</u);
   await inPage(async ({ root }) => {
     const errors = [];
     await act(async () => { root.current = hydrateRoot(document.querySelector('#root'), h(ColorModePicker, props), { onRecoverableError: (error) => errors.push(error) }); });

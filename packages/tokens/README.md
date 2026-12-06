@@ -54,6 +54,23 @@ canonical source through `{ source }`:
   never moves shades 5, 10, 60 (the base) or 100, and a shade with no passing
   position stays as generated, so a custom base can still report an unsafe
   foreground.
+  The default theme's opaque surfaces are plain aliases of neutral steps, and
+  hover and pressed are translucent layers of `semantic.color.neutral-50`, so a
+  theme that swaps only neutral colours in raw CSS keeps exact surfaces.
+  `surfacesByMode` holds each scheme's composed surfaces: the page colour with
+  the neutral tint (one of `theme.scale.surfaces.tints`: neutral-50, -90, -100
+  and the lighter -30, earlier first on a tie) and weight that
+  `fitScaleSurface` finds nearest each solid step in `theme.scale.surfaces`,
+  measured on unrounded channels as the browser composes nested mixes
+  (`composedChannels`). A surface where nothing opaque
+  lands within 2 of 255 is left out and keeps its plain alias. Hover and
+  pressed are not in that table: every theme keeps the source's own recipe
+  for them, resolved against its own `semantic.color.neutral-50`. Surfaces stay
+  out of `assignments`, so a document's own value for a surface wins.
+  `compileThemeAuthoringDocument` runs the same fit on every document's own
+  effective neutral steps, with or without Scale inputs; a document whose page
+  colour, tints and solid steps all equal the default's keeps the plain aliases
+  and the hover and pressed layers.
 - `scaleForegrounds(palette, { pivot, algorithm })` returns the chosen text,
   alternative and scores per shade of a named or neutral palette, the same
   choice `generateScaleTheme` compiles. Auto picks the higher score under the
@@ -69,6 +86,19 @@ canonical source through `{ source }`:
 - `compileThemeAuthoringDocument(document, { source, target, modes,
   responsive, selector })` compiles a selected theme. Web selectors are `:root`
   or a class scope; native targets may also need `rootFontSizePx`.
+- `compileThemeStylesheet(document, { source, scope })` writes a theme as
+  Mux writes each preset in `themes.css`: four blocks in `@layer
+  muxui.tokens`, light and dark by standard and more contrast, under `scope`
+  (default `[data-muxui-theme='<slug>']` from the document id; also `:root` or
+  a class). The two dark blocks sit in a dark `@scope` that stops at the next
+  nested scheme, so a scope without its own `data-muxui-color-scheme` follows
+  the scheme around it. The blocks declare the document's Scale colour assignments, every
+  token whose compiled value differs from the default theme's in any of the
+  four states, and every token that reads one of those, with values resolved.
+  A token a motion, density, direction or responsive block changes is refused
+  (`MUXUI_THEME_STYLESHEET_MODE_HIDDEN`). Returns `{ css, body, tokenIds,
+  diagnostics }`; React's build joins each preset's light blocks and gathers
+  every preset's dark blocks into one dark scope.
 
 Theme instances use `muxui-theme-authoring-v1` and contain `id`, `source`,
 `tokenContractVersion`, `modes`, typed `overrides`, and optional Scale inputs.
@@ -112,6 +142,29 @@ The isolated `tests/fixtures/tailwind-consumer` fixture compiles the real Mux
 stylesheet and exercises each supported namespace with Tailwind 4.1.13.
 The mapping follows Tailwind's [theme variable contract](https://tailwindcss.com/docs/theme)
 and its [transition-duration implementation](https://github.com/tailwindlabs/tailwindcss/blob/v4.1.13/packages/tailwindcss/src/utilities.ts).
+
+## Compile a theme stylesheet
+
+`theme:css` compiles a theme document into a stylesheet with a provenance
+header, for a product that ships its own Scale theme beside Mux UI's
+stylesheet. The themes guide covers loading and regenerating it.
+
+```sh
+pnpm --filter @muxui/tokens theme:css theme.json --out theme.css   # write a file
+pnpm --silent --filter @muxui/tokens theme:css theme.json          # or stdout
+```
+
+Paths resolve from where pnpm runs; `--scope` overrides the default scope.
+Diagnostics go to stderr. A refused document or scope exits 1; a missing or
+unknown argument exits 2.
+`themeStylesheetFile(documentText, { scope, sourceText, commit })` in
+`src/theme-css.mjs` returns `{ text, diagnostics }`. Line 1 of the header
+names the document id; line 2 is the sha256 of every line after it, so the
+remaining fields (`token-contract`, `token-source-sha256` over the token
+source's bytes, as `compatibility.mjs` records it, `document-sha256` over the
+document's bytes, and `muxui-commit`) cannot change unnoticed. `muxui-commit`
+is the checkout's HEAD, `+dirty` when a tracked file differs from it, or
+`unknown` outside a git checkout of Mux UI.
 
 ## Export to Figma
 
