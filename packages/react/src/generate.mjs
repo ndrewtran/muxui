@@ -605,7 +605,7 @@ A component's root element carries \`muxui-<family>\` (\`muxui-tabs\`), and a do
 
 Modifiers (\`muxui-checkbox--sm\`, \`muxui-card--outlined\`) and every class not named as a part are internal and can change without notice; select state through the \`data-muxui-state-*\` attributes above. Four classes are shared by the form families and are documented only under a scope, normally the family root (\`.muxui-select .muxui-field-label\`): \`muxui-field-label\`, \`muxui-field-input\`, \`muxui-field-description\` and \`muxui-field-error\`. Six parts have another scope. The CheckboxGroup and RadioGroup labels sit under \`.muxui-checkbox-group__field\` and \`.muxui-radio-group__field\`, the Switch description and error sit under \`.muxui-switch-field\`, and the DatePicker and DateRangePicker calendars sit in their popovers, as \`.muxui-date-picker__popover .muxui-calendar\` and \`.muxui-date-range-picker__popover .muxui-calendar\`.
 
-Part classes were dash forms before (\`muxui-tab-list\` is now \`muxui-tabs__list\`) and there is no alias, so update selectors to the BEM name. This package is pre-release: class names can change between versions, and the server and client markup of one page must come from the same installed version.
+Part classes were dash forms before (\`muxui-tab-list\` is now \`muxui-tabs__list\`) and there is no alias, so update selectors to the BEM name. Class names can change between versions, and the server and client markup of one page must come from the same installed version.
 
 ## Local tarball usage
 
