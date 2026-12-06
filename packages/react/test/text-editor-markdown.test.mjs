@@ -271,7 +271,7 @@ test('text that would read as syntax is escaped wherever it sits, so it reads ba
   const texts = [
     '*not bold*', '_not italic_', '__x__', '`not code`', '# not heading', '###### six', '> not quote', '- not item', '+ not item', '* not item',
     '1. not item', '2) not item', '123456789. big', '[not](link)', '![not](image)', 'back\\slash \\*', 'a | b', '~~not strike~~', '<b>not html</b>',
-    '<https://not.link>', '&amp; &#35; &copy; &bogus;', '===', '---', '- - -', '***', '::: not container', 'x^2^', 'snake_case_name', '_lead', 'trail_',
+    '<https://not.invalid>', '&amp; &#35; &copy; &bogus;', '===', '---', '- - -', '***', '::: not container', 'x^2^', 'snake_case_name', '_lead', 'trail_',
     '**', '!', 'end!', '\\', '1.5 apples', '#hashtag', 'a  b', '\u00a0nbsp', 'ünïcödé_wörd', '😀*😀', 'a\tb', '[^1]: note', '<!-- c -->',
   ];
   for (const text of texts) {
@@ -535,7 +535,7 @@ test('random documents of any content keep their words and settle after one roun
 
 const TOKENS = [
   'a', 'b c', 'word', ' ', '  ', '\t', '\n', '\n\n', '*', '**', '***', '_', '__', '~~', '~', '`', '``', '```', '~~~', '[', ']', '(', ')',
-  '](https://example.com/)', '](/rel)', '](<https://example.com/a b>)', '![', '<', '>', '<https://example.com>', '<a@b.co>', '<span>', '</span>',
+  '](https://example.com/)', '](/rel)', '](<https://example.com/a b>)', '![', '<', '>', '<https://example.com>', '<a@b.test>', '<span>', '</span>',
   '<div>', '<!--', '-->', '&amp;', '&copy;', '&#42;', '&bogus;', '\\', '\\*', '#', '## ', '- ', '* ', '+ ', '1. ', '2) ', '> ', '---', '===', '|',
   '| a | b |', '|---|---|', '    ', '!', '^', ':::', '"', "'", 'é', '😀', '\u00a0', '  \n', '\\\n', 'https://x.test', ' "t")',
 ];
@@ -553,8 +553,7 @@ test('random Markdown reads into a valid document that a round trip leaves uncha
 });
 
 test('a megabyte of Markdown, ordinary or pathological, converts in linear time', () => {
-  const size = 1_000_000;
-  const fill = (unit) => unit.repeat(Math.ceil(size / unit.length));
+  const fill = (unit) => (size) => unit.repeat(Math.ceil(size / unit.length));
   const cases = {
     prose: fill('Some *emphasis*, **strong**, ~~struck~~, `code` and [a link](https://example.com/).\n\n- item\n  1. nested\n\n> a quote\n\n```js\nconst x = 1;\n```\n\n'),
     stars: fill('*a'), underscores: fill('_a'), tildes: fill('~~a'), ticks: fill('`a'), links: fill('[a]('), images: fill('!['), brackets: fill('['),
