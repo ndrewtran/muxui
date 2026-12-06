@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:444308efe7b61a1bfd05f8d4f8284ea5d9231f48dd1b5e829c6bb48fbb9e02ee -->
+<!-- @generated-content-sha256: sha256:4ab938c4ee9a30cd2a1c45ac275a981c288f3453eaa35c0813028697dd30cb63 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -447,10 +447,11 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - Keep the muxui-popover__positioner and muxui-popover selectors, and the data-muxui-state-placement and transition state attributes.
 - data-muxui-modal on the positioner exposes the modal setting for consumer styling.
 - colorScheme makes the open Popover a scope of that color scheme: data-muxui-color-scheme is set on the positioner that wraps the surface, so tokens and Mux UI components inside resolve as they do on a page of that scheme, whatever the page uses.
+- With colorScheme set to inherit, the open Popover is a scope of the scheme around it: that of the nearest element at or above the trigger, or at or above anchorRef's element once the Popover renders after that element mounts, that has data-muxui-color-scheme, else the document root's. A Popover already open on its first client render reads its scope just after mounting, so colors inside it can ease in from the page's scheme. Only dark counts as dark, as the stylesheet reads it, so where nothing sets a scheme the Popover is light. The positioner carries the resolved light or dark, never inherit.
 - A scoped Popover's surface is that scheme's raised popup surface with the scheme's default text, not the strong surface an unscoped Popover has, because that surface is inverted against its page and Mux UI components inside would not read on it.
-- A scoped Popover also carries the data-muxui-theme and data-muxui-contrast of the nearest element at or above its trigger that has each, read when it opens and falling back to the document root, because a preset palette is chosen from the attributes on the scope element and the portal sits outside the trigger's surroundings.
-- While the Popover is open, a change to either attribute on the trigger or on one of its ancestors, the document root included, re-themes the open Popover without reopening it; an attribute that nothing carries is absent from the Popover, and watching stops when it closes.
-- A trigger node replaced while the Popover is open is picked up on the Popover's next render or the next time it opens.
+- A scoped Popover also carries the data-muxui-theme and data-muxui-contrast of the nearest element at or above its trigger, or anchorRef with inherit, that has each, read when it opens and falling back to the document root, because a preset palette is chosen from the attributes on the scope element and the portal sits outside the trigger's surroundings.
+- While the Popover is open, a change to either attribute, or with inherit to data-muxui-color-scheme, on the element it reads from or on one of its ancestors, the document root included, re-themes the open Popover without reopening it; an attribute that nothing carries is absent from the Popover, and watching stops when it closes.
+- A trigger node replaced while the Popover is open is picked up on the Popover's next render or the next time it opens. A trigger node moved under other ancestors while the Popover is open is not watched there until it reopens.
 - With colorScheme unset, the Popover adds none of these attributes, renders no extra element, and looks and behaves as before.
 - A dismissable non-modal Popover also closes on an outside press, and on Escape while focus is on the trigger.
 - With dismissable set to false, Escape, an outside press, and the trigger do not close the Popover, in modal and non-modal mode.
