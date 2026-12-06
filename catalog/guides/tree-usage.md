@@ -25,10 +25,11 @@ Items nest through a children list. Give every item an id that is unique across 
 
 ## Counts and actions
 
-Give an item `trailing` content to end its row with a count or an action. Every row's trailing content ends at the same edge, whatever its depth, so the counts line up in a column. Use a plain [Badge](/components/badge/) for a count.
+Pass `renderTrailing` to end a row with a count or an action. It gets each item record and returns the content for that row, or nothing. Every row's trailing content ends at the same edge, whatever its depth, so the counts line up in a column. Use a plain [Badge](/components/badge/) for a count.
 
 - The row is read by its `textValue`, not by its trailing content, so put the words of a count there too, such as Reading, 12 items.
-- Use a Mux UI control, such as a [Button](/components/button/), for an action. It is reached from its row with the Right arrow, and pressing it neither selects nor expands the row.
+- An action in the slot is reached from its row with the Right arrow. On a collapsed parent the first Right arrow expands the row and the next reaches the action. Pressing it, by pointer, Enter or Space, neither selects nor expands the row, nor runs the row's action, whether it is a Mux UI control such as a [Button](/components/button/) or a native button.
+- In a disabled item, or a disabled Tree, the trailing content cannot be focused or pressed.
 
 The Tree with counts example ends each folder with its item count.
 
