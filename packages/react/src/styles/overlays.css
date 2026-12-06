@@ -180,31 +180,111 @@
   background-color: inherit;
 }
 
-/* A dismissable sheet's top band is as tall as its close button, a target of at least 44 pixels whatever the root font
-   size: the close button leads the band at its logical end, and the grip spans the band under it, with a short bar in
-   its middle drawn in the grip's foreground colour. The band takes the place of the panel's top padding, and focus
-   scrolls clear of it and of the actions. */
+/* A dismissable sheet's close button is a target of at least 44 pixels whatever the root font size, at the logical end
+   of the top band, and inside it the visible control is a filled circle of the small control size, centred. The circle
+   is inset from the top and the logical end by the corner clearance: the control content gap, or r(1 - 1/√2) plus the
+   tight inset when that is larger, which keeps the circle's box, and so its focus ring, inside any overlay radius r.
+   The target, larger on every side, sits that much closer to the edges but never past them. Its own top-end corner can
+   still reach past the curve: by about a pixel along the diagonal from a 2rem radius at the default font size, and
+   further at any radius when a small root font shrinks the circle and the target meets the panel's edges. A press
+   there lands on the backdrop, which dismisses the sheet as the button does, so that is accepted.
+   The band reaches the target's foot and takes the place of the panel's top padding, and focus scrolls clear of it and
+   of the actions. */
+.muxui-dialog[data-muxui-presentation='sheet'] {
+  --muxui-dialog-sheet-close-target: max(44px, 2.75rem);
+  --muxui-dialog-sheet-close-clearance: max(
+    var(--muxui-semantic-layout-control-content-gap),
+    calc(var(--muxui-semantic-shape-overlay-radius) * 0.2929 + var(--muxui-semantic-layout-inset-tight))
+  );
+  --muxui-dialog-sheet-close-target-inset: max(
+    0px,
+    calc(var(--muxui-dialog-sheet-close-clearance) - (var(--muxui-dialog-sheet-close-target) - var(--muxui-semantic-control-size-sm)) / 2)
+  );
+  /* The X is 24 pixels whatever the circle's size; no icon token has that size. */
+  --muxui-dialog-sheet-close-icon-size: 1.5rem;
+}
+
 .muxui-dialog[data-muxui-presentation='sheet']:has(> .muxui-dialog__grip) {
   padding-block-start: 0;
-  scroll-padding-block-start: max(44px, 2.75rem);
+  scroll-padding-block-start: calc(var(--muxui-dialog-sheet-close-target) + var(--muxui-dialog-sheet-close-target-inset));
 }
 
 .muxui-dialog[data-muxui-presentation='sheet']:has(> .muxui-dialog__actions) {
   scroll-padding-block-end: calc(var(--muxui-semantic-control-size-lg) + var(--muxui-semantic-layout-inset-medium) + max(var(--muxui-semantic-layout-inset-large), env(safe-area-inset-bottom, 0px)));
 }
 
+/* The circle takes the hover and press fills and draws the shape, so the target's own fills stay clear and its corners
+   square, which keeps a press in them on the button. The X takes the default content colour, which keeps 3:1 with the
+   circle's pressed fill where the centred Dialog's lighter X does not. */
 .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close {
-  --muxui-icon-button-size: max(44px, 2.75rem);
-  inline-size: max(44px, 2.75rem);
-  min-block-size: max(44px, 2.75rem);
+  --muxui-icon-button-size: var(--muxui-dialog-sheet-close-target);
+  --muxui-button-background-hover: transparent;
+  --muxui-button-background-pressed: transparent;
+  --muxui-dialog-sheet-close-fill: var(--muxui-semantic-action-neutral-background);
+  inline-size: var(--muxui-dialog-sheet-close-target);
+  min-block-size: var(--muxui-dialog-sheet-close-target);
+  padding: 0;
+  border-radius: 0;
+  color: var(--muxui-semantic-content-default);
   position: sticky;
-  top: 0;
+  top: var(--muxui-dialog-sheet-close-target-inset);
   right: auto;
   z-index: 2;
   order: -1;
   align-self: flex-end;
-  margin-block-end: calc(-1 * (max(44px, 2.75rem) + var(--muxui-semantic-layout-control-content-gap)));
-  margin-inline-end: var(--muxui-semantic-layout-control-content-gap);
+  margin-block: var(--muxui-dialog-sheet-close-target-inset) calc(-1 * (var(--muxui-dialog-sheet-close-target-inset) + var(--muxui-dialog-sheet-close-target) + var(--muxui-semantic-layout-control-content-gap)));
+  margin-inline-end: var(--muxui-dialog-sheet-close-target-inset);
+}
+
+/* The neutral hover fill sits too close to the resting one to read, so hover takes the neutral pressed fill and a press
+   the pressed surface. */
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:is(:hover, [data-muxui-state-hovered]) {
+  --muxui-dialog-sheet-close-fill: var(--muxui-semantic-action-neutral-background-pressed);
+}
+
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:is(:active, [data-muxui-state-pressed]) {
+  --muxui-dialog-sheet-close-fill: var(--muxui-semantic-surface-pressed);
+}
+
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
+  box-sizing: border-box;
+  flex: none;
+  /* Never larger than the target, so a theme's larger small control cannot reach the title. */
+  inline-size: min(var(--muxui-semantic-control-size-sm), var(--muxui-dialog-sheet-close-target));
+  block-size: min(var(--muxui-semantic-control-size-sm), var(--muxui-dialog-sheet-close-target));
+  border-radius: var(--muxui-semantic-shape-pill-radius);
+  background-color: var(--muxui-dialog-sheet-close-fill);
+  transition: background-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
+}
+
+/* IconButton's svg fills its icon box, which is now the circle, so the X takes its own size. */
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-dialog__close-icon {
+  flex: none;
+  inline-size: var(--muxui-dialog-sheet-close-icon-size);
+  block-size: var(--muxui-dialog-sheet-close-icon-size);
+}
+
+/* The focus ring moves to the circle, which the corner clearance keeps inside the scrolling panel's clip. */
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:focus-visible {
+  box-shadow: none;
+}
+
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:focus-visible .muxui-icon-button__icon {
+  box-shadow:
+    0 0 0 2px var(--muxui-semantic-focus-inner),
+    0 0 0 4px var(--muxui-semantic-focus-ring);
+}
+
+/* Under reduced motion the fill changes at once. The panel carries the attribute for the media query and for a
+   data-muxui-motion='reduced' ancestor of the trigger, which the portalled panel does not sit inside. */
+.muxui-dialog[data-muxui-presentation='sheet'][data-muxui-dialog-reduced] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
+    transition: none;
+  }
 }
 
 .muxui-dialog__grip {
@@ -221,10 +301,15 @@
   transition: color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
 }
 
+/* The grip spans the band under the close button, and its bar, drawn in the grip's foreground colour, is level with the
+   circle's centre. */
 .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-dialog__grip {
+  box-sizing: border-box;
   position: sticky;
   top: 0;
   z-index: 1;
+  block-size: calc(var(--muxui-dialog-sheet-close-target) + var(--muxui-dialog-sheet-close-target-inset));
+  padding-block-start: var(--muxui-dialog-sheet-close-target-inset);
   background-color: inherit;
 }
 
@@ -796,9 +881,24 @@
     background: color-mix(in srgb, Canvas 48%, transparent);
   }
 
-  /* Button's forced colours are zero-specificity, so the Dialog's own close colour would otherwise keep its grey. */
-  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-dialog__close {
+  /* Button's forced colours are zero-specificity, so the sheet close's own colour would otherwise keep its token. Button
+     keeps its own colours here and the circle inherits that, so the circle takes system colours itself: a ButtonText
+     edge on ButtonFace, and on focus the system outline. The target draws neither its edge nor the outline, which would
+     reach past the panel's top edge. */
+  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close {
+    outline: none;
     color: ButtonText;
+  }
+
+  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
+    border: 1px solid ButtonText;
+    background-color: ButtonFace;
+  }
+
+  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:focus-visible .muxui-icon-button__icon {
+    box-shadow: none;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 
   .muxui-dialog__grip::before {

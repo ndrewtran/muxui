@@ -23,10 +23,11 @@ function documentHtml(url) {
   const mode = url.searchParams.get('mode') ?? 'long';
   const scheme = url.searchParams.get('scheme') ?? 'light';
   const dir = url.searchParams.get('dir') === 'rtl' ? ' dir="rtl"' : '';
+  const theme = url.searchParams.get('theme');
   const body = renderToString(React.createElement(DialogSheetFixture, { mode, open: url.searchParams.get('open') === '1', wordy: url.searchParams.get('wordy') === '1', onOpenChange: () => {} }));
   return pageShell({
-    attributes: `data-muxui-color-scheme="${scheme}"${dir}`,
-    head: '<link rel="stylesheet" href="/packages/react/generated/styles.css">',
+    attributes: `data-muxui-color-scheme="${scheme}"${dir}${theme ? ` data-muxui-theme="${theme}"` : ''}`,
+    head: `<link rel="stylesheet" href="/packages/react/generated/styles.css">${theme ? '<link rel="stylesheet" href="/packages/react/generated/themes.css">' : ''}`,
     bodyAttributes: 'style="margin:0;background:var(--muxui-semantic-surface-canvas);color:var(--muxui-semantic-content-strong)"',
     body: `<div id="root">${body}</div>`,
     entry: '/packages/react/test/fixtures/dialog-sheet-browser-entry.mjs',
@@ -272,6 +273,105 @@ const tokenColour = (page, name) => page.evaluate((token) => {
   return colour;
 }, name);
 
+// The close button's parts against the sheet, with `radius` set as the sheet's overlay radius first: the 44 pixel target,
+// the circle inside it, its X, the focus ring the circle draws (its box and points around it), the grip and the middle
+// of its bar, the panel's scroll-padding, and the panel's padding box, which clips what scrolls, with its top corners'
+// radii. Distances run from the panel's top and from its logical end.
+const readClose = (page, radius) => page.evaluate(async (value) => {
+  const panel = document.querySelector('.muxui-dialog');
+  if (value) panel.style.setProperty('--muxui-semantic-shape-overlay-radius', value);
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const style = getComputedStyle(panel);
+  const rtl = style.direction === 'rtl';
+  const box = panel.getBoundingClientRect();
+  const clip = { left: box.left + panel.clientLeft, top: box.top + panel.clientTop, right: box.left + panel.clientLeft + panel.clientWidth, bottom: box.top + panel.clientTop + panel.clientHeight };
+  const inner = (name) => Number.parseFloat(style[name]) - panel.clientTop;
+  const corners = { left: inner('borderTopLeftRadius'), right: inner('borderTopRightRadius') };
+  // Whether a point lies inside the padding box with its rounded top corners.
+  const inside = ([x, y]) => {
+    if (x < clip.left - 0.01 || x > clip.right + 0.01 || y < clip.top - 0.01 || y > clip.bottom + 0.01) return false;
+    for (const [side, r] of Object.entries(corners)) {
+      const cx = side === 'left' ? clip.left + r : clip.right - r;
+      const cy = clip.top + r;
+      const inCorner = (side === 'left' ? x < cx : x > cx) && y < cy;
+      if (inCorner && Math.hypot(x - cx, y - cy) > r + 0.01) return false;
+    }
+    return true;
+  };
+  const target = panel.querySelector('.muxui-dialog__close');
+  const circle = target.querySelector('.muxui-icon-button__icon');
+  const t = target.getBoundingClientRect();
+  const c = circle.getBoundingClientRect();
+  const x = target.querySelector('.muxui-dialog__close-icon').getBoundingClientRect();
+  const grip = panel.querySelector('.muxui-dialog__grip');
+  const g = grip.getBoundingClientRect();
+  const gripStyle = getComputedStyle(grip);
+  const contentTop = g.top + Number.parseFloat(gripStyle.paddingTop);
+  const contentBottom = g.bottom - Number.parseFloat(gripStyle.paddingBottom);
+  // The ring is the circle's widest box-shadow spread, drawn around its rounded box.
+  const spreads = [...getComputedStyle(circle).boxShadow.matchAll(/(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/gu)].map((match) => Number(match[4]));
+  const spread = Math.max(0, ...spreads);
+  const centre = [c.left + c.width / 2, c.top + c.height / 2];
+  const ringRadius = c.width / 2 + spread;
+  const ringPoints = Array.from({ length: 72 }, (_, step) => [centre[0] + ringRadius * Math.cos((step * Math.PI) / 36), centre[1] + ringRadius * Math.sin((step * Math.PI) / 36)]);
+  const fromEnd = (rect) => (rtl ? rect.left - clip.left : clip.right - rect.right);
+  const sizer = document.createElement('div');
+  sizer.style.cssText = 'position:absolute;inline-size:var(--muxui-semantic-control-size-sm)';
+  panel.append(sizer);
+  const probe = sizer.getBoundingClientRect();
+  sizer.remove();
+  return {
+    radius: Number.parseFloat(style.borderTopRightRadius),
+    target: { width: t.width, height: t.height, top: t.top - clip.top, end: fromEnd(t) },
+    circle: { width: c.width, height: c.height, top: c.top - clip.top, end: fromEnd(c), centre: centre[1] - clip.top, offset: [c.left + c.width / 2 - (t.left + t.width / 2), c.top + c.height / 2 - (t.top + t.height / 2)] },
+    circleClear: [[c.left, c.top], [c.right, c.top], [c.left, c.bottom], [c.right, c.bottom]].every(inside),
+    x: [x.width, x.height],
+    ring: { spread, box: { top: c.top - spread - clip.top, end: fromEnd(c) - spread }, inBox: c.top - spread >= clip.top && c.left - spread >= clip.left && c.right + spread <= clip.right, clear: ringPoints.every(inside) },
+    band: g.height,
+    bar: (contentTop + contentBottom) / 2 - clip.top,
+    scrollPadding: Number.parseFloat(style.scrollPaddingBlockStart),
+    targetShadow: getComputedStyle(target).boxShadow,
+    small: probe.width,
+  };
+}, radius);
+
+// The circle's fill and transition, read once its fill has settled on `colour` when one is given.
+const circleFill = async (page, colour) => {
+  if (colour) await page.waitForFunction((expected) => getComputedStyle(document.querySelector('.muxui-dialog__close .muxui-icon-button__icon')).backgroundColor === expected, colour);
+  return page.locator('.muxui-dialog__close .muxui-icon-button__icon').evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, transition: getComputedStyle(node).transitionDuration }));
+};
+
+// The contrast of the close button's X with its circle, as the circle's fill paints over the panel.
+const xOnCircle = (page) => page.evaluate(() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  // The pixel that `colours`, painted in order onto black, leave.
+  const paint = (...colours) => {
+    context.clearRect(0, 0, 1, 1);
+    for (const colour of ['#000', ...colours]) {
+      context.fillStyle = '#000';
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+    }
+    return [...context.getImageData(0, 0, 1, 1).data];
+  };
+  const luminance = ([r, g, b]) => {
+    const [red, green, blue] = [r, g, b].map((value) => {
+      const channel = value / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const close = document.querySelector('.muxui-dialog__close');
+  const surface = getComputedStyle(close.closest('.muxui-dialog')).backgroundColor;
+  const fill = paint(surface, getComputedStyle(close.querySelector('.muxui-icon-button__icon')).backgroundColor);
+  const x = paint(surface, getComputedStyle(close.querySelector('.muxui-icon-button__icon')).backgroundColor, getComputedStyle(close.querySelector('.muxui-dialog__close-icon')).color);
+  const [high, low] = [luminance(fill), luminance(x)].sort((a, b) => b - a);
+  return (high + 0.05) / (low + 0.05);
+});
+
 for (const engine of browserEngines()) {
   test(`a Dialog presented as a sheet rests on the bottom edge, drags to dismiss, and keeps the Dialog contract in ${engine}`, { timeout: 300_000 }, async (t) => {
     const server = await startServer({ root: 'repository', entries: ['packages/react/test/fixtures/dialog-sheet-browser-entry.mjs'], pages: { '/dialog-sheet.html': documentHtml } });
@@ -280,7 +380,7 @@ for (const engine of browserEngines()) {
       browser = await launchBrowser(engine);
 
       // Opens the fixture page in a context of its own and returns it with the errors it logged.
-      const openPage = async ({ mode = 'long', scheme = 'light', dir = 'ltr', wordy = false, viewport = VIEWPORT, reducedMotion = 'no-preference', forcedColors, hasTouch = false, initScript } = {}) => {
+      const openPage = async ({ mode = 'long', scheme = 'light', theme, dir = 'ltr', wordy = false, viewport = VIEWPORT, reducedMotion = 'no-preference', forcedColors, hasTouch = false, initScript } = {}) => {
         const context = await browser.newContext({ viewport, reducedMotion, hasTouch, ...(forcedColors && { forcedColors }) });
         if (initScript) await context.addInitScript(initScript);
         const page = await context.newPage();
@@ -290,7 +390,7 @@ for (const engine of browserEngines()) {
         page.on('console', (message) => {
           if (message.type() === 'error') errors.push(message.text());
         });
-        await page.goto(`${server.url}/dialog-sheet.html?${new URLSearchParams({ mode, scheme, dir, ...(wordy && { wordy: '1' }) })}`, { waitUntil: 'load' });
+        await page.goto(`${server.url}/dialog-sheet.html?${new URLSearchParams({ mode, scheme, dir, ...(theme && { theme }), ...(wordy && { wordy: '1' }) })}`, { waitUntil: 'load' });
         await page.waitForFunction(() => document.documentElement.dataset.muxuiSheetHydrated === 'true');
         await awaitFontsAndFrames(page);
         return { context, page, errors };
@@ -358,6 +458,139 @@ for (const engine of browserEngines()) {
         assert.equal((await changes(page)).at(-1), false);
       }));
 
+      for (const dir of ['ltr', 'rtl']) {
+        await t.test(`in ${dir}, at a 1rem, 2rem and 3rem radius the close button is a small circle centred in its 44 pixel target, clear of the corner, with an unclipped ring, a 24 pixel X and the grip's bar level with it`, (st) => withPage({ dir }, async (page) => {
+          await openSheet(page);
+          await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height - 4);
+          // A keyboard focus, so the circle draws its ring.
+          await page.getByRole('button', { name: 'Close dialog' }).focus();
+          await page.keyboard.press('Shift+Tab');
+          await page.keyboard.press('Tab');
+          for (const radius of ['1rem', '2rem', '3rem']) {
+            const close = await readClose(page, radius);
+            st.diagnostic(`${dir} ${radius}: ${JSON.stringify(close)}`);
+            const at = `${radius}: ${JSON.stringify(close)}`;
+            assert.deepEqual([close.target.width, close.target.height].map(Math.round), [44, 44], `the target is 44 by 44 at ${at}`);
+            assert.ok(Math.abs(close.circle.width - close.small) < 0.1 && Math.abs(close.circle.height - close.small) < 0.1, `the circle is the small control size at ${at}`);
+            assert.ok(close.circle.offset.every((offset) => Math.abs(offset) < 0.1), `the circle is centred in the target at ${at}`);
+            assert.ok(Math.abs(close.circle.top - close.circle.end) < 0.1, `the circle is inset as far from the top as from the logical end at ${at}`);
+            assert.ok(close.circle.top >= close.radius * (1 - Math.SQRT1_2), `the circle's inset clears the radius at ${at}`);
+            assert.equal(close.circleClear, true, `the circle's box clears the corner curve at ${at}`);
+            assert.ok(close.ring.spread >= 4, `the circle draws the focus ring at ${at}`);
+            assert.equal(close.targetShadow, 'none', `the target draws no ring of its own at ${at}`);
+            assert.equal(close.ring.inBox, true, `the ring's whole box is inside the panel's clip at ${at}`);
+            assert.equal(close.ring.clear, true, `the ring clears the corner curve at ${at}`);
+            assert.deepEqual(close.x, [24, 24], `the X is 24 pixels at ${at}`);
+            assert.ok(Math.abs(close.bar - close.circle.centre) < 0.5, `the grip's bar is level with the circle's centre at ${at}`);
+            assert.ok(Math.abs(close.band - (close.target.top + close.target.height)) < 0.5, `the band reaches the target's foot at ${at}`);
+            assert.ok(Math.abs(close.scrollPadding - close.band) < 0.5, `the scroll padding is the band's height at ${at}`);
+          }
+        }));
+      }
+
+      for (const scheme of ['light', 'dark']) {
+        await t.test(`in ${scheme}, the close circle rests on the neutral action fill, takes the neutral pressed fill on hover and the pressed surface on a press, and the target stays clear`, () => withPage({ scheme }, async (page) => {
+          await openSheet(page);
+          await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height - 4);
+          const fills = {
+            rest: await tokenColour(page, '--muxui-semantic-action-neutral-background'),
+            hover: await tokenColour(page, '--muxui-semantic-action-neutral-background-pressed'),
+            pressed: await tokenColour(page, '--muxui-semantic-surface-pressed'),
+          };
+          assert.equal(new Set(Object.values(fills)).size, 3, `the three fills differ: ${JSON.stringify(fills)}`);
+          const close = page.locator('.muxui-dialog__close');
+          const targetFill = () => close.evaluate((node) => getComputedStyle(node).backgroundColor);
+          assert.equal(await close.evaluate((node) => getComputedStyle(node).borderTopLeftRadius), '0px', 'the target is square, so a press in its corners reaches it');
+          assert.equal((await circleFill(page, fills.rest)).fill, fills.rest);
+          assert.equal(await targetFill(), 'rgba(0, 0, 0, 0)', 'the target is clear at rest');
+          await close.hover();
+          assert.equal((await circleFill(page, fills.hover)).fill, fills.hover);
+          assert.equal(await targetFill(), 'rgba(0, 0, 0, 0)', 'the target is clear on hover');
+          await page.mouse.down();
+          assert.equal((await circleFill(page, fills.pressed)).fill, fills.pressed);
+          assert.equal(await targetFill(), 'rgba(0, 0, 0, 0)', 'the target is clear while pressed');
+          await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height - 4);
+          await page.mouse.up();
+          assert.equal(await page.locator('.muxui-dialog').count(), 1);
+        }));
+      }
+
+      for (const theme of [undefined, 'standard-harbour']) {
+        for (const scheme of ['light', 'dark']) {
+          await t.test(`in ${scheme}${theme ? ` with ${theme}` : ''}, the close button's X has 3:1 with its circle at rest, on hover and while pressed`, (st) => withPage({ scheme, theme }, async (page) => {
+            await openSheet(page);
+            await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height - 4);
+            const fills = [
+              ['rest', '--muxui-semantic-action-neutral-background'],
+              ['hover', '--muxui-semantic-action-neutral-background-pressed'],
+              ['pressed', '--muxui-semantic-surface-pressed'],
+            ];
+            const ratios = {};
+            for (const [state, token] of fills) {
+              if (state === 'hover') await page.locator('.muxui-dialog__close').hover();
+              if (state === 'pressed') await page.mouse.down();
+              await circleFill(page, await tokenColour(page, token));
+              ratios[state] = await xOnCircle(page);
+            }
+            await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height - 4);
+            await page.mouse.up();
+            st.diagnostic(`${scheme} ${theme ?? 'default'}: ${JSON.stringify(ratios)}`);
+            for (const [state, ratio] of Object.entries(ratios)) assert.ok(ratio >= 3, `the X has 3:1 with the circle ${state === 'rest' ? 'at rest' : state === 'hover' ? 'on hover' : 'while pressed'}: ${JSON.stringify(ratios)}`);
+          }));
+        }
+      }
+
+      await t.test('the close circle changes its fill with a transition, and at once under reduced motion from the media query or a reduced ancestor', async () => {
+        await withPage({}, async (page) => {
+          await openSheet(page);
+          assert.notEqual((await circleFill(page)).transition, '0s', 'full motion eases the fill');
+        });
+        await withPage({ reducedMotion: 'reduce' }, async (page) => {
+          await page.locator('#trigger').click();
+          await page.locator('.muxui-dialog').waitFor();
+          assert.equal((await circleFill(page)).transition, '0s', 'the media query drops the transition');
+        });
+        await withPage({}, async (page) => {
+          await page.locator('#sheet-scope').evaluate((node) => node.setAttribute('data-muxui-motion', 'reduced'));
+          await openSheet(page);
+          assert.equal(await page.locator('.muxui-dialog').evaluate((node) => node.hasAttribute('data-muxui-dialog-reduced')), true);
+          assert.equal((await circleFill(page)).transition, '0s', 'a reduced ancestor drops the transition');
+        });
+      });
+
+      await t.test('a centred Dialog keeps its own close button: a 32 pixel ghost button with a 16 pixel X, no circle, and the ring on the button', () => withPage({}, async (page) => {
+        await page.evaluate(() => window.__muxuiSheet.setProps({ presentation: 'center' }));
+        await page.locator('#trigger').click();
+        await page.locator('.muxui-dialog').waitFor();
+        await page.mouse.move(4, 4);
+        await page.getByRole('button', { name: 'Close dialog' }).focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        const modal = await page.locator('.muxui-dialog__close').evaluate((node) => {
+          // Layout sizes, which the panel's entry scale does not change.
+          const icon = node.querySelector('.muxui-icon-button__icon');
+          const x = getComputedStyle(node.querySelector('.muxui-dialog__close-icon'));
+          return {
+            presentation: node.closest('.muxui-dialog').dataset.muxuiPresentation,
+            target: [node.offsetWidth, node.offsetHeight],
+            x: [x.width, x.height],
+            icon: { fill: getComputedStyle(icon).backgroundColor, radius: getComputedStyle(icon).borderTopLeftRadius, shadow: getComputedStyle(icon).boxShadow },
+            ring: getComputedStyle(node).boxShadow,
+            colour: getComputedStyle(node).color,
+          };
+        });
+        const grey = await page.evaluate(() => {
+          const probe = document.createElement('div');
+          probe.style.color = 'var(--muxui-semantic-color-neutral-default-60)';
+          document.querySelector('.muxui-dialog').append(probe);
+          const colour = getComputedStyle(probe).color;
+          probe.remove();
+          return colour;
+        });
+        assert.deepEqual({ ...modal, ring: undefined }, { presentation: 'center', target: [32, 32], x: ['16px', '16px'], icon: { fill: 'rgba(0, 0, 0, 0)', radius: '0px', shadow: 'none' }, ring: undefined, colour: grey });
+        assert.notEqual(modal.ring, 'none', 'the button itself draws the focus ring');
+      }));
+
       await t.test('Escape and an outside press close the sheet as they close a Dialog, and the sheet slides out without fading', () => withPage({}, async (page) => {
         await openSheet(page);
         const exit = await recordFrames(page, () => {
@@ -390,9 +623,9 @@ for (const engine of browserEngines()) {
         await page.getByRole('button', { name: 'Close dialog' }).focus();
         await page.keyboard.press('Shift+Tab');
         await page.keyboard.press('Tab');
-        const ring = await page.locator('.muxui-dialog__close').evaluate((node) => ({ focused: node === document.activeElement, shadow: getComputedStyle(node).boxShadow, outline: getComputedStyle(node).outlineStyle }));
+        const ring = await page.locator('.muxui-dialog__close').evaluate((node) => ({ focused: node === document.activeElement, shadow: getComputedStyle(node.querySelector('.muxui-icon-button__icon')).boxShadow }));
         assert.equal(ring.focused, true);
-        assert.ok(ring.shadow !== 'none' || ring.outline !== 'none', `the focused close button shows a ring: ${JSON.stringify(ring)}`);
+        assert.notEqual(ring.shadow, 'none', `the focused close button's circle shows a ring: ${JSON.stringify(ring)}`);
       }));
 
       await t.test('the sheet scrolls as one under its grip and close button, and a drag across the content moves neither the sheet nor its state', () => withPage({}, async (page) => {
@@ -410,7 +643,8 @@ for (const engine of browserEngines()) {
         assert.deepEqual([after.top, after.y], [before.top, 0], 'scrolling leaves the sheet where it is');
         assert.ok(await page.locator('.muxui-dialog__title').evaluate((node, top) => node.getBoundingClientRect().top < top, titleTop), 'the title scrolls with the content');
         assert.deepEqual(await reach(page, '.muxui-dialog__close'), close, 'the close button stays at the top, over the grip');
-        assert.equal((await reach(page, '.muxui-dialog__grip')).top, close.top, 'the grip stays at the top too');
+        const grip = await reach(page, '.muxui-dialog__grip');
+        assert.ok(grip.top <= close.top && Math.abs(grip.bottom - close.bottom) < 0.5, 'the grip stays at the top too, its band reaching the close button\'s foot');
         // A row in the middle of the scrolled sheet.
         const row = await page.evaluate(() => {
           const rect = document.querySelector('.muxui-dialog').getBoundingClientRect();
@@ -942,15 +1176,13 @@ for (const engine of browserEngines()) {
       }));
 
       for (const dir of ['ltr', 'rtl']) {
-        await t.test(`in ${dir} with a 12 pixel root font, the close button and the top band stay 44 pixels`, () => withPage({ dir }, async (page) => {
+        await t.test(`in ${dir} with a 12 pixel root font, the close button stays a 44 pixel target inside the panel and the top band reaches its foot`, () => withPage({ dir }, async (page) => {
           await page.evaluate(() => { document.documentElement.style.fontSize = '12px'; });
           await openSheet(page);
-          const sizes = await page.evaluate(() => {
-            const close = document.querySelector('.muxui-dialog__close').getBoundingClientRect();
-            const grip = document.querySelector('.muxui-dialog__grip').getBoundingClientRect();
-            return [close.width, close.height, grip.height].map(Math.round);
-          });
-          assert.deepEqual(sizes, [44, 44, 44], 'the target and the band keep 44 pixels');
+          const close = await readClose(page);
+          assert.deepEqual([close.target.width, close.target.height].map(Math.round), [44, 44], 'the target keeps 44 pixels');
+          assert.ok(close.target.top >= 0 && close.target.end >= 0, `the target stays inside the panel: ${JSON.stringify(close.target)}`);
+          assert.ok(Math.abs(close.band - (close.target.top + close.target.height)) < 0.5, `the band reaches the target's foot: ${close.band}`);
         }));
       }
 
@@ -1076,6 +1308,7 @@ for (const engine of browserEngines()) {
             canvasText: system('CanvasText'),
             close: getComputedStyle(document.querySelector('.muxui-dialog__close')).color,
             buttonText: system('ButtonText'),
+            buttonFace: system('ButtonFace', 'background-color'),
             highlight: system('Highlight'),
           };
         });
@@ -1089,8 +1322,17 @@ for (const engine of browserEngines()) {
         await page.getByRole('button', { name: 'Close dialog' }).focus();
         await page.keyboard.press('Shift+Tab');
         await page.keyboard.press('Tab');
-        const ring = await page.locator('.muxui-dialog__close').evaluate((node) => ({ style: getComputedStyle(node).outlineStyle, width: Number.parseFloat(getComputedStyle(node).outlineWidth) }));
-        assert.ok(ring.style !== 'none' && ring.width >= 2, `the focused close button shows a system outline: ${JSON.stringify(ring)}`);
+        const ring = await page.locator('.muxui-dialog__close').evaluate((node) => {
+          const circle = getComputedStyle(node.querySelector('.muxui-icon-button__icon'));
+          return { target: getComputedStyle(node).outlineStyle, style: circle.outlineStyle, width: Number.parseFloat(circle.outlineWidth), colour: circle.outlineColor, offset: Number.parseFloat(circle.outlineOffset), edge: circle.borderTopColor, fill: circle.backgroundColor };
+        });
+        assert.equal(ring.target, 'none', 'the target draws no outline of its own');
+        assert.ok(ring.style === 'solid' && ring.width >= 2 && ring.colour === forced.highlight, `the focused close button's circle shows a system outline: ${JSON.stringify(ring)}`);
+        assert.deepEqual([ring.edge, ring.fill], [forced.buttonText, forced.buttonFace], 'the circle is a ButtonText edge on ButtonFace');
+        // The outline sits outside the circle by its offset and width; that box stays inside the panel's clip.
+        const close = await readClose(page);
+        const extent = ring.offset + ring.width;
+        assert.ok(close.circle.top - extent >= 0 && close.circle.end - extent >= 0, `the system outline is not clipped: ${JSON.stringify(close.circle)}`);
       }));
 
       await t.test('reduced motion places the sheet at once with no grip bar and no fade, and turns the drag off', () => withPage({ reducedMotion: 'reduce' }, async (page) => {
