@@ -435,6 +435,7 @@ test('malformed surface layers are rejected, by the schema where it can say so a
   const raised = 'semantic.surface.raised';
   const opaque = 'semantic.surface.raised-opaque';
   const cases = {
+    'surfaces missing': (invalid) => { delete invalid.theme.scale.surfaces; },
     'layers missing': (invalid) => { delete invalid.theme.scale.surfaces.layers; },
     'contrastFloor false': (invalid) => { invalid.theme.scale.surfaces.layers[track].contrastFloor = false; },
     'dark step missing': (invalid) => { delete invalid.theme.scale.surfaces.layers[track].dark; },
@@ -448,10 +449,15 @@ test('malformed surface layers are rejected, by the schema where it can say so a
     'an opaque token without the layer\'s modes': (invalid) => { delete invalid.tokens[opaque].modes; },
     'an opaque token that is another surface': (invalid) => { invalid.theme.scale.surfaces.layers[raised].opaque = 'semantic.surface.subtle'; },
     'two layers sharing an opaque token': (invalid) => { invalid.theme.scale.surfaces.layers['semantic.surface.subtle'].opaque = opaque; },
+    // Every branch is held to the layer's, not only the colour-scheme ones.
+    'an opaque contrast branch of its own': (invalid) => {
+      invalid.tokens[raised].modes['contrast.more'] = { mix: { ...invalid.tokens[raised].mix, weight: 0.2 } };
+      invalid.tokens[opaque].modes['contrast.more'] = { value: '#00ff00' };
+    },
   };
   // A JSON schema cannot compare one map's keys with another's or follow a token id into the token table, so only the
   // shape cases fail the schema and the rest only authoring rejects.
-  const schemaRejects = ['layers missing', 'contrastFloor false', 'dark step missing', 'an opaque token not in the reference format'];
+  const schemaRejects = ['surfaces missing', 'layers missing', 'contrastFloor false', 'dark step missing', 'an opaque token not in the reference format'];
   for (const [name, corrupt] of Object.entries(cases)) {
     const invalid = structuredClone(source);
     corrupt(invalid);
@@ -459,6 +465,19 @@ test('malformed surface layers are rejected, by the schema where it can say so a
     else validateFamily('token-source', invalid);
     assert.throws(() => generateScaleTheme({ ...inputs, source: invalid }), /MUXUI_THEME_SOURCE_METADATA_INVALID/u, name);
   }
+});
+
+test("raised-opaque may list raised's branches in any order, each over the page colour", () => {
+  const inputs = { mode: 'standard', namedColor: '#025768', neutralColor: '#79716b' };
+  const valid = structuredClone(source);
+  const raised = valid.tokens['semantic.surface.raised'];
+  const opaque = valid.tokens['semantic.surface.raised-opaque'];
+  raised.modes['contrast.more'] = { mix: { ...raised.mix, weight: 0.2 } };
+  // The opaque token's branches in the reverse order of raised's.
+  opaque.modes = Object.fromEntries(Object.keys(raised.modes).reverse().map((key) => [key, { mix: { ...raised.modes[key].mix, color: 'semantic.surface.background' } }]));
+  assert.notDeepEqual(Object.keys(opaque.modes), Object.keys(raised.modes));
+  validateFamily('token-source', valid);
+  assert.doesNotThrow(() => generateScaleTheme({ ...inputs, source: valid }));
 });
 
 test('serialization rejects unknown mode axes and duplicate mode values', () => {
@@ -539,6 +558,16 @@ test('authoring requires canonical source, declared modes, exact scale assignmen
   const darkOnly = { ...base, modes: { colorScheme: ['dark'], contrast: ['standard'], motion: ['full'], density: ['comfortable'], direction: ['ltr'] }, overrides: {} };
   assert.equal(compileThemeAuthoringDocument(darkOnly, { source }).modes.colorScheme, 'dark');
   assert.throws(() => compileThemeAuthoringDocument(darkOnly, { source, modes: { colorScheme: 'light' } }), /MUXUI_THEME_MODE_UNKNOWN/u);
+});
+
+test('a page colour that reads a composed surface is refused as a cycle, never compiled', () => {
+  // canvas is a solid fitted over the page colour; raised is a layer fitted to it.
+  for (const surface of ['semantic.surface.canvas', 'semantic.surface.raised']) {
+    const document = { ...base, overrides: { 'semantic.surface.background': { type: 'color', unit: 'hex', value: '#ffffff', mix: { space: 'srgb', token: surface, color: '#000000', weight: 1 } } } };
+    const cycle = { message: `MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> ${surface} -> semantic.surface.background` };
+    assert.throws(() => validateThemeAuthoringDocument(document, { source }), cycle, surface);
+    assert.throws(() => compileThemeAuthoringDocument(document, { source, modes: { colorScheme: 'dark' } }), cycle, surface);
+  }
 });
 
 test('formula and relative overrides resolve through aliases while native output defers unsupported recipes', () => {

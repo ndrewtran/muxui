@@ -32,9 +32,9 @@
   "accessibility": {
     "nameRequired": false,
     "obligations": [
-      "Exposes one radio group of every preset, in order, named Theme, or by aria-label or aria-labelledby.",
+      "Exposes one radio group of every preset, in order, named by aria-label or aria-labelledby, or else by the MuxProvider label whose English default is Theme.",
       "Keeps a single tab stop for the radio group; arrow keys move focus and select, and Home and End go to the first and last preset.",
-      "Exposes Random, when shown, as a toggle button named Random theme, with Random as its visible text, and aria-pressed, after the radio group in the tab order and outside its arrow keys.",
+      "Exposes Random, when shown, as a toggle button with aria-pressed, after the radio group in the tab order and outside its arrow keys. Its name and visible text come from the MuxProvider labels, English by default: named Random theme, with Random as its visible text.",
       "Keeps the selected ring, the focus ring, Random's on state, and the swatch colours visible under forced colors, and the selection ring's transition off under reduced motion."
     ]
   },
@@ -54,13 +54,13 @@
         "Left and Right move focus to the previous and next preset and select it, wrapping at the ends and reversed in a right-to-left locale. Up and Down move by one row of four to the same column and stop at the first and last row; a shorter last row takes its last preset. Home and End go to the first and last preset. No arrow key reaches Random.",
         "Each swatch shows the action background of the preset for the color scheme in force, from the nearest data-muxui-color-scheme of its ancestors, light when there is none. It carries the preset's two colours itself, so it needs neither themes.css nor a data-muxui-theme scope.",
         "The selected preset shows a ring, with a gap, around its swatch, and the pointer over a preset or Random fills it. The focus ring is drawn around the whole option, and a disabled picker dims every option, Random included, and ignores input.",
-        "The default name is Theme. aria-label or aria-labelledby replaces it.",
+        "The default name is the MuxProvider label whose English default is Theme. aria-label or aria-labelledby replaces it.",
         "Server rendering and the first client render are identical: the picker reads no browser state."
       ],
       "accessibility": [
-        "Exposes one radio group of every preset, in order, named Theme, or by aria-label or aria-labelledby.",
+        "Exposes one radio group of every preset, in order, named by aria-label or aria-labelledby, or else by the MuxProvider label whose English default is Theme.",
         "Keeps a single tab stop for the radio group; arrow keys move focus and select, and Home and End go to the first and last preset.",
-        "Exposes Random, when shown, as a toggle button named Random theme, with Random as its visible text, and aria-pressed, after the radio group in the tab order and outside its arrow keys."
+        "Exposes Random, when shown, as a toggle button with aria-pressed, after the radio group in the tab order and outside its arrow keys. Its name and visible text come from the MuxProvider labels, English by default: named Random theme, with Random as its visible text."
       ],
       "tokenRecipe": {
         "source": "muxui:token:default-theme",

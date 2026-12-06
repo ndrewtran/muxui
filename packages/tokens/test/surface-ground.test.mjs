@@ -305,6 +305,17 @@ test('a tint on the far side of the page colour from the step is no candidate', 
   assert.equal(fitScaleSurface({ ground: [128, 128, 128, 1], solid: '#f0f0f0', tints: { darker: [40, 40, 40, 1] }, maxWeight: 0.9 }), null);
 });
 
+test('the weight cap is a number from 0 to 1, floored to the thousandths the fit searches', () => {
+  // Black over white reaches black only at full weight, so the fit stops at the cap.
+  const fit = (maxWeight) => fitScaleSurface({ ground: [255, 255, 255, 1], solid: '#000000', tints: { black: [0, 0, 0, 1] }, maxWeight });
+  assert.equal(fit(0.1255).weight, 0.125);
+  assert.equal(fit(0.9).weight, 0.9);
+  assert.equal(fit(1).weight, 1);
+  for (const maxWeight of [2, -0.1, Number.NaN, Number.POSITIVE_INFINITY, '0.5', null]) {
+    assert.throws(() => fit(maxWeight), { message: 'MUXUI_THEME_NUMBER_INVALID: maxWeight' }, String(maxWeight));
+  }
+});
+
 test('a page colour no neutral tint reaches compiles, with each layer a near tint or its solid step', () => {
   for (const page of ['#eeeeee', '#1a1a1a']) {
     const document = { ...emptyDocument('far-page'), overrides: { 'semantic.surface.background': { type: 'color', unit: 'hex', value: page } } };
