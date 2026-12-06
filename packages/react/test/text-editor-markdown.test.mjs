@@ -182,11 +182,6 @@ const ADDRESSES = [
   'relative.html', '#fragment', '?query', ' https://example.com', 'https://example.com ', 'https://user@example.com', 'https://:pass@example.com', '',
 ];
 
-// A mailto address with a line separator between a colon and its @: the rule reads the separator as ending a user name
-// and keeps the address, escaped, but the escaped address names one, so the rule refuses it normalized. A known defect,
-// held: such a link normalizes, and reads back, once only.
-const separatedUserName = (address) => /^mailto:[^/?#]*:[^@]*[\u2028\u2029][^]*@/iu.test(address);
-
 test('link and image addresses follow normalizeTextEditorUrl exactly, both ways', () => {
   let seed = 7;
   const random = () => ((seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648);
@@ -197,7 +192,6 @@ test('link and image addresses follow normalizeTextEditorUrl exactly, both ways'
     const shown = normalizeTextEditorUrl(address, 'image');
     assert.deepEqual(fromMarkdown(`[x](${destinationOf(address)})`), doc(p(linked === null ? t('x') : t('x', link(linked)))), JSON.stringify(address));
     assert.deepEqual(fromMarkdown(`![x](${destinationOf(address)})`), doc(shown === null ? p(t('x')) : image(shown, 'x')), JSON.stringify(address));
-    if (separatedUserName(address)) continue;
     // A normalized address normalizes to itself, so written in its normalized form it reads back as that form.
     for (const [kind, once] of [['link', linked], ['image', shown]]) {
       if (once !== null) assert.equal(normalizeTextEditorUrl(once, kind), once, `${JSON.stringify(address)} as ${kind} normalizes once`);
@@ -229,7 +223,7 @@ test('the link and image commands keep and refuse exactly the addresses the conv
       await act(async () => { linked = handle.current.execute({ type: 'link', href: address }); });
       const read = fromMarkdown(`[word](${destinationOf(address)})`);
       assert.equal(linked, read.content[0].content[0].marks !== undefined, `the link command and the converter agree on ${label}`);
-      if (linked && !separatedUserName(address)) assert.deepEqual(normalizeTextEditorDocument(editor.getJSON()), read, label);
+      if (linked) assert.deepEqual(normalizeTextEditorDocument(editor.getJSON()), read, label);
       await act(async () => { editor.commands.setContent(doc(p(t('word')))); editor.commands.setTextSelection(5); });
       let shown;
       await act(async () => { shown = handle.current.execute({ type: 'image', src: address, alt: 'word' }); });

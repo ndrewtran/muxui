@@ -216,8 +216,9 @@ test('TextEditor only accepts portable HTTP image URLs', () => {
   assert.equal(isTextEditorDocument(documentWithImage('https://user:pass@example.com/object-id')), false);
 });
 
-// The pattern the mailto user-name check replaced, kept as the oracle for the linear check.
-const backtrackingMailtoUserName = /^mailto:[^/?#]*:.*@/iu;
+// The pattern the mailto user-name check replaced, kept as the oracle for the linear check, with `[^]` where it had `.`:
+// a line separator between the colon and the @ no longer hides a user name, as the normalized address escapes it.
+const backtrackingMailtoUserName = /^mailto:[^/?#]*:[^]*@/iu;
 const documentWithLink = (href) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'link', attrs: { href } }] }] }] });
 
 test('TextEditor refuses a mailto link that names a user and password, as the earlier pattern did', () => {
@@ -1749,9 +1750,10 @@ test('normalizeTextEditorUrl applies the rule that the link and image commands e
     ['https://example.com/\u009f', null, null],
     ['https://user:secret@example.com', null, null],
     ['mailto:user:secret@example.com', null, null],
-    // A line separator after the colon ends a user name before the @, so the address is kept, escaped.
-    ['mailto:a:\u2028b@example.com', 'mailto:a:%E2%80%A8b@example.com', null],
-    ['mailto:a:\u2029@example.com', 'mailto:a:%E2%80%A9@example.com', null],
+    // A line separator between the colon and the @ is escaped in the normalized address, which then names a user, so the
+    // rule refuses it at once rather than keeping it once.
+    ['mailto:a:\u2028b@example.com', null, null],
+    ['mailto:a:\u2029@example.com', null, null],
     ['mailto:a\u2028b@example.com', 'mailto:a%E2%80%A8b@example.com', null],
     ['javascript:alert(1)', null, null],
     ['data:image/png;base64,AAAA', null, null],
@@ -1762,20 +1764,18 @@ test('normalizeTextEditorUrl applies the rule that the link and image commands e
   try {
     for (const [value, link, image] of cases) {
       const label = JSON.stringify(value);
-      // Escaped, a separator's address names a user, so the rule keeps it once and refuses it cleaned: a known defect, held.
-      const separated = /^mailto:a:[\u2028\u2029]/u.test(value);
       assert.equal(normalizeTextEditorUrl(value, 'link'), link, `${label} as a link`);
       assert.equal(normalizeTextEditorUrl(value, 'image'), image, `${label} as an image`);
       await t.select(t.at('word'), t.at('word') + 4);
       assert.equal(await t.execute({ type: 'link', href: value }), link !== null, `the link command agrees on ${label}`);
-      if (link !== null && !separated) assert.deepEqual(t.content()[0], text('word', [linkMark(link)]));
+      if (link !== null) assert.deepEqual(t.content()[0], text('word', [linkMark(link)]));
       // At a caret after the word, so an image goes in after it rather than in its place.
       await t.select(t.at('word') + 4);
       assert.equal(await t.execute({ type: 'image', src: value }), image !== null, `the image command agrees on ${label}`);
       // Each image goes in straight after the paragraph, ahead of the ones before it.
       if (image !== null) assert.deepEqual(t.json().content[1], { type: 'image', attrs: { src: image } });
       // What the rule keeps, it keeps as it is.
-      for (const [kind, kept] of [['link', link], ['image', image]]) if (kept !== null && !separated) assert.equal(normalizeTextEditorUrl(kept, kind), kept, `${label} as a ${kind} normalizes once`);
+      for (const [kind, kept] of [['link', link], ['image', image]]) if (kept !== null) assert.equal(normalizeTextEditorUrl(kept, kind), kept, `${label} as a ${kind} normalizes once`);
     }
     assert.equal(normalizeTextEditorUrl('https://example.com', 'video'), null, 'an unknown kind');
   } finally {
