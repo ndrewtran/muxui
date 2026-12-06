@@ -48,7 +48,8 @@
       "slug": "badge",
       "examples": [
         "catalog/components/badge/examples/react/basic.tsx",
-        "catalog/components/badge/examples/react/count.tsx"
+        "catalog/components/badge/examples/react/count.tsx",
+        "catalog/components/badge/examples/react/plain.tsx"
       ],
       "export": {
         "module": ".",

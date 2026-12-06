@@ -4,8 +4,8 @@ import { cx, h } from './part-utils.ts';
 
 /** The tones of a Badge, the same semantic tones as TagGroup's. */
 export type BadgeTone = 'neutral' | 'brand' | 'success' | 'warning' | 'error';
-/** How strongly a Badge is filled: a soft tint, or a solid fill for a mark that must stand out, such as a count. */
-export type BadgeVariant = 'soft' | 'solid';
+/** How strongly a Badge is filled: a soft tint, a solid fill for a mark that must stand out, or plain text with no fill for a quiet count in a dense row. */
+export type BadgeVariant = 'soft' | 'solid' | 'plain';
 
 /**
  * The props Mux UI defines for Badge; the catalog's web.react API is derived from this type (Decision 0031).
@@ -14,7 +14,7 @@ export type BadgeVariant = 'soft' | 'solid';
 type BadgeOwnProps = {
   /** The badge's colour. Its text says what it means; the tone only supports it. */
   tone?: BadgeTone;
-  /** A soft tint, or a solid fill. */
+  /** A soft tint, a solid fill, or plain text with no fill or inset. */
   variant?: BadgeVariant;
   /** A decorative icon before the text, hidden from assistive technology. */
   icon?: ReactNode;
@@ -26,7 +26,7 @@ export type BadgeProps = BadgeOwnProps & Omit<HTMLAttributes<HTMLSpanElement>, k
 
 // Keyed by the types, so a value added to one must be added here too.
 const TONES: Record<BadgeTone, true> = { neutral: true, brand: true, success: true, warning: true, error: true };
-const VARIANTS: Record<BadgeVariant, true> = { soft: true, solid: true };
+const VARIANTS: Record<BadgeVariant, true> = { soft: true, solid: true, plain: true };
 
 /** A small passive label for a role, a flag or a count. */
 export const Badge: ForwardRefExoticComponent<BadgeProps & RefAttributes<HTMLSpanElement>> = /*#__PURE__*/ React.forwardRef<HTMLSpanElement, BadgeProps>(function Badge({

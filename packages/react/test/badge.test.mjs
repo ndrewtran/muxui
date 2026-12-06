@@ -39,5 +39,5 @@ test('Badge keeps a role or focus stop from an untyped caller off the badge, and
   assert.equal(badge.getAttribute('tabindex'), null);
   assert.equal(badge.getAttribute('aria-hidden'), 'true', 'native attributes such as aria-hidden pass through');
   assert.throws(() => renderToString(h(Badge, { tone: 'red' }, 'x')), /Badge tone must be one of: neutral, brand, success, warning, error\./u);
-  assert.throws(() => renderToString(h(Badge, { variant: 'outline' }, 'x')), /Badge variant must be one of: soft, solid\./u);
+  assert.throws(() => renderToString(h(Badge, { variant: 'outline' }, 'x')), /Badge variant must be one of: soft, solid, plain\./u);
 });

@@ -7,6 +7,7 @@ Use Badge to mark an item with a short role, flag or count, such as Moderator, L
 - Write what the badge means in its text. The tone supports the words and never replaces them, since colour alone is lost to some readers and under forced colours.
 - Use `neutral` for roles and ordinary flags, `brand` for what the product wants noticed, and `success`, `warning` and `error` for a state of that kind.
 - Use `soft` for most badges and `solid` for the one mark that must stand out, such as an unread count.
+- Use `plain` for a quiet count or status beside a label in a dense row, such as the number of items in a folder or the copies of a tab. It has no fill, so it lines up with the row's text; a neutral plain badge is muted.
 
 ## Content
 
@@ -21,7 +22,7 @@ Use Badge to mark an item with a short role, flag or count, such as Moderator, L
 - When the count is capped on screen, such as 99+, put the exact number in the `label`.
 - When there is nothing to count, leave the badge out rather than showing 0, and keep the link's own name.
 
-The Badge count on a link example shows an Inbox link with its unread count. The Basic React Badge example shows each tone.
+The Badge count on a link example shows an Inbox link with its unread count. The Basic React Badge example shows each tone, and the Plain Badge counts in a list example shows quiet counts at the end of each row.
 
 ## Common mistake
 

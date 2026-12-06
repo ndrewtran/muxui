@@ -8,7 +8,7 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // Server markup only: a Badge has no client behaviour to hydrate.
 const tones = ['neutral', 'brand', 'success', 'warning', 'error'];
-const variants = ['soft', 'solid'];
+const variants = ['soft', 'solid', 'plain'];
 const h = React.createElement;
 const body = renderToString(h('main', null,
   h('div', { id: 'tones' }, ...tones.flatMap((tone) => variants.map((variant) => h(Badge, { key: `${tone}-${variant}`, tone, variant, 'data-case': `${tone} ${variant}` }, 'Moderator')))),
@@ -96,11 +96,14 @@ for (const engine of browserEngines()) {
       // Forced colours: the fill is gone, so the badge keeps a CanvasText edge and CanvasText text.
       if (engine === 'chromium') {
         await tab.emulateMedia({ forcedColors: 'active' });
-        const forced = await tab.locator('#tones .muxui-badge').evaluateAll((nodes) => nodes.map((node) => {
+        const forced = await tab.locator('#tones .muxui-badge:not([data-muxui-variant="plain"])').evaluateAll((nodes) => nodes.map((node) => {
           const style = getComputedStyle(node);
           return [style.borderTopStyle, style.borderTopColor === style.color];
         }));
         assert.ok(forced.every(([style, same]) => style === 'solid' && same), JSON.stringify(forced));
+        // A plain badge draws no edge, filled or forced, so it stays flush with the text around it.
+        const plain = await tab.locator('#tones .muxui-badge[data-muxui-variant="plain"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).borderTopWidth));
+        assert.deepEqual([...new Set(plain)], ['0px']);
         await tab.emulateMedia({ forcedColors: 'none' });
       } else {
         t.diagnostic(`skipped in ${engine}: forced colours are emulated in Chromium only`);

@@ -7,7 +7,8 @@
   "lifecycle": "experimental",
   "intent": {
     "useWhen": [
-      "Marking an item with a short role, flag or count that the user reads and does not act on."
+      "Marking an item with a short role, flag or count that the user reads and does not act on.",
+      "Showing a quiet count or short status beside a label in a dense row, such as a folder's item count; use the plain variant."
     ],
     "avoidWhen": [
       "A set of labels the user selects or removes; use TagGroup.",
@@ -27,7 +28,7 @@
     "nameRequired": false,
     "obligations": [
       "A Badge is passive text: it has no role, takes no focus stop and does nothing when pressed.",
-      "Its visible text says what it means; the tone never carries meaning alone, and under forced colours every badge is CanvasText with a CanvasText edge.",
+      "Its visible text says what it means; the tone never carries meaning alone, and under forced colours every badge is CanvasText, with a CanvasText edge unless it is plain.",
       "When the visible text is not enough, such as a bare count, label gives the words assistive technology reads in its place; inside a link they become part of the link's name.",
       "The icon is decorative and hidden from assistive technology, so a badge whose only content is an icon needs a label."
     ]
@@ -39,14 +40,14 @@
       "strategy": "direct",
       "behavior": [
         "Badge is a span with no role. It passes its native span attributes on, except role and tabIndex, so it never becomes a focus stop or a control.",
-        "tone is neutral, brand, success, warning or error, the semantic tones of TagGroup, and variant is soft or solid; another value throws a TypeError.",
-        "Soft paints the tone's weak tint and the soft tag's text and solid the selected tag's fill and text from TagGroup's tone tokens, so a theme that changes those tones changes Badge too.",
+        "tone is neutral, brand, success, warning or error, the semantic tones of TagGroup, and variant is soft, solid or plain; another value throws a TypeError.",
+        "Soft paints the tone's weak tint and the soft tag's text and solid the selected tag's fill and text from TagGroup's tone tokens, so a theme that changes those tones changes Badge too. Plain paints no fill, inset or edge: a neutral plain badge takes the muted text colour and any other tone the soft tag's text, for a quiet count beside a label in a dense row.",
         "With a label, the visible text is hidden from assistive technology and the label is read in its place, as visually hidden text inside the badge.",
         "The text keeps to one line and ends in an ellipsis when the badge is narrower than it; numbers use tabular figures."
       ],
       "accessibility": [
         "A Badge is passive text: it has no role, takes no focus stop and does nothing when pressed.",
-        "Its visible text says what it means; the tone never carries meaning alone, and under forced colours every badge is CanvasText with a CanvasText edge.",
+        "Its visible text says what it means; the tone never carries meaning alone, and under forced colours every badge is CanvasText, with a CanvasText edge unless it is plain.",
         "When the visible text is not enough, such as a bare count, label gives the words assistive technology reads in its place; inside a link they become part of the link's name.",
         "The icon is decorative and hidden from assistive technology, so a badge whose only content is an icon needs a label."
       ],
@@ -131,6 +132,10 @@
           },
           {
             "token": "component.taggroup.warning-tint-weak",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.content.muted",
             "requirement": "required"
           },
           {

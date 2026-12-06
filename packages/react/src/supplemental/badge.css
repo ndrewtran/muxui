@@ -31,6 +31,18 @@
   color: var(--muxui-badge-solid-text);
 }
 
+/* Plain: text only, for a quiet count or status beside a label in a dense row. With no fill, inset or edge it sits flush with the
+   row's other text; neutral takes the muted text colour and every other tone the soft tag's text, which also holds on the bare surface. */
+.muxui-badge[data-muxui-variant='plain'] {
+  background-color: transparent;
+  padding-inline: 0;
+  border-width: 0;
+}
+
+.muxui-badge[data-muxui-tone='neutral'][data-muxui-variant='plain'] {
+  --muxui-badge-text: var(--muxui-semantic-content-muted);
+}
+
 .muxui-badge[data-muxui-tone='brand'] {
   --muxui-badge-text: var(--muxui-component-taggroup-brand-foreground);
   --muxui-badge-fill: var(--muxui-component-taggroup-brand-tint-weak);
@@ -90,7 +102,8 @@
   border: 0;
 }
 
-/* Forced colours replace the fills with Canvas, so the edge drawn in CanvasText keeps the badge's outline, solid or soft. */
+/* Forced colours replace the fills with Canvas, so the edge drawn in CanvasText keeps the badge's outline, solid or soft. A plain
+   badge has no edge to draw and reads as CanvasText text. */
 @media (forced-colors: active) {
   .muxui-badge {
     border-color: CanvasText;

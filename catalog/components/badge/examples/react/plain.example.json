@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:badge-plain-react",
+  "kind": "example",
+  "name": "Plain Badge counts in a list",
+  "summary": "Show a quiet item count at the end of each row of a dense list, read with words in place of the bare number.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:badge#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "generation",
+      "explanation",
+      "validation"
+    ],
+    "preference": 2
+  },
+  "complexity": "minimal",
+  "prerequisites": [],
+  "source": "catalog/components/badge/examples/react/plain.tsx"
+}
