@@ -31,12 +31,9 @@
     ],
     "defaults": {
       "size": "md",
-      "placeholder": "Select",
       "disabled": false,
       "required": false,
       "invalid": false,
-      "emptyStateTitle": "No results found",
-      "emptyStateDescription": "Please try a different search term.",
       "showSearch": true,
       "showFooter": true
     },
@@ -80,7 +77,7 @@
           "kind": "string"
         },
         "required": false,
-        "description": "The text shown while nothing is selected."
+        "description": "The text shown while nothing is selected. Defaults to the `multiSelectPlaceholder` label (Select)."
       },
       "description": {
         "type": {
@@ -132,14 +129,14 @@
           "kind": "string"
         },
         "required": false,
-        "description": "The title shown when no item matches the search."
+        "description": "The title shown when no item matches the search. Defaults to the `multiSelectEmptyTitle` label (No results found)."
       },
       "emptyStateDescription": {
         "type": {
           "kind": "string"
         },
         "required": false,
-        "description": "The message shown when no item matches the search."
+        "description": "The message shown when no item matches the search. Defaults to the `multiSelectEmptyDescription` label (Please try a different search term.)."
       },
       "items": {
         "type": {
@@ -224,7 +221,7 @@
           }
         },
         "required": false,
-        "description": "Formats the count of selected items shown in the trigger."
+        "description": "Formats the count of selected items shown in the trigger, in place of the `multiSelectSelectedCount` label."
       }
     },
     "eventDetails": {

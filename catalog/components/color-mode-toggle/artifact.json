@@ -46,7 +46,7 @@
         "The toggle does not listen for later changes to the operating system preference or to localStorage.",
         "Unmounting the toggle leaves data-muxui-color-scheme on the document root.",
         "Each ColorModeToggle keeps its own mode, so several toggles stay in step only when they share mode and onModeChange.",
-        "The default name is Toggle dark mode. Keep it, or give a name that does not change with the mode.",
+        "The default name is Toggle dark mode, the colorModeToggleName label of MuxProvider. Keep it, or give a name that does not change with the mode.",
         "To write the current mode beside the icon, control the toggle with mode and onModeChange and write the text from that state.",
         "A controlled toggle restores no saved mode, so the application chooses the starting mode.",
         "With persist false the toggle reads and writes no localStorage and never writes the document root: mode and onModeChange are required, storageKey and defaultMode are not typed, a defaultMode or a storageKey other than the default throws, and the page applies the mode where it wants it.",

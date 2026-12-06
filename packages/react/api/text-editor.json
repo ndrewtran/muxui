@@ -193,7 +193,7 @@
           "kind": "boolean"
         },
         "required": false,
-        "description": "Shows the \"Describe edits\" field in the selection bar. Defaults to true."
+        "description": "Shows the field named by the `textEditorDescribeEdits` label (Describe edits) in the selection bar. Defaults to true."
       },
       "autoFocus": {
         "type": {
@@ -1477,7 +1477,7 @@
               },
               "required": false,
               "readonly": false,
-              "description": "Text shown while the request runs. Defaults to \"Editing…\"."
+              "description": "Text shown while the request runs. Defaults to the `textEditorEditPending` label (Editing…)."
             },
             {
               "name": "overflow",
@@ -1486,7 +1486,7 @@
               },
               "required": false,
               "readonly": false,
-              "description": "Shown only after \"More actions\" expands the bar."
+              "description": "Shown only after the `textEditorMoreActions` control (More actions) expands the bar."
             }
           ]
         },

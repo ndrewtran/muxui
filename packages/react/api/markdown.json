@@ -35,7 +35,7 @@
           "name": "React.ReactNode"
         },
         "required": false,
-        "description": "What replaces the whole content when baseUrl is invalid or the source fails a limit."
+        "description": "What replaces the whole content when baseUrl is invalid or the source fails a limit. Markdown reads no MuxProvider labels, so pass translated text here."
       }
     },
     "eventDetails": {},

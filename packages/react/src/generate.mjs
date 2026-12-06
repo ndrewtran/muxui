@@ -417,7 +417,7 @@ const compatibility = {
   support,
 };
 const compatibilityBody = `function deepFreeze(value) {\n  if (value && typeof value === 'object' && !Object.isFrozen(value)) {\n    Object.freeze(value);\n    for (const child of Object.values(value)) deepFreeze(child);\n  }\n  return value;\n}\nexport const reactCompatibility = /*#__PURE__*/ deepFreeze(${canonicalJson(compatibility)});\n`;
-const indexBody = "export { reactCompatibility } from './compatibility.mjs';\nexport { MuxProvider } from './mux-provider.js';\nexport { Button } from './button.js';\nexport { Breadcrumbs, Checkbox, Disclosure, DisclosureGroup, Group, Link, Meter, ProgressBar, Separator, ToggleButton } from './components.js';\nexport { Autocomplete, CheckboxGroup, DateField, DatePicker, DateRangePicker, Form, NumberField, SearchField, Switch, TextField, TimeField } from './fields.js';\nexport { Calendar, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, ColorSwatchPicker, ColorWheel, ComboBox, GridList, ListBox, Menu, RadioGroup, RangeCalendar, Select, Slider, Table, Tabs, TagGroup, ToggleButtonGroup, TokenField, Toolbar, Tree, Virtualizer } from './collections.mjs';\nexport { DropZone, FileTrigger, Dialog, Popover, PreviewTrigger, Toast, ToastProvider, useToast, Tooltip } from './overlays.js';\n";
+const indexBody = "export { reactCompatibility } from './compatibility.mjs';\nexport { MuxProvider } from './mux-provider.js';\nexport { MUXUI_DEFAULT_LABELS } from './mux-labels.js';\nexport { Button } from './button.js';\nexport { Breadcrumbs, Checkbox, Disclosure, DisclosureGroup, Group, Link, Meter, ProgressBar, Separator, ToggleButton } from './components.js';\nexport { Autocomplete, CheckboxGroup, DateField, DatePicker, DateRangePicker, Form, NumberField, SearchField, Switch, TextField, TimeField } from './fields.js';\nexport { Calendar, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, ColorSwatchPicker, ColorWheel, ComboBox, GridList, ListBox, Menu, RadioGroup, RangeCalendar, Select, Slider, Table, Tabs, TagGroup, ToggleButtonGroup, TokenField, Toolbar, Tree, Virtualizer } from './collections.mjs';\nexport { DropZone, FileTrigger, Dialog, Popover, PreviewTrigger, Toast, ToastProvider, useToast, Tooltip } from './overlays.js';\n";
 // The types of Button, MuxProvider, the R1.1 families, the fields, the overlays, and the color values are tsc's
 // declarations of src/button.ts, src/mux-provider.ts, src/components.ts, src/fields.ts, src/overlays.ts, and
 // src/color-context.ts; the index names them, so the modules' other exports
@@ -429,6 +429,8 @@ export type { ButtonActivationEvent, ButtonPointerType, ButtonProps } from './bu
 export type { ButtonPartProps, PartProps, SupplementalActivation, SupplementalFieldProps } from './part-utils.js';
 export { MuxProvider } from './mux-provider.js';
 export type { MuxProviderProps } from './mux-provider.js';
+export { MUXUI_DEFAULT_LABELS } from './mux-labels.js';
+export type { MuxLabels } from './mux-labels.js';
 export type ComponentPointerType = ButtonPointerType;
 export { Breadcrumbs, Checkbox, Disclosure, DisclosureGroup, Group, Link, Meter, ProgressBar, Separator, ToggleButton } from './components.js';
 export type { BreadcrumbItem, BreadcrumbsProps, CheckboxProps, DisclosureGroupProps, DisclosureProps, GroupProps, LinkActivationEvent, LinkProps, MeterProps, ProgressBarProps, SeparatorProps, ToggleButtonActivationEvent, ToggleButtonProps } from './components.js';
@@ -549,7 +551,7 @@ Responsive dimension recipes are opt-in. Add \`data-muxui-responsive\` to a them
 
 \`styles.css\` loads the bundled Inter and Roboto Mono faces from \`assets/fonts\` as woff2 slices by script and falls back to a face's complete TTF only for a character no slice holds, so a page of Latin text fetches the 106 kB Latin slice of upright Inter instead of its 877 kB TTF. Playfair Display loads as its complete TTFs.
 
-## Locale and routing
+## Locale, labels and routing
 
 \`MuxProvider\` sets the application-wide context components read. Its \`locale\` prop is the language tag components format numbers and dates in and take their text direction from. Pass the locale the server detected, on the server and the client, so the markup hydrates unchanged; without one, components render \`en-US\` on the server and switch to the browser's language after hydration. Its optional \`navigate\` (and \`useHref\`) props hand the \`href\` of a \`Link\` or a breadcrumb to a client-side router instead of a page load. The provider renders no element; the page still owns \`<html lang dir>\`.
 
@@ -558,6 +560,36 @@ import { MuxProvider } from '@muxui/react';
 
 export function Root({ locale, children }: { locale: string; children: React.ReactNode }) {
   return <MuxProvider locale={locale}>{children}</MuxProvider>;
+}
+\`\`\`
+
+Its \`labels\` prop replaces the strings components write on their own: accessible names such as Dialog's close button, visible text such as ColorModePicker's options, and live-region announcements. Pass any subset of \`MuxLabels\`. A key left out, or given as a blank string, keeps the enclosing provider's string, or the English one in \`MUXUI_DEFAULT_LABELS\`, and a nested provider overrides only the keys it sets. A string that embeds a value, such as a count, is a function of it, and it builds the whole phrase, punctuation included. A label prop on one instance, such as Banner's \`dismissLabel\`, still wins. The package ships English strings only. Theme preset names and TextEditor font names are not labels and stay as written, and Markdown reads no labels: pass its \`invalidFallback\`.
+
+- Place \`MuxProvider\` above \`ToastProvider\`: toasts read the labels where \`ToastProvider\` sits.
+- Define \`labels\` once, outside the component or in \`useMemo\`. A new object on each render re-renders every component that reads labels.
+- Pass the same \`labels\` on the server and the client, as with \`locale\`, so the markup hydrates unchanged.
+- A function cannot cross from a Server Component to a Client Component, so build a table with function labels in client code.
+
+\`\`\`tsx
+'use client';
+import { MuxProvider, ToastProvider } from '@muxui/react';
+import type { MuxLabels } from '@muxui/react';
+
+const german: Partial<MuxLabels> = {
+  dialogClose: 'Dialog schließen',
+  calendarNextMonth: 'Nächster Monat',
+  calendarPreviousMonth: 'Vorheriger Monat',
+  colorModeLight: 'Hell',
+  colorModeDark: 'Dunkel',
+  multiSelectSelectedCount: (count) => \`\${count} ausgewählt\`,
+};
+
+export function Root({ children }: { children: React.ReactNode }) {
+  return (
+    <MuxProvider locale="de-DE" labels={german}>
+      <ToastProvider>{children}</ToastProvider>
+    </MuxProvider>
+  );
 }
 \`\`\`
 

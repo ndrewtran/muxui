@@ -8,12 +8,13 @@ import { ToggleButtonGroup } from '../toggle-button-group.ts';
 import { assertColorModePersistence, useColorMode } from './color-mode.ts';
 import type { ColorModeChoice } from './color-mode.ts';
 import { cx, h } from './part-utils.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 export type { ColorModeChoice };
 
 /**
  * The props Mux UI defines for ColorModePicker; the catalog's web.react API is derived from this type (Decision 0031).
- * The picker is named by aria-label or aria-labelledby, and by Color mode when it has neither. The public type is built
+ * The picker is named by aria-label or aria-labelledby, and by the `colorModePickerName` label (Color mode) when it has neither. The public type is built
  * from it as two arms, for a persisted or an unpersisted picker.
  */
 type ColorModePickerOwnProps = {
@@ -54,10 +55,10 @@ export type ColorModePickerProps = Pick<ColorModePickerOwnProps, 'disabled'>
 
 // Each option leads with a decorative icon, a direct child of its button, so ToggleButton's icon rule sizes it and its gap
 // spaces it. The label alone names the option.
-const OPTIONS: readonly { id: ColorModeChoice; label: string; Icon: typeof SunIcon }[] = [
-  { id: 'light', label: 'Light', Icon: SunIcon },
-  { id: 'dark', label: 'Dark', Icon: MoonIcon },
-  { id: 'system', label: 'System', Icon: MonitorIcon },
+const OPTIONS: readonly { id: ColorModeChoice; Icon: typeof SunIcon }[] = [
+  { id: 'light', Icon: SunIcon },
+  { id: 'dark', Icon: MoonIcon },
+  { id: 'system', Icon: MonitorIcon },
 ];
 
 export const ColorModePicker: ForwardRefExoticComponent<ColorModePickerProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ React.forwardRef<HTMLDivElement, ColorModePickerProps>(function ColorModePicker({
@@ -73,7 +74,9 @@ export const ColorModePicker: ForwardRefExoticComponent<ColorModePickerProps & R
 }, ref) {
   assertColorModePersistence('ColorModePicker', { persist, mode, onModeChange, storageKey, defaultMode });
   const { choice, select } = useColorMode({ mode, defaultMode, storageKey, persist, followSystem: true });
-  const name = ariaLabelledby === undefined ? { 'aria-label': ariaLabel ?? 'Color mode' } : { 'aria-labelledby': ariaLabelledby };
+  const labels = useMuxLabels();
+  const text = { light: labels.colorModeLight, dark: labels.colorModeDark, system: labels.colorModeSystem };
+  const name = ariaLabelledby === undefined ? { 'aria-label': ariaLabel ?? labels.colorModePickerName } : { 'aria-labelledby': ariaLabelledby };
   return h(ToggleButtonGroup, {
     ...name,
     ref,
@@ -88,7 +91,7 @@ export const ColorModePicker: ForwardRefExoticComponent<ColorModePickerProps & R
       select(next.id);
       onModeChange?.(next.id);
     },
-  }, OPTIONS.map(({ id, label, Icon }) => h(ToggleButton, { key: id, id },
+  }, OPTIONS.map(({ id, Icon }) => h(ToggleButton, { key: id, id },
     h(Icon, { className: 'muxui-color-mode-picker__icon', 'aria-hidden': 'true', focusable: 'false' }),
-    label)));
+    text[id])));
 });

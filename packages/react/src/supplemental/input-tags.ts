@@ -4,6 +4,7 @@ import { TagGroup as AriaTagGroup } from 'react-aria-components';
 import { AriaGroup, AriaInput, AriaTag, AriaTagList } from '../substrate.ts';
 import type { Key } from 'react-aria-components';
 import { h, cx, dataState } from './part-utils.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /**
  * The props Mux UI defines for InputTags.Root, the compound's one part; the catalog's web.react
@@ -64,6 +65,7 @@ const InputTagsRoot = /*#__PURE__*/ React.forwardRef<HTMLDivElement, InputTagsPr
   const controlled = value !== undefined;
   const instanceId = React.useId().replace(/[^A-Za-z0-9_-]/gu, '') || 'input-tags';
   const idCounter = React.useRef(0);
+  const labels = useMuxLabels();
   const nextId = React.useCallback(() => `tag-${idCounter.current += 1}`, []);
   const [internalEntries, setInternalEntries] = React.useState<Entry[]>(() => defaultValue.map((labelText) => ({ id: nextId(), label: labelText })));
   const controlledEntries = React.useRef<Entry[]>([]);
@@ -117,7 +119,7 @@ const InputTagsRoot = /*#__PURE__*/ React.forwardRef<HTMLDivElement, InputTagsPr
     const lastTag = tagsInDom?.[tagsInDom.length - 1];
     if (lastTag && (document.activeElement === lastTag || lastTag.contains(document.activeElement))) inputRef.current?.focus();
   };
-  const tagsNode = entries.length > 0 && h('div', { ref: tagListRef, onKeyDown: handleTagListKeyDown, className: 'muxui-input-tags__tag-wrapper' }, h(AriaTagGroup, { 'aria-label': typeof label === 'string' ? label : 'Tags', onRemove: handleTagRemove, className: 'muxui-input-tags__tag-group' }, h(AriaTagList<Entry>, { items: entries, className: 'muxui-input-tags__tag-list', children: (entry) => h(AriaTag, { id: entry.id, isDisabled: disabled, className: 'muxui-input-tags__tag' }, entry.label) })));
+  const tagsNode = entries.length > 0 && h('div', { ref: tagListRef, onKeyDown: handleTagListKeyDown, className: 'muxui-input-tags__tag-wrapper' }, h(AriaTagGroup, { 'aria-label': typeof label === 'string' ? label : labels.inputTagsName, onRemove: handleTagRemove, className: 'muxui-input-tags__tag-group' }, h(AriaTagList<Entry>, { items: entries, className: 'muxui-input-tags__tag-list', children: (entry) => h(AriaTag, { id: entry.id, isDisabled: disabled, className: 'muxui-input-tags__tag' }, entry.label) })));
   const labelId = label ? `muxui-input-tags-label-${instanceId}` : undefined;
   const inputId = `muxui-input-tags-input-${instanceId}`;
   const descriptionId = `muxui-input-tags-description-${instanceId}`;

@@ -157,7 +157,7 @@
               "name": "placeholder",
               "optional": true,
               "type": "string",
-              "doc": "The input's placeholder and accessible name; folded, it also names the button that unfolds the rail."
+              "doc": "The input's placeholder and accessible name; folded, it also names the button that unfolds the rail. Defaults to the `sidebarSearch` label (Search)."
             },
             {
               "name": "value",
@@ -446,7 +446,7 @@
               "name": "dismissLabel",
               "optional": true,
               "type": "string",
-              "doc": "The dismiss button's label."
+              "doc": "The dismiss button's label. Defaults to the `sidebarDismiss` label (Dismiss)."
             },
             {
               "name": "onDismiss",

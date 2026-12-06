@@ -61,7 +61,7 @@
               "name": "dismissLabel",
               "optional": true,
               "type": "string",
-              "doc": "The dismiss button's accessible name."
+              "doc": "The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice)."
             }
           ],
           "ref": { "type": "HTMLElement" },
@@ -126,7 +126,7 @@
                   "name": "label",
                   "optional": true,
                   "type": "string",
-                  "doc": "The region's accessible name. Without it the title names the region, and without a title it is Notice. Page only."
+                  "doc": "The region's accessible name. Without it the title names the region, and without a title the `bannerName` label (Notice) does. Page only."
                 },
                 {
                   "name": "alert",
@@ -358,13 +358,13 @@
           "name": "dismissLabel",
           "optional": true,
           "type": "string",
-          "doc": "The dismiss button's accessible name."
+          "doc": "The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice)."
         },
         {
           "name": "label",
           "optional": true,
           "type": "string",
-          "doc": "The region's accessible name. Without it the title names the region, and without a title it is Notice. Page only."
+          "doc": "The region's accessible name. Without it the title names the region, and without a title the `bannerName` label (Notice) does. Page only."
         },
         {
           "name": "alert",

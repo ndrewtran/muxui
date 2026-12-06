@@ -5,10 +5,11 @@ import { AriaRadio, AriaRadioGroup, AriaToggleButton } from '../substrate.ts';
 import { MUXUI_THEME_ACTION_BACKGROUNDS, MUXUI_THEME_PRESETS } from '../themes.mjs';
 import type { MuxUIThemeId } from '../themes.js';
 import { cx, h } from './part-utils.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /**
  * The props Mux UI defines for ThemePicker; the catalog's web.react API is derived from this type (Decision 0031).
- * The picker is named by aria-label or aria-labelledby, and by Theme when it has neither.
+ * The picker is named by aria-label or aria-labelledby, and by the `themePickerName` label (Theme) when it has neither.
  */
 type ThemePickerOwnProps = {
   /** The selected theme ID, when the page controls it. */
@@ -82,6 +83,7 @@ export const ThemePicker: ForwardRefExoticComponent<ThemePickerProps & RefAttrib
 }, ref) {
   // The selection is held here, not in React Aria, so the picker can tell a press on the selected preset from a change.
   // An ID no preset has selects nothing: React Aria would otherwise take every radio out of the tab order.
+  const labels = useMuxLabels();
   const [internal, setInternal] = React.useState<MuxUIThemeId | undefined>(defaultValue);
   const selected = presetOf(value !== undefined ? value : internal);
   const [internalRandom, setInternalRandom] = React.useState(defaultRandom);
@@ -131,7 +133,7 @@ export const ThemePicker: ForwardRefExoticComponent<ThemePickerProps & RefAttrib
       onChange: select,
       isDisabled: disabled,
       orientation: 'horizontal',
-      'aria-label': ariaLabelledby === undefined ? ariaLabel ?? 'Theme' : undefined,
+      'aria-label': ariaLabelledby === undefined ? ariaLabel ?? labels.themePickerName : undefined,
       'aria-labelledby': ariaLabelledby,
       className: 'muxui-theme-picker__presets',
       style: PRESETS_AREA,
@@ -153,10 +155,10 @@ export const ThemePicker: ForwardRefExoticComponent<ThemePickerProps & RefAttrib
       isDisabled: disabled,
       className: 'muxui-theme-picker__random',
       style: RANDOM_CELL,
-      // The visible text is Random, kept at the start of the name.
-      'aria-label': 'Random theme',
+      // The visible text (themePickerRandom) should stay at the start of the name (themePickerRandomName).
+      'aria-label': labels.themePickerRandomName,
       children: h(React.Fragment, null,
         swatch(h(Shuffle, { className: 'muxui-theme-picker__random-icon', size: 14, 'aria-hidden': true, focusable: 'false' })),
-        name('Random')),
+        name(labels.themePickerRandom)),
     }));
 });

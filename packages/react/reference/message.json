@@ -82,7 +82,7 @@
               "name": "streamingLabel",
               "optional": true,
               "type": "string",
-              "doc": "The status text announced while streaming."
+              "doc": "The status text announced while streaming. Defaults to the `messageStreaming` label (Response in progress.)."
             }
           ],
           "ref": { "type": "HTMLElement" },
@@ -217,7 +217,7 @@
           "name": "streamingLabel",
           "optional": true,
           "type": "string",
-          "doc": "The status text announced while streaming."
+          "doc": "The status text announced while streaming. Defaults to the `messageStreaming` label (Response in progress.)."
         }
       ],
       "refs": ["message#MessageAction", "message#MessageSource", "message#MessageFollowUp"]

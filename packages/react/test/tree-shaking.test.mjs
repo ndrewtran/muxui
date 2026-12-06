@@ -184,7 +184,7 @@ test('a bundle that uses one collections family keeps its own module and only th
 // Both calendars live in calendar.js, so either one keeps the module, the icon button its month buttons use,
 // and the three calendar motion modules. Through the barrel, a bundle keeps exactly these package modules.
 test('a bundle that uses Calendar or RangeCalendar keeps its own module, the icon button, and the calendar motion modules', async () => {
-  const kept = ['button.js', 'calendar-height-motion.mjs', 'calendar-selection-motion.mjs', 'calendar.js', 'control-utils.js', 'icon-button.js', 'motion-geometry.mjs', 'motion.mjs', 'range-selection-motion.mjs', 'styling-contract.js', 'substrate.js'];
+  const kept = ['button.js', 'calendar-height-motion.mjs', 'calendar-selection-motion.mjs', 'calendar.js', 'control-utils.js', 'icon-button.js', 'motion-geometry.mjs', 'motion.mjs', 'mux-labels.js', 'range-selection-motion.mjs', 'styling-contract.js', 'substrate.js'];
   for (const name of ['Calendar', 'RangeCalendar']) {
     assert.deepEqual((await bundledModules(name, 'collections.mjs')).sort(), kept, name);
   }
@@ -211,7 +211,7 @@ test('a bundle that uses Menu keeps its own module, the collection helpers, and 
 // the choice size and overlay geometry helpers, the field error part, and the popup motion. Through the barrel or the index, a bundle
 // keeps exactly these package modules and no other family's, which the context and the geometry constant at the module's top level must not change.
 test('a bundle that uses Select keeps its own module, the collection helpers, and the popup motion modules', async () => {
-  const kept = ['choice-context.mjs', 'collection-items.js', 'collection-trigger.js', 'control-utils.js', 'field-error.js', 'motion-components.mjs', 'motion-geometry.mjs', 'motion.mjs', 'overlay-positioning.mjs', 'popover-motion.mjs', 'select.js', 'styling-contract.js', 'substrate.js'];
+  const kept = ['choice-context.mjs', 'collection-items.js', 'collection-trigger.js', 'control-utils.js', 'field-error.js', 'motion-components.mjs', 'motion-geometry.mjs', 'motion.mjs', 'mux-labels.js', 'overlay-positioning.mjs', 'popover-motion.mjs', 'select.js', 'styling-contract.js', 'substrate.js'];
   assert.deepEqual((await bundledModules('Select', 'collections.mjs')).sort(), kept);
   assert.deepEqual((await bundledModules('Select', 'index.mjs')).sort(), kept);
 });
@@ -219,7 +219,7 @@ test('a bundle that uses Select keeps its own module, the collection helpers, an
 // ComboBox keeps its own module, the item helper it normalizes with, the icon button its trigger renders, the shared class and name
 // helper, the choice size helper, and the popup motion. Through the barrel or the index, a bundle keeps exactly these package modules.
 test('a bundle that uses ComboBox keeps its own module, the collection helper, the icon button, and the popup motion modules', async () => {
-  const kept = ['button.js', 'choice-context.mjs', 'collection-items.js', 'combo-box.js', 'control-utils.js', 'icon-button.js', 'motion-components.mjs', 'motion-geometry.mjs', 'motion.mjs', 'popover-motion.mjs', 'styling-contract.js', 'substrate.js'];
+  const kept = ['button.js', 'choice-context.mjs', 'collection-items.js', 'combo-box.js', 'control-utils.js', 'icon-button.js', 'motion-components.mjs', 'motion-geometry.mjs', 'motion.mjs', 'mux-labels.js', 'popover-motion.mjs', 'styling-contract.js', 'substrate.js'];
   assert.deepEqual((await bundledModules('ComboBox', 'collections.mjs')).sort(), kept);
   assert.deepEqual((await bundledModules('ComboBox', 'index.mjs')).sort(), kept);
 });
@@ -381,6 +381,13 @@ test('a bundle that uses one supplemental family keeps its own module, only the 
   }
 });
 
+// Markdown reads no MuxProvider labels and calls no hook, so a Server Component can import it: its module imports no other
+// package module, and a bundle of it keeps only markdown.js.
+test('a bundle of Markdown keeps its own module and not the labels module', async () => {
+  assert.doesNotMatch(readFileSync(resolve(generated, 'markdown.js'), 'utf8'), /from '\.\/(?!markdown)[^']*'/u);
+  assert.deepEqual(await bundledModules('Markdown', 'markdown.js'), ['markdown.js']);
+});
+
 // TextEditor's Root self-alias is assigned after its forwardRef, so the component is built in a pure-annotated function; without
 // it a bundler keeps the whole module's component, and the Button and IconButton modules (and the shared helpers) it needs, for a consumer who imports only
 // the document helpers. The module itself still ships (its helpers are in it).
@@ -390,7 +397,7 @@ test('tsc keeps the pure annotation on TextEditor\'s wrapper, and a bundle of it
   const helperOnly = await bundledModuleSizes('isTextEditorDocument', 'text-editor.js');
   const withEditor = await bundledModuleSizes('TextEditor', 'text-editor.js');
   assert.deepEqual(helperOnly.map(([id]) => id), ['text-editor.js']);
-  assert.deepEqual(withEditor.map(([id]) => id).sort(), ['button.js', 'control-utils.js', 'icon-button.js', 'styling-contract.js', 'substrate.js', 'text-editor.js']);
+  assert.deepEqual(withEditor.map(([id]) => id).sort(), ['button.js', 'control-utils.js', 'icon-button.js', 'mux-labels.js', 'styling-contract.js', 'substrate.js', 'text-editor.js']);
   const size = (sizes) => sizes.find(([id]) => id === 'text-editor.js')[1];
   assert.ok(size(helperOnly) < size(withEditor) / 2, 'the helper keeps a small part of the module');
 });

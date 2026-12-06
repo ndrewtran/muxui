@@ -33,7 +33,6 @@
       "dictation"
     ],
     "defaults": {
-      "inputLabel": "Message",
       "defaultValue": "",
       "pending": false,
       "disabled": false,
@@ -45,7 +44,7 @@
           "kind": "string"
         },
         "required": false,
-        "description": "The accessible name of the textarea, when `inputProps` gives it neither an `aria-label` nor an `aria-labelledby`."
+        "description": "The accessible name of the textarea, when `inputProps` gives it neither an `aria-label` nor an `aria-labelledby`. Defaults to the `promptComposerInput` label (Message)."
       },
       "value": {
         "type": {
