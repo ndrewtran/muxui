@@ -1,6 +1,7 @@
 import React from 'react';
 import { StorybookThemeContext } from './storybook-theme.mjs';
 import * as MuxUI from '@muxui/react';
+import { MUXUI_THEME_PRESETS } from '@muxui/react/themes';
 import { Markdown } from '../../../packages/react/generated/markdown.js';
 import { TextEditor } from '../../../packages/react/generated/text-editor.js';
 import buttonApi from '../../../packages/react/api/button.json' with { type: 'json' };
@@ -63,7 +64,7 @@ const BOOLEAN_PROPS = new Set([
   'defaultExpanded', 'defaultOpen', 'defaultSelected', 'disabled', 'dismissable',
   'expanded', 'external', 'invalid', 'indeterminate', 'open', 'pending', 'readOnly', 'required',
   'showTextWhileLoading', 'lineNumbers', 'copyable', 'wrap', 'streaming', 'sourcesExpanded', 'defaultSourcesExpanded', 'multiple',
-  'shouldCloseOnSelect',
+  'shouldCloseOnSelect', 'random', 'defaultRandom',
 ]);
 
 const ARRAY_PROPS = new Set([
@@ -107,6 +108,7 @@ const CONTROLLED_DEFAULT_PAIRS = Object.freeze([
   ['value', 'defaultValue'],
   ['sourcesExpanded', 'defaultSourcesExpanded'],
   ['selectedModel', 'defaultSelectedModel'],
+  ['random', 'defaultRandom'],
 ]);
 
 const UNCONTROLLED_PROPS = new Map(CONTROLLED_DEFAULT_PAIRS);
@@ -437,7 +439,7 @@ function sampleControlledValue(binding, family, controlled, uncontrolled, source
   if (controlled === 'selectedKey') return (sourceArgs.items ?? LIGHTBOX_SAMPLE_ITEMS)[0]?.key;
   if (controlled === 'selectedKeys') return family === 'TagSelect' ? new Set([TAG_SELECT_SAMPLE_ITEMS[0].id]) : new Set();
   if (controlled === 'sizes') return { main: 60, side: 40 };
-  if (controlled === 'open' || controlled === 'checked' || controlled === 'collapsed' || controlled === 'expanded' || controlled === 'selected') return false;
+  if (controlled === 'open' || controlled === 'checked' || controlled === 'collapsed' || controlled === 'expanded' || controlled === 'selected' || controlled === 'random') return false;
   if (controlled === 'selectedId') return 'Melbourne';
   if (controlled.endsWith('Ids')) return [];
   if (controlled !== 'value') return undefined;
@@ -450,6 +452,7 @@ function sampleControlledValue(binding, family, controlled, uncontrolled, source
   if (family === 'NumberField') return 2;
   if (family === 'Slider') return 60;
   if (family === 'TextEditor') return TEXT_EDITOR_SAMPLE_DOCUMENT;
+  if (family === 'ThemePicker') return MUXUI_THEME_PRESETS[0].id;
   return '';
 }
 
@@ -2044,6 +2047,7 @@ function eventForControlledProp(controlled, family) {
   if (controlled === 'query') return 'queryChange';
   if (controlled === 'mode') return 'modeChange';
   if (controlled === 'sizes') return 'sizesChange';
+  if (controlled === 'random') return 'randomChange';
   if (controlled === 'selectedId') return 'select';
   return 'change';
 }

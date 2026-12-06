@@ -17,7 +17,6 @@ const MANAGER_TOKEN_IDS = Object.freeze({
   contentStrong: 'semantic.content.strong',
   focusRing: 'semantic.focus.ring',
   overlayScrim: 'semantic.overlay.scrim',
-  surfaceSubtle: 'semantic.surface.subtle',
   surfaceCanvas: 'semantic.surface.canvas',
   // semantic.surface.hover is translucent, but the manager chrome needs an opaque hover: Storybook's sidebar context
   // menu button sits over the end of the row and uses this fill and glow to cover the item label. neutral-14 is the opaque step the translucent hover matches over the page.
@@ -66,10 +65,30 @@ function tokenValue(colorScheme, tokenId) {
   return token.value;
 }
 
+/** A `#rrggbb` or `#rrggbbaa` token value as channels 0 to 255, alpha included. */
+function channels(hex) {
+  const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/iu.exec(hex);
+  if (!match) throw new Error(`Mux UI Storybook theme colour is not hex: ${hex}`);
+  return [...match.slice(1, 4), match[4] ?? 'ff'].map((channel) => Number.parseInt(channel, 16));
+}
+
+/**
+ * semantic.surface.subtle is a translucent tint. The manager has no Mux UI page under it, only the browser's backing,
+ * which is white whatever the scheme, so the manager draws the tint over the scheme's page colour
+ * (semantic.surface.background) as one opaque colour: the colour the tint shows on a Mux UI page.
+ */
+function managerSubtle(colorScheme) {
+  const [red, green, blue, alpha] = channels(tokenValue(colorScheme, 'semantic.surface.subtle'));
+  const page = channels(tokenValue(colorScheme, 'semantic.surface.background'));
+  const opacity = alpha / 255;
+  return `#${[red, green, blue].map((channel, index) => Math.round(channel * opacity + page[index] * (1 - opacity)).toString(16).padStart(2, '0')).join('')}`;
+}
+
 function managerTokensFor(colorScheme) {
-  return Object.freeze(Object.fromEntries(
-    Object.entries(MANAGER_TOKEN_IDS).map(([name, tokenId]) => [name, tokenValue(colorScheme, tokenId)]),
-  ));
+  return Object.freeze({
+    ...Object.fromEntries(Object.entries(MANAGER_TOKEN_IDS).map(([name, tokenId]) => [name, tokenValue(colorScheme, tokenId)])),
+    surfaceSubtle: managerSubtle(colorScheme),
+  });
 }
 
 export function managerThemeCss() {
@@ -1471,20 +1490,20 @@ html:has(style[id^='addon-backgrounds']) .docs-story {
 
 function paletteFor(colorScheme) {
   return Object.freeze({
-    appBg: tokenValue(colorScheme, 'semantic.surface.subtle'),
+    appBg: managerSubtle(colorScheme),
     appContentBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
     appHoverBg: tokenValue(colorScheme, MANAGER_TOKEN_IDS.surfaceHover),
     appPreviewBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
     appBorderColor: tokenValue(colorScheme, 'semantic.border.subtle'),
     appBorderRadius: tokenValue(colorScheme, 'semantic.shape.container-radius'),
-    barBg: tokenValue(colorScheme, 'semantic.surface.subtle'),
+    barBg: managerSubtle(colorScheme),
     barTextColor: tokenValue(colorScheme, 'semantic.content.muted'),
     barHoverColor: tokenValue(colorScheme, 'semantic.action.background'),
     barSelectedColor: tokenValue(colorScheme, 'semantic.action.background'),
     textColor: tokenValue(colorScheme, 'semantic.content.strong'),
     textInverseColor: tokenValue(colorScheme, 'semantic.content.inverse'),
     textMutedColor: tokenValue(colorScheme, 'semantic.content.muted'),
-    buttonBg: tokenValue(colorScheme, 'semantic.surface.subtle'),
+    buttonBg: managerSubtle(colorScheme),
     buttonBorder: tokenValue(colorScheme, 'semantic.border.default'),
     booleanBg: tokenValue(colorScheme, MANAGER_TOKEN_IDS.surfaceHover),
     booleanSelectedBg: tokenValue(colorScheme, 'semantic.surface.canvas'),

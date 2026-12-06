@@ -18,7 +18,7 @@ export type MuxProviderProps = {
    * out, or given as undefined, null or a blank string, keeps the enclosing provider's string, or the English one in
    * `MUXUI_DEFAULT_LABELS`. A label prop on a component instance, such as Banner's `dismissLabel`, still wins.
    */
-  labels?: Partial<MuxLabels>;
+  labels?: { [Key in keyof MuxLabels]?: MuxLabels[Key] | null | undefined };
   /**
    * Opens the `href` of a `Link` or a breadcrumb in place of a browser navigation. Pass a router's navigate function so
    * those links change the route without a page load. Modified clicks, such as opening in a new tab, still reach the
