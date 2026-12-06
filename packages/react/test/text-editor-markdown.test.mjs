@@ -148,7 +148,7 @@ test('bold, italic, strike, code and links round trip, alone and together', () =
   roundTrip('**bold** *italic* ~~strike~~ `code` [link](https://example.com/)',
     doc(p(t('bold', bold), t(' '), t('italic', italic), t(' '), t('strike', strike), t(' '), t('code', mono), t(' '), t('link', link('https://example.com/')))));
   roundTrip('__bold__ _italic_', doc(p(t('bold', bold), t(' '), t('italic', italic))), '**bold** *italic*');
-  roundTrip('***both*** **a *b* c** ~~*x*~~', doc(p(t('both', bold, italic), t(' '), t('a ', bold), t('b', bold, italic), t(' c', bold), t(' '), t('x', italic, strike))), '***both*** **a *b* c** *~~x~~*');
+  roundTrip('***both*** **a *b* c** ~~*x*~~', doc(p(t('both', bold, italic), t(' '), t('a ', bold), t('b', bold, italic), t(' c', bold), t(' '), t('x', italic, strike))));
   roundTrip('[**a** b](https://example.com/) **[c](https://example.com/)**',
     doc(p(t('a', link('https://example.com/'), bold), t(' b', link('https://example.com/')), t(' '), t('c', link('https://example.com/'), bold))));
   // Only a pair of tildes strikes.
@@ -324,8 +324,17 @@ test('bold that closes where italic opens keeps both, and the italic elsewhere i
 
 test('a mark that goes on where others open is closed and opened again around them, rather than dropped', () => {
   // Italic that goes on where bold and strike open after a letter: the delimiters there would have a letter before them.
-  roundTrip('*old*~~***new***~~', doc(p(t('old', italic), t('new', bold, italic, strike))), '*old*___~~new~~___');
+  roundTrip('*old*~~***new***~~', doc(p(t('old', italic), t('new', bold, italic, strike))), '*old*~~___new___~~');
   roundTrip('a ***b**~~c~~* d', doc(p(t('a '), t('b', bold, italic), t('c', italic, strike), t(' d'))), 'a ***b**~~c~~* d');
+});
+
+test('marks that open together and end together open strike first, so bold and italic share one delimiter run inside it', () => {
+  // With strike between them, as in `__a__**~~*b*c~~**`, one widely used renderer (marked) leaves the outer asterisks
+  // literal, though CommonMark reads both forms alike.
+  roundTrip('__a__~~***b*c**~~`x`', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', bold, strike), t('x', mono))));
+  roundTrip('_a_~~***b**c*~~`x`', doc(p(t('a', italic), t('b', bold, italic, strike), t('c', italic, strike), t('x', mono))));
+  roundTrip('__a__~~***b**c*~~`x`', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', italic, strike), t('x', mono))));
+  roundTrip('~~***a***~~', doc(p(t('a', bold, italic, strike))));
 });
 
 test('every word of two or three runs that share bold, italic or strike with their neighbours reads back with every mark', () => {
