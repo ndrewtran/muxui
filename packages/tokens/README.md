@@ -85,7 +85,12 @@ canonical source through `{ source }`:
   opaque token is rejected (`MUXUI_THEME_DERIVED_TOKEN`). As with surface
   fitting, only the authoring path (`compileThemeAuthoringDocument` and
   `compileThemeStylesheet`) derives it and rejects an override of it;
-  `compileTokenGraph` and `compileWebTheme` with `overrides` do neither. Hover and
+  `compileTokenGraph` and `compileWebTheme` with `overrides` do neither.
+  `semantic.surface.faint` is quieter than raised: half its tint, so it lands
+  halfway between the page colour and raised. It is not fitted: its default is
+  `semantic.surface.raised` itself at 50% over transparency, which keeps
+  raised's colour at half its alpha whatever raised is, in every theme, target
+  and scheme. A document may override it like any theme token. Hover and
   pressed are not in either table: every theme keeps the source's own recipe
   for them, resolved against its own `semantic.color.neutral-50`. Surfaces stay
   out of `assignments`, so a document's own value for a surface wins.

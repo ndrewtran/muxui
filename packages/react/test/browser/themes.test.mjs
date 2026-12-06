@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { compileScalePresetTheme } from '@muxui/tokens/authoring';
+import { compileScalePresetTheme, compileThemeStylesheet } from '@muxui/tokens/authoring';
 import { cssName, cssValue } from '@muxui/tokens/core';
 import source from '../../../../catalog/tokens/default-theme.json' with { type: 'json' };
 import { Button, Meter, TextField } from '../../generated/index.mjs';
@@ -440,6 +440,30 @@ function paintSurfaces(page, namesByProbe, { onPage = false } = {}) {
   }, { names: namesByProbe, onPage });
 }
 const hexChannels = (hex) => [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
+// A computed colour, color(srgb ...) or rgb()/rgba(), as 0..255 channels and alpha, or null for any other form.
+const srgbChannels = (value) => {
+  const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(value);
+  if (srgb) return [...srgb.slice(1, 4).map((channel) => Number(channel) * 255), srgb[4] === undefined ? 1 : Number(srgb[4])];
+  const rgb = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/u.exec(value);
+  return rgb ? [...rgb.slice(1, 4).map(Number), rgb[4] === undefined ? 1 : Number(rgb[4])] : null;
+};
+// Raised and faint as Chrome computes them under each probe.
+function computeRaisedAndFaint(page) {
+  return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-probe]')].map((probe) => [probe.dataset.probe, ['raised', 'faint'].map((name) => {
+    const sample = document.createElement('span');
+    sample.style.backgroundColor = `var(--muxui-semantic-surface-${name})`;
+    probe.append(sample);
+    const value = getComputedStyle(sample).backgroundColor;
+    sample.remove();
+    return value;
+  })])));
+}
+// Faint is raised at half strength: raised's colour at half raised's alpha.
+const faintFailures = (probe, raised, faint) => {
+  const [layer, half] = [srgbChannels(raised), srgbChannels(faint)];
+  const exact = layer && half && half.slice(0, 3).every((channel, index) => Math.abs(channel - layer[index]) <= 0.01) && Math.abs(half[3] - layer[3] / 2) <= 1e-6;
+  return exact ? [] : [`${probe} faint: computed ${faint} against raised ${raised} at half alpha`];
+};
 
 // Raised, subtle and track are translucent layers that land as near their former colours on the page as a tint at up to
 // 90% reaches: within 2 of 255, but a few steps for dark subtle and tracks, and 10.7 for Monochrome Mauve's dark track. A
@@ -481,6 +505,10 @@ test('every shipped theme paints its surfaces on the page near its former solid 
       }
       t.diagnostic(`${probe}: largest painted drift ${largest}`);
     }
+    // Faint is raised at half strength in every theme: raised's colour at half raised's alpha, as Chrome computes them.
+    for (const [probe, [raised, faint]] of Object.entries(await computeRaisedAndFaint(page))) {
+      failures.push(...faintFailures(probe, raised, faint));
+    }
     assert.deepEqual(failures, [], failures.join('\n'));
   } finally {
     await browser.close();
@@ -514,8 +542,8 @@ test('a raw CSS rule that swaps only the neutral reference colours paints the de
     .flatMap((id) => { const layer = layerOf(id, colorScheme); return layer ? [[surfaceName(id), layer]] : []; }))]));
   for (const colorScheme of ['light', 'dark']) {
     assert.deepEqual(Object.keys(layers[colorScheme]).sort(), ['hover', 'pressed', 'raised', 'subtle', 'track'], `${colorScheme}: the translucent layers`);
-    // Raised-opaque is raised over the page colour, so it is checked against raised painted on the page.
-    const unchecked = surfaceIds.map(surfaceName).filter((name) => name !== 'raised-opaque' && !Object.hasOwn(expected[colorScheme], name) && !Object.hasOwn(layers[colorScheme], name));
+    // Raised-opaque is raised over the page colour and faint is raised at 50%, so both are checked against raised.
+    const unchecked = surfaceIds.map(surfaceName).filter((name) => !['raised-opaque', 'faint'].includes(name) && !Object.hasOwn(expected[colorScheme], name) && !Object.hasOwn(layers[colorScheme], name));
     assert.deepEqual(unchecked, colorScheme === 'dark' ? ['background'] : [], `${colorScheme}: every surface but the dark page colour is checked`);
   }
   const swap = `:root {\n${Object.entries(ramp).map(([id, value]) => `  ${cssName(id)}: ${value};`).join('\n')}\n}`;
@@ -562,7 +590,49 @@ test('a raw CSS rule that swaps only the neutral reference colours paints the de
       const [actual, raised] = [opaque[colorScheme]['raised-opaque'], onPage[colorScheme].raised];
       if (actual[3] !== 255 || actual.some((channel, index) => Math.abs(channel - raised[index]) > 1)) failures.push(`${colorScheme} raised-opaque: painted rgba(${actual.join(', ')}) against raised on the page rgba(${raised.join(', ')})`);
     }
+    // Faint follows the swapped neutrals through raised: raised's colour at half raised's alpha.
+    for (const [probe, [raised, faint]] of Object.entries(await computeRaisedAndFaint(page))) {
+      failures.push(...faintFailures(probe, raised, faint));
+    }
     assert.deepEqual(failures, [], failures.join('\n'));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('faint resolves against the raised of its own scope in Chrome: nested schemes, presets, a consumer theme and a preview', { timeout: 60_000 }, async () => {
+  const css = (await Promise.all(['generated/styles.css', 'generated/themes.css'].map((path) => readFile(resolve(packageRoot, path), 'utf8')))).join('\n');
+  // A consumer theme with its own opaque raised, compiled as a theme stylesheet, and a Scale-style preview compiled per scheme.
+  const consumer = compileThemeStylesheet({
+    schema: 'muxui-theme-authoring-v1', id: 'muxui:theme:own-raised', source: source.id, tokenContractVersion: source.tokenContractVersion,
+    modes: structuredClone(source.theme.modeAxes), overrides: { 'semantic.surface.raised': { type: 'color', unit: 'hex', value: '#123456' } },
+  }, { source }).css;
+  const previews = ['light', 'dark'].map((colorScheme) => compileScalePresetTheme({ source, collection: 'standard', presetId: 'harbour', selector: `.preview-${colorScheme}`, modes: { colorScheme } }).compiled.css);
+  const probes = [
+    '<div data-probe="page" data-muxui-color-scheme="light"><div data-probe="nested dark" data-muxui-color-scheme="dark"><div data-probe="nested light in dark" data-muxui-color-scheme="light"></div></div></div>',
+    // A theme's blocks match the element that names the theme, so a nested scheme names it too.
+    '<div data-probe="harbour light" data-muxui-theme="standard-harbour" data-muxui-color-scheme="light"><div data-probe="harbour nested dark" data-muxui-theme="standard-harbour" data-muxui-color-scheme="dark"></div></div>',
+    '<div data-probe="consumer light" data-muxui-theme="own-raised" data-muxui-color-scheme="light"><div data-probe="consumer nested dark" data-muxui-theme="own-raised" data-muxui-color-scheme="dark"><div data-probe="inside consumer dark"></div></div></div>',
+    '<div data-probe="preview light" class="preview-light"></div><div data-probe="preview dark" class="preview-dark"></div>',
+  ].join('');
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html><head><style>${css}</style><style>${consumer}</style><style>${previews.join('\n')}</style></head><body>${probes}</body></html>`);
+    const computed = await computeRaisedAndFaint(page);
+    const failures = Object.entries(computed).flatMap(([probe, [raised, faint]]) => faintFailures(probe, raised, faint));
+    assert.deepEqual(failures, [], failures.join('\n'));
+    // Each scope has a raised of its own, so the checks above are against different colours.
+    const raisedOf = (probe) => computed[probe][0];
+    assert.notEqual(raisedOf('nested dark'), raisedOf('page'));
+    assert.equal(raisedOf('nested light in dark'), raisedOf('page'));
+    assert.notEqual(raisedOf('harbour nested dark'), raisedOf('harbour light'));
+    assert.notEqual(raisedOf('harbour light'), raisedOf('page'));
+    assert.notEqual(raisedOf('preview dark'), raisedOf('preview light'));
+    assert.equal(raisedOf('consumer light'), 'rgb(18, 52, 86)');
+    assert.equal(raisedOf('consumer nested dark'), 'rgb(18, 52, 86)');
+    assert.equal(raisedOf('inside consumer dark'), 'rgb(18, 52, 86)');
+    assert.deepEqual(srgbChannels(computed['consumer nested dark'][1]).map((channel) => Math.round(channel * 1000) / 1000), [18, 52, 86, 0.5]);
   } finally {
     await browser.close();
   }

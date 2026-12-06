@@ -110,7 +110,7 @@ test('a layer keeps the tint and weight of the surface it replaced wherever that
 // about 3:1, for large text and UI only. It was lower on the former solid surfaces; this floor keeps it from slipping.
 const DARK_ON_STRONG_FLOOR = 3;
 
-test('content keeps 4.5:1 on every raised and subtle layer as it stacks, in every theme, scheme and contrast', () => {
+test('content keeps 4.5:1 on every raised, faint and subtle layer as it stacks, in every theme, scheme and contrast', () => {
   const failures = [];
   const ratio = (text, ground) => getScaleContrastRatio(toHex(over(text, ground)), toHex(ground));
   for (const [id] of themes) {
@@ -127,7 +127,7 @@ test('content keeps 4.5:1 on every raised and subtle layer as it stacks, in ever
           'subtle panel': over(color('surface.subtle'), page),
           'raised panel': over(color('surface.raised'), page),
         };
-        for (const layer of ['raised', 'subtle']) {
+        for (const layer of ['raised', 'faint', 'subtle']) {
           for (const [under, ground] of Object.entries(grounds)) {
             const surface = over(color(`surface.${layer}`), ground);
             for (const text of ['content.default', 'content.muted']) {
@@ -191,6 +191,8 @@ const translucentSurfaces = {
   light: { hover: [n50, 0.16], pressed: [n50, 0.3], raised: [n30, 0.126], subtle: [n30, 0.211], track: [n30, 0.652] },
   dark: { hover: [n50, 0.12], pressed: [n50, 0.76], raised: [n30, 0.047], subtle: [n30, 0.144], track: ['semantic.color.neutral-60', 0.798] },
 };
+// Faint is raised itself at 50% over transparency in every scheme, so it follows whatever raised is.
+const faintMix = { space: 'srgb', token: 'semantic.surface.raised', color: '#00000000', weight: 0.5 };
 // Raised's opaque token: raised's own tint and weight over the page colour.
 const opaqueSurfaces = { light: { 'raised-opaque': translucentSurfaces.light.raised }, dark: { 'raised-opaque': translucentSurfaces.dark.raised } };
 const neutralMix = ([token, weight], color = '#00000000') => ({ space: 'srgb', token, color, weight });
@@ -207,7 +209,8 @@ const emptyDocument = (id) => ({
 
 test('the default theme declares every opaque surface as a plain neutral-step alias, and every translucent one over transparency', () => {
   const surfaces = Object.keys(source.tokens).filter((id) => id.startsWith('semantic.surface.')).map((id) => id.slice('semantic.surface.'.length));
-  assert.deepEqual(surfaces.sort(), [...Object.keys(plainSurfaces.light), ...Object.keys(translucentSurfaces.light), ...Object.keys(opaqueSurfaces.light)].sort());
+  assert.deepEqual(surfaces.sort(), [...Object.keys(plainSurfaces.light), ...Object.keys(translucentSurfaces.light), ...Object.keys(opaqueSurfaces.light), 'faint'].sort());
+  assert.deepEqual({ mix: source.tokens['semantic.surface.faint'].mix, modes: source.tokens['semantic.surface.faint'].modes }, { mix: faintMix, modes: undefined });
   for (const colorScheme of ['light', 'dark']) {
     const branchOf = (name) => {
       const definition = source.tokens[`semantic.surface.${name}`];
@@ -240,6 +243,7 @@ test('a document that changes no neutral colour compiles to the plain aliases an
       const recipe = `color-mix(in srgb, ${cssVar(token)} ${Math.round(weight * 1000) / 10}%, ${cssVar('semantic.surface.background')})`;
       assert.ok(css.includes(`--muxui-semantic-surface-${name}: ${recipe};`), `${colorScheme} ${name}`);
     }
+    assert.ok(css.includes(`--muxui-semantic-surface-faint: color-mix(in srgb, ${cssVar('semantic.surface.raised')} 50%, #00000000);`), `${colorScheme} faint`);
   }
 });
 
@@ -371,16 +375,19 @@ test('raised-opaque is raised composited on the page colour in every shipped the
   assert.deepEqual(failures, []);
 });
 
+const cool = { 5: '#f7f9fa', 10: '#f1f4f6', 12: '#edf0f3', 14: '#e9edf0', 50: '#7f8a96', 90: '#232a31', 100: '#0f1317' };
+// Consumer themes that move raised's fit, each compiled in both schemes.
+const consumerDocuments = [
+  // Solid raised: a black page in light, a translucent page, and pages no neutral tint reaches.
+  page('black-page', '#000000'), page('glass-page', '#f2f1f080'), page('far-light', '#eeeeee'), page('far-dark', '#1a1a1a'),
+  // Unusual opaque page colours a consumer might choose.
+  page('plum-page', '#2b1d3a'), page('cream-page', '#fff4d6'), page('mint-page', '#d9f2e6'),
+  // A theme of its own neutral steps.
+  { ...emptyDocument('cool-neutrals'), overrides: Object.fromEntries(Object.entries(cool).map(([step, value]) => [`semantic.color.neutral-${step}`, { type: 'color', unit: 'hex', value }])) },
+];
+
 test('raised-opaque follows raised where it is solid, and over any page colour a consumer theme compiles', () => {
-  const cool = { 5: '#f7f9fa', 10: '#f1f4f6', 12: '#edf0f3', 14: '#e9edf0', 50: '#7f8a96', 90: '#232a31', 100: '#0f1317' };
-  const documents = [
-    // Solid raised: a black page in light, a translucent page, and pages no neutral tint reaches.
-    page('black-page', '#000000'), page('glass-page', '#f2f1f080'), page('far-light', '#eeeeee'), page('far-dark', '#1a1a1a'),
-    // Unusual opaque page colours a consumer might choose.
-    page('plum-page', '#2b1d3a'), page('cream-page', '#fff4d6'), page('mint-page', '#d9f2e6'),
-    // A theme of its own neutral steps.
-    { ...emptyDocument('cool-neutrals'), overrides: Object.fromEntries(Object.entries(cool).map(([step, value]) => [`semantic.color.neutral-${step}`, { type: 'color', unit: 'hex', value }])) },
-  ];
+  const documents = consumerDocuments;
   const failures = [];
   let solid = 0;
   for (const document of documents) {
@@ -427,4 +434,70 @@ test("a document's own raised moves raised-opaque, and raised-opaque cannot be o
   const own = { ...emptyDocument('own-opaque'), overrides: { 'semantic.surface.raised-opaque': { type: 'color', unit: 'hex', value: '#ffffff' } } };
   assert.throws(() => compileThemeAuthoringDocument(own, { source }), /MUXUI_THEME_DERIVED_TOKEN: semantic\.surface\.raised-opaque/u);
   assert.throws(() => compileThemeStylesheet(own, { source }), /MUXUI_THEME_DERIVED_TOKEN/u);
+});
+
+
+// Faint is raised at half strength: raised's colour and half its alpha, unrounded, and its hex value within a step of
+// that, with float slack on the rounding bound.
+const hexChannelsWithAlpha = (hex) => [...channels(hex), hex.length === 9 ? Number.parseInt(hex.slice(7, 9), 16) : 255];
+const faintFailures = (tokens, label) => {
+  const raised = composedChannels(tokens, 'semantic.surface.raised');
+  const faint = composedChannels(tokens, 'semantic.surface.faint');
+  const value = hexChannelsWithAlpha(tokens['semantic.surface.faint'].value);
+  const offColour = Math.max(...[0, 1, 2].map((index) => Math.abs(faint[index] - raised[index])));
+  const offValue = Math.max(...[0, 1, 2].map((index) => Math.abs(value[index] - raised[index])), Math.abs(value[3] - (raised[3] / 2) * 255));
+  return [
+    ...(offColour <= 1e-9 && Math.abs(faint[3] - raised[3] / 2) <= 1e-9 ? [] : [`${label} faint: ${faint.join(', ')} against raised ${raised.join(', ')} at half alpha`]),
+    ...(offValue <= 1 + 1e-9 ? [] : [`${label} faint: value ${tokens['semantic.surface.faint'].value} against raised ${raised.join(', ')} at half alpha`]),
+  ];
+};
+
+test('faint is raised at half alpha in every shipped theme and scheme', () => {
+  const failures = [];
+  for (const [id, compile] of themes) {
+    for (const colorScheme of ['light', 'dark']) {
+      const tokens = compile(colorScheme);
+      assert.deepEqual(tokens['semantic.surface.faint'].mix, faintMix, `${id} ${colorScheme}`);
+      failures.push(...faintFailures(tokens, `${id} ${colorScheme}`));
+    }
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('faint follows raised wherever a consumer theme moves it, and a document may override faint on its own', () => {
+  const raised = (override) => ({ ...emptyDocument('own-raised'), overrides: { 'semantic.surface.raised': { type: 'color', unit: 'hex', ...override } } });
+  const documents = {
+    ...Object.fromEntries(consumerDocuments.map((document) => [document.id, document])),
+    'a tint over transparent': raised({ value: '#c1bebb38', mix: { space: 'srgb', token: n30, color: '#00000000', weight: 0.219 } }),
+    'an opaque hex': raised({ value: '#123456' }),
+    'a translucent hex': raised({ value: '#12345680' }),
+    'a translucent tint over transparent': raised({ value: '#79716b0a', mix: { space: 'srgb', token: 'semantic.surface.hover', color: '#00000000', weight: 0.4 } }),
+  };
+  const failures = [];
+  let solid = 0;
+  for (const [name, document] of Object.entries(documents)) {
+    for (const colorScheme of ['light', 'dark']) {
+      const { tokens } = compileThemeAuthoringDocument(document, { source, modes: { colorScheme } });
+      if (tokens['semantic.surface.raised'].mix?.weight === 1) solid += 1;
+      failures.push(...faintFailures(tokens, `${name} ${colorScheme}`));
+    }
+    // Every block of the stylesheet declares faint as raised at 50%, so it resolves against that block's raised.
+    const { css } = compileThemeStylesheet(document, { source });
+    assert.equal(css.match(/--muxui-semantic-surface-faint: color-mix\(in srgb, var\(--muxui-semantic-surface-raised\) 50%, #00000000\);/gu)?.length, 4, name);
+  }
+  assert.ok(solid >= 3, `the documents cover solid raised (${solid} cases)`);
+  assert.deepEqual(failures, []);
+  // Raised as neutral-30 at 21.9% gives faint at 10.95%.
+  const tinted = compileThemeAuthoringDocument(documents['a tint over transparent'], { source, modes: { colorScheme: 'light' } }).tokens;
+  assert.ok(Math.abs(composedChannels(tinted, 'semantic.surface.faint')[3] - 0.1095) < 1e-9);
+  assert.equal(compileThemeAuthoringDocument(documents['an opaque hex'], { source }).tokens['semantic.surface.faint'].value, '#12345680');
+  assert.equal(compileThemeAuthoringDocument(documents['a translucent hex'], { source }).tokens['semantic.surface.faint'].value, '#12345640');
+  // Faint is an ordinary theme token: a document's own value for it wins.
+  const own = { ...emptyDocument('own-faint'), overrides: { 'semantic.surface.faint': { type: 'color', unit: 'hex', value: '#abcdef20' } } };
+  for (const colorScheme of ['light', 'dark']) {
+    const { tokens } = compileThemeAuthoringDocument(own, { source, modes: { colorScheme } });
+    assert.equal(tokens['semantic.surface.faint'].value, '#abcdef20', colorScheme);
+    assert.equal(tokens['semantic.surface.faint'].mix, undefined, colorScheme);
+  }
+  assert.match(compileThemeStylesheet(own, { source }).css, /--muxui-semantic-surface-faint: #abcdef20;/u);
 });
