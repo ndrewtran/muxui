@@ -25,9 +25,9 @@
               "name": "variant",
               "optional": true,
               "type": "BadgeVariant",
-              "values": ["soft", "solid"],
+              "values": ["soft", "solid", "plain"],
               "refs": ["badge#BadgeVariant"],
-              "doc": "A soft tint, or a solid fill."
+              "doc": "A soft tint, a solid fill, or plain text with no fill or inset."
             },
             {
               "name": "icon",
@@ -72,9 +72,9 @@
           "name": "variant",
           "optional": true,
           "type": "BadgeVariant",
-          "values": ["soft", "solid"],
+          "values": ["soft", "solid", "plain"],
           "refs": ["badge#BadgeVariant"],
-          "doc": "A soft tint, or a solid fill."
+          "doc": "A soft tint, a solid fill, or plain text with no fill or inset."
         },
         {
           "name": "icon",
@@ -121,8 +121,8 @@
         { "entry": ".", "name": "BadgeVariant" }
       ],
       "owner": "badge",
-      "text": "type BadgeVariant = 'soft' | 'solid';",
-      "values": ["soft", "solid"]
+      "text": "type BadgeVariant = 'soft' | 'solid' | 'plain';",
+      "values": ["soft", "solid", "plain"]
     }
   ]
 }

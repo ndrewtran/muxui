@@ -40,9 +40,10 @@
         "required": false,
         "enum": [
           "soft",
-          "solid"
+          "solid",
+          "plain"
         ],
-        "description": "A soft tint, or a solid fill."
+        "description": "A soft tint, a solid fill, or plain text with no fill or inset."
       },
       "icon": {
         "type": {
@@ -101,10 +102,14 @@
             {
               "kind": "literal",
               "value": "solid"
+            },
+            {
+              "kind": "literal",
+              "value": "plain"
             }
           ]
         },
-        "description": "How strongly a Badge is filled: a soft tint, or a solid fill for a mark that must stand out, such as a count."
+        "description": "How strongly a Badge is filled: a soft tint, a solid fill for a mark that must stand out, or plain text with no fill for a quiet count in a dense row."
       }
     }
   }
