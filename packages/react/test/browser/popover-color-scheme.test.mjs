@@ -11,17 +11,20 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // page of that scheme, for a dark panel on a light page and a light panel on a dark one, with and without a preset
 // theme and more contrast. An unscoped Popover keeps its own surface. The open panel follows a theme change on the
 // document root, density, motion, and direction on the root reach a scoped panel as they reach a plain one, a forced
-// colours page paints both the same, and server markup hydrates without a mismatch. Runs in every engine named by
-// MUXUI_BROWSER_ENGINES (see harness.mjs).
+// colours page paints both the same, and server markup hydrates without a mismatch. A Popover with colorScheme="inherit"
+// is a raised scope of the scheme around its trigger, or its anchor, with the theme and contrast there, and follows a
+// scheme change while open. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const ROOT_AXES = { scheme: 'color-scheme', theme: 'theme', contrast: 'contrast', density: 'density', motion: 'motion', dir: 'direction' };
 // The document root's attributes for a query such as ?scheme=light&theme=standard-harbour.
 function pageAttributes(url) {
   return Object.entries(ROOT_AXES).flatMap(([key, axis]) => url.searchParams.has(key) ? [`data-muxui-${axis}="${url.searchParams.get(key)}"`] : []).join(' ');
 }
+// The fixture's scope attributes a query carries as JSON, as the browser entry reads them.
+const json = (url, name) => url.searchParams.has(name) ? JSON.parse(url.searchParams.get(name)) : undefined;
 function documentHtml(url) {
   const body = url.searchParams.get('hydrate') === '1'
-    ? renderToString(React.createElement(PopoverColorSchemeFixture, { colorScheme: url.searchParams.get('cs') ?? undefined, defaultOpen: url.searchParams.get('open') === '1' }))
+    ? renderToString(React.createElement(PopoverColorSchemeFixture, { colorScheme: url.searchParams.get('cs') ?? undefined, defaultOpen: url.searchParams.get('open') === '1', triggerScope: json(url, 'around'), anchorScope: json(url, 'anchor') }))
     : '';
   return pageShell({ attributes: pageAttributes(url), bodyAttributes: 'style="margin: 32px; background: var(--muxui-semantic-surface-canvas);"', body: `<div id="root">${body}</div>`, entry: '/test/fixtures/popover-color-scheme-browser-entry.mjs' });
 }
@@ -185,6 +188,152 @@ for (const engine of browserEngines()) {
         const scoped = await paint({ scheme: 'light', cs: 'dark' }, forced);
         // The system colours replace the author's, so the scope's own surface rule changes nothing.
         assert.deepEqual(scoped.paint.surface, plain.paint.surface);
+      });
+
+      // The scheme the positioner carries, and whether the panel paints that scheme's raised surface with its default text.
+      const inherited = async (page) => {
+        const { surface, text, tokens } = await paintOf(page);
+        return {
+          scheme: await page.locator('.muxui-popover__positioner').getAttribute('data-muxui-color-scheme'),
+          raised: surface['background-color'] === tokens['--muxui-semantic-surface-raised'],
+          readable: surface.color === tokens['--muxui-semantic-content-default'] && text.color === tokens['--muxui-semantic-content-default'],
+        };
+      };
+      // Waits until the button inside the open panel paints as the reference page's does: it transitions its colours.
+      const settleOn = (page, reference) => pollUntil(page, (expected) => getComputedStyle(document.querySelector('#panel-button')).backgroundColor === expected, reference.paint.button['background-color'], { message: 'the panel button settles on the reference colour', report: () => getComputedStyle(document.querySelector('#panel-button')).backgroundColor });
+      // Opens the Popover with a press on its trigger and reads the button inside on the first animation frame after, so
+      // a panel that gains its scheme after its first style calculation shows the colour it transitions from.
+      const firstFrameButton = (page) => page.evaluate(() => new Promise((resolve) => {
+        document.getElementById('trigger').click();
+        requestAnimationFrame(() => resolve(getComputedStyle(document.getElementById('panel-button')).backgroundColor));
+      }));
+
+      const INHERIT_CASES = [
+        { name: 'a dark scope on a light page', page: { scheme: 'light' }, around: { 'color-scheme': 'dark' }, expected: 'dark' },
+        { name: 'a light scope on a dark page', page: { scheme: 'dark' }, around: { 'color-scheme': 'light' }, expected: 'light' },
+        { name: 'a page that sets no scheme', page: {}, around: undefined, expected: 'light' },
+      ];
+      for (const { name, page, around, expected } of INHERIT_CASES) {
+        await t.test(`inherit in ${name} is a raised ${expected} scope`, async () => {
+          const query = { ...page, cs: 'inherit', ...(around && { around: JSON.stringify(around) }) };
+          const { context, page: tab, errors } = await open(query);
+          try {
+            assert.deepEqual(await inherited(tab), { scheme: expected, raised: true, readable: true });
+            const reference = await paint({ scheme: expected });
+            assert.deepEqual(resolvedIn(await paintOf(tab)), resolvedIn(reference.paint), `tokens and a button resolve as they do on a ${expected} page`);
+            assert.deepEqual(errors, []);
+          } finally {
+            await context.close();
+          }
+        });
+      }
+
+      await t.test('inherit carries the theme and contrast around the trigger', async () => {
+        const around = { 'color-scheme': 'dark', theme: 'standard-harbour', contrast: 'more' };
+        const { context, page, errors } = await open({ scheme: 'light', theme: 'monochrome-mountain-meadow', cs: 'inherit', around: JSON.stringify(around) });
+        try {
+          const positioner = page.locator('.muxui-popover__positioner');
+          assert.equal(await positioner.getAttribute('data-muxui-theme'), 'standard-harbour');
+          assert.equal(await positioner.getAttribute('data-muxui-contrast'), 'more');
+          const reference = await paint({ scheme: 'dark', theme: 'standard-harbour', contrast: 'more' });
+          assert.deepEqual(resolvedIn(await paintOf(page)), resolvedIn(reference.paint), 'the panel resolves as a dark page with that theme and contrast');
+          assert.deepEqual(await inherited(page), { scheme: 'dark', raised: true, readable: true });
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('an open inherit panel follows a scheme change on the document root', async () => {
+        const { context, page, errors } = await open({ scheme: 'light', cs: 'inherit' });
+        try {
+          assert.deepEqual(await inherited(page), { scheme: 'light', raised: true, readable: true });
+          await page.evaluate(() => document.documentElement.setAttribute('data-muxui-color-scheme', 'dark'));
+          const reference = await paint({ scheme: 'dark' });
+          await settleOn(page, reference);
+          assert.deepEqual(resolvedIn(await paintOf(page)), resolvedIn(reference.paint), 'the open panel resolves as a dark page does');
+          assert.deepEqual(await inherited(page), { scheme: 'dark', raised: true, readable: true });
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('inherit with anchorRef reads the scheme around the anchor, not the trigger', async () => {
+        const { context, page, errors } = await open({ scheme: 'light', cs: 'inherit', around: JSON.stringify({ 'color-scheme': 'light' }), anchor: JSON.stringify({ 'color-scheme': 'dark', theme: 'standard-harbour' }) });
+        try {
+          assert.deepEqual(await inherited(page), { scheme: 'dark', raised: true, readable: true });
+          assert.equal(await page.locator('.muxui-popover__positioner').getAttribute('data-muxui-theme'), 'standard-harbour');
+          await page.evaluate(() => document.getElementById('anchor-scope').setAttribute('data-muxui-color-scheme', 'light'));
+          await pollUntil(page, () => document.querySelector('.muxui-popover__positioner').getAttribute('data-muxui-color-scheme') === 'light', undefined, { message: 'the panel follows the anchor\'s scope' });
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('inherit with anchorRef reads the anchor when the Popover opens on its first render', async () => {
+        const { context, page, errors } = await open({ scheme: 'light', cs: 'inherit', open: '1', around: JSON.stringify({ 'color-scheme': 'light' }), anchor: JSON.stringify({ 'color-scheme': 'dark' }) });
+        try {
+          assert.deepEqual(await inherited(page), { scheme: 'dark', raised: true, readable: true });
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('inherit with anchorRef reads the trigger until the anchor mounts, then the anchor', async () => {
+        const { context, page, errors } = await open({ scheme: 'light', cs: 'inherit', late: '1', around: JSON.stringify({ 'color-scheme': 'light' }), anchor: JSON.stringify({ 'color-scheme': 'dark' }) });
+        try {
+          assert.deepEqual(await inherited(page), { scheme: 'light', raised: true, readable: true }, 'without an anchor element, the trigger\'s scope');
+          await page.evaluate(() => globalThis.showAnchor());
+          await pollUntil(page, () => document.querySelector('.muxui-popover__positioner').getAttribute('data-muxui-color-scheme') === 'dark', undefined, { message: 'the panel reads the anchor once it mounts' });
+          await settleOn(page, await paint({ scheme: 'dark' }));
+          assert.deepEqual(await inherited(page), { scheme: 'dark', raised: true, readable: true });
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('an inherit panel paints its scheme on its first frame in a nested scope', async () => {
+        const query = { scheme: 'light', cs: 'inherit', around: JSON.stringify({ 'color-scheme': 'dark' }) };
+        const context = await browser.newContext({ viewport: { width: 900, height: 700 } });
+        try {
+          const page = await context.newPage();
+          await page.goto(`${server.url}/popover-color-scheme.html?${new URLSearchParams(query)}`, { waitUntil: 'load' });
+          await page.locator('#trigger').waitFor();
+          await awaitFontsAndFrames(page);
+          const first = await firstFrameButton(page);
+          const reference = await paint({ scheme: 'dark' });
+          await settleOn(page, reference);
+          assert.equal(first, reference.paint.button['background-color'], 'the first frame already paints the dark button');
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('an inherit panel reopened after the page changed scheme paints the new scheme on its first frame', async () => {
+        const { context, page, errors } = await open({ scheme: 'light', cs: 'inherit' });
+        try {
+          await page.keyboard.press('Escape');
+          await page.locator('.muxui-popover').waitFor({ state: 'detached' });
+          await page.evaluate(() => document.documentElement.setAttribute('data-muxui-color-scheme', 'dark'));
+          await awaitFontsAndFrames(page);
+          const first = await firstFrameButton(page);
+          const reference = await paint({ scheme: 'dark' });
+          await settleOn(page, reference);
+          assert.equal(first, reference.paint.button['background-color'], 'the first frame already paints the dark button');
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('an unset Popover ignores its trigger\'s scope and keeps the page\'s strong surface', async () => {
+        const { paint: { surface, tokens } } = await paint({ scheme: 'light', around: JSON.stringify({ 'color-scheme': 'dark' }) });
+        assert.equal(surface['background-color'], tokens['--muxui-semantic-surface-strong']);
+        assert.equal(surface.color, tokens['--muxui-semantic-content-on-strong']);
       });
 
       await t.test('server markup hydrates into a scoped, open panel without a mismatch', async () => {

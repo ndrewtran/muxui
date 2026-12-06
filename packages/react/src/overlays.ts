@@ -637,55 +637,76 @@ export const Dialog: ForwardRefExoticComponent<DialogProps & RefAttributes<HTMLE
   return component;
 })();
 
-// The attributes that pick a preset palette beside the color scheme. A scoped Popover copies them from its trigger's
-// surroundings, because the palette is chosen from the attributes on one element and the portal sits outside them.
-const PRESET_ATTRIBUTES = ['data-muxui-theme', 'data-muxui-contrast'] as const;
+// The attributes that pick a scope's palette: the color scheme, and the preset theme and contrast beside it. A scoped
+// overlay copies what it needs of them from around its trigger, because the palette is chosen from the attributes on
+// one element and the portal sits outside them.
+const SCOPE_ATTRIBUTES = ['data-muxui-color-scheme', 'data-muxui-theme', 'data-muxui-contrast'] as const;
 
-interface PresetScope {
+interface ColorScope {
+  colorScheme: ColorMode;
   theme?: string;
   contrast?: string;
 }
 
-const NO_PRESET_SCOPE: PresetScope = {};
-
-// Each attribute comes from the nearest element at or above the trigger that carries it, else from the document root.
-function readPresetScope(trigger: Element): PresetScope {
-  const [theme, contrast] = PRESET_ATTRIBUTES.map((name) => (trigger.closest(`[${name}]`) ?? trigger.ownerDocument.documentElement).getAttribute(name));
-  return { theme: theme ?? undefined, contrast: contrast ?? undefined };
+// The scope an element sits in. The scheme is the nearest one at or above `schemeFrom`, where only dark counts as dark,
+// as the stylesheet reads it, so a page that sets none is light. The theme and contrast each come from the nearest
+// element at or above `element` that carries it, else from the document root.
+function readColorScope(element: Element, schemeFrom: Element | null = element): ColorScope {
+  const root = element.ownerDocument.documentElement;
+  const read = (name: string, from: Element | null) => (from?.closest(`[${name}]`) ?? root).getAttribute(name) ?? undefined;
+  return {
+    colorScheme: read('data-muxui-color-scheme', schemeFrom) === 'dark' ? 'dark' : 'light',
+    theme: read('data-muxui-theme', element),
+    contrast: read('data-muxui-contrast', element),
+  };
 }
 
+const sameScope = (a: ColorScope | null, b: ColorScope) => a?.colorScheme === b.colorScheme && a.theme === b.theme && a.contrast === b.contrast;
+
 /**
- * The preset attributes a scoped Popover carries while it is open: read from the trigger's nearest scope when it opens,
- * and read again whenever one of them changes on the trigger or an ancestor. A trigger node replaced while the Popover
- * is open is picked up on the Popover's next render, when the effect below sees a different node, or on the next open;
- * a trigger that swaps its own element without the Popover rendering is not seen before then. The observer stops when
- * the Popover closes or unmounts.
+ * The scope around a node. `source` returns the node, or null for none; on the client it is read during every render,
+ * so an overlay that opens paints its scope on its first frame and transitions nothing from another scheme. While
+ * `source` returns null the last scope read stays, so a closing overlay keeps its scheme through its exit. After each
+ * render a MutationObserver watches the node and its ancestors and re-renders when the scheme, theme or contrast there
+ * changes; a node replaced since the last render is watched in its place, one replaced without a render is not read
+ * before the next, and a node moved under other ancestors keeps the old ones watched until it changes. Watching stops
+ * when `source` returns null or the component unmounts. The server reads nothing.
  */
-function usePresetScope(triggerRef: RefObject<Element | null> | undefined, enabled: boolean): PresetScope {
-  const [scope, setScope] = React.useState(NO_PRESET_SCOPE);
+function useColorScope(source: () => Element | null, read: (node: Element) => ColorScope = readColorScope): ColorScope | null {
+  // The scope last read, which a render reuses while the source is gone.
+  const last = React.useRef<ColorScope | null>(null);
+  const [, rerender] = React.useReducer((count: number) => count + 1, 0);
+  const node = typeof window === 'undefined' ? null : source();
+  if (node) {
+    const next = read(node);
+    if (!sameScope(last.current, next)) last.current = next;
+  }
   // The node being watched, and what stops the watching.
   const watching = React.useRef<{ node: Element; stop: () => void } | null>(null);
-  // After every render of the Popover, so a trigger node replaced since the last one is seen; the ref's node is all that
-  // changes then. The state it sets is guarded, so a render that finds the same node watched changes nothing and costs
-  // no further render.
-  useIsomorphicLayoutEffect(() => {
-    const node = enabled ? triggerRef?.current ?? null : null;
-    if ((watching.current?.node ?? null) === node) return;
+  const watch = () => {
+    const current = source();
+    if ((watching.current?.node ?? null) === current) return;
     watching.current?.stop();
     watching.current = null;
-    if (!node) return;
+    if (!current) return;
+    // Re-renders only when what the node reads differs from what was rendered, which also covers a node whose ref was
+    // set after the render, so a render that finds the same node watched costs no further render.
     const sync = () => {
-      const next = readPresetScope(node);
-      setScope((current) => current.theme === next.theme && current.contrast === next.contrast ? current : next);
+      if (!sameScope(last.current, read(current))) rerender();
     };
     sync();
-    watching.current = { node, stop: observeAncestorAttributes([node, node.ownerDocument.documentElement], PRESET_ATTRIBUTES, sync) };
-  });
+    watching.current = { node: current, stop: observeAncestorAttributes([current, current.ownerDocument.documentElement], SCOPE_ATTRIBUTES, sync) };
+  };
+  // Before paint, so a node whose ref was set by this commit is read before its first frame. React attaches refs in
+  // tree order, though, so a ref on an element after this one, such as a later anchor, is set only after this runs: the
+  // passive effect, after the whole commit, sees it.
+  useIsomorphicLayoutEffect(watch);
+  React.useEffect(watch);
   useIsomorphicLayoutEffect(() => () => {
     watching.current?.stop();
     watching.current = null;
   }, []);
-  return scope;
+  return last.current;
 }
 
 interface PopoverSurfaceProps {
@@ -722,7 +743,7 @@ interface PopupContentProps {
   dismissable: boolean;
   anchorRef?: RefObject<Element | null>;
   modal?: boolean;
-  colorScheme?: ColorMode;
+  colorScheme?: ColorMode | 'inherit';
   onDismissOutside?: () => void;
   explicitClose: () => void;
   'aria-label'?: string;
@@ -734,7 +755,12 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
   const popoverContext = React.useContext(AriaPopoverContext);
   const triggerRef = popoverContext && 'triggerRef' in popoverContext ? popoverContext.triggerRef : undefined;
   const open = React.useContext(AriaOverlayTriggerStateContext)?.isOpen === true;
-  const presetScope = usePresetScope(triggerRef, colorScheme !== undefined && open);
+  // An explicit scheme reads the theme and contrast around the trigger; inherit reads the scheme as well, from the
+  // anchor's element when there is one, since that is where the Popover sits, and from the trigger until it mounts.
+  const scope = useColorScope(() => {
+    if (colorScheme === undefined || !open) return null;
+    return (colorScheme === 'inherit' ? anchorRef?.current ?? triggerRef?.current : triggerRef?.current) ?? null;
+  });
   const positionerRef = React.useRef<HTMLElement | null>(null);
   const setRef = React.useMemo(() => mergeRefs(positionerRef, ref), [ref]);
   // RAC never dismisses a non-modal popover on outside press. Presses inside
@@ -768,7 +794,7 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
     isNonModal: !modal,
     'data-muxui-modal': modal,
     // The positioner wraps the surface, so the scheme's rules reach the surface and everything inside it.
-    ...(colorScheme !== undefined && { 'data-muxui-color-scheme': colorScheme, 'data-muxui-theme': presetScope.theme, 'data-muxui-contrast': presetScope.contrast }),
+    ...(colorScheme !== undefined && { 'data-muxui-color-scheme': colorScheme === 'inherit' ? scope?.colorScheme : colorScheme, 'data-muxui-theme': scope?.theme, 'data-muxui-contrast': scope?.contrast }),
     className: 'muxui-popover__positioner',
     isKeyboardDismissDisabled: !dismissable,
     shouldCloseOnInteractOutside: dismissable ? undefined : () => false,
@@ -813,8 +839,8 @@ export type PopoverOwnProps = {
   containerPadding?: number;
   /** Whether the Popover contains focus until it closes. When false, it is non-blocking: it has no focus containment, outside-content exclusion, or scroll locking. */
   modal?: boolean;
-  /** Makes the open Popover a scope of this color scheme, whatever the page's. Its surface is that scheme's raised popup surface, not the strong surface an unscoped Popover has, and its text and any Mux UI component inside follow the scheme. Unset leaves the Popover as the page styles it. A scoped Popover also carries the data-muxui-theme and data-muxui-contrast it reads from its trigger's nearest scope, or from the document root, when it opens. While it is open it follows a change to either on the trigger or its ancestors, and it picks up a replaced trigger node on its next render or the next time it opens. */
-  colorScheme?: ColorMode;
+  /** Makes the open Popover a scope of this color scheme, whatever the page's. Its surface is that scheme's raised popup surface, not the strong surface an unscoped Popover has, and its text and any Mux UI component inside follow the scheme. inherit takes the scheme of the trigger's nearest scope, or of anchorRef's element once the Popover renders after that element mounts, falling back to the document root and to light where nothing sets one. A Popover already open on its first client render reads its scope just after mounting, so colors inside it can ease in from the page's scheme. Unset leaves the Popover as the page styles it. A scoped Popover also carries the data-muxui-theme and data-muxui-contrast it reads from its trigger's nearest scope, or anchorRef's with inherit, or from the document root, when it opens. While it is open it follows a change to either, and with inherit to the scheme, on that element or its ancestors, and it picks up a replaced trigger node on its next render or the next time it opens. A trigger node moved under other ancestors while open is not watched there until it reopens. */
+  colorScheme?: ColorMode | 'inherit';
   /** Reports the Popover opening or closing. */
   onOpenChange?: (open: boolean) => void;
 };
@@ -1028,37 +1054,12 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
 
 PreviewTrigger.displayName = 'PreviewTrigger';
 
-interface ContentScope extends PresetScope {
-  colorScheme: ColorMode;
-}
-
-// Written out, not spread from PRESET_ATTRIBUTES: a module does no work at import time.
-const SCOPE_ATTRIBUTES = ['data-muxui-color-scheme', 'data-muxui-theme', 'data-muxui-contrast'] as const;
-
-// A tooltip's surface is the inverse of the scheme around it, where only dark counts as dark, as the stylesheet reads
-// it. Its content is a scope of that inverse scheme, with the preset theme and contrast around the tooltip, because a
-// palette is chosen from the attributes on one element.
-function readContentScope(tooltip: Element): ContentScope {
-  const scheme = tooltip.parentElement?.closest('[data-muxui-color-scheme]')?.getAttribute('data-muxui-color-scheme');
-  return { colorScheme: scheme === 'dark' ? 'light' : 'dark', ...readPresetScope(tooltip) };
-}
-
-/**
- * The scope a tooltip's content resolves in, read when the tooltip mounts and again whenever the scheme, theme or
- * contrast changes around it, so tokens and components inside read on the inverted surface.
- */
-function useContentScope(node: HTMLDivElement | null): ContentScope | null {
-  const [scope, setScope] = React.useState<ContentScope | null>(null);
-  useIsomorphicLayoutEffect(() => {
-    if (!node || node.nodeType !== 1 || !node.isConnected) return undefined;
-    const sync = () => {
-      const next = readContentScope(node);
-      setScope((current) => current?.colorScheme === next.colorScheme && current.theme === next.theme && current.contrast === next.contrast ? current : next);
-    };
-    sync();
-    return observeAncestorAttributes([node, node.ownerDocument.documentElement], SCOPE_ATTRIBUTES, sync);
-  }, [node]);
-  return scope;
+// A tooltip's surface is the inverse of the scheme around it, read from its parent because the tooltip element takes
+// its consumer's props. Its content is a scope of that inverse scheme, with the preset theme and contrast around the
+// tooltip, because a palette is chosen from the attributes on one element.
+function readContentScope(tooltip: Element): ColorScope {
+  const around = readColorScope(tooltip, tooltip.parentElement);
+  return { ...around, colorScheme: around.colorScheme === 'dark' ? 'light' : 'dark' };
 }
 
 // display: contents keeps the scope out of layout, so the surface and plain text paint as they would without it. Its
@@ -1072,7 +1073,9 @@ const TooltipMotion = React.forwardRef<HTMLDivElement, Omit<AriaTooltipProps, 'c
   const reducedMotionTriggerRef = contextTriggerRef ?? triggerRef;
   const [node, setNode] = React.useState<HTMLDivElement | null>(null);
   const setRef = React.useMemo(() => mergeRefs<HTMLDivElement>(setNode, ref), [ref]);
-  const scope = useContentScope(node);
+  // Read when the tooltip mounts and again whenever the scheme, theme or contrast changes around it, so tokens and
+  // components inside read on the inverted surface.
+  const scope = useColorScope(() => node?.nodeType === 1 && node.isConnected ? node : null, readContentScope);
 
   useIsomorphicLayoutEffect(() => {
     if (!node || node.nodeType !== 1 || !node.isConnected) return undefined;
