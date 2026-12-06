@@ -36,7 +36,7 @@
           "readonly": false
         },
         "required": false,
-        "description": "The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants."
+        "description": "The tree as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, `trailing` content, and nested `children` (or `items`). Give every item an id that is unique across the whole tree and stable when the data changes. An item without an id takes its key, value, or position among its siblings as its id, and a repeated id gets a numeric suffix in tree order. A disabled item disables all of its descendants."
       },
       "selectedIds": {
         "type": {
@@ -288,6 +288,16 @@
               },
               "required": false,
               "readonly": false
+            },
+            {
+              "name": "trailing",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": false,
+              "readonly": false,
+              "description": "Content at the inline end of the row, such as a count or an action, aligned with every other row's. It is not part of the row's name, which is its `textValue`, so put the words of a count there when the row should be read with it. A Mux UI control in it, such as a Button, is reached from its row with the Right arrow, and pressing it neither selects nor expands the row."
             }
           ],
           "additional": "unknown"
