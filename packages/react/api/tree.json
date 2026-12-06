@@ -144,7 +144,7 @@
           }
         },
         "required": false,
-        "description": "Renders content at the inline end of an item's row, such as a count or an action, given the item record; return nothing for a row without any. Every row's content ends at the same inline edge, whatever its depth or label. It is not part of the row's name, which is the item's `textValue`. A control in it is reached from its row with the Right arrow (on a collapsed parent, the first Right arrow expands it), and pressing it, by pointer, Enter or Space, neither selects, expands nor runs the row's action. In a disabled item or a disabled Tree, the content cannot be focused or pressed."
+        "description": "Renders presentational content at the inline end of an item's row, such as a count or a status, given the item record; return nothing for a row without any. Every row's content ends at the same inline edge, whatever its depth or label. The content is inert and hidden from assistive technology: it never takes focus or pointer events, so a click on it is a click on the row, and it is not part of the row's name. Put anything it means in the item's `textValue` as well, such as Reading, 12 items. Do not put controls in it."
       }
     },
     "eventDetails": {

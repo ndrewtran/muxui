@@ -16,7 +16,7 @@
             {
               "name": "title",
               "type": "React.ReactNode",
-              "doc": "What is empty, in a few words, such as No bookmarks or No results. A blank title, such as an empty string or fragment, is a TypeError."
+              "doc": "What is empty, in a few words, such as No bookmarks or No results. A blank title, such as an empty string, fragment, or list or Set of blank strings, is a TypeError."
             },
             {
               "name": "description",
@@ -94,7 +94,7 @@
         {
           "name": "title",
           "type": "React.ReactNode",
-          "doc": "What is empty, in a few words, such as No bookmarks or No results. A blank title, such as an empty string or fragment, is a TypeError."
+          "doc": "What is empty, in a few words, such as No bookmarks or No results. A blank title, such as an empty string, fragment, or list or Set of blank strings, is a TypeError."
         },
         {
           "name": "description",
