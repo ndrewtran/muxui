@@ -379,8 +379,8 @@ test('real browser expands Tree from the visible caret and preserves disabled be
         `${child} starts ${startsAt(child) - startsAt(parent)}px after ${parent}, not 24px`);
     }
 
-    // The chevron is drawn as Select's arrow is: the same box, rendered stroke and colour in each scheme and without one, and
-    // in dark under a preset, whose neutral steps differ from the default theme's.
+    // The chevron is drawn as Select's arrow is: the same box, rendered stroke, colour and opacity in each scheme and without
+    // one, and in dark under a preset, whose neutral steps differ from the default theme's.
     const arrows = [];
     for (const [scheme, theme] of [[null, null], ['light', null], ['dark', null], ['dark', 'monochrome-forest']]) {
       await page.goto(`${fixtureUrl}?mode=select-parity${scheme ? `&scheme=${scheme}` : ''}${theme ? `&theme=${theme}` : ''}`, { waitUntil: 'load' });
@@ -392,11 +392,17 @@ test('real browser expands Tree from the visible caret and preserves disabled be
       const [chevron, arrow] = await page.evaluate(() => ['.muxui-tree__toggle svg', '.muxui-select__arrow'].map((selector) => {
         const icon = document.querySelector(selector);
         const box = icon.getBoundingClientRect();
+        const path = getComputedStyle(icon.querySelector('path'));
         // lucide draws in a 24-unit viewBox, so the rendered stroke scales with the icon's size.
-        const stroke = parseFloat(getComputedStyle(icon.querySelector('path')).strokeWidth) * box.width / 24;
-        return { width: box.width, height: box.height, stroke, color: getComputedStyle(icon).color };
+        const stroke = parseFloat(path.strokeWidth) * box.width / 24;
+        // What the stroke paints: its colour, at the product of every opacity from the path up to the root, or nothing when hidden.
+        let opacity = Number(path.strokeOpacity);
+        for (let node = icon.querySelector('path'); node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
+        const color = /currentcolor/iu.test(path.stroke) ? path.color : path.stroke;
+        return { width: box.width, height: box.height, stroke, color, opacity: path.visibility === 'visible' ? opacity : 0 };
       }));
       assert.deepEqual(chevron, arrow, `${[scheme ?? 'unthemed', theme].filter(Boolean).join(' ')} Tree chevron differs from Select's arrow`);
+      assert.equal(arrow.opacity, 1, 'Select\'s arrow paints at full opacity');
       arrows.push(arrow.color);
     }
     assert.notEqual(arrows[3], arrows[2], 'the preset paints its own dark arrow');
