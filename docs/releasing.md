@@ -90,7 +90,12 @@ The publish run re-verifies that dry run's artifact and never rebuilds. It
 preflights the registry, publishes to the manifest's dist-tag in order (schema,
 catalog, tooling, React) with provenance, and reads each package back: for an rc
 release `next` must be the version and `latest` unchanged; for a non-rc release
-`latest` must be the version and `next` unchanged. Then it installs the four
+`latest` must be the version and `next` unchanged. The read-back waits about 15
+minutes for the version to appear and 15 more for its dist-tags, because npm
+can take minutes to process a large tarball it accepted (React's `0.0.1` took
+about 8). When npm printed that the package "is being processed", a read-back
+that still times out says so: the version has probably landed, so re-check the
+registry and never republish it. Then it installs the four
 versions from the registry in a clean project, checks each against its sha512,
 and runs `npm audit signatures`: every attestation must name those bytes, the
 release commit and `npm-publish.yml` on `main`. The first failure stops the

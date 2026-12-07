@@ -290,9 +290,9 @@ export async function preflight(version, io = {}, name = PACKAGE_NAME) {
 
 /**
  * Polls until `attempt` returns a value other than undefined, or throws after
- * `attempts` tries. Errors from `attempt` stop immediately.
+ * `attempts` tries, with `hint` after the timeout's message. Errors from `attempt` stop immediately.
  */
-export async function poll(label, attempt, { attempts, intervalMs, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log }) {
+export async function poll(label, attempt, { attempts, intervalMs, hint, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log }) {
   for (let index = 1; index <= attempts; index += 1) {
     const result = await attempt();
     if (result !== undefined) return result;
@@ -301,26 +301,34 @@ export async function poll(label, attempt, { attempts, intervalMs, sleep = (ms) 
       await sleep(intervalMs);
     }
   }
-  stop('Registry propagation timeout', `${label} did not appear after ${attempts} attempts.`);
+  const minutes = Math.round(((attempts - 1) * intervalMs) / 60_000);
+  stop('Registry propagation timeout', `${label} did not appear after ${attempts} attempts${minutes > 0 ? ` (about ${minutes} minutes)` : ''}.${hint ? ` ${hint}` : ''}`);
 }
+
+// What npm prints when the registry accepted a publish it has not finished processing (a large tarball can take minutes).
+const processingNotice = /being processed and may take a few minutes to become available/iu;
 
 /**
  * Reads back a publish: the version document first (integrity and provenance),
  * then the packument's dist-tags, each with bounded retries for CDN propagation.
- * Defaults allow about 5 minutes for the version and 10 for the dist-tags.
+ * Defaults allow about 15 minutes for the version and 15 more for the dist-tags: npm has taken 8 minutes to show a 3 MB
+ * tarball it accepted. `processing` says npm printed that the package is being processed, which a timeout then repeats.
  */
-export async function readBack({ name = PACKAGE_NAME, version, expectedIntegrity, recorded }, {
-  versionAttempts = 21,
-  tagAttempts = 41,
+export async function readBack({ name = PACKAGE_NAME, version, expectedIntegrity, recorded, processing = false }, {
+  versionAttempts = 61,
+  tagAttempts = 61,
   intervalMs = 15_000,
   ...io
 } = {}) {
+  const hint = processing
+    ? 'npm said it is being processed and may take a few minutes to become available, so it has probably landed: re-check the registry before deciding anything, and never republish it.'
+    : undefined;
   const versionResult = await poll(`${name}@${version}`, async () => {
     const { status, body } = await readRegistryForPoll(packageUrl(name, version), io);
     if (status === 200) return judgeVersionDocument({ name, version, expectedIntegrity, document: body });
     if (status === 0 || status === 404 || transient(status)) return undefined;
     stop('Registry read failed', `Unexpected HTTP ${status} reading ${name}@${version}.`);
-  }, { attempts: versionAttempts, intervalMs, ...io });
+  }, { attempts: versionAttempts, intervalMs, hint, ...io });
 
   const distTags = await poll(`${name} dist-tags ${parseCandidate(name, version).distTag}=${version}`, async () => {
     const { status, body } = await readRegistryForPoll(packageUrl(name), io);
@@ -635,13 +643,14 @@ function noteTaken(progress, name, version, error) {
  * First every package is preflighted (read-only), so a collision or drift anywhere in the set stops the release before
  * the first publish. So does a first publish (the package is absent) when there is no `token`: such a package cannot
  * publish through trusted publishing, and nothing falls back. Then for each package: the drift recheck, `publish(package,
- * { token })` (the injected `npm publish`; `token` is given to a first publish only, an existing package publishes through
- * OIDC), and the registry read-back of its integrity, provenance, and dist-tags. Last, `verifyPublished` checks the whole
- * set as a consumer installs it, against `sourceCommit`. Returns { verified, notices }: the packages read back, and the
- * preflight's lower-than notices. A failure rethrows with `error.progress` = { attempted, verified, failed, notices, taken }:
- * the packages whose publish was attempted, those whose read-back passed, the one that failed with the phase it failed in
- * (`verify`, with no package, for the final check, with `packages`, those it named, and its `reason`), the notices so far, and each version a preflight or recheck found
- * already on the registry. Nothing later is attempted.
+ * { token })` (the injected `npm publish`, which may return what npm printed; `token` is given to a first publish only, an
+ * existing package publishes through OIDC), and the registry read-back of its integrity, provenance, and dist-tags. Last,
+ * `verifyPublished` checks the whole set as a consumer installs it, against `sourceCommit`. Returns { verified, notices }:
+ * the packages read back, and the preflight's lower-than notices. A failure rethrows with `error.progress` = { attempted,
+ * verified, failed, notices, taken }: the packages whose publish was attempted, those whose read-back passed, the one that
+ * failed with the phase it failed in (`verify`, with no package, for the final check, plus the `packages` it named and its
+ * `reason`), the notices so far, and each version a preflight or recheck found already on the registry. Nothing later is
+ * attempted.
  */
 export async function publishSet({ packages, publish, token, sourceCommit, ...io }) {
   const log = io.log ?? console.log;
@@ -685,10 +694,13 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...io
       // Only a package that does not exist yet gets the token; an existing one publishes through OIDC.
       const first = recorded.get(name).kind === 'first';
       log(`Authentication for ${name}: ${first ? 'temporary npm token (first publish)' : 'trusted publishing (OIDC)'}`);
-      await publish(pkg, { token: first ? token : undefined });
+      // `publish` returns what npm printed, if anything.
+      const output = await publish(pkg, { token: first ? token : undefined });
+      const processing = processingNotice.test(String(output ?? ''));
+      if (processing) log(`npm says ${name}@${version} is being processed and may take a few minutes to become available; the read-back waits for it.`);
       phase = 'read-back';
       log(`Read back ${name}@${version}`);
-      const result = await readBack({ name, version, expectedIntegrity: integrity, recorded: recorded.get(name) }, io);
+      const result = await readBack({ name, version, expectedIntegrity: integrity, recorded: recorded.get(name), processing }, io);
       log(`dist.integrity: ${result.integrity}`);
       log(`provenance: ${result.predicateType}`);
       log(`dist-tags: ${JSON.stringify(result.distTags)}`);
@@ -961,13 +973,21 @@ export function publishEnvironment(environment, token) {
 
 // `npm publish` of one candidate tarball, to the dist-tag of the verified release manifest (the tarball's publishConfig
 // carries the same one). Run outside the checkout so npm reads no project config; the registry and the candidate's
-// publishConfig pin the destination, and no registry-url is set, so no .npmrc is written.
+// publishConfig pin the destination, and no registry-url is set, so no .npmrc is written. npm's output is shown as it
+// printed it once the command ends, and returned, so the read-back knows when npm said the package is still processing.
 function npmPublish({ file, distTag }, environment, { token }) {
-  execFileSync('npm', ['publish', file, '--tag', distTag, '--provenance', '--access', 'public', `--registry=${REGISTRY}`], {
+  const result = spawnSync('npm', ['publish', file, '--tag', distTag, '--provenance', '--access', 'public', `--registry=${REGISTRY}`], {
     cwd: environment.RUNNER_TEMP,
-    stdio: 'inherit',
     env: publishEnvironment(environment, token),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 64 * 1024 * 1024,
   });
+  process.stdout.write(result.stdout ?? '');
+  process.stderr.write(result.stderr ?? '');
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`npm publish exited with ${result.signal ?? result.status}: ${npmOutput(result)}`);
+  return `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
 }
 
 /** The temporary NPM_TOKEN of this run, or undefined (an unset secret is an empty string). Taken out of the environment. */

@@ -1199,3 +1199,24 @@ test('a failed post-publication check is carried into the rows it names, and no 
   assert.match(plan.steps[1], /^stop for a decision: the post-publication check failed on published versions; deprecate nothing until the failure is understood$/u);
   assert.equal(plan.nextVersions, null);
 });
+
+test('the read-back waits about 15 minutes for a version npm is still processing, and says so when it gives up', async () => {
+  // npm accepts @muxui/react 0.0.1 and says it is being processed; it appears 8 minutes later, past the old 5-minute window.
+  // The run uses the read-back's own window and interval; the fake clock moves only when the run sleeps.
+  const window = { versionAttempts: undefined, tagAttempts: undefined, intervalMs: undefined };
+  const registry = createRegistry({ seed: todaysRegistry(), faults: { delayed: { [react]: 8 * 60_000 } } });
+  const lines = [];
+  await npm.main('publish-set', candidateOf({ versions: low }).environment, { ...registry.io({ ...window, log: (line) => lines.push(line) }), publish: registry.publish });
+  assert.deepEqual(registry.writes.map(({ name }) => name), names);
+  assert.ok(lines.includes(`npm says ${react}@0.0.1 is being processed and may take a few minutes to become available; the read-back waits for it.`), lines.join('\n'));
+  assert.ok(lines.filter((line) => line.startsWith(`Waiting for ${react}@0.0.1 `)).length > 20, 'it waited past the old 21 attempts');
+  assert.ok(registry.now() >= 8 * 60_000);
+  assert.ok(npmCallsInstall(registry, low), 'the post-publication check ran');
+
+  // A version that takes longer than the window stops the set, and the stop message says npm was still processing it.
+  const late = createRegistry({ seed: todaysRegistry(), faults: { delayed: { [react]: 20 * 60_000 } } });
+  const error = await stoppedRun(candidateOf({ versions: low }).environment, { ...late.io(window), publish: late.publish });
+  assert.equal(error.title, 'Registry propagation timeout');
+  assert.equal(error.message, `${react}@0.0.1 did not appear after 61 attempts (about 15 minutes). npm said it is being processed and may take a few minutes to become available, so it has probably landed: re-check the registry before deciding anything, and never republish it.`);
+  assert.deepEqual(error.progress.failed, { name: react, version: '0.0.1', phase: 'read-back' });
+});
