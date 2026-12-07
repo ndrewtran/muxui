@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
-// A local reduced-motion area reaches every overlay opened from it, at any depth: a Lightbox, the Sidebar's mobile
-// drawer, the TextEditor's colour popover, a Popover and a Menu opened from a Dialog, and a Popover opened from a Dialog
+// A local reduced-motion area reaches every overlay opened from it, at any depth: a Lightbox, the Sidebar's and
+// HeaderNav's mobile drawers, the TextEditor's colour popover, a Popover and a Menu opened from a Dialog, and a Popover opened from a Dialog
 // opened from that Dialog. A pending IconButton's spinner stops, starts again when the area lets motion back, and keeps
 // running outside the area. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
@@ -78,9 +78,13 @@ for (const engine of browserEngines()) {
       await expectSpinner(page, 'lightbox-pending', STILL, 'a Lightbox opened from the area is still');
       await close(page, 'lightbox-pending');
 
-      await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+      await page.locator('.muxui-sidebar__mobile-trigger').click();
       await expectSpinner(page, 'sidebar-pending', STILL, 'the Sidebar drawer opened from the area is still');
       await close(page, 'sidebar-pending');
+
+      await page.locator('.muxui-header-nav__mobile-trigger').click();
+      await expectSpinner(page, 'header-nav-pending', STILL, 'the HeaderNav drawer opened from the area is still');
+      await close(page, 'header-nav-pending');
 
       // The colour popover has no spinner; inside it the area's catch-all settles every animation to 1ms.
       await page.getByRole('button', { name: 'Text color', exact: true }).click();

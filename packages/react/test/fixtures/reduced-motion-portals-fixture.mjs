@@ -3,6 +3,7 @@ import { Button } from '../../src/button.ts';
 import { Menu } from '../../src/menu.ts';
 import { Dialog, Popover } from '../../src/overlays.ts';
 import { IconButton } from '../../src/supplemental/icon-button.ts';
+import { HeaderNav } from '../../src/supplemental/header-nav.ts';
 import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxPopup, LightboxTrigger } from '../../src/supplemental/lightbox.ts';
 import { Sidebar } from '../../src/supplemental/sidebar.ts';
 import { TextEditor } from '../../src/text-editor/index.ts';
@@ -36,6 +37,7 @@ export function ReducedMotionPortalsFixture() {
           e(Popover, { 'aria-label': 'Deepest popover', trigger: e(Button, { id: 'open-deepest-popover' }, 'Open deepest popover') },
             pending('deepest-popover-pending')))),
       e(Sidebar.MobileTrigger, { logo: 'Mux' }, pending('sidebar-pending')),
+      e(HeaderNav.Root, null, e(HeaderNav.MobileTrigger, null, pending('header-nav-pending'))),
       e(TextEditor, { label: 'Note' })),
   );
 }
