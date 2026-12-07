@@ -108,7 +108,9 @@ four-package release, prepared from what the registry holds:
 - `healthy` (candidate bytes and provenance on npm): stays published; the next
   release moves it to its next rc, or for a non-rc release its next patch
   version (`0.0.1` to `0.0.2`).
-- `bad-bytes`: deprecate with Andrew's yes, then move to the next rc or patch.
+- `bad-bytes` (another integrity on npm): deprecate with Andrew's yes, then move
+  to the next rc or patch. A version listed without an integrity is `unverified`,
+  not `bad-bytes`, until its bytes can be compared.
 - `unverified`, `unattested` or `tags-unsettled` (the version landed, but a
   read recovery makes, the final preflight's included, does not show the
   release's own tag at it and the other tag where the preflight saw it), or a

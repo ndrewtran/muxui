@@ -713,7 +713,7 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...io
 /**
  * Reads, from the registry, what each attempted package actually is, because a failed publish command can still
  * have landed: 'healthy' (the candidate's bytes, with provenance), 'bad-bytes' (another integrity), 'unattested'
- * (the candidate's bytes without provenance), or 'unverified' (unreadable, or not visible). A 404 after an attempt is
+ * (the candidate's bytes without provenance), or 'unverified' (unreadable, not visible, or listed without an integrity to compare). A 404 after an attempt is
  * never 'absent': npm may have accepted the PUT with the version visible only later, whether or not the command
  * reported an error, so it stays unverified until read again. A version that landed, healthy or not, is also held to
  * its dist-tags (`recorded`, the preflight's): unless a fresh read shows them as the publish should leave them (its own
@@ -732,6 +732,8 @@ async function assessVersion({ name, version, integrity }, io) {
   try {
     const { status, body } = await readRegistry(packageUrl(name, version), io);
     if (status !== 200) return { name, version, state: 'unverified' };
+    // Without a digest nothing shows which bytes landed, so it is neither healthy nor bad bytes.
+    if (!body?.dist?.integrity) return { name, version, state: 'unverified', reason: 'the registry lists no integrity for it, so its bytes cannot be compared yet' };
     try {
       judgeVersionDocument({ name, version, expectedIntegrity: integrity, document: body });
       return { name, version, state: 'healthy' };
@@ -779,7 +781,7 @@ export function planRecovery({ set, assessed, failed = null, refused = [] }) {
       healthy: { deprecate: false, nextVersion: after, text: `published and verified; stays published and is not deprecated; the next release moves to ${after}`, held: 'published and verified; stays published and is not deprecated' },
       'bad-bytes': { deprecate: true, nextVersion: after, text: `published bad bytes; deprecate ${version} (with Andrew's yes) and move to ${after}`, held: `published bad bytes; deprecate ${version} (with Andrew's yes)` },
       unattested: { deprecate: false, text: 'published the candidate bytes without provenance; stop for a decision, and deprecate nothing automatically' },
-      unverified: { deprecate: false, text: 'the publish may have landed and is not visible yet; stop for a decision, re-check the registry later, do not republish this version, and deprecate nothing until it is known' },
+      unverified: { deprecate: false, text: `${reason ?? 'the publish may have landed and is not visible yet'}; stop for a decision, re-check the registry later, do not republish this version, and deprecate nothing until it is known` },
       'tags-unsettled': { deprecate: false, text: tagsUnsettled, held: tagsUnsettled, proposed: after },
     }[state];
     const { held, proposed = action.nextVersion, ...row } = action;

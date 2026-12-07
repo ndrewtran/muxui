@@ -1147,3 +1147,14 @@ test('recovery checks every row\'s proposed version, though another row already 
   assert.deepEqual(plan.packages.map(({ state, unavailable }) => [state, unavailable]), [['healthy', undefined], ['healthy', undefined], ['unverified', undefined], ['not-attempted', first.react]]);
   assert.equal(plan.nextVersions, null);
 });
+
+test('a version document without an integrity is unverified, not bad bytes, until its bytes can be compared', async () => {
+  const { registry, version, progress, set } = await publishedSchema({ tag: 'latest' });
+  delete registry.packument(schema).versions[version].dist.integrity;
+  const plan = await npm.recoverPublication({ set, progress }, registry.io());
+  const [row] = plan.packages;
+  assert.deepEqual([row.state, row.deprecate, row.nextVersion], ['unverified', false, undefined]);
+  assert.equal(row.text, 'the registry lists no integrity for it, so its bytes cannot be compared yet; stop for a decision, re-check the registry later, do not republish this version, and deprecate nothing until it is known');
+  assert.ok(!plan.steps.some((step) => /deprecate \d/u.test(step)), plan.steps.join('\n'));
+  assert.equal(plan.nextVersions, null);
+});
