@@ -1421,3 +1421,26 @@ test('the post-publication check\'s npm commands are killable and bounded, and s
   );
   assert.deepEqual(registry.npmCalls, []);
 });
+
+test('entering publish-set late, with slow reads, still prints the report inside the job limit', async () => {
+  // publish-set starts 176 minutes into the job, and every read takes 29 seconds (reads made together share them).
+  const entered = 176 * 60_000;
+  let elapsed = 0;
+  const { registry, error, lines, report } = await stoppedReport({
+    io: (fake) => ({
+      startedAt: -entered,
+      now: () => elapsed,
+      fetch: async (url, init) => {
+        const start = elapsed;
+        const response = await fake.fetch(url, init);
+        elapsed = Math.max(elapsed, start + 29_000);
+        return response;
+      },
+    }),
+  });
+  assert.equal(error.title, 'Publication deadline');
+  assert.deepEqual(registry.writes, []);
+  assert.ok(lines.at(-1).startsWith('5. '), 'the report printed');
+  assert.ok(entered + elapsed <= npm.PUBLISH_JOB_MINUTES * 60_000, `the report finished ${(entered + elapsed) / 60_000} minutes into the job`);
+  assert.deepEqual(report.steps, decisionSteps);
+});

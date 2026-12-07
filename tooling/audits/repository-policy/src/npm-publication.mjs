@@ -258,11 +258,13 @@ function packumentOf(name, read) {
 /**
  * Reads both registry documents of `name@version`, notes them in `io.ledger`, and classifies them (`classifyPreflight`).
  * Each read is made even when the other fails, and either one showing the version published is a collision, whatever the
- * other returned.
+ * other returned. With `io.deadline`, each read starts only when it still ends in time (`checkDeadline`).
  */
 export async function preflight(version, io = {}, name = PACKAGE_NAME) {
   parseCandidate(name, version);
+  checkDeadline(io, `before reading ${name}@${version}`, fetchTimeoutMs);
   const versionRead = await settledRead(packageUrl(name, version), io);
+  checkDeadline(io, `before reading ${name}'s package document`, fetchTimeoutMs);
   const packageRead = await settledRead(packageUrl(name), io);
   note(io.ledger, name, { versionRead, packageRead });
   let packument;

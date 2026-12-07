@@ -97,8 +97,8 @@ output streams to the job log as it arrives.
 The job has a 180-minute limit, measured from its start: its first step
 records the time (`PUBLISH_JOB_STARTED_AT`), and `publish-set` starts nothing
 that could run past the limit less 5 minutes, so a slow registry cannot let the
-job be cancelled before the report prints. Every publish, npm command and wait
-attempt checks first, against how long it may take: an `npm publish` is
+job be cancelled before the report prints. Every publish, npm command,
+preflight read and wait attempt checks first, against how long it may take: an `npm publish` is
 stopped after 10 minutes (SIGTERM, then SIGKILL 10 seconds later, and nothing
 waits on it beyond that), the post-publication check's npm commands after 5
 in the same way,
@@ -164,7 +164,8 @@ yes, moves it again.
 Before preparing that dry run:
 
 - keep the failed release's manifest (the `npm-candidate` artifact of its dry
-  run), the record of what it attempted;
+  run), which lists the set that was approved; the report's rows show which
+  publishes were attempted;
 - re-read the registry for every `needs a decision` row (its version document,
   integrity, provenance and dist-tags), since the report shows only what the
   run read.
