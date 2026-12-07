@@ -772,19 +772,25 @@ export function planRecovery({ set, assessed, failed = null, refused = [] }) {
     const { state = 'not-attempted', bytes, reason } = byName.get(name) ?? {};
     const after = fixForwardVersion(version, name);
     // `held` is what the row says when the registry refuses its proposed next version: the instruction to release it is dropped.
+    const tagsUnsettled = `${bytes === 'bad-bytes' ? 'published bad bytes' : 'published and verified'}, but its dist-tags are not what the release expected (${reason}); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then`;
+    // `proposed` is the version the row's next release would publish, which a refusal is matched against.
     const action = {
       'not-attempted': { deprecate: false, nextVersion: version, text: `never attempted; the next release keeps ${version}`, held: 'never attempted' },
       healthy: { deprecate: false, nextVersion: after, text: `published and verified; stays published and is not deprecated; the next release moves to ${after}`, held: 'published and verified; stays published and is not deprecated' },
       'bad-bytes': { deprecate: true, nextVersion: after, text: `published bad bytes; deprecate ${version} (with Andrew's yes) and move to ${after}`, held: `published bad bytes; deprecate ${version} (with Andrew's yes)` },
       unattested: { deprecate: false, text: 'published the candidate bytes without provenance; stop for a decision, and deprecate nothing automatically' },
       unverified: { deprecate: false, text: 'the publish may have landed and is not visible yet; stop for a decision, re-check the registry later, do not republish this version, and deprecate nothing until it is known' },
-      'tags-unsettled': { deprecate: false, text: `${bytes === 'bad-bytes' ? 'published bad bytes' : 'published and verified'}, but its dist-tags are not what the release expected (${reason}); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then` },
+      'tags-unsettled': { deprecate: false, text: tagsUnsettled, held: tagsUnsettled, proposed: after },
     }[state];
-    const { held, ...row } = action;
-    if (row.nextVersion !== undefined && refused.some((entry) => entry.name === name && entry.version === row.nextVersion)) {
-      return { name, version, state, ...row, nextVersion: undefined, unavailable: row.nextVersion, text: `${held}; ${row.nextVersion} is unavailable: the registry does not admit it for the next release, so stop for a decision` };
+    const { held, proposed = action.nextVersion, ...row } = action;
+    const refusal = proposed === undefined ? undefined : refused.find((entry) => entry.name === name && entry.version === proposed);
+    if (refusal?.unknown) {
+      return { name, version, state, ...(bytes ? { bytes } : {}), ...row, nextVersion: undefined, unknown: proposed, text: `${held}; whether ${proposed} is available is unknown: the registry could not be read, so stop for a decision` };
     }
-    return { name, version, state, ...row };
+    if (refusal) {
+      return { name, version, state, ...(bytes ? { bytes } : {}), ...row, nextVersion: undefined, unavailable: proposed, text: `${held}; ${proposed} is unavailable: the registry does not admit it for the next release, so stop for a decision` };
+    }
+    return { name, version, state, ...(bytes ? { bytes } : {}), ...row };
   });
   const unsettled = failed?.phase === 'verify' || refused.length > 0 || packages.some(({ nextVersion }) => nextVersion === undefined);
   const nextVersions = unsettled ? null : packages.map(({ name, nextVersion }) => `${name}=${nextVersion}`).join(',');
@@ -799,7 +805,9 @@ export function planRecovery({ set, assessed, failed = null, refused = [] }) {
     steps: [
       'stop further publication; preserve every published version and the release manifest',
       ...(failed?.phase === 'verify' ? ['stop for a decision: the post-publication check failed on published versions; deprecate nothing until the failure is understood'] : []),
-      ...refused.map(({ name, version, reason }) => `stop for a decision: the registry does not admit ${name}@${version} for the next release (${reason})`),
+      ...refused.map(({ name, version, reason, unknown }) => (unknown
+        ? `stop for a decision: whether the registry admits ${name}@${version} for the next release is unknown (${reason})`
+        : `stop for a decision: the registry does not admit ${name}@${version} for the next release (${reason})`)),
       ...packages.filter(({ deprecate }) => deprecate).map(({ name, text }) => `${name}: ${text}`),
       unsettled
         ? 're-check the registry until every package above is settled, then prepare the next release from it'
@@ -811,22 +819,29 @@ export function planRecovery({ set, assessed, failed = null, refused = [] }) {
 
 /**
  * Preflights every version a settled plan proposes (`packages` from `planRecovery`), against each package's current registry
- * state, exactly as the next release's own preflight will. Returns { refused, states }: the refusals as { name, version,
- * reason, exists } (a version already published, which sets `exists`, dist-tag drift, or a registry that cannot be read),
- * and the state each admitted package's preflight read (a Map by name). Read-only, and it never throws.
+ * state, exactly as the next release's own preflight will. Returns { refused, packuments }: the refusals as { name, version,
+ * reason, exists, unknown } (a version already published, which sets `exists`, dist-tag drift, or a registry that cannot be
+ * read, which sets `unknown`), and the package document each preflight read, whatever it concluded of the version (a Map by
+ * name; null for an absent package, no entry when it could not be read). Read-only, and it never throws.
  */
 export async function preflightNextRelease(packages, io = {}) {
   const refused = [];
-  const states = new Map();
+  const packuments = new Map();
   for (const { name, nextVersion } of packages) {
-    try {
-      states.set(name, await preflight(nextVersion, io, name));
-    } catch (error) {
-      const reason = error instanceof NpmPublicationError ? `${error.title}: ${error.message}` : `the registry could not be read: ${error.message}`;
-      refused.push({ name, version: nextVersion, reason, exists: error instanceof NpmPublicationError && error.title === 'Version exists' });
+    const { error, packument } = await observePreflight(name, nextVersion, io);
+    if (packument !== undefined) packuments.set(name, packument);
+    if (error) {
+      const known = error instanceof NpmPublicationError;
+      refused.push({
+        name,
+        version: nextVersion,
+        reason: known ? `${error.title}: ${error.message}` : `the registry could not be read: ${error.message}`,
+        exists: known && error.title === 'Version exists',
+        unknown: !known || error.title === 'Registry read failed',
+      });
     }
   }
-  return { refused, states };
+  return { refused, packuments };
 }
 
 /**
@@ -843,9 +858,10 @@ const recordedAtTags = (attempted, rows) => rows.flatMap(({ name, nextVersion })
  * The recovery plan of a failed publication (`progress`, from `publishSet`'s error) for the publish set `set`, from what the
  * registry shows now. Read-only. A published package is healthy only if every dist-tag read recovery makes agrees with what
  * the release expected (its own tag at the version, the other where the preflight saw it): the fresh read in
- * `assessAttempted`, and the final preflight of the proposed next release, whose own read of the package's tags counts too.
- * Any disagreement, or a final preflight of that package that fails for any reason but its next version being taken, makes
- * it `tags-unsettled`, and the plan proposes no next release. A version any read of the run found on the registry
+ * `assessAttempted`, and the final preflight of the proposed next release, whose own read of the package's tags counts
+ * whatever it concluded of the proposed version. Any disagreement makes it `tags-unsettled`, and the plan proposes no next
+ * release. A final preflight that cannot read the registry for a proposed version leaves that version's availability
+ * unknown (its row's `unknown`), which stops the plan as well. A version any read of the run found on the registry
  * (`progress.taken`, a dist-tag an attempt's preflight recorded, or the final preflight) stays refused: its row marks it
  * unavailable, whatever a later read returns and whether or not the other packages are settled.
  */
@@ -856,22 +872,16 @@ export async function recoverPublication({ set, progress = {} }, io = {}) {
   const taken = [...(progress.taken ?? []), ...recordedAtTags(attempted, proposed)];
   const plan = planRecovery({ set, assessed, failed, refused: taken });
   if (!plan.nextVersions) return plan;
-  const { refused, states } = await preflightNextRelease(plan.packages, io);
+  const { refused, packuments } = await preflightNextRelease(plan.packages, io);
   let unsettled = false;
+  // The dist-tags the final preflight read count whatever it concluded of the proposed version.
   const reassessed = assessed.map((entry) => {
-    const attempt = attempted.find(({ name }) => name === entry.name);
-    const refusal = refused.find(({ name }) => name === entry.name);
-    let reason = null;
-    if (refusal && !refusal.exists) reason = `the final preflight stopped: ${refusal.reason}`;
-    const state = states.get(entry.name);
-    if (state) {
-      const expected = expectedDistTags(attempt);
-      if (state.latest !== expected.latest || state.next !== expected.next) {
-        reason = `the final preflight read ${describe(state)}; expected latest=${expected.latest} next=${expected.next}`;
-      }
-    }
-    if (reason === null) return entry;
+    if (!packuments.has(entry.name) || (entry.state !== 'healthy' && entry.state !== 'bad-bytes')) return entry;
+    const expected = expectedDistTags(attempted.find(({ name }) => name === entry.name));
+    const tags = packuments.get(entry.name)?.['dist-tags'] ?? null;
+    if (tags && Object.keys(tags).sort().join() === 'latest,next' && tags.latest === expected.latest && tags.next === expected.next) return entry;
     unsettled = true;
+    const reason = `the final preflight read dist-tags ${JSON.stringify(tags)}; expected latest=${expected.latest} next=${expected.next}`;
     return { name: entry.name, version: entry.version, state: 'tags-unsettled', bytes: entry.state, reason };
   });
   return !unsettled && refused.length === 0 ? plan : planRecovery({ set, assessed: reassessed, failed, refused: [...taken, ...refused] });

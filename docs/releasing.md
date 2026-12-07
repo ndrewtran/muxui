@@ -120,8 +120,10 @@ A version any read of the run found already published stays unavailable in its
 row for the rest of the run, whatever a later read returns, and the plan stops
 for a decision. Either registry endpoint showing it is enough, even when the
 other read fails, and so is a dist-tag the preflight recorded at it. When every package is settled, the plan preflights the versions
-it would propose. A version the registry refuses (already published, or drift)
-is marked unavailable in its row and the plan stops for a decision; otherwise it prints
+it would propose. The dist-tags each of those reads finds count for its package
+whatever the read says of the proposed version. A version the registry refuses
+(already published, or drift) is marked unavailable in its row, one it cannot
+read is marked unknown, and either way the plan stops for a decision; otherwise it prints
 the next `MUXUI_RELEASE_VERSIONS`; dispatch a new dry run with those versions. An rc
 plan never moves `latest`. After a failed non-rc release, `latest` stays where
 each attempted publish left it; nothing re-tags it by hand, and only the next

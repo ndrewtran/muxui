@@ -934,7 +934,7 @@ test('recovery holds a published package to the dist-tags its final preflight re
   const plan = await npm.recoverPublication({ set, progress }, registry.io({ fetch: flapping }));
   assert.equal(schemaReads, 2, 'the fresh read, then the final preflight');
   assert.deepEqual(plan.packages.map(({ state }) => state), ['tags-unsettled', 'not-attempted', 'not-attempted', 'not-attempted']);
-  assert.equal(plan.packages[0].text, 'published and verified, but its dist-tags are not what the release expected (the final preflight read dist-tags latest=0.0.1 next=0.0.1; expected latest=0.0.1 next=0.6.0-rc.3); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then');
+  assert.equal(plan.packages[0].text, 'published and verified, but its dist-tags are not what the release expected (the final preflight read dist-tags {"latest":"0.0.1","next":"0.0.1"}; expected latest=0.0.1 next=0.6.0-rc.3); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then');
   assert.equal(plan.nextVersions, null);
   assert.ok(!plan.steps.some((step) => step.startsWith('prepare the next release')));
   assert.ok(registry.writes.every(({ op }) => op === 'publish'));
@@ -1058,4 +1058,64 @@ test('a version the preflight recorded at a dist-tag is published, and recovery 
   assert.ok(lines.some((line) => /^- @muxui\/schema@0\.0\.1: healthy; .*; 0\.0\.2 is unavailable: the registry does not admit it for the next release, so stop for a decision$/u.test(line)), lines.join('\n'));
   assert.ok(lines.some((line) => line.startsWith(`2. stop for a decision: the registry does not admit ${schema}@0.0.2 for the next release (Version exists: `)), lines.join('\n'));
   assert.ok(!lines.some((line) => line.startsWith('Next release:')), lines.join('\n'));
+});
+
+// One package published on each channel over today's registry, and the next release that follows it.
+const rcAfterToday = { [schema]: '0.6.0-rc.4', [catalog]: '3.0.0-rc.3', [tooling]: '1.1.0-rc.5', [react]: '0.1.0-rc.8' };
+async function publishedSchema({ tag, faults = {} }) {
+  const versions = tag === 'latest' ? low : rcAfterToday;
+  const registry = createRegistry({ seed: todaysRegistry(), faults });
+  const candidate = candidateOf({ versions });
+  const version = versions[schema];
+  await registry.publish({ name: schema, version, file: join(candidate.directory, tarballFileName(schema, version)), distTag: tag });
+  const { latest, next } = todaysRegistry()[schema].tags;
+  const progress = {
+    attempted: [{ name: schema, version, integrity: candidate.manifest.packages[0].integrity, recorded: { kind: 'later', latest, next } }],
+    failed: { name: catalog, version: versions[catalog], phase: 'recheck' },
+  };
+  return { registry, version, follow: npm.fixForwardVersion(version, schema), progress, set: names.map((name) => ({ name, version: versions[name] })) };
+}
+
+test('a final preflight holds a published package to the dist-tags it read, even when it finds the proposed version taken', async () => {
+  for (const tag of ['latest', 'next']) {
+    for (const faults of [{}, { corrupt: [schema] }]) {
+      const label = `${tag} ${JSON.stringify(faults)}`;
+      const { registry, follow, progress, set } = await publishedSchema({ tag, faults });
+      // Between recovery's first read and the final preflight, someone publishes the proposed version and moves the tag to it.
+      const fetch = async (url, init) => {
+        if (url === `${npm.REGISTRY}/${schema}/${follow}`) {
+          const packument = registry.packument(schema);
+          packument.versions[follow] = { ...packument.versions[set[0].version], version: follow };
+          packument['dist-tags'][tag] = follow;
+        }
+        return registry.fetch(url, init);
+      };
+      const plan = await npm.recoverPublication({ set, progress }, registry.io({ fetch }));
+      const [row] = plan.packages;
+      assert.deepEqual([row.state, row.bytes, row.unavailable, row.deprecate], ['tags-unsettled', faults.corrupt ? 'bad-bytes' : 'healthy', follow, false], label);
+      assert.match(row.text, new RegExp(`the final preflight read dist-tags .*"${tag}":"${follow.replaceAll('.', '\\.')}".*; ${follow.replaceAll('.', '\\.')} is unavailable: `, 'u'), label);
+      assert.ok(!plan.steps.some((step) => /: published bad bytes; deprecate/u.test(step)), label);
+      assert.equal(plan.nextVersions, null, label);
+    }
+  }
+});
+
+test('a final preflight that cannot read the proposed version leaves its availability unknown, and agreeing dist-tags keep the package healthy', async () => {
+  for (const tag of ['latest', 'next']) {
+    const { registry, follow, progress, set } = await publishedSchema({ tag });
+    const reads = [];
+    const fetch = async (url, init) => {
+      if (url === `${npm.REGISTRY}/${schema}/${follow}`) return respond(503);
+      if (url === `${npm.REGISTRY}/${schema}`) reads.push(structuredClone(registry.packument(schema)['dist-tags']));
+      return registry.fetch(url, init);
+    };
+    const plan = await npm.recoverPublication({ set, progress }, registry.io({ fetch }));
+    const [row] = plan.packages;
+    assert.equal(reads.length, 2, tag);
+    assert.deepEqual(reads[1], reads[0], tag);
+    assert.deepEqual([row.state, row.unknown, row.unavailable, row.nextVersion], ['healthy', follow, undefined, undefined], tag);
+    assert.match(row.text, new RegExp(`; whether ${follow.replaceAll('.', '\\.')} is available is unknown: the registry could not be read, so stop for a decision$`, 'u'), tag);
+    assert.ok(plan.steps.includes(`stop for a decision: whether the registry admits ${schema}@${follow} for the next release is unknown (Registry read failed: Unexpected HTTP 503 reading ${schema}@${follow}.)`), plan.steps.join('\n'));
+    assert.equal(plan.nextVersions, null, tag);
+  }
 });
