@@ -189,26 +189,17 @@ line in the summary. Either way, a version already on the registry, a missing `l
 or `next`, or any other dist-tag stops for a decision. `registry-preflight` mode
 runs the same read-only classification for the four versions and holds no credential.
 
-A failure prints a recovery plan and executes none of it. It reads the registry for each
-package the run attempted, because a failed `npm publish` can still have landed, and plans
-the next four-package release from that state: a package never attempted keeps its
-version; a `healthy` version (read back with the candidate integrity, SLSA provenance
-metadata and the expected dist-tags) stays published and the next release moves past it
-(the next rc, or for a non-rc release the next patch); a `bad-bytes` version is
-deprecated with Andrew's yes and moved past. An attempted package the registry does not
-show, or lists without an integrity (`unverified`), the candidate's bytes without
-provenance (`unattested`), a version whose dist-tags any read in recovery (the final
-preflight's included, whatever it says of the proposed version) does not show as the
-release expected (`tags-unsettled`: its own tag at the version, the other where the
-preflight saw it), or a version a failed post-publication check names (`check-failed`)
-stop for a decision: re-check the registry, never republish the same version, and
-deprecate nothing until the state is known. A version either registry endpoint, or a
-recorded dist-tag, showed published stays unavailable for the run. Every row's proposed
-version is preflighted, even when another row has stopped the plan; a version the
-registry refuses is unavailable, one it cannot read is unknown, and only a plan with
-neither prints the next `MUXUI_RELEASE_VERSIONS`. An rc plan says `latest` is not
-claimed or promoted; a non-rc plan says `latest` stays where each attempted publish
-left it until the next non-rc release.
+A failure prints a recovery report and decides nothing. Every registry read of the run is
+noted in a ledger (`createLedger` in `src/npm-publication.mjs`), so a read that showed a
+version published is never lost to a later stale or failed one. Recovery reads each
+package's version document and package document once more, and reports for each package
+whether its publish was attempted, where the version was seen published, the integrities
+and provenance metadata seen, the dist-tags last read beside the preflight's, how the last
+reads went, and any post-publication check that named it. Each row is `not attempted`,
+`published, matches the candidate` (only when every read agrees and no check named it), or
+`needs a decision` with its reasons. The report proposes no next version and no
+deprecation; its steps (`RECOVERY_STEPS`) stop, republish nothing, move no dist-tag, and
+leave the next release to be prepared by hand.
 
 The tests are `test/release-set.test.mjs`, `test/release-manifest.test.mjs`,
 `test/release-lineage.test.mjs`, and `test/npm-publication.test.mjs`. The last runs the

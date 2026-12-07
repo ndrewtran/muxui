@@ -106,42 +106,39 @@ explicit yes for that exact release.
 
 ## Recovery from a partial publish
 
-The failed run prints a recovery plan and runs none of it. Recovery is the next
-four-package release, prepared from what the registry holds. Each row says what
-recovery read, not more:
+A failed or stopped publish run reports and stops; it decides nothing and runs
+nothing. Recovery reads each package's version document and package document
+once more, and the report lists, for each of the four packages, what this run's
+reads showed:
 
-- `not-attempted`: the next release keeps that version.
-- `healthy` (the version read back with the candidate integrity, SLSA provenance
-  metadata and the dist-tags the release expected): stays published; the next
-  release moves it to its next rc, or for a non-rc release its next patch
-  version (`0.0.1` to `0.0.2`). Signatures are verified only by the
-  post-publication check.
-- `bad-bytes` (another integrity on npm): deprecate with Andrew's yes, then move
-  to the next rc or patch. A version listed without an integrity is `unverified`,
-  not `bad-bytes`, until its bytes can be compared.
-- `unverified`, `unattested` or `tags-unsettled` (the version landed, but a
-  read recovery makes, the final preflight's included, does not show the
-  release's own tag at it and the other tag where the preflight saw it), or
-  `check-failed` (a failed post-publication check names it, or names no package;
-  any bad bytes wait for that decision too): stop. Re-check the registry until
-  the state is known. Never republish a version, move no dist-tag by hand, and
-  deprecate nothing until then.
+- whether its publish was attempted, and whether npm said it is being processed;
+- whether any read showed the version published (the version document answering
+  200, the package document listing it, or a dist-tag pointing at it), however a
+  later read answered;
+- the integrities and provenance metadata its version documents showed;
+- the dist-tags last read, beside the ones the preflight recorded;
+- how the last read of each document went;
+- the post-publication check, when it named the package, or failed for the
+  whole set.
 
-A version any read of the run found already published stays unavailable in its
-row for the rest of the run, whatever a later read returns, and the plan stops
-for a decision. Either registry endpoint showing it is enough, even when the
-other read fails, and so is a dist-tag the preflight recorded at it.
+Each row ends in one state:
 
-The plan then preflights every version it would propose, even when another row
-has already stopped it; until then a proposed version is provisional. The
-dist-tags each of those reads finds count for its package whatever the read says
-of the proposed version. A version the registry refuses (already published, or
-drift) is marked unavailable in its row, one it cannot read is marked unknown,
-and either way the plan stops for a decision; otherwise it prints the next
-`MUXUI_RELEASE_VERSIONS`; dispatch a new dry run with those versions. An rc plan
-never moves `latest`. After a failed non-rc release, `latest` stays where each
-attempted publish left it; nothing re-tags it by hand, and only the next non-rc
-release (with Andrew's yes) moves it again.
+- `not attempted`: this run did not publish it, and no read showed the version
+  published.
+- `published, matches the candidate`: every read agrees. The version was seen,
+  every version document showed the candidate integrity with SLSA provenance
+  metadata, the last reads answered, the dist-tags are what the publish leaves
+  (its own tag at the version, the other where the preflight saw it), and no
+  post-publication check named it. Signatures are verified only by that check.
+- `needs a decision`: anything else, with the reasons listed.
+
+The report proposes no next version and no deprecation. Its steps are the same
+for every failure: stop; republish no version, whatever a later read shows;
+move no dist-tag by hand; deprecate nothing until Andrew decides; prepare the
+next release by hand from the registry state in the report, with a new dry run
+and a new release manifest. A non-rc publish leaves `latest` wherever each
+attempted publish moved it, and only the next non-rc release, with Andrew's
+yes, moves it again.
 
 ## Guards
 
@@ -151,4 +148,4 @@ release (with Andrew's yes) moves it again.
   `release-prepare.mjs`, `release-proof.mjs`, `release-lineage.mjs`,
   `release-manifest.mjs`
 - `tooling/audits/repository-policy/src/npm-publication.mjs` (preflight,
-  publish, read-back, post-publication check, recovery plan)
+  publish, read-back, post-publication check, recovery report)

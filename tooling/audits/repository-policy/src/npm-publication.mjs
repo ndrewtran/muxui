@@ -14,8 +14,8 @@
 // per package. A package that does not exist yet cannot (`npm trust` needs an existing package), so its first publish
 // alone uses the temporary NPM_TOKEN secret of the npm-publish environment, passed to that one `npm publish`;
 // provenance is signed with the job's OIDC identity either way. Everything else is a public registry read. No
-// deprecate, unpublish, dist-tag, or owner command exists here: a failed publication prints its recovery plan and
-// executes none of it.
+// deprecate, unpublish, dist-tag, or owner command exists here: a failed publication prints its recovery report and
+// decides nothing.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -218,8 +218,10 @@ const packageUrl = (name, version) => `${REGISTRY}/${name}${version ? `/${versio
 const fetchTimeoutMs = 30_000;
 
 /**
- * GETs a registry document: { status, body } with body null unless 200. Each request times out, and none follows a redirect:
- * the registry serves its documents and tarballs directly, so a redirect is a way off the public registry and fails the read.
+ * GETs a registry document: { status, body } with body null unless 200, and `unparsable` (the parse error's message) when a
+ * 200's body is not JSON, so the status of a positive read survives a broken body. Each request times out, and none follows
+ * a redirect: the registry serves its documents and tarballs directly, so a redirect is a way off the public registry and
+ * fails the read.
  */
 export async function readRegistry(url, { fetch = globalThis.fetch } = {}) {
   const response = await fetch(url, {
@@ -227,65 +229,49 @@ export async function readRegistry(url, { fetch = globalThis.fetch } = {}) {
     redirect: 'error',
     signal: AbortSignal.timeout(fetchTimeoutMs),
   });
-  return { status: response.status, body: response.status === 200 ? await response.json() : null };
+  if (response.status !== 200) return { status: response.status, body: null };
+  try {
+    return { status: 200, body: await response.json() };
+  } catch (error) {
+    return { status: 200, body: null, unparsable: error.message };
+  }
 }
+
+/** readRegistry that never throws: a failed request is { error }. */
+const settledRead = (url, io) => readRegistry(url, io).catch((error) => ({ error }));
 
 // Rate limits, server errors, and failed or timed-out requests are transient.
 const transient = (status) => status === 429 || status >= 500;
 
-/** Like readRegistry, but a thrown request becomes { status: 0 } so polling retries it. */
-async function readRegistryForPoll(url, io) {
-  try {
-    return await readRegistry(url, io);
-  } catch (error) {
-    (io.log ?? console.log)(`Request to ${url} failed: ${error.message}`);
-    return { status: 0, body: null };
-  }
-}
-
-async function readPackument(name, io) {
-  const { status, body } = await readRegistry(packageUrl(name), io);
-  if (status === 404) return null;
-  if (status !== 200) stop('Registry read failed', `Unexpected HTTP ${status} reading ${name}.`);
-  return body;
+/** The package document a read returned: null when absent (404); a failed or unreadable read throws. */
+function packumentOf(name, read) {
+  if (read.error) throw read.error;
+  if (read.status === 404) return null;
+  if (read.status !== 200) stop('Registry read failed', `Unexpected HTTP ${read.status} reading ${name}.`);
+  if (read.body === null) stop('Registry read failed', `${name}'s package document could not be parsed: ${read.unparsable}.`);
+  return read.body;
 }
 
 /**
- * Reads both registry documents of `name@version` and classifies them (`classifyPreflight`). Returns { state } or
- * { error }, with `packument` the package document it read (null when absent, undefined when it could not be read), so
- * its dist-tags count whatever the classification says. Each read is made even when the other fails, and either one
- * showing the version published is a collision, whatever the other returned. Never throws.
+ * Reads both registry documents of `name@version`, notes them in `io.ledger`, and classifies them (`classifyPreflight`).
+ * Each read is made even when the other fails, and either one showing the version published is a collision, whatever the
+ * other returned.
  */
-async function observePreflight(name, version, io) {
-  let versionStatus;
-  let versionError;
-  let packument;
-  let packumentError;
-  try {
-    ({ status: versionStatus } = await readRegistry(packageUrl(name, version), io));
-  } catch (error) {
-    versionError = error;
-  }
-  try {
-    packument = await readPackument(name, io);
-  } catch (error) {
-    packumentError = error;
-  }
-  try {
-    const listed = Object.hasOwn(packument?.versions ?? {}, version) || Object.values(packument?.['dist-tags'] ?? {}).includes(version);
-    if (versionError && !listed) throw versionError;
-    if (packumentError && versionStatus !== 200) throw packumentError;
-    return { state: classifyPreflight({ name, version, versionStatus: versionStatus ?? 0, packument: packument ?? null }), packument };
-  } catch (error) {
-    return { error, packument };
-  }
-}
-
 export async function preflight(version, io = {}, name = PACKAGE_NAME) {
   parseCandidate(name, version);
-  const { state, error } = await observePreflight(name, version, io);
-  if (error) throw error;
-  return state;
+  const versionRead = await settledRead(packageUrl(name, version), io);
+  const packageRead = await settledRead(packageUrl(name), io);
+  note(io.ledger, name, { versionRead, packageRead });
+  let packument;
+  try {
+    packument = packumentOf(name, packageRead);
+  } catch (error) {
+    if (versionRead.status !== 200) throw error;
+    packument = null;
+  }
+  const listed = Object.hasOwn(packument?.versions ?? {}, version) || Object.values(packument?.['dist-tags'] ?? {}).includes(version);
+  if (versionRead.error && !listed) throw versionRead.error;
+  return classifyPreflight({ name, version, versionStatus: versionRead.status ?? 0, packument });
 }
 
 /**
@@ -323,18 +309,27 @@ export async function readBack({ name = PACKAGE_NAME, version, expectedIntegrity
   const hint = processing
     ? 'npm said it is being processed and may take a few minutes to become available, so it has probably landed: re-check the registry before deciding anything, and never republish it.'
     : undefined;
+  const log = io.log ?? console.log;
+  // A failed request, a transient status, or a body that cannot be parsed is read again.
+  const retried = (url, read) => {
+    if (read.error) log(`Request to ${url} failed: ${read.error.message}`);
+    return Boolean(read.error) || transient(read.status) || (read.status === 200 && read.body === null);
+  };
   const versionResult = await poll(`${name}@${version}`, async () => {
-    const { status, body } = await readRegistryForPoll(packageUrl(name, version), io);
-    if (status === 200) return judgeVersionDocument({ name, version, expectedIntegrity, document: body });
-    if (status === 0 || status === 404 || transient(status)) return undefined;
-    stop('Registry read failed', `Unexpected HTTP ${status} reading ${name}@${version}.`);
+    const url = packageUrl(name, version);
+    const read = await settledRead(url, io);
+    note(io.ledger, name, { versionRead: read });
+    if (retried(url, read) || read.status === 404) return undefined;
+    if (read.status === 200) return judgeVersionDocument({ name, version, expectedIntegrity, document: read.body });
+    stop('Registry read failed', `Unexpected HTTP ${read.status} reading ${name}@${version}.`);
   }, { attempts: versionAttempts, intervalMs, hint, ...io });
 
   const distTags = await poll(`${name} dist-tags ${parseCandidate(name, version).distTag}=${version}`, async () => {
-    const { status, body } = await readRegistryForPoll(packageUrl(name), io);
-    if (status === 0 || transient(status)) return undefined;
-    if (status !== 200 && status !== 404) stop('Registry read failed', `Unexpected HTTP ${status} reading ${name}.`);
-    const packument = status === 404 ? null : body;
+    const url = packageUrl(name);
+    const read = await settledRead(url, io);
+    note(io.ledger, name, { packageRead: read });
+    if (retried(url, read)) return undefined;
+    const packument = packumentOf(name, read);
     return judgeDistTags({ name, version, recorded, packument }) === 'done' ? packument['dist-tags'] : undefined;
   }, { attempts: tagAttempts, intervalMs, ...io });
 
@@ -607,9 +602,14 @@ export async function verifyPublished({
       return undefined;
     }, { attempts: auditAttempts, intervalMs, sleep, log });
     const named = (entries) => entries.map((entry) => `${entry.name}@${entry.version}`).join(', ');
-    const namesOf = (entries) => entries.map((entry) => entry.name);
-    if (result.invalid.length > 0) stop(title, `npm audit signatures found invalid signatures or attestations: ${named(result.invalid)}.`, namesOf(result.invalid));
-    if (result.missing.length > 0) stop(title, `npm audit signatures found missing registry signatures: ${named(result.missing)}.`, namesOf(result.missing));
+    // Every package either list names is reported, not only the first list's.
+    const flagged = [...result.invalid, ...result.missing];
+    if (flagged.length > 0) {
+      stop(title, [
+        result.invalid.length > 0 ? `npm audit signatures found invalid signatures or attestations: ${named(result.invalid)}.` : '',
+        result.missing.length > 0 ? `npm audit signatures found missing registry signatures: ${named(result.missing)}.` : '',
+      ].filter(Boolean).join(' '), [...new Set(flagged.map((entry) => entry.name))]);
+    }
     if (audit.status !== 0) stop(title, `npm audit signatures exited ${audit.status}: ${npmOutput(audit)}`);
     for (const { name, version, integrity } of packages) {
       const covered = result.verified.find((entry) => entry.name === name && entry.version === version
@@ -628,14 +628,65 @@ export async function verifyPublished({
 }
 
 // ---------------------------------------------------------------------------
-// Ordered publication and its recovery plan.
+// What this run's reads showed: the ledger the recovery report is made from.
 
-/** Keeps a preflight's "version exists" in `progress.taken`, as a refusal of that version for every later plan of the run. */
-function noteTaken(progress, name, version, error) {
-  if (error instanceof NpmPublicationError && error.title === 'Version exists') {
-    progress.taken.push({ name, version, reason: `${error.title}: ${error.message}`, exists: true });
+/**
+ * A ledger of what this run's registry reads showed of each release version, by package name. Every read of a release
+ * package's version document or package document is noted (`note`), so a read that showed the version published is never
+ * lost to a later stale or failed one. An entry is { version, seen, integrities, missingIntegrity, provenance,
+ * missingProvenance, tags, versionRead, packageRead }: where the version was seen published, the integrities and provenance
+ * metadata its version documents showed, the dist-tags last read (null when the package was absent), and how the last read
+ * of each document went.
+ */
+export function createLedger(packages) {
+  return new Map(packages.map(({ name, version }) => [name, {
+    version, seen: [], integrities: [], missingIntegrity: false, provenance: false, missingProvenance: false, tags: undefined, versionRead: 'not read', packageRead: 'not read',
+  }]));
+}
+
+/** How a read (from `settledRead`) went, as the report prints it. */
+const describeRead = ({ status, error, unparsable }) => {
+  if (error) return `failed (${error.message})`;
+  if (unparsable) return `answered 200 with a body that could not be parsed (${unparsable})`;
+  if (status === 200) return 'answered 200';
+  if (status === 404) return 'answered 404 (not found)';
+  return `answered HTTP ${status}`;
+};
+
+/** Notes a read of `name`'s version document (`versionRead`) and package document (`packageRead`) in `ledger`, if any. */
+function note(ledger, name, { versionRead, packageRead } = {}) {
+  const entry = ledger?.get(name);
+  if (!entry) return;
+  const saw = (where) => {
+    if (!entry.seen.includes(where)) entry.seen.push(where);
+  };
+  if (versionRead) {
+    entry.versionRead = describeRead(versionRead);
+    if (versionRead.status === 200) {
+      saw('the version document answered 200');
+      const dist = versionRead.body?.dist;
+      if (versionRead.body) {
+        if (!dist?.integrity) entry.missingIntegrity = true;
+        else if (!entry.integrities.includes(dist.integrity)) entry.integrities.push(dist.integrity);
+        if (/^https:\/\/slsa\.dev\/provenance\//u.test(dist?.attestations?.provenance?.predicateType ?? '')) entry.provenance = true;
+        else entry.missingProvenance = true;
+      }
+    }
+  }
+  if (packageRead) {
+    entry.packageRead = describeRead(packageRead);
+    if (packageRead.status === 404) entry.tags = null;
+    if (packageRead.status === 200 && packageRead.body) {
+      const tags = packageRead.body['dist-tags'] ?? {};
+      if (Object.hasOwn(packageRead.body.versions ?? {}, entry.version)) saw('the package document listed it');
+      for (const [tag, target] of Object.entries(tags)) if (target === entry.version) saw(`the ${tag} dist-tag pointed at it`);
+      entry.tags = tags;
+    }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Ordered publication and its recovery report.
 
 /**
  * Publishes `packages` in order, one at a time, and stops at the first failure.
@@ -645,23 +696,25 @@ function noteTaken(progress, name, version, error) {
  * publish through trusted publishing, and nothing falls back. Then for each package: the drift recheck, `publish(package,
  * { token })` (the injected `npm publish`, which may return what npm printed; `token` is given to a first publish only, an
  * existing package publishes through OIDC), and the registry read-back of its integrity, provenance, and dist-tags. Last,
- * `verifyPublished` checks the whole set as a consumer installs it, against `sourceCommit`. Returns { verified, notices }:
- * the packages read back, and the preflight's lower-than notices. A failure rethrows with `error.progress` = { attempted,
- * verified, failed, notices, taken }: the packages whose publish was attempted, those whose read-back passed, the one that
- * failed with the phase it failed in (`verify`, with no package, for the final check, plus the `packages` it named and its
- * `reason`), the notices so far, and each version a preflight or recheck found already on the registry. Nothing later is
- * attempted.
+ * `verifyPublished` checks the whole set as a consumer installs it, against `sourceCommit`. Every registry read is noted in
+ * a ledger (`createLedger`). Returns { verified, notices }: the packages read back, and the preflight's lower-than notices.
+ * A failure rethrows with `error.progress` = { attempted, verified, failed, notices, preflight, ledger }: the packages whose
+ * publish was attempted (with the preflight's dist-tags, and whether npm said it is still processing them), those whose
+ * read-back passed, the one that failed with the phase it failed in (`verify`, with no package, for the final check, plus
+ * the `packages` it named and its `reason`), the notices so far, each preflight's state by name, and the ledger. Nothing
+ * later is attempted.
  */
-export async function publishSet({ packages, publish, token, sourceCommit, ...io }) {
-  const log = io.log ?? console.log;
-  const progress = { attempted: [], verified: [], failed: null, notices: [], taken: [] };
+export async function publishSet({ packages, publish, token, sourceCommit, ...options }) {
+  const log = options.log ?? console.log;
+  const ledger = createLedger(packages);
+  const io = { ...options, ledger };
+  const progress = { attempted: [], verified: [], failed: null, notices: [], preflight: {}, ledger };
   const recorded = new Map();
   for (const { name, version } of packages) {
     let state;
     try {
       state = await preflight(version, io, name);
     } catch (error) {
-      noteTaken(progress, name, version, error);
       progress.failed = { name, version, phase: 'preflight' };
       error.progress = progress;
       throw error;
@@ -671,6 +724,7 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...io
     const notice = logNotice(log, name, version, state);
     if (notice) progress.notices.push(notice);
     recorded.set(name, state);
+    progress.preflight[name] = state;
   }
   const firstPublishes = packages.filter(({ name }) => recorded.get(name).kind === 'first').map(({ name }) => name);
   if (firstPublishes.length > 0 && !token) {
@@ -689,25 +743,25 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...io
       assertNoDrift(recorded.get(name), await preflight(version, io, name));
       log(`No drift since the preflight: ${name} ${describe(recorded.get(name))}`);
       phase = 'publish';
-      // The preflight's dist-tags go with the attempt, so recovery can tell whether the publish left them as expected.
-      progress.attempted.push({ name, version, integrity, recorded: recorded.get(name) });
+      // The preflight's dist-tags go with the attempt, so the report can tell whether the publish left them as expected.
+      const attempt = { name, version, integrity, recorded: recorded.get(name), processing: false };
+      progress.attempted.push(attempt);
       // Only a package that does not exist yet gets the token; an existing one publishes through OIDC.
       const first = recorded.get(name).kind === 'first';
       log(`Authentication for ${name}: ${first ? 'temporary npm token (first publish)' : 'trusted publishing (OIDC)'}`);
       // `publish` returns what npm printed, if anything.
       const output = await publish(pkg, { token: first ? token : undefined });
-      const processing = processingNotice.test(String(output ?? ''));
-      if (processing) log(`npm says ${name}@${version} is being processed and may take a few minutes to become available; the read-back waits for it.`);
+      attempt.processing = processingNotice.test(String(output ?? ''));
+      if (attempt.processing) log(`npm says ${name}@${version} is being processed and may take a few minutes to become available; the read-back waits for it.`);
       phase = 'read-back';
       log(`Read back ${name}@${version}`);
-      const result = await readBack({ name, version, expectedIntegrity: integrity, recorded: recorded.get(name), processing }, io);
+      const result = await readBack({ name, version, expectedIntegrity: integrity, recorded: recorded.get(name), processing: attempt.processing }, io);
       log(`dist.integrity: ${result.integrity}`);
       log(`provenance: ${result.predicateType}`);
       log(`dist-tags: ${JSON.stringify(result.distTags)}`);
       progress.verified.push({ name, version, integrity, distTags: result.distTags });
       log(`Published ${name}@${version} (${index + 1} of ${packages.length})`);
     } catch (error) {
-      if (phase === 'recheck') noteTaken(progress, name, version, error);
       progress.failed = { name, version, phase };
       const failure = error instanceof NpmPublicationError ? error : new NpmPublicationError(`${phase === 'publish' ? 'Publish' : 'Registry'} failed`, `${name}@${version}: ${error.message}`);
       failure.progress = progress;
@@ -721,7 +775,7 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...io
     });
   } catch (error) {
     const failure = error instanceof NpmPublicationError ? error : new NpmPublicationError('Post-publication check failed', error.message);
-    // The packages the check named, or none when it failed for the whole set; recovery carries the failure into their rows.
+    // The packages the check named, or none when it failed for the whole set; the report carries it into their rows.
     progress.failed = { name: null, version: null, phase: 'verify', packages: failure.packages ?? [], reason: failure.message };
     failure.progress = progress;
     throw failure;
@@ -729,219 +783,105 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...io
   return { verified: progress.verified, notices: progress.notices };
 }
 
-/**
- * Reads, from the registry, what each attempted package actually is, because a failed publish command can still
- * have landed: 'healthy' (the candidate's bytes, with provenance), 'bad-bytes' (another integrity), 'unattested'
- * (the candidate's bytes without provenance), or 'unverified' (unreadable, not visible, or listed without an integrity to compare). A 404 after an attempt is
- * never 'absent': npm may have accepted the PUT with the version visible only later, whether or not the command
- * reported an error, so it stays unverified until read again. A version that landed, healthy or not, is also held to
- * its dist-tags (`recorded`, the preflight's): unless a fresh read shows them as the publish should leave them (its own
- * tag at the version, the other unchanged), it is 'tags-unsettled', with `bytes` its version's state. Read-only.
- */
-export async function assessAttempted(attempted, io = {}) {
-  return Promise.all(attempted.map(async ({ name, version, integrity, recorded }) => {
-    const landed = await assessVersion({ name, version, integrity }, io);
-    if (landed.state !== 'healthy' && landed.state !== 'bad-bytes') return landed;
-    const reason = await distTagProblem({ name, version, recorded }, io);
-    return reason === null ? landed : { name, version, state: 'tags-unsettled', bytes: landed.state, reason };
-  }));
-}
+/** The steps every recovery report ends with: recovery decides nothing, and proposes no version and no deprecation. */
+export const RECOVERY_STEPS = Object.freeze([
+  'stop: publish nothing more from this run',
+  'republish no version, whatever a later read shows',
+  'move no dist-tag by hand',
+  'deprecate nothing until Andrew decides',
+  'prepare the next release by hand from the registry state above, with a new dry run and a new release manifest',
+]);
 
-async function assessVersion({ name, version, integrity }, io) {
-  try {
-    const { status, body } = await readRegistry(packageUrl(name, version), io);
-    if (status !== 200) return { name, version, state: 'unverified' };
-    // Without a digest nothing shows which bytes landed, so it is neither healthy nor bad bytes.
-    if (!body?.dist?.integrity) return { name, version, state: 'unverified', reason: 'the registry lists no integrity for it, so its bytes cannot be compared yet' };
-    try {
-      judgeVersionDocument({ name, version, expectedIntegrity: integrity, document: body });
-      return { name, version, state: 'healthy' };
-    } catch (error) {
-      return { name, version, state: body?.dist?.integrity === integrity ? 'unattested' : 'bad-bytes', reason: error.message };
+const sameTags = (tags, expected) => Boolean(tags) && Object.keys(tags).sort().join() === 'latest,next' && tags.latest === expected.latest && tags.next === expected.next;
+const tagsText = (tags) => (tags === null ? 'the package was absent' : tags === undefined ? 'none read' : JSON.stringify(tags));
+
+/**
+ * One package's row of the report, from the ledger `entry` of what the run read, its `attempt` (if its publish was
+ * attempted), the `candidate` integrity, the preflight's `state`, and the `failed` phase. The row is `not attempted`, or
+ * `published, matches the candidate` only when the version was seen published, every version document read showed the
+ * candidate integrity with provenance metadata, the last reads of both documents answered and its dist-tags are what the
+ * publish leaves (its own tag at the version, the other where the preflight saw it), and no post-publication check failure
+ * covers it. Anything else `needs a decision`, with its reasons.
+ */
+function reportRow({ name, version, candidate, entry, attempt, preflightState, failed }) {
+  const reasons = [];
+  const named = failed?.phase === 'verify' && failed.packages?.includes(name);
+  const wholeSet = failed?.phase === 'verify' && !failed.packages?.length;
+  if (!attempt) {
+    if (entry.seen.length > 0) reasons.push('this run did not publish it, but a read showed the version published');
+  } else {
+    if (entry.seen.length === 0) {
+      reasons.push(`the publish was attempted, and no read showed the version published${attempt.processing ? '; npm said it is being processed, so it has probably landed' : ''}`);
+    } else {
+      const others = entry.integrities.filter((integrity) => integrity !== candidate);
+      if (others.length > 0) reasons.push(`a version document showed another integrity: ${others.join(', ')}`);
+      if (entry.missingIntegrity || entry.integrities.length === 0) reasons.push('a version document showed no integrity, or none could be read');
+      if (entry.missingProvenance || !entry.provenance) reasons.push('a version document showed no provenance metadata, or none could be read');
+      if (entry.versionRead !== 'answered 200') reasons.push(`the last read of the version document ${entry.versionRead}`);
+      if (entry.packageRead !== 'answered 200') reasons.push(`the last read of the package document ${entry.packageRead}`);
+      const expected = expectedDistTags(attempt);
+      if (!sameTags(entry.tags, expected)) reasons.push(`the last dist-tags read are not what the publish leaves (latest=${expected.latest} next=${expected.next})`);
     }
-  } catch {
-    return { name, version, state: 'unverified' };
+    if (named) reasons.push(`the post-publication check named it: ${failed.reason}`);
+    if (wholeSet) reasons.push(`the post-publication check failed for the whole set: ${failed.reason}`);
   }
-}
-
-/** Why a fresh read of `name`'s dist-tags is not what publishing `version` over `recorded` should leave, or null when it is. */
-async function distTagProblem({ name, version, recorded }, io) {
-  try {
-    const packument = await readPackument(name, io);
-    if (judgeDistTags({ name, version, recorded, packument }) === 'done') return null;
-    return `they do not show the publish yet: ${JSON.stringify(packument?.['dist-tags'] ?? null)}`;
-  } catch (error) {
-    return error instanceof NpmPublicationError ? error.message : `they could not be read: ${error.message}`;
-  }
-}
-
-/**
- * The recovery plan after a failed publication. It is a plan and nothing here runs it. `set` is the publish set in order,
- * `assessed` the result of `assessAttempted`, and `failed` the phase that stopped the run. Recovery is the next release:
- * all four packages again, each at the version the registry's observed state admits. A package never attempted keeps its
- * version; a healthy version stays published and the next release moves past it; only a version that published bad bytes
- * is deprecated, with Andrew's yes, and moved past too. An outcome the registry does not settle (an attempted package it
- * does not show, the candidate bytes without provenance, dist-tags the publish did not leave as expected, or a failed
- * post-publication check) stops for a decision, never
- * as "nothing to do" and never as a republish of the same version, and the plan proposes no next release until it is
- * settled. So does `refused` (from `preflightNextRelease`): a proposed version the registry's current state does not admit,
- * which its package's row marks `unavailable` (or `unknown`, when the registry could not be read) in place of the
- * instruction to release it. Until `checked` says the next-version preflight has run, every proposed version is marked
- * provisional.
- */
-export function planRecovery({ set, assessed, failed = null, refused = [], checked = false }) {
-  const byName = new Map(assessed.map((entry) => [entry.name, entry]));
-  // A failed post-publication check holds every row it names (all landed rows when it names none), and any bad bytes,
-  // until it is understood: no deprecation is recommended meanwhile.
-  const checkFailed = ({ name, state }) => failed?.phase === 'verify'
-    && (state === 'bad-bytes' || (state === 'healthy' && (failed.packages?.length ? failed.packages.includes(name) : true)));
-  const packages = set.map(({ name, version }) => {
-    const assessment = byName.get(name) ?? {};
-    const { state = 'not-attempted', bytes, reason } = checkFailed({ name, ...assessment })
-      ? { state: 'check-failed', bytes: assessment.state, reason: failed.reason ?? 'see the failure above' }
-      : assessment;
-    const after = fixForwardVersion(version, name);
-    // What recovery read of a landed version, in the words of what was checked: its version document, integrity and
-    // provenance metadata (not its signatures; the post-publication check verifies those), and its dist-tags.
-    const landed = bytes === 'bad-bytes' ? 'published bad bytes' : 'read back with the candidate integrity and SLSA provenance metadata';
-    const readBack = 'read back with the candidate integrity, SLSA provenance metadata and the expected dist-tags';
-    // A proposed version is provisional until the next-version preflight has read it.
-    const provisional = checked ? '' : ' (provisional until the next-version preflight runs)';
-    // `held` is what the row says when the registry refuses its proposed next version: the instruction to release it is dropped.
-    const tagsUnsettled = `${landed}, but its dist-tags are not what the release expected (${reason}); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then`;
-    // `proposed` is the version the row's next release would publish, which a refusal is matched against.
-    const action = {
-      'not-attempted': { deprecate: false, nextVersion: version, text: `never attempted; the next release keeps ${version}${provisional}`, held: 'never attempted' },
-      healthy: { deprecate: false, nextVersion: after, text: `${readBack}; stays published and is not deprecated; the next release moves to ${after}${provisional}`, held: `${readBack}; stays published and is not deprecated` },
-      'bad-bytes': { deprecate: true, nextVersion: after, text: `published bad bytes; deprecate ${version} (with Andrew's yes) and move to ${after}${provisional}`, held: `published bad bytes; deprecate ${version} (with Andrew's yes)` },
-      unattested: { deprecate: false, text: 'published the candidate bytes without provenance; stop for a decision, and deprecate nothing automatically' },
-      unverified: { deprecate: false, text: `${reason ?? 'the publish may have landed and is not visible yet'}; stop for a decision, re-check the registry later, do not republish this version, and deprecate nothing until it is known` },
-      'tags-unsettled': { deprecate: false, text: tagsUnsettled, held: tagsUnsettled, proposed: after },
-      'check-failed': { deprecate: false, text: `${landed}, but the post-publication check failed on it (${reason}); stop for a decision, and deprecate nothing until the failure is understood` },
-    }[state];
-    const { held, proposed = action.nextVersion, ...row } = action;
-    const refusal = proposed === undefined ? undefined : refused.find((entry) => entry.name === name && entry.version === proposed);
-    if (refusal?.unknown) {
-      return { name, version, state, ...(bytes ? { bytes } : {}), ...row, nextVersion: undefined, unknown: proposed, text: `${held}; whether ${proposed} is available is unknown: the registry could not be read, so stop for a decision` };
-    }
-    if (refusal) {
-      return { name, version, state, ...(bytes ? { bytes } : {}), ...row, nextVersion: undefined, unavailable: proposed, text: `${held}; ${proposed} is unavailable: the registry does not admit it for the next release, so stop for a decision` };
-    }
-    return { name, version, state, ...(bytes ? { bytes } : {}), ...row };
-  });
-  const unsettled = failed?.phase === 'verify' || refused.length > 0 || packages.some(({ nextVersion }) => nextVersion === undefined);
-  const nextVersions = unsettled ? null : packages.map(({ name, nextVersion }) => `${name}=${nextVersion}`).join(',');
-  // An rc release never moves latest. A non-rc release moved it for each package its publish reached, and only the next
-  // non-rc release moves it again.
-  const latest = set.every(({ version }) => releaseChannel(version) === 'rc')
-    ? 'latest is not claimed or promoted'
-    : 'latest points wherever each attempted publish left it; no dist-tag is moved by hand, and only the next non-rc release moves latest again, with Andrew\'s explicit yes for that exact release';
-  return {
-    packages,
-    nextVersions,
-    steps: [
-      'stop further publication; preserve every published version and the release manifest',
-      ...(failed?.phase === 'verify' ? ['stop for a decision: the post-publication check failed on published versions; deprecate nothing until the failure is understood'] : []),
-      ...refused.map(({ name, version, reason, unknown }) => (unknown
-        ? `stop for a decision: whether the registry admits ${name}@${version} for the next release is unknown (${reason})`
-        : `stop for a decision: the registry does not admit ${name}@${version} for the next release (${reason})`)),
-      ...packages.filter(({ deprecate }) => deprecate).map(({ name, text }) => `${name}: ${text}`),
-      unsettled
-        ? 're-check the registry until every package above is settled, then prepare the next release from it'
-        : `prepare the next release of all four packages at ${nextVersions}${checked ? '' : ' once the next-version preflight admits them'}, with a new dry run and a new release manifest; no record is rewritten`,
-      latest,
-    ],
-  };
+  const state = reasons.length > 0 ? 'needs a decision' : attempt ? 'published, matches the candidate' : 'not attempted';
+  const seen = entry.seen.length > 0;
+  const lines = [
+    `- ${name}@${version}: ${state}`,
+    `  publish: ${attempt ? `attempted${attempt.processing ? '; npm said it is being processed' : ''}` : 'not attempted'}`,
+    `  seen published: ${seen ? entry.seen.join('; ') : 'no read showed it'}`,
+    ...(seen ? [
+      `  integrity: ${entry.integrities.length === 0 ? 'none readable' : entry.integrities.map((integrity) => `${integrity}${integrity === candidate ? ' (the candidate\'s)' : ''}`).join(', ')}${entry.integrities.some((integrity) => integrity !== candidate) ? `; the candidate's is ${candidate}` : ''}`,
+      `  provenance metadata: ${entry.provenance ? (entry.missingProvenance ? 'seen, and missing in another read' : 'seen') : 'not seen'}`,
+    ] : []),
+    `  dist-tags: last read ${tagsText(entry.tags)}; the preflight read ${preflightState ? (preflightState.kind === 'first' ? 'the package absent' : `latest=${preflightState.latest} next=${preflightState.next}`) : 'nothing (it stopped before this package)'}`,
+    `  last reads: version document ${entry.versionRead}; package document ${entry.packageRead}`,
+    ...(named ? [`  post-publication check: named it (${failed.reason})`] : []),
+    ...(wholeSet && attempt ? [`  post-publication check: failed for the whole set (${failed.reason})`] : []),
+    ...(reasons.length > 0 ? ['  needs a decision because:', ...reasons.map((reason) => `    - ${reason}`)] : []),
+  ];
+  return { name, version, state, publish: attempt ? 'attempted' : 'not attempted', seen: entry.seen, integrities: entry.integrities, tags: entry.tags, reasons, lines };
 }
 
 /**
- * Preflights every version a plan proposes (rows of `planRecovery` with a `nextVersion`), against each package's current registry
- * state, exactly as the next release's own preflight will. Returns { refused, packuments }: the refusals as { name, version,
- * reason, exists, unknown } (a version already published, which sets `exists`, dist-tag drift, or a registry that cannot be
- * read, which sets `unknown`), and the package document each preflight read, whatever it concluded of the version (a Map by
- * name; null for an absent package, no entry when it could not be read). Read-only, and it never throws.
- */
-export async function preflightNextRelease(packages, io = {}) {
-  const refused = [];
-  const packuments = new Map();
-  for (const { name, nextVersion } of packages) {
-    const { error, packument } = await observePreflight(name, nextVersion, io);
-    if (packument !== undefined) packuments.set(name, packument);
-    if (error) {
-      const known = error instanceof NpmPublicationError;
-      refused.push({
-        name,
-        version: nextVersion,
-        reason: known ? `${error.title}: ${error.message}` : `the registry could not be read: ${error.message}`,
-        exists: known && error.title === 'Version exists',
-        unknown: !known || error.title === 'Registry read failed',
-      });
-    }
-  }
-  return { refused, packuments };
-}
-
-/**
- * The refusals of each version a plan's row proposes (`rows`) that an attempt's preflight recorded at one of its package's
- * dist-tags: that version is published, whatever a later read returns.
- */
-const recordedAtTags = (attempted, rows) => rows.flatMap(({ name, nextVersion }) => {
-  const recorded = attempted.find((attempt) => attempt.name === name)?.recorded ?? {};
-  const tag = nextVersion === undefined ? undefined : ['latest', 'next'].find((key) => recorded[key] === nextVersion);
-  return tag ? [{ name, version: nextVersion, reason: `Version exists: the preflight recorded ${name}'s ${tag} dist-tag at ${nextVersion}; never overwrite or republish.`, exists: true }] : [];
-});
-
-/**
- * The recovery plan of a failed publication (`progress`, from `publishSet`'s error) for the publish set `set`, from what the
- * registry shows now. Read-only. A published package is healthy only if every dist-tag read recovery makes agrees with what
- * the release expected (its own tag at the version, the other where the preflight saw it): the fresh read in
- * `assessAttempted`, and the final preflight of the proposed next release, whose own read of the package's tags counts
- * whatever it concluded of the proposed version. Any disagreement makes it `tags-unsettled`, and the plan proposes no next
- * release. A final preflight that cannot read the registry for a proposed version leaves that version's availability
- * unknown (its row's `unknown`), which stops the plan as well. A version any read of the run found on the registry
- * (`progress.taken`, a dist-tag an attempt's preflight recorded, or the final preflight) stays refused: its row marks it
- * unavailable, whatever a later read returns and whether or not the other packages are settled.
+ * The recovery report of a failed publication (`progress`, from `publishSet`'s error) for the publish set `set` (in order,
+ * with each candidate's `integrity`). Recovery reads each package's version document and package document once more, notes
+ * them with every earlier read of the run, and reports, for each package, what those reads showed and one plain state:
+ * `not attempted`, `published, matches the candidate`, or `needs a decision` with its reasons. It decides nothing: it
+ * proposes no next version and no deprecation, and ends with `RECOVERY_STEPS`. Read-only.
  */
 export async function recoverPublication({ set, progress = {} }, io = {}) {
-  const { attempted = [], failed = null } = progress;
-  const assessed = await assessAttempted(attempted, io);
-  const proposed = planRecovery({ set, assessed, failed, refused: progress.taken ?? [] }).packages;
-  const taken = [...(progress.taken ?? []), ...recordedAtTags(attempted, proposed)];
-  const plan = planRecovery({ set, assessed, failed, refused: taken });
-  // Every row that proposes a version is checked, even when another row has already stopped the plan, so no row says a
-  // release keeps or moves to a version nothing has read.
-  const { refused, packuments } = await preflightNextRelease(plan.packages.filter(({ nextVersion }) => nextVersion !== undefined), io);
-  // The dist-tags the final preflight read count whatever it concluded of the proposed version.
-  const reassessed = assessed.map((entry) => {
-    if (!packuments.has(entry.name) || (entry.state !== 'healthy' && entry.state !== 'bad-bytes')) return entry;
-    const expected = expectedDistTags(attempted.find(({ name }) => name === entry.name));
-    const tags = packuments.get(entry.name)?.['dist-tags'] ?? null;
-    if (tags && Object.keys(tags).sort().join() === 'latest,next' && tags.latest === expected.latest && tags.next === expected.next) return entry;
-    const reason = `the final preflight read dist-tags ${JSON.stringify(tags)}; expected latest=${expected.latest} next=${expected.next}`;
-    return { name: entry.name, version: entry.version, state: 'tags-unsettled', bytes: entry.state, reason };
+  const { attempted = [], failed = null, preflight: preflightStates = {} } = progress;
+  const ledger = progress.ledger ?? createLedger(set);
+  await Promise.all(set.map(async ({ name, version }) => {
+    const [versionRead, packageRead] = await Promise.all([settledRead(packageUrl(name, version), io), settledRead(packageUrl(name), io)]);
+    note(ledger, name, { versionRead, packageRead });
+  }));
+  const packages = set.map(({ name, version, integrity }) => {
+    const attempt = attempted.find((entry) => entry.name === name);
+    return reportRow({
+      name, version, candidate: attempt?.integrity ?? integrity, entry: ledger.get(name), attempt, preflightState: preflightStates[name], failed,
+    });
   });
-  return planRecovery({ set, assessed: reassessed, failed, refused: [...taken, ...refused], checked: true });
+  return { packages, steps: [...RECOVERY_STEPS] };
 }
 
 /** A step summary's lines for the preflight's lower-than notices, if any. */
 const noticeLines = (notices = []) => notices.flatMap((notice) => [`**Notice:** ${notice}`, '']);
 
-const planLines = (plan) => [
-  'Recovery plan (a plan only; nothing was deprecated, unpublished, or re-tagged):',
-  ...plan.packages.map(({ name, version, state, text }) => `- ${name}@${version}: ${state}; ${text}`),
-  ...plan.steps.map((step, index) => `${index + 1}. ${step}`),
-  ...(plan.nextVersions ? [`Next release: MUXUI_RELEASE_VERSIONS=${plan.nextVersions}`] : []),
+const reportLines = (report) => [
+  'Recovery report (a report only; nothing was published again, deprecated, unpublished, or re-tagged):',
+  ...report.packages.flatMap(({ lines }) => lines),
+  ...report.steps.map((step, index) => `${index + 1}. ${step}`),
 ];
 
-/**
- * Reads the registry for what the failed run attempted, and for whether it admits the proposed next release, and prints the
- * recovery plan; never executes it.
- */
+/** Reads the registry once more for each package of the failed run and prints the recovery report; returns it. */
 async function reportRecovery({ packages, error, environment, io }) {
   const log = io.log ?? console.log;
   const { failed } = error.progress ?? {};
-  const plan = await recoverPublication({ set: packages, progress: error.progress }, io);
-  const lines = planLines(plan);
+  const report = await recoverPublication({ set: packages, progress: error.progress }, io);
+  const lines = reportLines(report);
   for (const line of lines) log(line);
   writeSummary(environment, [
     '### Publication stopped',
@@ -953,7 +893,7 @@ async function reportRecovery({ packages, error, environment, io }) {
     '```',
     '',
   ].join('\n'));
-  return plan;
+  return report;
 }
 
 /**
@@ -1094,7 +1034,7 @@ export async function main(command, environment = process.env, io = {}) {
           ...noticeLines(notices),
         ].join('\n'));
       } catch (error) {
-        await reportRecovery({ packages, error, environment, io });
+        error.report = await reportRecovery({ packages, error, environment, io });
         throw error;
       }
       return;

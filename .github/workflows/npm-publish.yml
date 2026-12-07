@@ -42,8 +42,8 @@ name: npm publish
 #   last package, it installs the four exact versions from the registry in a
 #   clean project, holds each to its authorized sha512, and runs
 #   `npm audit signatures`: each attestation must name those bytes, this commit,
-#   and this workflow on main. A failure prints a recovery plan (the next
-#   four-package release, from what the registry holds) and executes none of it.
+#   and this workflow on main. A failure prints a recovery report (what the
+#   registry reads showed of each package) and stops; it decides nothing.
 # - mode=registry-preflight: the publish preflight alone for the four versions,
 #   read-only against the public registry, with no environment or credentials.
 #
@@ -356,7 +356,7 @@ jobs:
     # The read-back allows about 15 minutes for a version and 15 for its dist-tags, so up to about 120 minutes
     # for the four packages; the post-publication install and signature audit retry for about 5 minutes each.
     # 180 leaves margin for the publishes, setup and slow registry reads. A job that times out prints no
-    # recovery plan, so this stays above the worst case the waits allow.
+    # recovery report, so this stays above the worst case the waits allow.
     timeout-minutes: 180
     # The environment scopes the temporary NPM_TOKEN secret, limits deployments to main, and records
     # them. It has no required reviewer. One job publishes the whole set.
@@ -420,8 +420,7 @@ jobs:
       # document is read first; the packument's dist-tags can stay CDN-cached for
       # minutes after a publish, so both reads retry. Then the post-publication
       # check installs the set from the registry and runs npm audit signatures.
-      # The first failure stops the set and prints the recovery plan, which it
-      # does not run.
+      # The first failure stops the set and prints the recovery report.
       - name: Publish the set in order
         env:
           CANDIDATE_DIR: ${{ runner.temp }}/npm-candidate
