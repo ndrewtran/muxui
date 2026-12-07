@@ -167,4 +167,48 @@ for (const engine of browserEngines()) {
       await closeServer();
     }
   });
+
+  // data-muxui-motion="reduced" on the Dialog itself sits on the panel, inside the backdrop, so the backdrop has to read it
+  // there: its fade (centred) or scrim colour (sheet) stops, set before opening or switched on during the long entry.
+  test(`${engine}: a Dialog's own reduced-motion preference stops its backdrop`, { timeout: 90_000 }, async () => {
+    const { url, close: closeServer } = await startServer({ entries: [entry], pages: { '/reduced-motion-portals.html': html } });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const page = await browser.newPage({ reducedMotion: 'no-preference' });
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+      await page.goto(`${url}/reduced-motion-portals.html`, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.documentElement.dataset.ready);
+      await awaitFontsAndFrames(page);
+      await page.evaluate(() => {
+        for (const role of ['modal', 'modal-dismiss']) document.documentElement.style.setProperty(`--muxui-semantic-motion-${role}-transition-duration`, '1600ms');
+      });
+      const seen = {};
+      for (const presentation of ['center', 'sheet']) {
+        for (const when of ['before', 'entry']) {
+          const id = `${presentation}-${when}-content`;
+          await page.locator(`#open-${presentation}-${when}`).click();
+          await page.locator(`#${id}`).waitFor();
+          if (when === 'entry') {
+            await page.waitForFunction(() => document.querySelector('.muxui-dialog__backdrop')?.getAnimations().some((animation) => animation.playState === 'running'));
+            await page.locator('.muxui-dialog').evaluate((node) => node.setAttribute('data-muxui-motion', 'reduced'));
+          }
+          await awaitFontsAndFrames(page);
+          seen[`${presentation} reduced ${when === 'before' ? 'before opening' : 'during entry'}`] = await page.locator(`#${id}`).evaluate((node) => {
+            const scrim = node.closest('.muxui-dialog__backdrop');
+            return { duration: getComputedStyle(scrim).transitionDuration, running: scrim.getAnimations().filter((animation) => animation.playState === 'running').map((animation) => animation.transitionProperty) };
+          });
+          await close(page, id);
+        }
+      }
+      const still = { duration: '0s', running: [] };
+      assert.deepEqual(seen, { 'center reduced before opening': still, 'center reduced during entry': still, 'sheet reduced before opening': still, 'sheet reduced during entry': still }, 'each backdrop stops');
+      assert.deepEqual(errors, [], errors.join('\n'));
+    } finally {
+      await browser?.close();
+      await closeServer();
+    }
+  });
 }

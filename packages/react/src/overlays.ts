@@ -500,10 +500,14 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
     setPhase((current) => current.open || !current.exiting ? current : { ...current, exiting: false });
   }, []);
   // The backdrop reads the reduced inputs itself, from the trigger the panel reads them from: the panel reads the
-  // backdrop's marker as a scope, so a marker the panel wrote here would keep it reduced.
+  // backdrop's marker as a scope, so a marker the panel wrote here would keep it reduced. A Dialog's own
+  // data-muxui-motion lands on the panel, inside the backdrop, so the backdrop reads that attribute (never the
+  // panel's marker) as well.
   useIsomorphicLayoutEffect(() => {
     if (!backdrop) return undefined;
-    const disconnect = observeReducedMotion(backdrop, triggerRef.current, (reduced) => {
+    let scopeReduced = false;
+    const sync = () => {
+      const reduced = scopeReduced || backdrop.querySelector('.muxui-dialog')?.getAttribute('data-muxui-motion') === 'reduced';
       backdrop.toggleAttribute('data-muxui-motion-reduced', reduced);
       if (!reduced || typeof backdrop.getAnimations !== 'function') return;
       const CSSTransition = backdrop.ownerDocument.defaultView?.CSSTransition;
@@ -512,9 +516,16 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
       for (const animation of backdrop.getAnimations()) {
         if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) animation.cancel();
       }
+    };
+    const disconnect = observeReducedMotion(backdrop, triggerRef.current, (reduced) => {
+      scopeReduced = reduced;
+      sync();
     });
+    const panelObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(sync);
+    panelObserver?.observe(backdrop, { subtree: true, attributes: true, attributeFilter: ['data-muxui-motion'] });
     return () => {
       disconnect();
+      panelObserver?.disconnect();
       backdrop.removeAttribute('data-muxui-motion-reduced');
     };
   }, [backdrop, triggerRef]);

@@ -19,6 +19,10 @@ export function ReducedMotionPortalsFixture() {
   React.useEffect(() => { document.documentElement.dataset.ready = 'true'; }, []);
   return e(React.Fragment, null,
     pending('outside-pending'),
+    // Dialogs that ask for reduced motion on themselves, before opening or (with no attribute here) during entry.
+    ...['center', 'sheet'].flatMap((presentation) => [['before', { 'data-muxui-motion': 'reduced' }], ['entry', {}]].map(([when, own]) =>
+      e(Dialog, { title: `${presentation} ${when}`, presentation, ...own, trigger: e(Button, { id: `open-${presentation}-${when}` }, `Open ${presentation} ${when}`) },
+        e(Button, { id: `${presentation}-${when}-content` }, 'Content')))),
     e(PreviewTrigger, { 'aria-label': 'Outside preview', delay: 100, closeDelay: 100, trigger: e('a', { id: 'outside-preview-link', href: '#outside-preview' }, 'Outside preview') },
       e('span', { id: 'outside-preview-body' }, 'Outside preview')),
     e('div', { id: 'scope', 'data-muxui-motion': 'reduced' },
