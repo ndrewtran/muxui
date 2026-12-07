@@ -818,7 +818,7 @@ export function planRecovery({ set, assessed, failed = null, refused = [] }) {
 }
 
 /**
- * Preflights every version a settled plan proposes (`packages` from `planRecovery`), against each package's current registry
+ * Preflights every version a plan proposes (rows of `planRecovery` with a `nextVersion`), against each package's current registry
  * state, exactly as the next release's own preflight will. Returns { refused, packuments }: the refusals as { name, version,
  * reason, exists, unknown } (a version already published, which sets `exists`, dist-tag drift, or a registry that cannot be
  * read, which sets `unknown`), and the package document each preflight read, whatever it concluded of the version (a Map by
@@ -871,8 +871,9 @@ export async function recoverPublication({ set, progress = {} }, io = {}) {
   const proposed = planRecovery({ set, assessed, failed, refused: progress.taken ?? [] }).packages;
   const taken = [...(progress.taken ?? []), ...recordedAtTags(attempted, proposed)];
   const plan = planRecovery({ set, assessed, failed, refused: taken });
-  if (!plan.nextVersions) return plan;
-  const { refused, packuments } = await preflightNextRelease(plan.packages, io);
+  // Every row that proposes a version is checked, even when another row has already stopped the plan, so no row says a
+  // release keeps or moves to a version nothing has read.
+  const { refused, packuments } = await preflightNextRelease(plan.packages.filter(({ nextVersion }) => nextVersion !== undefined), io);
   let unsettled = false;
   // The dist-tags the final preflight read count whatever it concluded of the proposed version.
   const reassessed = assessed.map((entry) => {

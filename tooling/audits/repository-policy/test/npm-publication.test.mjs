@@ -1119,3 +1119,31 @@ test('a final preflight that cannot read the proposed version leaves its availab
     assert.equal(plan.nextVersions, null, tag);
   }
 });
+
+test('recovery checks every row\'s proposed version, though another row already stopped the plan', async () => {
+  // All four versions are already on the registry, at the release's own tag: the preflight stops at the first, and the
+  // plan still reports all four collisions, as it did for an rc release before non-rc releases existed.
+  for (const [tag, versions] of [['latest', low], ['next', rcAfterToday]]) {
+    const seed = todaysRegistry();
+    for (const name of names) {
+      seed[name].versions[versions[name]] = draftIntegrity('t');
+      seed[name].tags[tag] = versions[name];
+    }
+    const registry = createRegistry({ seed });
+    const lines = [];
+    const error = await stoppedRun(candidateOf({ versions }).environment, { ...registry.io({ log: (line) => lines.push(line) }), publish: registry.publish });
+    assert.deepEqual(error.progress.failed, { name: schema, version: versions[schema], phase: 'preflight' }, tag);
+    assert.deepEqual(names.map((name) => lines.find((line) => line.startsWith(`- ${name}@`))), names.map((name) => `- ${name}@${versions[name]}: not-attempted; never attempted; ${versions[name]} is unavailable: the registry does not admit it for the next release, so stop for a decision`), tag);
+    assert.equal(lines.filter((line) => /^\d+\. stop for a decision: the registry does not admit .* \(Version exists: /u.test(line)).length, 4, lines.join('\n'));
+    assert.ok(!lines.some((line) => line.includes('the next release keeps') || line.startsWith('Next release:')), tag);
+    assert.deepEqual(registry.writes, [], tag);
+  }
+
+  // tooling's refused publish leaves it unverified, and someone has since published @muxui/react's version: its row says so
+  // rather than that the next release keeps it.
+  const { registry, error } = await failedRun({ faults: { refuse: [tooling] } });
+  registry.packument(react).versions[first.react] = { name: react, version: first.react, dist: { integrity: draftIntegrity('r') } };
+  const plan = await npm.recoverPublication({ set: names.map((name) => ({ name, version: versionOf[name] })), progress: error.progress }, registry.io());
+  assert.deepEqual(plan.packages.map(({ state, unavailable }) => [state, unavailable]), [['healthy', undefined], ['healthy', undefined], ['unverified', undefined], ['not-attempted', first.react]]);
+  assert.equal(plan.nextVersions, null);
+});

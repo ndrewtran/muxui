@@ -119,8 +119,8 @@ four-package release, prepared from what the registry holds:
 A version any read of the run found already published stays unavailable in its
 row for the rest of the run, whatever a later read returns, and the plan stops
 for a decision. Either registry endpoint showing it is enough, even when the
-other read fails, and so is a dist-tag the preflight recorded at it. When every package is settled, the plan preflights the versions
-it would propose. The dist-tags each of those reads finds count for its package
+other read fails, and so is a dist-tag the preflight recorded at it. The plan preflights every version it would propose, even when another row has
+already stopped it, so no row keeps or moves to a version nothing has read. The dist-tags each of those reads finds count for its package
 whatever the read says of the proposed version. A version the registry refuses
 (already published, or drift) is marked unavailable in its row, one it cannot
 read is marked unknown, and either way the plan stops for a decision; otherwise it prints
