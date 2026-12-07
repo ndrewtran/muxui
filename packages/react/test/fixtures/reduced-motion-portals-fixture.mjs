@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button } from '../../src/button.ts';
 import { Menu } from '../../src/menu.ts';
-import { Dialog, Popover } from '../../src/overlays.ts';
+import { Dialog, Popover, PreviewTrigger } from '../../src/overlays.ts';
 import { IconButton } from '../../src/supplemental/icon-button.ts';
 import { HeaderNav } from '../../src/supplemental/header-nav.ts';
 import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxPopup, LightboxTrigger } from '../../src/supplemental/lightbox.ts';
@@ -36,6 +36,8 @@ export function ReducedMotionPortalsFixture() {
           pending('inner-dialog-pending'),
           e(Popover, { 'aria-label': 'Deepest popover', trigger: e(Button, { id: 'open-deepest-popover' }, 'Open deepest popover') },
             pending('deepest-popover-pending')))),
+      e(PreviewTrigger, { 'aria-label': 'Pending preview', delay: 0, closeDelay: 0, trigger: e('a', { id: 'preview-link', href: '#preview' }, 'Preview') },
+        pending('preview-pending')),
       e(Sidebar.MobileTrigger, { logo: 'Mux' }, pending('sidebar-pending')),
       e(HeaderNav.Root, null, e(HeaderNav.MobileTrigger, null, pending('header-nav-pending'))),
       e(TextEditor, { label: 'Note' })),

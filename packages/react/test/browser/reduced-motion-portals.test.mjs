@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
-// A local reduced-motion area reaches every overlay opened from it, at any depth: a Lightbox, the Sidebar's and
-// HeaderNav's mobile drawers, the TextEditor's colour popover, a Popover and a Menu opened from a Dialog, and a Popover opened from a Dialog
-// opened from that Dialog. A pending IconButton's spinner stops, starts again when the area lets motion back, and keeps
-// running outside the area. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// A local reduced-motion area reaches every overlay opened from it, at any depth: a Lightbox, a PreviewTrigger's preview,
+// the Sidebar's and HeaderNav's mobile drawers, the TextEditor's colour popover, a Popover and a Menu opened from a
+// Dialog, and a Popover opened from a Dialog opened from that Dialog. A pending IconButton's spinner stops, starts again
+// when the area lets motion back, and keeps running outside the area. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = 'test/fixtures/reduced-motion-portals-browser-entry.mjs';
 const html = pageShell({
@@ -77,6 +77,13 @@ for (const engine of browserEngines()) {
       await page.locator('#open-lightbox').click();
       await expectSpinner(page, 'lightbox-pending', STILL, 'a Lightbox opened from the area is still');
       await close(page, 'lightbox-pending');
+
+      // The preview opens on a pointer that moves onto its trigger.
+      const link = await page.locator('#preview-link').boundingBox();
+      await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2, { steps: 5 });
+      await expectSpinner(page, 'preview-pending', STILL, 'a PreviewTrigger preview opened from the area is still');
+      await page.mouse.move(0, 0);
+      await page.locator('#preview-pending').waitFor({ state: 'detached' });
 
       await page.locator('.muxui-sidebar__mobile-trigger').click();
       await expectSpinner(page, 'sidebar-pending', STILL, 'the Sidebar drawer opened from the area is still');

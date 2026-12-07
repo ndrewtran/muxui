@@ -1303,6 +1303,19 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
     const normalizedTrigger = overlayTrigger(trigger, { disabled, className: undefined, markPending: adapter.markPending, clearPending: adapter.clearPending });
     const preview = usePreviewTriggerState({ isOpen: adapter.isOpen, onOpenChange: adapter.handleOpenChange, delay: normalizedDelay, closeDelay: normalizedCloseDelay });
     const { triggerProps, popoverProps } = usePreviewTrigger({ triggerRef: preview.triggerRef, popoverRef: preview.popoverRef }, preview.previewState);
+    // The preview portals out of the trigger's scope, so like every overlay it reflects a reduced-motion result onto the
+    // shared marker, for the motion rules and motion code inside it.
+    const [popover, setPopover] = React.useState<HTMLDivElement | null>(null);
+    const setPopoverRef = React.useMemo(() => mergeRefs<HTMLDivElement>(setPopover, ref), [ref]);
+    const reducedTriggerRef = preview.triggerRef;
+    useIsomorphicLayoutEffect(() => {
+      if (!popover) return undefined;
+      const disconnect = observeReducedMotion(popover, reducedTriggerRef.current, (reduced) => popover.toggleAttribute('data-muxui-motion-reduced', reduced));
+      return () => {
+        disconnect();
+        popover.removeAttribute('data-muxui-motion-reduced');
+      };
+    }, [popover, reducedTriggerRef]);
     // The Popover reads an OverlayTriggerState, as under React Aria's PreviewTrigger: its Escape and close-on-blur
     // ask for a close that waits closeDelay.
     const overlayState: NonNullable<React.ContextType<typeof AriaOverlayTriggerStateContext>> = {
@@ -1324,7 +1337,7 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
         React.createElement(FocusableProvider, { ...triggerProps, ref: preview.triggerRef }, pressableTrigger(normalizedTrigger)),
         React.createElement(AriaPopover, {
           ...props,
-          ref,
+          ref: setPopoverRef,
           isNonModal: true,
           trigger: 'PreviewTrigger',
           placement: geometry.placement,
