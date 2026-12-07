@@ -115,41 +115,7 @@ function assertSourceMetadata(source) {
     || contrast.defaultPivot !== 'auto' || contrast.foregrounds !== 'per-shade'
     || !sameValue(contrast.pivots, CONTRAST_PIVOTS)) invalid('theme.scale.contrast');
   assertKeys(contrast, ['algorithms', 'defaultAlgorithm', 'defaultPivot', 'pivots', 'foregrounds'], 'theme.scale.contrast');
-  const surfaces = scale.surfaces;
-  const colorToken = (id) => source.tokens[id]?.type === 'color';
-  if (!isRecord(surfaces) || !colorToken(surfaces.ground) || !Array.isArray(surfaces.tints) || surfaces.tints.length === 0
-    || !surfaces.tints.every(colorToken) || !isRecord(surfaces.solids) || !isRecord(surfaces.layers)) invalid('theme.scale.surfaces');
-  assertKeys(surfaces, ['ground', 'tints', 'solids', 'layers'], 'theme.scale.surfaces');
-  for (const [id, steps] of Object.entries(surfaces.solids)) {
-    if (!colorToken(id) || !isRecord(steps) || Object.keys(steps).length === 0) invalid('theme.scale.surfaces.solids');
-    assertKeys(steps, ['light', 'dark'], `theme.scale.surfaces.solids.${id}`);
-    if (!Object.values(steps).every(colorToken)) invalid(`theme.scale.surfaces.solids.${id}`);
-  }
-  // Each layer's opaque token is a token of its own that no other surface table, the ground or another layer names.
-  const opaques = Object.values(surfaces.layers).flatMap((steps) => (isRecord(steps) && steps.opaque !== undefined ? [steps.opaque] : []));
-  const claimed = [surfaces.ground, ...Object.keys(surfaces.solids), ...Object.keys(surfaces.layers)];
-  if (new Set(opaques).size !== opaques.length || opaques.some((id) => !colorToken(id) || claimed.includes(id))) invalid('theme.scale.surfaces.layers');
-  for (const [id, steps] of Object.entries(surfaces.layers)) {
-    if (!colorToken(id) || Object.hasOwn(surfaces.solids, id) || !isRecord(steps)) invalid('theme.scale.surfaces.layers');
-    assertKeys(steps, ['light', 'dark', 'contrastFloor', 'opaque'], `theme.scale.surfaces.layers.${id}`);
-    if (steps.contrastFloor !== undefined && steps.contrastFloor !== true) invalid(`theme.scale.surfaces.layers.${id}`);
-    for (const colorScheme of ['light', 'dark']) {
-      // The token's own recipe in each scheme is a tint over transparent, so a palette fit can only change its tint and weight.
-      const { mix } = source.tokens[id].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[id];
-      if (!colorToken(steps[colorScheme]) || mix?.color !== TRANSPARENT || !colorToken(mix.token)) invalid(`theme.scale.surfaces.layers.${id}`);
-    }
-    if (steps.opaque === undefined) continue;
-    // The opaque token has the layer's mode branches, in any order, and its base and every branch are the layer's tint
-    // at the same weight over the ground, never a recipe of its own.
-    const layer = source.tokens[id];
-    const opaque = source.tokens[steps.opaque];
-    const modeKeys = Object.keys(layer.modes ?? {});
-    if (!sameValue(Object.keys(opaque.modes ?? {}).sort(), [...modeKeys].sort())) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
-    for (const [branch, opaqueBranch] of [[layer, opaque], ...modeKeys.map((key) => [layer.modes[key], opaque.modes[key]])]) {
-      if (branch.mix?.color !== TRANSPARENT || opaqueBranch.alias !== undefined || opaqueBranch.value !== undefined
-        || !sameValue(opaqueBranch.mix, { ...branch.mix, color: surfaces.ground })) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
-    }
-  }
+  assertScaleSurfaces(source);
   if (!isRecord(scale.defaults)) invalid('theme.scale.defaults');
   assertKeys(scale.defaults, ['standard', 'monochrome'], 'theme.scale.defaults');
   for (const [key, mode, references] of [
@@ -204,6 +170,53 @@ function assertSourceMetadata(source) {
         const token = source.tokens[variant[key]];
         if (token?.type !== type || token.unit !== unit) invalid(`theme.typography.roles.${role}.variants.${name}.${key}`);
       }
+    }
+  }
+}
+
+/**
+ * Check a source's Scale surface table against its tokens: the page colour, tints, solids and layers name colour tokens,
+ * each layer is a tint over transparent in each scheme, and each layer's opaque token is that tint at the same weight over
+ * the page colour in every branch. Every compiler that reads a source with a Scale block runs it.
+ *
+ * @param {object} source a token source whose `theme.scale` is present
+ */
+export function assertScaleSurfaces(source) {
+  const invalid = (path) => { throw new TypeError(`MUXUI_THEME_SOURCE_METADATA_INVALID: ${path}`); };
+  const { scale } = source.theme;
+  const surfaces = scale?.surfaces;
+  const colorToken = (id) => source.tokens[id]?.type === 'color';
+  if (!isRecord(surfaces) || !colorToken(surfaces.ground) || !Array.isArray(surfaces.tints) || surfaces.tints.length === 0
+    || !surfaces.tints.every(colorToken) || !isRecord(surfaces.solids) || !isRecord(surfaces.layers)) invalid('theme.scale.surfaces');
+  assertKeys(surfaces, ['ground', 'tints', 'solids', 'layers'], 'theme.scale.surfaces');
+  for (const [id, steps] of Object.entries(surfaces.solids)) {
+    if (!colorToken(id) || !isRecord(steps) || Object.keys(steps).length === 0) invalid('theme.scale.surfaces.solids');
+    assertKeys(steps, ['light', 'dark'], `theme.scale.surfaces.solids.${id}`);
+    if (!Object.values(steps).every(colorToken)) invalid(`theme.scale.surfaces.solids.${id}`);
+  }
+  // Each layer's opaque token is a token of its own that no other surface table, the ground or another layer names.
+  const opaques = Object.values(surfaces.layers).flatMap((steps) => (isRecord(steps) && steps.opaque !== undefined ? [steps.opaque] : []));
+  const claimed = [surfaces.ground, ...Object.keys(surfaces.solids), ...Object.keys(surfaces.layers)];
+  if (new Set(opaques).size !== opaques.length || opaques.some((id) => !colorToken(id) || claimed.includes(id))) invalid('theme.scale.surfaces.layers');
+  for (const [id, steps] of Object.entries(surfaces.layers)) {
+    if (!colorToken(id) || Object.hasOwn(surfaces.solids, id) || !isRecord(steps)) invalid('theme.scale.surfaces.layers');
+    assertKeys(steps, ['light', 'dark', 'contrastFloor', 'opaque'], `theme.scale.surfaces.layers.${id}`);
+    if (steps.contrastFloor !== undefined && steps.contrastFloor !== true) invalid(`theme.scale.surfaces.layers.${id}`);
+    for (const colorScheme of ['light', 'dark']) {
+      // The token's own recipe in each scheme is a tint over transparent, so a palette fit can only change its tint and weight.
+      const { mix } = source.tokens[id].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[id];
+      if (!colorToken(steps[colorScheme]) || mix?.color !== TRANSPARENT || !colorToken(mix.token)) invalid(`theme.scale.surfaces.layers.${id}`);
+    }
+    if (steps.opaque === undefined) continue;
+    // The opaque token has the layer's mode branches, in any order, and its base and every branch are the layer's tint
+    // at the same weight over the ground, never a recipe of its own.
+    const layer = source.tokens[id];
+    const opaque = source.tokens[steps.opaque];
+    const modeKeys = Object.keys(layer.modes ?? {});
+    if (!sameValue(Object.keys(opaque.modes ?? {}).sort(), [...modeKeys].sort())) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
+    for (const [branch, opaqueBranch] of [[layer, opaque], ...modeKeys.map((key) => [layer.modes[key], opaque.modes[key]])]) {
+      if (branch.mix?.color !== TRANSPARENT || opaqueBranch.alias !== undefined || opaqueBranch.value !== undefined
+        || !sameValue(opaqueBranch.mix, { ...branch.mix, color: surfaces.ground })) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
     }
   }
 }
@@ -404,8 +417,10 @@ function channelContrast(left, right) {
  */
 export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContrast }) {
   if (typeof maxWeight !== 'number' || !Number.isFinite(maxWeight) || maxWeight < 0 || maxWeight > 1) throw new TypeError('MUXUI_THEME_NUMBER_INVALID: maxWeight');
-  // Weights are searched in thousandths, so the cap is the last thousandth at or under it.
-  const cap = Math.floor(maxWeight * 1000);
+  // Weights are searched in thousandths, so the cap is the last thousandth at or under it. A product can round up to the
+  // next thousandth (0.11699999999999999 * 1000 is 117), so a step past the cap steps back.
+  const scaled = Math.floor(maxWeight * 1000);
+  const cap = scaled / 1000 > maxWeight ? scaled - 1 : scaled;
   if (ground[3] !== 1) return null;
   const solidChannels = channels(solid);
   let best = null;

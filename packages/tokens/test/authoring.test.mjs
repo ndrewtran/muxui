@@ -4,6 +4,7 @@ import { validateFamily } from '@muxui/schema';
 import { compilePureTokenGraph, cssValue } from '../src/core.mjs';
 import source from '../../../catalog/tokens/default-theme.json' with { type: 'json' };
 import { compileNativeTheme, compileTokenGraph, compileWebTheme } from '../src/index.mjs';
+import { compileFigmaExport } from '../src/figma.mjs';
 import { generatePalette } from '../src/scale-palette.mjs';
 import {
   NAMED_SHADES,
@@ -464,6 +465,9 @@ test('malformed surface layers are rejected, by the schema where it can say so a
     if (schemaRejects.includes(name)) assert.throws(() => validateFamily('token-source', invalid), /MUXUI_SCHEMA_INVALID/u, name);
     else validateFamily('token-source', invalid);
     assert.throws(() => generateScaleTheme({ ...inputs, source: invalid }), /MUXUI_THEME_SOURCE_METADATA_INVALID/u, name);
+    // The Node compilers and the Figma export hold the source to the same surface table.
+    const rejected = schemaRejects.includes(name) ? /MUXUI_SCHEMA_INVALID/u : /MUXUI_THEME_SOURCE_METADATA_INVALID/u;
+    for (const compile of [compileTokenGraph, compileWebTheme, (graphSource) => compileFigmaExport({ source: graphSource })]) assert.throws(() => compile(invalid), rejected, name);
   }
 });
 

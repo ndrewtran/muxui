@@ -12,7 +12,11 @@ The Node entry point exposes `compileTokenGraph`, `compileWebTheme`, and
 compiles the graph once and passes it to `webThemeFromGraph`. The browser-safe `@muxui/tokens/core` entry point owns
 the same graph resolver and CSS value formatting. Sources and overrides are
 validated before output; unsupported native recipes receive explicit
-diagnostics. Native transforms do not establish renderer support.
+diagnostics. Native transforms do not establish renderer support. A source
+with a Scale block is held to the same surface table rules as authoring
+(`MUXUI_THEME_SOURCE_METADATA_INVALID`), so these compilers, the requirement
+sets built on `compileTokenGraph` and the Figma export refuse a source the
+Scale path refuses.
 
 Type and spacing dimensions use their static `rem` defaults. Passing
 `{ responsive: true }` selects the stored fluid recipes. In React's stylesheet,
