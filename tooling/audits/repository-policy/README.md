@@ -96,7 +96,8 @@ deterministically with the release version, `private: false`, `publishConfig.tag
 that dist-tag, no scripts or development dependencies, the release commit as `gitHead`,
 and sibling edges as `^<version>` ranges. Each packed README's install guidance follows
 the dist-tag (`channelReadme` in `src/release-package.mjs`; a non-rc release installs
-without `@next`). The catalog's generated files are compiled for its version outside the
+without `@next`, and an rc release keeps the source README's channel guidance, which names
+both channels, unchanged). The catalog's generated files are compiled for its version outside the
 checkout, with the bindings' React range derived from the release's React version
 (`rendererVersionRange`: `^X.Y.0-0` for an rc, `^X.Y.Z` for a non-rc release), so the
 range always admits the React the set ships. Preparation audits every tarball against its declared entries, files, and
@@ -188,19 +189,19 @@ line in the summary. Either way, a version already on the registry, a missing `l
 or `next`, or any other dist-tag stops for a decision. `registry-preflight` mode
 runs the same read-only classification for the four versions and holds no credential.
 
-A failure prints a recovery plan and executes none of it. It reads the registry for each
-package the run attempted, because a failed `npm publish` can still have landed, and plans
-the next four-package release from that state: a package never attempted keeps its
-version; a `healthy` version (the candidate's bytes with provenance) stays published and
-the next release moves past it (the next rc, or for a non-rc release the next patch); a
-`bad-bytes` version is deprecated with Andrew's yes and moved past. An attempted package the registry does not show (`unverified`), the
-candidate's bytes without provenance (`unattested`), a version whose dist-tags any read in
-recovery (the final preflight's included) does not show as the release expected (`tags-unsettled`: its own tag at the version, the
-other where the preflight saw it), or a failed post-publication check stop for a decision: re-check the registry, never republish the same version, and
-deprecate nothing until the state is known. Only a settled plan prints the next
-`MUXUI_RELEASE_VERSIONS`. An rc plan says `latest` is not claimed or promoted; a non-rc
-plan says `latest` stays where each attempted publish left it until the next non-rc
-release.
+A failure prints a recovery report and decides nothing. Every registry read of the run is
+noted in a ledger (`createLedger` in `src/npm-publication.mjs`), so a read that showed a
+version published is never lost to a later stale or failed one. Recovery reads each
+package's version document and package document once more, and reports for each package
+whether its publish was attempted, where the version was seen published, the integrities
+and provenance metadata seen, the dist-tags last read beside the preflight's, how the last
+reads went, and any post-publication check that named it. Each row is `not attempted`,
+`published, matches the candidate` (only when every read agrees and no check named it), or
+`needs a decision` with its reasons. The report proposes no next version and no
+deprecation; its steps (`RECOVERY_STEPS`) stop, republish nothing, move no dist-tag, and
+leave the next release to be prepared by hand. Measured from the job's start
+(`PUBLISH_JOB_STARTED_AT`), `publish-set` starts no publish, npm command, preflight read or wait attempt that could run past the
+job's limit (`PUBLISH_JOB_MINUTES`, 180) less `REPORT_RESERVE_MINUTES` (5), so the report always prints.
 
 The tests are `test/release-set.test.mjs`, `test/release-manifest.test.mjs`,
 `test/release-lineage.test.mjs`, and `test/npm-publication.test.mjs`. The last runs the

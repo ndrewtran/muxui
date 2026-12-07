@@ -40,10 +40,14 @@ export const attestationDocument = (statement) => ({
  * `attestation(name, version)`. `faults`
  * names the package each failure hits: `refuse` (npm rejects the publish and writes nothing), `corrupt` (the
  * registry ends up with other bytes), `unattested` (no provenance attestation), `invisible` (the publish lands
- * and never becomes readable, as a registry that does not propagate), and `landThenFail` (the publish lands, the
- * command errors, and reads return 404 until `reveal(name)`, as a timeout after npm accepted the PUT).
+ * and never becomes readable, as a registry that does not propagate), `landThenFail` (the publish lands, the
+ * command errors, and reads return 404 until `reveal(name)`, as a timeout after npm accepted the PUT), and `delayed` (a map
+ * of package name to milliseconds: the publish lands, npm prints that the package is being processed, and reads return 404
+ * until that much time has passed on the fake clock, which the injected `sleep` advances), and `delayedTags` (a map of
+ * package name to milliseconds: the package document keeps the dist-tags it had before the publish until then).
+ * `latencyMs` is how long every request takes on the fake clock.
  */
-export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: defaultCommit = 'f'.repeat(40) } = {}) {
+export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: defaultCommit = 'f'.repeat(40), latencyMs = 0 } = {}) {
   const faults = { ...initialFaults };
   const packuments = new Map();
   const hidden = new Set();
@@ -52,6 +56,18 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
   const files = new Map();
   const statements = new Map();
   const redirected = new Set();
+  // The fake clock, in milliseconds: `io().sleep` advances it, and a delayed package becomes readable at its time.
+  let clock = 0;
+  const revealAt = new Map();
+  // Dist-tags a delayed package's document shows until its time: { at, tags }.
+  const staleTags = new Map();
+  const isHidden = (name) => {
+    if (revealAt.has(name) && clock >= revealAt.get(name)) {
+      revealAt.delete(name);
+      hidden.delete(name);
+    }
+    return hidden.has(name);
+  };
   const sri = (bytes) => `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
   const tarballUrl = (name, version) => `${REGISTRY}/${name}/-/${name.split('/')[1]}-${version}.tgz`;
   const attestationUrl = (name, version) => `${REGISTRY}/-/npm/v1/attestations/${name.replace('/', '%2f')}@${version}`;
@@ -77,6 +93,7 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
    */
   async function fetch(url, init = {}) {
     requests.push(String(url));
+    clock += latencyMs;
     if (!String(url).startsWith(`${REGISTRY}/`)) throw new Error(`the fake registry only serves ${REGISTRY}, not ${url}`);
     if (init.redirect !== 'error') throw new Error(`the read of ${url} would follow a redirect: it did not pass redirect: 'error'`);
     if (redirected.has(String(url))) throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') });
@@ -90,8 +107,11 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     const [, name, version] = /^(@[^/]+\/[^/]+)(?:\/([^/]+))?$/u.exec(String(url).slice(REGISTRY.length + 1)) ?? [];
     if (name === undefined) return respond(404, null);
     const packument = packuments.get(name);
-    if (!packument || hidden.has(name)) return respond(404, null);
-    if (version === undefined) return respond(200, packument);
+    if (!packument || isHidden(name)) return respond(404, null);
+    if (version === undefined) {
+      const stale = staleTags.get(name);
+      return respond(200, stale && clock < stale.at ? { ...packument, 'dist-tags': stale.tags } : packument);
+    }
     return packument.versions[version] ? respond(200, packument.versions[version]) : respond(404, null);
   }
 
@@ -109,6 +129,7 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     const bytes = readFileSync(file);
     const integrity = faults.corrupt?.includes(name) ? `sha512-${createHash('sha512').update(`other ${bytes.toString('base64')}`).digest('base64')}` : sri(bytes);
     const first = !packuments.has(name);
+    if (faults.delayedTags?.[name] !== undefined) staleTags.set(name, { at: clock + faults.delayedTags[name], tags: { ...packuments.get(name)?.['dist-tags'] } });
     // The publish workflow's provenance names the commit of its run, which the packed manifest records as gitHead.
     const { gitHead, tag: manifestTag } = JSON.parse(readArchive(bytes).get('package/package.json')?.toString('utf8') ?? '{}');
     const packument = add(name, version, integrity, { attested: !faults.unattested?.includes(name), bytes, commit: gitHead ?? defaultCommit });
@@ -116,9 +137,12 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     const tag = manifestTag || distTag;
     packument['dist-tags'][tag] = version;
     if (first) packument['dist-tags'].latest = version;
-    if (faults.invisible?.includes(name) || faults.landThenFail?.includes(name)) hidden.add(name);
+    if (faults.invisible?.includes(name) || faults.landThenFail?.includes(name) || faults.delayed?.[name] !== undefined) hidden.add(name);
+    if (faults.delayed?.[name] !== undefined) revealAt.set(name, clock + faults.delayed[name]);
     writes.push({ op: 'publish', name, version, tag, auth: token ? 'token' : 'oidc' });
     if (faults.landThenFail?.includes(name)) throw new Error(`npm error code ETIMEDOUT\nnpm error network request to ${REGISTRY}/${name} timed out after the registry accepted it`);
+    // Whether npm said the package is being processed, as npm-publication.mjs's own publish returns it.
+    return { processing: faults.delayed?.[name] !== undefined };
   }
 
   /**
@@ -133,7 +157,7 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     npmCalls.push(args.join(' '));
     if (args[0] === '--version') return { status: 0, stdout: '11.17.0\n', stderr: '' };
     const dependencies = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')).dependencies;
-    const documentOf = (name, version) => (hidden.has(name) ? undefined : packuments.get(name)?.versions[version]);
+    const documentOf = (name, version) => (isHidden(name) ? undefined : packuments.get(name)?.versions[version]);
     if (args[0] === 'install') {
       const missing = Object.entries(dependencies).filter(([name, version]) => !documentOf(name, version));
       if (missing.length > 0) return { status: 1, stdout: '', stderr: `npm error code ETARGET\nnpm error notarget No matching version found for ${missing[0].join('@')}.` };
@@ -152,9 +176,9 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     return { status: 1, stdout: '', stderr: `the fake npm does not run ${args.join(' ')}` };
   }
 
-  /** npm-publication.mjs's injectable IO with no real waiting and short polling. */
+  /** npm-publication.mjs's injectable IO with no real waiting (a sleep only advances the fake clock) and short polling. */
   const io = (extra = {}) => ({
-    fetch, runNpm: npm, sleep: async () => {}, log: () => {}, intervalMs: 0, versionAttempts: 2, tagAttempts: 2, installAttempts: 2, ...extra,
+    fetch, runNpm: npm, sleep: async (ms) => { clock += ms; }, now: () => clock, log: () => {}, intervalMs: 0, versionAttempts: 2, tagAttempts: 2, installAttempts: 2, ...extra,
   });
 
   return {
@@ -171,6 +195,8 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     writes,
     /** Ends a package's propagation delay: its reads show what landed. */
     reveal: (name) => hidden.delete(name),
+    /** The fake clock's time, in milliseconds since the registry was created. */
+    now: () => clock,
     /** The recorded state of one package, as the registry holds it now. */
     packument: (name) => packuments.get(name) ?? null,
     /** The provenance statement the registry serves for a version; edit it to change what the attestation says. */

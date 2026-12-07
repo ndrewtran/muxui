@@ -42,8 +42,8 @@ name: npm publish
 #   last package, it installs the four exact versions from the registry in a
 #   clean project, holds each to its authorized sha512, and runs
 #   `npm audit signatures`: each attestation must name those bytes, this commit,
-#   and this workflow on main. A failure prints a recovery plan (the next
-#   four-package release, from what the registry holds) and executes none of it.
+#   and this workflow on main. A failure prints a recovery report (what the
+#   registry reads showed of each package) and stops; it decides nothing.
 # - mode=registry-preflight: the publish preflight alone for the four versions,
 #   read-only against the public registry, with no environment or credentials.
 #
@@ -353,9 +353,12 @@ jobs:
     if: inputs.mode == 'publish' && github.ref == 'refs/heads/main'
     needs: prepare
     runs-on: ubuntu-latest
-    # The read-back allows about 5 minutes for a version and 10 for its dist-tags, for each of the four packages,
-    # and the post-publication install about 5 more.
-    timeout-minutes: 90
+    # The read-back allows about 15 minutes for a version and 15 for its dist-tags, so up to about 120 minutes
+    # for the four packages; the post-publication install and signature audit retry for about 5 minutes each.
+    # A job that times out prints no recovery report, so publish-set, measuring from the job's start, starts
+    # nothing that could run past this limit less 5 minutes for the report and the runner's setup
+    # (PUBLISH_JOB_MINUTES and REPORT_RESERVE_MINUTES in npm-publication.mjs).
+    timeout-minutes: 180
     # The environment scopes the temporary NPM_TOKEN secret, limits deployments to main, and records
     # them. It has no required reviewer. One job publishes the whole set.
     environment: npm-publish
@@ -370,6 +373,11 @@ jobs:
       group: npm-publish
       cancel-in-progress: false
     steps:
+      # The job's start, before any other setup, so publish-set can stop in time to print the recovery report
+      # inside timeout-minutes (PUBLISH_JOB_MINUTES in npm-publication.mjs).
+      - name: Record the job start
+        run: echo "PUBLISH_JOB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+
       # Only the publication script, the set reader it imports, and the set it
       # reads; the candidate comes from the uploaded artifact.
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -418,8 +426,7 @@ jobs:
       # document is read first; the packument's dist-tags can stay CDN-cached for
       # minutes after a publish, so both reads retry. Then the post-publication
       # check installs the set from the registry and runs npm audit signatures.
-      # The first failure stops the set and prints the recovery plan, which it
-      # does not run.
+      # The first failure stops the set and prints the recovery report.
       - name: Publish the set in order
         env:
           CANDIDATE_DIR: ${{ runner.temp }}/npm-candidate
