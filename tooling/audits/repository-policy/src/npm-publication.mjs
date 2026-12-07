@@ -746,11 +746,11 @@ function note(ledger, name, { versionRead, packageRead } = {}) {
     if (packageRead.status === 200 && packageRead.body) {
       // A copy: what this read showed, whatever later happens to the document it came from.
       const tags = { ...packageRead.body['dist-tags'] };
-      const listed = packageRead.body.versions?.[entry.version];
-      if (listed) {
+      // The version's key is the evidence, whatever its value (npm has served null entries).
+      if (Object.hasOwn(packageRead.body.versions ?? {}, entry.version)) {
         entry.listed = true;
         saw('the package document listed it');
-        const integrity = listed.dist?.integrity;
+        const integrity = packageRead.body.versions[entry.version]?.dist?.integrity;
         if (integrity && !entry.integrities.includes(integrity)) entry.integrities.push(integrity);
       }
       for (const [tag, target] of Object.entries(tags)) if (target === entry.version) saw(`the ${tag} dist-tag pointed at it`);

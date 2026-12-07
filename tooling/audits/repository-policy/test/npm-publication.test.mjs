@@ -1381,3 +1381,24 @@ test('a post-publication check that names only packages outside the release is s
   assert.equal(printed.filter((line) => line.includes('fixture-dependency')).length, 1, printed.join('\n'));
   assert.equal(printed[1], `Set: ${report.notes[0]}`);
 });
+
+test('a version listed with a null entry in the package document stays evidence after a stale read', async () => {
+  // The version document answers 404; only the first package document has the version's key, with a null value.
+  let packageReads = 0;
+  const { registry, error, report, lines, row } = await stoppedReport({
+    io: (fake) => ({
+      fetch: async (url, init) => {
+        const response = await fake.fetch(url, init);
+        if (url !== `${npm.REGISTRY}/${schema}` || (packageReads += 1) !== 1) return response;
+        const body = structuredClone(await response.json());
+        body.versions['0.0.1'] = null;
+        return respond(200, body);
+      },
+    }),
+  });
+  assert.equal(error.title, 'Version exists');
+  assert.deepEqual(registry.writes, []);
+  assert.equal(row(schema).state, 'needs a decision');
+  assert.deepEqual(row(schema).seen, ['the package document listed it']);
+  assertDecisionOnly({ report, lines });
+});
