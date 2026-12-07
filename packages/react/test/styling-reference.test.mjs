@@ -811,7 +811,7 @@ test('reduced motion: two public inputs and the internal marker overlays carry, 
   assert.ok(motion.includes('systemReduced || hasReducedScope(node) || hasReducedScope(triggerNode)'));
   assert.ok(motion.includes("const REDUCED_MARKER = 'data-muxui-motion-reduced'") && motion.includes('current !== node && current.hasAttribute(REDUCED_MARKER)'));
   assert.ok(overlays.includes("toggleAttribute('data-muxui-motion-reduced', reduced)"));
-  assert.equal(all.get('button').overrides.motion, 'Mux UI treats motion as reduced when the system asks for it (`prefers-reduced-motion: reduce`) or when `data-muxui-motion="reduced"` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger\'s ancestors. Some overlays copy that result onto an internal `data-muxui-motion-reduced` marker; it is not an input.');
+  assert.equal(all.get('button').overrides.motion, 'Mux UI treats motion as reduced when the system asks for it (`prefers-reduced-motion: reduce`) or when `data-muxui-motion="reduced"` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger\'s ancestors. Every overlay copies that result onto an internal `data-muxui-motion-reduced` marker on its portalled element, and Mux UI reads the marker for the content inside the overlay, overlays opened from there included. The marker is internal: do not set it.');
   assert.deepEqual(facts.motion, { mediaQuery: 'prefers-reduced-motion: reduce', scopeAttribute: 'data-muxui-motion', scopeValue: 'reduced', marker: 'data-muxui-motion-reduced' });
   // The cause counts are the stylesheet's own, counted again by pattern: selectors on the internal marker beside selectors on the
   // public attribute and media blocks, not three independent triggers.

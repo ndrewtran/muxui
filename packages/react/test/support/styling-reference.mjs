@@ -1372,9 +1372,9 @@ function tokenGroups({ artifact, name, facts }) {
   ];
 }
 
-/** The reduced-motion paragraph, from what motion.mjs reads: two public inputs and an internal marker that is not an input. */
+/** The reduced-motion paragraph, from what motion.mjs reads: two public inputs, and an internal marker overlays carry for their content. */
 function motionParagraph({ mediaQuery, scopeAttribute, scopeValue, marker }) {
-  return `Mux UI treats motion as reduced when the system asks for it (\`${mediaQuery}\`) or when \`${scopeAttribute}="${scopeValue}"\` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger's ancestors. Some overlays copy that result onto an internal \`${marker}\` marker; it is not an input.`;
+  return `Mux UI treats motion as reduced when the system asks for it (\`${mediaQuery}\`) or when \`${scopeAttribute}="${scopeValue}"\` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger's ancestors. Every overlay copies that result onto an internal \`${marker}\` marker on its portalled element, and Mux UI reads the marker for the content inside the overlay, overlays opened from there included. The marker is internal: do not set it.`;
 }
 
 function importantOf({ rows, facts }) {
