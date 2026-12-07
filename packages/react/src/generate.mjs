@@ -514,13 +514,14 @@ const readmeCompositionGuidance = ['menu', 'list-box', 'grid-list', 'virtualizer
 const readmeGuidance = `
 ## Support
 
-This package is a prerelease on the \`next\` dist-tag of the npm registry. It
-contains only the standalone \`web.react\` renderer and its internal runtime
-dependencies. Every Mux UI component export is experimental; no stable,
-secondary-renderer, or cross-platform support is claimed. No
-assistive-technology support is claimed: automated accessibility, keyboard,
-and focus checks run, and manual and screen-reader testing has not been done
-(\`generated/release.json\` lists what is unverified).
+Release candidates ship on the \`next\` dist-tag of the npm registry; non-rc
+releases ship on \`latest\`. The package contains only the standalone
+\`web.react\` renderer and its internal runtime dependencies. Every Mux UI
+component export is experimental; no stable, secondary-renderer, or
+cross-platform support is claimed. No assistive-technology support is claimed:
+automated accessibility, keyboard, and focus checks run, and manual and
+screen-reader testing has not been done (\`generated/release.json\` lists what
+is unverified).
 
 ## Install
 
@@ -530,7 +531,7 @@ Install the prerelease from the \`next\` dist-tag on npm:
 pnpm add @muxui/react@next
 \`\`\`
 
-It requires Node.js \`${manifest.engines.node}\`, React \`${manifest.peerDependencies.react}\`, and React DOM \`${manifest.peerDependencies['react-dom']}\`. npm also points \`latest\` at the first published version; that is not a stable or \`latest\` support claim.
+It requires Node.js \`${manifest.engines.node}\`, React \`${manifest.peerDependencies.react}\`, and React DOM \`${manifest.peerDependencies['react-dom']}\`. \`latest\` is a release channel, not a stable or support claim.
 
 ## Usage
 

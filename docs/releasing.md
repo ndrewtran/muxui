@@ -35,12 +35,7 @@ For a non-rc set, packing also:
   manifest check and the installed resolver accept the React it ships with;
 - rewrites each packed README's install guidance for `latest`
   (`pnpm add @muxui/react`, no `@next`). The repository's READMEs keep the rc
-  guidance.
-
-An rc set packs each README with its install guidance unchanged, but where the
-source still says the package ships only as rc prereleases, or that `latest`
-points at its first version, the packed README says that non-rc releases ship on
-`latest` instead.
+  install guidance and name both channels, and an rc set packs them unchanged.
 
 ## Dry run
 

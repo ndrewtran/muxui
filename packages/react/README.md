@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:887cb7e5c3b6b76d0542c8c019baf8d15db379b306f55710fcd3730006e3d2ef -->
+<!-- @generated-content-sha256: sha256:a84fd403c29298be9f921664be395cde0c6498b82466cd5b22bac617fa4c82fa -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -10,13 +10,14 @@ The standalone Mux UI renderer for React.
 
 ## Support
 
-This package is a prerelease on the `next` dist-tag of the npm registry. It
-contains only the standalone `web.react` renderer and its internal runtime
-dependencies. Every Mux UI component export is experimental; no stable,
-secondary-renderer, or cross-platform support is claimed. No
-assistive-technology support is claimed: automated accessibility, keyboard,
-and focus checks run, and manual and screen-reader testing has not been done
-(`generated/release.json` lists what is unverified).
+Release candidates ship on the `next` dist-tag of the npm registry; non-rc
+releases ship on `latest`. The package contains only the standalone
+`web.react` renderer and its internal runtime dependencies. Every Mux UI
+component export is experimental; no stable, secondary-renderer, or
+cross-platform support is claimed. No assistive-technology support is claimed:
+automated accessibility, keyboard, and focus checks run, and manual and
+screen-reader testing has not been done (`generated/release.json` lists what
+is unverified).
 
 ## Install
 
@@ -26,7 +27,7 @@ Install the prerelease from the `next` dist-tag on npm:
 pnpm add @muxui/react@next
 ```
 
-It requires Node.js `>=24.19.0 <27`, React `>=19.2.0 <20`, and React DOM `>=19.2.0 <20`. npm also points `latest` at the first published version; that is not a stable or `latest` support claim.
+It requires Node.js `>=24.19.0 <27`, React `>=19.2.0 <20`, and React DOM `>=19.2.0 <20`. `latest` is a release channel, not a stable or support claim.
 
 ## Usage
 

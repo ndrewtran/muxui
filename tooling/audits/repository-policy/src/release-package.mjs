@@ -51,44 +51,31 @@ export function rewritePackedManifest({ packed, entry, versions, sourceRevision 
   return candidate;
 }
 
-// The packed README's channel guidance. The source READMEs describe the rc channel (`next`); a non-rc release rewrites
-// these exact passages at pack time, and a passage that is missing fails the pack rather than shipping rc guidance.
+// The packed README's channel guidance. The source READMEs install from the rc channel (`next`) and name both channels, so
+// an rc release packs them unchanged; a non-rc release rewrites these exact passages at pack time, and a passage that is
+// missing fails the pack rather than shipping rc guidance.
 const latestGuidance = [
   // @muxui/schema, @muxui/catalog, and @muxui/tooling.
   [
-    'This package ships only as `-rc.N` prereleases on the `next` dist-tag of npm.\nEvery export is experimental, and no stable or support claim is made. npm also\npoints `latest` at a package\'s first published version; that is not a stable or\n`latest` support claim.',
+    'Release candidates ship as `-rc.N` prereleases on the `next` dist-tag of npm;\nnon-rc releases ship on `latest`. Every export is experimental, and no stable or\nsupport claim is made: `latest` is a release channel, not a support claim.',
     'This version is a non-rc release on the `latest` dist-tag of npm; release\ncandidates ship as `-rc.N` prereleases on `next`. Every export is experimental,\nand no stable or support claim is made: `latest` is a release channel, not a\nsupport claim.',
   ],
   // @muxui/react.
   [
-    'This package is a prerelease on the `next` dist-tag of the npm registry.',
-    'This version is a non-rc release on the `latest` dist-tag of the npm registry.',
+    'Release candidates ship on the `next` dist-tag of the npm registry; non-rc\nreleases ship on `latest`.',
+    'This version is a non-rc release on the `latest` dist-tag of the npm registry;\nrelease candidates ship on `next`.',
   ],
   ['Install the prerelease from the `next` dist-tag on npm:', 'Install the release from the `latest` dist-tag on npm:'],
-  [
-    ' npm also points `latest` at the first published version; that is not a stable or `latest` support claim.',
-    ' `latest` is a release channel, not a stable or support claim; release candidates ship on `next`.',
-  ],
 ];
 const nextInstall = /(@muxui\/[a-z0-9-]+)@next\b/gu;
-// What an rc release packs in place of the passages written when every release was an rc, which stopped being true once
-// `latest` carried a non-rc release. A README that no longer holds them packs unchanged.
-const nextGuidance = [
-  [
-    latestGuidance[0][0],
-    'This version is a `-rc.N` release candidate on the `next` dist-tag of npm;\nnon-rc releases ship on `latest`. Every export is experimental, and no stable\nor support claim is made: `latest` is a release channel, not a support claim.',
-  ],
-  [latestGuidance[3][0], ' Non-rc releases ship on `latest`, a release channel and not a stable or support claim.'],
-];
 
 /**
- * The README `name` packs for a release to `distTag`. The rc channel (`next`) packs the source README with `nextGuidance`
- * applied. A non-rc
+ * The README `name` packs for a release to `distTag`. The rc channel (`next`) packs the source README unchanged. A non-rc
  * release (`latest`) installs without a dist-tag (`pnpm add @muxui/react`) and describes the `latest` channel; it throws
  * unless the source README holds the rc guidance it replaces.
  */
 export function channelReadme(text, { name, distTag }) {
-  if (distTag === 'next') return nextGuidance.reduce((rewritten, [from, to]) => rewritten.replace(from, to), text);
+  if (distTag === 'next') return text;
   if (distTag !== 'latest') throw new Error(`P2_1_PACK_GUIDANCE_INVALID: ${name}: no README guidance for the dist-tag ${JSON.stringify(distTag)}`);
   let rewritten = text;
   let replaced = 0;
