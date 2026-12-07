@@ -309,6 +309,8 @@ test('the weight cap is a number from 0 to 1, floored to the thousandths the fit
   // Black over white reaches black only at full weight, so the fit stops at the cap.
   const fit = (maxWeight) => fitScaleSurface({ ground: [255, 255, 255, 1], solid: '#000000', tints: { black: [0, 0, 0, 1] }, maxWeight });
   assert.equal(fit(0.1255).weight, 0.125);
+  // 0.3 * 0.39 is 0.11699999999999999, which times 1000 rounds up to 117: the fit still stays under it.
+  assert.equal(fit(0.3 * 0.39).weight, 0.116);
   assert.equal(fit(0.9).weight, 0.9);
   assert.equal(fit(1).weight, 1);
   for (const maxWeight of [2, -0.1, Number.NaN, Number.POSITIVE_INFINITY, '0.5', null]) {

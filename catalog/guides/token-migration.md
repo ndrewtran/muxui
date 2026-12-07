@@ -100,7 +100,9 @@ Presets shift more, since each keeps the default strengths over its own
 neutrals: across the shipped themes, schemes and the two states, 52 of 64 move
 by more than 1/255, up to 18/255 (dark Monochrome Mountain Meadow pressed goes
 from `#176753` to `#056752`). Over `surface.raised` or `surface.subtle` they
-read a step darker. Both now follow
+follow that surface, so they differ from the page by scheme: slightly darker
+in light and slightly lighter in dark (default dark hover paints `#1b1a18`
+over the page, `#1d1c1a` over raised and `#22201e` over subtle). Both now follow
 `semantic.color.neutral-50`, not `semantic.color.neutral-14` or the neutral
 references: a document that changed only neutral-14 no longer moves the hover
 surface, and an override of neutral-50, or a Scale neutral palette, moves both.

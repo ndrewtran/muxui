@@ -417,8 +417,10 @@ function channelContrast(left, right) {
  */
 export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContrast }) {
   if (typeof maxWeight !== 'number' || !Number.isFinite(maxWeight) || maxWeight < 0 || maxWeight > 1) throw new TypeError('MUXUI_THEME_NUMBER_INVALID: maxWeight');
-  // Weights are searched in thousandths, so the cap is the last thousandth at or under it.
-  const cap = Math.floor(maxWeight * 1000);
+  // Weights are searched in thousandths, so the cap is the last thousandth at or under it. A product can round up to the
+  // next thousandth (0.11699999999999999 * 1000 is 117), so a step past the cap steps back.
+  const scaled = Math.floor(maxWeight * 1000);
+  const cap = scaled / 1000 > maxWeight ? scaled - 1 : scaled;
   if (ground[3] !== 1) return null;
   const solidChannels = channels(solid);
   let best = null;
