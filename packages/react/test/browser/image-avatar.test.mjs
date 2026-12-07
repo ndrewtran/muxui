@@ -88,8 +88,7 @@ const teal = 'rgb(0, 128, 128)';
 const black = 'rgb(0, 0, 0)';
 const square = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="teal"/></svg>';
 
-// Chromium only: a Firefox or WebKit run of this cross-engine file skips it.
-test('Image and Avatar load, recover, preserve native callbacks, and hydrate in light/dark themes', { timeout: 90_000, skip: !browserEngines().includes('chromium') }, async () => {
+async function loadRecoverHydrate(engine) {
   // /slow-* responses wait here until released, so loading states are observable.
   const heldSources = [];
   const releaseSlowSources = () => heldSources.splice(0).forEach((release) => release());
@@ -116,7 +115,7 @@ test('Image and Avatar load, recover, preserve native callbacks, and hydrate in 
   });
   let browser;
   try {
-    browser = await launchBrowser();
+    browser = await launchBrowser(engine);
     const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -240,7 +239,13 @@ test('Image and Avatar load, recover, preserve native callbacks, and hydrate in 
     await browser?.close();
     await close();
   }
-});
+}
+
+for (const engine of browserEngines()) {
+  // WebKit's first screenshot of this page waits for its web fonts and times out, on macOS and Linux alike.
+  const skip = engine === 'webkit' && 'WebKit\'s first screenshot here times out waiting for fonts';
+  test(`Image and Avatar load, recover, preserve native callbacks, and hydrate in light/dark themes in ${engine}`, { timeout: 90_000, skip }, () => loadRecoverHydrate(engine));
+}
 
 // Server markup only. The 1.5 line height stands in for a host's taller
 // inherited line, which a 20px avatar must still fit and centre.
