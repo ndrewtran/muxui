@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
-import { MUXUI_THEME_ACTION_BACKGROUNDS } from '../../generated/themes.mjs';
+import { MUXUI_THEME_ACTION_BACKGROUNDS, MUXUI_THEME_PRESETS } from '../../generated/themes.mjs';
 import { contrastRatio } from '../support/contrast.mjs';
 import { browserEngines, launchBrowser, packageRoot } from './harness.mjs';
 
@@ -13,7 +13,11 @@ import { browserEngines, launchBrowser, packageRoot } from './harness.mjs';
 // every theme preset, in standard and more contrast, at one size, since size never changes colour. Each scope sits inside a page of the other scheme, so its
 // colours are its own scope's, not the page's, and paints its own page colour, which the translucent surfaces tint.
 const [stylesheet, themes] = await Promise.all(['styles', 'themes'].map((name) => readFile(resolve(packageRoot, `generated/${name}.css`), 'utf8')));
-const presets = [...new Set([...themes.matchAll(/\[data-muxui-theme='([a-z-]+)'\]/gu)].map(([, id]) => id))];
+// Every preset the package ships, each inside another preset whose action colours differ in both schemes, so a preset whose
+// stylesheet rule goes missing still has its scopes here and shows the other preset's palette there, not the default's.
+const presets = MUXUI_THEME_PRESETS.map(({ id }) => id);
+const actions = (preset) => Object.values(MUXUI_THEME_ACTION_BACKGROUNDS[preset]);
+const around = (preset) => presets.find((other) => actions(other).every((color, index) => color !== actions(preset)[index]));
 // Each surface with the text role drawn on it.
 const surfaces = { background: 'default', canvas: 'default', subtle: 'default', raised: 'default', strong: 'on-strong' };
 const tintWeight = 0.05;
@@ -23,7 +27,8 @@ const scopes = (scheme) => [null, ...presets].flatMap((preset) => ['standard', '
   const name = `${preset ?? 'default'} ${scheme} ${contrast}`;
   const theme = preset ? ` data-muxui-theme="${preset}"` : '';
   const cells = Object.entries(surfaces).map(([surface, text]) => `<div data-surface="${surface}" style="display:flex;gap:8px;padding:8px;background:var(--muxui-semantic-surface-${surface});color:var(--muxui-semantic-content-${text})">${avatars}</div>`).join('');
-  return { name, preset, markup: `<section data-scope="${name}"${theme} data-muxui-color-scheme="${scheme}" data-muxui-contrast="${contrast}" style="background:var(--muxui-semantic-surface-background)">${cells}</section>` };
+  const section = `<section data-scope="${name}"${theme} data-muxui-color-scheme="${scheme}" data-muxui-contrast="${contrast}" style="background:var(--muxui-semantic-surface-background)">${cells}</section>`;
+  return { name, preset, markup: preset ? `<div data-muxui-theme="${around(preset)}">${section}</div>` : section };
 }));
 const documentFor = (scheme) => `<!doctype html><html data-muxui-color-scheme="${scheme === 'light' ? 'dark' : 'light'}"><head><meta charset="utf-8"><style>${stylesheet}</style><style>${themes}</style></head>`
   + `<body style="margin:0;background:var(--muxui-semantic-surface-canvas)">${scopes(scheme).map(({ markup }) => markup).join('')}</body></html>`;
