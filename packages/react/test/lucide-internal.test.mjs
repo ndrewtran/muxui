@@ -216,8 +216,9 @@ test('MuxUI affordances render the Lucide glyph mapping as decorative SVGs', () 
     assert.equal(input.getAttribute('aria-label'), null);
   }
   const treeIcon = dom.window.document.querySelector('.muxui-tree__toggle svg');
-  assert.equal(treeIcon?.getAttribute('fill'), 'currentColor');
-  assert.equal(treeIcon?.getAttribute('stroke-width'), '0');
+  // A stroked chevron, as Select and ComboBox draw theirs, not a filled wedge.
+  assert.equal(treeIcon?.getAttribute('fill'), 'none');
+  assert.equal(treeIcon?.getAttribute('stroke'), 'currentColor');
   const calendarIcons = dom.window.document.querySelectorAll('.muxui-date-trigger svg');
   assert.equal(calendarIcons.length, 2);
   for (const icon of calendarIcons) {

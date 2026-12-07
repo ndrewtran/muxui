@@ -82,17 +82,24 @@ all four. Release preparation (`src/release-prepare.mjs`), the packed-entry test
 stays private, and the source manifests of the set stay private too: packing sets
 `private: false` on the candidate copy only.
 
-`MUXUI_RELEASE_VERSIONS=<name>=<version>,...` gives every member one version, an rc of
-its source version (`<source version>-rc.N`; `@muxui/react` is `0.1.0-rc.N`); an empty
-or missing version is refused. The workflow builds the variable from its four required
-version inputs. Without the variable, a local preparation takes `-rc.1` for each
-member. Whether each version is the registry's next is the workflow's registry
-preflight, which a dry run runs before it prepares.
+`MUXUI_RELEASE_VERSIONS=<name>=<version>,...` gives every member one version: all an rc
+of their source version (`<source version>-rc.N`; `@muxui/react` is `0.1.0-rc.N`), or
+all a non-rc plain `X.Y.Z`, which need not match the source. A set that mixes the two,
+or an empty or missing version, is refused. The workflow builds the variable from its
+four required version inputs. Without the variable, a local preparation takes `-rc.1`
+for each member. Whether each version is what the registry admits is the workflow's
+registry preflight, which a dry run runs before it prepares.
 
-Each tarball is repacked deterministically with the rc version, `private: false`, no
-scripts or development dependencies, the release commit as `gitHead`, and sibling edges
-as `^<rc>` ranges. The catalog's generated files are compiled for its rc outside the
-checkout. Preparation audits every tarball against its declared entries, files, and
+The dist-tag follows from the versions (`releaseDistTag` in `src/release-set.mjs`): `next`
+for an rc set, `latest` for a non-rc set, never an input. Each tarball is repacked
+deterministically with the release version, `private: false`, `publishConfig.tag` set to
+that dist-tag, no scripts or development dependencies, the release commit as `gitHead`,
+and sibling edges as `^<version>` ranges. Each packed README's install guidance follows
+the dist-tag (`channelReadme` in `src/release-package.mjs`; a non-rc release installs
+without `@next`). The catalog's generated files are compiled for its version outside the
+checkout, with the bindings' React range derived from the release's React version
+(`rendererVersionRange`: `^X.Y.0-0` for an rc, `^X.Y.Z` for a non-rc release), so the
+range always admits the React the set ships. Preparation audits every tarball against its declared entries, files, and
 dependencies (a third-party dependency must be a registry range or dist-tag equal to
 the source's, so no path, link, Git, URL, shorthand, or alias passes), checks that each
 React descriptor binding is exported by its installed module and stamps the descriptor
@@ -110,9 +117,11 @@ what it records instead of trusting it: the catalog bundle against its declared 
 sidecars, module, and release record, the contract versions, the renderer descriptor
 and its export identities, the lockfile and token source as committed at the release
 commit, and the `react` correlation block (lockfile, generated outputs, catalog, token
-and binding-spec identities, and the icon visual contract). It rejects repacked bytes
-under a version, a package missing from the tuple, and a package or descriptor built
-from another commit or release.
+and binding-spec identities, and the icon visual contract), and the publication's
+dist-tag from the packed versions, which every tarball's `publishConfig.tag` must equal.
+It rejects repacked bytes under a version, a package missing from the tuple, a package or
+descriptor built from another commit or release, and a dist-tag the versions do not
+name.
 
 `.github/workflows/npm-publish.yml` builds a candidate once. `src/release-lineage.mjs`
 is the part of that workflow that reads GitHub runs and checks the candidate set. A dry
@@ -132,7 +141,7 @@ job starts.
 ### Ordered publication, verification, and recovery
 
 One `publish` job, in the `npm-publish` environment (main only, no required reviewer),
-publishes the set to `next` in publish order. Starting `mode=publish` on `main`
+publishes the set to its dist-tag in publish order. Starting `mode=publish` on `main`
 publishes, so Andrew's yes for the exact release is a process rule GitHub does not
 check. The job is the only job with `id-token: write`. A package that exists on npm
 publishes through trusted publishing, which needs its own trusted publisher, set up with
@@ -151,14 +160,16 @@ The job checks out only `src/npm-publication.mjs`, `src/release-set.mjs`, and
 
 - `verify-candidate` reads the downloaded artifact the way the job must trust it:
   exactly the four tarballs and the manifest, the manifest for this commit at the
-  versions the inputs name, every tarball the manifest's recorded sha512. The
+  versions the inputs name and publishing to the dist-tag they name, every tarball the
+  manifest's recorded sha512. The
   `tarball-sha512` input authorizes exactly those four integrities, in any order.
 - `publish-set` preflights every package read-only, so a collision or a broken `next`
   lineage anywhere stops the release before the first publish. Then, per package in
-  order, it rechecks for drift, runs `npm publish --tag next --provenance --access
-  public`, and reads back the version document (integrity and SLSA provenance) and the
-  dist-tags (`next` is the candidate, `latest` unchanged or set by the registry on a
-  first publish). Last, `verifyPublished` installs the four exact versions from the
+  order, it rechecks for drift, runs `npm publish --tag <the manifest's dist-tag>
+  --provenance --access public`, and reads back the version document (integrity and
+  SLSA provenance) and the dist-tags: for an rc, `next` is the candidate and `latest`
+  unchanged or set by the registry on a first publish; for a non-rc release, `latest` is
+  the version and `next` unchanged. Last, `verifyPublished` installs the four exact versions from the
   registry into a clean project outside the checkout (npm configuration empty but for
   the registry, scripts ignored, the install retried while the registry's install
   metadata lags), holds each installed integrity to the authorized sha512, and runs
@@ -168,22 +179,28 @@ The job checks out only `src/npm-publication.mjs`, `src/release-set.mjs`, and
   `.github/workflows/npm-publish.yml` of this repository on `refs/heads/main`. No
   registry read follows a redirect. The first failure stops the set.
 
-Each package's version rule: `<base>-rc.N`, where a first publish (package absent) is
-its `rc.1` and a later one is the number after the rc `next` points at, on the same base,
-or the `rc.1` of a strictly higher base. A version already on the registry, a missing
-`latest` or `next`, or any other dist-tag stops for a decision. `registry-preflight` mode
+Each package's version rule for an rc release: `<base>-rc.N`, where a first publish
+(package absent) is its `rc.1` and a later one is the number after the rc `next` points
+at, on the same base, or the `rc.1` of a strictly higher base. A non-rc release needs the
+package to exist already (a first publish would leave no `next`) and has no ordering
+rule; a version below the current `latest` or `next` prints a notice annotation and a
+line in the summary. Either way, a version already on the registry, a missing `latest`
+or `next`, or any other dist-tag stops for a decision. `registry-preflight` mode
 runs the same read-only classification for the four versions and holds no credential.
 
 A failure prints a recovery plan and executes none of it. It reads the registry for each
 package the run attempted, because a failed `npm publish` can still have landed, and plans
 the next four-package release from that state: a package never attempted keeps its
 version; a `healthy` version (the candidate's bytes with provenance) stays published and
-the next release moves past it; a `bad-bytes` version is deprecated with Andrew's yes and
-moved past. An attempted package the registry does not show (`unverified`), the
-candidate's bytes without provenance (`unattested`), or a failed post-publication check
-stop for a decision: re-check the registry, never republish the same version, and
+the next release moves past it (the next rc, or for a non-rc release the next patch); a
+`bad-bytes` version is deprecated with Andrew's yes and moved past. An attempted package the registry does not show (`unverified`), the
+candidate's bytes without provenance (`unattested`), a version whose dist-tags any read in
+recovery (the final preflight's included) does not show as the release expected (`tags-unsettled`: its own tag at the version, the
+other where the preflight saw it), or a failed post-publication check stop for a decision: re-check the registry, never republish the same version, and
 deprecate nothing until the state is known. Only a settled plan prints the next
-`MUXUI_RELEASE_VERSIONS`.
+`MUXUI_RELEASE_VERSIONS`. An rc plan says `latest` is not claimed or promoted; a non-rc
+plan says `latest` stays where each attempted publish left it until the next non-rc
+release.
 
 The tests are `test/release-set.test.mjs`, `test/release-manifest.test.mjs`,
 `test/release-lineage.test.mjs`, and `test/npm-publication.test.mjs`. The last runs the

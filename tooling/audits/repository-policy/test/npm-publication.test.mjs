@@ -31,10 +31,12 @@ const temporaryToken = 'npm_temporary_first_publish_token';
 let sequence = 0;
 /**
  * A candidate directory as the publish job downloads it (the set's tarballs and one portfolio manifest) with the
- * environment that names it. `revision` builds the whole release at another commit.
+ * environment that names it. `revision` builds the whole release at another commit; `edit(files)` changes the tuple's
+ * files before they are packed.
  */
-function candidateOf({ versions = {}, revision = commit } = {}) {
+function candidateOf({ versions = {}, revision = commit, edit } = {}) {
   const tuple = tupleFixture({ versions, commits: Object.fromEntries(names.map((name) => [name, revision])) });
+  edit?.(tuple.files);
   const artifacts = artifactsOf(tuple, { revision });
   const manifest = manifestOf(artifacts, { source: { revision, tree } });
   const directory = join(scratch, `candidate-${sequence += 1}`);
@@ -92,8 +94,8 @@ const dryRunGithub = (overrides = {}, at = commit) => async (path) => {
 };
 
 test('every package has its own rc rule: a first publish is its rc.1, a later one the next number over next', () => {
-  assert.deepEqual(npm.parseCandidate(catalog, '3.0.0-rc.3'), { base: '3.0.0', rc: 3 });
-  for (const invalid of ['3.0.0', '3.0.0-rc.0', '3.0.0-rc.01', '3.0.0-beta.1', ' 3.0.0-rc.2', '3.0.0-rc.2\n', '', undefined]) {
+  assert.deepEqual(npm.parseCandidate(catalog, '3.0.0-rc.3'), { channel: 'rc', base: '3.0.0', rc: 3, distTag: 'next' });
+  for (const invalid of ['3.0.0-rc.0', '3.0.0-rc.01', '3.0.0-beta.1', ' 3.0.0-rc.2', '3.0.0-rc.2\n', '', undefined]) {
     assert.throws(() => npm.parseCandidate(catalog, invalid), /not an admitted candidate version for @muxui\/catalog/u, String(invalid));
   }
   // @muxui/react stays pinned to 0.1.0-rc.N (Roadmap R1 exit).
@@ -141,7 +143,8 @@ test('a release names one admitted version for every member of the publish set',
   rejects(`${text},${react}=0.1.0-rc.6`, /@muxui\/react is listed twice/u);
   rejects(`${text},@muxui/tokens=1.0.0-rc.1`, /@muxui\/tokens is not in the publish set/u);
   rejects(text.replace(first.react, '0.2.0-rc.1'), /not an admitted candidate version for @muxui\/react/u);
-  rejects(text.replace(first.tooling, '1.1.0'), /not an admitted candidate version for @muxui\/tooling/u);
+  // A non-rc version among rc ones mixes the channels.
+  rejects(text.replace(first.tooling, '1.1.0'), /A release is all rc or all non-rc; 0\.6\.0-rc\.1, 3\.0\.0-rc\.1, 1\.1\.0, 0\.1\.0-rc\.5 mixes them/u);
   rejects(`${text},bad`, /"bad" is not name=version/u);
 });
 
@@ -405,9 +408,11 @@ test('a recovery plan proposes no next release that the registry does not admit,
   };
   const error = await npm.main('publish-set', candidate.environment, io).then(() => assert.fail('the run should stop'), (stopped) => stopped);
   assert.deepEqual(error.progress.failed, { name: catalog, version: '3.0.0-rc.2', phase: 'recheck' });
-  assert.ok(lines.includes(`- ${catalog}@3.0.0-rc.2: not-attempted; never attempted; the next release keeps 3.0.0-rc.2`));
+  // The row says the version is taken, not that the next release keeps it.
+  assert.ok(lines.includes(`- ${catalog}@3.0.0-rc.2: not-attempted; never attempted; 3.0.0-rc.2 is unavailable: the registry does not admit it for the next release, so stop for a decision`), lines.join('\n'));
+  assert.ok(!lines.some((line) => line.includes('the next release keeps 3.0.0-rc.2')));
   // The rest of the tuple is admitted; catalog's version is not, so the plan stops and prints no tuple.
-  assert.deepEqual(lines.filter((line) => line.includes('stop for a decision')), [
+  assert.deepEqual(lines.filter((line) => /^\d+\. stop for a decision/u.test(line)), [
     `2. stop for a decision: the registry does not admit ${catalog}@3.0.0-rc.2 for the next release (Version exists: ${catalog}@3.0.0-rc.2 is already on the registry; never overwrite or republish.)`,
   ]);
   assert.ok(lines.some((line) => /re-check the registry until every package above is settled/u.test(line)));
@@ -416,7 +421,7 @@ test('a recovery plan proposes no next release that the registry does not admit,
 
 test('a recovery plan stops, with no tuple, when the registry state is ambiguous or cannot be read', async () => {
   const set = [{ name: schema, version: first.schema }, { name: catalog, version: '3.0.0-rc.2' }];
-  const refusals = async (registryIo) => npm.preflightNextRelease(npm.planRecovery({ set, assessed: [{ name: schema, state: 'healthy' }] }).packages, registryIo);
+  const refusals = async (registryIo) => (await npm.preflightNextRelease(npm.planRecovery({ set, assessed: [{ name: schema, state: 'healthy' }] }).packages, registryIo)).refused;
   const seed = (tags) => ({ [schema]: { versions: { [first.schema]: draftIntegrity('s') }, tags: { latest: first.schema, next: first.schema } }, [catalog]: { versions: { '3.0.0-rc.1': draftIntegrity('c') }, tags } });
 
   // A settled registry admits the whole tuple.
@@ -640,5 +645,347 @@ test('a release whose post-publication check fails stops after the publish for a
   assert.deepEqual(error.progress.failed, { name: null, version: null, phase: 'verify' });
   assert.deepEqual(registry.writes.map(({ name }) => name), names, 'every package published and read back first');
   assert.ok(lines.some((line) => /stop for a decision: the post-publication check failed/u.test(line)), lines.join('\n'));
+  assert.ok(!lines.some((line) => line.startsWith('Next release:')));
+});
+
+// ---------------------------------------------------------------------------
+// A non-rc release: every package at a plain X.Y.Z, published to latest, with next left where it is.
+
+// The registry as it stands today: every package exists, every published version is a prerelease, and latest sits below next.
+const todaysRegistry = () => ({
+  [schema]: { versions: Object.fromEntries(['0.0.0-stage', '0.6.0-rc.1', '0.6.0-rc.2', '0.6.0-rc.3'].map((version, index) => [version, draftIntegrity(String(index))])), tags: { latest: '0.6.0-rc.1', next: '0.6.0-rc.3' } },
+  [catalog]: { versions: Object.fromEntries(['0.0.0-stage', '2.1.0-rc.1', '3.0.0-rc.1', '3.0.0-rc.2'].map((version, index) => [version, draftIntegrity(String(index))])), tags: { latest: '2.1.0-rc.1', next: '3.0.0-rc.2' } },
+  [tooling]: { versions: Object.fromEntries(['0.0.0-stage', '1.1.0-rc.1', '1.1.0-rc.2', '1.1.0-rc.3', '1.1.0-rc.4'].map((version, index) => [version, draftIntegrity(String(index))])), tags: { latest: '1.1.0-rc.1', next: '1.1.0-rc.4' } },
+  [react]: { versions: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((rc) => [`0.1.0-rc.${rc}`, draftIntegrity(String(rc))])), tags: { latest: '0.1.0-rc.1', next: '0.1.0-rc.7' } },
+});
+const nextToday = { [schema]: '0.6.0-rc.3', [catalog]: '3.0.0-rc.2', [tooling]: '1.1.0-rc.4', [react]: '0.1.0-rc.7' };
+const low = Object.fromEntries(names.map((name) => [name, '0.0.1']));
+const base = { [schema]: '0.6.0', [catalog]: '3.0.0', [tooling]: '1.1.0', [react]: '0.1.0' };
+const textOf = (versions) => names.map((name) => `${name}=${versions[name]}`).join(',');
+
+test('a non-rc version is any plain X.Y.Z for every package, publishes to latest, and fixes forward to the next patch', () => {
+  for (const name of names) {
+    assert.deepEqual(npm.parseCandidate(name, '0.0.1'), { channel: 'non-rc', base: '0.0.1', rc: null, distTag: 'latest' }, name);
+    assert.equal(npm.parseCandidate(name, base[name]).distTag, 'latest', name);
+  }
+  for (const invalid of ['0.01.0', '1.0', '1.0.0-beta.1', 'v1.0.0', '1.0.0 ']) assert.throws(() => npm.parseCandidate(react, invalid), /not an admitted candidate version/u, invalid);
+  assert.equal(npm.fixForwardVersion('0.0.1', schema), '0.0.2');
+  assert.equal(npm.fixForwardVersion('3.0.0', catalog), '3.0.1');
+  assert.deepEqual([...npm.parseVersionPairs(textOf(low), publishSet).values()], ['0.0.1', '0.0.1', '0.0.1', '0.0.1']);
+  assert.deepEqual([...npm.parseVersionPairs(textOf(base), publishSet).values()], ['0.6.0', '3.0.0', '1.1.0', '0.1.0']);
+  assert.throws(() => npm.parseVersionPairs(textOf({ ...low, [react]: '0.1.0-rc.8' }), publishSet), /A release is all rc or all non-rc/u);
+  assert.throws(() => npm.parseVersionPairs(textOf({ ...base, [schema]: '0.6.0-rc.4' }), publishSet), /A release is all rc or all non-rc/u);
+});
+
+test('the non-rc preflight over today\'s registry records both tags, admits any absent version, and notices one lower than a tag', async () => {
+  const registry = createRegistry({ seed: todaysRegistry() });
+  const lines = [];
+  const summary = join(scratch, `summary-${sequence += 1}`);
+  writeFileSync(summary, '');
+  const io = registry.io({ log: (line) => lines.push(line) });
+  await npm.main('preflight-set', { MUXUI_RELEASE_VERSIONS: textOf(low), GITHUB_STEP_SUMMARY: summary }, io);
+  const tags = todaysRegistry();
+  for (const name of names) {
+    const { latest, next } = tags[name].tags;
+    assert.ok(lines.includes(`${name} dist-tags latest=${latest} next=${next}`), name);
+    // 0.0.1 sorts below every published version, so latest would move backwards and the rc line stays above it.
+    assert.ok(lines.includes(`::notice title=Lower than an existing dist-tag::${name}@0.0.1 is lower than latest (${latest}) and next (${next}); npm installs 0.0.1 by default once latest moves to it.`), name);
+  }
+  const written = readFileSync(summary, 'utf8');
+  assert.match(written, /^### Registry preflight\n\n- @muxui\/schema@0\.0\.1: dist-tags latest=0\.6\.0-rc\.1 next=0\.6\.0-rc\.3\. \*\*Notice:\*\* @muxui\/schema@0\.0\.1 is lower than/u);
+  assert.match(written, /The set publishes to `latest`\.\n$/u);
+
+  // Each source base version sorts above every rc of its line, so it gets no notice.
+  lines.splice(0);
+  await npm.main('preflight-set', { MUXUI_RELEASE_VERSIONS: textOf(base) }, io);
+  assert.deepEqual(lines.filter((line) => line.startsWith('::notice')), []);
+  assert.equal(npm.lowerThanTags({ name: catalog, version: '2.5.0', state: { kind: 'later', latest: '2.1.0-rc.1', next: '3.0.0-rc.2' } }),
+    '@muxui/catalog@2.5.0 is lower than next (3.0.0-rc.2); npm installs 2.5.0 by default once latest moves to it.');
+  assert.equal(npm.lowerThanTags({ name: catalog, version: '3.0.0-rc.3', state: { kind: 'later', latest: '9.0.0', next: '9.0.0' } }), null, 'rc releases have their own ordering rule');
+
+  // The rest of the preflight still holds: a version on the registry, an absent package, and any other dist-tag stop.
+  const classify = (name, version, versionStatus, packument) => npm.classifyPreflight({ name, version, versionStatus, packument });
+  const document = (tagSet, ...versions) => ({ 'dist-tags': tagSet, versions: Object.fromEntries(versions.map((version) => [version, {}])) });
+  const today = document({ latest: '0.1.0-rc.1', next: '0.1.0-rc.7' }, '0.1.0-rc.1', '0.1.0-rc.7');
+  assert.deepEqual(classify(react, '0.0.1', 404, today), { kind: 'later', latest: '0.1.0-rc.1', next: '0.1.0-rc.7' });
+  assert.throws(() => classify(react, '0.0.1', 200, today), /@muxui\/react@0\.0\.1 is already on the registry/u);
+  assert.throws(() => classify(react, '0.0.1', 404, document({ latest: '0.0.1', next: '0.1.0-rc.7' }, '0.0.1', '0.1.0-rc.7')), /is listed in the packument/u);
+  assert.throws(() => classify(react, '0.0.1', 404, null), /@muxui\/react is absent, so a non-rc release cannot be its first publish/u);
+  assert.throws(() => classify(react, '0.0.1', 404, document({ latest: '0.1.0-rc.1', next: '0.1.0-rc.7', beta: '0.1.0-rc.7' }, '0.1.0-rc.1', '0.1.0-rc.7')), /Expected exactly latest and next/u);
+  assert.throws(() => classify(react, '0.0.1', 404, document({ latest: '0.1.0-rc.1' }, '0.1.0-rc.1')), /Expected exactly latest and next/u);
+  assert.throws(() => classify(react, '0.0.1', 404, document({ latest: '0.1.0-rc.1', next: '0.1.0-rc.9' }, '0.1.0-rc.1')), /next points at 0\.1\.0-rc\.9, which is not a published version/u);
+  await assert.rejects(npm.main('preflight-set', { MUXUI_RELEASE_VERSIONS: textOf({ ...low, [tooling]: '1.1.0-rc.5' }) }, io), /A release is all rc or all non-rc/u);
+  assert.deepEqual(registry.writes, []);
+});
+
+test('the non-rc read-back is done when latest is the version and next is unchanged', () => {
+  const recorded = { kind: 'later', latest: '0.1.0-rc.1', next: '0.1.0-rc.7' };
+  const judge = (tags) => npm.judgeDistTags({ name: react, version: '0.0.1', recorded, packument: { 'dist-tags': tags } });
+  assert.equal(judge({ latest: '0.0.1', next: '0.1.0-rc.7' }), 'done');
+  assert.equal(judge({ latest: '0.1.0-rc.1', next: '0.1.0-rc.7' }), 'wait', 'the pre-publish state is still cached');
+  for (const tags of [{ latest: '0.0.1', next: '0.0.1' }, { latest: '0.1.0-rc.1', next: '0.0.1' }, { latest: '0.0.1', next: '0.1.0-rc.8' }, { latest: '0.0.1', next: '0.1.0-rc.7', stable: '0.0.1' }]) {
+    assert.throws(() => judge(tags), /Dist-tag drift: |Expected next=0\.1\.0-rc\.7 and latest=0\.0\.1/u, JSON.stringify(tags));
+  }
+  assert.throws(() => npm.judgeDistTags({ name: react, version: '0.0.1', recorded, packument: null }), /returned 404 after publishing over an existing package/u);
+});
+
+test('a non-rc release publishes every package to latest in order, leaves next, and reads each back', async () => {
+  for (const versions of [low, base]) {
+    const registry = createRegistry({ seed: todaysRegistry() });
+    const candidate = candidateOf({ versions });
+    assert.equal(candidate.manifest.publication.distTag, 'latest');
+    const summary = join(scratch, `summary-${sequence += 1}`);
+    writeFileSync(summary, '');
+    // Every package exists, so the whole set publishes through OIDC and the token is never used.
+    const { run, lines } = publishRun({ registry, candidate, environment: { GITHUB_STEP_SUMMARY: summary } });
+    await run();
+    assert.deepEqual(registry.writes, names.map((name) => ({ op: 'publish', name, version: versions[name], tag: 'latest', auth: 'oidc' })));
+    for (const name of names) assert.deepEqual(registry.packument(name)['dist-tags'], { latest: versions[name], next: nextToday[name] }, name);
+    assert.ok(lines.includes(`dist-tags: ${JSON.stringify({ latest: versions[react], next: nextToday[react] })}`));
+    const written = readFileSync(summary, 'utf8');
+    assert.match(written, /### Published to latest\n\n- @muxui\/schema@0\.(?:0\.1|6\.0): `sha512-/u);
+    // The preflight's lower-than notices are in the summary as well as on the run: each 0.0.1 is below latest and next.
+    const notices = written.split('\n').filter((line) => line.startsWith('**Notice:** '));
+    assert.deepEqual(notices, versions === low
+      ? names.map((name) => `**Notice:** ${name}@0.0.1 is lower than latest (${todaysRegistry()[name].tags.latest}) and next (${nextToday[name]}); npm installs 0.0.1 by default once latest moves to it.`)
+      : []);
+    assert.ok(npmCallsInstall(registry, versions), 'the post-publication check installed the four exact versions');
+  }
+});
+
+const npmCallsInstall = (registry, versions) => registry.npmCalls.includes('install --ignore-scripts --no-audit --no-fund --legacy-peer-deps')
+  && names.every((name) => registry.packument(name).versions[versions[name]] !== undefined);
+
+test('the publish job publishes to the dist-tag its versions name, and refuses a manifest that names another', () => {
+  const read = (candidate) => npm.readCandidateSet({ directory: candidate.directory, publishSet, versions: candidate.versions, revision: commit, expectedIntegrity: candidate.integrity });
+  // Each package publishes to the verified manifest's dist-tag, which must be the one its versions name.
+  for (const [versions, distTag] of [[low, 'latest'], [{}, 'next']]) {
+    const candidate = candidateOf({ versions });
+    assert.equal(candidate.manifest.publication.distTag, distTag);
+    assert.deepEqual(read(candidate).map((entry) => entry.distTag), [distTag, distTag, distTag, distTag]);
+  }
+  // A dry run of a non-rc set cannot be promoted to next, nor an rc set to latest: the manifest's dist-tag must be the
+  // versions' own, here and (with the manifest digest and each tarball's publishConfig.tag) in the prepare job.
+  for (const [versions, forged] of [[low, 'next'], [{}, 'latest']]) {
+    const candidate = candidateOf({ versions });
+    const manifest = { ...candidate.manifest, publication: { ...candidate.manifest.publication, distTag: forged } };
+    writeFileSync(join(candidate.directory, PORTFOLIO_MANIFEST_FILE), JSON.stringify(manifest));
+    assert.throws(() => read(candidate), new RegExp(`Dist-tag mismatch|The release manifest publishes to "${forged}"`, 'u'));
+    assert.throws(() => verifyCandidate({ directory: candidate.directory, publishSet, versions: candidate.versions, expectedSha512: candidate.integrity, sha: commit, tree, readCommitted }), /P2_1_MANIFEST_DIGEST_MISMATCH/u);
+  }
+});
+
+test('a failed non-rc release fixes forward to the next patch, and its plan says where latest stands', async () => {
+  const registry = createRegistry({ seed: todaysRegistry(), faults: { refuse: [tooling] } });
+  const candidate = candidateOf({ versions: low });
+  const summary = join(scratch, `summary-${sequence += 1}`);
+  writeFileSync(summary, '');
+  const { run, lines } = publishRun({ registry, candidate, environment: { GITHUB_STEP_SUMMARY: summary } });
+  const error = await run().then(() => assert.fail('the run should stop'), (stopped) => stopped);
+  assert.deepEqual(error.progress.failed, { name: tooling, version: '0.0.1', phase: 'publish' });
+  // The stopped run's summary keeps the preflight's lower-than notices too.
+  assert.equal(readFileSync(summary, 'utf8').split('\n').filter((line) => line.startsWith('**Notice:** ')).length, 4);
+  // schema and catalog moved latest; tooling and React did not.
+  assert.deepEqual(registry.packument(schema)['dist-tags'], { latest: '0.0.1', next: '0.6.0-rc.3' });
+  assert.deepEqual(registry.packument(react)['dist-tags'], { latest: '0.1.0-rc.1', next: '0.1.0-rc.7' });
+  const plan = lines.filter((line) => /^- |^\d+\. |^Recovery plan/u.test(line));
+  assert.deepEqual(plan.slice(1, 3), [
+    `- ${schema}@0.0.1: healthy; published and verified; stays published and is not deprecated; the next release moves to 0.0.2`,
+    `- ${catalog}@0.0.1: healthy; published and verified; stays published and is not deprecated; the next release moves to 0.0.2`,
+  ]);
+  assert.ok(plan.some((line) => /latest points wherever each attempted publish left it; no dist-tag is moved by hand, and only the next non-rc release moves latest again, with Andrew's explicit yes for that exact release/u.test(line)), plan.join('\n'));
+  assert.ok(!plan.some((line) => /latest is not claimed or promoted/u.test(line)));
+
+  // Settled outcomes plan the next non-rc release: published packages at the next patch, the rest at their version.
+  const set = names.map((name) => ({ name, version: '0.0.1' }));
+  const settled = npm.planRecovery({ set, assessed: [{ name: schema, state: 'healthy' }, { name: catalog, state: 'bad-bytes' }] });
+  assert.equal(settled.nextVersions, `${schema}=0.0.2,${catalog}=0.0.2,${tooling}=0.0.1,${react}=0.0.1`);
+  assert.deepEqual(settled.packages.map(({ deprecate }) => deprecate), [false, true, false, false]);
+  assert.match(settled.steps.at(-1), /^latest points wherever each attempted publish left it/u);
+  // That tuple is one non-rc release, so the next dry run accepts it.
+  assert.deepEqual([...npm.parseVersionPairs(settled.nextVersions, publishSet).values()], ['0.0.2', '0.0.2', '0.0.1', '0.0.1']);
+  // An rc plan keeps its own line about latest.
+  assert.equal(npm.planRecovery({ set: [{ name: schema, version: first.schema }], assessed: [] }).steps.at(-1), 'latest is not claimed or promoted');
+  assert.ok(registry.writes.every(({ op }) => op === 'publish'));
+});
+
+test('a tarball with a top-level tag is refused before the publish job, which would otherwise move that tag', async () => {
+  // publishConfig.tag is latest, as the manifest's dist-tag is; the top-level tag says next.
+  const candidate = candidateOf({ versions: low, edit: (files) => { files[schema]['package.json'].tag = 'next'; } });
+  assert.equal(candidate.manifest.publication.distTag, 'latest');
+  assert.throws(() => verifyCandidate({ directory: candidate.directory, publishSet, versions: candidate.versions, expectedSha512: candidate.integrity, sha: commit, tree, readCommitted }),
+    /P2_1_MANIFEST_DIST_TAG_MISMATCH: @muxui\/schema carries a top-level tag "next"/u);
+
+  // The publish job alone checks only the bytes against the manifest, so the prepare job's refusal is what stops it. The
+  // fake registry publishes to the manifest's tag as npm does (`manifest.tag || defaultTag`), so it shows what would happen:
+  // next moves to 0.0.1, latest stays, and the read-back stops the set.
+  const registry = createRegistry({ seed: todaysRegistry() });
+  const io = { ...registry.io(), publish: registry.publish };
+  await assert.rejects(npm.main('publish-set', candidate.environment, io), (error) => error.title === 'Dist-tag drift' && /^Expected next=0\.6\.0-rc\.3 and latest=0\.0\.1; found \{"latest":"0\.6\.0-rc\.1","next":"0\.0\.1"\}/u.test(error.message));
+  assert.deepEqual(registry.writes, [{ op: 'publish', name: schema, version: '0.0.1', tag: 'next', auth: 'oidc' }]);
+});
+
+test('a version collision at the preflight marks that version unavailable, and keeps no instruction to release it', async () => {
+  // schema 0.0.1 is already on the registry, so the preflight stops before any write.
+  const seed = todaysRegistry();
+  seed[schema].versions['0.0.1'] = draftIntegrity('z');
+  const registry = createRegistry({ seed });
+  const candidate = candidateOf({ versions: low });
+  const lines = [];
+  const io = { ...registry.io({ log: (line) => lines.push(line) }), publish: registry.publish };
+  const error = await npm.main('publish-set', candidate.environment, io).then(() => assert.fail('the run should stop'), (stopped) => stopped);
+  assert.deepEqual(error.progress, {
+    attempted: [], verified: [], failed: { name: schema, version: '0.0.1', phase: 'preflight' }, notices: [],
+    taken: [{ name: schema, version: '0.0.1', reason: `Version exists: ${schema}@0.0.1 is already on the registry; never overwrite or republish.`, exists: true }],
+  });
+  assert.deepEqual(registry.writes, []);
+  const plan = lines.filter((line) => /^- |^\d+\. |^Recovery plan|^Next release/u.test(line));
+  assert.deepEqual(plan.slice(1, 5), [
+    `- ${schema}@0.0.1: not-attempted; never attempted; 0.0.1 is unavailable: the registry does not admit it for the next release, so stop for a decision`,
+    ...[catalog, tooling, react].map((name) => `- ${name}@0.0.1: not-attempted; never attempted; the next release keeps 0.0.1`),
+  ]);
+  assert.ok(plan.includes(`2. stop for a decision: the registry does not admit ${schema}@0.0.1 for the next release (Version exists: ${schema}@0.0.1 is already on the registry; never overwrite or republish.)`), plan.join('\n'));
+  assert.ok(!plan.some((line) => line.startsWith('Next release:')));
+
+  // The plan itself: a refused row has no next version, the others keep theirs, and the healthy and bad-bytes rows of a
+  // refused next patch lose their instruction to move to it as well.
+  const set = names.map((name) => ({ name, version: '0.0.1' }));
+  const refusedPlan = npm.planRecovery({
+    set,
+    assessed: [{ name: schema, state: 'healthy' }, { name: catalog, state: 'bad-bytes' }],
+    refused: [{ name: schema, version: '0.0.2', reason: 'taken' }, { name: catalog, version: '0.0.2', reason: 'taken' }],
+  });
+  assert.deepEqual(refusedPlan.packages.map(({ nextVersion, unavailable }) => [nextVersion, unavailable]), [[undefined, '0.0.2'], [undefined, '0.0.2'], ['0.0.1', undefined], ['0.0.1', undefined]]);
+  assert.deepEqual(refusedPlan.packages.slice(0, 2).map(({ text }) => text), [
+    'published and verified; stays published and is not deprecated; 0.0.2 is unavailable: the registry does not admit it for the next release, so stop for a decision',
+    'published bad bytes; deprecate 0.0.1 (with Andrew\'s yes); 0.0.2 is unavailable: the registry does not admit it for the next release, so stop for a decision',
+  ]);
+  assert.equal(refusedPlan.nextVersions, null);
+});
+
+test('recovery calls a published package healthy only once a fresh read shows its dist-tags as the release expected', async () => {
+  // A non-rc release: schema publishes, and its read-back finds next moved to the release version too, so the set stops.
+  const registry = createRegistry({ seed: todaysRegistry() });
+  const candidate = candidateOf({ versions: low });
+  const lines = [];
+  const io = {
+    ...registry.io({ log: (line) => lines.push(line) }),
+    publish: async (pkg, auth) => {
+      await registry.publish(pkg, auth);
+      registry.packument(pkg.name)['dist-tags'].next = pkg.version;
+    },
+  };
+  const error = await npm.main('publish-set', candidate.environment, io).then(() => assert.fail('the run should stop'), (stopped) => stopped);
+  assert.equal(error.title, 'Dist-tag drift');
+  assert.deepEqual(error.progress.failed, { name: schema, version: '0.0.1', phase: 'read-back' });
+  assert.deepEqual(error.progress.attempted.map(({ recorded }) => recorded), [{ kind: 'later', latest: '0.6.0-rc.1', next: '0.6.0-rc.3' }], 'the preflight snapshot goes with the attempt');
+
+  // The version document is healthy, but the tags are not what the release expected: no healthy row and no tuple.
+  const row = lines.find((line) => line.startsWith(`- ${schema}@0.0.1: `));
+  assert.equal(row, `- ${schema}@0.0.1: tags-unsettled; published and verified, but its dist-tags are not what the release expected (Expected next=0.6.0-rc.3 and latest=0.0.1; found {"latest":"0.0.1","next":"0.0.1"}. Any dist-tag drift stops for a decision.); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then`);
+  assert.ok(!lines.some((line) => line.includes('the next release moves to 0.0.2')));
+  assert.ok(lines.some((line) => /re-check the registry until every package above is settled/u.test(line)));
+  assert.ok(!lines.some((line) => line.startsWith('Next release:')), lines.join('\n'));
+
+  // A registry still showing the pre-publish tags is not settled either.
+  const stale = createRegistry({ seed: todaysRegistry() });
+  stale.packument(schema).versions['0.0.1'] = registry.packument(schema).versions['0.0.1'];
+  const [waiting] = await npm.assessAttempted(error.progress.attempted, stale.io());
+  assert.deepEqual([waiting.state, waiting.bytes], ['tags-unsettled', 'healthy']);
+  assert.match(waiting.reason, /^they do not show the publish yet: \{"latest":"0\.6\.0-rc\.1","next":"0\.6\.0-rc\.3"\}$/u);
+
+  // Once a fresh read agrees (latest at the version, next back where the preflight saw it), the package is healthy and the
+  // plan proposes the next release.
+  registry.packument(schema)['dist-tags'].next = '0.6.0-rc.3';
+  const assessed = await npm.assessAttempted(error.progress.attempted, registry.io());
+  assert.deepEqual(assessed.map(({ name, state }) => [name, state]), [[schema, 'healthy']]);
+  assert.equal(npm.planRecovery({ set: names.map((name) => ({ name, version: '0.0.1' })), assessed }).nextVersions, `${schema}=0.0.2,${catalog}=0.0.1,${tooling}=0.0.1,${react}=0.0.1`);
+  // Bad bytes under drifted tags stop as well, and deprecate nothing until the tags are settled.
+  const badBytes = npm.planRecovery({ set: [{ name: schema, version: '0.0.1' }], assessed: [{ name: schema, state: 'tags-unsettled', bytes: 'bad-bytes', reason: 'r' }] });
+  assert.deepEqual([badBytes.packages[0].deprecate, badBytes.nextVersions], [false, null]);
+  assert.match(badBytes.packages[0].text, /^published bad bytes, but its dist-tags are not what the release expected \(r\)/u);
+  assert.ok(registry.writes.every(({ op }) => op === 'publish'));
+});
+
+test('recovery holds a published package to the dist-tags its final preflight reads, not only to the first read', async () => {
+  // schema 0.0.1 published to latest over today's registry, and catalog stopped at its recheck: every outcome is settled.
+  const registry = createRegistry({ seed: todaysRegistry() });
+  const candidate = candidateOf({ versions: low });
+  await registry.publish({ name: schema, version: '0.0.1', file: join(candidate.directory, tarballFileName(schema, '0.0.1')), distTag: 'latest' });
+  const integrity = candidate.manifest.packages.find((record) => record.name === schema).integrity;
+  const progress = {
+    attempted: [{ name: schema, version: '0.0.1', integrity, recorded: { kind: 'later', latest: '0.6.0-rc.1', next: '0.6.0-rc.3' } }],
+    failed: { name: catalog, version: '0.0.1', phase: 'recheck' },
+  };
+  const set = names.map((name) => ({ name, version: '0.0.1' }));
+  assert.equal((await npm.recoverPublication({ set, progress }, registry.io())).nextVersions, `${schema}=0.0.2,${catalog}=0.0.1,${tooling}=0.0.1,${react}=0.0.1`);
+
+  // The registry flaps: schema's first tag read in recovery is right, the next (the final preflight's) shows next at 0.0.1.
+  let schemaReads = 0;
+  const flapping = async (url, init) => {
+    const response = await registry.fetch(url, init);
+    if (url !== `${npm.REGISTRY}/${schema}`) return response;
+    schemaReads += 1;
+    if (schemaReads === 1) return response;
+    const body = structuredClone(await response.json());
+    body['dist-tags'].next = '0.0.1';
+    return { status: 200, json: async () => body };
+  };
+  const plan = await npm.recoverPublication({ set, progress }, registry.io({ fetch: flapping }));
+  assert.equal(schemaReads, 2, 'the fresh read, then the final preflight');
+  assert.deepEqual(plan.packages.map(({ state }) => state), ['tags-unsettled', 'not-attempted', 'not-attempted', 'not-attempted']);
+  assert.equal(plan.packages[0].text, 'published and verified, but its dist-tags are not what the release expected (the final preflight read dist-tags latest=0.0.1 next=0.0.1; expected latest=0.0.1 next=0.6.0-rc.3); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then');
+  assert.equal(plan.nextVersions, null);
+  assert.ok(!plan.steps.some((step) => step.startsWith('prepare the next release')));
+  assert.ok(registry.writes.every(({ op }) => op === 'publish'));
+});
+
+test('a version any read of the run saw on the registry stays unavailable, whatever a later read returns', async () => {
+  const unavailable = (name) => `- ${name}@0.0.1: not-attempted; never attempted; 0.0.1 is unavailable: the registry does not admit it for the next release, so stop for a decision`;
+  const exists = (name) => `stop for a decision: the registry does not admit ${name}@0.0.1 for the next release (Version exists: ${name}@0.0.1 is already on the registry; never overwrite or republish.)`;
+
+  // (a) The preflight reads schema 0.0.1 on the registry (200) and stops; every later read is stale and shows it absent.
+  const seed = todaysRegistry();
+  seed[schema].versions['0.0.1'] = draftIntegrity('z');
+  const registry = createRegistry({ seed });
+  const stale = async (url, init) => {
+    const response = await registry.fetch(url, init);
+    if (url === `${npm.REGISTRY}/${schema}/0.0.1`) delete registry.packument(schema).versions['0.0.1'];
+    return response;
+  };
+  const lines = [];
+  const candidate = candidateOf({ versions: low });
+  const error = await npm.main('publish-set', candidate.environment, { ...registry.io({ fetch: stale, log: (line) => lines.push(line) }), publish: registry.publish })
+    .then(() => assert.fail('the run should stop'), (stopped) => stopped);
+  assert.deepEqual(error.progress.failed, { name: schema, version: '0.0.1', phase: 'preflight' });
+  assert.equal(await npm.preflight('0.0.1', registry.io(), schema).then(({ kind }) => kind), 'later', 'a later read admits it');
+  assert.ok(lines.includes(unavailable(schema)), lines.join('\n'));
+  assert.ok(lines.includes(`2. ${exists(schema)}`));
+  assert.ok(!lines.some((line) => line.startsWith('Next release:') || line.includes('the next release keeps 0.0.1') && line.startsWith(`- ${schema}@`)));
+  assert.deepEqual(registry.writes, []);
+
+  // (b) schema publishes and reads back; catalog's recheck then finds catalog 0.0.1 published by someone else; and
+  // recovery's fresh read finds schema's next moved, so schema is unsettled. catalog's row still says its version is taken.
+  const other = createRegistry({ seed: todaysRegistry() });
+  const run = candidateOf({ versions: low });
+  const catalogFile = join(run.directory, tarballFileName(catalog, '0.0.1'));
+  const drifting = async (url, init) => {
+    if (url === `${npm.REGISTRY}/${catalog}/0.0.1` && other.packument(catalog).versions['0.0.1']) other.packument(schema)['dist-tags'].next = '0.0.1';
+    return other.fetch(url, init);
+  };
+  const io = {
+    ...other.io({ fetch: drifting, log: (line) => lines.push(line) }),
+    publish: async (pkg, auth) => {
+      await other.publish(pkg, auth);
+      if (pkg.name === schema) await other.publish({ name: catalog, version: '0.0.1', file: catalogFile, distTag: 'latest' });
+    },
+  };
+  lines.splice(0);
+  const stopped = await npm.main('publish-set', run.environment, io).then(() => assert.fail('the run should stop'), (failure) => failure);
+  assert.deepEqual(stopped.progress.failed, { name: catalog, version: '0.0.1', phase: 'recheck' });
+  const plan = lines.filter((line) => /^- |^\d+\. /u.test(line));
+  assert.match(plan[0], new RegExp(`^- ${schema.replace('/', '\\/')}@0\\.0\\.1: tags-unsettled; `, 'u'));
+  assert.deepEqual(plan.slice(1, 4), [unavailable(catalog), `- ${tooling}@0.0.1: not-attempted; never attempted; the next release keeps 0.0.1`, `- ${react}@0.0.1: not-attempted; never attempted; the next release keeps 0.0.1`]);
+  assert.ok(plan.includes(`2. ${exists(catalog)}`), plan.join('\n'));
   assert.ok(!lines.some((line) => line.startsWith('Next release:')));
 });

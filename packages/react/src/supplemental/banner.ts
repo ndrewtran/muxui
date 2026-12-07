@@ -5,6 +5,7 @@ import { Button } from '../button.ts';
 import { Link } from '../components.ts';
 import { IconButton } from './icon-button.ts';
 import { cx, h } from './part-utils.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /** The named colours of a Banner. */
 export type BannerTone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger';
@@ -62,9 +63,9 @@ type BannerOwnProps = {
   defaultDismissed?: boolean;
   /** Reports the dismiss button being pressed. Banner stores nothing. */
   onDismiss?: () => void;
-  /** The dismiss button's accessible name. */
+  /** The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice). */
   dismissLabel?: string;
-  /** The region's accessible name. Without it the title names the region, and without a title it is Notice. Page only. */
+  /** The region's accessible name. Without it the title names the region, and without a title the `bannerName` label (Notice) does. Page only. */
   label?: string;
   /** Announces a page Banner as an alert instead of a named region, for a notice that needs attention at once. Page only. */
   alert?: boolean;
@@ -160,7 +161,7 @@ const renders = (node: ReactNode) => node != null && typeof node !== 'boolean' &
  */
 export const Banner: ForwardRefExoticComponent<BannerProps & RefAttributes<HTMLElement>> = /*#__PURE__*/ React.forwardRef<HTMLElement, BannerProps>(function Banner({
   placement = 'page', title, icon, tone = 'neutral', emphasis = 'subtle', customColor, align = 'start', actions = [], link,
-  dismissible = false, dismissed, defaultDismissed = false, onDismiss, dismissLabel = 'Dismiss notice', label, alert = false, role,
+  dismissible = false, dismissed, defaultDismissed = false, onDismiss, dismissLabel, label, alert = false, role,
   // Untyped callers' HTML never reaches the element.
   className, style, children, dangerouslySetInnerHTML: _html, ...props
 }: BannerProps & { dangerouslySetInnerHTML?: unknown }, ref) {
@@ -180,6 +181,7 @@ export const Banner: ForwardRefExoticComponent<BannerProps & RefAttributes<HTMLE
   }
   const [localDismissed, setLocalDismissed] = React.useState(defaultDismissed);
   const titleId = `${React.useId()}-title`;
+  const labels = useMuxLabels();
   // Controlled while dismissed is set. A conditional, not ??: extraction reads a fallback on an owned prop as an executed default.
   const isDismissed = dismissed == null ? localDismissed : dismissed;
   if (isDismissed) return null;
@@ -188,7 +190,7 @@ export const Banner: ForwardRefExoticComponent<BannerProps & RefAttributes<HTMLE
     onDismiss?.();
   };
   const iconPart = icon ? h('span', { className: 'muxui-banner__icon', 'aria-hidden': true }, icon) : null;
-  const dismissButton = dismissible ? h(IconButton, { className: 'muxui-banner__dismiss', size: 'sm', variant: 'ghost', 'aria-label': dismissLabel, onActivate: dismiss },
+  const dismissButton = dismissible ? h(IconButton, { className: 'muxui-banner__dismiss', size: 'sm', variant: 'ghost', 'aria-label': dismissLabel === undefined ? labels.bannerDismiss : dismissLabel, onActivate: dismiss },
     h(XIcon, { className: 'muxui-banner__dismiss-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })) : null;
   const data = { 'data-muxui-tone': named, 'data-muxui-emphasis': shown, 'data-muxui-align': placed };
 
@@ -211,7 +213,7 @@ export const Banner: ForwardRefExoticComponent<BannerProps & RefAttributes<HTMLE
     '--muxui-banner-custom': `rgb(${custom.join(' ')})`,
     '--muxui-banner-custom-foreground': bannerForeground(custom),
   } as CSSProperties : undefined;
-  const name = label ? { 'aria-label': label } : title ? { 'aria-labelledby': titleId } : { 'aria-label': 'Notice' };
+  const name = label ? { 'aria-label': label } : title ? { 'aria-labelledby': titleId } : { 'aria-label': labels.bannerName };
   // An untyped caller's role is dropped: a page Banner is a region, or an alert.
   return h('section', {
     ...props,

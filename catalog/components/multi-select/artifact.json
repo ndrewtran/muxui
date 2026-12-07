@@ -68,7 +68,7 @@
         "The trigger's aria-describedby lists the hidden status text and the visible description or error message. The trigger itself carries no aria-required or aria-invalid.",
         "Escape closes the popup, returns focus to the trigger, and keeps the selection. When focus is in the search field, the first Escape clears its text instead.",
         "Keyboard focus stays inside the popup while it is open.",
-        "The search field's label and placeholder, the Reset, Select all, and Clear search buttons, and the hidden Required and Invalid text use fixed English text.",
+        "The search field's label and placeholder, the Reset, Select all, and Clear search buttons, and the hidden Required and Invalid text come from the MuxProvider labels, English by default.",
         "The label, placeholder, selection summary, and empty-state text come from props."
       ],
       "accessibility": [
@@ -98,7 +98,8 @@
           { "token": "semantic.control.size-md", "requirement": "required" },
           { "token": "semantic.control.size-lg", "requirement": "required" },
           { "token": "semantic.motion.reveal-transition", "requirement": "required" },
-          { "token": "semantic.motion.dismiss-transition", "requirement": "required" }
+          { "token": "semantic.motion.dismiss-transition", "requirement": "required" },
+          { "token": "semantic.surface.raised-opaque", "requirement": "required" }
         ]
       },
       "runtimeProfiles": {}

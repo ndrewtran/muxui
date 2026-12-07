@@ -22,7 +22,7 @@
               "name": "description",
               "optional": true,
               "type": "string",
-              "doc": "What Apply will do, shown under the heading."
+              "doc": "What Apply will do, shown under the heading. Defaults to the `dataDiffDescription` label (Select changes to apply)."
             },
             {
               "name": "columns",
@@ -82,7 +82,7 @@
               "name": "emptyMessage",
               "optional": true,
               "type": "string",
-              "doc": "The text shown when there are no rows."
+              "doc": "The text shown when there are no rows. Defaults to the `dataDiffEmpty` label (No rows to review.)."
             },
             { "name": "children", "optional": true, "never": true, "type": "never" },
             { "name": "dangerouslySetInnerHTML", "optional": true, "never": true, "type": "never" }
@@ -143,7 +143,7 @@
           "name": "description",
           "optional": true,
           "type": "string",
-          "doc": "What Apply will do, shown under the heading."
+          "doc": "What Apply will do, shown under the heading. Defaults to the `dataDiffDescription` label (Select changes to apply)."
         },
         {
           "name": "columns",
@@ -203,7 +203,7 @@
           "name": "emptyMessage",
           "optional": true,
           "type": "string",
-          "doc": "The text shown when there are no rows."
+          "doc": "The text shown when there are no rows. Defaults to the `dataDiffEmpty` label (No rows to review.)."
         }
       ],
       "refs": ["data-diff#DataDiffColumn", "data-diff#DataDiffRow"]

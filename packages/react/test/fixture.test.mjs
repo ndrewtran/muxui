@@ -890,7 +890,7 @@ test('catalog defaults and props agree with the renderer for every generator-gua
   const changedSelect = (part, defaults) => partProblems(types, 'Select', part, { ...select.partApis[part], defaults: { ...select.partApis[part].defaults, ...defaults } });
   assert.deepEqual(Object.keys(select.partApis), ['trigger', 'popup', 'list', 'option']);
   for (const part of Object.keys(select.partApis)) assert.deepEqual(await partProblems(types, 'Select', part, select.partApis[part]), [], `Select.${part}`);
-  assert.deepEqual(Object.keys(select.defaults), ['defaultOpen', 'disabled', 'size', 'readOnly', 'required', 'invalid', 'placeholder', 'placement', 'offset', 'crossOffset', 'shouldFlip', 'containerPadding', 'modal']);
+  assert.deepEqual(Object.keys(select.defaults), ['defaultOpen', 'disabled', 'size', 'readOnly', 'required', 'invalid', 'placement', 'offset', 'crossOffset', 'shouldFlip', 'containerPadding', 'modal']);
   assert.deepEqual(await behaviourMismatches('Select', { ...select.defaults, placeholder: 'Pick one' }), ['placeholder: catalog "Pick one", behaves "Select an option"']);
   assert.deepEqual(await behaviourMismatches('Select', { ...select.defaults, placement: 'end-top' }), ['placement: catalog "end-top", behaves "bottom-start"']);
   assert.deepEqual(await behaviourMismatches('Select', { ...select.defaults, offset: 9 }), ['offset: catalog 9, behaves 8']);
@@ -921,7 +921,7 @@ test('catalog defaults and props agree with the renderer for every generator-gua
   // textarea name in the label the textarea carries, and the attach picker's multiple on the hidden file input, so each catalog value is
   // compared with what the composer renders.
   const composerApi = apis.PromptComposer;
-  assert.deepEqual(Object.keys(composerApi.defaults), ['inputLabel', 'defaultValue', 'pending', 'disabled', 'multiple']);
+  assert.deepEqual(Object.keys(composerApi.defaults), ['defaultValue', 'pending', 'disabled', 'multiple']);
   assert.equal(composerApi.partApis, undefined);
   assert.equal(markupValues.defaultValue(new JSDOM(renderToString(composer({ defaultValue: 'Draft' }))).window.document), 'Draft', 'the starting text shows in the textarea');
   assert.deepEqual(defaultMismatches(renderToString(composer()), { ...composerApi.defaults, defaultValue: 'Draft' }), ['defaultValue: catalog "Draft", rendered ""']);
@@ -1044,7 +1044,7 @@ test('every default a simple supplemental family states is compared with what th
     ColorModeToggle: { appearance: 'icon', variant: 'neutral', size: 'lg', persist: false, disabled: true, storageKey: 'theme' },
     Text: { variant: 'display', size: 'lg', color: 'muted', as: 'h1', truncate: true },
     TagSelect: { size: 'lg', disabled: true, required: true, invalid: true, items: ['Alpha'] },
-    MultiSelect: { size: 'lg', placeholder: 'Pick', disabled: true, required: true, invalid: true, showSearch: false, showFooter: false, emptyStateTitle: 'None', emptyStateDescription: 'Nothing' },
+    MultiSelect: { size: 'lg', disabled: true, required: true, invalid: true, showSearch: false, showFooter: false },
     ProgressCircle: { value: 40, minValue: 10, maxValue: 90, size: 'lg' },
     InputTags: { tagPlacement: 'below', size: 'lg', defaultValue: ['x'], allowDuplicates: true, disabled: true, invalid: true, required: true },
     CommandPalette: { defaultOpen: true, size: 'lg', closeOnSelect: false },
@@ -1184,7 +1184,7 @@ test('MuxUI styles bind states and public theme hooks', async () => {
   assert.match(css, /\.muxui-link[^\{]*\{[\s\S]*var\(--muxui-semantic-content-link\)/u);
   assert.match(css, /\.muxui-tabs__tab\[aria-selected='true'\][\s\S]*var\(--muxui-semantic-content-link\)/u);
   assert.match(css, /\.muxui-autocomplete__option\[aria-selected='true'\][\s\S]*var\(--muxui-semantic-content-link\)/u);
-  assert.match(css, /\.muxui-breadcrumbs__item\[data-muxui-state-current\][\s\S]*font-weight: var\(--muxui-semantic-typography-label-weight\)/u);
+  assert.match(css, /\.muxui-breadcrumbs__item\[data-muxui-state-current\][\s\S]*font-weight: var\(--muxui-semantic-typography-strong-font-weight\)/u);
   assert.match(css, /\.muxui-breadcrumbs__item\[data-muxui-state-disabled\]:not\(\[data-muxui-state-current\]\)[^}]*color: var\(--muxui-semantic-content-default\)/u);
   assert.doesNotMatch(css, /\.muxui-breadcrumbs__item\[data-muxui-state-disabled\][^}]*opacity:/u);
 

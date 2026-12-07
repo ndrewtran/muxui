@@ -256,9 +256,13 @@ test('Storybook colour audit recognizes canonical token mixes and shadow-only fo
     const datePopoverMix = `color-mix(in ${datePopover.mix.space}, ${datePopoverSource.value} ${datePopover.mix.weight * 100}%, ${datePopover.mix.color})`;
     const baseStyles = await readFile(resolve(appRoot, '../../packages/react/src/styles/base.css'), 'utf8');
     const supplementalStyles = await readFile(resolve(appRoot, '../../packages/react/src/supplemental/styles.css'), 'utf8');
-    assert.match(baseStyles, /--muxui-focus-ring-glow:\s*color-mix\(in srgb, var\(--muxui-semantic-focus-neutral-glow\) 30%, transparent\)/u);
-    assert.match(supplementalStyles, /--muxui-focus-ring-glow:\s*color-mix\(in srgb, var\(--muxui-semantic-color-neutral-60\) 30%, transparent\)/u);
-    await page.setContent(`<html data-muxui-color-scheme="dark"><body style="color:${tokens['semantic.content.strong'].value};background:${tokens['semantic.surface.canvas'].value}"><div style="width:80px;height:24px;background:color-mix(in ${derived.mix.space}, ${source.value} ${derived.mix.weight * 100}%, ${derived.mix.color})">Derived field surface</div><div id="focus-glow" style="width:80px;height:24px;box-shadow:0 0 1px color-mix(in srgb, ${focusGlow.value} 30%, transparent)">Canonical focus opacity</div><div id="date-popover-color" style="width:80px;height:24px;box-shadow:0 4px 16px ${datePopoverMix}">Token-backed date popover shadow color</div><div id="nearby-shadow" style="width:80px;height:24px;box-shadow:0 0 1px rgba(${datePopoverColor.join(',')},0.11)">Unowned nearby shadow alpha</div><div id="unowned-mix" style="width:80px;height:24px;background:color-mix(in srgb, rgb(1,2,3) 30%, transparent)">Unowned mix</div><div id="focus-background" style="width:80px;height:24px;background:color-mix(in srgb, ${focusGlow.value} 30%, transparent)">Focus mix is not a palette paint</div></body></html>`);
+    // The 30% neutral focus glow is the semantic.focus.neutral-halo token wherever a stylesheet sets the ring glow, and the
+    // audit accepts that colour on a shadow only: the same colour as a fill (#focus-background) stays unowned.
+    const focusHalo = tokens['semantic.focus.neutral-halo'];
+    assert.deepEqual({ ...focusHalo.mix }, { space: 'srgb', token: focusGlow.id, color: '#00000000', weight: 0.3 });
+    assert.match(baseStyles, /--muxui-focus-ring-glow:\s*var\(--muxui-semantic-focus-neutral-halo\)/u);
+    assert.match(supplementalStyles, /--muxui-focus-ring-glow:\s*var\(--muxui-semantic-focus-neutral-halo\)/u);
+    await page.setContent(`<html data-muxui-color-scheme="dark"><body style="color:${tokens['semantic.content.strong'].value};background:${tokens['semantic.surface.canvas'].value}"><div style="width:80px;height:24px;background:color-mix(in ${derived.mix.space}, ${source.value} ${derived.mix.weight * 100}%, ${derived.mix.color})">Derived field surface</div><div id="focus-glow" style="width:80px;height:24px;box-shadow:0 0 1px color-mix(in srgb, ${focusGlow.value} 30%, transparent)">Canonical focus opacity</div><div id="date-popover-color" style="width:80px;height:24px;box-shadow:0 4px 16px ${datePopoverMix}">Token-backed date popover shadow color</div><div id="nearby-shadow" style="width:80px;height:24px;box-shadow:0 0 1px rgba(${datePopoverColor.join(',')},0.11)">Unowned nearby shadow alpha</div><div id="unowned-mix" style="width:80px;height:24px;background:color-mix(in srgb, rgb(1,2,3) 30%, transparent)">Unowned mix</div><div id="focus-background" style="width:80px;height:24px;background:color-mix(in srgb, ${focusGlow.value} 30%, transparent)">Focus halo token as a fill</div></body></html>`);
     const result = await page.evaluate(collectStorybookPaints, { tokens });
     assert.deepEqual(result.problems, []);
     assert.deepEqual(result.nonToken.length, 3);
@@ -268,7 +272,7 @@ test('Storybook colour audit recognizes canonical token mixes and shadow-only fo
     assert.ok(result.paints.some(({ property, rgba, token }) => property === 'background-color'
       && rgba === '14.45,13.6,12.75,1' && tokens[token]?.mix), JSON.stringify(result.paints));
     assert.ok(result.paints.some(({ property, rgba, token }) => property === 'box-shadow'
-      && rgba.endsWith(',0.3') && [focusGlow.id, tokens['semantic.color.neutral-60'].id].includes(token)), JSON.stringify(result.paints));
+      && rgba.endsWith(',0.3') && token === focusHalo.id), JSON.stringify(result.paints));
     assert.ok(result.paints.some(({ property, rgba, token }) => property === 'box-shadow'
       && rgba.endsWith(',0.1') && token === datePopover.id), JSON.stringify(result.paints));
   } finally {
@@ -335,6 +339,44 @@ test('Storybook colour audit accepts only an inline Banner\'s own tone edge, the
     assert.deepEqual((await audit('light')).nonToken, [], 'a dark scope reads the dark edge');
     await load('light', nested(edge('light', 'warning')));
     assert.ok(reported(await audit('light'), 'nested', 'border-top-color'), 'a dark scope reports the light edge');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Storybook colour audit accepts only an Avatar\'s own disc, its token-backed text colour at 5%', async () => {
+  const styles = await readFile(resolve(appRoot, '../../packages/react/src/supplemental/styles.css'), 'utf8');
+  // The allowance mirrors this line; a change to it must revisit it.
+  assert.match(styles, /\.muxui-avatar\s*\{[^}]*background:\s*color-mix\(in srgb, currentColor 5%, transparent\);/u);
+
+  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  try {
+    const page = await browser.newPage();
+    const text = (scheme) => graphs[scheme]['semantic.content.default'].value;
+    const disc = (scheme, colour = text(scheme), weight = 5) => `color-mix(in srgb, ${colour} ${weight}%, transparent)`;
+    const box = 'display:inline-block;width:24px;height:24px';
+    const avatar = (id, scheme, background, colour = text(scheme)) => `<span id="${id}" class="muxui-avatar" style="${box};color:${colour};background:${background}">A</span>`;
+    const load = (scheme, body) => page.setContent(`<html data-muxui-color-scheme="${scheme}"><body style="color:${text(scheme)};background:${graphs[scheme]['semantic.surface.canvas'].value}">${body}</body></html>`);
+    const audit = (scheme) => page.evaluate(collectStorybookPaints, { tokens: graphs[scheme], schemeTokens: graphs });
+    const reported = (result, id) => result.nonToken.some((paint) => paint.property === 'background-color' && paint.examples.some((example) => example.includes(`#${id}`)));
+
+    for (const scheme of ['light', 'dark']) {
+      const accepted = avatar('accepted', scheme, disc(scheme));
+      await load(scheme, accepted);
+      const result = await audit(scheme);
+      assert.deepEqual(result.nonToken, [], `${scheme}: ${JSON.stringify(result.nonToken)}`);
+      assert.ok(result.paints.some(({ property, token }) => property === 'background-color' && graphs[scheme][token]?.value === text(scheme)), `${scheme}: the disc is its text colour's token`);
+      // Each offender follows an accepted disc, so it cannot ride on that disc's entry.
+      const offenders = [
+        ['other-weight', avatar('other-weight', scheme, disc(scheme, text(scheme), 10))],
+        ['other-colour', avatar('other-colour', scheme, disc(scheme, '#ff0000'), '#ff0000')],
+        ['plain', `<span id="plain" style="${box};color:${text(scheme)};background:${disc(scheme)}">A</span>`],
+      ];
+      for (const [id, html] of offenders) {
+        await load(scheme, accepted + html);
+        assert.ok(reported(await audit(scheme), id), `${scheme}: ${id} is reported`);
+      }
+    }
   } finally {
     await browser.close();
   }
@@ -471,6 +513,31 @@ test('Storybook colour declarations reference Mux tokens, including values that 
       }
     }
   } finally { await browser.close(); }
+});
+
+// semantic.surface.subtle is a translucent tint, and the manager has only the browser's white backing under it, so its page,
+// sidebar, toolbar and buttons draw the tint over the scheme's page colour as one opaque colour, and the manager's text
+// reads on it in either scheme whatever the operating system's scheme.
+test('Storybook manager draws the subtle tint opaque over the page colour', () => {
+  const channels = (hex) => [1, 3, 5, 7].map((start) => (hex.length > start ? Number.parseInt(hex.slice(start, start + 2), 16) : 255));
+  const luminance = (hex) => {
+    const [r, g, b] = channels(hex).slice(0, 3).map((value) => (value / 255 <= 0.03928 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (left, right) => {
+    const [high, low] = [luminance(left), luminance(right)].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const managerCss = managerThemeCss();
+  for (const scheme of ['light', 'dark']) {
+    const [tint, page] = ['semantic.surface.subtle', 'semantic.surface.background'].map((id) => channels(graphs[scheme][id].value));
+    const expected = `#${tint.slice(0, 3).map((channel, index) => Math.round((channel * tint[3] + page[index] * (255 - tint[3])) / 255).toString(16).padStart(2, '0')).join('')}`;
+    const theme = buildTheme(scheme);
+    assert.deepEqual([theme.appBg, theme.barBg, theme.buttonBg], [expected, expected, expected], `${scheme}: manager backgrounds`);
+    const block = managerCss.split('}').find((rule) => rule.trim().startsWith(scheme === 'light' ? ':root {' : ":root[data-muxui-color-scheme='dark'] {"));
+    assert.match(block, new RegExp(`--muxui-storybook-surface-subtle: ${expected};`, 'u'), `${scheme}: manager chrome surface`);
+    assert.ok(contrast(theme.textColor, expected) >= 4.5, `${scheme}: manager text on its background`);
+  }
 });
 
 test('Storybook canvas palette adapter rejects upstream drift and removes generated alpha', async () => {

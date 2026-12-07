@@ -52,7 +52,7 @@
         "When layout stops rendering the MobileTrigger button (display: none) while its drawer is open, the drawer closes and focus moves to the header link matching the drawer's focused link, else the first visible control in the HeaderNav root, else the root itself, never the page body",
         "MobileTrigger shows its children in a drawer and does not copy the Secondary links, so mark the current link in each copy",
         "MobileTrigger accepts only children",
-        "The open button, dialog, and close button of MobileTrigger use fixed English labels that no HeaderNav prop changes"
+        "The open button, dialog, and close button of MobileTrigger take their names from MuxProvider labels, English by default, and no HeaderNav prop changes them"
       ],
       "accessibility": [
         "Current links expose aria-current=page.",

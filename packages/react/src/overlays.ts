@@ -17,7 +17,10 @@ import XIcon from 'lucide-react/dist/esm/icons/x.mjs';
 import { FocusScope } from 'react-aria/FocusScope';
 import { mergeRefs } from 'react-aria/mergeRefs';
 import { useInteractOutside } from 'react-aria/useInteractOutside';
+import { usePreviewTrigger } from 'react-aria/usePreviewTrigger';
 import type { DropEvent } from 'react-aria/useDrop';
+// React Aria's PreviewTrigger passes trigger props through this provider; it is exported only from this subpath.
+import { FocusableProvider } from 'react-aria/private/interactions/useFocusable';
 // The modality useToastRegion uses; React Aria exports it only from this subpath.
 import { getInteractionModality } from 'react-aria/private/interactions/useFocusVisible';
 import { isFocusable } from 'react-aria/private/utils/isFocusable';
@@ -25,7 +28,7 @@ import { runAfterTransition } from 'react-aria/private/utils/runAfterTransition'
 import { Button as MuxUIButton } from './button.ts';
 import { overlayGeometry, normalizeBoolean, normalizeNonNegativeFinite } from './overlay-positioning.mjs';
 import type { OverlayGeometry } from './overlay-positioning.mjs';
-import { ButtonContext as AriaButtonContext, DEFAULT_SLOT as ARIA_DEFAULT_SLOT, Dialog as AriaDialog, DialogContext as AriaDialogContext, DialogTrigger as AriaDialogTrigger, FileTrigger as AriaFileTrigger, Heading as AriaHeading, OverlayTriggerStateContext as AriaOverlayTriggerStateContext, PopoverContext as AriaPopoverContext, Pressable as AriaPressable, PreviewTrigger as AriaPreviewTrigger, Text as AriaText, TooltipContext as AriaTooltipContext, TooltipTrigger as AriaTooltipTrigger, UNSTABLE_ToastContent as AriaToastContent, UNSTABLE_ToastQueue } from 'react-aria-components';
+import { ButtonContext as AriaButtonContext, DEFAULT_SLOT as ARIA_DEFAULT_SLOT, Dialog as AriaDialog, DialogContext as AriaDialogContext, DialogTrigger as AriaDialogTrigger, FileTrigger as AriaFileTrigger, Heading as AriaHeading, OverlayTriggerStateContext as AriaOverlayTriggerStateContext, PopoverContext as AriaPopoverContext, Pressable as AriaPressable, Text as AriaText, TooltipContext as AriaTooltipContext, TooltipTrigger as AriaTooltipTrigger, UNSTABLE_ToastContent as AriaToastContent, UNSTABLE_ToastQueue } from 'react-aria-components';
 import { AriaDropZone, AriaModalOverlay, AriaPopover, AriaTooltip, AriaToast, AriaToastRegion as UNSTABLE_ToastRegion } from './substrate.ts';
 import type { DropItem, ModalOverlayProps, QueuedToast, TooltipProps as AriaTooltipProps } from 'react-aria-components';
 import { DialogMotion } from './dialog-motion.mjs';
@@ -34,6 +37,7 @@ import { observeReducedMotion } from './motion.mjs';
 import { observeAncestorAttributes } from './motion-geometry.mjs';
 import { useMotionLayout, useMotionLifecycle } from './motion-components.mjs';
 import { IconButton } from './supplemental/icon-button.ts';
+import { useMuxLabels } from './mux-labels.ts';
 import type { ColorMode } from './supplemental/color-mode.ts';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -279,13 +283,15 @@ const DropZoneDisabledContext = React.createContext(false);
  * MuxUI owns the public callback shape while RAC owns drop, clipboard, hover, and focus semantics.
  */
 export const DropZone: ForwardRefExoticComponent<DropZoneProps & RefAttributes<HTMLDivElement>> = React.forwardRef<HTMLDivElement, DropZoneProps>(function DropZone({
-  children = 'Drop files here',
+  children: suppliedChildren,
   disabled = false,
   onDrop,
   onActivate,
   className,
   ...props
 }, ref) {
+  const labels = useMuxLabels();
+  const children = suppliedChildren === undefined ? labels.dropZonePrompt : suppliedChildren;
   const disabledRef = React.useRef(disabled);
   disabledRef.current = disabled;
   const handleDrop = React.useCallback((event: DropEvent) => {
@@ -343,7 +349,7 @@ export interface FileTriggerProps extends FileTriggerOwnProps {
 
 /** RAC resets the native input before each press, preserving same-file selection behavior. */
 export const FileTrigger: ForwardRefExoticComponent<FileTriggerProps & RefAttributes<HTMLInputElement>> = React.forwardRef<HTMLInputElement, FileTriggerProps>(function FileTrigger({
-  children = 'Choose files',
+  children: suppliedChildren,
   acceptedFileTypes,
   allowsMultiple = false,
   acceptDirectory = false,
@@ -353,6 +359,8 @@ export const FileTrigger: ForwardRefExoticComponent<FileTriggerProps & RefAttrib
   className,
   ...props
 }, ref) {
+  const labels = useMuxLabels();
+  const children = suppliedChildren === undefined ? labels.fileTriggerLabel : suppliedChildren;
   // A disabled DropZone around the trigger wins over its own disabled prop.
   const triggerDisabled = React.useContext(DropZoneDisabledContext) || disabled;
   const disabledRef = React.useRef(triggerDisabled);
@@ -443,6 +451,7 @@ interface DialogContentProps {
 }
 
 function DialogContent({ title, description, actions, children, ariaLabel, dismissable, presentation, explicitClose, className, panelClassName, titleClassName, descriptionClassName, contentClassName, actionsClassName, closeClassName, contentRef, 'aria-describedby': ariaDescribedby, ...props }: DialogContentProps) {
+  const labels = useMuxLabels();
   const descriptionId = React.useId();
   const describedby = [ariaDescribedby, description !== undefined && description !== null ? descriptionId : undefined].filter(Boolean).join(' ') || undefined;
   const triggerState = React.useContext(AriaOverlayTriggerStateContext);
@@ -458,7 +467,7 @@ function DialogContent({ title, description, actions, children, ariaLabel, dismi
     description !== undefined && description !== null ? React.createElement('p', { id: descriptionId, className: classNames('muxui-dialog__description', descriptionClassName) }, description) : null,
     React.createElement('div', { className: classNames('muxui-dialog__content', contentClassName) }, children),
     actions !== undefined && actions !== null ? React.createElement('div', { className: classNames('muxui-dialog__actions', actionsClassName) }, actions) : null,
-    dismissable ? React.createElement(IconButton, { slot: 'close', size: 'sm', className: classNames('muxui-dialog__close', closeClassName), 'aria-label': 'Close dialog' }, React.createElement(XIcon, { className: 'muxui-dialog__close-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })) : null);
+    dismissable ? React.createElement(IconButton, { slot: 'close', size: 'sm', className: classNames('muxui-dialog__close', closeClassName), 'aria-label': labels.dialogClose }, React.createElement(XIcon, { className: 'muxui-dialog__close-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })) : null);
   return React.createElement(AriaOverlayTriggerStateContext.Provider, { value: explicitCloseState }, dialog);
 }
 
@@ -637,59 +646,81 @@ export const Dialog: ForwardRefExoticComponent<DialogProps & RefAttributes<HTMLE
   return component;
 })();
 
-// The attributes that pick a preset palette beside the color scheme. A scoped Popover copies them from its trigger's
-// surroundings, because the palette is chosen from the attributes on one element and the portal sits outside them.
-const PRESET_ATTRIBUTES = ['data-muxui-theme', 'data-muxui-contrast'] as const;
+// The attributes that pick a scope's palette: the color scheme, and the preset theme and contrast beside it. A scoped
+// overlay copies what it needs of them from around its trigger, because the palette is chosen from the attributes on
+// one element and the portal sits outside them.
+const SCOPE_ATTRIBUTES = ['data-muxui-color-scheme', 'data-muxui-theme', 'data-muxui-contrast'] as const;
 
-interface PresetScope {
+interface ColorScope {
+  colorScheme: ColorMode;
   theme?: string;
   contrast?: string;
 }
 
-const NO_PRESET_SCOPE: PresetScope = {};
-
-// Each attribute comes from the nearest element at or above the trigger that carries it, else from the document root.
-function readPresetScope(trigger: Element): PresetScope {
-  const [theme, contrast] = PRESET_ATTRIBUTES.map((name) => (trigger.closest(`[${name}]`) ?? trigger.ownerDocument.documentElement).getAttribute(name));
-  return { theme: theme ?? undefined, contrast: contrast ?? undefined };
+// The scope an element sits in. The scheme is the nearest one at or above `schemeFrom`, where only dark counts as dark,
+// as the stylesheet reads it, so a page that sets none is light. The theme and contrast each come from the nearest
+// element at or above `element` that carries it, else from the document root.
+function readColorScope(element: Element, schemeFrom: Element | null = element): ColorScope {
+  const root = element.ownerDocument.documentElement;
+  const read = (name: string, from: Element | null) => (from?.closest(`[${name}]`) ?? root).getAttribute(name) ?? undefined;
+  return {
+    colorScheme: read('data-muxui-color-scheme', schemeFrom) === 'dark' ? 'dark' : 'light',
+    theme: read('data-muxui-theme', element),
+    contrast: read('data-muxui-contrast', element),
+  };
 }
 
+const sameScope = (a: ColorScope | null, b: ColorScope) => a?.colorScheme === b.colorScheme && a.theme === b.theme && a.contrast === b.contrast;
+
 /**
- * The preset attributes a scoped Popover carries while it is open: read from the trigger's nearest scope when it opens,
- * and read again whenever one of them changes on the trigger or an ancestor. A trigger node replaced while the Popover
- * is open is picked up on the Popover's next render, when the effect below sees a different node, or on the next open;
- * a trigger that swaps its own element without the Popover rendering is not seen before then. The observer stops when
- * the Popover closes or unmounts.
+ * The scope around a node. `source` returns the node, or null for none; on the client it is read during every render,
+ * so an overlay that opens paints its scope on its first frame and transitions nothing from another scheme. While
+ * `source` returns null the last scope read stays, so a closing overlay keeps its scheme through its exit. After each
+ * render a MutationObserver watches the node and its ancestors and re-renders when the scheme, theme or contrast there
+ * changes; a node replaced since the last render is watched in its place, one replaced without a render is not read
+ * before the next, and a node moved under other ancestors keeps the old ones watched until it changes. Watching stops
+ * when `source` returns null or the component unmounts. The server reads nothing.
  */
-function usePresetScope(triggerRef: RefObject<Element | null> | undefined, enabled: boolean): PresetScope {
-  const [scope, setScope] = React.useState(NO_PRESET_SCOPE);
+function useColorScope(source: () => Element | null, read: (node: Element) => ColorScope = readColorScope): ColorScope | null {
+  // The scope last read, which a render reuses while the source is gone.
+  const last = React.useRef<ColorScope | null>(null);
+  const [, rerender] = React.useReducer((count: number) => count + 1, 0);
+  const node = typeof window === 'undefined' ? null : source();
+  if (node) {
+    const next = read(node);
+    if (!sameScope(last.current, next)) last.current = next;
+  }
   // The node being watched, and what stops the watching.
   const watching = React.useRef<{ node: Element; stop: () => void } | null>(null);
-  // After every render of the Popover, so a trigger node replaced since the last one is seen; the ref's node is all that
-  // changes then. The state it sets is guarded, so a render that finds the same node watched changes nothing and costs
-  // no further render.
-  useIsomorphicLayoutEffect(() => {
-    const node = enabled ? triggerRef?.current ?? null : null;
-    if ((watching.current?.node ?? null) === node) return;
+  const watch = () => {
+    const current = source();
+    if ((watching.current?.node ?? null) === current) return;
     watching.current?.stop();
     watching.current = null;
-    if (!node) return;
+    if (!current) return;
+    // Re-renders only when what the node reads differs from what was rendered, which also covers a node whose ref was
+    // set after the render, so a render that finds the same node watched costs no further render.
     const sync = () => {
-      const next = readPresetScope(node);
-      setScope((current) => current.theme === next.theme && current.contrast === next.contrast ? current : next);
+      if (!sameScope(last.current, read(current))) rerender();
     };
     sync();
-    watching.current = { node, stop: observeAncestorAttributes([node, node.ownerDocument.documentElement], PRESET_ATTRIBUTES, sync) };
-  });
+    watching.current = { node: current, stop: observeAncestorAttributes([current, current.ownerDocument.documentElement], SCOPE_ATTRIBUTES, sync) };
+  };
+  // Before paint, so a node whose ref was set by this commit is read before its first frame. React attaches refs in
+  // tree order, though, so a ref on an element after this one, such as a later anchor, is set only after this runs: the
+  // passive effect, after the whole commit, sees it.
+  useIsomorphicLayoutEffect(watch);
+  React.useEffect(watch);
   useIsomorphicLayoutEffect(() => () => {
     watching.current?.stop();
     watching.current = null;
   }, []);
-  return scope;
+  return last.current;
 }
 
 interface PopoverSurfaceProps {
   modal: boolean;
+  surfaceRef: RefObject<HTMLElement | null>;
   children?: ReactNode;
   onPointerDownCapture: () => void;
   id?: string;
@@ -698,20 +729,38 @@ interface PopoverSurfaceProps {
   className: string;
 }
 
-function PopoverSurface({ modal, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
-  const surfaceRef = React.useRef<HTMLElement>(null);
+/**
+ * Brings a control that takes focus inside a scrolling Popover or preview fully inside the scroller's scroll padding, so
+ * its focus ring is not clipped. Chromium and Firefox already scroll that far when focus moves; WebKit's focus scroll
+ * ignores scroll padding and stops about two pixels from the edge, while its scrollIntoView honours it. Focus that
+ * reaches the handler through a portal, such as a nested Select's list, is outside the scroller and left alone.
+ */
+function revealFocusInScrollPadding(event: FocusEvent<HTMLElement>) {
+  const scroller = event.currentTarget.closest<HTMLElement>('.muxui-popover, .muxui-preview-trigger');
+  const target = event.target;
+  if (!scroller || target === scroller || !scroller.contains(target)) return;
+  const style = getComputedStyle(scroller);
+  const top = scroller.getBoundingClientRect().top + scroller.clientTop;
+  const rect = target.getBoundingClientRect();
+  // One pixel of slack keeps sub-pixel layout from scrolling a control that is already in place.
+  const above = rect.top < top + (parseFloat(style.scrollPaddingTop) || 0) - 1;
+  const below = rect.bottom > top + scroller.clientHeight - (parseFloat(style.scrollPaddingBottom) || 0) + 1;
+  if (above || below) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function PopoverSurface({ modal, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
   useOpenerFocusFallback();
   React.useEffect(() => {
     const surface = surfaceRef.current;
     if (modal && surface && !surface.contains(surface.ownerDocument.activeElement)) {
       surface.focus({ preventScroll: true });
     }
-  }, [modal]);
+  }, [modal, surfaceRef]);
   // A stable scope releases containment without resetting consumer content.
   // The enclosing RAC Popover remains the focus-restoration owner.
   return React.createElement(FocusScope, {
     contain: modal,
-    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: -1, onPointerDownCapture }, children),
+    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding }, children),
   });
 }
 
@@ -722,7 +771,7 @@ interface PopupContentProps {
   dismissable: boolean;
   anchorRef?: RefObject<Element | null>;
   modal?: boolean;
-  colorScheme?: ColorMode;
+  colorScheme?: ColorMode | 'inherit';
   onDismissOutside?: () => void;
   explicitClose: () => void;
   'aria-label'?: string;
@@ -734,8 +783,14 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
   const popoverContext = React.useContext(AriaPopoverContext);
   const triggerRef = popoverContext && 'triggerRef' in popoverContext ? popoverContext.triggerRef : undefined;
   const open = React.useContext(AriaOverlayTriggerStateContext)?.isOpen === true;
-  const presetScope = usePresetScope(triggerRef, colorScheme !== undefined && open);
+  // An explicit scheme reads the theme and contrast around the trigger; inherit reads the scheme as well, from the
+  // anchor's element when there is one, since that is where the Popover sits, and from the trigger until it mounts.
+  const scope = useColorScope(() => {
+    if (colorScheme === undefined || !open) return null;
+    return (colorScheme === 'inherit' ? anchorRef?.current ?? triggerRef?.current : triggerRef?.current) ?? null;
+  });
   const positionerRef = React.useRef<HTMLElement | null>(null);
+  const surfaceRef = React.useRef<HTMLElement | null>(null);
   const setRef = React.useMemo(() => mergeRefs(positionerRef, ref), [ref]);
   // RAC never dismisses a non-modal popover on outside press. Presses inside
   // this popover's React tree, including portaled descendants, are not outside;
@@ -765,15 +820,19 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
     crossOffset: geometry.crossOffset,
     shouldFlip: geometry.shouldFlip,
     containerPadding: geometry.containerPadding,
+    // The surface scrolls, not the positioner, so React Aria keeps the focused element where it was in the surface
+    // when it repositions, such as when the viewport shrinks.
+    scrollRef: surfaceRef,
     isNonModal: !modal,
     'data-muxui-modal': modal,
     // The positioner wraps the surface, so the scheme's rules reach the surface and everything inside it.
-    ...(colorScheme !== undefined && { 'data-muxui-color-scheme': colorScheme, 'data-muxui-theme': presetScope.theme, 'data-muxui-contrast': presetScope.contrast }),
+    ...(colorScheme !== undefined && { 'data-muxui-color-scheme': colorScheme === 'inherit' ? scope?.colorScheme : colorScheme, 'data-muxui-theme': scope?.theme, 'data-muxui-contrast': scope?.contrast }),
     className: 'muxui-popover__positioner',
     isKeyboardDismissDisabled: !dismissable,
     shouldCloseOnInteractOutside: dismissable ? undefined : () => false,
   }, React.createElement(PopoverSurface, {
     modal,
+    surfaceRef,
     // Capture phase: RAC's usePress stops pointerdown propagation.
     onPointerDownCapture: () => {
       pressedInsideRef.current = true;
@@ -813,8 +872,8 @@ export type PopoverOwnProps = {
   containerPadding?: number;
   /** Whether the Popover contains focus until it closes. When false, it is non-blocking: it has no focus containment, outside-content exclusion, or scroll locking. */
   modal?: boolean;
-  /** Makes the open Popover a scope of this color scheme, whatever the page's. Its surface is that scheme's raised popup surface, not the strong surface an unscoped Popover has, and its text and any Mux UI component inside follow the scheme. Unset leaves the Popover as the page styles it. A scoped Popover also carries the data-muxui-theme and data-muxui-contrast it reads from its trigger's nearest scope, or from the document root, when it opens. While it is open it follows a change to either on the trigger or its ancestors, and it picks up a replaced trigger node on its next render or the next time it opens. */
-  colorScheme?: ColorMode;
+  /** Makes the open Popover a scope of this color scheme, whatever the page's. Its surface is that scheme's raised popup surface, not the strong surface an unscoped Popover has, and its text and any Mux UI component inside follow the scheme. inherit takes the scheme of the trigger's nearest scope, or of anchorRef's element once the Popover renders after that element mounts, falling back to the document root and to light where nothing sets one. A Popover already open on its first client render reads its scope just after mounting, so colors inside it can ease in from the page's scheme. Unset leaves the Popover as the page styles it. A scoped Popover also carries the data-muxui-theme and data-muxui-contrast it reads from its trigger's nearest scope, or anchorRef's with inherit, or from the document root, when it opens. While it is open it follows a change to either, and with inherit to the scheme, on that element or its ancestors, and it picks up a replaced trigger node on its next render or the next time it opens. A trigger node moved under other ancestors while open is not watched there until it reopens. */
+  colorScheme?: ColorMode | 'inherit';
   /** Reports the Popover opening or closing. */
   onOpenChange?: (open: boolean) => void;
 };
@@ -973,92 +1032,316 @@ export type PreviewTriggerOwnProps = {
 
 export type PreviewTriggerProps = PreviewTriggerOwnProps & { children: ReactNode; className?: string } & OverlayAccessibleName;
 
-/** RAC PreviewTrigger owns long press, warmup/cooldown timers, focus, Escape, and safe-area positioning. */
-export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & RefAttributes<HTMLDivElement>> = React.forwardRef<HTMLDivElement, PreviewTriggerProps>(function PreviewTrigger({
-  children,
-  trigger,
-  delay = 600,
-  closeDelay = 200,
-  open,
-  defaultOpen = false,
-  disabled = false,
-  onOpenChange,
-  placement = PREVIEW_GEOMETRY.placement,
-  offset = PREVIEW_GEOMETRY.offset,
-  crossOffset = PREVIEW_GEOMETRY.crossOffset,
-  shouldFlip = PREVIEW_GEOMETRY.shouldFlip,
-  containerPadding = PREVIEW_GEOMETRY.containerPadding,
-  className,
-  'aria-label': ariaLabel,
-  'aria-labelledby': ariaLabelledby,
-  ...props
-}, ref) {
-  if (!React.isValidElement(trigger)) throw new Error('PreviewTrigger requires a focusable React element as trigger');
-  if (!hasAccessibleName(ariaLabel) && !hasAccessibleName(ariaLabelledby)) throw new Error('PreviewTrigger requires an accessible name');
-  const normalizedDelay = normalizeNonNegativeFinite(delay, 600, 'PreviewTrigger delay');
-  const normalizedCloseDelay = normalizeNonNegativeFinite(closeDelay, 200, 'PreviewTrigger closeDelay');
-  const geometry = overlayGeometry({ placement, offset, crossOffset, shouldFlip, containerPadding }, PREVIEW_GEOMETRY, 'PreviewTrigger');
-  const adapter = useDisabledTimedOverlay({ disabled, open, defaultOpen, onOpenChange });
-  const normalizedTrigger = overlayTrigger(trigger, { disabled, className: undefined, markPending: adapter.markPending, clearPending: adapter.clearPending });
-  return React.createElement(AriaPreviewTrigger, {
-    delay: normalizedDelay,
-    closeDelay: normalizedCloseDelay,
-    isOpen: adapter.isOpen,
-    onOpenChange: adapter.handleOpenChange,
-    children: CHILDREN_FOLLOW,
-  },
-  pressableTrigger(normalizedTrigger),
-  React.createElement(AriaPopover, {
-    ...props,
-    ref,
-    isNonModal: true,
-    trigger: 'PreviewTrigger',
-    placement: geometry.placement,
-    offset: geometry.offset,
-    crossOffset: geometry.crossOffset,
-    shouldFlip: geometry.shouldFlip,
-    containerPadding: geometry.containerPadding,
-    className: classNames('muxui-preview-trigger', className),
-    // RAC names its own role="dialog" popover without auto-focusing it, so
-    // focus stays on the trigger until Tab moves into the preview.
-    'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledby,
-  }, React.createElement('div', { className: 'muxui-preview-trigger__content' }, children)));
-});
+type PreviewTriggerState = Parameters<typeof usePreviewTrigger>[1];
+type Timer = ReturnType<typeof setTimeout>;
 
-PreviewTrigger.displayName = 'PreviewTrigger';
-
-interface ContentScope extends PresetScope {
-  colorScheme: ColorMode;
-}
-
-// Written out, not spread from PRESET_ATTRIBUTES: a module does no work at import time.
-const SCOPE_ATTRIBUTES = ['data-muxui-color-scheme', 'data-muxui-theme', 'data-muxui-contrast'] as const;
-
-// A tooltip's surface is the inverse of the scheme around it, where only dark counts as dark, as the stylesheet reads
-// it. Its content is a scope of that inverse scheme, with the preset theme and contrast around the tooltip, because a
-// palette is chosen from the attributes on one element.
-function readContentScope(tooltip: Element): ContentScope {
-  const scheme = tooltip.parentElement?.closest('[data-muxui-color-scheme]')?.getAttribute('data-muxui-color-scheme');
-  return { colorScheme: scheme === 'dark' ? 'light' : 'dark', ...readPresetScope(tooltip) };
+/** One preview in previewRegistry, from when it starts to open until it has closed. */
+interface PreviewEntry {
+  /** The previews whose cards hold this one, outermost first. */
+  readonly ancestors: readonly PreviewEntry[];
+  /** Whether the preview is rendered open. */
+  open: boolean;
+  /** Closes at once, with no hold and no exit animation: an unrelated preview is opening. */
+  closeNow(): void;
+  /** A nested preview closed: a close this preview held goes ahead unless the pointer or focus is back on it. */
+  release(): void;
 }
 
 /**
- * The scope a tooltip's content resolves in, read when the tooltip mounts and again whenever the scheme, theme or
- * contrast changes around it, so tokens and components inside read on the inverted surface.
+ * Mux's own registry of previews, kept apart from React Aria's tooltip registry, so a Tooltip neither closes a preview
+ * nor shares its warm-up. As React Aria's registry did between previews: one preview is open at a time, so a preview
+ * that starts to open closes the others at once, except the previews nested in it or holding it; and while the group
+ * is warm, the next preview opens at once, with no enter or exit animation.
  */
-function useContentScope(node: HTMLDivElement | null): ContentScope | null {
-  const [scope, setScope] = React.useState<ContentScope | null>(null);
-  useIsomorphicLayoutEffect(() => {
-    if (!node || node.nodeType !== 1 || !node.isConnected) return undefined;
-    const sync = () => {
-      const next = readContentScope(node);
-      setScope((current) => current?.colorScheme === next.colorScheme && current.theme === next.theme && current.contrast === next.contrast ? current : next);
+const previewRegistry: { entries: PreviewEntry[]; warm: boolean; cooldown: Timer | undefined } = { entries: [], warm: false, cooldown: undefined };
+// React Aria's TOOLTIP_COOLDOWN (react-stately useTooltipTriggerState): the group stays warm this long after a close is
+// asked for, or for the preview's closeDelay when that is longer.
+const PREVIEW_COOLDOWN = 500;
+
+// A warm swap's enter or exit runs with no transition instead of being skipped. React Aria's shouldSkipAnimation would
+// unmount the closing card at once but leave its exit state 'exiting' with no element to finish it, so a later render
+// without the skip remounted the card, invisible, exiting and never removed. With no transition, the exit has no
+// animation to wait for and finishes in the same commit.
+const INSTANT_TRANSITION = { transitionDuration: '0s' } as const;
+
+const relatedPreviews = (a: PreviewEntry, b: PreviewEntry) => a === b || a.ancestors.includes(b) || b.ancestors.includes(a);
+
+function coolPreviews(ms: number) {
+  if (!previewRegistry.warm) return;
+  if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
+  previewRegistry.cooldown = setTimeout(() => {
+    previewRegistry.cooldown = undefined;
+    // A preview still open keeps the group warm; its own close request starts the next cooldown.
+    if (!previewRegistry.entries.some((entry) => entry.open)) previewRegistry.warm = false;
+  }, ms);
+}
+
+/** The registry entries of the previews whose cards hold this one. */
+const PreviewAncestorsContext = /*#__PURE__*/ React.createContext<readonly PreviewEntry[]>([]);
+
+/**
+ * The open state usePreviewTrigger drives: open() waits `delay` unless a close is pending or the previews are warm,
+ * open(true) shows at once, close() waits `closeDelay` and close(true) closes at once.
+ *
+ * React Aria's own PreviewTrigger keeps this state in the global tooltip registry, where any Tooltip that opens closes
+ * every other entry, so a Tooltip inside the preview closed the preview, and an open preview warmed the registry so
+ * the inner Tooltip skipped its delay. This state uses previewRegistry instead: a Tooltip inside the preview, or
+ * anywhere else, keeps its own delay and closes no preview.
+ *
+ * Overlays opened from the preview (a Menu, a Select, a nested Popover or PreviewTrigger) render in their own portals,
+ * so to React Aria focus or the pointer on them is outside the preview. A close waits while focus is in such an
+ * overlay or a nested preview is open; once neither holds, the close goes ahead after `closeDelay` unless focus or the
+ * pointer is back on the preview or its trigger.
+ */
+function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { isOpen: boolean; onOpenChange: (open: boolean) => void; delay: number; closeDelay: number }) {
+  const ancestors = React.useContext(PreviewAncestorsContext);
+  // The rendered open state, and an answer reported this tick that React has not rendered yet.
+  const openRef = React.useRef(isOpen);
+  openRef.current = isOpen;
+  const reportedRef = React.useRef<boolean | undefined>(undefined);
+  const onOpenChangeRef = React.useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  const delaysRef = React.useRef({ delay, closeDelay });
+  delaysRef.current = { delay, closeDelay };
+  const triggerRef = React.useRef<HTMLElement>(null);
+  const popoverRef = React.useRef<HTMLElement>(null);
+  const openTimer = React.useRef<Timer | undefined>(undefined);
+  const closeTimer = React.useRef<Timer | undefined>(undefined);
+  // The element in an overlay opened from the preview that has focus, and whether a close came while something held it.
+  const nestedFocusRef = React.useRef<Element | null>(null);
+  const heldRef = React.useRef(false);
+  // The open state a warm swap moves this preview to, whose enter or exit transition runs instantly. It applies only
+  // while that state is rendered: a later close or open by another route (disabled, a controlled open) animates.
+  const [instantFor, setInstantFor] = React.useState<boolean | undefined>(undefined);
+  const instant = instantFor === isOpen;
+
+  // Lazy state, not a memo, so the registry entry outlives a Fast Refresh; the nesting is read once, as a preview does
+  // not move between cards.
+  const [state] = React.useState(() => {
+    // Set while unmounted, so a timer or a nested preview's release never reaches a removed preview.
+    let disposed = false;
+    const clear = (timer: React.RefObject<Timer | undefined>) => {
+      if (timer.current !== undefined) clearTimeout(timer.current);
+      timer.current = undefined;
     };
-    sync();
-    return observeAncestorAttributes([node, node.ownerDocument.documentElement], SCOPE_ATTRIBUTES, sync);
-  }, [node]);
-  return scope;
+    // Reports only a change from what is rendered, or reported this tick, so a consumer never hears the same value twice.
+    const report = (next: boolean) => {
+      if (disposed || (reportedRef.current ?? openRef.current) === next) return;
+      reportedRef.current = next;
+      queueMicrotask(() => {
+        reportedRef.current = undefined;
+        // A declined open warmed the previews for nothing; the cooldown keeps them warm only while one is open.
+        if (next && !openRef.current) coolPreviews(PREVIEW_COOLDOWN);
+      });
+      onOpenChangeRef.current(next);
+    };
+    const register = () => {
+      if (!previewRegistry.entries.includes(entry)) previewRegistry.entries.push(entry);
+      for (const other of [...previewRegistry.entries]) if (!relatedPreviews(entry, other)) other.closeNow();
+    };
+    // Leaves the registry, by any route: a held ancestor may now close, and the previews cool down unless one is open.
+    const leave = () => {
+      const index = previewRegistry.entries.indexOf(entry);
+      if (index < 0) return;
+      previewRegistry.entries.splice(index, 1);
+      for (const ancestor of entry.ancestors) ancestor.release();
+      coolPreviews(PREVIEW_COOLDOWN);
+    };
+    // Focus is still on the element in a nested overlay that last took it; a lost blur cannot leave this set.
+    const nestedFocus = () => {
+      const node = nestedFocusRef.current;
+      return Boolean(node?.isConnected && node.ownerDocument.activeElement === node);
+    };
+    const held = () => nestedFocus() || previewRegistry.entries.some((other) => other.open && other.ancestors.includes(entry));
+    const engaged = () => [triggerRef.current, popoverRef.current].some((node) => node && (node.contains(node.ownerDocument.activeElement) || node.matches(':hover')));
+    const show = (skipAnimation: boolean) => {
+      clear(openTimer);
+      clear(closeTimer);
+      heldRef.current = false;
+      register();
+      previewRegistry.warm = true;
+      if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
+      previewRegistry.cooldown = undefined;
+      setInstantFor(skipAnimation ? true : undefined);
+      report(true);
+    };
+    const hide = () => {
+      clear(closeTimer);
+      if (disposed) return;
+      if (held()) {
+        heldRef.current = true;
+        return;
+      }
+      const released = heldRef.current;
+      heldRef.current = false;
+      // A close asked while something held the preview; usePreviewTrigger keeps an engaged preview open, so this does too.
+      if (released && engaged()) return;
+      setInstantFor(undefined);
+      report(false);
+    };
+    const open = (immediate?: boolean) => {
+      const { delay } = delaysRef.current;
+      const warm = previewRegistry.warm;
+      // As React Aria does, a preview starting to open closes the unrelated ones at once, before its delay.
+      if (!openRef.current) register();
+      if (immediate || delay <= 0 || closeTimer.current !== undefined || warm) show(warm);
+      else if (!openRef.current) {
+        clear(openTimer);
+        openTimer.current = setTimeout(() => show(false), delay);
+      }
+    };
+    const close = (immediate?: boolean) => {
+      clear(openTimer);
+      coolPreviews(Math.max(PREVIEW_COOLDOWN, delaysRef.current.closeDelay));
+      // A cancelled open leaves the registry.
+      if (!openRef.current && reportedRef.current !== true) leave();
+      if (immediate) hide();
+      // A timer even for a closeDelay of 0, so focus that is moving into a nested overlay lands before the check.
+      else if (closeTimer.current === undefined) closeTimer.current = setTimeout(hide, delaysRef.current.closeDelay);
+    };
+    const entry: PreviewEntry = {
+      ancestors,
+      open: false,
+      closeNow() {
+        clear(openTimer);
+        clear(closeTimer);
+        heldRef.current = false;
+        leave();
+        setInstantFor(false);
+        report(false);
+      },
+      release() {
+        if (heldRef.current && !disposed) close();
+      },
+    };
+    return {
+      entry,
+      open,
+      close,
+      leave,
+      mount() {
+        disposed = false;
+      },
+      unmount() {
+        disposed = true;
+        clear(openTimer);
+        clear(closeTimer);
+        leave();
+      },
+      // React focus events bubble through portals, so the content sees focus move into and out of its nested overlays.
+      onFocus(event: FocusEvent<HTMLElement>) {
+        nestedFocusRef.current = event.currentTarget.contains(event.target) ? null : event.target;
+      },
+      onBlur(event: FocusEvent<HTMLElement>) {
+        if (event.currentTarget.contains(event.target)) return;
+        nestedFocusRef.current = null;
+        if (heldRef.current) close();
+      },
+    };
+  });
+  state.entry.open = isOpen;
+
+  // Unmounting leaves the registry, so a later preview never reaches this one's onOpenChange. The effect mounts again
+  // under StrictMode, which re-arms the entry.
+  React.useEffect(() => {
+    state.mount();
+    return state.unmount;
+  }, [state]);
+  // A preview that closed, by any route, leaves the registry.
+  React.useEffect(() => {
+    if (isOpen) return;
+    nestedFocusRef.current = null;
+    heldRef.current = false;
+    state.leave();
+  }, [isOpen, state]);
+  React.useEffect(() => {
+    if (instantFor !== undefined && instantFor !== isOpen) setInstantFor(undefined);
+  }, [instantFor, isOpen]);
+  const nestedAncestors = React.useMemo(() => [...state.entry.ancestors, state.entry], [state]);
+  const previewState: PreviewTriggerState = { isOpen, shouldSkipAnimation: false, open: state.open, close: state.close };
+  return { ...state, triggerRef, popoverRef, previewState, nestedAncestors, instant };
+}
+
+/** PreviewTrigger renders React Aria's preview behaviour (long press, focus, Escape, safe-area hover) over its own open state. */
+// A pure-annotated wrapper, as Dialog's: a bare forwardRef with a displayName assignment is kept by a bundler even when
+// nothing uses it, and would bring PreviewTrigger's state and registry into every bundle that imports another overlay.
+export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ (() => {
+  const component = React.forwardRef<HTMLDivElement, PreviewTriggerProps>(function PreviewTrigger({
+    children,
+    trigger,
+    delay = 600,
+    closeDelay = 200,
+    open,
+    defaultOpen = false,
+    disabled = false,
+    onOpenChange,
+    placement = PREVIEW_GEOMETRY.placement,
+    offset = PREVIEW_GEOMETRY.offset,
+    crossOffset = PREVIEW_GEOMETRY.crossOffset,
+    shouldFlip = PREVIEW_GEOMETRY.shouldFlip,
+    containerPadding = PREVIEW_GEOMETRY.containerPadding,
+    className,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
+    ...props
+  }, ref) {
+    if (!React.isValidElement(trigger)) throw new Error('PreviewTrigger requires a focusable React element as trigger');
+    if (!hasAccessibleName(ariaLabel) && !hasAccessibleName(ariaLabelledby)) throw new Error('PreviewTrigger requires an accessible name');
+    const normalizedDelay = normalizeNonNegativeFinite(delay, 600, 'PreviewTrigger delay');
+    const normalizedCloseDelay = normalizeNonNegativeFinite(closeDelay, 200, 'PreviewTrigger closeDelay');
+    const geometry = overlayGeometry({ placement, offset, crossOffset, shouldFlip, containerPadding }, PREVIEW_GEOMETRY, 'PreviewTrigger');
+    const adapter = useDisabledTimedOverlay({ disabled, open, defaultOpen, onOpenChange });
+    const normalizedTrigger = overlayTrigger(trigger, { disabled, className: undefined, markPending: adapter.markPending, clearPending: adapter.clearPending });
+    const preview = usePreviewTriggerState({ isOpen: adapter.isOpen, onOpenChange: adapter.handleOpenChange, delay: normalizedDelay, closeDelay: normalizedCloseDelay });
+    const { triggerProps, popoverProps } = usePreviewTrigger({ triggerRef: preview.triggerRef, popoverRef: preview.popoverRef }, preview.previewState);
+    // The Popover reads an OverlayTriggerState, as under React Aria's PreviewTrigger: its Escape and close-on-blur
+    // ask for a close that waits closeDelay.
+    const overlayState: NonNullable<React.ContextType<typeof AriaOverlayTriggerStateContext>> = {
+      isOpen: adapter.isOpen,
+      open: () => preview.open(),
+      close: () => preview.close(),
+      setOpen: (next) => (next ? preview.open() : preview.close()),
+      toggle: () => (adapter.isOpen ? preview.close() : preview.open()),
+      point: null,
+      setPoint: () => {},
+    };
+    const popoverContext = { trigger: 'PreviewTrigger', triggerRef: preview.triggerRef, ref: preview.popoverRef, isNonModal: true, ...popoverProps };
+    const onContentFocus = (event: FocusEvent<HTMLElement>) => {
+      preview.onFocus(event);
+      revealFocusInScrollPadding(event);
+    };
+    return React.createElement(AriaOverlayTriggerStateContext.Provider, { value: overlayState },
+      React.createElement(AriaPopoverContext.Provider, { value: popoverContext },
+        React.createElement(FocusableProvider, { ...triggerProps, ref: preview.triggerRef }, pressableTrigger(normalizedTrigger)),
+        React.createElement(AriaPopover, {
+          ...props,
+          ref,
+          isNonModal: true,
+          trigger: 'PreviewTrigger',
+          placement: geometry.placement,
+          offset: geometry.offset,
+          crossOffset: geometry.crossOffset,
+          shouldFlip: geometry.shouldFlip,
+          containerPadding: geometry.containerPadding,
+          className: classNames('muxui-preview-trigger', className),
+          style: preview.instant ? INSTANT_TRANSITION : undefined,
+          // React Aria names its own role="dialog" popover without auto-focusing it, so
+          // focus stays on the trigger until Tab moves into the preview.
+          'aria-label': ariaLabel,
+          'aria-labelledby': ariaLabelledby,
+        }, React.createElement('div', { className: 'muxui-preview-trigger__content', onFocus: onContentFocus, onBlur: preview.onBlur },
+          React.createElement(PreviewAncestorsContext.Provider, { value: preview.nestedAncestors }, children)))));
+  });
+  component.displayName = 'PreviewTrigger';
+  return component;
+})();
+
+// A tooltip's surface is the inverse of the scheme around it, read from its parent because the tooltip element takes
+// its consumer's props. Its content is a scope of that inverse scheme, with the preset theme and contrast around the
+// tooltip, because a palette is chosen from the attributes on one element.
+function readContentScope(tooltip: Element): ColorScope {
+  const around = readColorScope(tooltip, tooltip.parentElement);
+  return { ...around, colorScheme: around.colorScheme === 'dark' ? 'light' : 'dark' };
 }
 
 // display: contents keeps the scope out of layout, so the surface and plain text paint as they would without it. Its
@@ -1072,7 +1355,9 @@ const TooltipMotion = React.forwardRef<HTMLDivElement, Omit<AriaTooltipProps, 'c
   const reducedMotionTriggerRef = contextTriggerRef ?? triggerRef;
   const [node, setNode] = React.useState<HTMLDivElement | null>(null);
   const setRef = React.useMemo(() => mergeRefs<HTMLDivElement>(setNode, ref), [ref]);
-  const scope = useContentScope(node);
+  // Read when the tooltip mounts and again whenever the scheme, theme or contrast changes around it, so tokens and
+  // components inside read on the inverted surface.
+  const scope = useColorScope(() => node?.nodeType === 1 && node.isConnected ? node : null, readContentScope);
 
   useIsomorphicLayoutEffect(() => {
     if (!node || node.nodeType !== 1 || !node.isConnected) return undefined;
@@ -1206,7 +1491,6 @@ const ToastContext = React.createContext<{
   dispose: (id: string, settle?: boolean) => void;
   refresh: () => void;
 } | null>(null);
-const TOAST_FALLBACK_TITLE = 'Notification';
 const TOAST_PLACEMENTS = new Set(['top-start', 'top-end', 'bottom-start', 'bottom-end']);
 
 function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, closingKeys: Set<string>) {
@@ -1337,6 +1621,7 @@ interface ToastViewProps {
 }
 
 function ToastView({ toast, queue, placement, layoutVersion, onExitComplete, originRef, returnFocusRef }: ToastViewProps) {
+  const labels = useMuxLabels();
   const value = toast.content;
   const hasTitle = hasRenderableLabel(value.title);
   const nodeRef = React.useRef<HTMLElement | null>(null);
@@ -1368,9 +1653,9 @@ function ToastView({ toast, queue, placement, layoutVersion, onExitComplete, ori
   }, [lifecycleRef]);
   return React.createElement(AriaToast, { ref: setRef, toast, className: classNames('muxui-toast', value.className), ...{ 'data-muxui-variant': value.variant, 'data-muxui-toast-exiting': toast.isExiting || undefined, 'aria-hidden': toast.isExiting || undefined, inert: toast.isExiting || undefined } },
     React.createElement(AriaToastContent, { className: 'muxui-toast__content' },
-      React.createElement(AriaText, { slot: 'title', className: classNames('muxui-toast__title', hasTitle ? undefined : 'muxui-toast__title-fallback') }, hasTitle ? value.title : TOAST_FALLBACK_TITLE),
+      React.createElement(AriaText, { slot: 'title', className: classNames('muxui-toast__title', hasTitle ? undefined : 'muxui-toast__title-fallback') }, hasTitle ? value.title : labels.toastFallbackTitle),
       React.createElement(AriaText, { slot: 'description', className: 'muxui-toast__message' }, value.message)),
-    React.createElement(IconButton, { slot: 'close', size: 'sm', className: 'muxui-toast__dismiss', 'aria-label': 'Dismiss notification' }, React.createElement(XIcon, { className: 'muxui-toast__dismiss-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })));
+    React.createElement(IconButton, { slot: 'close', size: 'sm', className: 'muxui-toast__dismiss', 'aria-label': labels.toastDismiss }, React.createElement(XIcon, { className: 'muxui-toast__dismiss-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })));
 }
 
 /** What a notification added through the manager can say and do. */
@@ -1398,6 +1683,7 @@ export interface ToastProviderProps {
 /** Stable MuxUI facade over RAC's unstable queue/region implementation. */
 export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ children, maxVisible = 5, className, placement = 'top-end' }) {
   if (!TOAST_PLACEMENTS.has(placement)) throw new TypeError('Toast placement must be one of top-start, top-end, bottom-start, or bottom-end');
+  const labels = useMuxLabels();
   const queueRef = React.useRef<UNSTABLE_ToastQueue<ToastContent> | null>(null);
   if (!queueRef.current) queueRef.current = new UNSTABLE_ToastQueue({ maxVisibleToasts: normalizeMaxVisible(maxVisible) });
   const queue = queueRef.current;
@@ -1480,7 +1766,7 @@ export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ ch
     React.createElement('span', { ref: motionOriginRef, className: 'muxui-toast__motion-origin', hidden: true, 'aria-hidden': 'true' }),
     // The region reads the queue only through its subscribe, visibleToasts, add, close, pauseAll, resumeAll, and clear;
     // React Aria types it as the ToastQueue class, whose private members no other object has.
-    React.createElement(UNSTABLE_ToastRegion<ToastContent>, { ref: trackRegionFocus, queue: animatedQueue as unknown as UNSTABLE_ToastQueue<ToastContent>, className: classNames('muxui-toast__region', className), 'aria-label': 'Notifications', ...{ placement, 'data-muxui-placement': placement },
+    React.createElement(UNSTABLE_ToastRegion<ToastContent>, { ref: trackRegionFocus, queue: animatedQueue as unknown as UNSTABLE_ToastQueue<ToastContent>, className: classNames('muxui-toast__region', className), 'aria-label': labels.toastRegion, ...{ placement, 'data-muxui-placement': placement },
       children: ({ toast }) => React.createElement(ToastView, { toast, queue: animatedQueue, placement, layoutVersion, originRef: motionOriginRef, returnFocusRef, onExitComplete: animatedQueue.commitClose }) }));
 };
 
@@ -1498,7 +1784,7 @@ export function useToast(): ToastManager {
 export interface ToastOwnProps {
   /** What the notification says, in one short sentence. It is required, and a blank string does not count. */
   message: Exclude<ReactNode, null | undefined | boolean>;
-  /** Says what the message is about. Without one, the notification shows Notification. */
+  /** Says what the message is about. Without one, the notification shows the `toastFallbackTitle` label (Notification). */
   title?: ReactNode;
   /** How the notification looks, by what happened. It does not change how long the notification stays. */
   variant?: 'neutral' | 'success' | 'warning' | 'danger';

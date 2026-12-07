@@ -10,6 +10,7 @@ import { useMotionLayout, useMotionLifecycle } from '../motion-components.mjs';
 import { IconButton } from './icon-button.ts';
 import { h, cx, dataState } from './part-utils.ts';
 import { defaultItemLabel, useItemRenderer } from './item-renderer.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /** An item TagSelect lists: a key, and whatever else the caller keeps on it. */
 export type TagSelectItem = { id: Key; [key: string]: unknown };
@@ -95,6 +96,7 @@ type AnimatedTagChipProps = {
 };
 
 function AnimatedTagChip({ item, index, active, size, disabled, label, tagButtonRefs, onRemove, onKeyDown, triggerRef, layoutKey }: AnimatedTagChipProps) {
+  const labels = useMuxLabels();
   const nodeRef = React.useRef<HTMLElement | null>(null);
   const lifecycleRef = useMotionLifecycle({
     isOpen: active,
@@ -120,7 +122,7 @@ function AnimatedTagChip({ item, index, active, size, disabled, label, tagButton
     tabIndex: -1,
     className: 'muxui-tag-select__tag-remove',
     disabled: disabled || !active,
-    'aria-label': `Remove ${label}`,
+    'aria-label': labels.tagSelectRemove(label),
     onActivate: () => onRemove(item.id),
     onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => onKeyDown(event, item.id, index),
   }, h(XIcon, { className: 'muxui-tag-select__remove-icon', size: 14, 'aria-hidden': true, focusable: 'false' })));
@@ -133,6 +135,7 @@ const TagSelectItemPart: ForwardRefExoticComponent<TagSelectItemProps & RefAttri
 
 const TagSelectRoot: TagSelectRootComponent = /*#__PURE__*/ React.forwardRef<HTMLDivElement, TagSelectProps>(function TagSelectRoot({ size = 'md', label, placeholder, description, errorMessage, disabled = false, required = false, invalid = false, items = EMPTY_TAG_ITEMS, children, selectedKeys: controlledKeys, defaultSelectedKeys, onSelectionChange, getItemLabel, className, ...props }, ref) {
   const resolvedSize = normalizeChoiceControlSize(size, 'TagSelect');
+  const labels = useMuxLabels();
   const controlled = controlledKeys !== undefined;
   const [internal, setInternal] = React.useState(() => new Set(defaultSelectedKeys === undefined || defaultSelectedKeys === null ? [] : defaultSelectedKeys));
   const keys = controlled ? controlledKeys : internal;
@@ -237,7 +240,7 @@ const TagSelectRoot: TagSelectRootComponent = /*#__PURE__*/ React.forwardRef<HTM
     layoutKey: layoutVersion,
   }));
   const groupClass = cx('muxui-tag-select__group', `muxui-tag-select__group--${resolvedSize}`, invalid && 'muxui-tag-select__group--invalid');
-  const field = h(AriaComboBox, { inputValue: query, onInputChange: setQuery, onSelectionChange: handleSelectionChange, isDisabled: disabled, 'aria-labelledby': label ? labelId : undefined, 'aria-label': label ? undefined : 'Tags', ...{ 'aria-required': required ? required : undefined, 'aria-invalid': invalid ? invalid : undefined }, allowsEmptyCollection: true, menuTrigger: 'focus', onOpenChange: handleOpenChange, className: 'muxui-tag-select__combobox' }, h(AriaGroup, { ref: groupRef, isDisabled: disabled, isInvalid: invalid, className: groupClass }, tagNodes, h(AriaInput, { ref: inputRef, placeholder: selectedItems.length === 0 ? placeholder : '', className: 'muxui-tag-select__input', onKeyDown: handleInputKeyDown })), h(PopoverMotion, { placement: 'bottom start', offset: 4, containerPadding: 0, style: { width: popoverWidth || undefined }, className: 'muxui-tag-select__popup', ...{ 'data-muxui-size': resolvedSize } }, h(AriaListBox<TagSelectItem>, { items: filtered, className: 'muxui-tag-select__listbox', ...{ 'data-muxui-size': resolvedSize }, children: CHILDREN_FOLLOW }, renderItem as ReactNode)));
+  const field = h(AriaComboBox, { inputValue: query, onInputChange: setQuery, onSelectionChange: handleSelectionChange, isDisabled: disabled, 'aria-labelledby': label ? labelId : undefined, 'aria-label': label ? undefined : labels.tagSelectName, ...{ 'aria-required': required ? required : undefined, 'aria-invalid': invalid ? invalid : undefined }, allowsEmptyCollection: true, menuTrigger: 'focus', onOpenChange: handleOpenChange, className: 'muxui-tag-select__combobox' }, h(AriaGroup, { ref: groupRef, isDisabled: disabled, isInvalid: invalid, className: groupClass }, tagNodes, h(AriaInput, { ref: inputRef, placeholder: selectedItems.length === 0 ? placeholder : '', className: 'muxui-tag-select__input', onKeyDown: handleInputKeyDown })), h(PopoverMotion, { placement: 'bottom start', offset: 4, containerPadding: 0, style: { width: popoverWidth || undefined }, className: 'muxui-tag-select__popup', ...{ 'data-muxui-size': resolvedSize } }, h(AriaListBox<TagSelectItem>, { items: filtered, className: 'muxui-tag-select__listbox', ...{ 'data-muxui-size': resolvedSize }, children: CHILDREN_FOLLOW }, renderItem as ReactNode)));
   return h(TagSelectContext.Provider, { value: { size: resolvedSize } }, h('div', { ...props, ref, className: cx('muxui-tag-select', className), 'data-muxui-size': resolvedSize, 'data-muxui-state-disabled': dataState(disabled), 'data-muxui-state-invalid': dataState(invalid) }, label && h('span', { id: labelId, className: 'muxui-tag-select__label' }, label, required && h('span', { className: 'muxui-tag-select__required', 'aria-hidden': true }, ' *')), field, invalid && errorMessage ? h('span', { className: 'muxui-tag-select__error' }, errorMessage) : description ? h('span', { className: 'muxui-tag-select__description' }, description) : null));
 }) as TagSelectRootComponent;
 

@@ -18,10 +18,11 @@ The Popover modes example shows a non-modal details Popover with an action and a
 
 - Keep the content to what the trigger names: a few lines of information, or one small control with its action.
 - Name the dialog surface for what it holds, such as Report details, with `aria-label`.
+- A Popover never grows past the visible viewport. Content taller than the room on its side scrolls inside the Popover, and a field that takes focus scrolls into view. A form long enough to scroll is usually a task of its own, better in a [Dialog](/components/dialog/).
 
 ## Color scheme
 
-A Popover's own surface is strong and inverted against its page, so Mux UI components inside it, whose text follows the page's color scheme, do not read on it. For a panel of controls, such as a settings panel, set a color scheme on the Popover: the panel then becomes a surface of that scheme, with that scheme's components inside, whatever the page uses. A preset theme on the page carries into it. The Popover color scheme example shows a dark panel on a light page with a preset theme, the generated [Popover reference](/components/popover/) lists the prop, and the [Behavior](#behavior) section says what the panel reads from around its trigger and when it picks up a change.
+A Popover's own surface is strong and inverted against its page, so Mux UI components inside it, whose text follows the page's color scheme, do not read on it. Nor do components that bring their own raised or subtle fill, such as Calendar, CodeBlock, Toolbar and Checkbox: those fills are translucent tints of the page's scheme, so on the strong surface they tint it instead of painting their own colour. For a panel of controls, such as a settings panel, set a color scheme on the Popover: the panel then becomes a surface of that scheme, with that scheme's components inside, whatever the page uses. A preset theme on the page carries into it. Set `colorScheme="inherit"` for a panel that should match the page rather than stand out from it: it becomes a surface of the scheme around its trigger, and follows the page when its scheme changes. The Popover color scheme example shows a dark panel on a light page with a preset theme, the generated [Popover reference](/components/popover/) lists the prop, and the [Behavior](#behavior) section says what the panel reads from around its trigger and when it picks up a change.
 
 ## Common mistake
 

@@ -123,8 +123,17 @@ test('DataDiff native keyboard selection, Apply, narrow/long data, and forced co
         const region = await viewport.boundingBox();
         assert.ok(Math.abs(direction === 'ltr' ? initial.x - region.x : initial.x + initial.width - region.x - region.width) <= 1);
         assert.equal(await selection.evaluate((node) => getComputedStyle(node).position), 'sticky');
-        assert.match(await selection.evaluate((node) => getComputedStyle(node).backgroundColor), /^rgb\(/u);
+        // The pinned cell's base colour is opaque raised, under the row's change paint.
+        const raisedOpaque = await selection.evaluate((node) => { const probe = document.createElement('span'); probe.style.color = 'var(--muxui-semantic-surface-raised-opaque)'; node.append(probe); const { color } = getComputedStyle(probe); probe.remove(); return color; });
+        assert.match(await selection.evaluate((node) => getComputedStyle(node).backgroundColor), /^(?:rgb\([^/]*\)|color\(srgb [^/]*\))$/u);
+        assert.equal(await selection.evaluate((node) => getComputedStyle(node).backgroundColor), raisedOpaque);
         assert.notEqual(await selection.evaluate((node) => getComputedStyle(node).backgroundImage), 'none');
+        // The table paints the same opaque base, so a pinned cell meets its neighbours without a seam on any page.
+        const tableBase = await selection.evaluate((node) => {
+          const style = getComputedStyle(node.closest('.muxui-data-diff'));
+          return { color: style.backgroundColor, layer: style.backgroundImage };
+        });
+        assert.deepEqual(tableBase, { color: raisedOpaque, layer: 'none' });
         await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
         const beforeScroll = await selection.screenshot();
         await viewport.evaluate((node) => node.scrollLeft = document.documentElement.dir === 'rtl' ? -node.scrollWidth : node.scrollWidth);
@@ -150,6 +159,15 @@ test('DataDiff native keyboard selection, Apply, narrow/long data, and forced co
         await page.getByRole('checkbox', { name: 'Select Outline (added)' }).click();
         assert.equal(await page.evaluate(() => window.dataDiffChanges.length), changesBefore + 1);
         assert.equal((await edge()).content, 'none');
+        // The pointer rests on the now unselected box: its hover tint layers over the box's own fill, not the row's green.
+        await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
+        const hovered = await selection.locator('.muxui-checkbox__indicator').evaluate((node) => {
+          const token = (name) => { const probe = document.createElement('span'); probe.style.color = `var(${name})`; document.body.append(probe); const { color } = getComputedStyle(probe); probe.remove(); return color; };
+          const style = getComputedStyle(node);
+          return { fill: style.backgroundColor, layer: style.backgroundImage, base: token('--muxui-component-checkbox-indicator-background'), hover: token('--muxui-semantic-surface-hover') };
+        });
+        assert.equal(hovered.fill, hovered.base, `${scheme} ${direction}: the hovered box keeps its opaque indicator fill`);
+        assert.equal(hovered.layer, `linear-gradient(${hovered.hover}, ${hovered.hover})`, `${scheme} ${direction}: the hover surface is layered over the indicator fill`);
         assert.deepEqual(await selection.boundingBox(), scrolled);
         await page.getByRole('checkbox', { name: 'Select Outline (added)' }).click();
         assert.equal(await page.evaluate(() => window.dataDiffChanges.length), changesBefore + 2);

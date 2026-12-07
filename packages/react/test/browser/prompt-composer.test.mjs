@@ -267,13 +267,18 @@ test('PromptComposer keeps the error alert at full opacity and contrast while di
       await page.evaluate(() => window.mount({ disabled: true }));
       await page.waitForFunction(() => !document.querySelector('[role="alert"]'));
       assert.equal((await page.evaluate(visibilityOf, '.muxui-prompt-composer__field')).opacity, 0.45, `${scheme}: a disabled composer without an error fades its controls`);
-      // The box paints canonical tokens, opaque: the hover surface disabled fields use and the ordinary border, not a translucent mix.
+      // The box paints canonical tokens and stays opaque: the translucent hover surface disabled fields use, layered over
+      // its own opaque raised fill, and the ordinary border.
       const paint = await page.evaluate(() => {
         const token = (name) => { const probe = document.createElement('span'); probe.style.color = `var(${name})`; document.body.append(probe); const { color } = getComputedStyle(probe); probe.remove(); return color; };
         const root = getComputedStyle(document.querySelector('form.muxui-prompt-composer'));
-        return { background: root.backgroundColor, border: root.borderTopColor, surface: token('--muxui-semantic-surface-hover'), edge: token('--muxui-semantic-border-default') };
+        const trigger = getComputedStyle(document.querySelector('.muxui-prompt-composer__model .muxui-select__trigger'));
+        return { background: root.backgroundColor, layer: root.backgroundImage, border: root.borderTopColor, raised: token('--muxui-semantic-surface-raised-opaque'), surface: token('--muxui-semantic-surface-hover'), edge: token('--muxui-semantic-border-default'), trigger: [trigger.backgroundColor, trigger.backgroundImage] };
       });
-      assert.equal(paint.background, paint.surface, `${scheme}: the disabled box takes the hover surface token (${paint.background})`);
+      assert.deepEqual(paint.trigger, ['rgba(0, 0, 0, 0)', 'none'], `${scheme}: the disabled model Select adds no second hover tint (${paint.trigger})`);
+      assert.equal(paint.background, paint.raised, `${scheme}: the disabled box keeps its opaque raised fill (${paint.background})`);
+      assert.doesNotMatch(paint.background, /rgba\(|\/\s*[\d.]+\s*\)/u, `${scheme}: which has no alpha (${paint.background})`);
+      assert.equal(paint.layer, `linear-gradient(${paint.surface}, ${paint.surface})`, `${scheme}: the disabled box layers the hover surface token over its raised fill (${paint.layer})`);
       assert.equal(paint.border, paint.edge, `${scheme}: the disabled box keeps the ordinary border token (${paint.border})`);
       // An enabled composer is not faded at all.
       await page.evaluate(() => window.mount({ error: 'Request failed' }));

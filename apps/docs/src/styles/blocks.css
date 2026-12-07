@@ -48,7 +48,8 @@
 	padding: var(--muxui-reference-dimension-space-3xs) var(--muxui-reference-dimension-space-xs);
 	border: 1px solid var(--muxui-semantic-border-default);
 	border-radius: var(--muxui-semantic-control-radius);
-	background: var(--muxui-semantic-surface-raised);
+	/* It floats over the header when focused, so it paints opaque raised. */
+	background-color: var(--muxui-semantic-surface-raised-opaque);
 	color: var(--muxui-semantic-content-strong);
 	transform: translateY(-300%);
 }
@@ -379,6 +380,7 @@
 	overflow: hidden;
 }
 
+/* The code panel paints raised; Shiki's inline raised fill on the pre would stack a second tint. */
 .blocks-code-body pre {
 	flex: 1 1 auto;
 	min-width: 0;
@@ -386,6 +388,7 @@
 	padding: var(--muxui-reference-dimension-space-2xs);
 	border: 0;
 	border-radius: 0;
+	background: none !important;
 	overflow: auto;
 }
 

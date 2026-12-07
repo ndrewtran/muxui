@@ -8,6 +8,7 @@ import { useCandidateMotion } from './candidate-motion.mjs';
 import { IconButton } from './icon-button.ts';
 import { highlightCodeDocuments } from './code-block-highlight.mjs';
 import type { CodeToken } from './code-block-highlight.mjs';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /**
  * The props Mux UI defines for CodeBlock; the catalog's web.react API is derived from this
@@ -163,15 +164,14 @@ export const CodeBlock: ForwardRefExoticComponent<CodeBlockProps & RefAttributes
     clearFeedbackTimer();
     setCopy((previous) => previous.status === 'copied' ? { ...previous, status: 'idle' } : previous);
   };
+  const labels = useMuxLabels();
   const copyButton = React.useRef<HTMLButtonElement | null>(null);
   const copyIcon = React.useRef<HTMLSpanElement | null>(null);
   useCandidateMotion(copyIcon, status, { active: status === 'copied' || status === 'error' });
   const legendId = React.useId();
   const added = listing.rows.filter((row) => row.kind === 'added').length;
   const removed = listing.rows.filter((row) => row.kind === 'removed').length;
-  const copyError = mode === 'diff'
-    ? 'Could not copy updated code. Clipboard access failed.'
-    : 'Could not copy code. Select and copy the code manually.';
+  const copyError = mode === 'diff' ? labels.codeBlockCopyDiffFailed : labels.codeBlockCopyFailed;
   const copyText = async () => {
     const id = ++request.current;
     const clipboard = copyButton.current?.ownerDocument.defaultView?.navigator.clipboard;
@@ -205,11 +205,11 @@ export const CodeBlock: ForwardRefExoticComponent<CodeBlockProps & RefAttributes
   (filename ? filename : language ? language : copyable ? copyable : mode === 'diff') && React.createElement('div', { className: 'muxui-code-block__header' },
     React.createElement(CodeXml, { className: 'muxui-code-block__icon', size: 16, 'aria-hidden': true, focusable: 'false' }),
     React.createElement('span', { className: 'muxui-code-block__filename' }, filename ? filename : language),
-    mode === 'diff' && React.createElement('span', { className: 'muxui-code-block__counts', role: 'group', 'aria-label': `${added} added lines, ${removed} removed lines` },
+    mode === 'diff' && React.createElement('span', { className: 'muxui-code-block__counts', role: 'group', 'aria-label': labels.codeBlockLineCounts({ added, removed }) },
       React.createElement('span', { className: 'muxui-code-block__added-count', 'aria-hidden': true }, `+${added}`),
       React.createElement('span', { className: 'muxui-code-block__removed-count', 'aria-hidden': true }, `−${removed}`)),
     copyable && React.createElement(Tooltip, {
-      content: 'Copied', open: status === 'copied', disabled: status !== 'copied',
+      content: labels.codeBlockCopied, open: status === 'copied', disabled: status !== 'copied',
       onOpenChange: (open) => { if (!open && status === 'copied') dismissFeedback(); },
       trigger: React.createElement(IconButton, {
       ref: copyButton, variant: 'neutral', size: 'sm',
@@ -222,19 +222,19 @@ export const CodeBlock: ForwardRefExoticComponent<CodeBlockProps & RefAttributes
       onMouseLeave: () => { if (lastPointerType.current !== 'touch') dismissFeedback(); },
       onBlur: () => { if (status === 'copied') dismissFeedback(); },
       onKeyDown: (event) => { if (event.key === 'Escape') dismissFeedback(); },
-      'aria-label': mode === 'diff' ? 'Copy updated code' : 'Copy code',
+      'aria-label': mode === 'diff' ? labels.codeBlockCopyDiff : labels.codeBlockCopy,
     }, React.createElement('span', { ref: copyIcon, className: 'muxui-code-block__copy-icon' },
       React.createElement(status === 'copied' ? Check : Copy, { className: 'muxui-code-block__copy-glyph', size: 16, 'aria-hidden': true, focusable: 'false' }))),
     })),
-  listing.coarse && React.createElement('p', { className: 'muxui-code-block__notice' }, 'Large change shown as removed and added lines.'),
-  mode === 'diff' && lineNumbers && React.createElement('span', { id: legendId, className: 'muxui-code-block__status' }, 'Original line numbers are in the first column. Updated line numbers are in the second.'),
-  React.createElement('pre', { className: 'muxui-code-block__pre', style: { '--muxui-code-block-gutter-width': `${String(listing.rows.length).length}ch` }, tabIndex: 0, 'aria-label': mode === 'diff' ? 'Code changes' : 'Code', 'aria-describedby': mode === 'diff' && lineNumbers ? legendId : undefined },
+  listing.coarse && React.createElement('p', { className: 'muxui-code-block__notice' }, labels.codeBlockCoarseNotice),
+  mode === 'diff' && lineNumbers && React.createElement('span', { id: legendId, className: 'muxui-code-block__status' }, labels.codeBlockLineNumbersLegend),
+  React.createElement('pre', { className: 'muxui-code-block__pre', style: { '--muxui-code-block-gutter-width': `${String(listing.rows.length).length}ch` }, tabIndex: 0, 'aria-label': mode === 'diff' ? labels.codeBlockChanges : labels.codeBlockCode, 'aria-describedby': mode === 'diff' && lineNumbers ? legendId : undefined },
     React.createElement('code', { className: 'muxui-code-block__code', 'data-muxui-language': language }, listing.rows.map((row, index) =>
       React.createElement('span', { className: 'muxui-code-block__line', key: index, 'data-muxui-change': row.kind },
         lineNumbers && mode === 'diff' && React.createElement('span', { className: 'muxui-code-block__number', 'aria-hidden': true, 'data-muxui-line-number': row.old ?? '' }),
         lineNumbers && React.createElement('span', { className: 'muxui-code-block__number', 'aria-hidden': true, 'data-muxui-line-number': row.next ?? '' }),
         mode === 'diff' && React.createElement('span', { className: 'muxui-code-block__marker', 'aria-hidden': true, 'data-muxui-marker': row.kind === 'added' ? '+' : row.kind === 'removed' ? '−' : ' ' }),
-        row.kind !== 'context' && React.createElement('span', { className: 'muxui-code-block__status' }, `${row.kind === 'added' ? 'Added' : 'Removed'} line: `),
+        row.kind !== 'context' && React.createElement('span', { className: 'muxui-code-block__status' }, row.kind === 'added' ? labels.codeBlockAddedLine : labels.codeBlockRemovedLine),
         React.createElement('span', { className: 'muxui-code-block__text' },
           highlighted
             ? [highlighted[mode === 'diff' && row.kind !== 'removed' ? 1 : 0][(row.kind === 'removed' ? row.old : row.next) - 1]?.map((token, tokenIndex) =>
@@ -242,7 +242,7 @@ export const CodeBlock: ForwardRefExoticComponent<CodeBlockProps & RefAttributes
               index < listing.rows.length - 1 ? '\n' : '']
             : row.text + (index < listing.rows.length - 1 ? '\n' : '')))))),
   React.createElement('span', { className: 'muxui-code-block__status', role: 'status', 'aria-live': 'polite', 'aria-atomic': true },
-    currentCopy && copy.succeeded ? 'Code copied.' : status === 'error' ? copyError : ''),
+    currentCopy && copy.succeeded ? labels.codeBlockCopiedAnnouncement : status === 'error' ? copyError : ''),
   status === 'error' && React.createElement('p', { className: 'muxui-code-block__notice', 'aria-hidden': true }, copyError));
 });
 

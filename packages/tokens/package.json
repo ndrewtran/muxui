@@ -21,6 +21,7 @@
     "check": "node src/generate.mjs --check && node --test test/*.test.mjs",
     "generate": "node src/generate.mjs",
     "generate:check": "node src/generate.mjs --check",
-    "figma:export": "node src/figma-export.mjs"
+    "figma:export": "node src/figma-export.mjs",
+    "theme:css": "node src/theme-css.mjs"
   }
 }

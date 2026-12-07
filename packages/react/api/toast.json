@@ -53,7 +53,7 @@
           "name": "React.ReactNode"
         },
         "required": false,
-        "description": "Says what the message is about. Without one, the notification shows Notification."
+        "description": "Says what the message is about. Without one, the notification shows the `toastFallbackTitle` label (Notification)."
       },
       "variant": {
         "type": {

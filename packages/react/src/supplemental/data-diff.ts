@@ -5,6 +5,8 @@ import Minus from 'lucide-react/dist/esm/icons/minus.mjs';
 import ArrowRight from 'lucide-react/dist/esm/icons/arrow-right.mjs';
 import RefreshCw from 'lucide-react/dist/esm/icons/refresh-cw.mjs';
 import { useCandidateMotion } from './candidate-motion.mjs';
+import { useMuxLabels } from '../mux-labels.ts';
+import type { MuxLabels } from '../mux-labels.ts';
 
 export type DataDiffValue = string | number | boolean | null;
 export type DataDiffColumn = { readonly id: string; readonly label: string };
@@ -28,7 +30,7 @@ export type DataDiffRow =
 type DataDiffOwnProps = {
   /** Visible heading and accessible table name. Native title remains a tooltip. */
   label: string;
-  /** What Apply will do, shown under the heading. */
+  /** What Apply will do, shown under the heading. Defaults to the `dataDiffDescription` label (Select changes to apply). */
   description?: string;
   /** The columns, each with a unique, nonblank id and label. */
   columns: readonly DataDiffColumn[];
@@ -48,7 +50,7 @@ type DataDiffOwnProps = {
   disabled?: boolean;
   /** Replaces the whole Apply button label, which otherwise counts the selected changes. */
   applyLabel?: string;
-  /** The text shown when there are no rows. */
+  /** The text shown when there are no rows. Defaults to the `dataDiffEmpty` label (No rows to review.). */
   emptyMessage?: string;
 };
 
@@ -67,7 +69,8 @@ function checkbox({ checked, indeterminate = false, disabled, ...props }: Checkb
       (indeterminate || checked) && React.createElement(indeterminate ? Minus : Check, { className: 'muxui-data-diff__selection-icon', size: 12, 'aria-hidden': true, focusable: 'false' })));
 }
 
-const changeLabels: Readonly<Record<DataDiffRow['kind'], string>> = { unchanged: 'Unchanged', added: 'Added', removed: 'Removed', updated: 'Updated' };
+const KINDS: ReadonlySet<string> = new Set(['unchanged', 'added', 'removed', 'updated']);
+const changeText = (labels: MuxLabels, kind: DataDiffRow['kind']) => ({ unchanged: labels.dataDiffUnchanged, added: labels.dataDiffAdded, removed: labels.dataDiffRemoved, updated: labels.dataDiffUpdated })[kind];
 const changeMarkers: Readonly<Record<DataDiffRow['kind'], string>> = { unchanged: '', added: '+', removed: '−', updated: '' };
 
 // Untyped callers can pass anything, so every record is checked as it arrives.
@@ -112,7 +115,7 @@ function validateData(columns: readonly DataDiffColumn[], rows: readonly DataDif
     nonblank(row.label, 'row label');
     if (rowIds.has(row.id)) throw new TypeError(`DataDiff duplicate row id: ${row.id}`);
     rowIds.add(row.id);
-    if (!Object.hasOwn(changeLabels, row.kind)) throw new TypeError('DataDiff row kind must be unchanged, added, removed, or updated.');
+    if (!KINDS.has(row.kind)) throw new TypeError('DataDiff row kind must be unchanged, added, removed, or updated.');
     if (row.disabled !== undefined && typeof row.disabled !== 'boolean') throw new TypeError('DataDiff row disabled must be a boolean.');
     if (row.kind === 'updated') {
       if (Object.hasOwn(row, 'values')) throw new TypeError('DataDiff updated rows require before and after, without values.');
@@ -140,28 +143,31 @@ function scalar(value: DataDiffValue) {
   return value === null ? 'null' : String(value);
 }
 
-function cellValue(row: DataDiffRow, column: DataDiffColumn) {
+function cellValue(row: DataDiffRow, column: DataDiffColumn, labels: MuxLabels) {
   if (row.kind !== 'updated') return scalar(row.values[column.id]);
   const before = row.before[column.id];
   const after = row.after[column.id];
   if (Object.is(before, after)) return scalar(after);
   return React.createElement('span', { className: 'muxui-data-diff__values' },
     React.createElement('span', { className: 'muxui-data-diff__before' },
-      React.createElement('span', { className: 'muxui-data-diff__sr-only' }, 'Before: '),
+      React.createElement('span', { className: 'muxui-data-diff__sr-only' }, labels.dataDiffBefore),
       React.createElement('del', { className: 'muxui-data-diff__removed' }, scalar(before))),
     React.createElement(ArrowRight, { className: 'muxui-data-diff__arrow', size: 14, 'aria-hidden': true, focusable: 'false' }),
     React.createElement('span', { className: 'muxui-data-diff__after' },
-      React.createElement('span', { className: 'muxui-data-diff__sr-only' }, 'After: '),
+      React.createElement('span', { className: 'muxui-data-diff__sr-only' }, labels.dataDiffAfter),
       React.createElement('ins', { className: 'muxui-data-diff__added' }, scalar(after))));
 }
 
 /** Review caller-supplied scalar changes. Selection and Apply never mutate records. */
 export const DataDiff: ForwardRefExoticComponent<DataDiffProps & RefAttributes<HTMLDivElement>> = React.forwardRef<HTMLDivElement, DataDiffProps>(function DataDiff({
-  label, description = 'Select changes to apply', columns, rows,
+  label, description: suppliedDescription, columns, rows,
   selectedIds, defaultSelectedIds, onSelectionChange, onApply,
-  pending = false, disabled = false, applyLabel, emptyMessage = 'No rows to review.',
+  pending = false, disabled = false, applyLabel, emptyMessage: suppliedEmptyMessage,
   className, children, dangerouslySetInnerHTML, ...props
 }, ref) {
+  const labels = useMuxLabels();
+  const description = suppliedDescription === undefined ? labels.dataDiffDescription : suppliedDescription;
+  const emptyMessage = suppliedEmptyMessage === undefined ? labels.dataDiffEmpty : suppliedEmptyMessage;
   nonblank(label, 'label');
   if (typeof description !== 'string') throw new TypeError('DataDiff description must be a string.');
   nonblank(emptyMessage, 'emptyMessage');
@@ -216,8 +222,8 @@ export const DataDiff: ForwardRefExoticComponent<DataDiffProps & RefAttributes<H
     if (row.kind === 'unchanged' || row.disabled || gated) return;
     changeSelection(selectedSet.has(row.id) ? selected.filter((id) => id !== row.id) : [...selected, row.id]);
   };
-  const counts = ['removed', 'added', 'updated'].map((kind) => ({ kind, count: rows.filter((row) => row.kind === kind && selectedSet.has(row.id)).length }));
-  const totals = counts.filter(({ count }) => count).map(({ kind, count }) => `${count} ${kind === 'removed' ? 'removal' : kind === 'added' ? 'addition' : 'update'}${count === 1 ? '' : 's'}`).join(' · ') || 'No changes selected';
+  const selectedOf = (kind: DataDiffRow['kind']) => rows.filter((row) => row.kind === kind && selectedSet.has(row.id)).length;
+  const totals = labels.dataDiffTotals({ removals: selectedOf('removed'), additions: selectedOf('added'), updates: selectedOf('updated') });
 
   return React.createElement('div', {
     ...props, ref,
@@ -234,7 +240,7 @@ export const DataDiff: ForwardRefExoticComponent<DataDiffProps & RefAttributes<H
       React.createElement('thead', { className: 'muxui-data-diff__head' },
         React.createElement('tr', { className: 'muxui-data-diff__head-row' },
           React.createElement('th', { scope: 'col', className: 'muxui-data-diff__selection' },
-            checkbox({ ref: selectAllRef, checked: allSelected, indeterminate: mixed, 'aria-label': 'Select all proposed changes', disabled: gated || !selectable.length,
+            checkbox({ ref: selectAllRef, checked: allSelected, indeterminate: mixed, 'aria-label': labels.dataDiffSelectAll, disabled: gated || !selectable.length,
               onChange: () => changeSelection(allSelected ? [] : selectable.map((row) => row.id)) })),
           columns.map((column) => React.createElement('th', { key: column.id, scope: 'col', className: 'muxui-data-diff__column' }, column.label)))),
       React.createElement('tbody', { className: 'muxui-data-diff__body' },
@@ -246,20 +252,20 @@ export const DataDiff: ForwardRefExoticComponent<DataDiffProps & RefAttributes<H
           onClick: (event: MouseEvent<HTMLTableRowElement>) => { if (!(event.target as Element).closest('.muxui-data-diff__selection')) toggleRow(row); },
         },
         React.createElement('td', { className: 'muxui-data-diff__selection' }, row.kind !== 'unchanged' && checkbox({
-          checked: selectedSet.has(row.id), 'aria-label': `Select ${row.label} (${changeLabels[row.kind].toLowerCase()})`, disabled: gated || row.disabled,
+          checked: selectedSet.has(row.id), 'aria-label': labels.dataDiffSelectRow({ row: row.label, change: changeText(labels, row.kind) }), disabled: gated || row.disabled,
           onChange: () => toggleRow(row),
         })),
         columns.map((column, index) => React.createElement(index === 0 ? 'th' : 'td', {
           key: column.id, className: 'muxui-data-diff__cell', scope: index === 0 ? 'row' : undefined,
         }, index === 0 && React.createElement(React.Fragment, null,
           React.createElement('span', { className: 'muxui-data-diff__change', 'aria-hidden': true }, row.kind === 'updated' ? React.createElement(RefreshCw, { className: 'muxui-data-diff__change-icon', size: 14, 'aria-hidden': true, focusable: 'false' }) : changeMarkers[row.kind]),
-          React.createElement('span', { className: 'muxui-data-diff__sr-only' }, `${changeLabels[row.kind]} row, ${row.label}: `)), cellValue(row, column))))) : React.createElement('tr', { className: 'muxui-data-diff__empty-row' }, React.createElement('td', { colSpan: columns.length + 1, className: 'muxui-data-diff__empty' }, emptyMessage))))),
+          React.createElement('span', { className: 'muxui-data-diff__sr-only' }, labels.dataDiffRowSummary({ row: row.label, change: changeText(labels, row.kind) }))), cellValue(row, column, labels))))) : React.createElement('tr', { className: 'muxui-data-diff__empty-row' }, React.createElement('td', { colSpan: columns.length + 1, className: 'muxui-data-diff__empty' }, emptyMessage))))),
   React.createElement('div', { className: 'muxui-data-diff__footer' },
     React.createElement('span', { ref: totalsRef, className: 'muxui-data-diff__totals', role: 'status', 'aria-live': 'polite', 'aria-atomic': true }, totals),
     React.createElement('button', { 'data-muxui-size': 'sm', 'data-muxui-variant': 'primary', type: 'button', className: 'muxui-button muxui-data-diff__apply', disabled: gated || !selected.length || !onApply, 'data-muxui-state-disabled': gated || !selected.length || !onApply || undefined, 'data-muxui-state-pending': pending ? true : undefined,
       onClick: () => { if (!gated && selected.length) onApply?.([...selected]); },
     // Without applyLabel the label counts the selection, with the same conditional in place of ??.
-    }, React.createElement('span', { ref: applyCountRef, className: 'muxui-data-diff__apply-label' }, pending ? 'Applying…' : applyLabel == null ? `Apply ${selected.length} ${selected.length === 1 ? 'change' : 'changes'}` : applyLabel))));
+    }, React.createElement('span', { ref: applyCountRef, className: 'muxui-data-diff__apply-label' }, pending ? labels.dataDiffApplying : applyLabel == null ? labels.dataDiffApply(selected.length) : applyLabel))));
 });
 
 DataDiff.displayName = 'DataDiff';

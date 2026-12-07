@@ -75,16 +75,16 @@ test('documents, sources and Scale generation stay on the canonical token contra
 });
 
 test('authoring documents written for the previous contract version are rejected with the versions and the guide to read', () => {
-  assert.equal(source.tokenContractVersion, '8.0.0');
+  assert.equal(source.tokenContractVersion, '9.0.0');
   assert.throws(
-    () => validateThemeAuthoringDocument({ ...base, tokenContractVersion: '7.0.0', overrides: {} }, { source }),
-    { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 8.0.0. See the token contract migration guide.' },
+    () => validateThemeAuthoringDocument({ ...base, tokenContractVersion: '8.0.0', overrides: {} }, { source }),
+    { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 8.0.0, required 9.0.0. See the token contract migration guide.' },
   );
-  assert.throws(() => validateThemeAuthoringDocument({ ...base, tokenContractVersion: undefined, overrides: {} }, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion undefined, required 8\.0\.0/u);
+  assert.throws(() => validateThemeAuthoringDocument({ ...base, tokenContractVersion: undefined, overrides: {} }, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion undefined, required 9\.0\.0/u);
   // An off-contract source is a different fault, so it names the source and no guide.
   assert.throws(
-    () => validateThemeAuthoringDocument({ ...base, overrides: {} }, { source: { ...source, tokenContractVersion: '7.0.0' } }),
-    { message: 'MUXUI_THEME_CONTRACT_INVALID: source declares tokenContractVersion 7.0.0, required 8.0.0' },
+    () => validateThemeAuthoringDocument({ ...base, overrides: {} }, { source: { ...source, tokenContractVersion: '8.0.0' } }),
+    { message: 'MUXUI_THEME_CONTRACT_INVALID: source declares tokenContractVersion 8.0.0, required 9.0.0' },
   );
 });
 
@@ -114,7 +114,7 @@ test('a 7.0.0 document with neutral Auto migrates by regenerating its Scale-owne
   assert.equal(current.assignments['semantic.color.neutral-60-fg'].value, '#2a2928');
 
   // Changing only the version leaves the old shade-60 foreground in place, which the document's own inputs no longer produce.
-  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7\.0\.0, required 8\.0\.0/u);
+  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7\.0\.0, required 9\.0\.0/u);
   assert.throws(() => validateThemeAuthoringDocument({ ...written, tokenContractVersion: source.tokenContractVersion }, { source }), /MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: semantic\.color\.neutral-60-fg/u);
 
   // The recovery: regenerate the assignments from the document's `scale` inputs, keep every other override and the modes.
@@ -150,7 +150,7 @@ test('a 7.0.0 Harbour document from muxui-oklch-v1 migrates by the same recovery
   ]);
 
   // Changing only the version fails on the first palette assignment its own inputs no longer produce.
-  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7\.0\.0, required 8\.0\.0/u);
+  assert.throws(() => validateThemeAuthoringDocument(written, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7\.0\.0, required 9\.0\.0/u);
   assert.throws(() => validateThemeAuthoringDocument({ ...written, tokenContractVersion: source.tokenContractVersion }, { source }), /MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: reference\.color\.brand-5/u);
 
   const { kept, migrated } = recover(written);
@@ -429,6 +429,57 @@ test('authoring cannot substitute defaults for absent canonical metadata', () =>
   assert.throws(() => serializeThemeAuthoringDocument(document, { source: invalidTypography }), /MUXUI_THEME_SOURCE_METADATA_INVALID/u);
 });
 
+test('malformed surface layers are rejected, by the schema where it can say so and always by authoring', () => {
+  const inputs = { source, mode: 'standard', namedColor: '#025768', neutralColor: '#79716b' };
+  const track = 'semantic.surface.track';
+  const raised = 'semantic.surface.raised';
+  const opaque = 'semantic.surface.raised-opaque';
+  const cases = {
+    'surfaces missing': (invalid) => { delete invalid.theme.scale.surfaces; },
+    'layers missing': (invalid) => { delete invalid.theme.scale.surfaces.layers; },
+    'contrastFloor false': (invalid) => { invalid.theme.scale.surfaces.layers[track].contrastFloor = false; },
+    'dark step missing': (invalid) => { delete invalid.theme.scale.surfaces.layers[track].dark; },
+    'a layer also listed in solids': (invalid) => { invalid.theme.scale.surfaces.solids[track] = { light: 'reference.color.neutral-22' }; },
+    'a layer that is not a mix over transparent': (invalid) => { invalid.tokens[track].mix.color = 'semantic.surface.background'; },
+    'an opaque token not in the reference format': (invalid) => { invalid.theme.scale.surfaces.layers[raised].opaque = 'semantic.color.neutral-10'; },
+    // The opaque token is never authored on its own: its recipe is the layer's tint and weight over the ground.
+    'an opaque token at its own weight': (invalid) => { invalid.tokens[opaque].modes['colorScheme.dark'].mix.weight = 0.05; },
+    'an opaque token over transparent': (invalid) => { invalid.tokens[opaque].mix.color = '#00000000'; },
+    'an opaque token that is an alias': (invalid) => { delete invalid.tokens[opaque].mix; invalid.tokens[opaque].alias = 'semantic.color.neutral-10'; },
+    'an opaque token without the layer\'s modes': (invalid) => { delete invalid.tokens[opaque].modes; },
+    'an opaque token that is another surface': (invalid) => { invalid.theme.scale.surfaces.layers[raised].opaque = 'semantic.surface.subtle'; },
+    'two layers sharing an opaque token': (invalid) => { invalid.theme.scale.surfaces.layers['semantic.surface.subtle'].opaque = opaque; },
+    // Every branch is held to the layer's, not only the colour-scheme ones.
+    'an opaque contrast branch of its own': (invalid) => {
+      invalid.tokens[raised].modes['contrast.more'] = { mix: { ...invalid.tokens[raised].mix, weight: 0.2 } };
+      invalid.tokens[opaque].modes['contrast.more'] = { value: '#00ff00' };
+    },
+  };
+  // A JSON schema cannot compare one map's keys with another's or follow a token id into the token table, so only the
+  // shape cases fail the schema and the rest only authoring rejects.
+  const schemaRejects = ['surfaces missing', 'layers missing', 'contrastFloor false', 'dark step missing', 'an opaque token not in the reference format'];
+  for (const [name, corrupt] of Object.entries(cases)) {
+    const invalid = structuredClone(source);
+    corrupt(invalid);
+    if (schemaRejects.includes(name)) assert.throws(() => validateFamily('token-source', invalid), /MUXUI_SCHEMA_INVALID/u, name);
+    else validateFamily('token-source', invalid);
+    assert.throws(() => generateScaleTheme({ ...inputs, source: invalid }), /MUXUI_THEME_SOURCE_METADATA_INVALID/u, name);
+  }
+});
+
+test("raised-opaque may list raised's branches in any order, each over the page colour", () => {
+  const inputs = { mode: 'standard', namedColor: '#025768', neutralColor: '#79716b' };
+  const valid = structuredClone(source);
+  const raised = valid.tokens['semantic.surface.raised'];
+  const opaque = valid.tokens['semantic.surface.raised-opaque'];
+  raised.modes['contrast.more'] = { mix: { ...raised.mix, weight: 0.2 } };
+  // The opaque token's branches in the reverse order of raised's.
+  opaque.modes = Object.fromEntries(Object.keys(raised.modes).reverse().map((key) => [key, { mix: { ...raised.modes[key].mix, color: 'semantic.surface.background' } }]));
+  assert.notDeepEqual(Object.keys(opaque.modes), Object.keys(raised.modes));
+  validateFamily('token-source', valid);
+  assert.doesNotThrow(() => generateScaleTheme({ ...inputs, source: valid }));
+});
+
 test('serialization rejects unknown mode axes and duplicate mode values', () => {
   for (const patch of [{ oops: ['x'] }, { colorScheme: ['light', 'light'] }]) {
     const document = { ...base, modes: { ...base.modes, ...patch }, overrides: {} };
@@ -507,6 +558,16 @@ test('authoring requires canonical source, declared modes, exact scale assignmen
   const darkOnly = { ...base, modes: { colorScheme: ['dark'], contrast: ['standard'], motion: ['full'], density: ['comfortable'], direction: ['ltr'] }, overrides: {} };
   assert.equal(compileThemeAuthoringDocument(darkOnly, { source }).modes.colorScheme, 'dark');
   assert.throws(() => compileThemeAuthoringDocument(darkOnly, { source, modes: { colorScheme: 'light' } }), /MUXUI_THEME_MODE_UNKNOWN/u);
+});
+
+test('a page colour that reads a composed surface is refused as a cycle, never compiled', () => {
+  // canvas is a solid fitted over the page colour; raised is a layer fitted to it.
+  for (const surface of ['semantic.surface.canvas', 'semantic.surface.raised']) {
+    const document = { ...base, overrides: { 'semantic.surface.background': { type: 'color', unit: 'hex', value: '#ffffff', mix: { space: 'srgb', token: surface, color: '#000000', weight: 1 } } } };
+    const cycle = { message: `MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> ${surface} -> semantic.surface.background` };
+    assert.throws(() => validateThemeAuthoringDocument(document, { source }), cycle, surface);
+    assert.throws(() => compileThemeAuthoringDocument(document, { source, modes: { colorScheme: 'dark' } }), cycle, surface);
+  }
 });
 
 test('formula and relative overrides resolve through aliases while native output defers unsupported recipes', () => {

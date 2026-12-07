@@ -691,6 +691,13 @@
         { "name": "ListBoxItemProps", "kind": "type", "owner": "list-box", "module": "list-box" },
         { "name": "ListBoxProps", "kind": "type", "owner": "list-box", "module": "list-box" },
         { "name": "ListBoxSectionProps", "kind": "type", "owner": "list-box", "module": "list-box" },
+        {
+          "name": "MUXUI_DEFAULT_LABELS",
+          "kind": "value",
+          "owner": "package-level",
+          "module": "mux-labels",
+          "reason": "the application-wide locale, label and router context of the package, not a component"
+        },
         { "name": "Menu", "kind": "value", "owner": "menu", "module": "menu" },
         { "name": "MenuItemProps", "kind": "type", "owner": "menu", "module": "menu" },
         { "name": "MenuListProps", "kind": "type", "owner": "menu", "module": "menu" },
@@ -745,18 +752,25 @@
           "module": "multi-select"
         },
         {
+          "name": "MuxLabels",
+          "kind": "type",
+          "owner": "package-level",
+          "module": "mux-labels",
+          "reason": "the application-wide locale, label and router context of the package, not a component"
+        },
+        {
           "name": "MuxProvider",
           "kind": "value",
           "owner": "package-level",
           "module": "mux-provider",
-          "reason": "the application-wide locale and router context of the package, not a component"
+          "reason": "the application-wide locale, label and router context of the package, not a component"
         },
         {
           "name": "MuxProviderProps",
           "kind": "type",
           "owner": "package-level",
           "module": "mux-provider",
-          "reason": "the application-wide locale and router context of the package, not a component"
+          "reason": "the application-wide locale, label and router context of the package, not a component"
         },
         {
           "name": "MuxUIAccessibleName",
@@ -1315,12 +1329,6 @@
         },
         {
           "name": "ThemePickerProps",
-          "kind": "type",
-          "owner": "theme-picker",
-          "module": "theme-picker"
-        },
-        {
-          "name": "ThemePickerValue",
           "kind": "type",
           "owner": "theme-picker",
           "module": "theme-picker"

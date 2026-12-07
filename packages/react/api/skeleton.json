@@ -9,16 +9,14 @@
       "label"
     ],
     "events": [],
-    "defaults": {
-      "label": "Loading"
-    },
+    "defaults": {},
     "propDetails": {
       "label": {
         "type": {
           "kind": "string"
         },
         "required": false,
-        "description": "The loading status assistive technology reads for the whole group, such as Loading comments."
+        "description": "The loading status assistive technology reads for the whole group, such as Loading comments. Defaults to the `skeletonLoading` label (Loading)."
       }
     },
     "eventDetails": {},

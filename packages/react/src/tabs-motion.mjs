@@ -8,6 +8,7 @@ import { observeHoverLayer } from './hover-layer-motion.mjs';
 import { sameGeometry } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
 import { IconButton } from './supplemental/icon-button.ts';
+import { useMuxLabels } from './mux-labels.ts';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const TAB_SELECTOR = '[role="tab"]';
@@ -176,6 +177,7 @@ function revealDelta(viewport, tab, orientation) {
  * mask cannot drift during a transition or while overflow content scrolls.
  */
 export function TabsMotion({ children, orientation = 'horizontal', variant = 'underline', disabled = false }) {
+  const labels = useMuxLabels();
   const [root, setRoot] = React.useState(null);
   const [edges, setEdges] = React.useState({ overflow: false, before: false, after: false });
   const [direction, setDirection] = React.useState('ltr');
@@ -461,7 +463,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     ? React.createElement(IconButton, {
       type: 'button',
       className: `muxui-tabs__motion-edge muxui-tabs__motion-edge--${orientation === 'vertical' ? 'before' : 'left'}`,
-      'aria-label': orientation === 'vertical' ? 'Scroll tabs up' : 'Scroll tabs left',
+      'aria-label': orientation === 'vertical' ? labels.tabsScrollUp : labels.tabsScrollLeft,
       'aria-controls': `${instanceId}-viewport`,
       'aria-disabled': disabled || !edges.before || undefined,
       disabled: disabled || !edges.before,
@@ -472,7 +474,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     ? React.createElement(IconButton, {
       type: 'button',
       className: `muxui-tabs__motion-edge muxui-tabs__motion-edge--${orientation === 'vertical' ? 'after' : 'right'}`,
-      'aria-label': orientation === 'vertical' ? 'Scroll tabs down' : 'Scroll tabs right',
+      'aria-label': orientation === 'vertical' ? labels.tabsScrollDown : labels.tabsScrollRight,
       'aria-controls': `${instanceId}-viewport`,
       'aria-disabled': disabled || !edges.after || undefined,
       disabled: disabled || !edges.after,

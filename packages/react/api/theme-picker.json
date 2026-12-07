@@ -9,20 +9,22 @@
       "value",
       "defaultValue",
       "random",
+      "defaultRandom",
       "disabled"
     ],
     "events": [
-      "change"
+      "change",
+      "randomChange"
     ],
     "defaults": {
-      "random": false,
+      "defaultRandom": false,
       "disabled": false
     },
     "propDetails": {
       "value": {
         "type": {
           "kind": "reference",
-          "name": "ThemePickerValue"
+          "name": "MuxUIThemeId"
         },
         "required": false,
         "enum": [
@@ -40,15 +42,14 @@
           "monochrome-mountain-meadow",
           "monochrome-rosewater",
           "monochrome-teal",
-          "monochrome-terracotta",
-          "random"
+          "monochrome-sienna"
         ],
-        "description": "The selected theme ID, or random, when the page controls it."
+        "description": "The selected theme ID, when the page controls it."
       },
       "defaultValue": {
         "type": {
           "kind": "reference",
-          "name": "ThemePickerValue"
+          "name": "MuxUIThemeId"
         },
         "required": false,
         "enum": [
@@ -66,17 +67,23 @@
           "monochrome-mountain-meadow",
           "monochrome-rosewater",
           "monochrome-teal",
-          "monochrome-terracotta",
-          "random"
+          "monochrome-sienna"
         ],
-        "description": "The theme ID, or random, that starts selected, when the picker controls itself."
+        "description": "The theme ID that starts selected, when the picker controls itself."
       },
       "random": {
         "type": {
           "kind": "boolean"
         },
         "required": false,
-        "description": "Adds a Random option before the presets. The picker only reports random; the page chooses the theme."
+        "description": "Whether Random is on, when the page controls it."
+      },
+      "defaultRandom": {
+        "type": {
+          "kind": "boolean"
+        },
+        "required": false,
+        "description": "Whether Random starts on, when the picker controls it."
       },
       "disabled": {
         "type": {
@@ -96,7 +103,7 @@
               "name": "value",
               "type": {
                 "kind": "reference",
-                "name": "ThemePickerValue"
+                "name": "MuxUIThemeId"
               },
               "required": true
             }
@@ -106,7 +113,27 @@
           }
         },
         "required": false,
-        "description": "Called with the theme ID, or random, each time the user selects an option."
+        "description": "Called with the theme ID each time the user picks a preset."
+      },
+      "randomChange": {
+        "prop": "onRandomChange",
+        "type": {
+          "kind": "function",
+          "parameters": [
+            {
+              "name": "on",
+              "type": {
+                "kind": "boolean"
+              },
+              "required": true
+            }
+          ],
+          "returns": {
+            "kind": "void"
+          }
+        },
+        "required": false,
+        "description": "Shows the Random toggle after the presets, and is called with each change to it. The page rolls the theme and sets value."
       }
     },
     "types": {
@@ -140,7 +167,7 @@
             },
             {
               "kind": "literal",
-              "value": "monochrome-terracotta"
+              "value": "monochrome-sienna"
             }
           ]
         }
@@ -198,22 +225,6 @@
             }
           ]
         }
-      },
-      "ThemePickerValue": {
-        "type": {
-          "kind": "union",
-          "members": [
-            {
-              "kind": "reference",
-              "name": "MuxUIThemeId"
-            },
-            {
-              "kind": "literal",
-              "value": "random"
-            }
-          ]
-        },
-        "description": "The theme ID of a preset, or `random` for the Random option."
       }
     }
   }

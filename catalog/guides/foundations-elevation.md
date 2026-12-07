@@ -12,7 +12,8 @@ The control shadow retains seven layers, including four transparent placeholders
 
 ```css
 .popover {
-  background: var(--muxui-semantic-surface-raised);
+  /* A floating panel covers the page, so it paints the opaque raised surface. */
+  background-color: var(--muxui-semantic-surface-raised-opaque);
   border: 1px solid var(--muxui-semantic-border-popup);
   box-shadow: var(--muxui-semantic-elevation-floating);
 }

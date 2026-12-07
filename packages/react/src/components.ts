@@ -20,6 +20,7 @@ import { normalizeChoiceControlSize, ChoiceControlSizeContext } from './choice-c
 import { GridListItemDisabledContext } from './grid-list-item-context.mjs';
 import { MotionHeight, useDisclosureIconMotion } from './motion-components.mjs';
 import { withHostAttributes } from './control-utils.ts';
+import { useMuxLabels } from './mux-labels.ts';
 
 function classNames(base: string, className?: string) {
   return [base, className].filter(Boolean).join(' ');
@@ -91,7 +92,8 @@ export const Breadcrumbs: ForwardRefExoticComponent<BreadcrumbsProps & RefAttrib
     const { current: _current, ...itemWithoutCurrent } = item;
     return { ...itemWithoutCurrent, id: item.id ?? String(index) };
   });
-  const resolvedAriaLabel = ariaLabel ?? 'Breadcrumbs';
+  const labels = useMuxLabels();
+  const resolvedAriaLabel = ariaLabel ?? labels.breadcrumbsName;
   const navigate = (key: React.Key) => {
     const item = collectionItems.find((candidate) => String(candidate.id) === String(key));
     if (item && !item.disabled) onNavigate?.(item);
@@ -551,6 +553,7 @@ export const ProgressBar: ForwardRefExoticComponent<ProgressBarProps & RefAttrib
   className,
   ...props
 }, ref) {
+  const labels = useMuxLabels();
   const complete = value !== undefined && !Number.isNaN(value) && maxValue > minValue && value >= maxValue;
   return React.createElement(AriaProgressBar, {
     ...props,
@@ -563,7 +566,7 @@ export const ProgressBar: ForwardRefExoticComponent<ProgressBarProps & RefAttrib
     ...{ 'data-muxui-state-indeterminate': value === undefined || undefined, 'data-muxui-complete': complete || undefined },
     className: classNames('muxui-progress-bar', className),
     children: ({ percentage }) => React.createElement(React.Fragment, null,
-      React.createElement('div', { className: 'muxui-progress-bar__header' }, React.createElement(AriaLabel, { className: 'muxui-value-label' }, label), React.createElement('span', { className: 'muxui-value-output' }, value === undefined ? 'Loading' : `${percentage}%`)),
+      React.createElement('div', { className: 'muxui-progress-bar__header' }, React.createElement(AriaLabel, { className: 'muxui-value-label' }, label), React.createElement('span', { className: 'muxui-value-output' }, value === undefined ? labels.progressBarLoading : `${percentage}%`)),
       React.createElement('div', { className: 'muxui-progress-bar__track' }, React.createElement('div', { className: 'muxui-progress-bar__fill', style: percentage === undefined ? undefined : { inlineSize: `${percentage}%` } }))),
   });
 });

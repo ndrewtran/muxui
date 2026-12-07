@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { canonicalJson } from '@muxui/schema';
 import { compileTokenGraph, webThemeFromGraph } from '@muxui/tokens';
-import { compileScalePresetTheme } from '@muxui/tokens/authoring';
+import { compileScalePresetTheme, compileThemeStylesheet } from '@muxui/tokens/authoring';
 import { cssName, cssValue } from '@muxui/tokens/core';
 import { deriveApis, syncDerivedApis, withDerivedApi } from '../api-extraction/derived-apis.mjs';
 import { compileCatalog } from '../../catalog/src/compiler.mjs';
@@ -342,72 +342,46 @@ function compileScalePresets(contrastAlgorithm) {
     ['standard', tokenSource.theme.scale.standardPresets],
     ['monochrome', tokenSource.theme.scale.monochromePresets],
   ].flatMap(([collection, presets]) => presets.map(({ id }) => {
-    const compile = (colorScheme, contrast) => compileScalePresetTheme({
+    const compile = (colorScheme) => compileScalePresetTheme({
       source: tokenSource,
       collection,
       presetId: id,
       contrastAlgorithm,
-      modes: { colorScheme, contrast },
+      modes: { colorScheme, contrast: 'standard' },
     });
-    const variants = {
-      lightStandard: compile('light', 'standard'),
-      lightMore: compile('light', 'more'),
-      darkStandard: compile('dark', 'standard'),
-      darkMore: compile('dark', 'more'),
-    };
-    return { preset: variants.lightStandard.preset, variants };
+    const light = compile('light');
+    const dark = compile('dark');
+    // The document's id gives the preset's own scope, [data-muxui-theme='<preset id>'].
+    const stylesheet = compileThemeStylesheet(light.document, { source: tokenSource });
+    return { preset: light.preset, light, dark, stylesheet };
   }));
 }
 const scalePresetCompilations = compileScalePresets();
 const apcaScalePresetCompilations = compileScalePresets(apcaContrastAlgorithm);
-const themeColorSeedIdsOf = (compilations) => new Set(compilations.flatMap(({ variants }) => Object.values(variants).flatMap(({ generated }) => Object.keys(generated.assignments))
-  .filter((id) => tokenSource.tokens[id]?.type === 'color')));
-const themeColorSeedIds = themeColorSeedIdsOf(scalePresetCompilations);
-// Both stylesheets declare one token set, so the APCA compilation must seed the same tokens.
-const apcaThemeColorSeedIds = themeColorSeedIdsOf(apcaScalePresetCompilations);
-if (apcaThemeColorSeedIds.size !== themeColorSeedIds.size || [...apcaThemeColorSeedIds].some((id) => !themeColorSeedIds.has(id))) {
-  throw new Error('MUXUI_REACT_THEME_APCA_SEED_MISMATCH');
+// Both stylesheets declare one token set in every preset, so a picker swaps whole themes.
+const themeTokenSet = scalePresetCompilations[0].stylesheet.tokenIds.join(',');
+if ([...scalePresetCompilations, ...apcaScalePresetCompilations].some(({ stylesheet }) => stylesheet.tokenIds.join(',') !== themeTokenSet)) {
+  throw new Error('MUXUI_REACT_THEME_TOKEN_SET_MISMATCH');
 }
-const themeTokenIds = [...dependentClosure(themeColorSeedIds, baseTheme.graph)]
-  .sort((left, right) => left.localeCompare(right));
-const unsupportedThemeTokenIds = themeTokenIds.filter((id) => !['color', 'effect'].includes(tokenSource.tokens[id]?.type));
-if (unsupportedThemeTokenIds.length > 0) {
-  throw new Error(`MUXUI_REACT_THEME_DEPENDENCY_POLICY_INVALID: ${unsupportedThemeTokenIds.join(',')}`);
-}
-function themeDeclarations(compiled) {
-  return themeTokenIds.map((id) => {
-    const token = compiled.compiled.tokens[id];
-    if (!token || !['color', 'effect'].includes(token.type)) throw new Error(`MUXUI_REACT_THEME_TOKEN_MISSING: ${id}`);
-    return `  ${cssName(id)}: ${cssValue(token)};`;
-  }).join('\n');
-}
-function themeBlock(selector, compiled) {
-  return `${selector} {\n${themeDeclarations(compiled)}\n}`;
-}
-// A preset without a scheme of its own follows the scheme around it. Its light blocks match any preset scope that is not dark;
-// its dark blocks sit once in a dark scope, up to the next nested scheme, and match the dark scope itself and every preset scope
-// in it without a scheme, where they win over the light blocks by scope proximity at equal specificity. The scheme conditions
-// are in :where(), so a consumer's later rule that names the preset with any further condition outranks both.
+// Each preset's body holds its light blocks, then its dark blocks in a dark @scope. The stylesheet keeps every light block
+// first and every dark block once in one dark scope.
+const darkScopeOpen = "\n\n@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {\n";
 function themeCssBodyOf(compilations) {
-  const light = compilations.flatMap(({ preset, variants }) => [
-    themeBlock(`[data-muxui-theme='${preset.id}']:where(:not([data-muxui-color-scheme='dark'])):not([data-muxui-contrast='more'])`, variants.lightStandard),
-    themeBlock(`[data-muxui-theme='${preset.id}']:where(:not([data-muxui-color-scheme='dark']))[data-muxui-contrast='more']`, variants.lightMore),
-  ]);
-  const dark = compilations.flatMap(({ preset, variants }) => [
-    themeBlock(`[data-muxui-theme='${preset.id}']:where(:scope, :not([data-muxui-color-scheme])):not([data-muxui-contrast='more'])`, variants.darkStandard),
-    themeBlock(`[data-muxui-theme='${preset.id}']:where(:scope, :not([data-muxui-color-scheme]))[data-muxui-contrast='more']`, variants.darkMore),
-  ]);
-  const scoped = dark.join('\n\n').replace(/^(?=.)/gmu, '  ');
-  return `${light.join('\n\n')}\n\n@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {\n${scoped}\n}`;
+  const parts = compilations.map(({ preset, stylesheet: { body } }) => {
+    const at = body.indexOf(darkScopeOpen);
+    if (at === -1 || !body.endsWith('\n}')) throw new Error(`MUXUI_REACT_THEME_DARK_SCOPE_MISSING: ${preset.id}`);
+    return { light: body.slice(0, at), dark: body.slice(at + darkScopeOpen.length, -'\n}'.length) };
+  });
+  return `${parts.map(({ light }) => light).join('\n\n')}${darkScopeOpen}${parts.map(({ dark }) => dark).join('\n\n')}\n}`;
 }
 const themeCssBody = themeCssBodyOf(scalePresetCompilations);
 const apcaThemeCssBody = themeCssBodyOf(apcaScalePresetCompilations);
 const themeMetadata = scalePresetCompilations.map(({ preset }) => preset);
 // What a picker's swatch paints: each preset's action background in each colour scheme (contrast does not change it).
 // A sibling of the presets, so their fields stay as the token compiler builds them.
-const themeActionBackgrounds = Object.fromEntries(scalePresetCompilations.map(({ preset, variants }) => [preset.id, {
-  light: cssValue(variants.lightStandard.compiled.tokens['semantic.action.background']),
-  dark: cssValue(variants.darkStandard.compiled.tokens['semantic.action.background']),
+const themeActionBackgrounds = Object.fromEntries(scalePresetCompilations.map(({ preset, light, dark }) => [preset.id, {
+  light: cssValue(light.compiled.tokens['semantic.action.background']),
+  dark: cssValue(dark.compiled.tokens['semantic.action.background']),
 }]));
 const themeIds = themeMetadata.map(({ id }) => id);
 const themeCollection = themeMetadata.map(({ collection }) => collection);
@@ -443,7 +417,7 @@ const compatibility = {
   support,
 };
 const compatibilityBody = `function deepFreeze(value) {\n  if (value && typeof value === 'object' && !Object.isFrozen(value)) {\n    Object.freeze(value);\n    for (const child of Object.values(value)) deepFreeze(child);\n  }\n  return value;\n}\nexport const reactCompatibility = /*#__PURE__*/ deepFreeze(${canonicalJson(compatibility)});\n`;
-const indexBody = "export { reactCompatibility } from './compatibility.mjs';\nexport { MuxProvider } from './mux-provider.js';\nexport { Button } from './button.js';\nexport { Breadcrumbs, Checkbox, Disclosure, DisclosureGroup, Group, Link, Meter, ProgressBar, Separator, ToggleButton } from './components.js';\nexport { Autocomplete, CheckboxGroup, DateField, DatePicker, DateRangePicker, Form, NumberField, SearchField, Switch, TextField, TimeField } from './fields.js';\nexport { Calendar, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, ColorSwatchPicker, ColorWheel, ComboBox, GridList, ListBox, Menu, RadioGroup, RangeCalendar, Select, Slider, Table, Tabs, TagGroup, ToggleButtonGroup, TokenField, Toolbar, Tree, Virtualizer } from './collections.mjs';\nexport { DropZone, FileTrigger, Dialog, Popover, PreviewTrigger, Toast, ToastProvider, useToast, Tooltip } from './overlays.js';\n";
+const indexBody = "export { reactCompatibility } from './compatibility.mjs';\nexport { MuxProvider } from './mux-provider.js';\nexport { MUXUI_DEFAULT_LABELS } from './mux-labels.js';\nexport { Button } from './button.js';\nexport { Breadcrumbs, Checkbox, Disclosure, DisclosureGroup, Group, Link, Meter, ProgressBar, Separator, ToggleButton } from './components.js';\nexport { Autocomplete, CheckboxGroup, DateField, DatePicker, DateRangePicker, Form, NumberField, SearchField, Switch, TextField, TimeField } from './fields.js';\nexport { Calendar, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, ColorSwatchPicker, ColorWheel, ComboBox, GridList, ListBox, Menu, RadioGroup, RangeCalendar, Select, Slider, Table, Tabs, TagGroup, ToggleButtonGroup, TokenField, Toolbar, Tree, Virtualizer } from './collections.mjs';\nexport { DropZone, FileTrigger, Dialog, Popover, PreviewTrigger, Toast, ToastProvider, useToast, Tooltip } from './overlays.js';\n";
 // The types of Button, MuxProvider, the R1.1 families, the fields, the overlays, and the color values are tsc's
 // declarations of src/button.ts, src/mux-provider.ts, src/components.ts, src/fields.ts, src/overlays.ts, and
 // src/color-context.ts; the index names them, so the modules' other exports
@@ -455,6 +429,8 @@ export type { ButtonActivationEvent, ButtonPointerType, ButtonProps } from './bu
 export type { ButtonPartProps, PartProps, SupplementalActivation, SupplementalFieldProps } from './part-utils.js';
 export { MuxProvider } from './mux-provider.js';
 export type { MuxProviderProps } from './mux-provider.js';
+export { MUXUI_DEFAULT_LABELS } from './mux-labels.js';
+export type { MuxLabels } from './mux-labels.js';
 export type ComponentPointerType = ButtonPointerType;
 export { Breadcrumbs, Checkbox, Disclosure, DisclosureGroup, Group, Link, Meter, ProgressBar, Separator, ToggleButton } from './components.js';
 export type { BreadcrumbItem, BreadcrumbsProps, CheckboxProps, DisclosureGroupProps, DisclosureProps, GroupProps, LinkActivationEvent, LinkProps, MeterProps, ProgressBarProps, SeparatorProps, ToggleButtonActivationEvent, ToggleButtonProps } from './components.js';
@@ -575,7 +551,7 @@ Responsive dimension recipes are opt-in. Add \`data-muxui-responsive\` to a them
 
 \`styles.css\` loads the bundled Inter and Roboto Mono faces from \`assets/fonts\` as woff2 slices by script and falls back to a face's complete TTF only for a character no slice holds, so a page of Latin text fetches the 106 kB Latin slice of upright Inter instead of its 877 kB TTF. Playfair Display loads as its complete TTFs.
 
-## Locale and routing
+## Locale, labels and routing
 
 \`MuxProvider\` sets the application-wide context components read. Its \`locale\` prop is the language tag components format numbers and dates in and take their text direction from. Pass the locale the server detected, on the server and the client, so the markup hydrates unchanged; without one, components render \`en-US\` on the server and switch to the browser's language after hydration. Its optional \`navigate\` (and \`useHref\`) props hand the \`href\` of a \`Link\` or a breadcrumb to a client-side router instead of a page load. The provider renders no element; the page still owns \`<html lang dir>\`.
 
@@ -584,6 +560,36 @@ import { MuxProvider } from '@muxui/react';
 
 export function Root({ locale, children }: { locale: string; children: React.ReactNode }) {
   return <MuxProvider locale={locale}>{children}</MuxProvider>;
+}
+\`\`\`
+
+Its \`labels\` prop replaces the strings components write on their own: accessible names such as Dialog's close button, visible text such as ColorModePicker's options, and live-region announcements. Pass any subset of \`MuxLabels\`. A key left out, or given as a blank string, keeps the enclosing provider's string, or the English one in \`MUXUI_DEFAULT_LABELS\`, and a nested provider overrides only the keys it sets. A string that embeds a value, such as a count, is a function of it, and it builds the whole phrase, punctuation included. A label prop on one instance, such as Banner's \`dismissLabel\`, still wins. The package ships English strings only. Theme preset names and TextEditor font names are not labels and stay as written, and Markdown reads no labels: pass its \`invalidFallback\`.
+
+- Place \`MuxProvider\` above \`ToastProvider\`: toasts read the labels where \`ToastProvider\` sits.
+- Define \`labels\` once, outside the component or in \`useMemo\`. A new object on each render re-renders every component that reads labels.
+- Pass the same \`labels\` on the server and the client, as with \`locale\`, so the markup hydrates unchanged.
+- A function cannot cross from a Server Component to a Client Component, so build a table with function labels in client code.
+
+\`\`\`tsx
+'use client';
+import { MuxProvider, ToastProvider } from '@muxui/react';
+import type { MuxLabels } from '@muxui/react';
+
+const german: Partial<MuxLabels> = {
+  dialogClose: 'Dialog schließen',
+  calendarNextMonth: 'Nächster Monat',
+  calendarPreviousMonth: 'Vorheriger Monat',
+  colorModeLight: 'Hell',
+  colorModeDark: 'Dunkel',
+  multiSelectSelectedCount: (count) => \`\${count} ausgewählt\`,
+};
+
+export function Root({ children }: { children: React.ReactNode }) {
+  return (
+    <MuxProvider locale="de-DE" labels={german}>
+      <ToastProvider>{children}</ToastProvider>
+    </MuxProvider>
+  );
 }
 \`\`\`
 
@@ -599,7 +605,7 @@ A component's root element carries \`muxui-<family>\` (\`muxui-tabs\`), and a do
 
 Modifiers (\`muxui-checkbox--sm\`, \`muxui-card--outlined\`) and every class not named as a part are internal and can change without notice; select state through the \`data-muxui-state-*\` attributes above. Four classes are shared by the form families and are documented only under a scope, normally the family root (\`.muxui-select .muxui-field-label\`): \`muxui-field-label\`, \`muxui-field-input\`, \`muxui-field-description\` and \`muxui-field-error\`. Six parts have another scope. The CheckboxGroup and RadioGroup labels sit under \`.muxui-checkbox-group__field\` and \`.muxui-radio-group__field\`, the Switch description and error sit under \`.muxui-switch-field\`, and the DatePicker and DateRangePicker calendars sit in their popovers, as \`.muxui-date-picker__popover .muxui-calendar\` and \`.muxui-date-range-picker__popover .muxui-calendar\`.
 
-Part classes were dash forms before (\`muxui-tab-list\` is now \`muxui-tabs__list\`) and there is no alias, so update selectors to the BEM name. This package is pre-release: class names can change between versions, and the server and client markup of one page must come from the same installed version.
+Part classes were dash forms before (\`muxui-tab-list\` is now \`muxui-tabs__list\`) and there is no alias, so update selectors to the BEM name. Class names can change between versions, and the server and client markup of one page must come from the same installed version.
 
 ## Local tarball usage
 

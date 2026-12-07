@@ -13,6 +13,7 @@ import type { MotionSpring, MotionTransition } from '../motion.mjs';
 import ChevronLeft from 'lucide-react/dist/esm/icons/chevron-left.mjs';
 import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.mjs';
 import X from 'lucide-react/dist/esm/icons/x.mjs';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /** The identity of an item in the collection: a string, or a finite number. */
 export type LightboxKey = string | number;
@@ -437,6 +438,7 @@ export function Lightbox({ items, renderContent, selectedKey, defaultSelectedKey
     setOpen(false);
   }, [setOpen]);
 
+  const labels = useMuxLabels();
   const releaseExit = React.useCallback(() => {
     setPhase((current) => current.open || !current.exiting ? current : { open: false, exiting: false });
   }, []);
@@ -449,8 +451,8 @@ export function Lightbox({ items, renderContent, selectedKey, defaultSelectedKey
     openItem: (next) => { if (setSelection(next)) setOpen(true); },
     close, navigate,
     top: () => typeof document !== 'undefined' && top(owner.current, document),
-    popupLabel: selected?.label ?? 'Lightbox',
-  }), [close, isExiting, list, loop, navigate, present, releaseExit, renderContent, selected, setOpen, setSelection, swipeNavigation, visible]);
+    popupLabel: selected?.label ?? labels.lightboxName,
+  }), [close, isExiting, labels, list, loop, navigate, present, releaseExit, renderContent, selected, setOpen, setSelection, swipeNavigation, visible]);
 
   return React.createElement(Context.Provider, { value }, React.createElement('div', { ...props, className: cx('muxui-lightbox', className) }, children));
 }
@@ -747,6 +749,7 @@ export const LightboxCaption: ForwardRefExoticComponent<HTMLAttributes<HTMLParag
 
 function NavButton({ direction: delta, children, disabled = false, onActivate, className, ...props }: LightboxControlProps & { direction: number }): ReactElement {
   const value = React.useContext(Context);
+  const labels = useMuxLabels();
   const index = value?.selected ? value.list.indexOf(value.selected) : -1;
   const unavailable = !value || !value.visible || (!value.loop && (delta < 0 ? index <= 0 : index >= value.list.length - 1));
   const controlProps = {
@@ -754,7 +757,7 @@ function NavButton({ direction: delta, children, disabled = false, onActivate, c
     disabled: disabled || unavailable,
     variant: 'ghost' as const,
     className: cx(delta < 0 ? 'muxui-lightbox__previous' : 'muxui-lightbox__next', className),
-    'aria-label': props['aria-label'] ?? (delta < 0 ? 'Previous' : 'Next'),
+    'aria-label': props['aria-label'] ?? (delta < 0 ? labels.lightboxPrevious : labels.lightboxNext),
     onActivate: (event: LightboxControlActivation) => { onActivate?.(event); value?.navigate(delta); },
   };
   return children === undefined || children === null
@@ -765,12 +768,13 @@ export function LightboxPrevious(props: LightboxControlProps): ReactElement { re
 export function LightboxNext(props: LightboxControlProps): ReactElement { return React.createElement(NavButton, { ...props, direction: 1 }); }
 export function LightboxClose({ onActivate, className, children, ...props }: LightboxControlProps): ReactElement {
   const value = React.useContext(Context);
+  const labels = useMuxLabels();
   const controlProps = {
     ...props,
     size: 'sm' as const,
     variant: 'ghost' as const,
     className: cx('muxui-dialog__close', 'muxui-lightbox__close', className),
-    'aria-label': props['aria-label'] ?? 'Close',
+    'aria-label': props['aria-label'] ?? labels.lightboxClose,
     disabled: props.disabled || !value?.visible,
     onActivate: (event: LightboxControlActivation) => { onActivate?.(event); value?.close(); },
   };

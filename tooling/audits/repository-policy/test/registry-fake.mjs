@@ -1,6 +1,6 @@
 // An in-process npm registry for the publication tests (E-P2.1-06): the public read endpoints
 // npm-publication.mjs uses (a version document, a packument, and a version's tarball) and a `publish` that stands in for
-// `npm publish --tag next --provenance`. No network and no real registry; every request and every write is
+// `npm publish --tag <dist-tag> --provenance`. No network and no real registry; every request and every write is
 // recorded, and there is no way to deprecate, unpublish, or re-tag, so a test can assert none happened.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -96,11 +96,13 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
   }
 
   /**
-   * The `publish` standing in for `npm publish <file> --tag next --provenance`: lands the file's real bytes. `token` is the
-   * credential this one command was given. Trusted publishing cannot create a package, so a package that is absent needs a
-   * token; an existing package must publish without one (OIDC), and a token handed to it is a policy failure.
+   * The `publish` standing in for `npm publish <file> --tag <distTag> --provenance`: lands the file's real bytes and moves
+   * only one dist-tag, as npm does: the packed manifest's top-level `tag` when it has one (npm's `manifest.tag ||
+   * defaultTag`), else `distTag` (`next` when none is given, as for an rc). `token` is the credential this one
+   * command was given. Trusted publishing cannot create a package, so a package that is absent needs a token; an existing
+   * package must publish without one (OIDC), and a token handed to it is a policy failure.
    */
-  async function publish({ name, version, file }, { token } = {}) {
+  async function publish({ name, version, file, distTag = 'next' }, { token } = {}) {
     if (!packuments.has(name) && !token) throw new Error(`npm error code ENEEDAUTH\nnpm error trusted publishing cannot create ${name}`);
     if (packuments.has(name) && token) throw new Error(`policy violation: a token was used to publish the existing package ${name}`);
     if (faults.refuse?.includes(name)) throw new Error(`npm error code E403\nnpm error 403 Forbidden - PUT ${REGISTRY}/${name} - refused`);
@@ -108,13 +110,14 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     const integrity = faults.corrupt?.includes(name) ? `sha512-${createHash('sha512').update(`other ${bytes.toString('base64')}`).digest('base64')}` : sri(bytes);
     const first = !packuments.has(name);
     // The publish workflow's provenance names the commit of its run, which the packed manifest records as gitHead.
-    const { gitHead } = JSON.parse(readArchive(bytes).get('package/package.json')?.toString('utf8') ?? '{}');
+    const { gitHead, tag: manifestTag } = JSON.parse(readArchive(bytes).get('package/package.json')?.toString('utf8') ?? '{}');
     const packument = add(name, version, integrity, { attested: !faults.unattested?.includes(name), bytes, commit: gitHead ?? defaultCommit });
-    // `--tag next` moves next; the registry itself sets latest on a package's first version.
-    packument['dist-tags'].next = version;
+    // One dist-tag moves, a top-level manifest tag ahead of `--tag`; the registry itself sets latest on a package's first version.
+    const tag = manifestTag || distTag;
+    packument['dist-tags'][tag] = version;
     if (first) packument['dist-tags'].latest = version;
     if (faults.invisible?.includes(name) || faults.landThenFail?.includes(name)) hidden.add(name);
-    writes.push({ op: 'publish', name, version, tag: 'next', auth: token ? 'token' : 'oidc' });
+    writes.push({ op: 'publish', name, version, tag, auth: token ? 'token' : 'oidc' });
     if (faults.landThenFail?.includes(name)) throw new Error(`npm error code ETIMEDOUT\nnpm error network request to ${REGISTRY}/${name} timed out after the registry accepted it`);
   }
 

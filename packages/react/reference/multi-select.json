@@ -38,7 +38,7 @@
               "name": "placeholder",
               "optional": true,
               "type": "string",
-              "doc": "The text shown while nothing is selected."
+              "doc": "The text shown while nothing is selected. Defaults to the `multiSelectPlaceholder` label (Select)."
             },
             {
               "name": "description",
@@ -80,13 +80,13 @@
               "name": "emptyStateTitle",
               "optional": true,
               "type": "string",
-              "doc": "The title shown when no item matches the search."
+              "doc": "The title shown when no item matches the search. Defaults to the `multiSelectEmptyTitle` label (No results found)."
             },
             {
               "name": "emptyStateDescription",
               "optional": true,
               "type": "string",
-              "doc": "The message shown when no item matches the search."
+              "doc": "The message shown when no item matches the search. Defaults to the `multiSelectEmptyDescription` label (Please try a different search term.)."
             },
             {
               "name": "items",
@@ -140,7 +140,7 @@
               "name": "selectedCountFormatter",
               "optional": true,
               "type": "(count: number) => React.ReactNode",
-              "doc": "Formats the count of selected items shown in the trigger."
+              "doc": "Formats the count of selected items shown in the trigger, in place of the `multiSelectSelectedCount` label."
             },
             {
               "name": "children",
@@ -258,7 +258,7 @@
           "name": "placeholder",
           "optional": true,
           "type": "string",
-          "doc": "The text shown while nothing is selected."
+          "doc": "The text shown while nothing is selected. Defaults to the `multiSelectPlaceholder` label (Select)."
         },
         {
           "name": "description",
@@ -300,13 +300,13 @@
           "name": "emptyStateTitle",
           "optional": true,
           "type": "string",
-          "doc": "The title shown when no item matches the search."
+          "doc": "The title shown when no item matches the search. Defaults to the `multiSelectEmptyTitle` label (No results found)."
         },
         {
           "name": "emptyStateDescription",
           "optional": true,
           "type": "string",
-          "doc": "The message shown when no item matches the search."
+          "doc": "The message shown when no item matches the search. Defaults to the `multiSelectEmptyDescription` label (Please try a different search term.)."
         },
         {
           "name": "items",
@@ -360,7 +360,7 @@
           "name": "selectedCountFormatter",
           "optional": true,
           "type": "(count: number) => React.ReactNode",
-          "doc": "Formats the count of selected items shown in the trigger."
+          "doc": "Formats the count of selected items shown in the trigger, in place of the `multiSelectSelectedCount` label."
         }
       ],
       "refs": ["multi-select#MultiSelectItem"]

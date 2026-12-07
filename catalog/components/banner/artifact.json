@@ -184,11 +184,11 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.typography.label-weight",
+            "token": "semantic.typography.strong-font-weight",
             "requirement": "required"
           },
           {
-            "token": "semantic.typography.supporting-line-height",
+            "token": "semantic.typography.text-line-height",
             "requirement": "required"
           },
           {

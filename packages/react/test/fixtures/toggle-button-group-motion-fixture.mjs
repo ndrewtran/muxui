@@ -109,5 +109,20 @@ export function ToggleButtonGroupMotionFixture() {
         size: 'sm',
         defaultSelectedIds: ['one'],
       }, choices.map((item) => h(ToggleButton, { key: item.id, id: item.id }, glyph(), item.label)))),
+    // A consumer layout with gaps between shaped buttons; the test page gives them their radii.
+    h('section', { id: 'rounded-section', 'aria-label': 'Rounded selection' },
+      h(ToggleButtonGroupCollection, {
+        id: 'rounded-toggle',
+        className: 'fixture-rounded-group',
+        'aria-label': 'Rounded choices',
+        defaultSelectedIds: ['one'],
+      }, buttons())),
+    h('section', { id: 'swatch-section', 'aria-label': 'Swatch selection' },
+      h(ToggleButtonGroupCollection, {
+        id: 'swatch-toggle',
+        className: 'fixture-swatch-group',
+        'aria-label': 'Swatches',
+        defaultSelectedIds: ['red'],
+      }, ['red', 'green', 'blue'].map((id) => h(ToggleButton, { key: id, id, 'aria-label': id }, h('span', { className: 'fixture-swatch', 'data-swatch': id }))))),
   );
 }

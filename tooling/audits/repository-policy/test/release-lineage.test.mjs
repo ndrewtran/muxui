@@ -563,7 +563,7 @@ test('the lineage CLI reports what each step checked, and writes outputs and the
     assert.deepEqual(readdirSync(join(root, 'promoted')).sort(), [...cliNames].sort());
     assert.equal(readFileSync(join(root, 'promoted', cliNames[3]), 'utf8'), `${cliNames[3]} bytes`);
     await assert.rejects(main('fetch-candidate', fetchEnvironment(join(root, 'again'), { MUXUI_RELEASE_VERSIONS: '' }), io(fetchGithub.github)), /MUXUI_RELEASE_VERSIONS is not set/u);
-    await assert.rejects(main('fetch-candidate', fetchEnvironment(join(root, 'again'), { MUXUI_RELEASE_VERSIONS: versionsText.replace('0.6.0-rc.1', '0.6.0') }), io(fetchGithub.github)), /Release versions invalid|"0\.6\.0" is not an rc version/u);
+    await assert.rejects(main('fetch-candidate', fetchEnvironment(join(root, 'again'), { MUXUI_RELEASE_VERSIONS: versionsText.replace('0.6.0-rc.1', '0.6.0') }), io(fetchGithub.github)), /Release versions invalid|a release is all rc or all non-rc/u);
     await assert.rejects(main('fetch-candidate', fetchEnvironment(join(root, 'again'), { DRY_RUN_ATTEMPT: '2' }), io(fetchGithub.github, { download: async () => archive })), /the dry run is at attempt 1, not the verified 2/u);
     await assert.rejects(main('fetch-candidate', fetchEnvironment(join(root, 'again'), { ARTIFACT_ID: '' }), io(fetchGithub.github)), /ARTIFACT_ID is not set/u);
 
@@ -680,4 +680,16 @@ test('npm-publish.yml requires all four versions and preflights them against the
   assert.match(step('Collect candidate'), /s\/\^Release candidate written to \/\/p/u);
   assert.match(readFileSync(resolve(import.meta.dirname, '../src/release-prepare.mjs'), 'utf8'), /console\.log\(`Release candidate written to \$\{outputDirectory\}`\)/u);
   assert.doesNotMatch(workflow, /\.role/u);
+});
+
+// One verified value drives every publish command: the local rehearsal runs on the written candidate once its manifest
+// verifies, with that manifest's dist-tag, and only then is the candidate announced.
+test('release-prepare.mjs rehearses the publish after the manifest verifies, to the verified manifest\'s dist-tag', () => {
+  const source = readFileSync(resolve(import.meta.dirname, '../src/release-prepare.mjs'), 'utf8');
+  const rehearsal = source.indexOf("spawnSync('npm', ['publish', file, '--dry-run', '--tag', verifiedManifest.publication.distTag,");
+  assert.ok(rehearsal > 0, 'the rehearsal takes --tag from the verified manifest');
+  assert.equal(source.indexOf("'--dry-run'"), rehearsal + "spawnSync('npm', ['publish', file, ".length, 'there is one rehearsal');
+  assert.ok(source.indexOf('verifyPortfolioRelease({') < rehearsal, 'it runs after the manifest verifies');
+  assert.ok(source.indexOf('const file = join(outputDirectory, tarballFileName(name, versions.get(name)));') < rehearsal, 'on the written tarballs');
+  assert.ok(rehearsal < source.indexOf('console.log(`Release candidate written to ${outputDirectory}`)'), 'before the candidate is announced');
 });

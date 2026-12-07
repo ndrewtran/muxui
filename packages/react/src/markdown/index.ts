@@ -35,7 +35,7 @@ type MarkdownOwnProps = {
   source: string;
   /** The absolute HTTP(S) URL, with no username or password, that relative links and images resolve against. Without it, relative links and images are not allowed. */
   baseUrl?: string;
-  /** What replaces the whole content when baseUrl is invalid or the source fails a limit. */
+  /** What replaces the whole content when baseUrl is invalid or the source fails a limit. Markdown reads no MuxProvider labels, so pass translated text here. */
   invalidFallback?: ReactNode;
 };
 

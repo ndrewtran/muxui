@@ -122,6 +122,10 @@
             "requirement": "required"
           },
           {
+            "token": "semantic.typography.text-line-height",
+            "requirement": "required"
+          },
+          {
             "token": "semantic.typography.text-m-font-size",
             "requirement": "required"
           },

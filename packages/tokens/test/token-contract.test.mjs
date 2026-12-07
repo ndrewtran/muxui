@@ -478,7 +478,7 @@ test('motion compositions preserve references and regenerate spring CSS from the
 });
 
 test('modal transition overrides from the previous contract are rejected with a clear diagnostic', () => {
-  assert.equal(source.tokenContractVersion, '8.0.0');
+  assert.equal(source.tokenContractVersion, '9.0.0');
   for (const [id, visualDuration] of [
     ['semantic.motion.modal-transition', 'semantic.motion.modal-enter-duration'],
     ['semantic.motion.modal-dismiss-transition', 'semantic.motion.exit-duration'],
@@ -665,6 +665,25 @@ test('default theme color modes preserve canonical shade positions', () => {
   assert.equal(dark.tokens['semantic.color.neutral-5'].value, '#0e0e0d');
 });
 
+test('the translucent hover surface matches the former neutral-14 on the page and follows a raised surface', () => {
+  const channels = (hex) => [1, 3, 5, 7].map((offset) => (hex.length > offset ? Number.parseInt(hex.slice(offset, offset + 2), 16) : 255));
+  const over = ([r, g, b, a], ground) => [r, g, b].map((channel, index) => channel * (a / 255) + ground[index] * (1 - a / 255));
+  for (const colorScheme of ['light', 'dark']) {
+    const { tokens } = compileTokenGraph(source, { modes: { colorScheme } });
+    const value = (id) => channels(tokens[id].value);
+    const hover = value('semantic.surface.hover');
+    assert.ok(hover[3] < 255, `${colorScheme}: surface.hover is translucent`);
+    const onPage = over(hover, value('semantic.surface.background'));
+    const former = value('semantic.color.neutral-14');
+    for (const [index, channel] of onPage.entries()) {
+      assert.ok(Math.abs(channel - former[index]) <= 1, `${colorScheme}: hover over surface.background is within 1/255 of neutral-14 (${onPage} vs ${former})`);
+    }
+    // Raised is itself a translucent layer, so it is painted on the page first.
+    const onRaised = over(hover, over(value('semantic.surface.raised'), value('semantic.surface.background')));
+    assert.notDeepEqual(onRaised.map(Math.round), onPage.map(Math.round), `${colorScheme}: hover over surface.raised tints the raised surface`);
+  }
+});
+
 test('changing source identity changes provenance while preserving renderer output', () => {
   const decision0004 = structuredClone(source);
   decision0004.id = 'muxui:token:button-minimum';
@@ -780,8 +799,8 @@ test('E-G1.0-04 requirement digests track exact semantic closure only', () => {
 });
 
 // What each component's code reads from the motion tokens, per its record: a bounce change on a consumed spring role, or an edit to a
-// consumed spinner token, must move the requirement digest, and a change to any other spring or spinner token must not. IconButton shows
-// its pending spinner without animation, so it reads the Button spring but none of the spinner tokens.
+// consumed spinner token, must move the requirement digest, and a change to any other spring or spinner token must not. IconButton spins
+// Button's pending spinner, so it reads the Button spring and every spinner token.
 const SPINNER_EDITS = {
   'semantic.motion.progress-spin-duration': (token) => { token.value += 100; },
   'semantic.motion.progress-sweep-duration': (token) => { token.value += 100; },
@@ -791,7 +810,7 @@ const SPINNER_EDITS = {
 const MOTION_CONSUMERS = {
   tooltip: { springs: ['dismiss', 'reveal'], spinner: [] },
   button: { springs: ['interaction'], spinner: Object.keys(SPINNER_EDITS) },
-  'icon-button': { springs: ['interaction'], spinner: [] },
+  'icon-button': { springs: ['interaction'], spinner: Object.keys(SPINNER_EDITS) },
   'alert-dialog': { springs: ['interaction', 'modal', 'modal-dismiss'], spinner: [] },
   disclosure: { springs: ['content-resize', 'dismiss', 'interaction', 'reveal', 'state'], spinner: [] },
 };

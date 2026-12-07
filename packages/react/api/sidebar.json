@@ -116,16 +116,14 @@
         "events": [
           "change"
         ],
-        "defaults": {
-          "placeholder": "Search"
-        },
+        "defaults": {},
         "propDetails": {
           "placeholder": {
             "type": {
               "kind": "string"
             },
             "required": false,
-            "description": "The input's placeholder and accessible name; folded, it also names the button that unfolds the rail."
+            "description": "The input's placeholder and accessible name; folded, it also names the button that unfolds the rail. Defaults to the `sidebarSearch` label (Search)."
           },
           "value": {
             "type": {
@@ -915,7 +913,7 @@
               "kind": "string"
             },
             "required": false,
-            "description": "The dismiss button's label."
+            "description": "The dismiss button's label. Defaults to the `sidebarDismiss` label (Dismiss)."
           }
         },
         "eventDetails": {

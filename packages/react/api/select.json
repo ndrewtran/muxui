@@ -42,7 +42,6 @@
       "readOnly": false,
       "required": false,
       "invalid": false,
-      "placeholder": "Select an option",
       "placement": "bottom-start",
       "offset": 8,
       "crossOffset": 0,
@@ -197,7 +196,7 @@
           "kind": "string"
         },
         "required": false,
-        "description": "The text the default trigger shows while nothing is selected."
+        "description": "The text the default trigger shows while nothing is selected. Defaults to the `selectPlaceholder` label (Select an option)."
       },
       "children": {
         "type": {

@@ -7,6 +7,7 @@ import Square from 'lucide-react/dist/esm/icons/square.mjs';
 import Mic from 'lucide-react/dist/esm/icons/mic.mjs';
 import X from 'lucide-react/dist/esm/icons/x.mjs';
 import { useCandidateMotion } from './candidate-motion.mjs';
+import { useMuxLabels } from '../mux-labels.ts';
 
 export type PromptComposerSuggestion = { id: string; label: string; description?: string; insertText?: string };
 export type PromptComposerAttachment = { id: string; label: string };
@@ -22,7 +23,7 @@ export type PromptComposerModel = { id: string; label: string };
  * stops the composer restoring its text and model.
  */
 type PromptComposerOwnProps = {
-  /** The accessible name of the textarea, when `inputProps` gives it neither an `aria-label` nor an `aria-labelledby`. */
+  /** The accessible name of the textarea, when `inputProps` gives it neither an `aria-label` nor an `aria-labelledby`. Defaults to the `promptComposerInput` label (Message). */
   inputLabel?: string;
   /** The text, when the caller controls it. */
   value?: string;
@@ -97,7 +98,7 @@ function sameTrigger(left: SuggestionTrigger | null, right: SuggestionTrigger | 
 
 /** Native form host; Enter submits through native validation, Shift+Enter adds a line. Presentation and local editing only: files, models, requests and dictation stay caller-owned. */
 export const PromptComposer: ForwardRefExoticComponent<PromptComposerProps & RefAttributes<HTMLFormElement>> = React.forwardRef<HTMLFormElement, PromptComposerProps & DiscardedPromptComposerProps>(function PromptComposer({
-  inputLabel = 'Message', value, defaultValue = '', onValueChange, inputProps: suppliedInputProps, inputRef,
+  inputLabel: suppliedInputLabel, value, defaultValue = '', onValueChange, inputProps: suppliedInputProps, inputRef,
   onSend, onStop, pending = false, disabled = false, error, sources: suppliedSources, commands: suppliedCommands, onSuggestionSelect,
   attachments: suppliedAttachments, onRemoveAttachment, onFilesSelected, accept, multiple = true,
   models: suppliedModels, selectedModel, defaultSelectedModel, onModelChange, onDictation,
@@ -109,6 +110,8 @@ export const PromptComposer: ForwardRefExoticComponent<PromptComposerProps & Ref
   const commands = suppliedCommands === undefined ? [] : suppliedCommands;
   const attachments = suppliedAttachments === undefined ? [] : suppliedAttachments;
   const models = suppliedModels === undefined ? [] : suppliedModels;
+  const labels = useMuxLabels();
+  const inputLabel = suppliedInputLabel === undefined ? labels.promptComposerInput : suppliedInputLabel;
   // Conditionals, not ?? and || on the owned props: extraction reads a fallback on an owned prop as an executed default.
   const [localValue, setLocalValue] = React.useState(defaultValue);
   const [localModel, setLocalModel] = React.useState(defaultSelectedModel === undefined || defaultSelectedModel === null ? (models[0]?.id ?? '') : defaultSelectedModel);
@@ -294,16 +297,16 @@ export const PromptComposer: ForwardRefExoticComponent<PromptComposerProps & Ref
       });
     },
   },
-  open && trigger && e('div', { ref: suggestions, className: 'muxui-prompt-composer__suggestions', ...{ 'data-muxui-placement': menu.placement }, style: { maxBlockSize: menu.height }, role: 'listbox', id: `${id}-suggestions`, 'aria-label': trigger.kind === 'source' ? 'Sources' : 'Commands' },
+  open && trigger && e('div', { ref: suggestions, className: 'muxui-prompt-composer__suggestions', ...{ 'data-muxui-placement': menu.placement }, style: { maxBlockSize: menu.height }, role: 'listbox', id: `${id}-suggestions`, 'aria-label': trigger.kind === 'source' ? labels.promptComposerSources : labels.promptComposerCommands },
     options.map((item, position) => e('div', { key: item.id, role: 'option', id: `${id}-option-${position}`, 'aria-selected': position === index, className: 'muxui-prompt-composer__option',
       onPointerDown: (event) => event.preventDefault(), onClick: () => choose(item),
     }, e('span', { className: 'muxui-prompt-composer__option-symbol', 'aria-hidden': true }, trigger.kind === 'source' ? '@' : '/'),
     e('span', { className: 'muxui-prompt-composer__option-text' }, e('span', { className: 'muxui-prompt-composer__option-label' }, item.label), item.description && e('span', { className: 'muxui-prompt-composer__option-description' }, item.description))))),
-  attachments.length > 0 && e('ul', { className: 'muxui-prompt-composer__attachments', 'aria-label': 'Attachments' }, attachments.map((item) => e('li', { key: item.id, className: 'muxui-prompt-composer__attachment' }, e('span', { className: 'muxui-prompt-composer__attachment-label' }, item.label), onRemoveAttachment && e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'ghost', 'data-muxui-icon-button': '' }, className: 'muxui-button muxui-icon-button', type: 'button', disabled: locked || pending, ...{ 'data-muxui-state-disabled': locked || pending || undefined }, 'aria-label': `Remove ${item.label}`, onClick: () => onRemoveAttachment(item.id) }, e('span', { className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(X, { className: 'muxui-prompt-composer__remove-icon', 'aria-hidden': true, focusable: 'false' })))))),
+  attachments.length > 0 && e('ul', { className: 'muxui-prompt-composer__attachments', 'aria-label': labels.promptComposerAttachments }, attachments.map((item) => e('li', { key: item.id, className: 'muxui-prompt-composer__attachment' }, e('span', { className: 'muxui-prompt-composer__attachment-label' }, item.label), onRemoveAttachment && e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'ghost', 'data-muxui-icon-button': '' }, className: 'muxui-button muxui-icon-button', type: 'button', disabled: locked || pending, ...{ 'data-muxui-state-disabled': locked || pending || undefined }, 'aria-label': labels.promptComposerRemoveAttachment(item.label), onClick: () => onRemoveAttachment(item.id) }, e('span', { className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(X, { className: 'muxui-prompt-composer__remove-icon', 'aria-hidden': true, focusable: 'false' })))))),
   e('div', { className: 'muxui-prompt-composer__field' },
     onFilesSelected && e(React.Fragment, null,
       e('input', { className: 'muxui-prompt-composer__file-input', type: 'file', ref: files, hidden: true, accept, multiple, disabled: locked || pending, onChange: (event) => { const selected = Array.from(event.currentTarget.files ?? []); if (selected.length) onFilesSelected(selected); event.currentTarget.value = ''; } }),
-      e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'ghost', 'data-muxui-icon-button': '' }, type: 'button', className: 'muxui-button muxui-icon-button muxui-prompt-composer__button', disabled: locked || pending, ...{ 'data-muxui-state-disabled': locked || pending || undefined }, 'aria-label': 'Attach files', onClick: () => files.current?.click() }, e('span', { className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(Plus, { className: 'muxui-prompt-composer__attach-icon', 'aria-hidden': true, focusable: 'false' })))),
+      e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'ghost', 'data-muxui-icon-button': '' }, type: 'button', className: 'muxui-button muxui-icon-button muxui-prompt-composer__button', disabled: locked || pending, ...{ 'data-muxui-state-disabled': locked || pending || undefined }, 'aria-label': labels.promptComposerAttach, onClick: () => files.current?.click() }, e('span', { className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(Plus, { className: 'muxui-prompt-composer__attach-icon', 'aria-hidden': true, focusable: 'false' })))),
     e('textarea', { ...inputProps, ref: textarea, className: ['muxui-prompt-composer__input', inputProps.className].filter(Boolean).join(' '), value: text, rows: inputProps.rows ?? 1, disabled: locked, readOnly: readonly,
       'aria-label': inputProps['aria-label'] ?? (inputProps['aria-labelledby'] ? undefined : inputLabel),
       'aria-describedby': [inputProps['aria-describedby'], error ? `${id}-error` : null, open ? `${id}-hint` : null].filter(Boolean).join(' ') || undefined,
@@ -325,7 +328,7 @@ export const PromptComposer: ForwardRefExoticComponent<PromptComposerProps & Ref
       },
     }),
     e('div', { className: 'muxui-prompt-composer__controls' },
-      hasModelPicker && e(Select, { size: 'sm', className: 'muxui-prompt-composer__model', 'aria-label': 'Model', items: models.map((model) => ({ id: modelKeyPrefix + model.id, label: model.label })), value: modelKeyPrefix + modelValue, open: modelOpen && !locked && !pending, onOpenChange: setModelOpen, disabled: locked || pending, onChange: (next) => {
+      hasModelPicker && e(Select, { size: 'sm', className: 'muxui-prompt-composer__model', 'aria-label': labels.promptComposerModel, items: models.map((model) => ({ id: modelKeyPrefix + model.id, label: model.label })), value: modelKeyPrefix + modelValue, open: modelOpen && !locked && !pending, onOpenChange: setModelOpen, disabled: locked || pending, onChange: (next) => {
         if (next === undefined || locked || pending || resettingModel.current) return;
         // Nonempty private keys preserve caller IDs that Select would normalize.
         const model = models.find((model) => modelKeyPrefix + model.id === next);
@@ -333,11 +336,11 @@ export const PromptComposer: ForwardRefExoticComponent<PromptComposerProps & Ref
         if (selectedModel === undefined) setLocalModel(model.id);
         onModelChange!(model.id);
       } }),
-      onDictation && e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'ghost', 'data-muxui-icon-button': '' }, type: 'button', className: 'muxui-button muxui-icon-button muxui-prompt-composer__button', disabled: locked || pending, ...{ 'data-muxui-state-disabled': locked || pending || undefined }, 'aria-label': 'Start dictation', onClick: onDictation }, e('span', { className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(Mic, { className: 'muxui-prompt-composer__dictation-icon', 'aria-hidden': true, focusable: 'false' }))),
-      pending ? onStop && e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'primary' }, type: 'button', ...{ 'data-muxui-icon-button': '' }, className: 'muxui-button muxui-icon-button muxui-prompt-composer__send', disabled: locked, ...{ 'data-muxui-state-disabled': locked || undefined }, 'aria-label': 'Stop response', onClick: onStop }, e('span', { ref: sendIcon, className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(Square, { className: 'muxui-prompt-composer__stop-icon', 'aria-hidden': true, focusable: 'false' })))
-        : canSend && e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'primary' }, type: 'submit', form: inputProps.form, ...{ 'data-muxui-icon-button': '' }, className: 'muxui-button muxui-icon-button muxui-prompt-composer__send', disabled: locked || readonly || !text.trim(), ...{ 'data-muxui-state-disabled': locked || readonly || !text.trim() || undefined }, 'aria-label': 'Send message' }, e('span', { ref: sendIcon, className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(ArrowUp, { className: 'muxui-prompt-composer__send-icon', 'aria-hidden': true, focusable: 'false' }))))),
-  open && e('span', { className: 'muxui-prompt-composer__status', id: `${id}-hint` }, 'Use Up and Down to choose a suggestion, Enter to insert, and Escape to dismiss.'),
+      onDictation && e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'ghost', 'data-muxui-icon-button': '' }, type: 'button', className: 'muxui-button muxui-icon-button muxui-prompt-composer__button', disabled: locked || pending, ...{ 'data-muxui-state-disabled': locked || pending || undefined }, 'aria-label': labels.promptComposerDictation, onClick: onDictation }, e('span', { className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(Mic, { className: 'muxui-prompt-composer__dictation-icon', 'aria-hidden': true, focusable: 'false' }))),
+      pending ? onStop && e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'primary' }, type: 'button', ...{ 'data-muxui-icon-button': '' }, className: 'muxui-button muxui-icon-button muxui-prompt-composer__send', disabled: locked, ...{ 'data-muxui-state-disabled': locked || undefined }, 'aria-label': labels.promptComposerStop, onClick: onStop }, e('span', { ref: sendIcon, className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(Square, { className: 'muxui-prompt-composer__stop-icon', 'aria-hidden': true, focusable: 'false' })))
+        : canSend && e('button', { ...{ 'data-muxui-size': 'sm', 'data-muxui-variant': 'primary' }, type: 'submit', form: inputProps.form, ...{ 'data-muxui-icon-button': '' }, className: 'muxui-button muxui-icon-button muxui-prompt-composer__send', disabled: locked || readonly || !text.trim(), ...{ 'data-muxui-state-disabled': locked || readonly || !text.trim() || undefined }, 'aria-label': labels.promptComposerSend }, e('span', { ref: sendIcon, className: 'muxui-icon-button__icon', 'aria-hidden': true }, e(ArrowUp, { className: 'muxui-prompt-composer__send-icon', 'aria-hidden': true, focusable: 'false' }))))),
+  open && e('span', { className: 'muxui-prompt-composer__status', id: `${id}-hint` }, labels.promptComposerSuggestionHint),
   error && e('p', { className: 'muxui-prompt-composer__error', id: `${id}-error`, role: 'alert' }, error),
-  e('span', { className: 'muxui-prompt-composer__status', role: 'status', 'aria-live': 'polite', 'aria-atomic': true }, pending ? 'Response in progress.' : ''));
+  e('span', { className: 'muxui-prompt-composer__status', role: 'status', 'aria-live': 'polite', 'aria-atomic': true }, pending ? labels.promptComposerPending : ''));
 });
 PromptComposer.displayName = 'PromptComposer';

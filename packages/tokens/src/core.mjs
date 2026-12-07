@@ -116,7 +116,8 @@ export function cssValue(token) {
     return `clamp(${formatNumber(min)}${lengthUnit}, calc(${formatNumber(coefficient)}${viewportUnit} + ${formatNumber(offset)}${lengthUnit}), ${formatNumber(max)}${lengthUnit})`;
   }
   if (token.formula?.kind === 'multiply') return `calc(var(${cssName(token.formula.token)}) * ${formatNumber(token.formula.factor)})`;
-  if (token.mix) return `color-mix(in ${token.mix.space}, var(${cssName(token.mix.token)}) ${formatNumber(token.mix.weight * 100)}%, ${TOKEN_ID.test(token.mix.color) ? `var(${cssName(token.mix.color)})` : token.mix.color})`;
+  // The percentage is rounded to drop binary noise: 0.066 * 100 is 6.6000000000000005.
+  if (token.mix) return `color-mix(in ${token.mix.space}, var(${cssName(token.mix.token)}) ${formatNumber(Math.round(token.mix.weight * 1e6) / 1e4)}%, ${TOKEN_ID.test(token.mix.color) ? `var(${cssName(token.mix.color)})` : token.mix.color})`;
   if (token.relative) return `${formatNumber(token.relative.value)}${token.relative.unit}`;
   if (token.unit === 'px') return `${token.value}px`;
   if (token.unit === 'ms') return `${token.value}ms`;
@@ -166,7 +167,7 @@ function sameStructuredValue(left, right) {
 
 const TOKEN_ID = /^(reference|semantic|component)\.[a-z][a-z0-9]*(?:\.[a-z][a-z0-9-]*)+$/u;
 const SAFE_OVERRIDE_STRING = /^[a-zA-Z0-9 .,+#%()/_-]+$/u;
-function mixColor(left, right, weight) {
+export function mixColor(left, right, weight) {
   const rgba = (hex) => [1, 3, 5, 7].map((index, channel) => channel === 3 ? Number.parseInt(hex.slice(index, index + 2) || 'ff', 16) / 255 : Number.parseInt(hex.slice(index, index + 2), 16));
   const [leftRed, leftGreen, leftBlue, leftAlpha] = rgba(left);
   const [rightRed, rightGreen, rightBlue, rightAlpha] = rgba(right);
