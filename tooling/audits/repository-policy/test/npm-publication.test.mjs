@@ -1284,3 +1284,40 @@ test('a publish still running at its time limit gets SIGTERM, then SIGKILL, and 
     process.kill(Number(readFileSync(holder, 'utf8')));
   }
 });
+
+// ---------------------------------------------------------------------------
+// Only a stopped publication enters recovery, and recovery always has what the run attempted.
+
+test('a summary that cannot be written after a complete publish reports itself, and is not a recovery', async () => {
+  const registry = createRegistry({ seed: todaysRegistry() });
+  const lines = [];
+  // The step summary path is a directory, so writing it fails.
+  const environment = { ...candidateOf({ versions: low }).environment, GITHUB_STEP_SUMMARY: scratch };
+  const error = await npm.main('publish-set', environment, { ...registry.io({ log: (line) => lines.push(line) }), publish: registry.publish })
+    .then(() => assert.fail('the summary write should fail'), (failure) => failure);
+  assert.equal(error.code, 'EISDIR');
+  assert.equal(error.report, undefined);
+  assert.equal(registry.writes.length, 4);
+  assert.ok(!lines.some((line) => line.startsWith('Recovery report') || line.includes('not attempted')), lines.join('\n'));
+});
+
+test('recovery has the run\'s attempts whatever stops it, and a summary it cannot write does not hide the failure', async () => {
+  // Something outside a package's own publish step throws: the error still carries the run's progress.
+  const registry = createRegistry({ seed: todaysRegistry() });
+  const log = (line) => { if (line.startsWith('Preflight passed')) throw new Error('the log is closed'); };
+  const error = await npm.publishSet({ packages: candidateOf({ versions: low }).manifest.packages.map(({ name, version, integrity }) => ({ name, version, integrity })), publish: registry.publish, sourceCommit: commit, ...registry.io({ log }) })
+    .then(() => assert.fail('the run should stop'), (failure) => failure);
+  assert.equal(error.message, 'the log is closed');
+  assert.deepEqual(Object.keys(error.progress.preflight), names);
+  assert.ok(error.progress.ledger instanceof Map);
+
+  // tooling's publish is refused, and the step summary cannot be written: the report still prints, and the error is
+  // the refusal, not the summary's.
+  const refused = createRegistry({ seed: todaysRegistry(), faults: { refuse: [tooling] } });
+  const lines = [];
+  const environment = { ...candidateOf({ versions: low }).environment, GITHUB_STEP_SUMMARY: scratch };
+  const stopped = await stoppedRun(environment, { ...refused.io({ log: (line) => lines.push(line) }), publish: refused.publish });
+  assert.deepEqual(stopped.progress.failed, { name: tooling, version: '0.0.1', phase: 'publish' });
+  assert.deepEqual(stopped.report.packages.map(({ state }) => state), ['published, matches the candidate', 'published, matches the candidate', 'needs a decision', 'not attempted']);
+  assert.ok(lines.some((line) => line.startsWith('::warning title=Step summary not written::')), lines.join('\n'));
+});

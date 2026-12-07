@@ -775,14 +775,26 @@ function note(ledger, name, { versionRead, packageRead } = {}) {
  * the `packages` it named and its `reason`), the notices so far, each preflight's state by name, and the ledger. Nothing
  * later is attempted.
  */
-export async function publishSet({ packages, publish, token, sourceCommit, ...options }) {
-  const log = options.log ?? console.log;
+export async function publishSet({ packages, ...rest }) {
   const ledger = createLedger(packages);
+  const progress = { attempted: [], verified: [], failed: null, notices: [], preflight: {}, ledger };
+  try {
+    return await publishInOrder({ packages, ...rest }, progress);
+  } catch (error) {
+    // Whatever stops the run, recovery gets what it attempted and read.
+    if (error !== null && typeof error === 'object' && !error.progress) error.progress = progress;
+    throw error;
+  }
+}
+
+/** publishSet's steps, recording into `progress` (and its ledger) as they go. */
+async function publishInOrder({ packages, publish, token, sourceCommit, ...options }, progress) {
+  const log = options.log ?? console.log;
+  const { ledger } = progress;
   const now = options.now ?? Date.now;
   // The time publish-set must stop by: the job's limit from its start (`startedAt`, or now), less the report's reserve.
   const deadline = (options.startedAt ?? now()) + (PUBLISH_JOB_MINUTES - REPORT_RESERVE_MINUTES) * 60_000;
   const io = { ...options, ledger, now, deadline };
-  const progress = { attempted: [], verified: [], failed: null, notices: [], preflight: {}, ledger };
   const recorded = new Map();
   for (const { name, version } of packages) {
     let state;
@@ -977,16 +989,21 @@ async function reportRecovery({ packages, error, environment, io }) {
   const report = await recoverPublication({ set: packages, progress: error.progress }, io);
   const lines = reportLines(report);
   for (const line of lines) log(line);
-  writeSummary(environment, [
-    '### Publication stopped',
-    '',
-    ...(failed ? [`Failed: ${failed.name ? `${failed.name}@${failed.version}` : 'the release'} (${failed.phase}): ${error.message}`, ''] : []),
-    ...noticeLines(error.progress?.notices),
-    '```',
-    ...lines,
-    '```',
-    '',
-  ].join('\n'));
+  // The report is in the log already; a summary that cannot be written must not hide the failure being reported.
+  try {
+    writeSummary(environment, [
+      '### Publication stopped',
+      '',
+      ...(failed ? [`Failed: ${failed.name ? `${failed.name}@${failed.version}` : 'the release'} (${failed.phase}): ${error.message}`, ''] : []),
+      ...noticeLines(error.progress?.notices),
+      '```',
+      ...lines,
+      '```',
+      '',
+    ].join('\n'));
+  } catch (summaryError) {
+    log(`::warning title=Step summary not written::${summaryError.message}`);
+  }
   return report;
 }
 
@@ -1156,19 +1173,21 @@ export async function main(command, environment = process.env, io = {}) {
       const packages = candidateFromEnvironment(environment);
       const token = takeToken(environment);
       log(`Publish set: ${packages.map((entry) => `${entry.name}@${entry.version}`).join(', ')}`);
+      let published;
       try {
-        const { verified, notices } = await publishSet({ environment, startedAt: jobStartedAt(environment), ...io, packages, token, sourceCommit: environment.GITHUB_SHA, publish: io.publish ?? ((pkg, auth) => npmPublish(pkg, environment, auth)) });
-        writeSummary(environment, [
-          `### Published to ${packages[0].distTag}`,
-          '',
-          ...verified.map(({ name: packageName, version: packageVersion, integrity, distTags }) => `- ${packageName}@${packageVersion}: \`${integrity}\`, dist-tags \`${JSON.stringify(distTags)}\``),
-          '',
-          ...noticeLines(notices),
-        ].join('\n'));
+        published = await publishSet({ environment, startedAt: jobStartedAt(environment), ...io, packages, token, sourceCommit: environment.GITHUB_SHA, publish: io.publish ?? ((pkg, auth) => npmPublish(pkg, environment, auth)) });
       } catch (error) {
         error.report = await reportRecovery({ packages, error, environment, io });
         throw error;
       }
+      // Outside the handler above: the set is published, so a summary that cannot be written fails as itself.
+      writeSummary(environment, [
+        `### Published to ${packages[0].distTag}`,
+        '',
+        ...published.verified.map(({ name: packageName, version: packageVersion, integrity, distTags }) => `- ${packageName}@${packageVersion}: \`${integrity}\`, dist-tags \`${JSON.stringify(distTags)}\``),
+        '',
+        ...noticeLines(published.notices),
+      ].join('\n'));
       return;
     }
     default:
