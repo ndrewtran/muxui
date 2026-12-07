@@ -47,7 +47,7 @@ const readSheet = (page) => page.evaluate(() => {
     height: rect.height,
     y: Number.parseFloat(getComputedStyle(panel).getPropertyValue('--muxui-modal-y')) || 0,
     dragging: panel.hasAttribute('data-muxui-state-dragging'),
-    reduced: panel.hasAttribute('data-muxui-dialog-reduced'),
+    reduced: panel.hasAttribute('data-muxui-motion-reduced'),
     focusInside: panel.contains(document.activeElement),
   };
 });
@@ -553,7 +553,7 @@ for (const engine of browserEngines()) {
         await withPage({}, async (page) => {
           await page.locator('#sheet-scope').evaluate((node) => node.setAttribute('data-muxui-motion', 'reduced'));
           await openSheet(page);
-          assert.equal(await page.locator('.muxui-dialog').evaluate((node) => node.hasAttribute('data-muxui-dialog-reduced')), true);
+          assert.equal(await page.locator('.muxui-dialog').evaluate((node) => node.hasAttribute('data-muxui-motion-reduced')), true);
           assert.equal((await circleFill(page)).transition, '0s', 'a reduced ancestor drops the transition');
         });
       });
@@ -1343,7 +1343,7 @@ for (const engine of browserEngines()) {
           const backdrop = panel.closest('.muxui-dialog__backdrop');
           return {
             y: getComputedStyle(panel).getPropertyValue('--muxui-modal-y'),
-            reduced: panel.hasAttribute('data-muxui-dialog-reduced'),
+            reduced: panel.hasAttribute('data-muxui-motion-reduced'),
             grip: getComputedStyle(panel.querySelector('.muxui-dialog__grip'), '::before').display,
             transition: getComputedStyle(backdrop).transitionDuration,
           };

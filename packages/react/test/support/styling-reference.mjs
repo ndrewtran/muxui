@@ -780,10 +780,13 @@ export function readCascadeText(readme) {
 export function readMotionInputs(motion, overlays) {
   const mediaQuery = /matchMedia\('\((prefers-reduced-motion: reduce)\)'\)/u.exec(motion)?.[1];
   const scope = /getAttribute\('(data-muxui-motion)'\) === '(reduced)'/u.exec(motion);
-  const marker = /toggleAttribute\('(data-muxui-motion-reduced)'/u.exec(overlays)?.[1];
+  // The marker motion.mjs names, which it reads on an ancestor (never the node's own) and which overlays.ts writes.
+  const marker = /const REDUCED_MARKER = '(data-muxui-[\w-]+)'/u.exec(motion)?.[1];
+  const markerRead = /current !== node && current\.hasAttribute\(REDUCED_MARKER\)/u.test(motion);
+  const markerWritten = marker !== undefined && overlays.includes(`toggleAttribute('${marker}', reduced)`);
   // The node's ancestors, and the trigger's: an overlay is reduced by a scope on either side.
   const triggerToo = /hasReducedScope\(node\) \|\| hasReducedScope\(triggerNode\)/u.test(motion);
-  if (!mediaQuery || !scope || !marker || !triggerToo) throw new Error('motion.mjs and overlays.ts no longer read the reduced-motion inputs the override paragraph describes');
+  if (!mediaQuery || !scope || !marker || !markerRead || !markerWritten || !triggerToo) throw new Error('motion.mjs and overlays.ts no longer read the reduced-motion inputs the override paragraph describes');
   return { mediaQuery, scopeAttribute: scope[1], scopeValue: scope[2], marker };
 }
 
@@ -1369,9 +1372,9 @@ function tokenGroups({ artifact, name, facts }) {
   ];
 }
 
-/** The reduced-motion paragraph, from what motion.mjs reads: two public inputs and an internal marker that is not an input. */
+/** The reduced-motion paragraph, from what motion.mjs reads: two public inputs, and an internal marker overlays carry for their content. */
 function motionParagraph({ mediaQuery, scopeAttribute, scopeValue, marker }) {
-  return `Mux UI treats motion as reduced when the system asks for it (\`${mediaQuery}\`) or when \`${scopeAttribute}="${scopeValue}"\` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger's ancestors. Some overlays copy that result onto an internal \`${marker}\` marker; it is not an input.`;
+  return `Mux UI treats motion as reduced when the system asks for it (\`${mediaQuery}\`) or when \`${scopeAttribute}="${scopeValue}"\` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger's ancestors. An overlay opened from its trigger copies that result onto an internal \`${marker}\` marker on its portalled element, and Mux UI reads the marker for the content inside the overlay, overlays opened from inside it included. The marker is internal: do not set it.`;
 }
 
 function importantOf({ rows, facts }) {

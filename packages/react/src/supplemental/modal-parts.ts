@@ -15,7 +15,7 @@ type ModalMotion = {
   onExitComplete: () => void;
 };
 const ModalMotionContext = React.createContext<ModalMotion | null>(null);
-const DIALOG_REDUCED_ATTRIBUTE = 'data-muxui-dialog-reduced';
+const REDUCED_MARKER = 'data-muxui-motion-reduced';
 
 export type MotionModalBackdropProps = HTMLAttributes<HTMLDivElement> & {
   isOpen?: boolean;
@@ -58,7 +58,7 @@ function MotionModalBackdrop({ children, className, onOpenChange, triggerRef: pr
       else backdropNode.style.removeProperty('transition');
     };
     const disconnect = observeReducedMotion(backdropNode, triggerRef?.current, (reduced) => {
-      backdropNode.toggleAttribute(DIALOG_REDUCED_ATTRIBUTE, reduced);
+      backdropNode.toggleAttribute(REDUCED_MARKER, reduced);
       if (reduced) {
         backdropNode.style.setProperty('opacity', '1', 'important');
         backdropNode.style.setProperty('transition', 'none', 'important');
@@ -68,7 +68,7 @@ function MotionModalBackdrop({ children, className, onOpenChange, triggerRef: pr
     });
     return () => {
       disconnect();
-      backdropNode.removeAttribute(DIALOG_REDUCED_ATTRIBUTE);
+      backdropNode.removeAttribute(REDUCED_MARKER);
       restoreStyle();
     };
   }, [backdropNode, triggerRef]);
@@ -94,7 +94,6 @@ function MotionModalPopup({ children, className, fade, ...props }: MotionModalPo
     node: popupNode,
     isOpen,
     triggerRef: motion?.triggerRef ?? popoverContext?.triggerRef,
-    reducedAttribute: 'data-muxui-motion-reduced',
     fade,
     onExitComplete: motion?.onExitComplete,
   });

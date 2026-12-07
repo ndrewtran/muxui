@@ -1,6 +1,9 @@
 import { observeAncestorAttributes } from './motion-geometry.mjs';
 
-const MOTION_SCOPE_ATTRIBUTES = Object.freeze(['data-muxui-motion']);
+// An overlay portals out of its trigger's scope, so every overlay reflects its result onto this marker, and whatever
+// sits inside the overlay, a further overlay opened from there included, reads the marker as a reduced scope.
+const REDUCED_MARKER = 'data-muxui-motion-reduced';
+const MOTION_SCOPE_ATTRIBUTES = Object.freeze(['data-muxui-motion', REDUCED_MARKER]);
 const CSS_EASINGS = Object.freeze({
   ease: [0.25, 0.1, 0.25, 1],
   'ease-in': [0.42, 0, 1, 1],
@@ -73,6 +76,8 @@ function hasReducedScope(node) {
   let current = node;
   while (current) {
     if (current.getAttribute('data-muxui-motion') === 'reduced') return true;
+    // A node's own marker is its output, not an input, or a reduction would hold itself on.
+    if (current !== node && current.hasAttribute(REDUCED_MARKER)) return true;
     current = current.parentElement;
   }
   return false;

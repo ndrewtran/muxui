@@ -142,7 +142,7 @@
   }
 }
 
-:where([data-muxui-motion='reduced']) .muxui-skeleton__sweep {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-skeleton__sweep {
   display: none;
 }
 

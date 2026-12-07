@@ -46,7 +46,7 @@ async function readMotion(page) {
       centeredY: rect.top + rect.height / 2,
       viewportX: window.innerWidth / 2,
       viewportY: window.innerHeight / 2,
-      reduced: node.hasAttribute('data-muxui-dialog-reduced'),
+      reduced: node.hasAttribute('data-muxui-motion-reduced'),
       animations: node.getAnimations().map((animation) => ({
         duration: animation.effect?.getComputedTiming().duration,
         easing: animation.effect?.getComputedTiming().easing,
@@ -196,8 +196,8 @@ test('Dialog motion owns panel pixels while RAC retains lifecycle, dismissal, fo
     await page.waitForFunction(() => {
       const panel = document.querySelector('.muxui-dialog');
       const backdrop = document.querySelector('.muxui-dialog__backdrop');
-      return panel?.hasAttribute('data-muxui-dialog-reduced')
-        && backdrop?.hasAttribute('data-muxui-dialog-reduced')
+      return panel?.hasAttribute('data-muxui-motion-reduced')
+        && backdrop?.hasAttribute('data-muxui-motion-reduced')
         && getComputedStyle(panel).opacity === '1'
         && Math.abs(Number.parseFloat(getComputedStyle(panel).getPropertyValue('--muxui-modal-y')) || 0) < 0.01
         && Math.abs((Number.parseFloat(getComputedStyle(panel).getPropertyValue('--muxui-modal-scale')) || 1) - 1) < 0.0001;

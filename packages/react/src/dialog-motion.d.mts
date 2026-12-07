@@ -11,7 +11,6 @@ export interface DialogMotionProps {
   /** Whether a drag on a sheet's grip or title dismisses it; true unless set. */
   draggable?: boolean;
   onExitComplete?: () => void;
-  onReducedChange?: (reduced: boolean) => void;
 }
 
 /** Animates a modal's panel while React Aria owns the modal lifecycle and focus. */
@@ -21,11 +20,9 @@ export interface ModalMotionOptions {
   node: HTMLElement | null;
   isOpen: boolean;
   triggerRef?: RefObject<Element | null>;
-  reducedAttribute?: string;
   /** Whether the panel fades as it slides and scales; true unless set. */
   fade?: boolean;
   onExitComplete?: () => void;
-  onReducedChange?: (reduced: boolean) => void;
 }
 
 /** Animates a modal's panel node while React Aria owns the modal lifecycle and focus. It renders nothing. */

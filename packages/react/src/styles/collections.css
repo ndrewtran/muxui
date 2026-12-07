@@ -3372,7 +3372,7 @@
   }
 }
 
-:where([data-muxui-motion='reduced']) :where(.muxui-calendar__cell, .muxui-range-calendar__cell, .muxui-grid-list__item, .muxui-list-box__item, .muxui-menu__item, .muxui-select__option, .muxui-combo-box__option, .muxui-tabs__tab, .muxui-table__row, .muxui-tag-group__tag, .muxui-virtualizer) {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :where(.muxui-calendar__cell, .muxui-range-calendar__cell, .muxui-grid-list__item, .muxui-list-box__item, .muxui-menu__item, .muxui-select__option, .muxui-combo-box__option, .muxui-tabs__tab, .muxui-table__row, .muxui-tag-group__tag, .muxui-virtualizer) {
   animation: none !important;
   transition-duration: 0s !important;
 }

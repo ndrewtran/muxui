@@ -183,9 +183,9 @@
   }
 }
 
-:where([data-muxui-motion='reduced']) .muxui-theme-picker__option,
-:where([data-muxui-motion='reduced']) .muxui-theme-picker__random,
-:where([data-muxui-motion='reduced']) .muxui-theme-picker__random .muxui-theme-picker__swatch,
-:where([data-muxui-motion='reduced']) .muxui-theme-picker__swatch::after {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-theme-picker__option,
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-theme-picker__random,
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-theme-picker__random .muxui-theme-picker__swatch,
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-theme-picker__swatch::after {
   transition: none;
 }

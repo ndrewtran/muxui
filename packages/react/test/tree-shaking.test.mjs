@@ -389,15 +389,16 @@ test('a bundle of Markdown keeps its own module and not the labels module', asyn
 });
 
 // TextEditor's Root self-alias is assigned after its forwardRef, so the component is built in a pure-annotated function; without
-// it a bundler keeps the whole module's component, and the Button and IconButton modules (and the shared helpers) it needs, for a consumer who imports only
-// the document helpers. The module itself still ships (its helpers are in it).
+// it a bundler keeps the whole module's component, and the Button and IconButton modules (and the shared helpers, the colour
+// popover's reduced-motion resolver among them) it needs, for a consumer who imports only the document helpers. The module
+// itself still ships (its helpers are in it).
 test('tsc keeps the pure annotation on TextEditor\'s wrapper, and a bundle of its document helper drops the component', async () => {
   const emitted = readFileSync(resolve(generated, 'text-editor.js'), 'utf8');
   assert.match(emitted, /^export const TextEditor = \/\*#__PURE__\*\/ \(\(\) => \{$/mu);
   const helperOnly = await bundledModuleSizes('isTextEditorDocument', 'text-editor.js');
   const withEditor = await bundledModuleSizes('TextEditor', 'text-editor.js');
   assert.deepEqual(helperOnly.map(([id]) => id), ['text-editor.js']);
-  assert.deepEqual(withEditor.map(([id]) => id).sort(), ['button.js', 'control-utils.js', 'icon-button.js', 'mux-labels.js', 'styling-contract.js', 'substrate.js', 'text-editor.js']);
+  assert.deepEqual(withEditor.map(([id]) => id).sort(), ['button.js', 'control-utils.js', 'icon-button.js', 'motion-geometry.mjs', 'motion.mjs', 'mux-labels.js', 'styling-contract.js', 'substrate.js', 'text-editor.js']);
   const size = (sizes) => sizes.find(([id]) => id === 'text-editor.js')[1];
   assert.ok(size(helperOnly) < size(withEditor) / 2, 'the helper keeps a small part of the module');
 });

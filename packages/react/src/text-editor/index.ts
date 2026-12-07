@@ -37,6 +37,7 @@ import { Dialog as AriaDialog, DialogTrigger, Label as AriaLabel, VisuallyHidden
 import { AriaColorField, AriaInput, AriaPopover } from '../substrate.ts';
 import type { Color, DialogTriggerProps } from 'react-aria-components';
 import { Button } from '../button.ts';
+import { observeReducedMotion } from '../motion.mjs';
 import type { ButtonProps } from '../button.ts';
 import { IconButton } from '../supplemental/icon-button.ts';
 import { useMuxLabels } from '../mux-labels.ts';
@@ -1010,6 +1011,18 @@ function ColorPicker({ editor, disabled, callbacks }: PickerProps) {
   const labels = useMuxLabels();
   const [color, setColor] = React.useState(() => parseColor('#000000'));
   const [open, setOpen] = React.useState(false);
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  // The popover portals out of the trigger's scope, so like every overlay it reflects a reduced-motion result onto the
+  // shared marker, for the motion rules inside it.
+  const [popover, setPopover] = React.useState<HTMLElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (!popover) return undefined;
+    const disconnect = observeReducedMotion(popover, trigger.current, (reduced) => popover.toggleAttribute('data-muxui-motion-reduced', reduced));
+    return () => {
+      disconnect();
+      popover.removeAttribute('data-muxui-motion-reduced');
+    };
+  }, [popover]);
   const apply = (value: string) => {
     const actions = { setColor: (color: string) => run(editor, { type: 'color', value: color }) };
     if (callbacks.onColorRequest) callbacks.onColorRequest(actions);
@@ -1023,8 +1036,8 @@ function ColorPicker({ editor, disabled, callbacks }: PickerProps) {
   };
   // React Aria's types make the trigger's children a required prop, and createElement takes them as arguments after the props.
   return React.createElement(DialogTrigger, { isOpen: open, onOpenChange: setOpen } as DialogTriggerProps,
-    React.createElement(IconButton, { className: 'muxui-text-editor__btn', disabled, 'aria-label': labels.textEditorTextColor, onActivate: () => setOpen(true) }, React.createElement(Type, { className: 'muxui-text-editor__icon', size: 16, 'aria-hidden': 'true', focusable: 'false' })),
-    React.createElement(AriaPopover, { className: 'muxui-text-editor__color-popup' },
+    React.createElement(IconButton, { ref: trigger, className: 'muxui-text-editor__btn', disabled, 'aria-label': labels.textEditorTextColor, onActivate: () => setOpen(true) }, React.createElement(Type, { className: 'muxui-text-editor__icon', size: 16, 'aria-hidden': 'true', focusable: 'false' })),
+    React.createElement(AriaPopover, { ref: setPopover, className: 'muxui-text-editor__color-popup' },
       React.createElement(AriaDialog, { className: 'muxui-text-editor__color-dialog', 'aria-label': labels.textEditorColorPicker },
         React.createElement('div', { className: 'muxui-text-editor__color-swatches' }, [...SAFE_COLORS].map((hex) => React.createElement('button', { key: hex, type: 'button', className: 'muxui-text-editor__color-swatch', style: { backgroundColor: hex }, 'aria-label': hex, onClick: () => apply(hex) }))),
         React.createElement('div', { className: 'muxui-text-editor__color-field-row' },
@@ -1598,6 +1611,18 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
   const [draft, setDraft] = React.useState('');
   const [anchor, setAnchor] = React.useState<Rect | null>(null);
   const [anchorElement, setAnchorElement] = React.useState<HTMLSpanElement | null>(null);
+  // The toolbar portals into the nearest runtime scope, which can lie outside an overlay the editor sits in (a Dialog's
+  // panel does not take the toolbar, which it would clip), so like every overlay it reflects a reduced-motion result,
+  // read from the editor, onto the shared marker.
+  const [popover, setPopover] = React.useState<HTMLElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (!popover) return undefined;
+    const disconnect = observeReducedMotion(popover, editor.view.dom, (reduced) => popover.toggleAttribute('data-muxui-motion-reduced', reduced));
+    return () => {
+      disconnect();
+      popover.removeAttribute('data-muxui-motion-reduced');
+    };
+  }, [editor, popover]);
   const [, refresh] = React.useReducer((count: number) => count + 1, 0);
   const barRef = React.useRef<HTMLDivElement>(null);
   const focusWasInBar = React.useRef(false);
@@ -1881,6 +1906,7 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
       style: { position: 'fixed', left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height, visibility: 'hidden', pointerEvents: 'none' },
     }), document.body) : null,
     show && anchorElement ? e(AriaPopover, {
+      ref: setPopover,
       isOpen: true,
       onOpenChange: () => {},
       triggerRef: anchorRef,

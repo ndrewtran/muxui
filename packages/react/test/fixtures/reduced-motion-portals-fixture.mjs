@@ -1,0 +1,52 @@
+import React from 'react';
+import { Button } from '../../src/button.ts';
+import { Menu } from '../../src/menu.ts';
+import { Dialog, Popover, PreviewTrigger } from '../../src/overlays.ts';
+import { IconButton } from '../../src/supplemental/icon-button.ts';
+import { HeaderNav } from '../../src/supplemental/header-nav.ts';
+import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxPopup, LightboxTrigger } from '../../src/supplemental/lightbox.ts';
+import { Sidebar } from '../../src/supplemental/sidebar.ts';
+import { TextEditor } from '../../src/text-editor/index.ts';
+
+const e = React.createElement;
+const icon = e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor' }, e('path', { d: 'm6 6 12 12M18 6 6 18' }));
+const pending = (id) => e(IconButton, { id, 'aria-label': id, pending: true }, icon);
+
+// Overlays opened from a reduced-motion area, and overlays opened from inside those. Most hold a pending IconButton
+// whose spinner should stay still; the Menu's focus indicator should jump, and the TextEditor's colour popover and
+// selection toolbar take the reduced timing. The pending IconButton outside the area keeps its motion.
+export function ReducedMotionPortalsFixture() {
+  React.useEffect(() => { document.documentElement.dataset.ready = 'true'; }, []);
+  return e(React.Fragment, null,
+    pending('outside-pending'),
+    // Dialogs that ask for reduced motion on themselves, before opening or (with no attribute here) during entry.
+    ...['center', 'sheet'].flatMap((presentation) => [['before', { 'data-muxui-motion': 'reduced' }], ['entry', {}]].map(([when, own]) =>
+      e(Dialog, { title: `${presentation} ${when}`, presentation, ...own, trigger: e(Button, { id: `open-${presentation}-${when}` }, `Open ${presentation} ${when}`) },
+        e(Button, { id: `${presentation}-${when}-content` }, 'Content')))),
+    e(PreviewTrigger, { 'aria-label': 'Outside preview', delay: 100, closeDelay: 100, trigger: e('a', { id: 'outside-preview-link', href: '#outside-preview' }, 'Outside preview') },
+      e('span', { id: 'outside-preview-body' }, 'Outside preview')),
+    e('div', { id: 'scope', 'data-muxui-motion': 'reduced' },
+      e(Lightbox, { items: [{ key: 'one', label: 'One' }] },
+        e(LightboxTrigger, { id: 'open-lightbox', itemKey: 'one' }, 'Open lightbox'),
+        e(LightboxBackdrop, null,
+          e(LightboxPopup, { 'aria-label': 'Pending lightbox' },
+            e(LightboxContent, { renderContent: () => pending('lightbox-pending') }),
+            e(LightboxClose)))),
+      e(Dialog, { title: 'Outer dialog', trigger: e(Button, { id: 'open-outer-dialog' }, 'Open outer dialog') },
+        pending('outer-dialog-pending'),
+        e(Popover, { 'aria-label': 'Inner popover', trigger: e(Button, { id: 'open-inner-popover' }, 'Open inner popover') },
+          pending('inner-popover-pending')),
+        e(Menu.Root, null, e(Menu.Trigger, { id: 'open-inner-menu' }, 'Open inner menu'),
+          e(Menu.Popup, null, e(Menu.List, { 'aria-label': 'Inner menu', items: ['One', 'Two', 'Three'] }))),
+        e(TextEditor, { label: 'Dialog note', toolbar: false, defaultValue: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Select these words' }] }] }, selectionActions: [{ id: 'replace', label: 'Replace' }], onSelectionRequest() {} }),
+        e(Dialog, { title: 'Inner dialog', trigger: e(Button, { id: 'open-inner-dialog' }, 'Open inner dialog') },
+          pending('inner-dialog-pending'),
+          e(Popover, { 'aria-label': 'Deepest popover', trigger: e(Button, { id: 'open-deepest-popover' }, 'Open deepest popover') },
+            pending('deepest-popover-pending')))),
+      e(PreviewTrigger, { 'aria-label': 'Pending preview', delay: 0, closeDelay: 0, trigger: e('a', { id: 'preview-link', href: '#preview' }, 'Preview') },
+        pending('preview-pending')),
+      e(Sidebar.MobileTrigger, { logo: 'Mux' }, pending('sidebar-pending')),
+      e(HeaderNav.Root, null, e(HeaderNav.MobileTrigger, null, pending('header-nav-pending'))),
+      e(TextEditor, { label: 'Note' })),
+  );
+}

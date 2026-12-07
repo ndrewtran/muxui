@@ -24,7 +24,7 @@ async function readShell(page) {
       translate: style.translate,
       transform: style.transform,
       exiting: node.hasAttribute('data-muxui-state-exiting'),
-      reduced: node.hasAttribute('data-muxui-lightbox-reduced'),
+      reduced: node.hasAttribute('data-muxui-motion-reduced'),
       centeredX: rect.left + rect.width / 2,
       centeredY: rect.top + rect.height / 2,
       viewportX: window.innerWidth / 2,
@@ -249,7 +249,7 @@ test('Lightbox motion retains RAC lifecycle, crossfades images, interrupts safel
       const node = document.querySelector('.muxui-lightbox__popup');
       if (!node) return false;
       const style = getComputedStyle(node);
-      return node.hasAttribute('data-muxui-lightbox-reduced')
+      return node.hasAttribute('data-muxui-motion-reduced')
         && Number(style.opacity) >= 0.99
         && (style.translate === 'none' || style.translate === '0px' || style.translate === '0px 0px');
     }, undefined, { timeout: 300 });

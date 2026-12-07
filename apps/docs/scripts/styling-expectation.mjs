@@ -922,10 +922,10 @@ export function checkStyling({ sources, slug, artifact, root, route, measureUrl 
 		if (!overrides.readme.some((paragraph) => paragraph.includes(sentence))) report(`Override rules lost the README's property-specific !important text ("${sentence}").`);
 	}
 	const motion = overrides.motion ?? '';
-	if (!/prefers-reduced-motion: reduce/u.test(motion) || !/data-muxui-motion="reduced"/u.test(motion) || !/data-muxui-motion-reduced marker; it is not an input/u.test(motion) || /no others|two triggers/iu.test(motion)) {
-		report(`Override rules motion paragraph does not state the two inputs motion.mjs reads and the internal marker that is not an input: ${JSON.stringify(motion.slice(0, 120))}.`);
+	if (!/prefers-reduced-motion: reduce/u.test(motion) || !/data-muxui-motion="reduced"/u.test(motion) || !/data-muxui-motion-reduced`? marker on its portalled element, and Mux UI reads the marker for the content inside the overlay/u.test(motion) || !/do not set it/u.test(motion) || /no others|two triggers/iu.test(motion)) {
+		report(`Override rules motion paragraph does not state the two inputs motion.mjs reads and the internal marker overlays carry for their content: ${JSON.stringify(motion.slice(0, 120))}.`);
 	}
-	if (!/matchMedia\('\(prefers-reduced-motion: reduce\)'\)/u.test(sources.motion) || !/data-muxui-motion/u.test(sources.motion)) report('motion.mjs no longer reads the two inputs the motion paragraph names.');
+	if (!/matchMedia\('\(prefers-reduced-motion: reduce\)'\)/u.test(sources.motion) || !/data-muxui-motion/u.test(sources.motion) || !/hasAttribute\(REDUCED_MARKER\)/u.test(sources.motion)) report('motion.mjs no longer reads the two inputs and the overlay marker the motion paragraph names.');
 	// The seven rows: the wording is written in this module and the winner of each is worked out by the cascade (`whoWinsRows`), not read from the reference.
 	const wins = whoWinsRows();
 	const plain = (value) => collapse(value.replaceAll('`', ''));
