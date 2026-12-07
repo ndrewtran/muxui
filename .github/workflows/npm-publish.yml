@@ -353,9 +353,11 @@ jobs:
     if: inputs.mode == 'publish' && github.ref == 'refs/heads/main'
     needs: prepare
     runs-on: ubuntu-latest
-    # The read-back allows about 5 minutes for a version and 10 for its dist-tags, for each of the four packages,
-    # and the post-publication install about 5 more.
-    timeout-minutes: 90
+    # The read-back allows about 15 minutes for a version and 15 for its dist-tags, so up to about 120 minutes
+    # for the four packages; the post-publication install and signature audit retry for about 5 minutes each.
+    # 180 leaves margin for the publishes, setup and slow registry reads. A job that times out prints no
+    # recovery plan, so this stays above the worst case the waits allow.
+    timeout-minutes: 180
     # The environment scopes the temporary NPM_TOKEN secret, limits deployments to main, and records
     # them. It has no required reviewer. One job publishes the whole set.
     environment: npm-publish
