@@ -780,10 +780,13 @@ export function readCascadeText(readme) {
 export function readMotionInputs(motion, overlays) {
   const mediaQuery = /matchMedia\('\((prefers-reduced-motion: reduce)\)'\)/u.exec(motion)?.[1];
   const scope = /getAttribute\('(data-muxui-motion)'\) === '(reduced)'/u.exec(motion);
-  const marker = /toggleAttribute\('(data-muxui-motion-reduced)'/u.exec(overlays)?.[1];
+  // The marker motion.mjs names, which it reads on an ancestor (never the node's own) and which overlays.ts writes.
+  const marker = /const REDUCED_MARKER = '(data-muxui-[\w-]+)'/u.exec(motion)?.[1];
+  const markerRead = /current !== node && current\.hasAttribute\(REDUCED_MARKER\)/u.test(motion);
+  const markerWritten = marker !== undefined && overlays.includes(`toggleAttribute('${marker}', reduced)`);
   // The node's ancestors, and the trigger's: an overlay is reduced by a scope on either side.
   const triggerToo = /hasReducedScope\(node\) \|\| hasReducedScope\(triggerNode\)/u.test(motion);
-  if (!mediaQuery || !scope || !marker || !triggerToo) throw new Error('motion.mjs and overlays.ts no longer read the reduced-motion inputs the override paragraph describes');
+  if (!mediaQuery || !scope || !marker || !markerRead || !markerWritten || !triggerToo) throw new Error('motion.mjs and overlays.ts no longer read the reduced-motion inputs the override paragraph describes');
   return { mediaQuery, scopeAttribute: scope[1], scopeValue: scope[2], marker };
 }
 

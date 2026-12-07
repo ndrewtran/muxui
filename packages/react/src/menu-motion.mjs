@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { PopoverContext } from 'react-aria-components';
-import { collectAncestors, observeAncestorAttributes, sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
+import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -37,16 +37,6 @@ function geometry(root, node) {
   };
 }
 
-const POPOVER_REDUCED_ATTRIBUTE = 'data-muxui-motion-reduced';
-
-function hasReducedPopoverMotion(root, triggerNode) {
-  return collectAncestors(root, triggerNode).some((node) => node.hasAttribute(POPOVER_REDUCED_ATTRIBUTE));
-}
-
-function observeReducedPopoverMotion(root, triggerNode, onChange) {
-  return observeAncestorAttributes([root, triggerNode], [POPOVER_REDUCED_ATTRIBUTE], onChange);
-}
-
 function setDestination(node, target) {
   node.hidden = false;
   node.style.left = `${target.left}px`;
@@ -75,7 +65,6 @@ function observeMenuFocus(root, triggerNode) {
   let pendingFrame = null;
   let currentItem = null;
   let currentTarget = null;
-  let scopeReduced = false;
   let reduced = false;
   const observedItems = new Set();
   const view = root.ownerDocument.defaultView;
@@ -174,8 +163,8 @@ function observeMenuFocus(root, triggerNode) {
   const onInteraction = () => scheduleSync();
   const onScroll = () => scheduleSync();
   const onResize = () => scheduleSync();
-  const syncReducedMotion = () => {
-    const nextReduced = scopeReduced || hasReducedPopoverMotion(root, triggerNode);
+  // The resolver reads the marker the Menu's popover reflects, so a reduced area around the trigger reaches the menu.
+  const disconnectReduced = observeReducedMotion(root, triggerNode, (nextReduced) => {
     if (nextReduced === reduced) return;
     reduced = nextReduced;
     if (reduced) {
@@ -183,12 +172,7 @@ function observeMenuFocus(root, triggerNode) {
       currentItem = item;
       settle(geometry(root, item));
     }
-  };
-  const disconnectReduced = observeReducedMotion(root, triggerNode, (nextReduced) => {
-    scopeReduced = nextReduced;
-    syncReducedMotion();
   });
-  const disconnectPopoverReduced = observeReducedPopoverMotion(root, triggerNode, syncReducedMotion);
 
   const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => scheduleSync());
   mutationObserver?.observe(root, {
@@ -217,7 +201,6 @@ function observeMenuFocus(root, triggerNode) {
     mutationObserver?.disconnect();
     resizeObserver?.disconnect();
     disconnectReduced();
-    disconnectPopoverReduced();
     root.removeEventListener('pointerover', onInteraction);
     root.removeEventListener('pointerout', onInteraction);
     root.removeEventListener('focusin', onInteraction);

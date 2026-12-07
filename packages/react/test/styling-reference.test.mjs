@@ -801,14 +801,16 @@ test('the What-wins table has seven rows, with the corrected row 4, and each row
   assert.match(rows[6].declaration, /`reset`, `muxui\.tokens`/u);
 });
 
-test('reduced motion: two public inputs and an internal marker, as motion.mjs reads them, and the cause counts are the stylesheet\'s', () => {
+test('reduced motion: two public inputs and the internal marker overlays carry, as motion.mjs reads them, and the cause counts are the stylesheet\'s', () => {
   const motion = readFileSync(resolve(packageRoot, 'src/motion.mjs'), 'utf8');
   const overlays = readFileSync(resolve(packageRoot, 'src/overlays.ts'), 'utf8');
-  // Read independently: the media query, the scope attribute on the node or an ancestor, the trigger, and the marker an overlay writes.
+  // Read independently: the media query, the scope attribute on the node or an ancestor, the trigger, and the marker overlays write
+  // and the resolver reads on an ancestor.
   assert.ok(motion.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches"));
   assert.ok(motion.includes("current.getAttribute('data-muxui-motion') === 'reduced'") && motion.includes('current = current.parentElement'));
   assert.ok(motion.includes('systemReduced || hasReducedScope(node) || hasReducedScope(triggerNode)'));
-  assert.ok(overlays.includes("node.toggleAttribute('data-muxui-motion-reduced', reduced)"));
+  assert.ok(motion.includes("const REDUCED_MARKER = 'data-muxui-motion-reduced'") && motion.includes('current !== node && current.hasAttribute(REDUCED_MARKER)'));
+  assert.ok(overlays.includes("toggleAttribute('data-muxui-motion-reduced', reduced)"));
   assert.equal(all.get('button').overrides.motion, 'Mux UI treats motion as reduced when the system asks for it (`prefers-reduced-motion: reduce`) or when `data-muxui-motion="reduced"` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger\'s ancestors. Some overlays copy that result onto an internal `data-muxui-motion-reduced` marker; it is not an input.');
   assert.deepEqual(facts.motion, { mediaQuery: 'prefers-reduced-motion: reduce', scopeAttribute: 'data-muxui-motion', scopeValue: 'reduced', marker: 'data-muxui-motion-reduced' });
   // The cause counts are the stylesheet's own, counted again by pattern: selectors on the internal marker beside selectors on the
@@ -818,7 +820,9 @@ test('reduced motion: two public inputs and an internal marker, as motion.mjs re
   assert.deepEqual(facts.motionCauses, { markerSelectors: literal(/\[data-muxui-motion-reduced/gu), scopeAttributeSelectors: literal(/\[data-muxui-motion='reduced'\]/gu), mediaBlocks: literal(/@media[^{]*prefers-reduced-motion/gu) });
   // The paragraph is built from what the code reads, so a changed input is a changed paragraph, and a removed one fails.
   assert.throws(() => readMotionInputs(motion.replace("'(prefers-reduced-motion: reduce)'", "'(prefers-reduced-motion: no-preference)'"), overlays), /no longer read the reduced-motion inputs/u);
-  assert.throws(() => readMotionInputs(motion, overlays.replace("toggleAttribute('data-muxui-motion-reduced'", "toggleAttribute('data-muxui-motion-quiet'")), /no longer read the reduced-motion inputs/u);
+  // Every write, however many overlays.ts has, so a second writer cannot hide a renamed one.
+  assert.throws(() => readMotionInputs(motion, overlays.replaceAll("toggleAttribute('data-muxui-motion-reduced'", "toggleAttribute('data-muxui-motion-quiet'")), /no longer read the reduced-motion inputs/u);
+  assert.throws(() => readMotionInputs(motion.replace('current !== node && current.hasAttribute(REDUCED_MARKER)', 'false'), overlays), /no longer read the reduced-motion inputs/u);
   assert.throws(() => readMotionInputs(motion.replace('hasReducedScope(node) || hasReducedScope(triggerNode)', 'hasReducedScope(node)'), overlays), /no longer read the reduced-motion inputs/u);
 });
 
