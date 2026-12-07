@@ -1402,3 +1402,22 @@ test('a version listed with a null entry in the package document stays evidence 
   assert.deepEqual(row(schema).seen, ['the package document listed it']);
   assertDecisionOnly({ report, lines });
 });
+
+test('the post-publication check\'s npm commands are killable and bounded, and start only with time for their whole bound', async () => {
+  // A command that ignores SIGTERM is killed, and the check gets npm's timeout code back, within the bound.
+  const pidFile = join(mkdtempSync(join(scratch, 'npm-command-')), 'pid');
+  const started = Date.now();
+  const result = await npm.runNpm(['-e', `process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`], { command: process.execPath, cwd: scratch, env: process.env, timeoutMs: 1_000, graceMs: 300 });
+  assert.equal(result.error?.code, 'ETIMEDOUT');
+  assert.ok(Date.now() - started < 5_000);
+  assert.throws(() => process.kill(Number(readFileSync(pidFile, 'utf8')), 0), { code: 'ESRCH' }, 'the command is gone');
+
+  // With five minutes and ten seconds left, the install (five minutes, then up to thirty seconds of SIGTERM and SIGKILL
+  // graces) does not start.
+  const { registry, packages } = publishedRegistry();
+  await assert.rejects(
+    npm.verifyPublished({ packages, sourceCommit: commit, run: registry.npm, deadline: 5 * 60_000 + 10_000, now: () => 0, log: () => {} }),
+    (failure) => failure.title === 'Publication deadline',
+  );
+  assert.deepEqual(registry.npmCalls, []);
+});

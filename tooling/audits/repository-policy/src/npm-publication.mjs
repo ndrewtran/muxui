@@ -16,7 +16,7 @@
 // provenance is signed with the job's OIDC identity either way. Everything else is a public registry read. No
 // deprecate, unpublish, dist-tag, or owner command exists here: a failed publication prints its recovery report and
 // decides nothing.
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -311,8 +311,10 @@ export const REPORT_RESERVE_MINUTES = 5;
 const publishTimeoutMs = 10 * 60_000;
 const killGraceMs = 10_000;
 const npmCommandTimeoutMs = 5 * 60_000;
-// What one publish may take: the recheck's two reads, then `npm publish` with its SIGTERM and SIGKILL graces.
+// What one publish may take: the recheck's two reads, then `npm publish` with its SIGTERM and SIGKILL graces
+// (`runBounded`); and what one of the check's npm commands may take, with the same graces.
 const publishStepMs = 2 * fetchTimeoutMs + publishTimeoutMs + 3 * killGraceMs;
+const npmCommandStepMs = npmCommandTimeoutMs + 3 * killGraceMs;
 
 /**
  * Stops unless something that takes up to `needMs` and starts now still ends by `deadline` (if any): the time publish-set
@@ -567,9 +569,19 @@ export function judgeAttestation({ name, version, integrity, sourceCommit, attes
 // ---------------------------------------------------------------------------
 // The post-publication check: what a consumer installing the release gets.
 
-/** `npm <args>` in `cwd`, bounded; the publish job's npm is the one `check-npm` verified. */
-function runNpm(args, { cwd, env }) {
-  return spawnSync('npm', args, { cwd, env, encoding: 'utf8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024, timeout: npmCommandTimeoutMs });
+/**
+ * `npm <args>` in `cwd` (the publish job's npm is the one `check-npm` verified), killable and bounded like `npm publish`
+ * (`runBounded`), with its output collected: { status, signal, stdout, stderr, error }. A command stopped at its time limit
+ * has `error.code` ETIMEDOUT, as a timed-out spawnSync does; it never throws. `command` stands in for npm in tests.
+ */
+export async function runNpm(args, { cwd, env, command = 'npm', timeoutMs = npmCommandTimeoutMs, graceMs = killGraceMs }) {
+  const output = { stdout: [], stderr: [] };
+  const { code, signal, timedOut, error } = await runBounded(command, args, {
+    cwd, env, timeoutMs, graceMs, onStdout: (chunk) => output.stdout.push(chunk), onStderr: (chunk) => output.stderr.push(chunk),
+  });
+  const text = (chunks) => Buffer.concat(chunks).toString('utf8');
+  const stopped = timedOut ? Object.assign(new Error(`npm ${args[0]} did not finish within its time limit and was stopped`), { code: 'ETIMEDOUT' }) : undefined;
+  return { status: timedOut ? null : code, signal, stdout: text(output.stdout), stderr: text(output.stderr), error: error ?? stopped };
 }
 
 /**
@@ -635,14 +647,14 @@ export async function verifyPublished({
     writeFileSync(join(project, 'user.npmrc'), '');
     writeFileSync(join(project, 'global.npmrc'), '');
     const env = checkEnvironment(environment, project);
-    const npm = (args) => run(args, { cwd: project, env });
+    const npm = async (args) => run(args, { cwd: project, env });
 
     await poll('the published packages to install from the registry', async () => {
-      const install = npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps']);
+      const install = await npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps']);
       if (install.status === 0) return true;
       log(`npm install failed: ${npmOutput(install).split('\n').at(-1)}`);
       return undefined;
-    }, { attempts: installAttempts, intervalMs, sleep, log, deadline, now, attemptMs: npmCommandTimeoutMs });
+    }, { attempts: installAttempts, intervalMs, sleep, log, deadline, now, attemptMs: npmCommandStepMs });
     const lock = JSON.parse(readFileSync(join(project, 'package-lock.json'), 'utf8'));
     for (const { name, version, integrity } of packages) {
       const installed = lock.packages?.[`node_modules/${name}`];
@@ -654,14 +666,14 @@ export async function verifyPublished({
     let auditRuns = 0;
     const { audit, result } = await poll('npm audit signatures to read the published signatures and attestations', async () => {
       auditRuns += 1;
-      const audit = npm(['audit', 'signatures', '--json', '--include-attestations']);
+      const audit = await npm(['audit', 'signatures', '--json', '--include-attestations']);
       const { report, failure, transient } = readAudit(audit);
       if (report) return { audit, result: report };
       if (!transient) stop(title, `npm audit signatures failed with ${failure}`);
       if (auditRuns === auditAttempts) stop(title, `npm audit signatures failed ${auditAttempts} times; last with ${failure}`);
       log(`npm audit signatures failed with ${failure}`);
       return undefined;
-    }, { attempts: auditAttempts, intervalMs, sleep, log, deadline, now, attemptMs: npmCommandTimeoutMs });
+    }, { attempts: auditAttempts, intervalMs, sleep, log, deadline, now, attemptMs: npmCommandStepMs });
     const named = (entries) => entries.map((entry) => `${entry.name}@${entry.version}`).join(', ');
     // Every package either list names is reported, not only the first list's.
     const flagged = [...result.invalid, ...result.missing];
@@ -1045,35 +1057,27 @@ export function publishEnvironment(environment, token) {
 }
 
 /**
- * Runs `command args` (`npm publish`), streaming its output here as it arrives (`stdout`, `stderr`), so a stalled publish
- * shows its last line, and watching it (`publishOutputWatcher`). Resolves { processing } when it exits 0; otherwise rejects
- * with the output's tail, carrying `processing`. After `timeoutMs` the child gets SIGTERM, after `graceMs` more SIGKILL,
- * and `graceMs` after that the promise settles whatever the child's streams do; a child that exits while something else
- * holds its streams open settles `graceMs` after its exit. Nothing waits on it indefinitely.
+ * Runs `command args` with its output passed to `onStdout` and `onStderr` as it arrives, and resolves { code, signal,
+ * timedOut, error }; it never rejects. After `timeoutMs` the child gets SIGTERM, after `graceMs` more SIGKILL, and
+ * `graceMs` after that the promise settles whatever the child's streams do; a child that exits while something else holds
+ * its streams open settles `graceMs` after its exit. So nothing waits on it longer than `timeoutMs` plus three graces.
  */
-export function spawnPublish(command, args, {
-  cwd, env, timeoutMs = publishTimeoutMs, graceMs = killGraceMs, stdout = process.stdout, stderr = process.stderr,
-} = {}) {
-  return new Promise((resolve, reject) => {
-    const watcher = publishOutputWatcher();
+function runBounded(command, args, { cwd, env, timeoutMs, graceMs, onStdout, onStderr }) {
+  return new Promise((resolve) => {
     const timers = [];
     const later = (ms, action) => timers.push(setTimeout(action, ms));
     let settled = false;
     let timedOut = false;
-    let exit = null;
+    let exit = {};
     const settle = (error) => {
       if (settled) return;
       settled = true;
       for (const timer of timers) clearTimeout(timer);
-      const tail = watcher.tail.trim().slice(-2000);
-      if (error) reject(Object.assign(error, { processing: watcher.processing }));
-      else if (timedOut) reject(Object.assign(new Error(`npm publish did not finish within its time limit and was stopped: ${tail}`), { processing: watcher.processing }));
-      else if (exit?.code === 0) resolve({ processing: watcher.processing });
-      else reject(Object.assign(new Error(`npm publish exited with ${exit?.signal ?? exit?.code}: ${tail}`), { processing: watcher.processing }));
+      resolve({ code: exit.code ?? null, signal: exit.signal ?? null, timedOut, error });
     };
     const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.on('data', (chunk) => { stdout.write(chunk); watcher.take(chunk, 'stdout'); });
-    child.stderr.on('data', (chunk) => { stderr.write(chunk); watcher.take(chunk, 'stderr'); });
+    child.stdout.on('data', onStdout);
+    child.stderr.on('data', onStderr);
     child.on('error', (error) => settle(error));
     child.on('exit', (code, signal) => {
       exit = { code, signal };
@@ -1089,6 +1093,31 @@ export function spawnPublish(command, args, {
       });
     });
   });
+}
+
+/**
+ * Runs `command args` (`npm publish`) through `runBounded`, streaming its output here as it arrives (`stdout`, `stderr`), so
+ * a stalled publish shows its last line, and watching it (`publishOutputWatcher`). Resolves { processing } when it exits 0;
+ * otherwise rejects with the output's tail, carrying `processing`.
+ */
+export async function spawnPublish(command, args, {
+  cwd, env, timeoutMs = publishTimeoutMs, graceMs = killGraceMs, stdout = process.stdout, stderr = process.stderr,
+} = {}) {
+  const watcher = publishOutputWatcher();
+  const { code, signal, timedOut, error } = await runBounded(command, args, {
+    cwd,
+    env,
+    timeoutMs,
+    graceMs,
+    onStdout: (chunk) => { stdout.write(chunk); watcher.take(chunk, 'stdout'); },
+    onStderr: (chunk) => { stderr.write(chunk); watcher.take(chunk, 'stderr'); },
+  });
+  const tail = watcher.tail.trim().slice(-2000);
+  const { processing } = watcher;
+  if (error) throw Object.assign(error, { processing });
+  if (timedOut) throw Object.assign(new Error(`npm publish did not finish within its time limit and was stopped: ${tail}`), { processing });
+  if (code !== 0) throw Object.assign(new Error(`npm publish exited with ${signal ?? code}: ${tail}`), { processing });
+  return { processing };
 }
 
 // `npm publish` of one candidate tarball, to the dist-tag of the verified release manifest (the tarball's publishConfig

@@ -100,7 +100,8 @@ that could run past the limit less 5 minutes, so a slow registry cannot let the
 job be cancelled before the report prints. Every publish, npm command and wait
 attempt checks first, against how long it may take: an `npm publish` is
 stopped after 10 minutes (SIGTERM, then SIGKILL 10 seconds later, and nothing
-waits on it beyond that), the post-publication check's npm commands after 5,
+waits on it beyond that), the post-publication check's npm commands after 5
+in the same way,
 and each registry read after 30 seconds. The 5 minutes cover the report's reads
 (made in parallel) and the runner's setup before the job's first step, which
 the recorded start does not include. Run locally without that variable, the
