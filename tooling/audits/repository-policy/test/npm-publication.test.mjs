@@ -989,3 +989,73 @@ test('a version any read of the run saw on the registry stays unavailable, whate
   assert.ok(plan.includes(`2. ${exists(catalog)}`), plan.join('\n'));
   assert.ok(!lines.some((line) => line.startsWith('Next release:')));
 });
+
+// A read that shows a version published is evidence: a failed read of the other endpoint, or a later stale read, never
+// turns it back into an available version.
+const respond = (status, body = null) => ({ status, json: async () => body });
+const stoppedRun = (environment, io) => npm.main('publish-set', environment, io).then(() => assert.fail('the run should stop'), (failure) => failure);
+
+test('a version either registry endpoint showed published stays unavailable, though the other failed and later reads are stale', async () => {
+  for (const evidence of ['version document', 'package document']) {
+    const seed = todaysRegistry();
+    seed[schema].versions['0.0.1'] = draftIntegrity('z');
+    const registry = createRegistry({ seed });
+    const reads = { version: 0, packument: 0 };
+    const fetch = async (url, init) => {
+      if (url === `${npm.REGISTRY}/${schema}/0.0.1`) {
+        reads.version += 1;
+        if (reads.version > 1) return respond(404);
+        if (evidence === 'package document') return respond(503);
+      }
+      if (url === `${npm.REGISTRY}/${schema}`) {
+        reads.packument += 1;
+        if (reads.packument === 1 && evidence === 'version document') return respond(503);
+        if (reads.packument > 1) {
+          const body = structuredClone(registry.packument(schema));
+          delete body.versions['0.0.1'];
+          return respond(200, body);
+        }
+      }
+      return registry.fetch(url, init);
+    };
+    const lines = [];
+    const error = await stoppedRun(candidateOf({ versions: low }).environment, { ...registry.io({ fetch, log: (line) => lines.push(line) }), publish: registry.publish });
+    assert.equal(error.title, 'Version exists', evidence);
+    assert.deepEqual(error.progress.taken.map(({ name, version }) => `${name}@${version}`), [`${schema}@0.0.1`], evidence);
+    assert.ok(lines.includes(`- ${schema}@0.0.1: not-attempted; never attempted; 0.0.1 is unavailable: the registry does not admit it for the next release, so stop for a decision`), `${evidence}\n${lines.join('\n')}`);
+    assert.ok(!lines.some((line) => line.startsWith('Next release:')), evidence);
+    assert.deepEqual(registry.writes, [], evidence);
+  }
+});
+
+test('a version the preflight recorded at a dist-tag is published, and recovery never proposes it', async () => {
+  // schema's latest is 0.0.2. schema publishes 0.0.1; catalog's recheck cannot read the registry, so the set stops there,
+  // and every later read of schema is stale: 0.0.2 is not found and not listed.
+  const seed = todaysRegistry();
+  seed[schema].versions['0.0.2'] = draftIntegrity('p');
+  seed[schema].tags.latest = '0.0.2';
+  const registry = createRegistry({ seed });
+  let catalogReads = 0;
+  let stale = false;
+  const fetch = async (url, init) => {
+    if (url === `${npm.REGISTRY}/${catalog}/0.0.1` && (catalogReads += 1) === 2) return respond(503);
+    if (url === `${npm.REGISTRY}/${schema}/0.0.2`) {
+      stale = true;
+      return respond(404);
+    }
+    if (url === `${npm.REGISTRY}/${schema}` && stale) {
+      const body = structuredClone(registry.packument(schema));
+      delete body.versions['0.0.2'];
+      return respond(200, body);
+    }
+    return registry.fetch(url, init);
+  };
+  const lines = [];
+  const error = await stoppedRun(candidateOf({ versions: low }).environment, { ...registry.io({ fetch, log: (line) => lines.push(line) }), publish: registry.publish });
+  assert.deepEqual(error.progress.failed, { name: catalog, version: '0.0.1', phase: 'recheck' });
+  assert.equal(error.progress.attempted[0].recorded.latest, '0.0.2');
+  assert.deepEqual(registry.writes.map(({ name }) => name), [schema]);
+  assert.ok(lines.some((line) => /^- @muxui\/schema@0\.0\.1: healthy; .*; 0\.0\.2 is unavailable: the registry does not admit it for the next release, so stop for a decision$/u.test(line)), lines.join('\n'));
+  assert.ok(lines.some((line) => line.startsWith(`2. stop for a decision: the registry does not admit ${schema}@0.0.2 for the next release (Version exists: `)), lines.join('\n'));
+  assert.ok(!lines.some((line) => line.startsWith('Next release:')), lines.join('\n'));
+});

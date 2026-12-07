@@ -113,6 +113,10 @@ export function meetsMinimumNpm(version, minimum = MINIMUM_NPM) {
 export function classifyPreflight({ name = PACKAGE_NAME, version, versionStatus, packument }) {
   const { base, rc } = parseCandidate(name, version);
   if (versionStatus === 200) stop('Version exists', `${name}@${version} is already on the registry; never overwrite or republish.`);
+  // A package document that lists the version, or points a dist-tag at it, shows it published whatever the version read returned.
+  if (packument && Object.hasOwn(packument.versions ?? {}, version)) stop('Version exists', `${name}@${version} is listed in the packument; never overwrite or republish.`);
+  const tagged = Object.entries(packument?.['dist-tags'] ?? {}).find(([, target]) => target === version);
+  if (tagged) stop('Version exists', `${name}'s ${tagged[0]} dist-tag points at ${version}; never overwrite or republish.`);
   if (versionStatus !== 404) stop('Registry read failed', `Unexpected HTTP ${versionStatus} reading ${name}@${version}.`);
 
   if (packument === null) {
@@ -127,7 +131,6 @@ export function classifyPreflight({ name = PACKAGE_NAME, version, versionStatus,
 
   const tags = packument['dist-tags'] ?? {};
   const versions = Object.keys(packument.versions ?? {});
-  if (versions.includes(version)) stop('Version exists', `${name}@${version} is listed in the packument; never overwrite or republish.`);
   const tagNames = Object.keys(tags).sort();
   if (tagNames.join(',') !== 'latest,next') {
     stop('Dist-tag drift', `Expected exactly latest and next; found ${JSON.stringify(tags)}. Any dist-tag drift stops for a decision.`);
@@ -246,10 +249,42 @@ async function readPackument(name, io) {
   return body;
 }
 
+/**
+ * Reads both registry documents of `name@version` and classifies them (`classifyPreflight`). Returns { state } or
+ * { error }, with `packument` the package document it read (null when absent, undefined when it could not be read), so
+ * its dist-tags count whatever the classification says. Each read is made even when the other fails, and either one
+ * showing the version published is a collision, whatever the other returned. Never throws.
+ */
+async function observePreflight(name, version, io) {
+  let versionStatus;
+  let versionError;
+  let packument;
+  let packumentError;
+  try {
+    ({ status: versionStatus } = await readRegistry(packageUrl(name, version), io));
+  } catch (error) {
+    versionError = error;
+  }
+  try {
+    packument = await readPackument(name, io);
+  } catch (error) {
+    packumentError = error;
+  }
+  try {
+    const listed = Object.hasOwn(packument?.versions ?? {}, version) || Object.values(packument?.['dist-tags'] ?? {}).includes(version);
+    if (versionError && !listed) throw versionError;
+    if (packumentError && versionStatus !== 200) throw packumentError;
+    return { state: classifyPreflight({ name, version, versionStatus: versionStatus ?? 0, packument: packument ?? null }), packument };
+  } catch (error) {
+    return { error, packument };
+  }
+}
+
 export async function preflight(version, io = {}, name = PACKAGE_NAME) {
   parseCandidate(name, version);
-  const { status } = await readRegistry(packageUrl(name, version), io);
-  return classifyPreflight({ name, version, versionStatus: status, packument: await readPackument(name, io) });
+  const { state, error } = await observePreflight(name, version, io);
+  if (error) throw error;
+  return state;
 }
 
 /**
@@ -795,18 +830,30 @@ export async function preflightNextRelease(packages, io = {}) {
 }
 
 /**
+ * The refusals of each version a plan's row proposes (`rows`) that an attempt's preflight recorded at one of its package's
+ * dist-tags: that version is published, whatever a later read returns.
+ */
+const recordedAtTags = (attempted, rows) => rows.flatMap(({ name, nextVersion }) => {
+  const recorded = attempted.find((attempt) => attempt.name === name)?.recorded ?? {};
+  const tag = nextVersion === undefined ? undefined : ['latest', 'next'].find((key) => recorded[key] === nextVersion);
+  return tag ? [{ name, version: nextVersion, reason: `Version exists: the preflight recorded ${name}'s ${tag} dist-tag at ${nextVersion}; never overwrite or republish.`, exists: true }] : [];
+});
+
+/**
  * The recovery plan of a failed publication (`progress`, from `publishSet`'s error) for the publish set `set`, from what the
  * registry shows now. Read-only. A published package is healthy only if every dist-tag read recovery makes agrees with what
  * the release expected (its own tag at the version, the other where the preflight saw it): the fresh read in
  * `assessAttempted`, and the final preflight of the proposed next release, whose own read of the package's tags counts too.
  * Any disagreement, or a final preflight of that package that fails for any reason but its next version being taken, makes
  * it `tags-unsettled`, and the plan proposes no next release. A version any read of the run found on the registry
- * (`progress.taken`, or the final preflight) stays refused: its row marks it unavailable, whatever a later read returns and
- * whether or not the other packages are settled.
+ * (`progress.taken`, a dist-tag an attempt's preflight recorded, or the final preflight) stays refused: its row marks it
+ * unavailable, whatever a later read returns and whether or not the other packages are settled.
  */
 export async function recoverPublication({ set, progress = {} }, io = {}) {
-  const { attempted = [], failed = null, taken = [] } = progress;
+  const { attempted = [], failed = null } = progress;
   const assessed = await assessAttempted(attempted, io);
+  const proposed = planRecovery({ set, assessed, failed, refused: progress.taken ?? [] }).packages;
+  const taken = [...(progress.taken ?? []), ...recordedAtTags(attempted, proposed)];
   const plan = planRecovery({ set, assessed, failed, refused: taken });
   if (!plan.nextVersions) return plan;
   const { refused, states } = await preflightNextRelease(plan.packages, io);
