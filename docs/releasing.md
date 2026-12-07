@@ -113,10 +113,11 @@ four-package release, prepared from what the registry holds:
   not `bad-bytes`, until its bytes can be compared.
 - `unverified`, `unattested` or `tags-unsettled` (the version landed, but a
   read recovery makes, the final preflight's included, does not show the
-  release's own tag at it and the other tag where the preflight saw it), or a
-  failed post-publication check: stop. Re-check the
-  registry until the state is known. Never republish a version, move no
-  dist-tag by hand, and deprecate nothing until then.
+  release's own tag at it and the other tag where the preflight saw it), or
+  `check-failed` (a failed post-publication check names it, or names no package;
+  any bad bytes wait for that decision too): stop. Re-check the registry until
+  the state is known. Never republish a version, move no dist-tag by hand, and
+  deprecate nothing until then.
 
 A version any read of the run found already published stays unavailable in its
 row for the rest of the run, whatever a later read returns, and the plan stops

@@ -642,8 +642,9 @@ test('a release whose post-publication check fails stops after the publish for a
   const { run, lines } = publishRun({ registry });
   const error = await run().then(() => assert.fail('the run should stop'), (stopped) => stopped);
   assert.equal(error.title, 'Post-publication check failed');
-  assert.deepEqual(error.progress.failed, { name: null, version: null, phase: 'verify' });
+  assert.deepEqual(error.progress.failed, { name: null, version: null, phase: 'verify', packages: [react], reason: error.message });
   assert.deepEqual(registry.writes.map(({ name }) => name), names, 'every package published and read back first');
+  assert.ok(lines.some((line) => line.startsWith(`- ${react}@${first.react}: check-failed; `)), lines.join('\n'));
   assert.ok(lines.some((line) => /stop for a decision: the post-publication check failed/u.test(line)), lines.join('\n'));
   assert.ok(!lines.some((line) => line.startsWith('Next release:')));
 });
@@ -1156,5 +1157,35 @@ test('a version document without an integrity is unverified, not bad bytes, unti
   assert.deepEqual([row.state, row.deprecate, row.nextVersion], ['unverified', false, undefined]);
   assert.equal(row.text, 'the registry lists no integrity for it, so its bytes cannot be compared yet; stop for a decision, re-check the registry later, do not republish this version, and deprecate nothing until it is known');
   assert.ok(!plan.steps.some((step) => /deprecate \d/u.test(step)), plan.steps.join('\n'));
+  assert.equal(plan.nextVersions, null);
+});
+
+test('a failed post-publication check is carried into the rows it names, and no row recommends a deprecation meanwhile', async () => {
+  // npm audit signatures reports @muxui/react's attestation invalid: its row says the check failed on it, not that it is fine.
+  const signatures = createRegistry({ seed: todaysRegistry() });
+  signatures.auditFaults[react] = 'invalid';
+  const lines = [];
+  const error = await stoppedRun(candidateOf({ versions: low }).environment, { ...signatures.io({ log: (line) => lines.push(line) }), publish: signatures.publish });
+  assert.deepEqual(error.progress.failed, { name: null, version: null, phase: 'verify', packages: [react], reason: error.message });
+  const rows = lines.filter((line) => line.startsWith('- '));
+  assert.deepEqual(rows.map((line) => line.split(';')[0]), [...[schema, catalog, tooling].map((name) => `- ${name}@0.0.1: healthy`), `- ${react}@0.0.1: check-failed`]);
+  assert.equal(rows[3], `- ${react}@0.0.1: check-failed; read back with the candidate integrity and SLSA provenance metadata, but the post-publication check failed on it (${error.message}); stop for a decision, and deprecate nothing until the failure is understood`);
+  assert.ok(!lines.some((line) => line.startsWith('Next release:')));
+
+  // The clean install finds @muxui/schema at another integrity, and recovery then reads those bytes on the registry: the
+  // row is the failed check's, with no deprecation instruction, and no step recommends one.
+  const install = createRegistry({ seed: todaysRegistry() });
+  const runNpm = (args, options) => {
+    if (args[0] === 'install') install.packument(schema).versions['0.0.1'].dist.integrity = draftIntegrity('i');
+    return install.npm(args, options);
+  };
+  lines.splice(0);
+  const mismatch = await stoppedRun(candidateOf({ versions: low }).environment, { ...install.io({ runNpm, log: (line) => lines.push(line) }), publish: install.publish });
+  assert.deepEqual(mismatch.progress.failed.packages, [schema]);
+  const plan = await npm.recoverPublication({ set: names.map((name) => ({ name, version: '0.0.1' })), progress: mismatch.progress }, install.io());
+  assert.deepEqual(plan.packages.map(({ state, bytes, deprecate }) => [state, bytes, deprecate]), [['check-failed', 'bad-bytes', false], ['healthy', undefined, false], ['healthy', undefined, false], ['healthy', undefined, false]]);
+  assert.match(plan.packages[0].text, /^published bad bytes, but the post-publication check failed on it \(@muxui\/schema installed as 0\.0\.1 with sha512-i+==; expected 0\.0\.1 with sha512-.*\); stop for a decision, and deprecate nothing until the failure is understood$/u);
+  assert.equal(plan.steps.filter((step) => /deprecate/u.test(step)).length, 1, plan.steps.join('\n'));
+  assert.match(plan.steps[1], /^stop for a decision: the post-publication check failed on published versions; deprecate nothing until the failure is understood$/u);
   assert.equal(plan.nextVersions, null);
 });

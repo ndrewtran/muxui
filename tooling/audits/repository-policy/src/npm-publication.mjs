@@ -53,8 +53,9 @@ export class NpmPublicationError extends Error {
   }
 }
 
-const stop = (title, message) => {
-  throw new NpmPublicationError(title, message);
+/** Throws an NpmPublicationError; `packages`, when given, names the packages a failed post-publication check is about. */
+const stop = (title, message, packages) => {
+  throw Object.assign(new NpmPublicationError(title, message), packages ? { packages } : {});
 };
 
 /**
@@ -582,7 +583,7 @@ export async function verifyPublished({
     for (const { name, version, integrity } of packages) {
       const installed = lock.packages?.[`node_modules/${name}`];
       if (installed?.version !== version || installed.integrity !== integrity) {
-        stop(title, `${name} installed as ${installed?.version ?? 'nothing'} with ${installed?.integrity ?? 'no integrity'}; expected ${version} with ${integrity}.`);
+        stop(title, `${name} installed as ${installed?.version ?? 'nothing'} with ${installed?.integrity ?? 'no integrity'}; expected ${version} with ${integrity}.`, [name]);
       }
     }
 
@@ -598,14 +599,19 @@ export async function verifyPublished({
       return undefined;
     }, { attempts: auditAttempts, intervalMs, sleep, log });
     const named = (entries) => entries.map((entry) => `${entry.name}@${entry.version}`).join(', ');
-    if (result.invalid.length > 0) stop(title, `npm audit signatures found invalid signatures or attestations: ${named(result.invalid)}.`);
-    if (result.missing.length > 0) stop(title, `npm audit signatures found missing registry signatures: ${named(result.missing)}.`);
+    const namesOf = (entries) => entries.map((entry) => entry.name);
+    if (result.invalid.length > 0) stop(title, `npm audit signatures found invalid signatures or attestations: ${named(result.invalid)}.`, namesOf(result.invalid));
+    if (result.missing.length > 0) stop(title, `npm audit signatures found missing registry signatures: ${named(result.missing)}.`, namesOf(result.missing));
     if (audit.status !== 0) stop(title, `npm audit signatures exited ${audit.status}: ${npmOutput(audit)}`);
     for (const { name, version, integrity } of packages) {
       const covered = result.verified.find((entry) => entry.name === name && entry.version === version
         && entry.location === `node_modules/${name}` && entry.registry === `${REGISTRY}/`);
-      if (covered === undefined) stop(title, `npm audit signatures did not verify an attestation of ${name}@${version}.`);
-      judgeAttestation({ name, version, integrity, sourceCommit, attestations: { attestations: covered.attestationBundles } });
+      if (covered === undefined) stop(title, `npm audit signatures did not verify an attestation of ${name}@${version}.`, [name]);
+      try {
+        judgeAttestation({ name, version, integrity, sourceCommit, attestations: { attestations: covered.attestationBundles } });
+      } catch (error) {
+        throw Object.assign(error, { packages: [name] });
+      }
     }
     log(`Installed ${packages.map(({ name, version }) => `${name}@${version}`).join(', ')} from ${REGISTRY} at the authorized integrity; npm audit signatures verified each registry signature and Sigstore attestation, built from ${sourceCommit} by ${PUBLISHING_WORKFLOW} on main.`);
   } finally {
@@ -634,7 +640,7 @@ function noteTaken(progress, name, version, error) {
  * set as a consumer installs it, against `sourceCommit`. Returns { verified, notices }: the packages read back, and the
  * preflight's lower-than notices. A failure rethrows with `error.progress` = { attempted, verified, failed, notices, taken }:
  * the packages whose publish was attempted, those whose read-back passed, the one that failed with the phase it failed in
- * (`verify`, with no package, for the final check), the notices so far, and each version a preflight or recheck found
+ * (`verify`, with no package, for the final check, with `packages`, those it named, and its `reason`), the notices so far, and each version a preflight or recheck found
  * already on the registry. Nothing later is attempted.
  */
 export async function publishSet({ packages, publish, token, sourceCommit, ...io }) {
@@ -702,8 +708,9 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...io
       packages: progress.verified, sourceCommit, environment: io.environment, run: io.runNpm, installAttempts: io.installAttempts, intervalMs: io.intervalMs, sleep: io.sleep, log,
     });
   } catch (error) {
-    progress.failed = { name: null, version: null, phase: 'verify' };
     const failure = error instanceof NpmPublicationError ? error : new NpmPublicationError('Post-publication check failed', error.message);
+    // The packages the check named, or none when it failed for the whole set; recovery carries the failure into their rows.
+    progress.failed = { name: null, version: null, phase: 'verify', packages: failure.packages ?? [], reason: failure.message };
     failure.progress = progress;
     throw failure;
   }
@@ -770,8 +777,15 @@ async function distTagProblem({ name, version, recorded }, io) {
  */
 export function planRecovery({ set, assessed, failed = null, refused = [] }) {
   const byName = new Map(assessed.map((entry) => [entry.name, entry]));
+  // A failed post-publication check holds every row it names (all landed rows when it names none), and any bad bytes,
+  // until it is understood: no deprecation is recommended meanwhile.
+  const checkFailed = ({ name, state }) => failed?.phase === 'verify'
+    && (state === 'bad-bytes' || (state === 'healthy' && (failed.packages?.length ? failed.packages.includes(name) : true)));
   const packages = set.map(({ name, version }) => {
-    const { state = 'not-attempted', bytes, reason } = byName.get(name) ?? {};
+    const assessment = byName.get(name) ?? {};
+    const { state = 'not-attempted', bytes, reason } = checkFailed({ name, ...assessment })
+      ? { state: 'check-failed', bytes: assessment.state, reason: failed.reason ?? 'see the failure above' }
+      : assessment;
     const after = fixForwardVersion(version, name);
     // `held` is what the row says when the registry refuses its proposed next version: the instruction to release it is dropped.
     const tagsUnsettled = `${bytes === 'bad-bytes' ? 'published bad bytes' : 'published and verified'}, but its dist-tags are not what the release expected (${reason}); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then`;
@@ -783,6 +797,7 @@ export function planRecovery({ set, assessed, failed = null, refused = [] }) {
       unattested: { deprecate: false, text: 'published the candidate bytes without provenance; stop for a decision, and deprecate nothing automatically' },
       unverified: { deprecate: false, text: `${reason ?? 'the publish may have landed and is not visible yet'}; stop for a decision, re-check the registry later, do not republish this version, and deprecate nothing until it is known` },
       'tags-unsettled': { deprecate: false, text: tagsUnsettled, held: tagsUnsettled, proposed: after },
+      'check-failed': { deprecate: false, text: `${bytes === 'bad-bytes' ? 'published bad bytes' : 'read back with the candidate integrity and SLSA provenance metadata'}, but the post-publication check failed on it (${reason}); stop for a decision, and deprecate nothing until the failure is understood` },
     }[state];
     const { held, proposed = action.nextVersion, ...row } = action;
     const refusal = proposed === undefined ? undefined : refused.find((entry) => entry.name === name && entry.version === proposed);
