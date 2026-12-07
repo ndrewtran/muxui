@@ -646,7 +646,7 @@ test('npm-publish.yml publishes the set in one job and keeps every input out of 
   // Verify, then publish each package in order with its own preflight, recheck, provenance, and read-back (all in the script).
   const commands = [...publish.matchAll(/npm-publication\.mjs (\S+)$/gmu)].map(([, command]) => command);
   assert.deepEqual(commands, ['check-npm', 'verify-candidate', 'publish-set']);
-  assert.deepEqual([...publish.matchAll(/^      - name: (.+)$/gmu)].map(([, title]) => title), ['Require trusted-publishing npm', 'Re-verify candidate', 'Publish the set in order']);
+  assert.deepEqual([...publish.matchAll(/^      - name: (.+)$/gmu)].map(([, title]) => title), ['Record the job start', 'Require trusted-publishing npm', 'Re-verify candidate', 'Publish the set in order']);
   assert.doesNotMatch(publish.replace(/^\s*#.*$/gmu, ''), /npm publish|release-lineage|release:prepare|actions: read/u);
   assert.match(publish, /EXPECTED_SHA512: \$\{\{ inputs\.tarball-sha512 \}\}/u);
   // The temporary first-publish token reaches the publish script's step and no other step or job.
@@ -697,4 +697,14 @@ test('release-prepare.mjs rehearses the publish after the manifest verifies, to 
   assert.ok(at('verifyPortfolioRelease({', 'the manifest verifies') < rehearsal, 'it runs after the manifest verifies');
   assert.ok(at('const file = join(outputDirectory, tarballFileName(name, versions.get(name)));', 'the written tarballs') < rehearsal, 'on the written tarballs');
   assert.ok(rehearsal < at('console.log(`Release candidate written to ${outputDirectory}`)', 'the candidate is announced'), 'before the candidate is announced');
+});
+
+test('the publish job records its start for publish-set\'s deadline, and its time limit is the one publish-set plans for', async () => {
+  const { PUBLISH_JOB_MINUTES } = await import('../src/npm-publication.mjs');
+  const workflow = readFileSync(resolve(import.meta.dirname, '../../../../.github/workflows/npm-publish.yml'), 'utf8');
+  const publish = new RegExp('^  publish:\\n([\\s\\S]*?)(?=^  [a-z-]+:\\n|(?![\\s\\S]))', 'mu').exec(workflow)[1];
+  assert.match(publish, new RegExp(`^    timeout-minutes: ${PUBLISH_JOB_MINUTES}$`, 'mu'));
+  // The first step records the start, before checkout or any other setup.
+  const [, firstStep] = publish.split(/^ {4}steps:\n/mu)[1].split(/^ {6}- /mu);
+  assert.match(firstStep, /^name: Record the job start\n\s+run: echo "PUBLISH_JOB_STARTED_AT=\$\(date \+%s\)" >> "\$GITHUB_ENV"\n/u);
 });

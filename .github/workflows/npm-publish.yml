@@ -355,9 +355,9 @@ jobs:
     runs-on: ubuntu-latest
     # The read-back allows about 15 minutes for a version and 15 for its dist-tags, so up to about 120 minutes
     # for the four packages; the post-publication install and signature audit retry for about 5 minutes each.
-    # A job that times out prints no recovery report, so publish-set stops waiting at 150 minutes
-    # (PUBLISH_DEADLINE_MINUTES) and prints it; 180 covers an npm command still running then
-    # (npm publish is stopped at 10 minutes), the report's reads, and setup.
+    # A job that times out prints no recovery report, so publish-set, measuring from the job's start, starts
+    # nothing that could run past this limit less 5 minutes for the report and the runner's setup
+    # (PUBLISH_JOB_MINUTES and REPORT_RESERVE_MINUTES in npm-publication.mjs).
     timeout-minutes: 180
     # The environment scopes the temporary NPM_TOKEN secret, limits deployments to main, and records
     # them. It has no required reviewer. One job publishes the whole set.
@@ -373,6 +373,11 @@ jobs:
       group: npm-publish
       cancel-in-progress: false
     steps:
+      # The job's start, before any other setup, so publish-set can stop in time to print the recovery report
+      # inside timeout-minutes (PUBLISH_JOB_MINUTES in npm-publication.mjs).
+      - name: Record the job start
+        run: echo "PUBLISH_JOB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+
       # Only the publication script, the set reader it imports, and the set it
       # reads; the candidate comes from the uploaded artifact.
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1

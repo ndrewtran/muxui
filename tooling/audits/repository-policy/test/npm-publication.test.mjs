@@ -1079,19 +1079,19 @@ test('the dist-tag wait lasts about 15 minutes after the version appears, and a 
   assert.match(error.message, /^@muxui\/react dist-tags latest=0\.0\.1 did not appear after 61 attempts \(about 15 minutes\)\. npm said it is being processed /u);
 });
 
-test('the publish job stops at its deadline and prints the report, before the job limit, however slow the registry', async () => {
+test('the publish job stops in time to print the report inside the job limit, however slow the registry', async () => {
   // Every request takes 8 seconds, and each version and its dist-tags appear late but inside their windows: without a
-  // deadline the set would take over 180 minutes. The job stops after 150 and prints the report.
-  const delayed = Object.fromEntries(names.map((name) => [name, 20 * 60_000]));
-  const delayedTags = Object.fromEntries(names.map((name) => [name, 40 * 60_000]));
+  // deadline the set would take over 180 minutes. publish-set stops by 175 (the limit less the report's reserve).
+  const delayed = Object.fromEntries(names.map((name) => [name, 23 * 60_000]));
+  const delayedTags = Object.fromEntries(names.map((name) => [name, 46 * 60_000]));
   const registry = createRegistry({ seed: todaysRegistry(), faults: { delayed, delayedTags }, latencyMs: 8_000 });
   const lines = [];
   const error = await stoppedRun(candidateOf({ versions: low }).environment, {
     ...registry.io({ versionAttempts: undefined, tagAttempts: undefined, intervalMs: undefined, log: (line) => lines.push(line) }), publish: registry.publish,
   });
   assert.equal(error.title, 'Publication deadline');
-  assert.match(error.message, /^The publish job's 150-minute deadline passed while waiting for @muxui\/react /u);
-  assert.ok(registry.now() >= 150 * 60_000 && registry.now() < 160 * 60_000, `stopped at ${registry.now() / 60_000} minutes`);
+  assert.match(error.message, /^The publish job's 180-minute limit leaves too little time while waiting for @muxui\/react /u);
+  assert.ok(registry.now() >= 170 * 60_000 && registry.now() <= 180 * 60_000, `the report finished at ${registry.now() / 60_000} minutes`);
   assert.ok(lines.some((line) => line.startsWith('Recovery report')), lines.join('\n'));
   assert.deepEqual(error.report.steps, decisionSteps);
 });
@@ -1184,4 +1184,103 @@ test('an unusable or contradicting final document is not a match', async () => {
   });
   assert.ok(truncated);
   assert.equal(row(schema).state, 'published, matches the candidate');
+});
+
+// ---------------------------------------------------------------------------
+// The report prints inside the publish job's time limit, measured from the job's start.
+
+test('the report prints inside the job limit, with the job\'s setup before publish-set counted', async () => {
+  // The review's fake clock: npm publish takes 3, 3, 3.3 and 10 minutes; every read 8 seconds (29 for React's once three
+  // packages are out); each npm command of the check 5 minutes; the first three versions and their dist-tags appear only at
+  // the 61st read. The job spent 8 minutes before publish-set started. Without a deadline from the job's start the report
+  // finished at 172m21s after publish-set started, past the limit.
+  const setup = 8 * 60_000;
+  const timings = [180, 180, 199, 599];
+  const published = new Set();
+  const reads = new Map();
+  let elapsed = 0;
+  const { error, lines, report } = await stoppedReport({
+    change: (fake) => { fake.auditFaults[react] = 'invalid'; },
+    io: (fake) => ({
+      startedAt: -setup,
+      now: () => elapsed,
+      sleep: async (ms) => { elapsed += ms; },
+      versionAttempts: undefined,
+      tagAttempts: undefined,
+      intervalMs: undefined,
+      publish: async (pkg, auth) => {
+        elapsed += 1000 * timings[published.size];
+        published.add(pkg.name);
+        return fake.publish(pkg, auth);
+      },
+      runNpm: (args, options) => {
+        elapsed += 299_000;
+        return fake.npm(args, options);
+      },
+      fetch: async (url, init) => {
+        const name = names.find((candidate) => url === `${npm.REGISTRY}/${candidate}` || url === `${npm.REGISTRY}/${candidate}/0.0.1`);
+        elapsed += name === react && published.size >= 3 ? 29_000 : 8_000;
+        const response = await fake.fetch(url, init);
+        if (!published.has(name) || name === react) return response;
+        const count = (reads.get(url) ?? 0) + 1;
+        reads.set(url, count);
+        if (count >= 61) return response;
+        if (url.endsWith('/0.0.1')) return respond(404);
+        return respond(200, { ...(await response.json()), 'dist-tags': todaysRegistry()[name].tags });
+      },
+    }),
+  });
+  assert.equal(error.title, 'Publication deadline', error.message);
+  assert.ok(lines.at(-1).startsWith('5. '), 'the report printed');
+  assert.ok(setup + elapsed <= npm.PUBLISH_JOB_MINUTES * 60_000, `the report finished ${(setup + elapsed) / 60_000} minutes into the job`);
+  assert.deepEqual(report.steps, decisionSteps);
+});
+
+test('every wait checks the deadline before its first attempt, and every publish and npm command before it starts', async () => {
+  // A wait with no time left makes no attempt at all.
+  let attempts = 0;
+  await assert.rejects(
+    npm.poll('the version', async () => { attempts += 1; }, { attempts: 3, intervalMs: 0, deadline: 10, now: () => 10, sleep: async () => {}, log: () => {} }),
+    (error) => error.title === 'Publication deadline',
+  );
+  assert.equal(attempts, 0);
+
+  // A job with less time left than a publish may take before the report must print writes nothing, and still reports.
+  const registry = createRegistry({ seed: todaysRegistry() });
+  const lines = [];
+  const error = await stoppedRun(candidateOf({ versions: low }).environment, { ...registry.io({ startedAt: -170 * 60_000, log: (line) => lines.push(line) }), publish: registry.publish });
+  assert.equal(error.title, 'Publication deadline');
+  assert.match(error.message, /before @muxui\/schema@0\.0\.1 was published/u);
+  assert.deepEqual(registry.writes, []);
+  assert.deepEqual(error.report.packages.map(({ state }) => state), names.map(() => 'not attempted'));
+
+  // The post-publication check runs no npm command it has no time for.
+  const { registry: published, packages } = publishedRegistry();
+  await assert.rejects(npm.verifyPublished({ packages, sourceCommit: commit, run: published.npm, deadline: 60_000, now: () => 0, log: () => {} }), (failure) => failure.title === 'Publication deadline');
+  assert.deepEqual(published.npmCalls, []);
+});
+
+test('a publish still running at its time limit gets SIGTERM, then SIGKILL, and never holds the job', async () => {
+  const sink = { write: () => true };
+  const directory = mkdtempSync(join(scratch, 'child-'));
+  // A child that ignores SIGTERM after npm says the package is being processed.
+  const stubborn = join(directory, 'stubborn.pid');
+  const started = Date.now();
+  const error = await npm.spawnPublish(process.execPath, ['-e', `process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(${JSON.stringify(stubborn)}, String(process.pid)); process.stderr.write('npm notice Your package is being processed and may take a few minutes to become available\\n'); setInterval(() => {}, 1000);`], { timeoutMs: 1_000, graceMs: 300, stdout: sink, stderr: sink })
+    .then(() => assert.fail('it should stop'), (failure) => failure);
+  assert.match(error.message, /^npm publish did not finish within its time limit and was stopped/u);
+  assert.equal(error.processing, true);
+  assert.ok(Date.now() - started < 5_000);
+  assert.throws(() => process.kill(Number(readFileSync(stubborn, 'utf8')), 0), { code: 'ESRCH' }, 'the child is gone');
+
+  // A child that exits but leaves a grandchild holding its output open settles soon after its exit.
+  const holder = join(directory, 'holder.pid');
+  const startedHolder = Date.now();
+  const result = await npm.spawnPublish(process.execPath, ['-e', `const child = require('node:child_process').spawn('sleep', ['30'], { stdio: 'inherit' }); require('node:fs').writeFileSync(${JSON.stringify(holder)}, String(child.pid)); process.exit(0);`], { timeoutMs: 10_000, graceMs: 300, stdout: sink, stderr: sink });
+  try {
+    assert.deepEqual(result, { processing: false });
+    assert.ok(Date.now() - startedHolder < 5_000);
+  } finally {
+    process.kill(Number(readFileSync(holder, 'utf8')));
+  }
 });

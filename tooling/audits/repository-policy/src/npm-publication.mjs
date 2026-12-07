@@ -279,14 +279,14 @@ export async function preflight(version, io = {}, name = PACKAGE_NAME) {
 
 /**
  * Polls until `attempt` returns a value other than undefined, or throws after
- * `attempts` tries, with `hint` after the timeout's message. Errors from `attempt` stop immediately, and so does reaching
- * `deadline` (a time `now()` returns), before any attempt after the first.
+ * `attempts` tries, with `hint` after the timeout's message. Errors from `attempt` stop immediately. Before every attempt,
+ * the first included, it stops unless an attempt (`attemptMs` at most) still ends by `deadline` (a time `now()` returns).
  */
 export async function poll(label, attempt, {
-  attempts, intervalMs, hint, deadline, now = Date.now, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log,
+  attempts, intervalMs, hint, deadline, now = Date.now, attemptMs = fetchTimeoutMs, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log,
 }) {
   for (let index = 1; index <= attempts; index += 1) {
-    if (index > 1) checkDeadline({ deadline, now }, `while waiting for ${label}`);
+    checkDeadline({ deadline, now }, `while waiting for ${label}`, attemptMs);
     const result = await attempt();
     if (result !== undefined) return result;
     if (index < attempts) {
@@ -301,17 +301,35 @@ export async function poll(label, attempt, {
 // What npm prints when the registry accepted a publish it has not finished processing (a large tarball can take minutes).
 const processingNotice = /being processed and may take a few minutes to become available/iu;
 
-// The publish job stops waiting this long after `publish-set` starts and prints the recovery report: within the job's
-// 180-minute limit, after at most one npm command in flight (an `npm publish` is bounded at 10 minutes, the check's npm
-// commands at 5), the report's reads (each bounded at 30 seconds, made in parallel), and the job's setup.
-export const PUBLISH_DEADLINE_MINUTES = 150;
+// The publish job's time limit (its `timeout-minutes`), measured from the job's start (PUBLISH_JOB_STARTED_AT, which the
+// job's first step records). publish-set starts nothing that could run past the limit less `REPORT_RESERVE_MINUTES`, which
+// covers the recovery report (its reads run in parallel, each bounded at 30 seconds) and the runner's setup before the
+// job's first step. Every command it starts is bounded: `npm publish` at 10 minutes, then SIGTERM, then SIGKILL; the
+// post-publication check's npm commands at 5 minutes; each registry read at 30 seconds.
+export const PUBLISH_JOB_MINUTES = 180;
+export const REPORT_RESERVE_MINUTES = 5;
 const publishTimeoutMs = 10 * 60_000;
+const killGraceMs = 10_000;
+const npmCommandTimeoutMs = 5 * 60_000;
+// What one publish may take: the recheck's two reads, then `npm publish` with its SIGTERM and SIGKILL graces.
+const publishStepMs = 2 * fetchTimeoutMs + publishTimeoutMs + 3 * killGraceMs;
 
-/** Stops once `now()` reaches `deadline` (if any), so the job prints its report before the job limit cancels it. */
-function checkDeadline({ deadline, now = Date.now }, during) {
-  if (deadline !== undefined && now() >= deadline) {
-    stop('Publication deadline', `The publish job's ${PUBLISH_DEADLINE_MINUTES}-minute deadline passed ${during}; it stops waiting and prints the recovery report.`);
+/**
+ * Stops unless something that takes up to `needMs` and starts now still ends by `deadline` (if any): the time publish-set
+ * must stop by, so the report prints before the job limit cancels the job.
+ */
+function checkDeadline({ deadline, now = Date.now }, during, needMs = 0) {
+  if (deadline !== undefined && now() + needMs > deadline) {
+    stop('Publication deadline', `The publish job's ${PUBLISH_JOB_MINUTES}-minute limit leaves too little time ${during}; publish-set stops here so the recovery report prints in time.`);
   }
+}
+
+/** The job's start from PUBLISH_JOB_STARTED_AT (epoch seconds) in milliseconds, or undefined when it is not set. */
+function jobStartedAt(environment) {
+  const value = environment.PUBLISH_JOB_STARTED_AT ?? '';
+  if (value === '') return undefined;
+  if (!/^\d+$/u.test(value)) stop('Environment invalid', `PUBLISH_JOB_STARTED_AT is ${JSON.stringify(value)}.`);
+  return Number(value) * 1000;
 }
 
 /**
@@ -546,7 +564,7 @@ export function judgeAttestation({ name, version, integrity, sourceCommit, attes
 
 /** `npm <args>` in `cwd`, bounded; the publish job's npm is the one `check-npm` verified. */
 function runNpm(args, { cwd, env }) {
-  return spawnSync('npm', args, { cwd, env, encoding: 'utf8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024, timeout: 300_000 });
+  return spawnSync('npm', args, { cwd, env, encoding: 'utf8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024, timeout: npmCommandTimeoutMs });
 }
 
 /**
@@ -619,7 +637,7 @@ export async function verifyPublished({
       if (install.status === 0) return true;
       log(`npm install failed: ${npmOutput(install).split('\n').at(-1)}`);
       return undefined;
-    }, { attempts: installAttempts, intervalMs, sleep, log, deadline, now });
+    }, { attempts: installAttempts, intervalMs, sleep, log, deadline, now, attemptMs: npmCommandTimeoutMs });
     const lock = JSON.parse(readFileSync(join(project, 'package-lock.json'), 'utf8'));
     for (const { name, version, integrity } of packages) {
       const installed = lock.packages?.[`node_modules/${name}`];
@@ -638,7 +656,7 @@ export async function verifyPublished({
       if (auditRuns === auditAttempts) stop(title, `npm audit signatures failed ${auditAttempts} times; last with ${failure}`);
       log(`npm audit signatures failed with ${failure}`);
       return undefined;
-    }, { attempts: auditAttempts, intervalMs, sleep, log, deadline, now });
+    }, { attempts: auditAttempts, intervalMs, sleep, log, deadline, now, attemptMs: npmCommandTimeoutMs });
     const named = (entries) => entries.map((entry) => `${entry.name}@${entry.version}`).join(', ');
     // Every package either list names is reported, not only the first list's.
     const flagged = [...result.invalid, ...result.missing];
@@ -748,8 +766,9 @@ function note(ledger, name, { versionRead, packageRead } = {}) {
  * { token })` (the injected `npm publish`, which may return { processing }; `token` is given to a first publish only, an
  * existing package publishes through OIDC), and the registry read-back of its integrity, provenance, and dist-tags. Last,
  * `verifyPublished` checks the whole set as a consumer installs it, against `sourceCommit`. Every registry read is noted in
- * a ledger (`createLedger`), and every wait stops at the deadline (`PUBLISH_DEADLINE_MINUTES` after the start, or
- * `deadlineMs`). Returns { verified, notices }: the packages read back, and the preflight's lower-than notices.
+ * a ledger (`createLedger`). Nothing starts that could run past the job's limit (`PUBLISH_JOB_MINUTES` from `startedAt`,
+ * the job's start, or else now) less `REPORT_RESERVE_MINUTES`: every publish, npm command and wait attempt checks first.
+ * Returns { verified, notices }: the packages read back, and the preflight's lower-than notices.
  * A failure rethrows with `error.progress` = { attempted, verified, failed, notices, preflight, ledger }: the packages whose
  * publish was attempted (with the preflight's dist-tags, and whether npm said it is still processing them), those whose
  * read-back passed, the one that failed with the phase it failed in (`verify`, with no package, for the final check, plus
@@ -760,7 +779,9 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...op
   const log = options.log ?? console.log;
   const ledger = createLedger(packages);
   const now = options.now ?? Date.now;
-  const io = { ...options, ledger, now, deadline: now() + (options.deadlineMs ?? PUBLISH_DEADLINE_MINUTES * 60_000) };
+  // The time publish-set must stop by: the job's limit from its start (`startedAt`, or now), less the report's reserve.
+  const deadline = (options.startedAt ?? now()) + (PUBLISH_JOB_MINUTES - REPORT_RESERVE_MINUTES) * 60_000;
+  const io = { ...options, ledger, now, deadline };
   const progress = { attempted: [], verified: [], failed: null, notices: [], preflight: {}, ledger };
   const recorded = new Map();
   for (const { name, version } of packages) {
@@ -792,7 +813,7 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...op
     const { name, version, integrity } = pkg;
     let phase = 'recheck';
     try {
-      checkDeadline(io, `before ${name}@${version} was published`);
+      checkDeadline(io, `before ${name}@${version} was published`, publishStepMs);
       log(`Publishing ${name}@${version} (${index + 1} of ${packages.length})`);
       assertNoDrift(recorded.get(name), await preflight(version, io, name));
       log(`No drift since the preflight: ${name} ${describe(recorded.get(name))}`);
@@ -984,31 +1005,60 @@ export function publishEnvironment(environment, token) {
   return env;
 }
 
-// `npm publish` of one candidate tarball, to the dist-tag of the verified release manifest (the tarball's publishConfig
-// carries the same one). Run outside the checkout so npm reads no project config; the registry and the candidate's
-// publishConfig pin the destination, and no registry-url is set, so no .npmrc is written. npm's output streams to the job
-// log as it arrives, so a stalled publish shows its last line; it is also watched for npm's processing notice, which the
-// result (or the error) carries as `processing`. A publish still running after 10 minutes is stopped.
-function npmPublish({ file, distTag }, environment, { token }) {
+/**
+ * Runs `command args` (`npm publish`), streaming its output here as it arrives (`stdout`, `stderr`), so a stalled publish
+ * shows its last line, and watching it (`publishOutputWatcher`). Resolves { processing } when it exits 0; otherwise rejects
+ * with the output's tail, carrying `processing`. After `timeoutMs` the child gets SIGTERM, after `graceMs` more SIGKILL,
+ * and `graceMs` after that the promise settles whatever the child's streams do; a child that exits while something else
+ * holds its streams open settles `graceMs` after its exit. Nothing waits on it indefinitely.
+ */
+export function spawnPublish(command, args, {
+  cwd, env, timeoutMs = publishTimeoutMs, graceMs = killGraceMs, stdout = process.stdout, stderr = process.stderr,
+} = {}) {
   return new Promise((resolve, reject) => {
     const watcher = publishOutputWatcher();
-    const child = spawn('npm', ['publish', file, '--tag', distTag, '--provenance', '--access', 'public', `--registry=${REGISTRY}`], {
-      cwd: environment.RUNNER_TEMP,
-      env: publishEnvironment(environment, token),
-      stdio: ['ignore', 'pipe', 'pipe'],
+    const timers = [];
+    const later = (ms, action) => timers.push(setTimeout(action, ms));
+    let settled = false;
+    let timedOut = false;
+    let exit = null;
+    const settle = (error) => {
+      if (settled) return;
+      settled = true;
+      for (const timer of timers) clearTimeout(timer);
+      const tail = watcher.tail.trim().slice(-2000);
+      if (error) reject(Object.assign(error, { processing: watcher.processing }));
+      else if (timedOut) reject(Object.assign(new Error(`npm publish did not finish within its time limit and was stopped: ${tail}`), { processing: watcher.processing }));
+      else if (exit?.code === 0) resolve({ processing: watcher.processing });
+      else reject(Object.assign(new Error(`npm publish exited with ${exit?.signal ?? exit?.code}: ${tail}`), { processing: watcher.processing }));
+    };
+    const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout.on('data', (chunk) => { stdout.write(chunk); watcher.take(chunk); });
+    child.stderr.on('data', (chunk) => { stderr.write(chunk); watcher.take(chunk); });
+    child.on('error', (error) => settle(error));
+    child.on('exit', (code, signal) => {
+      exit = { code, signal };
+      later(graceMs, () => settle());
     });
-    child.stdout.on('data', (chunk) => { process.stdout.write(chunk); watcher.take(chunk); });
-    child.stderr.on('data', (chunk) => { process.stderr.write(chunk); watcher.take(chunk); });
-    const timer = setTimeout(() => child.kill('SIGTERM'), publishTimeoutMs);
-    child.on('error', (error) => {
-      clearTimeout(timer);
-      reject(Object.assign(error, { processing: watcher.processing }));
+    child.on('close', () => settle());
+    later(timeoutMs, () => {
+      timedOut = true;
+      child.kill('SIGTERM');
+      later(graceMs, () => {
+        child.kill('SIGKILL');
+        later(graceMs, () => settle());
+      });
     });
-    child.on('close', (code, signal) => {
-      clearTimeout(timer);
-      if (code === 0) resolve({ processing: watcher.processing });
-      else reject(Object.assign(new Error(`npm publish exited with ${signal ?? code}: ${watcher.tail.trim().slice(-2000)}`), { processing: watcher.processing }));
-    });
+  });
+}
+
+// `npm publish` of one candidate tarball, to the dist-tag of the verified release manifest (the tarball's publishConfig
+// carries the same one). Run outside the checkout so npm reads no project config; the registry and the candidate's
+// publishConfig pin the destination, and no registry-url is set, so no .npmrc is written.
+function npmPublish({ file, distTag }, environment, { token }) {
+  return spawnPublish('npm', ['publish', file, '--tag', distTag, '--provenance', '--access', 'public', `--registry=${REGISTRY}`], {
+    cwd: environment.RUNNER_TEMP,
+    env: publishEnvironment(environment, token),
   });
 }
 
@@ -1107,7 +1157,7 @@ export async function main(command, environment = process.env, io = {}) {
       const token = takeToken(environment);
       log(`Publish set: ${packages.map((entry) => `${entry.name}@${entry.version}`).join(', ')}`);
       try {
-        const { verified, notices } = await publishSet({ environment, ...io, packages, token, sourceCommit: environment.GITHUB_SHA, publish: io.publish ?? ((pkg, auth) => npmPublish(pkg, environment, auth)) });
+        const { verified, notices } = await publishSet({ environment, startedAt: jobStartedAt(environment), ...io, packages, token, sourceCommit: environment.GITHUB_SHA, publish: io.publish ?? ((pkg, auth) => npmPublish(pkg, environment, auth)) });
         writeSummary(environment, [
           `### Published to ${packages[0].distTag}`,
           '',

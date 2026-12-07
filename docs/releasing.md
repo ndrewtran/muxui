@@ -93,12 +93,17 @@ that still times out (for the version or its dist-tags) says so: the version
 has probably landed, so re-check the registry and never republish it. npm's
 output streams to the job log as it arrives.
 
-The job has a 180-minute limit, and `publish-set` stops waiting 150 minutes
-after it starts and prints the recovery report, so a slow registry cannot let
-the job be cancelled before the report. After the deadline at most one npm
-command is still running (an `npm publish` is stopped after 10 minutes, the
-post-publication check's npm commands after 5), the report's reads take under a
-minute, and the rest covers the job's setup. Then it installs the four
+The job has a 180-minute limit, measured from its start: its first step
+records the time (`PUBLISH_JOB_STARTED_AT`), and `publish-set` starts nothing
+that could run past the limit less 5 minutes, so a slow registry cannot let the
+job be cancelled before the report prints. Every publish, npm command and wait
+attempt checks first, against how long it may take: an `npm publish` is
+stopped after 10 minutes (SIGTERM, then SIGKILL 10 seconds later, and nothing
+waits on it beyond that), the post-publication check's npm commands after 5,
+and each registry read after 30 seconds. The 5 minutes cover the report's reads
+(made in parallel) and the runner's setup before the job's first step, which
+the recorded start does not include. Run locally without that variable, the
+limit is measured from when `publish-set` starts. Then it installs the four
 versions from the registry in a clean project, checks each against its sha512,
 and runs `npm audit signatures`: every attestation must name those bytes, the
 release commit and `npm-publish.yml` on `main`. The first failure stops the

@@ -199,8 +199,9 @@ reads went, and any post-publication check that named it. Each row is `not attem
 `published, matches the candidate` (only when every read agrees and no check named it), or
 `needs a decision` with its reasons. The report proposes no next version and no
 deprecation; its steps (`RECOVERY_STEPS`) stop, republish nothing, move no dist-tag, and
-leave the next release to be prepared by hand. `publish-set` stops waiting at
-`PUBLISH_DEADLINE_MINUTES` (150) and prints the report, inside the job's 180-minute limit.
+leave the next release to be prepared by hand. Measured from the job's start
+(`PUBLISH_JOB_STARTED_AT`), `publish-set` starts no publish, npm command or wait attempt that could run past the
+job's limit (`PUBLISH_JOB_MINUTES`, 180) less `REPORT_RESERVE_MINUTES` (5), so the report always prints.
 
 The tests are `test/release-set.test.mjs`, `test/release-manifest.test.mjs`,
 `test/release-lineage.test.mjs`, and `test/npm-publication.test.mjs`. The last runs the
