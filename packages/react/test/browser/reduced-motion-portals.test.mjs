@@ -62,6 +62,8 @@ for (const engine of browserEngines()) {
     try {
       browser = await launchBrowser(engine);
       const page = await browser.newPage({ reducedMotion: 'no-preference' });
+      // The page clock moves the preview registry past its warm cooldown below without a fixed wait.
+      await page.clock.install();
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
@@ -93,7 +95,7 @@ for (const engine of browserEngines()) {
       await close(page, 'lightbox-pending');
 
       // Opened cold (past the preview registry's 500ms warm cooldown), so no warm swap's inline 0s stands in for the rule.
-      await page.waitForTimeout(600);
+      await page.clock.fastForward(600);
       await hoverPreview('preview-link');
       await expectSpinner(page, 'preview-pending', STILL, 'a PreviewTrigger preview opened from the area is still');
       await page.waitForFunction(() => document.getElementById('preview-pending').closest('[data-muxui-motion-reduced]'));
