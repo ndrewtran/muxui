@@ -68,6 +68,10 @@ test('paragraphs join soft line breaks with a space and lose the spaces at their
   roundTrip('one\ntwo\n\n  three  \n\n   four\n\n\tcode', doc(p(t('one two')), p(t('three')), p(t('four')), code('code')), 'one two\n\nthree\n\nfour\n\n```\ncode\n```');
   // Tabs at a line end go too; only two or more spaces right before it make a hard break.
   roundTrip('a\t\nb \t\nc  \t\nd\t  \ne', doc(p(t('a b c d'), br, t('e'))), 'a b c d\\\ne');
+  // Only the spaces and tabs written at a line end go: a character reference for one is text, and makes no hard break.
+  roundTrip('a&#9;\nb', doc(p(t('a\t b'))), 'a\t b');
+  roundTrip('a&#32;&#32;\nb', doc(p(t('a   b'))), 'a   b');
+  roundTrip('a&#32; \nb&#32;  \nc', doc(p(t('a  b '), br, t('c'))), 'a  b \\\nc');
 });
 
 test('nested bullet and ordered lists keep their structure and start numbers', () => {

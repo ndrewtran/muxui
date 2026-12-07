@@ -19,9 +19,10 @@
  * in its normalized form. Any other address, relative and fragment-only ones included, is dropped and its text kept.
  *
  * What the round trip normalizes or drops (once; a second round trip changes nothing):
- * - Reading: soft line breaks become spaces; spaces and tabs at the start and end of a line go; a hard break that ends
- *   a block goes and one in a heading becomes a space; link and image titles go; an image is a block, so one inside a
- *   paragraph splits it and one inside a link or heading becomes its description; a description is plain text of at
+ * - Reading: soft line breaks become spaces; spaces and tabs at the start of a line go, and so do those written at its
+ *   end, though a character reference for one there stays text; a hard break that ends a block goes and one in a
+ *   heading becomes a space; link and image titles go; an image is a block, so one inside a paragraph splits it and one
+ *   inside a link or heading becomes its description; a description is plain text of at
  *   most 1,000 characters; inline code takes no other formatting; a fence's info string keeps its first word as the
  *   language; indented code has no language; an ordered list from 0 starts at 1; tight and loose lists read alike; a
  *   list item that starts with another block gets an empty first paragraph; raw HTML stays literal text, an HTML
@@ -253,6 +254,8 @@ function parseInline(source: string, images: boolean): Piece[] {
   // Link openers below this index are inactive: a link cannot contain another.
   let linkFloor = 0;
   let pos = 0;
+  // Where the current line's text starts, after the spaces and tabs that start it.
+  let lineStart = 0;
 
   const flush = () => {
     if (chunks.length === 0) return;
@@ -417,27 +420,29 @@ function parseInline(source: string, images: boolean): Piece[] {
     const code = source.charCodeAt(pos);
     if (code === 10) {
       // Two or more spaces right before a line end make a hard break; otherwise the line end is a space. Either way the
-      // spaces and tabs that end the line go, as do those that start the next.
+      // spaces and tabs written at the end of the line go, as do those that start the next. They are counted in the
+      // source, so a character reference for one stays text; written ones are always the last text read, as no other
+      // syntax ends in a space or tab.
+      let blanks = 0;
       let spaces = 0;
-      let counting = true;
-      while (chunks.length > 0) {
+      while (pos - blanks > lineStart && isBlank(source.charCodeAt(pos - blanks - 1))) {
+        if (source.charCodeAt(pos - blanks - 1) === 32 && spaces === blanks) spaces += 1;
+        blanks += 1;
+      }
+      while (blanks > 0 && chunks.length > 0) {
         const chunk = chunks[chunks.length - 1];
-        let index = chunk.length;
-        while (index > 0 && isBlank(chunk.charCodeAt(index - 1))) {
-          if (chunk.charCodeAt(index - 1) !== 32) counting = false;
-          if (counting) spaces += 1;
-          index -= 1;
-        }
-        if (index > 0) {
-          if (index < chunk.length) chunks[chunks.length - 1] = chunk.slice(0, index);
+        if (chunk.length > blanks) {
+          chunks[chunks.length - 1] = chunk.slice(0, chunk.length - blanks);
           break;
         }
+        blanks -= chunk.length;
         chunks.pop();
       }
       if (spaces >= 2) push(ATOM_BREAK, '');
       else chunks.push(' ');
       pos += 1;
       while (isBlank(source.charCodeAt(pos))) pos += 1;
+      lineStart = pos;
     } else if (code === 92) {
       const next = source.charCodeAt(pos + 1);
       if (next === 10) {
