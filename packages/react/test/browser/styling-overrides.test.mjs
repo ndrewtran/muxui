@@ -13,7 +13,7 @@ import { launchBrowser } from './harness.mjs';
 //
 // The Mux declarations are found by reading the stylesheet, so a changed rule fails here and not silently:
 //   normal      `.muxui-button { border-radius }` in muxui.components
-//   !important  `:where([data-muxui-motion='reduced']) :where(.muxui-button, ...) { transition-duration: 0s !important }`
+//   !important  `:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :where(.muxui-button, ...) { transition-duration: 0s !important }`
 // Each outcome is the computed value compared with two probes taken in the same page: what Mux alone gives, and what the consumer's
 // declaration alone gives. A case whose two probes are equal could not tell the winners apart, and fails.
 const packageRoot = resolve(import.meta.dirname, '../..');
@@ -23,7 +23,7 @@ const { rules } = readStyleRules(css);
 const normalRule = rules.find(({ selector, chain, declarations }) => selector === '.muxui-button' && chain.length === 1 && chain[0] === '@layer muxui.components'
   && declarations.some(({ property }) => property === 'border-radius'));
 const radius = normalRule?.declarations.find(({ property }) => property === 'border-radius');
-const adaptation = rules.find(({ selector }) => selector.startsWith(":where([data-muxui-motion='reduced']) :where(.muxui-button,"));
+const adaptation = rules.find(({ selector }) => selector.startsWith(":where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :where(.muxui-button,"));
 const duration = adaptation?.declarations.find(({ property }) => property === 'transition-duration');
 const forced = rules.find(({ selector, chain }) => selector === ':where(.muxui-button, .muxui-toggle-button)' && chain.some((prelude) => /forced-colors/u.test(prelude)));
 
