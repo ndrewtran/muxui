@@ -218,8 +218,8 @@ const packageUrl = (name, version) => `${REGISTRY}/${name}${version ? `/${versio
 const fetchTimeoutMs = 30_000;
 
 /**
- * GETs a registry document: { status, body } with body null unless 200, and `unparsable` (the parse error's message) when a
- * 200's body is not JSON, so the status of a positive read survives a broken body. Each request times out, and none follows
+ * GETs a registry document: { status, body } with body null unless 200, and `unparsable` (why) when a 200's body is not a
+ * JSON object, so the status of a positive read survives a broken body. Each request times out, and none follows
  * a redirect: the registry serves its documents and tarballs directly, so a redirect is a way off the public registry and
  * fails the read.
  */
@@ -230,11 +230,14 @@ export async function readRegistry(url, { fetch = globalThis.fetch } = {}) {
     signal: AbortSignal.timeout(fetchTimeoutMs),
   });
   if (response.status !== 200) return { status: response.status, body: null };
+  let body;
   try {
-    return { status: 200, body: await response.json() };
+    body = await response.json();
   } catch (error) {
     return { status: 200, body: null, unparsable: error.message };
   }
+  // A document is a JSON object; anything else (null, an array, a string) is no usable document.
+  return body !== null && typeof body === 'object' && !Array.isArray(body) ? { status: 200, body } : { status: 200, body: null, unparsable: 'the body is not a JSON object' };
 }
 
 /** readRegistry that never throws: a failed request is { error }. */
@@ -669,20 +672,21 @@ export async function verifyPublished({
  * A ledger of what this run's registry reads showed of each release version, by package name. Every read of a release
  * package's version document or package document is noted (`note`), so a read that showed the version published is never
  * lost to a later stale or failed one. An entry is { version, seen, integrities, missingIntegrity, provenance,
- * missingProvenance, tags, versionRead, packageRead }: where the version was seen published, the integrities and provenance
- * metadata its version documents showed, the dist-tags last read (null when the package was absent), and how the last read
- * of each document went.
+ * missingProvenance, tags, tagReads, listed, versionRead, packageRead }: where the version was seen published, the
+ * integrities any document showed for it and the provenance metadata its version documents showed, the dist-tags last
+ * read (null when the package was absent) and every distinct set read, whether the last package document listed the
+ * version, and how the last read of each document went.
  */
 export function createLedger(packages) {
   return new Map(packages.map(({ name, version }) => [name, {
-    version, seen: [], integrities: [], missingIntegrity: false, provenance: false, missingProvenance: false, tags: undefined, versionRead: 'not read', packageRead: 'not read',
+    version, seen: [], integrities: [], missingIntegrity: false, provenance: false, missingProvenance: false, tags: undefined, tagReads: [], listed: false, versionRead: 'not read', packageRead: 'not read',
   }]));
 }
 
 /** How a read (from `settledRead`) went, as the report prints it. */
 const describeRead = ({ status, error, unparsable }) => {
   if (error) return `failed (${error.message})`;
-  if (unparsable) return `answered 200 with a body that could not be parsed (${unparsable})`;
+  if (unparsable) return `answered 200 with no usable document (${unparsable})`;
   if (status === 200) return 'answered 200';
   if (status === 404) return 'answered 404 (not found)';
   return `answered HTTP ${status}`;
@@ -710,12 +714,24 @@ function note(ledger, name, { versionRead, packageRead } = {}) {
   }
   if (packageRead) {
     entry.packageRead = describeRead(packageRead);
-    if (packageRead.status === 404) entry.tags = null;
-    if (packageRead.status === 200 && packageRead.body) {
-      const tags = packageRead.body['dist-tags'] ?? {};
-      if (Object.hasOwn(packageRead.body.versions ?? {}, entry.version)) saw('the package document listed it');
-      for (const [tag, target] of Object.entries(tags)) if (target === entry.version) saw(`the ${tag} dist-tag pointed at it`);
+    entry.listed = false;
+    const tagsRead = (tags) => {
       entry.tags = tags;
+      if (!entry.tagReads.some((earlier) => JSON.stringify(earlier) === JSON.stringify(tags))) entry.tagReads.push(tags);
+    };
+    if (packageRead.status === 404) tagsRead(null);
+    if (packageRead.status === 200 && packageRead.body) {
+      // A copy: what this read showed, whatever later happens to the document it came from.
+      const tags = { ...packageRead.body['dist-tags'] };
+      const listed = packageRead.body.versions?.[entry.version];
+      if (listed) {
+        entry.listed = true;
+        saw('the package document listed it');
+        const integrity = listed.dist?.integrity;
+        if (integrity && !entry.integrities.includes(integrity)) entry.integrities.push(integrity);
+      }
+      for (const [tag, target] of Object.entries(tags)) if (target === entry.version) saw(`the ${tag} dist-tag pointed at it`);
+      tagsRead(tags);
     }
   }
 }
@@ -834,6 +850,15 @@ export const RECOVERY_STEPS = Object.freeze([
   'prepare the next release by hand from the registry state above, with a new dry run and a new release manifest',
 ]);
 
+/** Whether `tags` (null for an absent package) are the preflight's or what publishing `version` over `recorded` leaves. */
+function tagsAllowed({ name, version, recorded, tags }) {
+  try {
+    judgeDistTags({ name, version, recorded, packument: tags === null ? null : { 'dist-tags': tags } });
+    return true;
+  } catch {
+    return false;
+  }
+}
 const sameTags = (tags, expected) => Boolean(tags) && Object.keys(tags).sort().join() === 'latest,next' && tags.latest === expected.latest && tags.next === expected.next;
 const tagsText = (tags) => (tags === null ? 'the package was absent' : tags === undefined ? 'none read' : JSON.stringify(tags));
 
@@ -856,13 +881,21 @@ function reportRow({ name, version, candidate, entry, attempt, preflightState, f
       reasons.push(`the publish was attempted, and no read showed the version published${attempt.processing ? '; npm said it is being processed, so it has probably landed' : ''}`);
     } else {
       const others = entry.integrities.filter((integrity) => integrity !== candidate);
-      if (others.length > 0) reasons.push(`a version document showed another integrity: ${others.join(', ')}`);
+      if (others.length > 0) reasons.push(`a read showed another integrity: ${others.join(', ')}`);
       if (entry.missingIntegrity || entry.integrities.length === 0) reasons.push('a version document showed no integrity, or none could be read');
       if (entry.missingProvenance || !entry.provenance) reasons.push('a version document showed no provenance metadata, or none could be read');
       if (entry.versionRead !== 'answered 200') reasons.push(`the last read of the version document ${entry.versionRead}`);
       if (entry.packageRead !== 'answered 200') reasons.push(`the last read of the package document ${entry.packageRead}`);
+      else if (!entry.listed) reasons.push('the last read of the package document did not list the version');
       const expected = expectedDistTags(attempt);
       if (!sameTags(entry.tags, expected)) reasons.push(`the last dist-tags read are not what the publish leaves (latest=${expected.latest} next=${expected.next})`);
+      // Any read of dist-tags that were neither the preflight's (not yet updated) nor what the publish leaves is drift,
+      // which stays a reason however a later read answers.
+      for (const tags of entry.tagReads) {
+        if (JSON.stringify(tags) !== JSON.stringify(entry.tags) && !tagsAllowed({ name, version, recorded: attempt.recorded, tags })) {
+          reasons.push(`a read showed dist-tags that are neither the preflight's nor what the publish leaves: ${JSON.stringify(tags)}`);
+        }
+      }
     }
     if (named) reasons.push(`the post-publication check named it: ${failed.reason}`);
     if (wholeSet) reasons.push(`the post-publication check failed for the whole set: ${failed.reason}`);

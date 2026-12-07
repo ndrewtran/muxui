@@ -316,7 +316,7 @@ test('E-P2.1-06 rehearsal: a failed read-back that finds other bytes needs a dec
   assert.deepEqual(registry.writes.map(({ name }) => name), [schema, catalog]);
   assert.deepEqual(error.report.packages.map(({ state }) => state), ['published, matches the candidate', 'needs a decision', 'not attempted', 'not attempted']);
   const bad = error.report.packages[1];
-  assert.match(bad.reasons.join('\n'), /^a version document showed another integrity: sha512-/u);
+  assert.match(bad.reasons.join('\n'), /^a read showed another integrity: sha512-/u);
   assert.ok(bad.lines.some((line) => /^ {2}integrity: sha512-\S+; the candidate's is sha512-/u.test(line)), bad.lines.join('\n'));
   assertDecisionOnly({ report: error.report, lines });
 });
@@ -766,7 +766,7 @@ test('a version collision at the preflight stops before any write, and the repor
   assertDecisionOnly({ report, lines });
 });
 
-test('a published package matches the candidate only once the last dist-tags read are what the publish leaves', async () => {
+test('a published package whose read-back saw dist-tag drift needs a decision, even once the tags read clean', async () => {
   // A non-rc release: schema publishes, and its read-back finds next moved to the release version too, so the set stops.
   const registry = createRegistry({ seed: todaysRegistry() });
   const candidate = candidateOf({ versions: low });
@@ -785,13 +785,15 @@ test('a published package matches the candidate only once the last dist-tags rea
   const [schemaRow] = error.report.packages;
   assert.equal(schemaRow.state, 'needs a decision');
   assert.deepEqual(schemaRow.reasons, ['the last dist-tags read are not what the publish leaves (latest=0.0.1 next=0.6.0-rc.3)']);
+  // The drifted tags were the last read, so they are not repeated as an earlier drift.
   assertDecisionOnly({ report: error.report, lines });
 
-  // Once a fresh read agrees (latest at the version, next back where the preflight saw it), the row matches the candidate.
+  // A fresh read agrees (latest at the version, next back where the preflight saw it), but the drift the run saw stays.
   registry.packument(schema)['dist-tags'].next = '0.6.0-rc.3';
   const set = candidate.manifest.packages.map(({ name, version, integrity }) => ({ name, version, integrity }));
   const settled = await npm.recoverPublication({ set, progress: error.progress }, registry.io());
-  assert.equal(settled.packages[0].state, 'published, matches the candidate');
+  assert.equal(settled.packages[0].state, 'needs a decision');
+  assert.deepEqual(settled.packages[0].reasons, ['a read showed dist-tags that are neither the preflight\'s nor what the publish leaves: {"latest":"0.0.1","next":"0.0.1"}']);
   assert.deepEqual(registry.writes, [{ op: 'publish', name: schema, version: '0.0.1', tag: 'latest', auth: 'oidc' }], 'recovery wrote nothing');
 });
 
@@ -999,7 +1001,7 @@ test('every package a failed post-publication check names reaches its row, whate
   });
   const schemaReasons = other.row(schema).reasons.join('\n');
   assert.equal(other.row(schema).state, 'needs a decision');
-  assert.match(schemaReasons, /a version document showed another integrity: sha512-b+==/u);
+  assert.match(schemaReasons, /a read showed another integrity: sha512-b+==/u);
   assert.doesNotMatch(schemaReasons, /post-publication check/u);
   assertDecisionOnly(other);
 });
@@ -1009,7 +1011,7 @@ test('other bytes, an unreadable package document, or a publish no read showed e
   const bad = await stoppedReport({ faults: { corrupt: [schema] } });
   assert.equal(bad.error.title, 'Registry integrity mismatch');
   assert.equal(bad.row(schema).state, 'needs a decision');
-  assert.match(bad.row(schema).reasons.join('\n'), /a version document showed another integrity: /u);
+  assert.match(bad.row(schema).reasons.join('\n'), /a read showed another integrity: /u);
   assertDecisionOnly(bad);
 
   // schema publishes the candidate, catalog's recheck fails, and recovery cannot read schema's package document.
@@ -1102,4 +1104,84 @@ test('npm publish output is watched as it streams: a bounded tail, and npm\'s pr
   watcher.take(Buffer.from('essed and may take a few minutes to become available\n'));
   assert.equal(watcher.processing, true);
   assert.ok(watcher.tail.length <= 64 && watcher.tail.endsWith('to become available\n'));
+});
+
+// ---------------------------------------------------------------------------
+// Evidence that a row does not match the candidate stays in the row, whatever a later read shows.
+
+test('a dist-tag drift a read-back saw stays a reason after a later read shows the tags clean', async () => {
+  for (const [tag, versions] of [['latest', low], ['next', rcAfterToday]]) {
+    let drifted = false;
+    const { error, lines, report, row } = await stoppedReport({
+      versions,
+      io: (fake) => ({
+        fetch: async (url, init) => {
+          const response = await fake.fetch(url, init);
+          if (drifted || fake.writes.length !== 1 || url !== `${npm.REGISTRY}/${schema}`) return response;
+          // The read-back's first read of schema's tags shows the other tag moved to the release version too.
+          drifted = true;
+          const body = structuredClone(await response.json());
+          body['dist-tags'][tag === 'next' ? 'latest' : 'next'] = versions[schema];
+          return respond(200, body);
+        },
+      }),
+    });
+    assert.equal(error.title, 'Dist-tag drift', tag);
+    assert.equal(row(schema).state, 'needs a decision', tag);
+    assert.deepEqual(row(schema).reasons.map((reason) => reason.split(':')[0]), ['a read showed dist-tags that are neither the preflight\'s nor what the publish leaves'], tag);
+    assertDecisionOnly({ report, lines });
+  }
+});
+
+test('an unusable or contradicting final document is not a match', async () => {
+  const cases = [
+    ['version document null', (url) => url === `${npm.REGISTRY}/${schema}/0.0.1`, () => respond(200, null), /^the last read of the version document answered 200 with no usable document/u],
+    ['package document null', (url) => url === `${npm.REGISTRY}/${schema}`, () => respond(200, null), /^the last read of the package document answered 200 with no usable document/u],
+    ['package document lists another integrity', (url) => url === `${npm.REGISTRY}/${schema}`, (body) => {
+      body.versions['0.0.1'].dist.integrity = draftIntegrity('d');
+      return respond(200, body);
+    }, /^a read showed another integrity: sha512-d+==$/u],
+    ['package document omits the version', (url) => url === `${npm.REGISTRY}/${schema}`, (body) => {
+      delete body.versions['0.0.1'];
+      return respond(200, body);
+    }, /^the last read of the package document did not list the version$/u],
+  ];
+  for (const [label, matches, answer, reason] of cases) {
+    // schema publishes; catalog's publish is refused, and recovery's reads of schema get the document under test.
+    let recovering = false;
+    const { error, report, lines, row } = await stoppedReport({
+      faults: { refuse: [catalog] },
+      io: (fake) => ({
+        publish: async (pkg, auth) => {
+          if (pkg.name === catalog) recovering = true;
+          return fake.publish(pkg, auth);
+        },
+        fetch: async (url, init) => {
+          const response = await fake.fetch(url, init);
+          return recovering && matches(url) ? answer(structuredClone(await response.json())) : response;
+        },
+      }),
+    });
+    assert.equal(error.progress.failed.name, catalog, label);
+    assert.equal(row(schema).state, 'needs a decision', label);
+    assert.ok(row(schema).reasons.some((entry) => reason.test(entry)), `${label}: ${row(schema).reasons.join('; ')}`);
+    assertDecisionOnly({ report, lines });
+  }
+
+  // A body that could not be parsed in the middle of a read-back, followed by good reads, is no evidence against the row.
+  let truncated = false;
+  const { row } = await stoppedReport({
+    faults: { refuse: [catalog] },
+    io: (fake) => ({
+      fetch: async (url, init) => {
+        if (!truncated && fake.writes.length === 1 && url === `${npm.REGISTRY}/${schema}/0.0.1`) {
+          truncated = true;
+          return { status: 200, json: async () => { throw new SyntaxError('truncated body'); } };
+        }
+        return fake.fetch(url, init);
+      },
+    }),
+  });
+  assert.ok(truncated);
+  assert.equal(row(schema).state, 'published, matches the candidate');
 });

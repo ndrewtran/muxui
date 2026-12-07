@@ -133,11 +133,14 @@ Each row ends in one state:
 
 - `not attempted`: this run did not publish it, and no read showed the version
   published.
-- `published, matches the candidate`: every read agrees. The version was seen,
-  every version document showed the candidate integrity with SLSA provenance
-  metadata, the last reads answered, the dist-tags are what the publish leaves
-  (its own tag at the version, the other where the preflight saw it), and no
-  post-publication check named it. Signatures are verified only by that check.
+- `published, matches the candidate`: every read agrees. The version was seen;
+  every document that described it showed the candidate integrity, and every
+  version document SLSA provenance metadata; the last reads answered with usable
+  documents, the last package document listed the version, and its dist-tags
+  are what the publish leaves (its own tag at the version, the other where the
+  preflight saw it); no read showed other dist-tags; and no post-publication
+  check named it. Evidence against a row stays, however a later read answers.
+  Signatures are verified only by the post-publication check.
 - `needs a decision`: anything else, with the reasons listed.
 
 The report proposes no next version and no deprecation. Its steps are the same
