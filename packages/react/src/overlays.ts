@@ -492,25 +492,34 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
   const isOpen = Boolean(state.isOpen);
   const [phase, setPhase] = React.useState({ open: isOpen, exiting: false });
   if (phase.open !== isOpen) setPhase({ open: isOpen, exiting: !isOpen });
-  const backdropRef = React.useRef<HTMLDivElement>(null);
+  const [backdrop, setBackdrop] = React.useState<HTMLDivElement | null>(null);
+  const popoverContext = React.useContext(AriaPopoverContext);
+  const triggerRef = (popoverContext && 'triggerRef' in popoverContext ? popoverContext.triggerRef : undefined) ?? originRef;
 
   const releaseExit = React.useCallback(() => {
     setPhase((current) => current.open || !current.exiting ? current : { ...current, exiting: false });
   }, []);
-  const markReduced = React.useCallback((reduced: boolean) => {
-    const backdrop = backdropRef.current;
-    if (!backdrop) return;
-    backdrop.toggleAttribute('data-muxui-dialog-reduced', reduced);
-    if (!reduced || typeof backdrop.getAnimations !== 'function') return;
-    const CSSTransition = backdrop.ownerDocument.defaultView?.CSSTransition;
-    if (!CSSTransition) return;
-    // A centred Dialog's backdrop fades its opacity; a sheet's fades its scrim colour.
-    for (const animation of backdrop.getAnimations()) {
-      if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) animation.cancel();
-    }
-  }, []);
+  // The backdrop reads the reduced inputs itself, from the trigger the panel reads them from: the panel reads the
+  // backdrop's marker as a scope, so a marker the panel wrote here would keep it reduced.
+  useIsomorphicLayoutEffect(() => {
+    if (!backdrop) return undefined;
+    const disconnect = observeReducedMotion(backdrop, triggerRef.current, (reduced) => {
+      backdrop.toggleAttribute('data-muxui-motion-reduced', reduced);
+      if (!reduced || typeof backdrop.getAnimations !== 'function') return;
+      const CSSTransition = backdrop.ownerDocument.defaultView?.CSSTransition;
+      if (!CSSTransition) return;
+      // A centred Dialog's backdrop fades its opacity; a sheet's fades its scrim colour.
+      for (const animation of backdrop.getAnimations()) {
+        if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) animation.cancel();
+      }
+    });
+    return () => {
+      disconnect();
+      backdrop.removeAttribute('data-muxui-motion-reduced');
+    };
+  }, [backdrop, triggerRef]);
   const overlayProps: ModalOverlayProps & RefAttributes<HTMLDivElement> = {
-    ref: backdropRef,
+    ref: setBackdrop,
     isDismissable: dismissable,
     isKeyboardDismissDisabled: !dismissable,
     className: classNames('muxui-dialog__backdrop', backdropClassName),
@@ -522,7 +531,7 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
     overlayProps.onOpenChange = state.onOpenChange;
   }
   return React.createElement(AriaModalOverlay, overlayProps,
-    React.createElement(DialogMotion, { originRef, sheet: presentation === 'sheet', draggable: dismissable, onExitComplete: releaseExit, onReducedChange: markReduced }, children));
+    React.createElement(DialogMotion, { originRef, sheet: presentation === 'sheet', draggable: dismissable, onExitComplete: releaseExit }, children));
 }
 
 function useDialogTriggerState({ open, defaultOpen, dismissable, onOpenChange }: { open?: boolean; defaultOpen: boolean; dismissable: boolean; onOpenChange?: (open: boolean) => void }): DialogTriggerState {

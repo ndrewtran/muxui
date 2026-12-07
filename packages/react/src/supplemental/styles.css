@@ -678,7 +678,7 @@
   transition-property: background-color;
 }
 
-.muxui-command-palette__backdrop:has(> .muxui-command-palette__popup--translucent):is([data-muxui-state-entering], [data-muxui-state-exiting]):not([data-muxui-dialog-reduced]) {
+.muxui-command-palette__backdrop:has(> .muxui-command-palette__popup--translucent):is([data-muxui-state-entering], [data-muxui-state-exiting]):not([data-muxui-motion-reduced]) {
   opacity: 1;
   background-color: transparent;
 }

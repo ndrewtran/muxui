@@ -1586,8 +1586,8 @@
 }
 
 :where(
-  .muxui-alert-dialog__backdrop[data-muxui-dialog-reduced],
-  .muxui-command-palette__backdrop[data-muxui-dialog-reduced]
+  .muxui-alert-dialog__backdrop[data-muxui-motion-reduced],
+  .muxui-command-palette__backdrop[data-muxui-motion-reduced]
 ) {
   opacity: 1 !important;
   transition: none !important;

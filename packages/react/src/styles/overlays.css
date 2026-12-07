@@ -91,7 +91,7 @@
   padding: var(--muxui-semantic-layout-inset-tight);
 }
 
-.muxui-dialog__backdrop[data-muxui-dialog-reduced] {
+.muxui-dialog__backdrop[data-muxui-motion-reduced] {
   transition-duration: 0s !important;
 }
 
@@ -277,9 +277,9 @@
     0 0 0 4px var(--muxui-semantic-focus-ring);
 }
 
-/* Under reduced motion the fill changes at once. The panel carries the attribute for the media query and for a
+/* Under reduced motion the fill changes at once. The panel carries the marker for the media query and for a
    data-muxui-motion='reduced' ancestor of the trigger, which the portalled panel does not sit inside. */
-.muxui-dialog[data-muxui-presentation='sheet'][data-muxui-dialog-reduced] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
+.muxui-dialog[data-muxui-presentation='sheet'][data-muxui-motion-reduced] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
   transition: none;
 }
 
@@ -328,7 +328,7 @@
 }
 
 /* A press on a drag zone holds the sheet until release; one finger moves it instead of panning the page. */
-.muxui-dialog[data-muxui-presentation='sheet']:has(> .muxui-dialog__grip):not([data-muxui-dialog-reduced]) > :is(.muxui-dialog__grip, .muxui-dialog__title) {
+.muxui-dialog[data-muxui-presentation='sheet']:has(> .muxui-dialog__grip):not([data-muxui-motion-reduced]) > :is(.muxui-dialog__grip, .muxui-dialog__title) {
   touch-action: pinch-zoom;
 }
 
@@ -344,11 +344,11 @@
 }
 
 /* Reduced motion turns the drag off, so the band shows no grip bar. */
-.muxui-dialog[data-muxui-dialog-reduced] > .muxui-dialog__grip {
+.muxui-dialog[data-muxui-motion-reduced] > .muxui-dialog__grip {
   cursor: auto;
 }
 
-.muxui-dialog[data-muxui-dialog-reduced] > .muxui-dialog__grip::before {
+.muxui-dialog[data-muxui-motion-reduced] > .muxui-dialog__grip::before {
   display: none;
 }
 

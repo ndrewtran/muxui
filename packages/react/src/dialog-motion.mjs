@@ -5,7 +5,7 @@ import { OverlayTriggerStateContext, PopoverContext } from 'react-aria-component
 import { AriaModal } from './substrate.ts';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
 
-const DIALOG_REDUCED_ATTRIBUTE = 'data-muxui-dialog-reduced';
+const REDUCED_MARKER = 'data-muxui-motion-reduced';
 const MODAL_INITIAL_Y = -8;
 const MODAL_EXIT_Y = -8;
 const MODAL_SETTLED_Y = 0;
@@ -104,7 +104,7 @@ function restoreStyles(node, original) {
  * `fade: false` keeps the panel at full opacity while it slides and scales, for
  * a panel with a backdrop filter: any fade shows the unfiltered page through it.
  */
-export function useModalMotion({ node, isOpen, triggerRef, reducedAttribute = 'data-muxui-motion-reduced', fade = true, onExitComplete, onReducedChange }) {
+export function useModalMotion({ node, isOpen, triggerRef, fade = true, onExitComplete }) {
   const isOpenRef = React.useRef(Boolean(isOpen));
   const controlsRef = React.useRef(null);
   const valuesRef = React.useRef(null);
@@ -113,9 +113,7 @@ export function useModalMotion({ node, isOpen, triggerRef, reducedAttribute = 'd
   const phaseRef = React.useRef(null);
   const animationIdRef = React.useRef(0);
   const onExitCompleteRef = React.useRef(onExitComplete);
-  const onReducedChangeRef = React.useRef(onReducedChange);
   onExitCompleteRef.current = onExitComplete;
-  onReducedChangeRef.current = onReducedChange;
   isOpenRef.current = Boolean(isOpen);
 
   const finishExit = React.useCallback((animationId) => {
@@ -149,8 +147,7 @@ export function useModalMotion({ node, isOpen, triggerRef, reducedAttribute = 'd
   useIsomorphicLayoutEffect(() => {
     if (!node || node.nodeType !== 1 || !node.isConnected) return undefined;
     const disconnect = observeReducedMotion(node, triggerRef?.current, (reduced) => {
-      node.toggleAttribute(reducedAttribute, reduced);
-      onReducedChangeRef.current?.(reduced);
+      node.toggleAttribute(REDUCED_MARKER, reduced);
       if (!reduced) return;
       animationIdRef.current += 1;
       stopControls(controlsRef.current);
@@ -163,10 +160,9 @@ export function useModalMotion({ node, isOpen, triggerRef, reducedAttribute = 'd
     });
     return () => {
       disconnect();
-      node.removeAttribute(reducedAttribute);
-      onReducedChangeRef.current?.(false);
+      node.removeAttribute(REDUCED_MARKER);
     };
-  }, [finishExit, node, reducedAttribute, stopControls, triggerRef]);
+  }, [finishExit, node, stopControls, triggerRef]);
 
   useIsomorphicLayoutEffect(() => {
     if (!node || node.nodeType !== 1 || !node.isConnected) return undefined;
@@ -266,7 +262,7 @@ function sheetSpeed(samples) {
  * make, or one whose resting place moves as the visible viewport changes, ends at rest. Reduced motion places it at once
  * and turns the drag off. The sheet's travel and viewport offset are written on `host`, the modal around the panel, so
  * the panel and the layer its overlays open in both read them. `optionsRef` holds the latest triggerRef, draggable,
- * onDismiss, onExitComplete and onReducedChange.
+ * onDismiss and onExitComplete.
  */
 function createSheetMotion(node, host, optionsRef) {
   const view = node.ownerDocument.defaultView;
@@ -454,8 +450,7 @@ function createSheetMotion(node, host, optionsRef) {
 
   const disconnect = observeReducedMotion(node, optionsRef.current.triggerRef?.current, (value) => {
     reduced = value;
-    node.toggleAttribute(DIALOG_REDUCED_ATTRIBUTE, value);
-    optionsRef.current.onReducedChange?.(value);
+    node.toggleAttribute(REDUCED_MARKER, value);
     if (!value) return;
     // A reduction ends a drag and puts the sheet where it is going at once.
     cancelSettle();
@@ -498,16 +493,15 @@ function createSheetMotion(node, host, optionsRef) {
       disconnect();
       host.style.removeProperty(MODAL_Y_VARIABLE);
       host.style.removeProperty(SHEET_VIEWPORT_TOP_VARIABLE);
-      node.removeAttribute(DIALOG_REDUCED_ATTRIBUTE);
-      optionsRef.current.onReducedChange?.(false);
+      node.removeAttribute(REDUCED_MARKER);
     },
   };
 }
 
 // Runs a sheet's motion on its panel node, writing its styles on host; inert while node is null.
-function useSheetMotion({ node, host, isOpen, triggerRef, draggable, onDismiss, onExitComplete, onReducedChange }) {
+function useSheetMotion({ node, host, isOpen, triggerRef, draggable, onDismiss, onExitComplete }) {
   const optionsRef = React.useRef(null);
-  optionsRef.current = { triggerRef, draggable, onDismiss, onExitComplete, onReducedChange };
+  optionsRef.current = { triggerRef, draggable, onDismiss, onExitComplete };
   const motionRef = React.useRef(null);
   useIsomorphicLayoutEffect(() => {
     if (!node || node.nodeType !== 1 || !node.isConnected || !host) return undefined;
@@ -532,7 +526,7 @@ function useSheetMotion({ node, host, isOpen, triggerRef, draggable, onDismiss, 
  * A sheet runs the sheet motion instead of the modal one, and `draggable` lets a drag dismiss it. The overlays a sheet's
  * content opens portal into the sheet's layer through React Aria's portal provider, unless one names its own container.
  */
-export function DialogMotion({ children, originRef, sheet = false, draggable = true, onExitComplete, onReducedChange }) {
+export function DialogMotion({ children, originRef, sheet = false, draggable = true, onExitComplete }) {
   const state = React.useContext(OverlayTriggerStateContext);
   const popoverContext = React.useContext(PopoverContext);
   const triggerRef = popoverContext?.triggerRef;
@@ -546,9 +540,7 @@ export function DialogMotion({ children, originRef, sheet = false, draggable = t
     node: sheet ? null : panel,
     isOpen,
     triggerRef: triggerRef ?? originRef,
-    reducedAttribute: DIALOG_REDUCED_ATTRIBUTE,
     onExitComplete,
-    onReducedChange,
   });
   // A drag dismisses through the overlay's own close, the path Escape and an outside press take.
   useSheetMotion({
@@ -559,7 +551,6 @@ export function DialogMotion({ children, originRef, sheet = false, draggable = t
     draggable,
     onDismiss: state?.close,
     onExitComplete,
-    onReducedChange,
   });
 
   const assignModalRef = React.useCallback((node) => {

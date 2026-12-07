@@ -200,7 +200,7 @@ function useLightboxMotionLifecycle({ isOpen, triggerRef, entryOffset, exitOffse
   useIsomorphicLayoutEffect(() => {
     if (!node || node.nodeType !== 1) return undefined;
     const disconnect = observeReducedMotion(node, triggerRef?.current, (reduced) => {
-      node.toggleAttribute('data-muxui-lightbox-reduced', reduced);
+      node.toggleAttribute('data-muxui-motion-reduced', reduced);
       if (!reduced) return;
       const controls = controlsRef.current;
       if (controls) settle(controls);
@@ -211,7 +211,7 @@ function useLightboxMotionLifecycle({ isOpen, triggerRef, entryOffset, exitOffse
     });
     return () => {
       disconnect();
-      node.removeAttribute('data-muxui-lightbox-reduced');
+      node.removeAttribute('data-muxui-motion-reduced');
     };
   }, [exitOffset, finishExit, node, settle, triggerRef]);
 
@@ -625,7 +625,7 @@ export function LightboxContent({ renderContent, children, className, ...props }
     if (!content || !value?.present) return undefined;
     return observeReducedMotion(content, value.triggerRef?.current, (reduced) => {
       reducedRef.current = reduced;
-      content.toggleAttribute('data-muxui-lightbox-reduced', reduced);
+      content.toggleAttribute('data-muxui-motion-reduced', reduced);
       if (!reduced) return;
       animationIdRef.current += 1;
       controlsRef.current?.stop();

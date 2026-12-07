@@ -1212,9 +1212,9 @@
   transition-duration: 0s !important;
 }
 
-/* A portalled Popover or Dialog sits outside the trigger's data-muxui-motion='reduced' scope, so the spinner also stops
-   under the reduced marker each one reflects onto its panel. */
-:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced], [data-muxui-dialog-reduced]) :where(.muxui-button__spinner, .muxui-button__spinner-arc) {
+/* A portalled overlay sits outside the trigger's data-muxui-motion='reduced' scope, so every local reduced-motion rule
+   also reads the data-muxui-motion-reduced marker each overlay reflects onto its portalled element. */
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :where(.muxui-button__spinner, .muxui-button__spinner-arc) {
   animation: none !important;
 }
 

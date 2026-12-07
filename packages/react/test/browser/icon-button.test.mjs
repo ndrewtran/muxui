@@ -65,13 +65,13 @@ test('IconButton hydrates, activates by keyboard, preserves pending focus/name/s
     await page.locator('html').evaluate((node) => node.removeAttribute('data-muxui-motion'));
     assert.deepEqual(await spinnerAnimations(), ['muxui-button-spinner-rotate', 'muxui-button-spinner-dash']);
     // A pending IconButton in a Popover or Dialog opened from a reduced-motion scope stops too: the portalled panel is outside
-    // that scope and carries the marker the overlay reflects.
-    for (const [trigger, panel, marker] of [['#open-popover', '#popover-pending', 'data-muxui-motion-reduced'], ['#open-dialog', '#dialog-pending', 'data-muxui-dialog-reduced']]) {
+    // that scope and carries the data-muxui-motion-reduced marker the overlay reflects.
+    for (const [trigger, panel] of [['#open-popover', '#popover-pending'], ['#open-dialog', '#dialog-pending']]) {
       await page.locator(trigger).click();
       const pending = page.locator(panel);
       await pending.waitFor();
       assert.equal(await pending.evaluate((node) => node.closest("[data-muxui-motion='reduced']")), null, `${panel} is portalled out of the scope`);
-      await page.waitForFunction(([name, id]) => document.querySelector(id).closest(`[${name}]`), [marker, panel]);
+      await page.waitForFunction((id) => document.querySelector(id).closest('[data-muxui-motion-reduced]'), panel);
       assert.deepEqual(await pending.evaluate((node) => ['.muxui-button__spinner', '.muxui-button__spinner-arc'].map((part) => getComputedStyle(node.querySelector(part)).animationName)), ['none', 'none'], `${panel} spinner is still`);
       await page.keyboard.press('Escape');
       await pending.waitFor({ state: 'detached' });
