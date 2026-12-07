@@ -413,7 +413,8 @@ function safeNode(value: Candidate, context: 'block' = 'block', depth = 0, stric
       ...(content.length ? { content } : {}),
     };
   }
-  if (value.type === 'horizontalRule') return value.attrs === undefined ? { type: 'horizontalRule' } : null;
+  // A rule holds nothing: strict validation refuses children, which normalization drops.
+  if (value.type === 'horizontalRule') return value.attrs === undefined && !(strict && value.content !== undefined) ? { type: 'horizontalRule' } : null;
   if (value.type === 'bulletList' || value.type === 'orderedList') {
     const allowedAttrs = value.type === 'orderedList' ? new Set(['start', 'type']) : new Set<string>();
     if (value.attrs !== undefined && (

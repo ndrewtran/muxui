@@ -201,6 +201,12 @@ test('TextEditor only accepts the finite owned document grammar', () => {
   assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'image', attrs: { src: 'https://example.com/image.png', alt: 42 } }] }), false);
   assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'bulletList', content: [] }] }), false);
   assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'blockquote', content: [] }] }), false);
+  // A rule holds nothing: strict validation refuses children that normalization would drop, an empty list included.
+  assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'horizontalRule' }] }), true);
+  for (const content of [[{ type: 'text', text: 'x' }], [{ type: 'paragraph' }], []]) {
+    assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'horizontalRule', content }] }), false, JSON.stringify(content));
+    assert.deepEqual(normalizeTextEditorDocument({ type: 'doc', content: [{ type: 'horizontalRule', content }] }), { type: 'doc', content: [{ type: 'horizontalRule' }] });
+  }
   assert.deepEqual(normalizeTextEditorDocument({ type: 'doc', content: [{ type: 'listItem', content: [{ type: 'paragraph' }] }] }), { type: 'doc', content: [{ type: 'paragraph' }] });
   assert.deepEqual(normalizeTextEditorDocument({ type: 'doc', content: [{ type: 'codeBlock', attrs: { language: null }, content: [{ type: 'text', text: 'const draft = true;' }] }] }), { type: 'doc', content: [{ type: 'codeBlock', content: [{ type: 'text', text: 'const draft = true;' }] }] });
   assert.deepEqual(normalizeTextEditorDocument(input), { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }] });
