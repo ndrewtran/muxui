@@ -879,8 +879,6 @@ function reportRow({ name, version, candidate, entry, attempt, preflightState, f
     ] : []),
     `  dist-tags: last read ${tagsText(entry.tags)}; the preflight read ${preflightState ? (preflightState.kind === 'first' ? 'the package absent' : `latest=${preflightState.latest} next=${preflightState.next}`) : 'nothing (it stopped before this package)'}`,
     `  last reads: version document ${entry.versionRead}; package document ${entry.packageRead}`,
-    ...(named ? [`  post-publication check: named it (${failed.reason})`] : []),
-    ...(wholeSet && attempt ? [`  post-publication check: failed for the whole set (${failed.reason})`] : []),
     ...(reasons.length > 0 ? ['  needs a decision because:', ...reasons.map((reason) => `    - ${reason}`)] : []),
   ];
   return { name, version, state, publish: attempt ? 'attempted' : 'not attempted', seen: entry.seen, integrities: entry.integrities, tags: entry.tags, reasons, lines };

@@ -574,7 +574,7 @@ test('a release whose post-publication check fails stops after the publish, and 
   assert.deepEqual(error.progress.failed, { name: null, version: null, phase: 'verify', packages: [react], reason: error.message });
   assert.deepEqual(registry.writes.map(({ name }) => name), names, 'every package published and read back first');
   assert.ok(lines.includes(`- ${react}@${first.react}: needs a decision`), lines.join('\n'));
-  assert.ok(lines.includes(`  post-publication check: named it (${error.message})`), lines.join('\n'));
+  assert.ok(lines.includes(`    - the post-publication check named it: ${error.message}`), lines.join('\n'));
   assert.deepEqual(error.report.packages.slice(0, 3).map(({ state }) => state), names.slice(0, 3).map(() => 'published, matches the candidate'));
   assertDecisionOnly({ report: error.report, lines });
 
