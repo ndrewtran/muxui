@@ -77,7 +77,6 @@
 .muxui-command-palette__close.muxui-button {
   position: absolute;
   color: var(--muxui-semantic-content-default);
-  min-height: auto;
 }
 
 .muxui-alert-dialog__popup {
@@ -699,6 +698,12 @@
 .muxui-command-palette__title,
 .muxui-command-palette__description {
   margin-inline: var(--muxui-semantic-layout-content-margin);
+}
+
+/* The title also clears the icon close button's width, so a long title wraps short of it. The button sits in from the
+   edge by a small inset, less than the content margin, so the title ends that difference before the button. */
+.muxui-command-palette__title {
+  margin-right: calc(var(--muxui-semantic-layout-content-margin) + var(--muxui-control-size-sm));
 }
 
 .muxui-command-palette__title:first-child {
