@@ -41,7 +41,8 @@
  *   paragraph still would not read back as written, each stretch between the spaces of its plain text that would not
  *   is written with the marks that go on past others closed and opened again around them, or inside a link they go on
  *   around, and failing that drops its italic, then strike, then bold, until it does, so the rest of the paragraph keeps
- *   its formatting.
+ *   its formatting. So italic and strike that start together right after a letter lose the italic, inside a link as
+ *   outside one, as when `[&#97;~~*b*~~](…)` reads its character reference as a letter.
  */
 import type { TextEditorBlockNode, TextEditorDocument, TextEditorInlineNode, TextEditorListItemNode, TextEditorMark } from './index.ts';
 import { normalizeAddress } from './text-editor-address.ts';
