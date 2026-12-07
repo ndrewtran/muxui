@@ -908,17 +908,38 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
     return reach;
   });
   const stack: { plan: number; delimiter: string }[] = [];
-  // Of marks that open together and end together, strike opens first, so bold and italic keep their delimiters in one run
-  // inside it, `~~***b*c**~~` rather than `**~~*b*c~~**`.
-  const outward = (plan: number) => (plans[plan].mark === 'strike' ? -1 : plan);
+  // The marks that open at `index` and are not in `open`, the one that runs furthest outermost. Of marks that open together
+  // and end together, strike opens first, so bold and italic keep their delimiters in one run inside it, `~~***b*c**~~`
+  // rather than `**~~*b*c~~**`, which one widely used renderer (marked) leaves literal. Strike opens inside the other mark
+  // where that renderer misreads the strike-first form instead: after italic of the same delimiter character, which keeps
+  // `***~~` in one run, and around the third mark where it opens with them and is open again at their end, as in
+  // `**~~*b*c*d*~~**`. Each choice is checked against the renderer in the tests.
+  const order = (index: number, open: readonly number[]) => {
+    const opening = plans.map((_, plan) => plan).filter((plan) => ends[plan][index] >= 0 && !open.includes(plan));
+    // Plans are in mark order, so strike sorts last of the marks that end with it.
+    opening.sort((a, b) => ends[b][index] - ends[a][index] || a - b);
+    const at = opening.findIndex((plan) => plans[plan].mark === 'strike');
+    const end = at < 0 ? -1 : ends[opening[at]][index];
+    let first = at;
+    while (first > 0 && ends[opening[first - 1]][index] === end) first -= 1;
+    if (first === at) return opening;
+    const other = opening[first];
+    const character = (plan: number) => state.style[plans[plan].mark].charAt(0);
+    const third = plans.findIndex(({ mark }) => mark !== 'strike' && mark !== plans[other].mark);
+    const inside = at - first === 1 && (
+      (first > 0 && plans[opening[first - 1]].mark === 'italic' && character(opening[first - 1]) === character(other))
+      || (third >= 0 && !open.includes(third) && ends[third][index] >= 0 && ends[third][index] < end && ends[third][end] >= 0)
+    );
+    if (!inside) opening.splice(first, 0, ...opening.splice(at, 1));
+    return opening;
+  };
   // Between two letters, delimiters flank only where a closing one comes first and an opening one last. True where with
   // the stack closed down to `lowest` several runs of delimiters would open after a letter, or close before one.
   const unflanked = (index: number, lowest: number) => {
     const opens = lowest === stack.length;
     if (!opens && stack.length - lowest < 2) return false;
-    const opening = plans.map((_, plan) => plan).filter((plan) => ends[plan][index] >= 0 && !stack.slice(0, lowest).some((entry) => entry.plan === plan));
+    const opening = order(index, stack.slice(0, lowest).map(({ plan }) => plan));
     if (opens) {
-      opening.sort((a, b) => ends[b][index] - ends[a][index] || outward(a) - outward(b));
       return delimiterRuns(opening.map((plan) => state.style[plans[plan].mark]).join('')) > 1 && classOf(lastWritten(runs, units[index - 1])) === OTHER;
     }
     return opening.length === 0 && delimiterRuns(stack.slice(lowest).map(({ delimiter }) => delimiter).join('')) > 1 && classOf(firstWritten(runs, units[index])) === OTHER;
@@ -935,9 +956,7 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
     while (stack.length > lowest) closers += stack.pop()?.delimiter ?? '';
     let openers = '';
     if (index < units.length) {
-      const opening = plans.map((_, plan) => plan).filter((plan) => ends[plan][index] >= 0 && !stack.some((entry) => entry.plan === plan));
-      opening.sort((a, b) => ends[b][index] - ends[a][index] || outward(a) - outward(b));
-      for (const plan of opening) {
+      for (const plan of order(index, stack.map((entry) => entry.plan))) {
         const preferred = state.style[plans[plan].mark];
         const delimiter = state.style.alternate && closers.includes(preferred.charAt(0)) ? alternate(preferred) : preferred;
         stack.push({ plan, delimiter });

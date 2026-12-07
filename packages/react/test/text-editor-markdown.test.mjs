@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
+import { Markdown } from '../src/markdown/index.ts';
 import { fromMarkdown, toMarkdown } from '../src/text-editor/text-editor-markdown.ts';
 import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normalizeTextEditorUrl } from '../src/text-editor/index.ts';
 import { installDom } from './support/dom.mjs';
@@ -339,6 +341,47 @@ test('marks that open together and end together open strike first, so bold and i
   roundTrip('_a_~~***b**c*~~`x`', doc(p(t('a', italic), t('b', bold, italic, strike), t('c', italic, strike), t('x', mono))));
   roundTrip('__a__~~***b**c*~~`x`', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', italic, strike), t('x', mono))));
   roundTrip('~~***a***~~', doc(p(t('a', bold, italic, strike))));
+});
+
+/**
+ * A paragraph's characters, each with its bold, italic, code and link, as the document holds them or as Mux UI's Markdown
+ * renders the paragraph written. That renderer reads no strike, so it shows `~~` as text: those are left out.
+ */
+function styled(value) {
+  return value.content[0].content.flatMap((node) => {
+    const has = (type) => node.marks?.some((mark) => mark.type === type) ?? false;
+    const href = node.marks?.find((mark) => mark.type === 'link')?.attrs.href ?? null;
+    return [...node.text].map((character) => [character, has('bold'), has('italic'), has('code'), href].join());
+  }).join('|');
+}
+function rendered(markdown) {
+  const characters = [];
+  const visit = (node, bold, italic, code, href) => {
+    if (node.nodeType === 3) for (const character of node.textContent.replaceAll('~~', '')) characters.push([character, bold, italic, code, href].join());
+    for (const child of node.childNodes) visit(child, bold || child.nodeName === 'STRONG', italic || child.nodeName === 'EM', code || child.nodeName === 'CODE', child.nodeName === 'A' ? child.getAttribute('href') : href);
+  };
+  visit(JSDOM.fragment(renderToStaticMarkup(React.createElement(Markdown, { source: markdown }))).querySelector('p'), false, false, false, null);
+  return characters.join('|');
+}
+
+test('strike opens inside bold or italic where Mux UI\'s Markdown would misread it outside, so every mark reads back and renders', () => {
+  const href = 'https://example.org/';
+  const cases = [
+    // Strike that ends with bold opens inside it where italic inside both is open again at their end.
+    ['__a__**~~*b*c*d*~~**', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', bold, strike), t('d', bold, italic, strike)))],
+    ['_a_*~~**b**c**d**~~*', doc(p(t('a', italic), t('b', bold, italic, strike), t('c', italic, strike), t('d', bold, italic, strike)))],
+    ['[__a__**~~*b*c*d*~~**](https://example.org/)__e__`x`', doc(p(t('a', link(href), bold), t('b', link(href), bold, italic, strike), t('c', link(href), bold, strike), t('d', link(href), bold, italic, strike), t('e', bold), t('x', mono)))],
+    ['**~~*a*[b](https://example.org/)*c*~~**', doc(p(t('a', bold, italic, strike), t('b', link(href), bold, strike), t('c', bold, italic, strike)))],
+    // Italic that goes on past bold and strike keeps its `***` together, outside strike.
+    ['***~~[a](https://example.org/)b~~***_c_', doc(p(t('a', link(href), bold, italic, strike), t('b', bold, italic, strike), t('c', italic)))],
+    // Elsewhere strike opens first, where outside it the renderer would leave `**~~` literal.
+    ['__a__~~***b*c**~~', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', bold, strike)))],
+    ['**~~*a*~~[b](https://example.org/)*c***', doc(p(t('a', bold, italic, strike), t('b', link(href), bold), t('c', bold, italic)))],
+  ];
+  for (const [markdown, value] of cases) {
+    roundTrip(markdown, value);
+    assert.equal(rendered(markdown), styled(value), markdown);
+  }
 });
 
 test('every word of two or three runs that share bold, italic or strike with their neighbours reads back with every mark', () => {
