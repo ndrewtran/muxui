@@ -15,10 +15,11 @@ const FLAGS = ['--no-warnings', '--regexp-interpret-all', '--no-regexp-peephole-
 
 /**
  * Whether this Node traces each regular expression step. Node 26 does; Node 24 accepts the flag but traces nothing, so
- * there the counts leave regular expressions out, which `assertLinearWork` reports.
+ * there the counts leave regular expressions out, which `assertLinearWork` reports. On Node 26 or later a trace that
+ * comes back empty fails instead, so a run there, as CI's, cannot lose the count without saying so.
  */
 let probe;
-export function tracesRegularExpressionSteps() {
+export async function tracesRegularExpressionSteps() {
   probe ??= new Promise((resolve) => {
     const run = spawn(process.execPath, [...FLAGS, '--eval', '/^a*$/.test("aaaa")'], { stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
@@ -26,7 +27,10 @@ export function tracesRegularExpressionSteps() {
     run.on('close', () => resolve(output.includes(STEP)));
     run.on('error', () => resolve(false));
   });
-  return probe;
+  const traced = await probe;
+  const major = Number(process.versions.node.split('.')[0]);
+  assert.ok(traced || major < 26, `Node ${process.versions.node} traced no regular expression steps, which Node 26 does`);
+  return traced;
 }
 
 // Runs share the machine's cores with each other, across every check in the process.
@@ -102,8 +106,8 @@ function countWork(module, calls, budget) {
  */
 export async function assertLinearWork(label, module, prepare, size, { log, stepsPerCharacter = STEPS_PER_CHARACTER } = {}) {
   const sizes = [size, size * 2, size * 4];
-  const counts = await Promise.all(sizes.map((each) => inSlot(() => countWork(module, prepare(each), FIXED_STEPS + stepsPerCharacter * each))));
   if (!(await tracesRegularExpressionSteps())) log?.(`${label}: this Node does not trace regular expression steps, so the counts leave them out`);
+  const counts = await Promise.all(sizes.map((each) => inSlot(() => countWork(module, prepare(each), FIXED_STEPS + stepsPerCharacter * each))));
   log?.(`${label}: ${counts.map((count, index) => (count === null ? `over budget at ${sizes[index]}` : `${count.total} at ${sizes[index]} (${count.blocks} blocks, ${count.scanned} scanned, ${count.steps} regular expression steps)`)).join('; ')}`);
   assert.ok(counts.every((count) => count !== null), `${label}: regular expressions took over ${FIXED_STEPS} steps and ${stepsPerCharacter} per input character`);
   const [once, twice, four] = counts.map((count) => count.total);

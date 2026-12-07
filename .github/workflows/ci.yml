@@ -101,8 +101,11 @@ jobs:
           # The published packages claim Node >=24.19.0 <27 but the toolchain is
           # Node 24: pack the release candidate on it as the release does, then
           # install and run it on the newest claimed Node (release-node-consumer.mjs).
+          # On that Node it also runs the React tests that count work, as only
+          # Node 26 traces regular expression steps (test/support/linear-work.mjs).
           - job: node-26-consumer
             consumer-node: 26.13.1
+            timeout: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -213,6 +216,7 @@ jobs:
           echo "dir=$(sed -n 's/^Release candidate written to //p' "$RUNNER_TEMP/release-prepare.log" | tail -n 1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v4
+        id: consumer-node
         if: steps.pack.outcome == 'success'
         with:
           node-version: ${{ matrix.consumer-node }}
@@ -223,6 +227,15 @@ jobs:
         env:
           CANDIDATE_DIR: ${{ steps.pack.outputs.dir }}
         run: node tooling/audits/repository-policy/src/release-node-consumer.mjs "$CANDIDATE_DIR"
+
+      # The react job runs these files on Node 24, which counts their work without
+      # regular expression steps; here they count those steps too, and fail if
+      # the trace comes back empty.
+      - name: React work counts on the newest claimed Node
+        if: ${{ !cancelled() && steps.consumer-node.outcome == 'success' }}
+        timeout-minutes: 20
+        working-directory: packages/react
+        run: node --test test/linear-work.test.mjs test/text-editor-markdown.test.mjs test/heavy-components.test.mjs
 
       - name: Upload Storybook colour diagnostics
         if: always() && matrix.storybook != ''
