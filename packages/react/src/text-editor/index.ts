@@ -1611,6 +1611,18 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
   const [draft, setDraft] = React.useState('');
   const [anchor, setAnchor] = React.useState<Rect | null>(null);
   const [anchorElement, setAnchorElement] = React.useState<HTMLSpanElement | null>(null);
+  // The toolbar portals into the nearest runtime scope, which can lie outside an overlay the editor sits in (a Dialog's
+  // panel does not take the toolbar, which it would clip), so like every overlay it reflects a reduced-motion result,
+  // read from the editor, onto the shared marker.
+  const [popover, setPopover] = React.useState<HTMLElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (!popover) return undefined;
+    const disconnect = observeReducedMotion(popover, editor.view.dom, (reduced) => popover.toggleAttribute('data-muxui-motion-reduced', reduced));
+    return () => {
+      disconnect();
+      popover.removeAttribute('data-muxui-motion-reduced');
+    };
+  }, [editor, popover]);
   const [, refresh] = React.useReducer((count: number) => count + 1, 0);
   const barRef = React.useRef<HTMLDivElement>(null);
   const focusWasInBar = React.useRef(false);
@@ -1894,6 +1906,7 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
       style: { position: 'fixed', left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height, visibility: 'hidden', pointerEvents: 'none' },
     }), document.body) : null,
     show && anchorElement ? e(AriaPopover, {
+      ref: setPopover,
       isOpen: true,
       onOpenChange: () => {},
       triggerRef: anchorRef,

@@ -3,9 +3,10 @@ import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // A local reduced-motion area reaches every overlay opened from it, at any depth: a Lightbox, a PreviewTrigger's preview,
-// the Sidebar's and HeaderNav's mobile drawers, the TextEditor's colour popover, a Popover and a Menu opened from a
-// Dialog, and a Popover opened from a Dialog opened from that Dialog. A pending IconButton's spinner stops, starts again
-// when the area lets motion back, and keeps running outside the area. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// the Sidebar's and HeaderNav's mobile drawers, the TextEditor's colour popover, a Popover, a Menu and a TextEditor
+// selection toolbar opened from a Dialog, and a Popover opened from a Dialog opened from that Dialog. A pending
+// IconButton's spinner stops, starts again when the area lets motion back, and keeps running outside the area. Runs in
+// every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = 'test/fixtures/reduced-motion-portals-browser-entry.mjs';
 const html = pageShell({
@@ -145,6 +146,17 @@ for (const engine of browserEngines()) {
       await setScope(true);
       await page.keyboard.press('Escape');
       await page.locator('.muxui-menu__popup').waitFor({ state: 'detached' });
+
+      // Text selected in an editor in that Dialog opens its selection toolbar, whose buttons take the reduced timing.
+      const dialogEditor = page.locator('.muxui-dialog .ProseMirror');
+      await dialogEditor.focus();
+      await dialogEditor.press('ControlOrMeta+a');
+      const toolbarButton = page.locator('.muxui-text-editor__selection-popover .muxui-button').first();
+      await toolbarButton.waitFor();
+      await page.waitForFunction(() => document.querySelector('.muxui-text-editor__selection-popover')?.closest('[data-muxui-motion-reduced]'), null, { timeout: 2_000 }).catch(() => {});
+      assert.match(await toolbarButton.evaluate((node) => getComputedStyle(node).transitionDuration), /^0s(?:, 0s)*$/u, 'the selection toolbar of an editor in that Dialog takes reduced timing');
+      await dialogEditor.press('ArrowRight');
+      await toolbarButton.waitFor({ state: 'detached' });
 
       await page.locator('#open-inner-dialog').click();
       await expectSpinner(page, 'inner-dialog-pending', STILL, 'a Dialog opened from that Dialog is still');

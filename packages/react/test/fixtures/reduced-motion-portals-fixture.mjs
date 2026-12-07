@@ -13,8 +13,8 @@ const icon = e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColo
 const pending = (id) => e(IconButton, { id, 'aria-label': id, pending: true }, icon);
 
 // Overlays opened from a reduced-motion area, and overlays opened from inside those. Most hold a pending IconButton
-// whose spinner should stay still; the Menu's focus indicator should jump, and the TextEditor's colour popover takes the
-// reduced timing. The pending IconButton outside the area keeps its motion.
+// whose spinner should stay still; the Menu's focus indicator should jump, and the TextEditor's colour popover and
+// selection toolbar take the reduced timing. The pending IconButton outside the area keeps its motion.
 export function ReducedMotionPortalsFixture() {
   React.useEffect(() => { document.documentElement.dataset.ready = 'true'; }, []);
   return e(React.Fragment, null,
@@ -38,6 +38,7 @@ export function ReducedMotionPortalsFixture() {
           pending('inner-popover-pending')),
         e(Menu.Root, null, e(Menu.Trigger, { id: 'open-inner-menu' }, 'Open inner menu'),
           e(Menu.Popup, null, e(Menu.List, { 'aria-label': 'Inner menu', items: ['One', 'Two', 'Three'] }))),
+        e(TextEditor, { label: 'Dialog note', toolbar: false, defaultValue: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Select these words' }] }] }, selectionActions: [{ id: 'replace', label: 'Replace' }], onSelectionRequest() {} }),
         e(Dialog, { title: 'Inner dialog', trigger: e(Button, { id: 'open-inner-dialog' }, 'Open inner dialog') },
           pending('inner-dialog-pending'),
           e(Popover, { 'aria-label': 'Deepest popover', trigger: e(Button, { id: 'open-deepest-popover' }, 'Open deepest popover') },
