@@ -19,6 +19,8 @@ export function ReducedMotionPortalsFixture() {
   React.useEffect(() => { document.documentElement.dataset.ready = 'true'; }, []);
   return e(React.Fragment, null,
     pending('outside-pending'),
+    e(PreviewTrigger, { 'aria-label': 'Outside preview', delay: 100, closeDelay: 100, trigger: e('a', { id: 'outside-preview-link', href: '#outside-preview' }, 'Outside preview') },
+      e('span', { id: 'outside-preview-body' }, 'Outside preview')),
     e('div', { id: 'scope', 'data-muxui-motion': 'reduced' },
       e(Lightbox, { items: [{ key: 'one', label: 'One' }] },
         e(LightboxTrigger, { id: 'open-lightbox', itemKey: 'one' }, 'Open lightbox'),

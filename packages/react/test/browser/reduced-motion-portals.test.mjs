@@ -74,14 +74,30 @@ for (const engine of browserEngines()) {
 
       await expectSpinner(page, 'outside-pending', RUNNING, 'outside the area the spinner runs');
 
+      // A preview opens on a pointer that moves onto its trigger. Outside the area its own fade and scale keep their
+      // duration; inside it (below) they take none.
+      const previewTransition = (id) => page.locator(`#${id}`).evaluate((node) => getComputedStyle(node.closest('.muxui-preview-trigger')).transitionDuration);
+      const hoverPreview = async (id) => {
+        const link = await page.locator(`#${id}`).boundingBox();
+        await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2, { steps: 5 });
+      };
+      await hoverPreview('outside-preview-link');
+      await page.locator('#outside-preview-body').waitFor();
+      assert.doesNotMatch(await previewTransition('outside-preview-body'), /^0s(?:, 0s)*$/u, 'a preview outside the area keeps its fade and scale');
+      await page.mouse.move(0, 0);
+      await page.locator('#outside-preview-body').waitFor({ state: 'detached' });
+
       await page.locator('#open-lightbox').click();
       await expectSpinner(page, 'lightbox-pending', STILL, 'a Lightbox opened from the area is still');
       await close(page, 'lightbox-pending');
 
-      // The preview opens on a pointer that moves onto its trigger.
-      const link = await page.locator('#preview-link').boundingBox();
-      await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2, { steps: 5 });
+      // Opened cold (past the preview registry's 500ms warm cooldown), so no warm swap's inline 0s stands in for the rule.
+      await page.waitForTimeout(600);
+      await hoverPreview('preview-link');
       await expectSpinner(page, 'preview-pending', STILL, 'a PreviewTrigger preview opened from the area is still');
+      await page.waitForFunction(() => document.getElementById('preview-pending').closest('[data-muxui-motion-reduced]'));
+      assert.equal(await page.locator('#preview-pending').evaluate((node) => node.closest('.muxui-preview-trigger').style.transitionDuration), '', 'the preview opened cold');
+      assert.match(await previewTransition('preview-pending'), /^0s(?:, 0s)*$/u, 'the preview opened from the area fades and scales at once');
       await page.mouse.move(0, 0);
       await page.locator('#preview-pending').waitFor({ state: 'detached' });
 

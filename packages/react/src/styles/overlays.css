@@ -496,6 +496,11 @@
   transform: scale(0.97);
 }
 
+/* A reduced area around the trigger reaches the portalled preview through its marker, as it does a Tooltip. */
+.muxui-preview-trigger[data-muxui-motion-reduced] {
+  transition-duration: 0s !important;
+}
+
 .muxui-preview-trigger__content {
   line-height: var(--muxui-semantic-typography-text-line-height);
   color-scheme: light;
