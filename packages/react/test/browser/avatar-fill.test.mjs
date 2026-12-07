@@ -133,24 +133,25 @@ for (const engine of browserEngines()) {
   });
 }
 
-// Forced colours paint the disc in opaque Canvas over any backdrop, as before the disc was a tint. Only Chromium emulates forced
-// colours; a Firefox or WebKit run skips it.
-test('Under forced colours an initials Avatar paints an opaque Canvas disc, in Chromium', { timeout: 60_000, skip: !browserEngines().includes('chromium') }, async () => {
-  const browser = await launchBrowser();
-  try {
-    const tab = await browser.newPage();
-    await tab.emulateMedia({ forcedColors: 'active' });
-    for (const scheme of ['light', 'dark']) {
-      await tab.setContent(`<!doctype html><html data-muxui-color-scheme="${scheme}"><head><meta charset="utf-8"><style>${stylesheet}</style></head><body style="margin:0">`
-        + '<div id="canvas" style="inline-size:8px;block-size:8px;background:Canvas"></div>'
-        + '<div style="padding:8px;background:Highlight"><span class="muxui-avatar muxui-avatar--lg"><span class="muxui-avatar__fallback">AB</span></span></div></body></html>');
-      const { x, y } = await tab.evaluate(() => {
-        const box = document.querySelector('.muxui-avatar').getBoundingClientRect();
-        return { x: Math.round(box.left + 4), y: Math.round(box.top + box.height / 2) };
-      });
-      assert.deepEqual(await pixelAt(tab, x, y), await pixelAt(tab, 4, 4), `${scheme}: the disc is opaque Canvas over a Highlight backdrop`);
+// Forced colours paint the disc in opaque Canvas over any backdrop, as before the disc was a tint.
+for (const engine of browserEngines()) {
+  test(`Under forced colours an initials Avatar paints an opaque Canvas disc in ${engine}`, { timeout: 60_000 }, async () => {
+    const browser = await launchBrowser(engine);
+    try {
+      const tab = await browser.newPage();
+      await tab.emulateMedia({ forcedColors: 'active' });
+      for (const scheme of ['light', 'dark']) {
+        await tab.setContent(`<!doctype html><html data-muxui-color-scheme="${scheme}"><head><meta charset="utf-8"><style>${stylesheet}</style></head><body style="margin:0">`
+          + '<div id="canvas" style="inline-size:8px;block-size:8px;background:Canvas"></div>'
+          + '<div style="padding:8px;background:Highlight"><span class="muxui-avatar muxui-avatar--lg"><span class="muxui-avatar__fallback">AB</span></span></div></body></html>');
+        const { x, y } = await tab.evaluate(() => {
+          const box = document.querySelector('.muxui-avatar').getBoundingClientRect();
+          return { x: Math.round(box.left + 4), y: Math.round(box.top + box.height / 2) };
+        });
+        assert.deepEqual(await pixelAt(tab, x, y), await pixelAt(tab, 4, 4), `${scheme}: the disc is opaque Canvas over a Highlight backdrop`);
+      }
+    } finally {
+      await browser.close();
     }
-  } finally {
-    await browser.close();
-  }
-});
+  });
+}

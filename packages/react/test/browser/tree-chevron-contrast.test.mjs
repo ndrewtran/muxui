@@ -160,7 +160,7 @@ for (const engine of browserEngines()) {
     }
   });
 
-  test(`a hovered or pressed Tree chevron stays on its row's fill under forced colours in ${engine}`, { skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, async () => {
+  test(`a hovered or pressed Tree chevron stays on its row's fill under forced colours in ${engine}`, async () => {
     const browser = await launchBrowser(engine);
     try {
       const tab = await browser.newPage();
