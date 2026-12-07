@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+
+// A local reduced-motion area reaches every overlay opened from it, at any depth: a Lightbox, the Sidebar's mobile
+// drawer, the TextEditor's colour popover, a Popover and a Menu opened from a Dialog, and a Popover opened from a Dialog
+// opened from that Dialog. A pending IconButton's spinner stops, starts again when the area lets motion back, and keeps
+// running outside the area. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+
+const entry = 'test/fixtures/reduced-motion-portals-browser-entry.mjs';
+const html = pageShell({
+  attributes: 'data-muxui-color-scheme="light"',
+  head: '<link rel="stylesheet" href="/generated/styles.css">',
+  body: '<div id="root"></div>',
+  entry: `/${entry}`,
+});
+
+const RUNNING = ['muxui-button-spinner-rotate', 'muxui-button-spinner-dash'];
+const STILL = ['none', 'none'];
+
+function spinnerAnimations(page, id) {
+  return page.locator(`#${id}`).evaluate((node) => ['.muxui-button__spinner', '.muxui-button__spinner-arc'].map((part) => getComputedStyle(node.querySelector(part)).animationName));
+}
+
+// The reflected state lands after a MutationObserver callback, so wait for it, then assert what is there.
+async function expectSpinner(page, id, expected, message) {
+  await page.locator(`#${id}`).waitFor();
+  await page.waitForFunction(([target, names]) => {
+    const node = document.getElementById(target);
+    return ['.muxui-button__spinner', '.muxui-button__spinner-arc'].every((part, index) => getComputedStyle(node.querySelector(part)).animationName === names[index]);
+  }, [id, expected], { timeout: 2_000 }).catch(() => {});
+  assert.deepEqual(await spinnerAnimations(page, id), expected, message);
+}
+
+// Escape from inside the topmost overlay, so the close does not wait on focus returning from the one above it.
+// The Menu's focus indicator over the focused item, at rest (aligned, no transform) or still travelling.
+function menuIndicator(page, label, { travelling = false, timeout = 3_000 } = {}) {
+  return page.waitForFunction(([expected, moving]) => {
+    const item = document.activeElement;
+    const indicator = item?.closest('.muxui-menu')?.querySelector(':scope > [data-muxui-menu-focus]');
+    if (item?.textContent?.trim() !== expected || !indicator || indicator.hidden) return false;
+    const transform = getComputedStyle(indicator).transform;
+    const identity = transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)';
+    if (moving) return !identity;
+    const itemRect = item.getBoundingClientRect();
+    const indicatorRect = indicator.getBoundingClientRect();
+    return identity && Math.abs(itemRect.top - indicatorRect.top) < 0.75 && Math.abs(itemRect.left - indicatorRect.left) < 0.75;
+  }, [label, travelling], { timeout });
+}
+
+async function close(page, id) {
+  await page.locator(`#${id}`).focus();
+  await page.keyboard.press('Escape');
+  await page.locator(`#${id}`).waitFor({ state: 'detached' });
+}
+
+for (const engine of browserEngines()) {
+  test(`${engine}: a local reduced-motion preference reaches portalled overlays at any depth`, { timeout: 90_000 }, async () => {
+    const { url, close: closeServer } = await startServer({ entries: [entry], pages: { '/reduced-motion-portals.html': html } });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const page = await browser.newPage({ reducedMotion: 'no-preference' });
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+      await page.goto(`${url}/reduced-motion-portals.html`, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.documentElement.dataset.ready);
+      await awaitFontsAndFrames(page);
+      const setScope = (reduced) => page.locator('#scope').evaluate((node, value) => {
+        if (value) node.setAttribute('data-muxui-motion', 'reduced');
+        else node.removeAttribute('data-muxui-motion');
+      }, reduced);
+
+      await expectSpinner(page, 'outside-pending', RUNNING, 'outside the area the spinner runs');
+
+      await page.locator('#open-lightbox').click();
+      await expectSpinner(page, 'lightbox-pending', STILL, 'a Lightbox opened from the area is still');
+      await close(page, 'lightbox-pending');
+
+      await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+      await expectSpinner(page, 'sidebar-pending', STILL, 'the Sidebar drawer opened from the area is still');
+      await close(page, 'sidebar-pending');
+
+      // The colour popover has no spinner; inside it the area's catch-all settles every animation to 1ms.
+      await page.getByRole('button', { name: 'Text color', exact: true }).click();
+      const swatch = page.locator('.muxui-text-editor__color-swatch').first();
+      const swatchAnimation = () => swatch.evaluate((node) => getComputedStyle(node).animationDuration);
+      await page.waitForFunction(() => document.querySelector('.muxui-text-editor__color-popup')?.hasAttribute('data-muxui-motion-reduced'), null, { timeout: 2_000 }).catch(() => {});
+      assert.equal(await swatchAnimation(), '0.001s', 'the TextEditor colour popover opened from the area takes reduced timing');
+      await setScope(false);
+      await page.waitForFunction(() => !document.querySelector('.muxui-text-editor__color-popup').hasAttribute('data-muxui-motion-reduced'));
+      assert.equal(await swatchAnimation(), '0s', 'the colour popover lets go once the area allows motion');
+      await setScope(true);
+      await swatch.focus();
+      await page.keyboard.press('Escape');
+      await swatch.waitFor({ state: 'detached' });
+
+      await page.locator('#open-outer-dialog').click();
+      await expectSpinner(page, 'outer-dialog-pending', STILL, 'a Dialog opened from the area is still');
+      await page.locator('#open-inner-popover').click();
+      await expectSpinner(page, 'inner-popover-pending', STILL, 'a Popover opened from that Dialog is still');
+      await close(page, 'inner-popover-pending');
+
+      // A Menu opened from that Dialog places its focus indicator at once, with a long state timing to tell travel apart.
+      await page.evaluate(() => {
+        for (const name of ['transition-duration', 'transition-spring-visual-duration']) document.documentElement.style.setProperty(`--muxui-semantic-motion-state-${name}`, '800ms');
+      });
+      await page.locator('#open-inner-menu').click();
+      await page.getByRole('menuitem', { name: 'One', exact: true }).focus();
+      await menuIndicator(page, 'One');
+      await page.keyboard.press('ArrowDown');
+      await menuIndicator(page, 'Two', { timeout: 300 });
+      await setScope(false);
+      await page.waitForFunction(() => !document.querySelector('.muxui-menu__popup').hasAttribute('data-muxui-motion-reduced'));
+      await page.keyboard.press('ArrowDown');
+      await menuIndicator(page, 'Three', { travelling: true, timeout: 1_500 });
+      await setScope(true);
+      await page.keyboard.press('Escape');
+      await page.locator('.muxui-menu__popup').waitFor({ state: 'detached' });
+
+      await page.locator('#open-inner-dialog').click();
+      await expectSpinner(page, 'inner-dialog-pending', STILL, 'a Dialog opened from that Dialog is still');
+      await page.locator('#open-deepest-popover').click();
+      await expectSpinner(page, 'deepest-popover-pending', STILL, 'a Popover opened from the inner Dialog is still');
+
+      // Lifting the area's preference lets every open level move again: no overlay holds on to its own reflection.
+      await setScope(false);
+      for (const id of ['outer-dialog-pending', 'inner-dialog-pending', 'deepest-popover-pending']) await expectSpinner(page, id, RUNNING, `${id} runs once the area allows motion`);
+      await setScope(true);
+      for (const id of ['outer-dialog-pending', 'inner-dialog-pending', 'deepest-popover-pending']) await expectSpinner(page, id, STILL, `${id} stops when the area reduces motion again`);
+
+      await close(page, 'deepest-popover-pending');
+      await close(page, 'inner-dialog-pending');
+      await close(page, 'outer-dialog-pending');
+      await expectSpinner(page, 'outside-pending', RUNNING, 'outside the area the spinner still runs');
+      assert.deepEqual(errors, [], errors.join('\n'));
+    } finally {
+      await browser?.close();
+      await closeServer();
+    }
+  });
+}
