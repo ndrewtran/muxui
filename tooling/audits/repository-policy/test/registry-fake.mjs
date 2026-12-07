@@ -43,9 +43,11 @@ export const attestationDocument = (statement) => ({
  * and never becomes readable, as a registry that does not propagate), `landThenFail` (the publish lands, the
  * command errors, and reads return 404 until `reveal(name)`, as a timeout after npm accepted the PUT), and `delayed` (a map
  * of package name to milliseconds: the publish lands, npm prints that the package is being processed, and reads return 404
- * until that much time has passed on the fake clock, which the injected `sleep` advances).
+ * until that much time has passed on the fake clock, which the injected `sleep` advances), and `delayedTags` (a map of
+ * package name to milliseconds: the package document keeps the dist-tags it had before the publish until then).
+ * `latencyMs` is how long every request takes on the fake clock.
  */
-export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: defaultCommit = 'f'.repeat(40) } = {}) {
+export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: defaultCommit = 'f'.repeat(40), latencyMs = 0 } = {}) {
   const faults = { ...initialFaults };
   const packuments = new Map();
   const hidden = new Set();
@@ -57,6 +59,8 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
   // The fake clock, in milliseconds: `io().sleep` advances it, and a delayed package becomes readable at its time.
   let clock = 0;
   const revealAt = new Map();
+  // Dist-tags a delayed package's document shows until its time: { at, tags }.
+  const staleTags = new Map();
   const isHidden = (name) => {
     if (revealAt.has(name) && clock >= revealAt.get(name)) {
       revealAt.delete(name);
@@ -89,6 +93,7 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
    */
   async function fetch(url, init = {}) {
     requests.push(String(url));
+    clock += latencyMs;
     if (!String(url).startsWith(`${REGISTRY}/`)) throw new Error(`the fake registry only serves ${REGISTRY}, not ${url}`);
     if (init.redirect !== 'error') throw new Error(`the read of ${url} would follow a redirect: it did not pass redirect: 'error'`);
     if (redirected.has(String(url))) throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') });
@@ -103,7 +108,10 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     if (name === undefined) return respond(404, null);
     const packument = packuments.get(name);
     if (!packument || isHidden(name)) return respond(404, null);
-    if (version === undefined) return respond(200, packument);
+    if (version === undefined) {
+      const stale = staleTags.get(name);
+      return respond(200, stale && clock < stale.at ? { ...packument, 'dist-tags': stale.tags } : packument);
+    }
     return packument.versions[version] ? respond(200, packument.versions[version]) : respond(404, null);
   }
 
@@ -121,6 +129,7 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     const bytes = readFileSync(file);
     const integrity = faults.corrupt?.includes(name) ? `sha512-${createHash('sha512').update(`other ${bytes.toString('base64')}`).digest('base64')}` : sri(bytes);
     const first = !packuments.has(name);
+    if (faults.delayedTags?.[name] !== undefined) staleTags.set(name, { at: clock + faults.delayedTags[name], tags: { ...packuments.get(name)?.['dist-tags'] } });
     // The publish workflow's provenance names the commit of its run, which the packed manifest records as gitHead.
     const { gitHead, tag: manifestTag } = JSON.parse(readArchive(bytes).get('package/package.json')?.toString('utf8') ?? '{}');
     const packument = add(name, version, integrity, { attested: !faults.unattested?.includes(name), bytes, commit: gitHead ?? defaultCommit });
@@ -132,8 +141,8 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
     if (faults.delayed?.[name] !== undefined) revealAt.set(name, clock + faults.delayed[name]);
     writes.push({ op: 'publish', name, version, tag, auth: token ? 'token' : 'oidc' });
     if (faults.landThenFail?.includes(name)) throw new Error(`npm error code ETIMEDOUT\nnpm error network request to ${REGISTRY}/${name} timed out after the registry accepted it`);
-    // What `npm publish` printed, as npm-publication.mjs's own publish returns it.
-    return `+ ${name}@${version}\n${faults.delayed?.[name] !== undefined ? 'npm notice Your package is being processed and may take a few minutes to become available\n' : ''}`;
+    // Whether npm said the package is being processed, as npm-publication.mjs's own publish returns it.
+    return { processing: faults.delayed?.[name] !== undefined };
   }
 
   /**
@@ -169,7 +178,7 @@ export function createRegistry({ seed = {}, faults: initialFaults = {}, commit: 
 
   /** npm-publication.mjs's injectable IO with no real waiting (a sleep only advances the fake clock) and short polling. */
   const io = (extra = {}) => ({
-    fetch, runNpm: npm, sleep: async (ms) => { clock += ms; }, log: () => {}, intervalMs: 0, versionAttempts: 2, tagAttempts: 2, installAttempts: 2, ...extra,
+    fetch, runNpm: npm, sleep: async (ms) => { clock += ms; }, now: () => clock, log: () => {}, intervalMs: 0, versionAttempts: 2, tagAttempts: 2, installAttempts: 2, ...extra,
   });
 
   return {

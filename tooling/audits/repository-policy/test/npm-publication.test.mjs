@@ -1061,3 +1061,45 @@ test('a set whose four versions are already on the registry reports all four, an
     assertDecisionOnly({ report, lines });
   }
 });
+
+test('the dist-tag wait lasts about 15 minutes after the version appears, and a timeout repeats npm\'s processing notice', async () => {
+  // The version appears at once and its dist-tags 14 minutes after the publish: the run waits and passes.
+  const window = { versionAttempts: undefined, tagAttempts: undefined, intervalMs: undefined };
+  const registry = createRegistry({ seed: todaysRegistry(), faults: { delayedTags: { [react]: 14 * 60_000 } } });
+  const lines = [];
+  await npm.main('publish-set', candidateOf({ versions: low }).environment, { ...registry.io({ ...window, log: (line) => lines.push(line) }), publish: registry.publish });
+  assert.ok(lines.filter((line) => line.startsWith(`Waiting for ${react} dist-tags latest=0.0.1 `)).length > 41, 'it waited past the old dist-tag window');
+
+  // Dist-tags that take longer stop the set, and when npm said the package is being processed, the stop message says so.
+  const late = createRegistry({ seed: todaysRegistry(), faults: { delayed: { [react]: 0 }, delayedTags: { [react]: 20 * 60_000 } } });
+  const error = await stoppedRun(candidateOf({ versions: low }).environment, { ...late.io(window), publish: late.publish });
+  assert.equal(error.title, 'Registry propagation timeout');
+  assert.match(error.message, /^@muxui\/react dist-tags latest=0\.0\.1 did not appear after 61 attempts \(about 15 minutes\)\. npm said it is being processed /u);
+});
+
+test('the publish job stops at its deadline and prints the report, before the job limit, however slow the registry', async () => {
+  // Every request takes 8 seconds, and each version and its dist-tags appear late but inside their windows: without a
+  // deadline the set would take over 180 minutes. The job stops after 150 and prints the report.
+  const delayed = Object.fromEntries(names.map((name) => [name, 20 * 60_000]));
+  const delayedTags = Object.fromEntries(names.map((name) => [name, 40 * 60_000]));
+  const registry = createRegistry({ seed: todaysRegistry(), faults: { delayed, delayedTags }, latencyMs: 8_000 });
+  const lines = [];
+  const error = await stoppedRun(candidateOf({ versions: low }).environment, {
+    ...registry.io({ versionAttempts: undefined, tagAttempts: undefined, intervalMs: undefined, log: (line) => lines.push(line) }), publish: registry.publish,
+  });
+  assert.equal(error.title, 'Publication deadline');
+  assert.match(error.message, /^The publish job's 150-minute deadline passed while waiting for @muxui\/react /u);
+  assert.ok(registry.now() >= 150 * 60_000 && registry.now() < 160 * 60_000, `stopped at ${registry.now() / 60_000} minutes`);
+  assert.ok(lines.some((line) => line.startsWith('Recovery report')), lines.join('\n'));
+  assert.deepEqual(error.report.steps, decisionSteps);
+});
+
+test('npm publish output is watched as it streams: a bounded tail, and npm\'s processing notice even when split across chunks', () => {
+  const watcher = npm.publishOutputWatcher(64);
+  watcher.take(Buffer.from('npm notice Publishing to https://registry.npmjs.org/ with tag latest\n'));
+  assert.equal(watcher.processing, false);
+  watcher.take(Buffer.from('npm notice Your package is being proc'));
+  watcher.take(Buffer.from('essed and may take a few minutes to become available\n'));
+  assert.equal(watcher.processing, true);
+  assert.ok(watcher.tail.length <= 64 && watcher.tail.endsWith('to become available\n'));
+});

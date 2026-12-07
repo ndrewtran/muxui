@@ -16,7 +16,7 @@
 // provenance is signed with the job's OIDC identity either way. Everything else is a public registry read. No
 // deprecate, unpublish, dist-tag, or owner command exists here: a failed publication prints its recovery report and
 // decides nothing.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -276,10 +276,14 @@ export async function preflight(version, io = {}, name = PACKAGE_NAME) {
 
 /**
  * Polls until `attempt` returns a value other than undefined, or throws after
- * `attempts` tries, with `hint` after the timeout's message. Errors from `attempt` stop immediately.
+ * `attempts` tries, with `hint` after the timeout's message. Errors from `attempt` stop immediately, and so does reaching
+ * `deadline` (a time `now()` returns), before any attempt after the first.
  */
-export async function poll(label, attempt, { attempts, intervalMs, hint, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log }) {
+export async function poll(label, attempt, {
+  attempts, intervalMs, hint, deadline, now = Date.now, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log,
+}) {
   for (let index = 1; index <= attempts; index += 1) {
+    if (index > 1) checkDeadline({ deadline, now }, `while waiting for ${label}`);
     const result = await attempt();
     if (result !== undefined) return result;
     if (index < attempts) {
@@ -294,11 +298,42 @@ export async function poll(label, attempt, { attempts, intervalMs, hint, sleep =
 // What npm prints when the registry accepted a publish it has not finished processing (a large tarball can take minutes).
 const processingNotice = /being processed and may take a few minutes to become available/iu;
 
+// The publish job stops waiting this long after `publish-set` starts and prints the recovery report: within the job's
+// 180-minute limit, after at most one npm command in flight (an `npm publish` is bounded at 10 minutes, the check's npm
+// commands at 5), the report's reads (each bounded at 30 seconds, made in parallel), and the job's setup.
+export const PUBLISH_DEADLINE_MINUTES = 150;
+const publishTimeoutMs = 10 * 60_000;
+
+/** Stops once `now()` reaches `deadline` (if any), so the job prints its report before the job limit cancels it. */
+function checkDeadline({ deadline, now = Date.now }, during) {
+  if (deadline !== undefined && now() >= deadline) {
+    stop('Publication deadline', `The publish job's ${PUBLISH_DEADLINE_MINUTES}-minute deadline passed ${during}; it stops waiting and prints the recovery report.`);
+  }
+}
+
+/**
+ * Watches `npm publish` output as it streams: keeps its last `limit` characters, for a stop message, and notes whether npm
+ * printed that the package is being processed (npm prints it on stderr), even when the notice spans two chunks.
+ */
+export function publishOutputWatcher(limit = 4000) {
+  let tail = '';
+  let processing = false;
+  return {
+    take(chunk) {
+      tail = `${tail}${chunk}`.slice(-limit);
+      processing ||= processingNotice.test(tail);
+    },
+    get tail() { return tail; },
+    get processing() { return processing; },
+  };
+}
+
 /**
  * Reads back a publish: the version document first (integrity and provenance),
  * then the packument's dist-tags, each with bounded retries for CDN propagation.
  * Defaults allow about 15 minutes for the version and 15 more for the dist-tags: npm has taken 8 minutes to show a 3 MB
- * tarball it accepted. `processing` says npm printed that the package is being processed, which a timeout then repeats.
+ * tarball it accepted. `processing` says npm printed that the package is being processed, which either timeout then
+ * repeats. `io.deadline` (with `io.now`) stops either wait early (`poll`).
  */
 export async function readBack({ name = PACKAGE_NAME, version, expectedIntegrity, recorded, processing = false }, {
   versionAttempts = 61,
@@ -331,7 +366,7 @@ export async function readBack({ name = PACKAGE_NAME, version, expectedIntegrity
     if (retried(url, read)) return undefined;
     const packument = packumentOf(name, read);
     return judgeDistTags({ name, version, recorded, packument }) === 'done' ? packument['dist-tags'] : undefined;
-  }, { attempts: tagAttempts, intervalMs, ...io });
+  }, { attempts: tagAttempts, intervalMs, hint, ...io });
 
   return { ...versionResult, distTags };
 }
@@ -562,7 +597,7 @@ function readAudit(audit) {
  */
 export async function verifyPublished({
   packages, sourceCommit, environment = process.env, run = runNpm, installAttempts = 10, auditAttempts = installAttempts, intervalMs = 30_000,
-  sleep = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log,
+  sleep = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log, deadline, now,
 }) {
   const title = 'Post-publication check failed';
   const project = mkdtempSync(join(tmpdir(), 'muxui-published-'));
@@ -581,7 +616,7 @@ export async function verifyPublished({
       if (install.status === 0) return true;
       log(`npm install failed: ${npmOutput(install).split('\n').at(-1)}`);
       return undefined;
-    }, { attempts: installAttempts, intervalMs, sleep, log });
+    }, { attempts: installAttempts, intervalMs, sleep, log, deadline, now });
     const lock = JSON.parse(readFileSync(join(project, 'package-lock.json'), 'utf8'));
     for (const { name, version, integrity } of packages) {
       const installed = lock.packages?.[`node_modules/${name}`];
@@ -600,7 +635,7 @@ export async function verifyPublished({
       if (auditRuns === auditAttempts) stop(title, `npm audit signatures failed ${auditAttempts} times; last with ${failure}`);
       log(`npm audit signatures failed with ${failure}`);
       return undefined;
-    }, { attempts: auditAttempts, intervalMs, sleep, log });
+    }, { attempts: auditAttempts, intervalMs, sleep, log, deadline, now });
     const named = (entries) => entries.map((entry) => `${entry.name}@${entry.version}`).join(', ');
     // Every package either list names is reported, not only the first list's.
     const flagged = [...result.invalid, ...result.missing];
@@ -694,10 +729,11 @@ function note(ledger, name, { versionRead, packageRead } = {}) {
  * First every package is preflighted (read-only), so a collision or drift anywhere in the set stops the release before
  * the first publish. So does a first publish (the package is absent) when there is no `token`: such a package cannot
  * publish through trusted publishing, and nothing falls back. Then for each package: the drift recheck, `publish(package,
- * { token })` (the injected `npm publish`, which may return what npm printed; `token` is given to a first publish only, an
+ * { token })` (the injected `npm publish`, which may return { processing }; `token` is given to a first publish only, an
  * existing package publishes through OIDC), and the registry read-back of its integrity, provenance, and dist-tags. Last,
  * `verifyPublished` checks the whole set as a consumer installs it, against `sourceCommit`. Every registry read is noted in
- * a ledger (`createLedger`). Returns { verified, notices }: the packages read back, and the preflight's lower-than notices.
+ * a ledger (`createLedger`), and every wait stops at the deadline (`PUBLISH_DEADLINE_MINUTES` after the start, or
+ * `deadlineMs`). Returns { verified, notices }: the packages read back, and the preflight's lower-than notices.
  * A failure rethrows with `error.progress` = { attempted, verified, failed, notices, preflight, ledger }: the packages whose
  * publish was attempted (with the preflight's dist-tags, and whether npm said it is still processing them), those whose
  * read-back passed, the one that failed with the phase it failed in (`verify`, with no package, for the final check, plus
@@ -707,7 +743,8 @@ function note(ledger, name, { versionRead, packageRead } = {}) {
 export async function publishSet({ packages, publish, token, sourceCommit, ...options }) {
   const log = options.log ?? console.log;
   const ledger = createLedger(packages);
-  const io = { ...options, ledger };
+  const now = options.now ?? Date.now;
+  const io = { ...options, ledger, now, deadline: now() + (options.deadlineMs ?? PUBLISH_DEADLINE_MINUTES * 60_000) };
   const progress = { attempted: [], verified: [], failed: null, notices: [], preflight: {}, ledger };
   const recorded = new Map();
   for (const { name, version } of packages) {
@@ -739,6 +776,7 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...op
     const { name, version, integrity } = pkg;
     let phase = 'recheck';
     try {
+      checkDeadline(io, `before ${name}@${version} was published`);
       log(`Publishing ${name}@${version} (${index + 1} of ${packages.length})`);
       assertNoDrift(recorded.get(name), await preflight(version, io, name));
       log(`No drift since the preflight: ${name} ${describe(recorded.get(name))}`);
@@ -749,9 +787,13 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...op
       // Only a package that does not exist yet gets the token; an existing one publishes through OIDC.
       const first = recorded.get(name).kind === 'first';
       log(`Authentication for ${name}: ${first ? 'temporary npm token (first publish)' : 'trusted publishing (OIDC)'}`);
-      // `publish` returns what npm printed, if anything.
-      const output = await publish(pkg, { token: first ? token : undefined });
-      attempt.processing = processingNotice.test(String(output ?? ''));
+      // `publish` may return { processing }: whether npm said the package is being processed. A failed publish carries it too.
+      try {
+        attempt.processing = (await publish(pkg, { token: first ? token : undefined }))?.processing === true;
+      } catch (error) {
+        attempt.processing = error.processing === true;
+        throw error;
+      }
       if (attempt.processing) log(`npm says ${name}@${version} is being processed and may take a few minutes to become available; the read-back waits for it.`);
       phase = 'read-back';
       log(`Read back ${name}@${version}`);
@@ -771,7 +813,7 @@ export async function publishSet({ packages, publish, token, sourceCommit, ...op
   // Every package is published and read back; last, what a consumer installs from the registry, with its signatures.
   try {
     await verifyPublished({
-      packages: progress.verified, sourceCommit, environment: io.environment, run: io.runNpm, installAttempts: io.installAttempts, intervalMs: io.intervalMs, sleep: io.sleep, log,
+      packages: progress.verified, sourceCommit, environment: io.environment, run: io.runNpm, installAttempts: io.installAttempts, intervalMs: io.intervalMs, sleep: io.sleep, log, deadline: io.deadline, now,
     });
   } catch (error) {
     const failure = error instanceof NpmPublicationError ? error : new NpmPublicationError('Post-publication check failed', error.message);
@@ -913,21 +955,30 @@ export function publishEnvironment(environment, token) {
 
 // `npm publish` of one candidate tarball, to the dist-tag of the verified release manifest (the tarball's publishConfig
 // carries the same one). Run outside the checkout so npm reads no project config; the registry and the candidate's
-// publishConfig pin the destination, and no registry-url is set, so no .npmrc is written. npm's output is shown as it
-// printed it once the command ends, and returned, so the read-back knows when npm said the package is still processing.
+// publishConfig pin the destination, and no registry-url is set, so no .npmrc is written. npm's output streams to the job
+// log as it arrives, so a stalled publish shows its last line; it is also watched for npm's processing notice, which the
+// result (or the error) carries as `processing`. A publish still running after 10 minutes is stopped.
 function npmPublish({ file, distTag }, environment, { token }) {
-  const result = spawnSync('npm', ['publish', file, '--tag', distTag, '--provenance', '--access', 'public', `--registry=${REGISTRY}`], {
-    cwd: environment.RUNNER_TEMP,
-    env: publishEnvironment(environment, token),
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 64 * 1024 * 1024,
+  return new Promise((resolve, reject) => {
+    const watcher = publishOutputWatcher();
+    const child = spawn('npm', ['publish', file, '--tag', distTag, '--provenance', '--access', 'public', `--registry=${REGISTRY}`], {
+      cwd: environment.RUNNER_TEMP,
+      env: publishEnvironment(environment, token),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    child.stdout.on('data', (chunk) => { process.stdout.write(chunk); watcher.take(chunk); });
+    child.stderr.on('data', (chunk) => { process.stderr.write(chunk); watcher.take(chunk); });
+    const timer = setTimeout(() => child.kill('SIGTERM'), publishTimeoutMs);
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(Object.assign(error, { processing: watcher.processing }));
+    });
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      if (code === 0) resolve({ processing: watcher.processing });
+      else reject(Object.assign(new Error(`npm publish exited with ${signal ?? code}: ${watcher.tail.trim().slice(-2000)}`), { processing: watcher.processing }));
+    });
   });
-  process.stdout.write(result.stdout ?? '');
-  process.stderr.write(result.stderr ?? '');
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`npm publish exited with ${result.signal ?? result.status}: ${npmOutput(result)}`);
-  return `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
 }
 
 /** The temporary NPM_TOKEN of this run, or undefined (an unset secret is an empty string). Taken out of the environment. */

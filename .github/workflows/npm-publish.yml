@@ -355,8 +355,9 @@ jobs:
     runs-on: ubuntu-latest
     # The read-back allows about 15 minutes for a version and 15 for its dist-tags, so up to about 120 minutes
     # for the four packages; the post-publication install and signature audit retry for about 5 minutes each.
-    # 180 leaves margin for the publishes, setup and slow registry reads. A job that times out prints no
-    # recovery report, so this stays above the worst case the waits allow.
+    # A job that times out prints no recovery report, so publish-set stops waiting at 150 minutes
+    # (PUBLISH_DEADLINE_MINUTES) and prints it; 180 covers an npm command still running then
+    # (npm publish is stopped at 10 minutes), the report's reads, and setup.
     timeout-minutes: 180
     # The environment scopes the temporary NPM_TOKEN secret, limits deployments to main, and records
     # them. It has no required reviewer. One job publishes the whole set.
