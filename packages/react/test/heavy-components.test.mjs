@@ -13,7 +13,7 @@ import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normaliz
 import { Resizable, ResizableHandle, ResizablePanel } from '../src/supplemental/resizable.ts';
 import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxNext, LightboxPopup, LightboxTrigger } from '../src/supplemental/lightbox.ts';
 import { installDom } from './support/dom.mjs';
-import { assertLinearTime } from './support/linear-time.mjs';
+import { assertLinearWork } from './support/linear-work.mjs';
 
 function reactProps(element) {
   const key = Object.keys(element).find((name) => name.startsWith('__reactProps'));
@@ -244,16 +244,21 @@ test('TextEditor refuses a mailto link that names a user and password, as the ea
   }
 });
 
-test('TextEditor checks a megabyte-long mailto address in linear time', () => {
+// The editor's module, which the work counts below load in processes of their own.
+const EDITOR = new URL('../src/text-editor/index.ts', import.meta.url);
+
+test('TextEditor checks a long mailto address with linear work', async (context) => {
+  // A quadratic check adds four times as much work from 4,000 to 8,000 colons as from 2,000 to 4,000; the earlier pattern
+  // did not finish a megabyte within a minute.
+  await assertLinearWork('mailto', EDITOR, (size) => {
+    const href = `mailto:${':'.repeat(size)}`;
+    return [['isTextEditorDocument', documentWithLink(href)], ['normalizeTextEditorDocument', documentWithLink(href)], ['isTextEditorDocument', documentWithLink(`${href}@example.com`)]];
+  }, 2_000, { log: (line) => context.diagnostic(line) });
   const href = `mailto:${':'.repeat(1_000_000)}`;
-  const started = performance.now();
   assert.equal(isTextEditorDocument(documentWithLink(href)), true);
   assert.deepEqual(normalizeTextEditorDocument(documentWithLink(href)), documentWithLink(href));
   // With an @ after them, the colons read as a user name and password, and the address is refused.
   assert.equal(isTextEditorDocument(documentWithLink(`${href}@example.com`)), false);
-  const elapsed = performance.now() - started;
-  // The earlier pattern did not finish this within a minute; a linear check takes well under a second.
-  assert.ok(elapsed < 5_000, `the checks took ${Math.round(elapsed)} ms`);
 });
 test('Resizable is server-renderable with separator ARIA bounds', () => {
   const html = renderToStaticMarkup(React.createElement(Resizable, { defaultSizes: { left: 40, right: 60 } }, React.createElement(ResizablePanel, { id: 'left', minSize: 20 }), React.createElement(ResizableHandle, { id: 'split', before: 'left', after: 'right', 'aria-label': 'Resize panes' }), React.createElement(ResizablePanel, { id: 'right', minSize: 20 })));
@@ -1790,21 +1795,15 @@ test('normalizeTextEditorUrl applies the rule that the link and image commands e
   }
 });
 
-test('TextEditor looks for a user name in a mailto address in linear time, so a megabyte of colons takes no minutes', () => {
-  // From 100 kB to a megabyte of colons: a quadratic check takes a hundred times as long, and minutes.
-  const checked = assertLinearTime('mailto', (size) => {
+test('normalizeTextEditorUrl looks for a user name in a mailto address with linear work', async (context) => {
+  await assertLinearWork('mailto', EDITOR, (size) => {
     const href = `mailto:${':'.repeat(size)}`;
-    const document = { type: 'doc', content: [paragraph(text('x', [linkMark(href)]))] };
-    return () => ({
-      href, document, kept: normalizeTextEditorUrl(href, 'link'), valid: isTextEditorDocument(document), normalized: normalizeTextEditorDocument(document),
-      named: normalizeTextEditorUrl(`${href}@example.com`, 'link'),
-    });
-  }, 100_000);
-  assert.equal(checked.kept, checked.href);
-  assert.equal(checked.valid, true);
-  assert.deepEqual(checked.normalized, checked.document);
+    return [['normalizeTextEditorUrl', href, 'link'], ['normalizeTextEditorUrl', `${href}@example.com`, 'link']];
+  }, 2_000, { log: (line) => context.diagnostic(line) });
+  const href = `mailto:${':'.repeat(1_000_000)}`;
+  assert.equal(normalizeTextEditorUrl(href, 'link'), href);
   // With an @ after them, the colons read as a user name and password, and the address is refused.
-  assert.equal(checked.named, null);
+  assert.equal(normalizeTextEditorUrl(`${href}@example.com`, 'link'), null);
 });
 
 // Mounts a TextEditor with a selection bar in its own jsdom. The editor text is
