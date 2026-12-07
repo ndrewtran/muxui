@@ -1766,7 +1766,9 @@ function writeBlock(node: TextEditorBlockNode, depth: number, variant: number): 
         if (run > longest) longest = run;
       }
       const marker = fence.repeat(Math.max(3, longest + 1));
-      return [`${marker}${language.replace(/[\\&]/g, '\\$&')}`, ...(code === '' ? [] : code.split('\n')), marker];
+      // A language that starts with the fence character would lengthen the fence, so a space parts them.
+      const info = `${language.startsWith(fence) ? ' ' : ''}${language.replace(/[\\&]/g, '\\$&')}`;
+      return [`${marker}${info}`, ...(code === '' ? [] : code.split('\n')), marker];
     }
     case 'image': {
       const src = typeof node.attrs?.src === 'string' ? normalizeAddress(node.attrs.src, 'image') : null;

@@ -105,6 +105,9 @@ test('fenced code keeps its language and text, with a fence longer than any run 
   roundTrip('```js\nconst a = `x`;\n```', doc(code('const a = `x`;', 'js')));
   roundTrip('````\n```\n````', doc(code('```')));
   roundTrip('~~~a`b\nx\n~~~', doc(code('x', 'a`b')));
+  // A language that starts with a tilde would join a tilde fence, so a space parts them.
+  roundTrip('~~~ ~a`b\nx\n~~~', doc(code('x', '~a`b')));
+  roundTrip('```~a\nx\n```', doc(code('x', '~a')));
   roundTrip('```js title="x"\ny\n```', doc(code('y', 'js')), '```js\ny\n```');
   roundTrip('```\n\n\n```', doc(code('\n')));
   roundTrip('```\n```', doc(code('')));
