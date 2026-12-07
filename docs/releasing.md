@@ -37,6 +37,11 @@ For a non-rc set, packing also:
   (`pnpm add @muxui/react`, no `@next`). The repository's READMEs keep the rc
   guidance.
 
+An rc set packs each README with its install guidance unchanged, but where the
+source still says the package ships only as rc prereleases, or that `latest`
+points at its first version, the packed README says that non-rc releases ship on
+`latest` instead.
+
 ## Dry run
 
 Dispatch it on `main` at the release commit; only a main dry run can be
@@ -102,12 +107,15 @@ explicit yes for that exact release.
 ## Recovery from a partial publish
 
 The failed run prints a recovery plan and runs none of it. Recovery is the next
-four-package release, prepared from what the registry holds:
+four-package release, prepared from what the registry holds. Each row says what
+recovery read, not more:
 
 - `not-attempted`: the next release keeps that version.
-- `healthy` (candidate bytes and provenance on npm): stays published; the next
+- `healthy` (the version read back with the candidate integrity, SLSA provenance
+  metadata and the dist-tags the release expected): stays published; the next
   release moves it to its next rc, or for a non-rc release its next patch
-  version (`0.0.1` to `0.0.2`).
+  version (`0.0.1` to `0.0.2`). Signatures are verified only by the
+  post-publication check.
 - `bad-bytes` (another integrity on npm): deprecate with Andrew's yes, then move
   to the next rc or patch. A version listed without an integrity is `unverified`,
   not `bad-bytes`, until its bytes can be compared.
@@ -122,15 +130,18 @@ four-package release, prepared from what the registry holds:
 A version any read of the run found already published stays unavailable in its
 row for the rest of the run, whatever a later read returns, and the plan stops
 for a decision. Either registry endpoint showing it is enough, even when the
-other read fails, and so is a dist-tag the preflight recorded at it. The plan preflights every version it would propose, even when another row has
-already stopped it, so no row keeps or moves to a version nothing has read. The dist-tags each of those reads finds count for its package
-whatever the read says of the proposed version. A version the registry refuses
-(already published, or drift) is marked unavailable in its row, one it cannot
-read is marked unknown, and either way the plan stops for a decision; otherwise it prints
-the next `MUXUI_RELEASE_VERSIONS`; dispatch a new dry run with those versions. An rc
-plan never moves `latest`. After a failed non-rc release, `latest` stays where
-each attempted publish left it; nothing re-tags it by hand, and only the next
-non-rc release (with Andrew's yes) moves it again.
+other read fails, and so is a dist-tag the preflight recorded at it.
+
+The plan then preflights every version it would propose, even when another row
+has already stopped it; until then a proposed version is provisional. The
+dist-tags each of those reads finds count for its package whatever the read says
+of the proposed version. A version the registry refuses (already published, or
+drift) is marked unavailable in its row, one it cannot read is marked unknown,
+and either way the plan stops for a decision; otherwise it prints the next
+`MUXUI_RELEASE_VERSIONS`; dispatch a new dry run with those versions. An rc plan
+never moves `latest`. After a failed non-rc release, `latest` stays where each
+attempted publish left it; nothing re-tags it by hand, and only the next non-rc
+release (with Andrew's yes) moves it again.
 
 ## Guards
 

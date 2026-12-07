@@ -773,9 +773,11 @@ async function distTagProblem({ name, version, recorded }, io) {
  * post-publication check) stops for a decision, never
  * as "nothing to do" and never as a republish of the same version, and the plan proposes no next release until it is
  * settled. So does `refused` (from `preflightNextRelease`): a proposed version the registry's current state does not admit,
- * which its package's row marks `unavailable` in place of the instruction to release it.
+ * which its package's row marks `unavailable` (or `unknown`, when the registry could not be read) in place of the
+ * instruction to release it. Until `checked` says the next-version preflight has run, every proposed version is marked
+ * provisional.
  */
-export function planRecovery({ set, assessed, failed = null, refused = [] }) {
+export function planRecovery({ set, assessed, failed = null, refused = [], checked = false }) {
   const byName = new Map(assessed.map((entry) => [entry.name, entry]));
   // A failed post-publication check holds every row it names (all landed rows when it names none), and any bad bytes,
   // until it is understood: no deprecation is recommended meanwhile.
@@ -787,17 +789,23 @@ export function planRecovery({ set, assessed, failed = null, refused = [] }) {
       ? { state: 'check-failed', bytes: assessment.state, reason: failed.reason ?? 'see the failure above' }
       : assessment;
     const after = fixForwardVersion(version, name);
+    // What recovery read of a landed version, in the words of what was checked: its version document, integrity and
+    // provenance metadata (not its signatures; the post-publication check verifies those), and its dist-tags.
+    const landed = bytes === 'bad-bytes' ? 'published bad bytes' : 'read back with the candidate integrity and SLSA provenance metadata';
+    const readBack = 'read back with the candidate integrity, SLSA provenance metadata and the expected dist-tags';
+    // A proposed version is provisional until the next-version preflight has read it.
+    const provisional = checked ? '' : ' (provisional until the next-version preflight runs)';
     // `held` is what the row says when the registry refuses its proposed next version: the instruction to release it is dropped.
-    const tagsUnsettled = `${bytes === 'bad-bytes' ? 'published bad bytes' : 'published and verified'}, but its dist-tags are not what the release expected (${reason}); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then`;
+    const tagsUnsettled = `${landed}, but its dist-tags are not what the release expected (${reason}); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then`;
     // `proposed` is the version the row's next release would publish, which a refusal is matched against.
     const action = {
-      'not-attempted': { deprecate: false, nextVersion: version, text: `never attempted; the next release keeps ${version}`, held: 'never attempted' },
-      healthy: { deprecate: false, nextVersion: after, text: `published and verified; stays published and is not deprecated; the next release moves to ${after}`, held: 'published and verified; stays published and is not deprecated' },
-      'bad-bytes': { deprecate: true, nextVersion: after, text: `published bad bytes; deprecate ${version} (with Andrew's yes) and move to ${after}`, held: `published bad bytes; deprecate ${version} (with Andrew's yes)` },
+      'not-attempted': { deprecate: false, nextVersion: version, text: `never attempted; the next release keeps ${version}${provisional}`, held: 'never attempted' },
+      healthy: { deprecate: false, nextVersion: after, text: `${readBack}; stays published and is not deprecated; the next release moves to ${after}${provisional}`, held: `${readBack}; stays published and is not deprecated` },
+      'bad-bytes': { deprecate: true, nextVersion: after, text: `published bad bytes; deprecate ${version} (with Andrew's yes) and move to ${after}${provisional}`, held: `published bad bytes; deprecate ${version} (with Andrew's yes)` },
       unattested: { deprecate: false, text: 'published the candidate bytes without provenance; stop for a decision, and deprecate nothing automatically' },
       unverified: { deprecate: false, text: `${reason ?? 'the publish may have landed and is not visible yet'}; stop for a decision, re-check the registry later, do not republish this version, and deprecate nothing until it is known` },
       'tags-unsettled': { deprecate: false, text: tagsUnsettled, held: tagsUnsettled, proposed: after },
-      'check-failed': { deprecate: false, text: `${bytes === 'bad-bytes' ? 'published bad bytes' : 'read back with the candidate integrity and SLSA provenance metadata'}, but the post-publication check failed on it (${reason}); stop for a decision, and deprecate nothing until the failure is understood` },
+      'check-failed': { deprecate: false, text: `${landed}, but the post-publication check failed on it (${reason}); stop for a decision, and deprecate nothing until the failure is understood` },
     }[state];
     const { held, proposed = action.nextVersion, ...row } = action;
     const refusal = proposed === undefined ? undefined : refused.find((entry) => entry.name === name && entry.version === proposed);
@@ -828,7 +836,7 @@ export function planRecovery({ set, assessed, failed = null, refused = [] }) {
       ...packages.filter(({ deprecate }) => deprecate).map(({ name, text }) => `${name}: ${text}`),
       unsettled
         ? 're-check the registry until every package above is settled, then prepare the next release from it'
-        : `prepare the next release of all four packages at ${nextVersions}, with a new dry run and a new release manifest; no record is rewritten`,
+        : `prepare the next release of all four packages at ${nextVersions}${checked ? '' : ' once the next-version preflight admits them'}, with a new dry run and a new release manifest; no record is rewritten`,
       latest,
     ],
   };
@@ -891,18 +899,16 @@ export async function recoverPublication({ set, progress = {} }, io = {}) {
   // Every row that proposes a version is checked, even when another row has already stopped the plan, so no row says a
   // release keeps or moves to a version nothing has read.
   const { refused, packuments } = await preflightNextRelease(plan.packages.filter(({ nextVersion }) => nextVersion !== undefined), io);
-  let unsettled = false;
   // The dist-tags the final preflight read count whatever it concluded of the proposed version.
   const reassessed = assessed.map((entry) => {
     if (!packuments.has(entry.name) || (entry.state !== 'healthy' && entry.state !== 'bad-bytes')) return entry;
     const expected = expectedDistTags(attempted.find(({ name }) => name === entry.name));
     const tags = packuments.get(entry.name)?.['dist-tags'] ?? null;
     if (tags && Object.keys(tags).sort().join() === 'latest,next' && tags.latest === expected.latest && tags.next === expected.next) return entry;
-    unsettled = true;
     const reason = `the final preflight read dist-tags ${JSON.stringify(tags)}; expected latest=${expected.latest} next=${expected.next}`;
     return { name: entry.name, version: entry.version, state: 'tags-unsettled', bytes: entry.state, reason };
   });
-  return !unsettled && refused.length === 0 ? plan : planRecovery({ set, assessed: reassessed, failed, refused: [...taken, ...refused] });
+  return planRecovery({ set, assessed: reassessed, failed, refused: [...taken, ...refused], checked: true });
 }
 
 /** A step summary's lines for the preflight's lower-than notices, if any. */

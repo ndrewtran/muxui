@@ -71,14 +71,24 @@ const latestGuidance = [
   ],
 ];
 const nextInstall = /(@muxui\/[a-z0-9-]+)@next\b/gu;
+// What an rc release packs in place of the passages written when every release was an rc, which stopped being true once
+// `latest` carried a non-rc release. A README that no longer holds them packs unchanged.
+const nextGuidance = [
+  [
+    latestGuidance[0][0],
+    'This version is a `-rc.N` release candidate on the `next` dist-tag of npm;\nnon-rc releases ship on `latest`. Every export is experimental, and no stable\nor support claim is made: `latest` is a release channel, not a support claim.',
+  ],
+  [latestGuidance[3][0], ' Non-rc releases ship on `latest`, a release channel and not a stable or support claim.'],
+];
 
 /**
- * The README `name` packs for a release to `distTag`. The rc channel (`next`) packs the source README unchanged. A non-rc
+ * The README `name` packs for a release to `distTag`. The rc channel (`next`) packs the source README with `nextGuidance`
+ * applied. A non-rc
  * release (`latest`) installs without a dist-tag (`pnpm add @muxui/react`) and describes the `latest` channel; it throws
  * unless the source README holds the rc guidance it replaces.
  */
 export function channelReadme(text, { name, distTag }) {
-  if (distTag === 'next') return text;
+  if (distTag === 'next') return nextGuidance.reduce((rewritten, [from, to]) => rewritten.replace(from, to), text);
   if (distTag !== 'latest') throw new Error(`P2_1_PACK_GUIDANCE_INVALID: ${name}: no README guidance for the dist-tag ${JSON.stringify(distTag)}`);
   let rewritten = text;
   let replaced = 0;

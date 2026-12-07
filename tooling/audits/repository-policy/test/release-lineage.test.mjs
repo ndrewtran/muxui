@@ -686,10 +686,15 @@ test('npm-publish.yml requires all four versions and preflights them against the
 // verifies, with that manifest's dist-tag, and only then is the candidate announced.
 test('release-prepare.mjs rehearses the publish after the manifest verifies, to the verified manifest\'s dist-tag', () => {
   const source = readFileSync(resolve(import.meta.dirname, '../src/release-prepare.mjs'), 'utf8');
-  const rehearsal = source.indexOf("spawnSync('npm', ['publish', file, '--dry-run', '--tag', verifiedManifest.publication.distTag,");
-  assert.ok(rehearsal > 0, 'the rehearsal takes --tag from the verified manifest');
-  assert.equal(source.indexOf("'--dry-run'"), rehearsal + "spawnSync('npm', ['publish', file, ".length, 'there is one rehearsal');
-  assert.ok(source.indexOf('verifyPortfolioRelease({') < rehearsal, 'it runs after the manifest verifies');
-  assert.ok(source.indexOf('const file = join(outputDirectory, tarballFileName(name, versions.get(name)));') < rehearsal, 'on the written tarballs');
-  assert.ok(rehearsal < source.indexOf('console.log(`Release candidate written to ${outputDirectory}`)'), 'before the candidate is announced');
+  // Where `text` occurs in the source, which it must, exactly once.
+  const at = (text, why) => {
+    const index = source.indexOf(text);
+    assert.ok(index >= 0 && source.indexOf(text, index + 1) === -1, `${why}: ${text} occurs exactly once`);
+    return index;
+  };
+  const rehearsal = at("spawnSync('npm', ['publish', file, '--dry-run', '--tag', verifiedManifest.publication.distTag,", 'the rehearsal takes --tag from the verified manifest');
+  assert.equal(source.split("'--dry-run'").length, 2, 'there is one rehearsal');
+  assert.ok(at('verifyPortfolioRelease({', 'the manifest verifies') < rehearsal, 'it runs after the manifest verifies');
+  assert.ok(at('const file = join(outputDirectory, tarballFileName(name, versions.get(name)));', 'the written tarballs') < rehearsal, 'on the written tarballs');
+  assert.ok(rehearsal < at('console.log(`Release candidate written to ${outputDirectory}`)', 'the candidate is announced'), 'before the candidate is announced');
 });

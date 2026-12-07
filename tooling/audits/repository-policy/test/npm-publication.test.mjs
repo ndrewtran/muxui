@@ -21,6 +21,8 @@ const [schema, catalog, tooling, react] = names;
 // The first portfolio release: the three new packages' rc.1 and @muxui/react's next number.
 const first = { schema: '0.6.0-rc.1', catalog: '3.0.0-rc.1', tooling: '1.1.0-rc.1', react: '0.1.0-rc.5' };
 const versionOf = { [schema]: first.schema, [catalog]: first.catalog, [tooling]: first.tooling, [react]: first.react };
+// What the recovery plan says of a healthy package: what recovery read of it.
+const readBack = 'read back with the candidate integrity, SLSA provenance metadata and the expected dist-tags';
 // What the recovery plan says of an attempted package the registry does not show.
 const unverifiedPlan = 'the publish may have landed and is not visible yet; stop for a decision, re-check the registry later, do not republish this version, and deprecate nothing until it is known';
 const draftIntegrity = (character) => `sha512-${character.repeat(86)}==`;
@@ -292,8 +294,8 @@ test('E-P2.1-06 rehearsal: a refused publish after earlier packages published st
   const plan = lines.filter((line) => /^- |^\d+\. |^Recovery plan/u.test(line));
   assert.deepEqual(plan.slice(0, 5), [
     'Recovery plan (a plan only; nothing was deprecated, unpublished, or re-tagged):',
-    `- ${schema}@${first.schema}: healthy; published and verified; stays published and is not deprecated; the next release moves to 0.6.0-rc.2`,
-    `- ${catalog}@${first.catalog}: healthy; published and verified; stays published and is not deprecated; the next release moves to 3.0.0-rc.2`,
+    `- ${schema}@${first.schema}: healthy; ${readBack}; stays published and is not deprecated; the next release moves to 0.6.0-rc.2`,
+    `- ${catalog}@${first.catalog}: healthy; ${readBack}; stays published and is not deprecated; the next release moves to 3.0.0-rc.2`,
     `- ${tooling}@${first.tooling}: unverified; ${unverifiedPlan}`,
     `- ${react}@${first.react}: not-attempted; never attempted; the next release keeps ${first.react}`,
   ]);
@@ -301,7 +303,7 @@ test('E-P2.1-06 rehearsal: a refused publish after earlier packages published st
   assert.ok(plan.some((line) => /re-check the registry until every package above is settled/u.test(line)));
   assert.ok(!lines.some((line) => line.startsWith('Next release:')));
   assert.ok(!plan.some((line) => /deprecate \S+@|deprecate \d/u.test(line.replace(/deprecate nothing until|is not deprecated/gu, ''))));
-  assert.ok(registry.writes.every(({ op }) => op === 'publish'), 'the fake registry saw publishes only');
+  assert.deepEqual(registry.writes.map(({ op, name }) => `${op} ${name}`), [`publish ${schema}`, `publish ${catalog}`], 'recovery wrote nothing');
 
   // Fix forward in a new dispatch, once a later look at the registry settled tooling as never published: it and react keep
   // their versions; the packages that did publish move to their next rc. The tuple is verified again against a new manifest, and the first release's record is untouched.
@@ -315,7 +317,6 @@ test('E-P2.1-06 rehearsal: a refused publish after earlier packages published st
     `${schema}@${first.schema}`, `${catalog}@${first.catalog}`, `${schema}@0.6.0-rc.2`, `${catalog}@3.0.0-rc.2`, `${tooling}@${first.tooling}`, `${react}@${first.react}`,
   ]);
   assert.equal(readFileSync(join(candidate.directory, PORTFOLIO_MANIFEST_FILE), 'utf8'), before, 'no record is rewritten');
-  assert.ok(registry.writes.every(({ op }) => op === 'publish'));
 });
 
 test('E-P2.1-06 rehearsal: a failed read-back deprecates only the version that published bad bytes and fixes it forward', async () => {
@@ -326,7 +327,7 @@ test('E-P2.1-06 rehearsal: a failed read-back deprecates only the version that p
   assert.deepEqual(registry.writes.map(({ name }) => name), [schema, catalog]);
   const plan = lines.filter((line) => /^- |^\d+\. |^Recovery plan/u.test(line));
   assert.deepEqual(plan.slice(1, 5), [
-    `- ${schema}@${first.schema}: healthy; published and verified; stays published and is not deprecated; the next release moves to 0.6.0-rc.2`,
+    `- ${schema}@${first.schema}: healthy; ${readBack}; stays published and is not deprecated; the next release moves to 0.6.0-rc.2`,
     `- ${catalog}@${first.catalog}: bad-bytes; published bad bytes; deprecate ${first.catalog} (with Andrew's yes) and move to 3.0.0-rc.2`,
     `- ${tooling}@${first.tooling}: not-attempted; never attempted; the next release keeps ${first.tooling}`,
     `- ${react}@${first.react}: not-attempted; never attempted; the next release keeps ${first.react}`,
@@ -344,7 +345,7 @@ test('E-P2.1-06 rehearsal: a failed read-back deprecates only the version that p
   }
   assert.deepEqual(admitted, ['later', 'later', 'first', 'later']);
   assert.equal(plan.filter((line) => /: published bad bytes; deprecate/u.test(line)).length, 1);
-  assert.ok(registry.writes.every(({ op }) => op === 'publish'));
+  assert.deepEqual(registry.writes.map(({ name }) => name), [schema, catalog], 'recovery and the preflights wrote nothing');
 });
 
 test('E-P2.1-06 rehearsal: a read-back that cannot see the version, or sees it unattested, is a decision and not a deprecation', async () => {
@@ -354,7 +355,8 @@ test('E-P2.1-06 rehearsal: a read-back that cannot see the version, or sees it u
   const unattested = await failedRun({ faults: { unattested: [catalog] } });
   assert.equal(unattested.error.title, 'Provenance missing');
   assert.ok(unattested.lines.includes(`- ${catalog}@${first.catalog}: unattested; published the candidate bytes without provenance; stop for a decision, and deprecate nothing automatically`));
-  for (const { registry } of [lagging, unattested]) assert.ok(registry.writes.every(({ op }) => op === 'publish'));
+  assert.deepEqual(lagging.registry.writes.map(({ name }) => name), [schema, catalog, tooling], 'recovery wrote nothing');
+  assert.deepEqual(unattested.registry.writes.map(({ name }) => name), [schema, catalog], 'recovery wrote nothing');
 });
 
 test('E-P2.1-06 rehearsal: a publish that errored after npm accepted it is unverified, never absent, and never republished', async () => {
@@ -363,7 +365,7 @@ test('E-P2.1-06 rehearsal: a publish that errored after npm accepted it is unver
   assert.deepEqual(registry.writes.map(({ name }) => name), [schema, catalog], 'the publish landed, and nothing later was attempted');
   const plan = lines.filter((line) => /^- |^\d+\. |^Recovery plan/u.test(line));
   assert.deepEqual(plan.slice(1, 5), [
-    `- ${schema}@${first.schema}: healthy; published and verified; stays published and is not deprecated; the next release moves to 0.6.0-rc.2`,
+    `- ${schema}@${first.schema}: healthy; ${readBack}; stays published and is not deprecated; the next release moves to 0.6.0-rc.2`,
     `- ${catalog}@${first.catalog}: unverified; ${unverifiedPlan}`,
     `- ${tooling}@${first.tooling}: not-attempted; never attempted; the next release keeps ${first.tooling}`,
     `- ${react}@${first.react}: not-attempted; never attempted; the next release keeps ${first.react}`,
@@ -391,6 +393,13 @@ test('a recovery plan deprecates a version only when the registry holds other by
   assert.equal(npm.planRecovery({ set, assessed: [] }).nextVersions, `${schema}=${first.schema},${catalog}=${first.catalog}`);
   for (const state of ['unattested', 'unverified']) assert.equal(npm.planRecovery({ set, assessed: [{ name: catalog, state }] }).nextVersions, null, state);
   assert.equal(npm.planRecovery({ set, assessed: [{ name: schema, state: 'healthy' }, { name: catalog, state: 'healthy' }], failed: { name: null, version: null, phase: 'verify' } }).nextVersions, null);
+  // A plan that has not preflighted its proposed versions marks them provisional; recovery's own plan has.
+  const unchecked = npm.planRecovery({ set, assessed: [{ name: schema, state: 'healthy' }] });
+  assert.match(unchecked.packages[0].text, /; the next release moves to 0\.6\.0-rc\.2 \(provisional until the next-version preflight runs\)$/u);
+  assert.match(unchecked.packages[1].text, /^never attempted; the next release keeps 3\.0\.0-rc\.1 \(provisional until the next-version preflight runs\)$/u);
+  assert.match(unchecked.steps.at(-2), /^prepare the next release of all four packages at .* once the next-version preflight admits them, /u);
+  const checked = npm.planRecovery({ set, assessed: [{ name: schema, state: 'healthy' }], checked: true });
+  assert.ok(![...checked.packages.map(({ text }) => text), ...checked.steps].some((line) => line.includes('next-version preflight')));
 });
 
 test('a recovery plan proposes no next release that the registry does not admit, such as a version published since the preflight', async () => {
@@ -791,8 +800,8 @@ test('a failed non-rc release fixes forward to the next patch, and its plan says
   assert.deepEqual(registry.packument(react)['dist-tags'], { latest: '0.1.0-rc.1', next: '0.1.0-rc.7' });
   const plan = lines.filter((line) => /^- |^\d+\. |^Recovery plan/u.test(line));
   assert.deepEqual(plan.slice(1, 3), [
-    `- ${schema}@0.0.1: healthy; published and verified; stays published and is not deprecated; the next release moves to 0.0.2`,
-    `- ${catalog}@0.0.1: healthy; published and verified; stays published and is not deprecated; the next release moves to 0.0.2`,
+    `- ${schema}@0.0.1: healthy; ${readBack}; stays published and is not deprecated; the next release moves to 0.0.2`,
+    `- ${catalog}@0.0.1: healthy; ${readBack}; stays published and is not deprecated; the next release moves to 0.0.2`,
   ]);
   assert.ok(plan.some((line) => /latest points wherever each attempted publish left it; no dist-tag is moved by hand, and only the next non-rc release moves latest again, with Andrew's explicit yes for that exact release/u.test(line)), plan.join('\n'));
   assert.ok(!plan.some((line) => /latest is not claimed or promoted/u.test(line)));
@@ -807,7 +816,7 @@ test('a failed non-rc release fixes forward to the next patch, and its plan says
   assert.deepEqual([...npm.parseVersionPairs(settled.nextVersions, publishSet).values()], ['0.0.2', '0.0.2', '0.0.1', '0.0.1']);
   // An rc plan keeps its own line about latest.
   assert.equal(npm.planRecovery({ set: [{ name: schema, version: first.schema }], assessed: [] }).steps.at(-1), 'latest is not claimed or promoted');
-  assert.ok(registry.writes.every(({ op }) => op === 'publish'));
+  assert.deepEqual(registry.writes.map(({ name }) => name), [schema, catalog], 'recovery wrote nothing');
 });
 
 test('a tarball with a top-level tag is refused before the publish job, which would otherwise move that tag', async () => {
@@ -858,7 +867,7 @@ test('a version collision at the preflight marks that version unavailable, and k
   });
   assert.deepEqual(refusedPlan.packages.map(({ nextVersion, unavailable }) => [nextVersion, unavailable]), [[undefined, '0.0.2'], [undefined, '0.0.2'], ['0.0.1', undefined], ['0.0.1', undefined]]);
   assert.deepEqual(refusedPlan.packages.slice(0, 2).map(({ text }) => text), [
-    'published and verified; stays published and is not deprecated; 0.0.2 is unavailable: the registry does not admit it for the next release, so stop for a decision',
+    `${readBack}; stays published and is not deprecated; 0.0.2 is unavailable: the registry does not admit it for the next release, so stop for a decision`,
     'published bad bytes; deprecate 0.0.1 (with Andrew\'s yes); 0.0.2 is unavailable: the registry does not admit it for the next release, so stop for a decision',
   ]);
   assert.equal(refusedPlan.nextVersions, null);
@@ -883,7 +892,7 @@ test('recovery calls a published package healthy only once a fresh read shows it
 
   // The version document is healthy, but the tags are not what the release expected: no healthy row and no tuple.
   const row = lines.find((line) => line.startsWith(`- ${schema}@0.0.1: `));
-  assert.equal(row, `- ${schema}@0.0.1: tags-unsettled; published and verified, but its dist-tags are not what the release expected (Expected next=0.6.0-rc.3 and latest=0.0.1; found {"latest":"0.0.1","next":"0.0.1"}. Any dist-tag drift stops for a decision.); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then`);
+  assert.equal(row, `- ${schema}@0.0.1: tags-unsettled; read back with the candidate integrity and SLSA provenance metadata, but its dist-tags are not what the release expected (Expected next=0.6.0-rc.3 and latest=0.0.1; found {"latest":"0.0.1","next":"0.0.1"}. Any dist-tag drift stops for a decision.); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then`);
   assert.ok(!lines.some((line) => line.includes('the next release moves to 0.0.2')));
   assert.ok(lines.some((line) => /re-check the registry until every package above is settled/u.test(line)));
   assert.ok(!lines.some((line) => line.startsWith('Next release:')), lines.join('\n'));
@@ -905,7 +914,7 @@ test('recovery calls a published package healthy only once a fresh read shows it
   const badBytes = npm.planRecovery({ set: [{ name: schema, version: '0.0.1' }], assessed: [{ name: schema, state: 'tags-unsettled', bytes: 'bad-bytes', reason: 'r' }] });
   assert.deepEqual([badBytes.packages[0].deprecate, badBytes.nextVersions], [false, null]);
   assert.match(badBytes.packages[0].text, /^published bad bytes, but its dist-tags are not what the release expected \(r\)/u);
-  assert.ok(registry.writes.every(({ op }) => op === 'publish'));
+  assert.deepEqual(registry.writes, [{ op: 'publish', name: schema, version: '0.0.1', tag: 'latest', auth: 'oidc' }], 'recovery wrote nothing');
 });
 
 test('recovery holds a published package to the dist-tags its final preflight reads, not only to the first read', async () => {
@@ -919,6 +928,7 @@ test('recovery holds a published package to the dist-tags its final preflight re
     failed: { name: catalog, version: '0.0.1', phase: 'recheck' },
   };
   const set = names.map((name) => ({ name, version: '0.0.1' }));
+  const writes = structuredClone(registry.writes);
   assert.equal((await npm.recoverPublication({ set, progress }, registry.io())).nextVersions, `${schema}=0.0.2,${catalog}=0.0.1,${tooling}=0.0.1,${react}=0.0.1`);
 
   // The registry flaps: schema's first tag read in recovery is right, the next (the final preflight's) shows next at 0.0.1.
@@ -935,10 +945,10 @@ test('recovery holds a published package to the dist-tags its final preflight re
   const plan = await npm.recoverPublication({ set, progress }, registry.io({ fetch: flapping }));
   assert.equal(schemaReads, 2, 'the fresh read, then the final preflight');
   assert.deepEqual(plan.packages.map(({ state }) => state), ['tags-unsettled', 'not-attempted', 'not-attempted', 'not-attempted']);
-  assert.equal(plan.packages[0].text, 'published and verified, but its dist-tags are not what the release expected (the final preflight read dist-tags {"latest":"0.0.1","next":"0.0.1"}; expected latest=0.0.1 next=0.6.0-rc.3); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then');
+  assert.equal(plan.packages[0].text, 'read back with the candidate integrity and SLSA provenance metadata, but its dist-tags are not what the release expected (the final preflight read dist-tags {"latest":"0.0.1","next":"0.0.1"}; expected latest=0.0.1 next=0.6.0-rc.3); stop for a decision, re-check the registry until they are, move no dist-tag by hand, and deprecate nothing until then');
   assert.equal(plan.nextVersions, null);
   assert.ok(!plan.steps.some((step) => step.startsWith('prepare the next release')));
-  assert.ok(registry.writes.every(({ op }) => op === 'publish'));
+  assert.deepEqual(registry.writes, writes, 'recovery wrote nothing');
 });
 
 test('a version any read of the run saw on the registry stays unavailable, whatever a later read returns', async () => {

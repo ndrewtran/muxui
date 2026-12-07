@@ -248,9 +248,14 @@ test('a release version stays within the numbers its caret range, its resolver, 
 test('the packed README installs from the dist-tag its release publishes to', () => {
   for (const { name, path } of publishSet.packages) {
     const source = readFileSync(resolve(repositoryRoot, path, 'README.md'), 'utf8');
-    // The repository's READMEs describe the rc channel, and an rc release packs them unchanged.
-    assert.equal(channelReadme(source, { name, distTag: 'next' }), source, name);
-    assert.equal(readmeChannelProblem(source, { name, distTag: 'next' }), null, name);
+    // The repository's READMEs describe the rc channel. An rc release packs them with the passage written when every
+    // release was an rc made true now that latest carries a non-rc release.
+    const next = channelReadme(source, { name, distTag: 'next' });
+    assert.equal(readmeChannelProblem(next, { name, distTag: 'next' }), null, name);
+    assert.doesNotMatch(next, /ships only as|points `latest` at/u, name);
+    assert.match(next, /[Nn]on-rc releases ship on\s+`latest`/u, name);
+    assert.equal(next.replace(/\s+/gu, ' ').includes('no stable'), true, name);
+    assert.equal(channelReadme(next, { name, distTag: 'next' }), next, `${name}: a README already true packs unchanged`);
     assert.match(readmeChannelProblem(source, { name, distTag: 'latest' }), /still installs from or describes the next dist-tag/u, name);
     const latest = channelReadme(source, { name, distTag: 'latest' });
     assert.equal(readmeChannelProblem(latest, { name, distTag: 'latest' }), null, name);
