@@ -122,7 +122,7 @@ export function classifyPreflight({ name = PACKAGE_NAME, version, versionStatus,
 
   if (packument === null) {
     if (rc === null) {
-      stop('Package absent', `${name} is absent, so a non-rc release cannot be its first publish: it would leave no next. Publish its rc.1 first.`);
+      stop('Package absent', `${name} is absent, so a non-rc release cannot be its first publish: it would leave no next.`);
     }
     if (rc !== 1) {
       stop('Package absent', `${name} is absent, so only ${base}-rc.1 can be a first publish; ${version} follows a published rc.`);
@@ -334,15 +334,20 @@ function jobStartedAt(environment) {
 
 /**
  * Watches `npm publish` output as it streams: keeps its last `limit` characters, for a stop message, and notes whether npm
- * printed that the package is being processed (npm prints it on stderr), even when the notice spans two chunks.
+ * printed that the package is being processed (npm prints it on stderr). Each chunk is searched whole, before the tail is
+ * truncated, together with the end of the same `stream`'s previous chunk, so the notice is found when it spans two chunks
+ * of one stream, whatever the other stream wrote between them.
  */
 export function publishOutputWatcher(limit = 4000) {
   let tail = '';
   let processing = false;
+  const overlaps = new Map();
   return {
-    take(chunk) {
+    take(chunk, stream = 'stdout') {
+      const text = `${overlaps.get(stream) ?? ''}${chunk}`;
+      processing ||= processingNotice.test(text);
+      overlaps.set(stream, text.slice(-200));
       tail = `${tail}${chunk}`.slice(-limit);
-      processing ||= processingNotice.test(tail);
     },
     get tail() { return tail; },
     get processing() { return processing; },
@@ -802,6 +807,8 @@ async function publishInOrder({ packages, publish, token, sourceCommit, ...optio
       state = await preflight(version, io, name);
     } catch (error) {
       progress.failed = { name, version, phase: 'preflight' };
+      // The dist-tags the stopped preflight read, which later reads may replace in the ledger.
+      progress.preflight[name] = { stopped: true, tags: ledger.get(name).tags };
       error.progress = progress;
       throw error;
     }
@@ -893,6 +900,16 @@ function tagsAllowed({ name, version, recorded, tags }) {
   }
 }
 const sameTags = (tags, expected) => Boolean(tags) && Object.keys(tags).sort().join() === 'latest,next' && tags.latest === expected.latest && tags.next === expected.next;
+/** What the preflight read of a package's dist-tags, as a row prints it. */
+function preflightText(state) {
+  if (!state) return 'nothing (it stopped before this package)';
+  if (state.stopped) {
+    const { tags } = state;
+    const read = tags === null ? 'the package absent' : tags === undefined ? 'no dist-tags' : (Object.keys(tags).sort().join() === 'latest,next' ? `latest=${tags.latest} next=${tags.next}` : JSON.stringify(tags));
+    return `${read}, and stopped at this package`;
+  }
+  return state.kind === 'first' ? 'the package absent' : `latest=${state.latest} next=${state.next}`;
+}
 const tagsText = (tags) => (tags === null ? 'the package was absent' : tags === undefined ? 'none read' : JSON.stringify(tags));
 
 /**
@@ -943,7 +960,7 @@ function reportRow({ name, version, candidate, entry, attempt, preflightState, f
       `  integrity: ${entry.integrities.length === 0 ? 'none readable' : entry.integrities.map((integrity) => `${integrity}${integrity === candidate ? ' (the candidate\'s)' : ''}`).join(', ')}${entry.integrities.some((integrity) => integrity !== candidate) ? `; the candidate's is ${candidate}` : ''}`,
       `  provenance metadata: ${entry.provenance ? (entry.missingProvenance ? 'seen, and missing in another read' : 'seen') : 'not seen'}`,
     ] : []),
-    `  dist-tags: last read ${tagsText(entry.tags)}; the preflight read ${preflightState ? (preflightState.kind === 'first' ? 'the package absent' : `latest=${preflightState.latest} next=${preflightState.next}`) : 'nothing (it stopped before this package)'}`,
+    `  dist-tags: last read ${tagsText(entry.tags)}; the preflight read ${preflightText(preflightState)}`,
     `  last reads: version document ${entry.versionRead}; package document ${entry.packageRead}`,
     ...(reasons.length > 0 ? ['  needs a decision because:', ...reasons.map((reason) => `    - ${reason}`)] : []),
   ];
@@ -954,8 +971,9 @@ function reportRow({ name, version, candidate, entry, attempt, preflightState, f
  * The recovery report of a failed publication (`progress`, from `publishSet`'s error) for the publish set `set` (in order,
  * with each candidate's `integrity`). Recovery reads each package's version document and package document once more, notes
  * them with every earlier read of the run, and reports, for each package, what those reads showed and one plain state:
- * `not attempted`, `published, matches the candidate`, or `needs a decision` with its reasons. It decides nothing: it
- * proposes no next version and no deprecation, and ends with `RECOVERY_STEPS`. Read-only.
+ * `not attempted`, `published, matches the candidate`, or `needs a decision` with its reasons, plus `notes` for the set
+ * (a post-publication check that named packages outside the release). It decides nothing: it proposes no next version and
+ * no deprecation, and ends with `RECOVERY_STEPS`. Read-only.
  */
 export async function recoverPublication({ set, progress = {} }, io = {}) {
   const { attempted = [], failed = null, preflight: preflightStates = {} } = progress;
@@ -970,7 +988,10 @@ export async function recoverPublication({ set, progress = {} }, io = {}) {
       name, version, candidate: attempt?.integrity ?? integrity, entry: ledger.get(name), attempt, preflightState: preflightStates[name], failed,
     });
   });
-  return { packages, steps: [...RECOVERY_STEPS] };
+  // A post-publication check that names packages outside the release (a dependency) is shown once, for the set.
+  const outside = failed?.phase === 'verify' ? (failed.packages ?? []).filter((name) => !set.some((entry) => entry.name === name)) : [];
+  const notes = outside.length > 0 ? [`the post-publication check failed on packages outside the release (${outside.join(', ')}): ${failed.reason}`] : [];
+  return { notes, packages, steps: [...RECOVERY_STEPS] };
 }
 
 /** A step summary's lines for the preflight's lower-than notices, if any. */
@@ -978,6 +999,7 @@ const noticeLines = (notices = []) => notices.flatMap((notice) => [`**Notice:** 
 
 const reportLines = (report) => [
   'Recovery report (a report only; nothing was published again, deprecated, unpublished, or re-tagged):',
+  ...report.notes.map((note) => `Set: ${note}`),
   ...report.packages.flatMap(({ lines }) => lines),
   ...report.steps.map((step, index) => `${index + 1}. ${step}`),
 ];
@@ -1050,8 +1072,8 @@ export function spawnPublish(command, args, {
       else reject(Object.assign(new Error(`npm publish exited with ${exit?.signal ?? exit?.code}: ${tail}`), { processing: watcher.processing }));
     };
     const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.on('data', (chunk) => { stdout.write(chunk); watcher.take(chunk); });
-    child.stderr.on('data', (chunk) => { stderr.write(chunk); watcher.take(chunk); });
+    child.stdout.on('data', (chunk) => { stdout.write(chunk); watcher.take(chunk, 'stdout'); });
+    child.stderr.on('data', (chunk) => { stderr.write(chunk); watcher.take(chunk, 'stderr'); });
     child.on('error', (error) => settle(error));
     child.on('exit', (code, signal) => {
       exit = { code, signal };
@@ -1110,7 +1132,7 @@ export async function main(command, environment = process.env, io = {}) {
   switch (command) {
     case 'validate-version': {
       const { distTag } = parseCandidate(PACKAGE_NAME, version);
-      log(`${version} is an admitted candidate version for ${distTag}; the release after it is ${fixForwardVersion(version)}.`);
+      log(`${version} is an admitted candidate version for ${distTag}.`);
       return;
     }
     case 'check-npm': {

@@ -96,8 +96,8 @@ deterministically with the release version, `private: false`, `publishConfig.tag
 that dist-tag, no scripts or development dependencies, the release commit as `gitHead`,
 and sibling edges as `^<version>` ranges. Each packed README's install guidance follows
 the dist-tag (`channelReadme` in `src/release-package.mjs`; a non-rc release installs
-without `@next`, and an rc release packs the source README, which names both channels,
-unchanged). The catalog's generated files are compiled for its version outside the
+without `@next`, and an rc release keeps the source README's channel guidance, which names
+both channels, unchanged). The catalog's generated files are compiled for its version outside the
 checkout, with the bindings' React range derived from the release's React version
 (`rendererVersionRange`: `^X.Y.0-0` for an rc, `^X.Y.Z` for a non-rc release), so the
 range always admits the React the set ships. Preparation audits every tarball against its declared entries, files, and

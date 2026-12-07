@@ -35,7 +35,8 @@ For a non-rc set, packing also:
   manifest check and the installed resolver accept the React it ships with;
 - rewrites each packed README's install guidance for `latest`
   (`pnpm add @muxui/react`, no `@next`). The repository's READMEs keep the rc
-  install guidance and name both channels, and an rc set packs them unchanged.
+  install guidance and name both channels, and an rc set packs their channel
+  guidance unchanged.
 
 ## Dry run
 
@@ -148,6 +149,9 @@ Each row ends in one state:
   Signatures are verified only by the post-publication check.
 - `needs a decision`: anything else, with the reasons listed.
 
+A post-publication check that names only packages outside the release (a
+dependency) is shown once, on a `Set:` line above the rows.
+
 The report proposes no next version and no deprecation. Its steps are the same
 for every failure: stop; republish no version, whatever a later read shows;
 move no dist-tag by hand; deprecate nothing until Andrew decides; prepare the
@@ -155,6 +159,14 @@ next release by hand from the registry state in the report, with a new dry run
 and a new release manifest. A non-rc publish leaves `latest` wherever each
 attempted publish moved it, and only the next non-rc release, with Andrew's
 yes, moves it again.
+
+Before preparing that dry run:
+
+- keep the failed release's manifest (the `npm-candidate` artifact of its dry
+  run), the record of what it attempted;
+- re-read the registry for every `needs a decision` row (its version document,
+  integrity, provenance and dist-tags), since the report shows only what the
+  run read.
 
 ## Guards
 

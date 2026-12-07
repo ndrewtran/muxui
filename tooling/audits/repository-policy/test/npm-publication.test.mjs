@@ -1321,3 +1321,63 @@ test('recovery has the run\'s attempts whatever stops it, and a summary it canno
   assert.deepEqual(stopped.report.packages.map(({ state }) => state), ['published, matches the candidate', 'published, matches the candidate', 'needs a decision', 'not attempted']);
   assert.ok(lines.some((line) => line.startsWith('::warning title=Step summary not written::')), lines.join('\n'));
 });
+
+test('the stream watcher finds npm\'s processing notice before it truncates, and per stream', () => {
+  const notice = 'npm notice Your package is being processed and may take a few minutes to become available\n';
+  // The notice at the start of a chunk far longer than the tail.
+  const long = npm.publishOutputWatcher(4000);
+  long.take(Buffer.from(`${notice}${'x'.repeat(5000)}`), 'stderr');
+  assert.deepEqual([long.processing, long.tail.length], [true, 4000]);
+  // stdout written between two halves of the notice on stderr.
+  const interleaved = npm.publishOutputWatcher();
+  interleaved.take(Buffer.from(notice.slice(0, 40)), 'stderr');
+  interleaved.take(Buffer.from('+ @muxui/schema@0.0.1\n'), 'stdout');
+  interleaved.take(Buffer.from(notice.slice(40)), 'stderr');
+  assert.equal(interleaved.processing, true);
+});
+
+test('a row whose preflight stopped at it shows the dist-tags that preflight read', async () => {
+  // schema 0.0.1 is already published, so the preflight stops at schema; recovery's own read shows other tags.
+  const seed = todaysRegistry();
+  seed[schema].versions['0.0.1'] = draftIntegrity('o');
+  let reads = 0;
+  const { row } = await stoppedReport({
+    seed,
+    io: (fake) => ({
+      fetch: async (url, init) => {
+        const response = await fake.fetch(url, init);
+        if (url !== `${npm.REGISTRY}/${schema}` || (reads += 1) !== 2) return response;
+        const body = structuredClone(await response.json());
+        body['dist-tags'].next = body['dist-tags'].latest;
+        return respond(200, body);
+      },
+    }),
+  });
+  assert.ok(row(schema).lines.includes('  dist-tags: last read {"latest":"0.6.0-rc.1","next":"0.6.0-rc.1"}; the preflight read latest=0.6.0-rc.1 next=0.6.0-rc.3, and stopped at this package'), row(schema).lines.join('\n'));
+});
+
+test('nothing outside the five steps tells the operator which version to publish', async () => {
+  assert.throws(() => npm.classifyPreflight({ name: react, version: '0.0.1', versionStatus: 404, packument: null }), (error) => error.message === '@muxui/react is absent, so a non-rc release cannot be its first publish: it would leave no next.');
+  const lines = [];
+  await npm.main('validate-version', { VERSION: '0.0.2' }, { log: (line) => lines.push(line) });
+  assert.deepEqual(lines, ['0.0.2 is an admitted candidate version for latest.']);
+});
+
+test('a post-publication check that names only packages outside the release is shown once for the set', async () => {
+  const { error, lines, report } = await stoppedReport({
+    io: (fake) => ({
+      runNpm: (args, options) => {
+        const result = fake.npm(args, options);
+        if (args[0] !== 'audit') return result;
+        const audit = JSON.parse(result.stdout);
+        audit.invalid.push({ name: 'fixture-dependency', version: '1.0.0', location: 'node_modules/fixture-dependency' });
+        return { status: 1, stdout: JSON.stringify(audit), stderr: '' };
+      },
+    }),
+  });
+  assert.deepEqual(error.progress.failed.packages, ['fixture-dependency']);
+  assert.deepEqual(report.notes, [`the post-publication check failed on packages outside the release (fixture-dependency): ${error.message}`]);
+  const printed = lines.slice(lines.findIndex((line) => line.startsWith('Recovery report')));
+  assert.equal(printed.filter((line) => line.includes('fixture-dependency')).length, 1, printed.join('\n'));
+  assert.equal(printed[1], `Set: ${report.notes[0]}`);
+});
