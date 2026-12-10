@@ -20,28 +20,20 @@ export function scopedStorybookCheckPlan(selection) {
   // file adds only its pure unit test here, which needs no Storybook server.
   if (selection.proof === 'story' || selection.proof === 'component') {
     files.push(testFiles.a11y, testFiles.colours);
-    const selectedPageTests = selection.pages.some(({ id }) => id === 'muxui-react-r1-2-number-field--sizing')
-      ? ['NumberField sizing story computes fit-content, 12rem, and full container widths']
-      : [];
     testNamePattern = [
-      'storybook page|storybook scoped check runner',
+      'storybook page',
       'selected Mux UI React Storybook pages are axe-clean in light and dark',
-      'page workers keep paint collection, axe, and the dedicated check independent',
-      ...selectedPageTests,
-      'Storybook colour audit recognizes canonical token mixes and shadow-only focus opacity',
-    ].join('|');
-  } else if (selection.proof === 'theme') {
-    files.push(testFiles.a11y);
-    files.push(testFiles.colours);
-    testNamePattern = [
-      'storybook page|storybook scoped check runner',
-      'all selected Storybook pages meet theme contrast in light and dark',
-      'page workers keep paint collection, axe, and the dedicated check independent',
       'Storybook colour audit recognizes canonical token mixes and shadow-only focus opacity',
     ].join('|');
   } else {
-    // `chrome` is unknown here too: the manager and docs colour proof it ran was removed.
-    throw new Error(`MUXUI_STORYBOOK_AUDIT_PROOF_UNKNOWN: ${selection.proof}`);
+    // `theme`: resolveStorybookPageSelection has already rejected any other proof.
+    files.push(testFiles.a11y);
+    files.push(testFiles.colours);
+    testNamePattern = [
+      'storybook page',
+      'all selected Storybook pages meet theme contrast in light and dark',
+      'Storybook colour audit recognizes canonical token mixes and shadow-only focus opacity',
+    ].join('|');
   }
 
   return {

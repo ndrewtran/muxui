@@ -1,32 +1,12 @@
-import { access, mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright-core';
 import { createServer } from 'vite';
+import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 
 export const packageRoot = resolve(import.meta.dirname, '../..');
 export const repositoryRoot = resolve(packageRoot, '../..');
-
-const chromeCandidates = [
-  process.env.MUXUI_CHROME_EXECUTABLE,
-  process.env.CHROME_BIN,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-].filter(Boolean);
-
-export async function chromePath() {
-  for (const path of chromeCandidates) {
-    try {
-      await access(path);
-      return path;
-    } catch {
-      // Try the next installed browser.
-    }
-  }
-  throw new Error('Install Chrome or set MUXUI_CHROME_EXECUTABLE for browser verification.');
-}
 
 const engines = { chromium, firefox, webkit };
 
@@ -45,7 +25,7 @@ export function browserEngines() {
 
 /** Launches headless Chrome, or Playwright's managed Firefox or WebKit build. */
 export async function launchBrowser(engine = 'chromium') {
-  if (engine === 'chromium') return chromium.launch({ executablePath: await chromePath(), headless: true });
+  if (engine === 'chromium') return chromium.launch({ executablePath: requireChrome(), headless: true });
   return engines[engine].launch({ headless: true });
 }
 

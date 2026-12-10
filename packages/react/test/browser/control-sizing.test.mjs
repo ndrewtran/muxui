@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import test from 'node:test';
+import test, { after, before } from 'node:test';
 import { ControlSizingFixture } from '../fixtures/control-sizing-fixture.mjs';
+import { NumberField } from '../../src/fields.ts';
 import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 const sizes = Object.freeze({ sm: 32, md: 36, lg: 40 });
@@ -615,12 +616,26 @@ function collectDefaultMeasurementFailures(measurements, label, failures) {
   }
 }
 
+// One server and one browser serve both tests: a Chrome launch is most of a short test's time.
+let server;
+let browser;
+before(async () => {
+  server = await startServer({
+    root: 'repository',
+    entries: ['packages/react/test/fixtures/control-sizing-browser-entry.mjs'],
+    pages: { '/control-sizing.html': fixtureDocument, '/number-field-width.html': numberFieldWidthDocument },
+  });
+  browser = await launchBrowser();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
 test('hydrated controls keep 32/36/40 targets across scoped themes and densities', { timeout: 120_000 }, async () => {
-  const { url, close } = await startServer({ root: 'repository', entries: ['packages/react/test/fixtures/control-sizing-browser-entry.mjs'], pages: { '/control-sizing.html': fixtureDocument } });
-  let browser;
+  const { url } = server;
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
   try {
-    browser = await launchBrowser();
-    const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
@@ -974,7 +989,58 @@ test('hydrated controls keep 32/36/40 targets across scoped themes and densities
     assert.deepEqual(failures, [], failures.join('\n'));
     await page.emulateMedia({ forcedColors: 'none' });
   } finally {
-    await browser?.close();
-    await close();
+    await page.close();
+  }
+});
+
+// The catalog's NumberField sizing example: the width property at its fit-content default, a fixed 12rem and 100%.
+function numberFieldWidthDocument() {
+  const h = React.createElement;
+  const field = (label, className) => h('div', { className: 'number-field-width-case' }, h(NumberField, { label, defaultValue: 1, className }));
+  const body = renderToString(h('div', { className: 'number-field-width-example' },
+    field('Default fit-content'),
+    field('Fixed 12rem', 'number-field-width-fixed'),
+    field('Full container width', 'number-field-width-full')));
+  return pageShell({ attributes: 'data-muxui-color-scheme="light"', head: `<link rel="stylesheet" href="/packages/react/generated/styles.css"><style>
+    body { margin: 24px; font-size: 16px; }
+    .number-field-width-example { display: flex; flex-direction: column; gap: 1rem; width: 100%; }
+    .number-field-width-case { width: 100%; }
+    .number-field-width-fixed { --muxui-component-number-field-width: 12rem; }
+    .number-field-width-full { --muxui-component-number-field-width: 100%; }
+  </style>`, body });
+}
+
+test('NumberField width property computes fit-content, 12rem, and full container widths', { timeout: 60_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1_000, height: 800 } });
+  try {
+    await page.goto(`${server.url}/number-field-width.html`, { waitUntil: 'load' });
+    await page.locator('.number-field-width-example .muxui-number-field').first().waitFor();
+    await awaitFontsAndFrames(page);
+
+    const measurements = await page.evaluate(() => {
+      const expectedFixedWidth = 12 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const fields = [...document.querySelectorAll('.number-field-width-example .muxui-number-field')].map((field) => {
+        const style = getComputedStyle(field);
+        return {
+          customProperty: style.getPropertyValue('--muxui-component-number-field-width').trim(),
+          width: field.getBoundingClientRect().width,
+          parentWidth: field.parentElement?.getBoundingClientRect().width ?? 0,
+        };
+      });
+      return { expectedFixedWidth, fields };
+    });
+    assert.equal(measurements.fields.length, 3);
+    assert.equal(measurements.fields[0].customProperty, '');
+    assert.ok(measurements.fields[0].width > 0);
+    assert.ok(measurements.fields[0].width < measurements.fields[2].width, 'default fit-content should not fill the container');
+    assert.equal(measurements.fields[1].customProperty, '12rem');
+    assert.ok(
+      Math.abs(measurements.fields[1].width - measurements.expectedFixedWidth) < 0.5,
+      `fixed width should be 12rem (${measurements.expectedFixedWidth}px), got ${measurements.fields[1].width}px`,
+    );
+    assert.equal(measurements.fields[2].customProperty, '100%');
+    assert.ok(Math.abs(measurements.fields[2].width - measurements.fields[2].parentWidth) < 0.5, 'full width should match its container');
+  } finally {
+    await page.close();
   }
 });
