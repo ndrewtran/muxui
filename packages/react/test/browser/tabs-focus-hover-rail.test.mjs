@@ -200,7 +200,7 @@ function readHoverLabel(root) {
 }
 
 for (const engine of browserEngines()) {
-  test(`a hovered unselected Tab takes the default content colour in every variant and scheme in ${engine}`, { timeout: 180_000 }, async (t) => {
+  test(`a hovered unselected Tab takes the default content colour in every variant and scheme in ${engine}`, { timeout: 120_000 }, async (t) => {
     const { url, close } = await startServer({
       entries: ['src/collections.mjs'],
       pages: { '/tabs-hover.html': hoverPage },
@@ -363,7 +363,7 @@ function readRail(root) {
 }
 
 for (const engine of browserEngines()) {
-  test(`a vertical pill or overflow Tabs rail has its horizontal rail's corners in ${engine}`, { timeout: 180_000 }, async (t) => {
+  test(`a vertical pill or overflow Tabs rail has its horizontal rail's corners in ${engine}`, { timeout: 120_000 }, async (t) => {
     const { url, close } = await startServer({
       entries: ['src/collections.mjs'],
       pages: { '/tabs-rail.html': railPage },

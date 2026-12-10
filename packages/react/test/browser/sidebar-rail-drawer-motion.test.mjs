@@ -10,7 +10,7 @@ import { entry, page, sampleWidths, withRail } from './sidebar-fixture.mjs';
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`Sidebar folds to an icon rail: the responsive drawer and the width transition in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar folds to an icon rail: the responsive drawer and the width transition in ${engine}`, { timeout: 120_000 }, async () => {
     await withRail(engine, async ({ open, read, hasFocus }) => {
       // Consumer CSS swaps the column and the drawer by width. An open drawer must not outlive its trigger, and focus
       // must follow whichever one stays rendered.
@@ -167,7 +167,7 @@ async function holdFold({ fold, at, finish = false }) {
 // section heading collapses with the rows below gliding, and a sidebar that loads folded or under reduced motion
 // shows no motion.
 for (const engine of browserEngines()) {
-  test(`Sidebar text fades and holds its layout while Root folds and unfolds in ${engine}`, { timeout: 300_000 }, async (t) => {
+  test(`Sidebar text fades and holds its layout while Root folds and unfolds in ${engine}`, { timeout: 120_000 }, async (t) => {
     const { url, close } = await startServer({
       entries: ['src/supplemental/sidebar.ts', 'src/collections.mjs'],
       pages: { '/sidebar.html': page },

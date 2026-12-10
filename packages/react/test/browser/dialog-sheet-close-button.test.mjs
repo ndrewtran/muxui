@@ -11,7 +11,7 @@ import { changes, circleFill, openSheet, readClose, readSheet, tokenColour, VIEW
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`a Dialog presented as a sheet rests on the bottom edge, drags to dismiss, and keeps the Dialog contract in ${engine}`, { timeout: 300_000 }, async (t) => {
+  test(`a Dialog presented as a sheet rests on the bottom edge, drags to dismiss, and keeps the Dialog contract in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withSheet(engine, async ({ withPage }) => {
       await t.test('server markup holds only the trigger, and the sheet opens after hydration on the bottom edge, sliding up without fading', () => withPage({}, async (page) => {
         assert.equal(await page.locator('.muxui-dialog').count(), 0, 'no sheet in the server markup or before opening');

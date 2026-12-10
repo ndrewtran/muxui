@@ -8,7 +8,7 @@ import { assertPalettes, below, placeholders, presetDocument, presetFixtures, sc
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`Entered and selected values reach 4.5:1 in every theme preset in each scheme and contrast in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Entered and selected values reach 4.5:1 in every theme preset in each scheme and contrast in ${engine}`, { timeout: 120_000 }, async () => {
     const browser = await launchBrowser(engine);
     try {
       const tab = await browser.newPage();

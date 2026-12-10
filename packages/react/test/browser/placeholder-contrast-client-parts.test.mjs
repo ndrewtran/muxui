@@ -52,7 +52,7 @@ const clientPage = (url) => pageShell({
 });
 
 for (const engine of browserEngines()) {
-  test(`The placeholders of client-rendered parts reach 4.5:1 on their surface in both schemes in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`The placeholders of client-rendered parts reach 4.5:1 on their surface in both schemes in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({ entries: clientEntries, pages: { '/placeholders.html': clientPage }, modules: { '/placeholders-entry.mjs': clientEntry } });
     const browser = await launchBrowser(engine);
     try {

@@ -15,7 +15,7 @@ import { contrasts, facts, measure, newPage, readRecord, shortfalls } from './st
 // each category shows, and this is the check that no other family's recipe claims an effect its Basic example does not have.
 // ---------------------------------------------------------------------------------------------------------------------------
 
-test('every family\'s recipe changes what it says it changes, in light and dark', { timeout: 600_000 }, async () => {
+test('every family\'s recipe changes what it says it changes, in light and dark', { timeout: 120_000 }, async () => {
   const slugs = (await readdir(resolve(repositoryRoot, 'catalog/components'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   const everything = await renderCatalogExamples(slugs);
   const all = everything.map(({ family, source, html }) => ({ family, source, html }));

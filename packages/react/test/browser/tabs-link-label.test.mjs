@@ -8,5 +8,5 @@ import { checkLinkLabels } from './tabs-fixture.mjs';
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`a link that carries the tab classes paints a Tab's label in every state in ${engine}`, { timeout: 300_000 }, (t) => checkLinkLabels(t, engine, ['attribute', 'property']));
+  test(`a link that carries the tab classes paints a Tab's label in every state in ${engine}`, { timeout: 120_000 }, (t) => checkLinkLabels(t, engine, ['attribute', 'property']));
 }

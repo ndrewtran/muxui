@@ -89,7 +89,7 @@ function nestedPaintOf(selector) {
 }
 
 for (const engine of browserEngines()) {
-  test(`Sidebar nested navigation works in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar nested navigation works in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
       entries: ['src/supplemental/sidebar.ts'],
       pages: { '/sidebar-nested.html': nestedPage },
@@ -297,7 +297,7 @@ const groupsPage = (url) => pageShell({
 });
 
 for (const engine of browserEngines()) {
-  test(`Sidebar groups are named by their labels in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar groups are named by their labels in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
       entries: ['src/supplemental/sidebar.ts'],
       pages: { '/sidebar-groups.html': groupsPage },
@@ -339,7 +339,7 @@ for (const engine of browserEngines()) {
 }
 
 for (const engine of browserEngines()) {
-  test(`Sidebar hands focus to a group's control when the group closes in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar hands focus to a group's control when the group closes in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
       entries: ['src/supplemental/sidebar.ts'],
       pages: { '/sidebar-groups.html': groupsPage },
@@ -409,7 +409,7 @@ for (const engine of browserEngines()) {
 }
 
 for (const engine of browserEngines()) {
-  test(`Sidebar nested indentation mirrors in right-to-left in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar nested indentation mirrors in right-to-left in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
       entries: ['src/supplemental/sidebar.ts'],
       pages: { '/sidebar-groups.html': groupsPage },

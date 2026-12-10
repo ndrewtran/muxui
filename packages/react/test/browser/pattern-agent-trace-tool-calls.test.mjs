@@ -84,7 +84,7 @@ async function toolCallsTests(t, browser, url) {
 }
 
 for (const engine of browserEngines()) {
-  test(`agent trace keeps its thinking, tool calls, and task rows behavior in ${engine}`, { timeout: 900_000 }, async (t) => {
+  test(`agent trace keeps its thinking, tool calls, and task rows behavior in ${engine}`, { timeout: 120_000 }, async (t) => {
     const servers = [await startVariantServer(toolCalls)];
     let browser;
     try {

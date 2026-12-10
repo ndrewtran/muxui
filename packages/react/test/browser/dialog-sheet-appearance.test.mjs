@@ -11,7 +11,7 @@ import { changes, openSheet, paintsOf, readClose, readSheet, slowDrag, tokenColo
 // insets, so their case proves only that the stylesheet declares them.
 
 for (const engine of browserEngines()) {
-  test(`a Dialog presented as a sheet rests on the bottom edge, drags to dismiss, and keeps the Dialog contract in ${engine}`, { timeout: 300_000 }, async (t) => {
+  test(`a Dialog presented as a sheet rests on the bottom edge, drags to dismiss, and keeps the Dialog contract in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withSheet(engine, async ({ withPage }) => {
       for (const dir of ['ltr', 'rtl']) {
         await t.test(`in ${dir} with a 12 pixel root font, the close button stays a 44 pixel target inside the panel and the top band reaches its foot`, () => withPage({ dir }, async (page) => {

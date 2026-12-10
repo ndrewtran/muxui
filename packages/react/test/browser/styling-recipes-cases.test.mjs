@@ -15,7 +15,7 @@ import { basicHtml, browser, computedOf, contrasts, facts, fixtures, measure, ne
 // styling-recipes-fixture.mjs; the every-family sweep is in styling-recipes-sweep.test.mjs).
 
 for (const [category, list] of fixtures) {
-  test(`recipes work in Chromium, light and dark: ${category}`, { timeout: 180_000 }, async () => {
+  test(`recipes work in Chromium, light and dark: ${category}`, { timeout: 120_000 }, async () => {
     const page = await newPage();
     try {
       for (const fixture of list) {
@@ -91,7 +91,7 @@ test('control: the three Button roles change a primary Button on the real styles
 // The cascade model against the browser: the orders, conditions, fallbacks, shadows and shorthands of support/cascade-cases.mjs.
 // ---------------------------------------------------------------------------------------------------------------------------
 
-test('the cascade model agrees with Chromium on orders, conditions, fallbacks, shadows and shorthands: it claims a step only where the role changes the target', { timeout: 300_000 }, async () => {
+test('the cascade model agrees with Chromium on orders, conditions, fallbacks, shadows and shorthands: it claims a step only where the role changes the target', { timeout: 120_000 }, async () => {
   const artifacts = new Map(await Promise.all(['button', 'checkbox', 'text-field'].map(async (slug) => [slug, await readRecord(slug)])));
   const page = await newPage();
   try {
@@ -129,7 +129,7 @@ test('the rule the guard holds text to: 4.5:1 for normal text, 3:1 for large tex
   assert.deepEqual([rule(13.33, 400, false), rule(16, 500, false)], [3, 3], 'a glyph holds no text');
 });
 
-test('the contrast guard has teeth: the colors the recipe once assigned are rejected, on every element they paint, and what it assigns now is not', { timeout: 240_000 }, async () => {
+test('the contrast guard has teeth: the colors the recipe once assigned are rejected, on every element they paint, and what it assigns now is not', { timeout: 120_000 }, async () => {
   const page = await browser.newPage();
   try {
     const readingsOf = async (slug, rules, steps, scheme) => (await contrasts(page, { html: basicHtml(slug), rules, steps, scheme })).map((measured) => ratiosOf(measured.readings));
@@ -254,7 +254,7 @@ const PICKERS = `function PickerFixture() {
     h(DateRangePicker, { label: 'Stay' }));
 }`;
 
-test('portals: the DatePicker and DateRangePicker popups render outside the wrapper, so a wrapper role does not reach them and a scope that contains the portal container does', { timeout: 180_000 }, async () => {
+test('portals: the DatePicker and DateRangePicker popups render outside the wrapper, so a wrapper role does not reach them and a scope that contains the portal container does', { timeout: 120_000 }, async () => {
   const entry = `import React from 'react';
     import { createRoot } from 'react-dom/client';
     import { DatePicker, DateRangePicker } from '/src/fields.ts';
@@ -299,7 +299,7 @@ test('portals: the DatePicker and DateRangePicker popups render outside the wrap
   }
 });
 
-test('previously empty recipes: three reachable wrapper targets and four visible document-wide targets, including real portals', { timeout: 180_000 }, async () => {
+test('previously empty recipes: three reachable wrapper targets and four visible document-wide targets, including real portals', { timeout: 120_000 }, async () => {
   const seven = ['alert-dialog', 'dialog', 'menu', 'popover', 'preview-trigger', 'toast', 'tooltip'];
   const rendered = await renderCatalogExamples(seven);
   const all = rendered.map(({ family, source, html }) => ({ family, source, html }));

@@ -10,7 +10,7 @@ import { boxOf, withRail } from './sidebar-fixture.mjs';
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`Sidebar folds to an icon rail: folded parts, focus handoffs and the shortcut's owner in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar folds to an icon rail: folded parts, focus handoffs and the shortcut's owner in ${engine}`, { timeout: 120_000 }, async () => {
     await withRail(engine, async ({ open, read, settled, focusByKeyboard, chordOf, hasFocus }) => {
       // Folded parts: tooltips on keyboard focus only while folded, groups, and Search.
       {

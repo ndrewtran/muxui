@@ -11,7 +11,7 @@ import { boxOf, contrastOf, withRail } from './sidebar-fixture.mjs';
 // Storybook audit owns axe coverage; here names and contrast are checked directly.
 
 for (const engine of browserEngines()) {
-  test(`Sidebar folds to an icon rail in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar folds to an icon rail in ${engine}`, { timeout: 120_000 }, async () => {
     await withRail(engine, async ({ open, read, settled, focusByKeyboard }) => {
       for (const scheme of ['light', 'dark']) {
         const label = (message) => `${engine} ${scheme}: ${message}`;

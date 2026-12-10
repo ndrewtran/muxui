@@ -11,7 +11,7 @@ import { analyze, COUNT, withGrid } from './virtualizer-grid-fixture.mjs';
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`Virtualizer layout="grid" in ${engine}`, { timeout: 900_000 }, async (t) => {
+  test(`Virtualizer layout="grid" in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withGrid(engine, t, async ({ driver, ltr }) => {
       for (const mode of ['bounded', 'page']) {
         for (const overscan of [0, 1, 2]) {

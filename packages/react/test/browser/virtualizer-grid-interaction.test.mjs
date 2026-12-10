@@ -12,7 +12,7 @@ import { COUNT, DISABLED, withGrid } from './virtualizer-grid-fixture.mjs';
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`Virtualizer layout="grid" in ${engine}`, { timeout: 900_000 }, async (t) => {
+  test(`Virtualizer layout="grid" in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withGrid(engine, t, async ({ ltr, rtl }) => {
       // With four columns and 5 disabled, Left from 6 skips it for 4, and Up from 9 skips it for 1.
       for (const [name, tab, expected] of [

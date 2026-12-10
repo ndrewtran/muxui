@@ -93,7 +93,7 @@ function densityFocusRing() {
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 0.05, `${message} (${actual} vs ${expected})`);
 
 for (const engine of browserEngines()) {
-  test(`Sidebar density compacts rows without touching the default in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar density compacts rows without touching the default in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
       entries: ['src/supplemental/sidebar.ts'],
       pages: { '/sidebar-density.html': densityPage },
@@ -213,7 +213,7 @@ async function ringSides({ png, clip, box, scale, ring }) {
 }
 
 for (const engine of browserEngines()) {
-  test(`Sidebar compact paints a focused control's whole ring over the next row in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar compact paints a focused control's whole ring over the next row in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
       entries: ['src/supplemental/sidebar.ts'],
       pages: { '/sidebar-density.html': densityPage },
@@ -272,7 +272,7 @@ for (const engine of browserEngines()) {
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`Sidebar AccountCard opens its AccountMenu by pointer and keyboard in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar AccountCard opens its AccountMenu by pointer and keyboard in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
       entries: ['src/supplemental/sidebar.ts', 'src/collections.mjs'],
       pages: { '/sidebar.html': page },
@@ -380,7 +380,7 @@ for (const engine of browserEngines()) {
 }
 
 for (const engine of browserEngines()) {
-  test(`Sidebar AccountMenu closes on Tab and lets focus move on from its button in ${engine}`, { timeout: 300_000 }, async () => {
+  test(`Sidebar AccountMenu closes on Tab and lets focus move on from its button in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
       entries: ['src/supplemental/sidebar.ts', 'src/collections.mjs'],
       pages: { '/sidebar.html': page },
