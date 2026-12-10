@@ -746,6 +746,109 @@ async function assertDialogLifecycleDismissal(page, baseUrl, story, scheme) {
   await dismissAndReopen('exiting', 0);
 }
 
+// Drives a page worker without a Storybook server. `failFirstGoto` fails the BrowserProof check that
+// runs before the page's visit; `nonToken` makes the paint audit report an off-token colour.
+// `openNonToken` reports an off-token colour only once a pressed trigger has opened the panel, and `held` is what the
+// page reports of the scheme and stylesheet the open panel is audited in. `emulations` records the colour schemes asked for.
+function scriptedBrowser({ failFirstGoto = false, nonToken = [], openNonToken = [], held } = {}) {
+  let visits = 0;
+  let opened = false;
+  const emulations = [];
+  const page = {
+    setDefaultNavigationTimeout() {},
+    setDefaultTimeout() {},
+    goto: async () => {
+      visits += 1;
+      opened = false;
+      if (failFirstGoto && visits === 1) throw new Error('scripted dedicated check failure');
+    },
+    waitForFunction: async () => {},
+    addScriptTag: async () => {},
+    emulateMedia: async ({ colorScheme }) => { emulations.push(colorScheme); },
+    locator: () => ({ click: async () => { opened = true; } }),
+    keyboard: { press: async () => { opened = false; } },
+    evaluate: async (_function, argument) => {
+      if (argument?.scope === 'canvas') return { elements: 1, paintOccurrences: 1, problems: [], media: [], nonToken: opened ? openNonToken : nonToken };
+      if (argument === THEME_PRESET_RULE) return held;
+      return { violations: [] };
+    },
+  };
+  return { emulations, newContext: async () => ({ newPage: async () => page, close: async () => {} }) };
+}
+
+test('page workers keep paint collection, axe, and the dedicated check independent', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const browserProof = { id: 'muxui-react-stub--browser-proof', title: 'Mux UI React/Stub', name: 'Browser Proof', exportName: 'BrowserProof' };
+  const plain = { id: 'muxui-react-stub--default', title: 'Mux UI React/Stub', name: 'Default', exportName: 'Default' };
+  const run = async (worker, story, options) => {
+    const failures = [];
+    const coverage = await worker({
+      browser: scriptedBrowser(options),
+      baseUrl: 'http://stub',
+      stories: [story],
+      schemes: ['light'],
+      signal: new AbortController().signal,
+      failures,
+    });
+    return { coverage: coverage.sort(), failures: failures.map(({ scheme, id, family, message }) => ({ scheme, id, family, message })) };
+  };
+
+  // A failing dedicated check is recorded, and the page's paints and axe still run.
+  const dedicated = await run(runSelectedPageA11yWorker, browserProof, { failFirstGoto: true });
+  assert.deepEqual(dedicated.coverage, [`light:axe:${browserProof.id}`, paintCoverageKey('light', browserProof.id)].sort());
+  assert.deepEqual(dedicated.failures.map(({ message, ...key }) => key), [{ scheme: 'light', id: browserProof.id, family: 'Stub' }]);
+
+  // An off-token paint is recorded under the scheme and page alone, and axe or contrast still runs.
+  const offToken = [{ property: 'background-color', value: 'rgb(1, 2, 3)', rgba: '1,2,3,1', count: 1, examples: [] }];
+  const selected = await run(runSelectedPageA11yWorker, plain, { nonToken: offToken });
+  assert.deepEqual(selected.coverage, [`light:axe:${plain.id}`]);
+  assert.deepEqual(selected.failures.map(({ message, ...key }) => key), [{ scheme: 'light', id: plain.id, family: undefined }]);
+  assert.match(selected.failures[0].message, /painted colours outside canonical Mux tokens/u);
+
+  const theme = await run(runThemeContrastWorker, plain, { nonToken: offToken });
+  assert.deepEqual(theme.coverage, [`light:${plain.id}:color-contrast`]);
+  assert.deepEqual(theme.failures.map(({ message, ...key }) => key), [{ scheme: 'light', id: plain.id, family: undefined }]);
+
+  // Both proofs passing records both coverage entries and no failure.
+  const clean = await run(runSelectedPageA11yWorker, plain);
+  assert.deepEqual(clean.coverage, [`light:axe:${plain.id}`, paintCoverageKey('light', plain.id)].sort());
+  assert.deepEqual(clean.failures, []);
+
+  // A Block story that declares an open panel is audited with that panel open.
+  const block = { id: 'muxui-block-theme-settings--popover', title: 'Mux UI Blocks/Theme settings', name: 'Popover', exportName: 'Popover' };
+  const runBlock = async (options) => {
+    const browser = scriptedBrowser(options);
+    const failures = [];
+    const coverage = await runSelectedPageA11yWorker({
+      browser, baseUrl: 'http://stub', stories: [block], schemes: ['dark'], signal: new AbortController().signal, failures,
+    });
+    return { coverage: coverage.sort(), failures: failures.map(({ message, ...key }) => ({ ...key, message })), emulations: browser.emulations };
+  };
+
+  // The system takes the audited scheme before the trigger is pressed and is released afterwards.
+  const blockClean = await runBlock({ held: { scheme: 'dark', system: 'dark', themes: true } });
+  assert.deepEqual(blockClean.coverage, expectedSelectedPageCoverage([block], ['dark']));
+  assert.deepEqual(blockClean.coverage, [
+    `dark:axe:${block.id}`, `dark:open-paints:${block.id}`, `dark:open-portal:${block.id}`, paintCoverageKey('dark', block.id),
+  ].sort());
+  assert.deepEqual(blockClean.emulations, ['dark', null]);
+  assert.deepEqual(blockClean.failures, []);
+
+  // An off-token colour only the open panel paints is recorded against the open panel, and the other proofs still run.
+  const painted = await runBlock({ held: { scheme: 'dark', system: 'dark', themes: true }, openNonToken: offToken });
+  assert.deepEqual(painted.coverage, [`dark:axe:${block.id}`, `dark:open-portal:${block.id}`, paintCoverageKey('dark', block.id)].sort());
+  assert.deepEqual(painted.failures.map(({ scheme, id, check }) => ({ scheme, id, check })), [{ scheme: 'dark', id: block.id, check: 'open paints' }]);
+
+  // A panel that is not in the scheme under test, or lacks the preset stylesheet, is not audited at all.
+  for (const held of [{ scheme: 'light', system: 'dark', themes: true }, { scheme: 'dark', system: 'dark', themes: false }]) {
+    const unverified = await runBlock({ held });
+    assert.deepEqual(unverified.coverage, [paintCoverageKey('dark', block.id)]);
+    assert.equal(unverified.failures.length, 1);
+    assert.match(unverified.failures[0].message, /audited in the scheme under test, with the preset stylesheet loaded/u);
+    assert.deepEqual(unverified.emulations, ['dark', null]);
+  }
+});
+
 // Every Docs page carries the typed API reference as Storybook's own interface. These are the pages where it is largest or hardest.
 const typedReferenceFamilies = ['IconButton', 'Dialog', 'Resizable', 'Text', 'Virtualizer', 'SwitchField', 'TextArea', 'CommandPalette', 'Select'];
 

@@ -497,6 +497,119 @@ test('the rule the guard holds text to: 4.5:1 for normal text, 3:1 for large tex
   assert.deepEqual([rule(13.33, 400, false), rule(16, 500, false)], [3, 3], 'a glyph holds no text');
 });
 
+test('the contrast guard has teeth: the colors the recipe once assigned are rejected, on every element they paint, and what it assigns now is not', { timeout: 240_000 }, async () => {
+  const page = await browser.newPage();
+  try {
+    const readingsOf = async (slug, rules, steps, scheme) => (await contrasts(page, { html: basicHtml(slug), rules, steps, scheme })).map((measured) => ratiosOf(measured.readings));
+    const entriesOf = async (slug, rules, step, scheme) => (await readingsOf(slug, rules, [step], scheme))[0];
+    const lowestOf = (entries) => entries.reduce((lowest, entry) => (entry.ratio < lowest.ratio ? entry : lowest));
+    const round = (entries) => entries.map(({ ratio }) => Number(ratio.toFixed(2)));
+    const missed = (entries) => entries.filter(({ ratio, bar }) => ratio < bar);
+
+    // DataDiff's removed rows in the opaque teal the palette once had: 13.3px text at 3.05:1 on the light page and 3.36:1 on the dark.
+    // The old guard asked 3:1 and passed them; the rule for 13.3px text is 4.5:1.
+    const removed = { target: ".muxui-data-diff__row[data-muxui-change='removed']", property: 'background-color' };
+    const tealRows = '.my-scope { --muxui-component-datadiff-removed-background: #287f72; }';
+    for (const [scheme, expected] of [['light', 3.05], ['dark', 3.36]]) {
+      const cells = (await entriesOf('data-diff', tealRows, removed, scheme)).filter(({ label }) => label.startsWith('td'));
+      assert.equal(cells.length, 4, 'two cells in each of two removed rows');
+      assert.ok(cells.every(({ ratio, required, fontSize }) => required === 4.5 && Math.abs(ratio - expected) < 0.02 && Math.abs(fontSize - 13.3) < 0.05), `${scheme}: 13.3px text at ${expected}:1`);
+      assert.ok(cells.every(({ ratio, required }) => ratio >= 3 && ratio < required), 'a 3:1 guard accepts it and the rule rejects it');
+    }
+    // White rows under the dark scheme's light text (the colors once assigned by position) are under 3:1 too.
+    const white = await entriesOf('data-diff', '.my-scope { --muxui-component-datadiff-removed-background: #ffffff; }', removed, 'dark');
+    assert.ok(lowestOf(white).ratio < 3, 'white rows under the dark scheme\'s light text');
+
+    // DataDiff's tints (the palette's surfaces): the text cells keep their contrast, but the + and - are text a reader sees and are read,
+    // though they are `aria-hidden` (the screen reader has "Added row"). Each is lowered below what the shipped example gives it.
+    const tints = '.my-scope { --muxui-component-datadiff-added-background: #7e62c940; --muxui-component-datadiff-removed-background: #287f7240; }';
+    const rows = [{ target: ".muxui-data-diff__row[data-muxui-change='added']", property: 'background-color' }, removed];
+    for (const [scheme, lowered] of [['light', [[1.55, 1.94], [3.34, 3.94], [3.34, 3.94]]], ['dark', [[6.13, 6.98], [6.44, 7.19], [6.44, 7.19]]]]) {
+      const measured = await contrasts(page, { html: basicHtml('data-diff'), rules: tints, steps: rows, scheme });
+      const entries = measured.flatMap((one) => ratiosOf(one.readings));
+      const glyphs = entries.filter(({ label }) => label.startsWith('span.muxui-data-diff__change'));
+      assert.deepEqual(glyphs.map(({ label }) => label.at(-2)), ['+', '−', '−'], 'the three marks are read');
+      assert.deepEqual(missed(entries), glyphs, `${scheme}: only the marks miss`);
+      assert.deepEqual(glyphs.map(({ ratio, was }) => [Number(ratio.toFixed(2)), Number(was.toFixed(2))]), lowered, `${scheme}: the marks, lowered by the tints`);
+      assert.deepEqual(measured.flatMap(({ unseen }) => unseen).sort(), ['span.muxui-data-diff__sr-only "Added row, Outli"', 'span.muxui-data-diff__sr-only "Removed row, Cor"', 'span.muxui-data-diff__sr-only "Removed row, Gut"'], 'the screen-reader twins have no box, and are not read');
+    }
+
+    // The bar is the rule with its margin, or no lower than the element was when it was under that already. A white tint raises the marks on
+    // the light page (the + from 1.94:1 to 2.17:1, still under the rule, and not a miss); on the dark page it lowers them from 7.0:1 to 3.6:1.
+    const lightening = '.my-scope { --muxui-component-datadiff-added-background: #ffffff40; --muxui-component-datadiff-removed-background: #ffffff40; }';
+    const lightRows = (await contrasts(page, { html: basicHtml('data-diff'), rules: lightening, steps: rows, scheme: 'light' })).flatMap((one) => ratiosOf(one.readings));
+    assert.deepEqual(missed(lightRows), [], 'light: nothing is lowered');
+    const lightMarks = lightRows.filter(({ label }) => label.startsWith('span.muxui-data-diff__change'));
+    assert.ok(lightMarks.every(({ ratio, was }) => ratio > was) && lightMarks[0].ratio < lightMarks[0].required, 'light: the marks are raised, and the + is still under the rule');
+    const darkRows = (await contrasts(page, { html: basicHtml('data-diff'), rules: lightening, steps: rows, scheme: 'dark' })).flatMap((one) => ratiosOf(one.readings));
+    assert.ok(missed(darkRows).some(({ label }) => label.startsWith('span.muxui-data-diff__change')), 'dark: the marks are lowered');
+
+    // DisclosureGroup's tint: every item is read, and only the fourth, whose panel is open, misses (16px muted text with 5.7:1 on the
+    // light page and 8.4:1 on the dark to start with). A guard that read the first item only would pass it.
+    const item = { target: '.muxui-disclosure-group > .muxui-disclosure', property: 'background-color' };
+    for (const [scheme, shown] of [['light', [3.82, 5.72]], ['dark', [5.75, 8.36]]]) {
+      const entries = await entriesOf('disclosure-group', '.my-scope { --muxui-component-disclosuregroup-background: #7e62c960; }', item, scheme);
+      assert.deepEqual([...new Set(entries.map(({ match }) => match))], [0, 1, 2, 3, 4, 5], 'all six items are read');
+      assert.deepEqual(missed(entries).map(({ match }) => match), [3], `${scheme}: only the open item misses`);
+      assert.deepEqual(missed(entries).map(({ ratio, was }) => [Number(ratio.toFixed(2)), Number(was.toFixed(2))]), [shown]);
+      assert.deepEqual(missed(entries.filter(({ match }) => match === 0)), [], 'the first item passes');
+    }
+
+    // Switch's thumb in the mid-tone the palette once gave a part: 1.7:1 against the light track and 1.3:1 against the dark, where the
+    // thumb it replaces has 7.0:1 and 4.5:1. The track is the label's `::before`, which is why the guard lists it.
+    const thumb = { target: '.muxui-switch[data-muxui-state-selected] .muxui-switch__indicator', property: 'background-color' };
+    for (const [scheme, shown] of [['light', [1.75, 7.05]], ['dark', [1.31, 4.55]]]) {
+      const entries = await entriesOf('switch', '.my-scope { --muxui-component-switch-selected-thumb: #7e62c9; }', thumb, scheme);
+      assert.deepEqual(missed(entries).map(({ kind, ratio, was }) => [kind, Number(ratio.toFixed(2)), Number(was.toFixed(2))]), [['fill', ...shown]], `${scheme}: the thumb on its track`);
+    }
+
+    // Checkbox's box in the navy the pair once had: white on it is 16:1, but the box is 1.19:1 against the dark page, where the box it
+    // replaces has 5.3:1, so a selected Checkbox disappears. The violet pair stands apart from the page and carries the mark.
+    const box = (checkbox) => [checkbox.steps.find(({ property }) => property === 'border-top-color'), checkbox.steps.find(({ property }) => property === 'color')];
+    const navyBox = '.my-scope { --muxui-component-checkbox-selected-background: #1e1b4b; --muxui-component-checkbox-selected-foreground: #ffffff; }';
+    const checkbox = await recipeOf('checkbox');
+    for (const [scheme, navy, violet] of [['light', [14.17, 15.99], [4.16, 4.69]], ['dark', [1.19, 15.99], [4.05, 4.69]]]) {
+      const [fill, mark] = await readingsOf('checkbox', navyBox, box(checkbox), scheme);
+      assert.deepEqual([...round(fill), ...round(mark)], navy, `${scheme}: navy fill, then its mark`);
+      assert.deepEqual(missed([...fill, ...mark]).map(({ kind }) => kind), scheme === 'dark' ? ['fill'] : [], `${scheme}: only the dark page misses`);
+      const [fillNow, markNow] = await readingsOf('checkbox', checkbox.rules, box(checkbox), scheme);
+      assert.deepEqual([...round(fillNow), ...round(markNow)], violet, `${scheme}: what the recipe assigns now`);
+      assert.deepEqual(missed([...fillNow, ...markNow]), []);
+      assert.deepEqual([...fillNow, ...markNow].map(({ kind, required }) => [kind, required]), [['fill', 3], ['mark', 3]], 'a part that holds no text is held to 3:1');
+    }
+
+    // TextField's label in the mid-tone the palette once had: 13.3px at 4.16:1 on the light page and 4.05:1 on the dark, the best any
+    // fixed color can do on both (see the static palette test).
+    const label = { target: ':where(.muxui-text-field):not([data-muxui-state-invalid]) .muxui-field-label', property: 'color' };
+    const violet = '.my-scope { --muxui-component-textfield-label: #7e62c9; }';
+    for (const scheme of ['light', 'dark']) {
+      const [entry] = await entriesOf('text-field', violet, label, scheme);
+      assert.ok(entry.required === 4.5 && entry.ratio >= 3 && entry.ratio < 4.5, `${scheme}: ${entry.ratio.toFixed(2)} is under the 4.5:1 rule for ${entry.fontSize}px text and over a 3:1 guard`);
+    }
+    // The rule follows the element's own size and weight: the same color on the same label is enough once the label is large.
+    const sized = async (declaration) => (await entriesOf('text-field', `${violet} .my-scope .muxui-field-label { ${declaration} }`, label, 'light'))[0];
+    assert.equal((await sized('font-size: 24px')).required, 3);
+    assert.equal((await sized('font-size: 19px; font-weight: 700')).required, 3);
+    assert.equal((await sized('font-size: 18px; font-weight: 700')).required, 4.5);
+    assert.equal((await sized('font-size: 23px; font-weight: 400')).required, 4.5);
+    // Text drawn on the page's canvas is measured against the scheme's canvas: navy reads on the light one and not on the dark one, so a
+    // page that is not themed would let it pass.
+    const switchLabel = { target: '.muxui-switch__label', property: 'color' };
+    const navy = '.my-scope { --muxui-component-switch-label: #1e1b4b; }';
+    assert.ok(lowestOf(await entriesOf('switch', navy, switchLabel, 'light')).ratio >= 4.5, 'navy text on the light canvas');
+    assert.ok(lowestOf(await entriesOf('switch', navy, switchLabel, 'dark')).ratio < 3, 'navy text on the dark canvas');
+    // What the recipe assigns now holds: TagGroup's tags, text on its surface at 16:1.
+    const tags = await recipeOf('tag-group');
+    for (const scheme of ['light', 'dark']) {
+      const entries = (await readingsOf('tag-group', tags.rules, tags.steps.filter(({ kind }) => kind === 'token'), scheme)).flat();
+      assert.deepEqual(missed(entries), []);
+      assert.ok(entries.every(({ kind, ratio }) => kind === 'text' && ratio > 15.9), `${scheme}: white on navy`);
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // Portals: a popup renders outside the wrapper, so a role on the wrapper does not reach it and the recipe makes no claim about it.
 // ---------------------------------------------------------------------------------------------------------------------------
