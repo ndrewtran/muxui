@@ -142,8 +142,9 @@ export function endAnimation(animation) {
 
 // Watches the opener a ref holds while it is replaced or moved. A moved or replaced opener is always detached from a
 // parent in the watched chain, so childList there sees it. An opener that has left the page (a closed menu's item, a
-// node mid-move) keeps the result it last gave. The chain is replaced only while the opener is connected, so its return
-// to a watched parent is seen too.
+// node mid-move) keeps the result it last gave. Any watched mutation that finds the opener connected reads it again,
+// re-watching its chain if that changed, so its return to a watched parent is seen even when that parent's area changed
+// while it was away.
 // Two gaps are accepted: an opener whose ref is still empty when the overlay opens, and a detached opener re-inserted
 // under a parent outside the last watched chain, are each picked up only at the next watched mutation, and keep the last
 // reading meanwhile.
@@ -160,13 +161,9 @@ function followOpener(node, openerRef, onChange) {
     const opener = openerRef.current;
     if (opener?.isConnected) {
       const next = collectAncestors(node, opener);
-      if (next.length !== watched.length || next.some((element, index) => element !== watched[index])) {
-        watch(next);
-        update();
-        return;
-      }
-    }
-    if (records.some((record) => record.type === 'attributes')) update();
+      if (next.length !== watched.length || next.some((element, index) => element !== watched[index])) watch(next);
+      update();
+    } else if (records.some((record) => record.type === 'attributes')) update();
   });
   const watch = (elements) => {
     observer.disconnect();

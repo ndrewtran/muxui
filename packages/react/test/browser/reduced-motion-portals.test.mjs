@@ -367,6 +367,19 @@ for (const engine of browserEngines()) {
       document.getElementById('reduced-dock').append(trigger);
     });
     follows['moved into a reduced area'] = await settle(swapState, 'reduced');
+    // Taken out of the dock, which then lets motion back, the trigger holds its reduced reading. It comes back into the
+    // same dock, so the watched chain is unchanged, and the reading follows the dock as it now is.
+    await page.evaluate(() => {
+      window.__swapTrigger = document.getElementById('swap-trigger');
+      window.__swapTrigger.remove();
+      document.getElementById('reduced-dock').removeAttribute('data-muxui-motion');
+    });
+    await awaitFontsAndFrames(page);
+    follows['out while the dock lets motion back'] = await swapState();
+    await page.evaluate(() => document.getElementById('reduced-dock').append(window.__swapTrigger));
+    follows['back in the dock'] = await settle(swapState, 'full');
+    await page.evaluate(() => document.getElementById('reduced-dock').setAttribute('data-muxui-motion', 'reduced'));
+    follows['in the dock reduced again'] = await settle(swapState, 'reduced');
     // The dock's attribute is set again once the trigger is out, so the Popover reads its inputs while the trigger is away.
     await page.evaluate(() => {
       window.__swapTrigger = document.getElementById('swap-trigger');
@@ -399,6 +412,7 @@ for (const engine of browserEngines()) {
     await page.evaluate(() => document.getElementById('swap-area').remove());
     assert.deepEqual(follows, {
       opened: 'full', 'replaced by a reduced trigger': 'reduced', 'replaced back': 'full', 'moved into a reduced area': 'reduced',
+      'out while the dock lets motion back': 'reduced', 'back in the dock': 'full', 'in the dock reduced again': 'reduced',
       'taken out of the page': 'reduced', 'back in its slot': 'full', 'taken out of its slot': 'full',
       'back in a reduced area': 'reduced', 'back in its slot again': 'full',
     }, 'the open Popover follows its trigger');
