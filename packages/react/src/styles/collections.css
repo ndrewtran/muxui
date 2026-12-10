@@ -3157,6 +3157,16 @@
 	vertical-align: middle;
 }
 
+/* The browser's own selection highlight is hidden on a token, so a token inside the text selection draws its own: the
+   selection tint over its fill and a 2px selection ring inside its edge, as a selected grid item does. The ring grows
+   inward and an outline takes no space, so the token keeps its size. */
+.muxui-token-field__token[data-muxui-state-selected] {
+  outline: 2px solid var(--muxui-semantic-selection-track);
+  outline-offset: -2px;
+  background-image: linear-gradient(var(--muxui-semantic-selection-background), var(--muxui-semantic-selection-background));
+  color: var(--muxui-semantic-content-strong);
+}
+
 .muxui-token-field[data-muxui-state-disabled],
 .muxui-token-field[aria-disabled='true'] {
   cursor: not-allowed;
@@ -3216,6 +3226,12 @@
     background: Canvas;
     color: CanvasText;
     box-shadow: none;
+  }
+
+  .muxui-token-field__token[data-muxui-state-selected] {
+    outline-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
   }
 
   /* Dimming only lowers contrast here, so a disabled item keeps full opacity, and one that carries text takes GrayText
