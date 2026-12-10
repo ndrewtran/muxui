@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -59,6 +60,9 @@ const appRoot = resolve(import.meta.dirname, '..');
 const repositoryRoot = resolve(appRoot, '../..');
 const packageRequire = createRequire(resolve(repositoryRoot, 'packages/react/package.json'));
 const { JSDOM } = packageRequire('jsdom');
+// The highlighter inflates its inlined wasm with `Blob.prototype.stream()` when the module first evaluates, and jsdom's Blob, which
+// installRuntimeDom swaps in, has no stream(). Evaluate it once here under Node's Blob, so CodeBlock's lazy import finds it loaded.
+await import(pathToFileURL(packageRequire.resolve('shiki/wasm')).href);
 const descriptorSource = JSON.parse(await readFile(resolve(repositoryRoot, 'packages/react/generated/descriptor.json'), 'utf8'));
 const descriptor = descriptorSource.historical?.bindings
   ? {
