@@ -2289,7 +2289,7 @@ const reactFiberKey = (node) => Object.keys(node).find((key) => key.startsWith('
  * The elements of this story that match `selector`: those inside its host, and those its React tree renders elsewhere (an overlay
  * portaled to the document body or a theme scope). Not `document` wholesale: a second host, or another story's overlay, on the same
  * page is not this story's. A portaled node is the story's when its fiber's ancestry passes through the host's fiber (the portal
- * carries the React parent, which the DOM does not). React Aria 1.20 can hand a story its own portal container
+ * carries the React parent, which the DOM does not). React Aria can hand a story its own portal container
  * (`UNSAFE_PortalProvider` of `react-aria`), but the app does not declare that package, and `createPortal(..., document.body)`
  * would escape it.
  */
@@ -2858,8 +2858,12 @@ const BROWSER_PROOF_PLANS = {
   },
   Separator: async ({ canvasElement }) => {
     const root = browserProofElement(canvasElement, '.muxui-separator', 'Separator');
-    assertBrowser(root.getAttribute('role') === 'separator', 'separator role');
-    assertBrowser(root.getAttribute('aria-orientation') === 'horizontal' || root.classList.contains('muxui-separator--horizontal'), 'separator orientation');
+    // A horizontal Separator is an hr, a separator by its tag, so it carries no role or aria-orientation; a separator
+    // with no aria-orientation is horizontal.
+    const role = root.getAttribute('role') ?? (root.localName === 'hr' ? 'separator' : null);
+    assertBrowser(role === 'separator', 'separator role');
+    const orientation = root.getAttribute('aria-orientation') ?? 'horizontal';
+    assertBrowser(root.classList.contains(`muxui-separator--${orientation}`), 'separator orientation');
   },
   ToggleButton: activationPlan('ToggleButton', '.muxui-toggle-button', 'change'),
   Autocomplete: async ({ canvasElement }) => {

@@ -485,8 +485,8 @@ for (const engine of browserEngines()) {
         await t.test(`PageDown, PageUp, Home, and End reach unmounted cards (${mode})`, async () => {
           await ltr.open({ mode, options: { minItemWidth: 180, maxColumns: 4 } });
           await ltr.enter();
-          // RAC 1.20 leaves the native page scroll running next to its own focus scroll for PageUp
-          // and PageDown. Wait out that scroll; the focus reveal then brings the card fully into view.
+          // PageUp and PageDown move focus a page, and React Aria scrolls toward it. Wait out that
+          // scroll; the focus reveal then brings the card fully into view.
           const page = async (key, condition, argument) => {
             await ltr.tab.keyboard.press(key);
             await pollUntil(ltr.tab, condition, argument, { message: `${key} moves focus`, report: () => window.__focus(), timeout: 5000 });

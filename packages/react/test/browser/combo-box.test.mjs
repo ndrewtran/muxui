@@ -185,6 +185,13 @@ test('real browser ComboBox groups its options in named sections that filter, na
     await input.press('ArrowDown');
     await input.press('ArrowDown');
     assert.equal(await page.locator('.muxui-combo-box__option[data-muxui-state-focused]').textContent(), 'Birds', 'ArrowDown moves from one group into the next');
+    // With the list open, Home and End move through the options, not the caret through the text.
+    const homeEnd = [];
+    for (const key of ['Home', 'End']) {
+      await input.press(key);
+      homeEnd.push([key, await page.locator('.muxui-combo-box__option[data-muxui-state-focused]').textContent(), await input.evaluate((node) => [node.value, node.selectionStart])]);
+    }
+    assert.deepEqual(homeEnd, [['Home', 'Bikes', ['bi', 2]], ['End', 'Birds', ['bi', 2]]], 'Home focuses the first option and End the last, and the caret stays put');
     await input.fill('bo');
     await page.waitForFunction(() => document.querySelectorAll('[role="listbox"] [role="group"]').length === 1);
     assert.deepEqual(await groups(), [['Not joined', ['Books', 'Boats']]]);

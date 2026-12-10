@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '../../src/button.ts';
+import { Calendar } from '../../src/collections.mjs';
 import { Menu } from '../../src/menu.ts';
 import { Dialog, Popover, PreviewTrigger } from '../../src/overlays.ts';
 import { IconButton } from '../../src/supplemental/icon-button.ts';
@@ -13,8 +14,8 @@ const icon = e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColo
 const pending = (id) => e(IconButton, { id, 'aria-label': id, pending: true }, icon);
 
 // Overlays opened from a reduced-motion area, and overlays opened from inside those. Most hold a pending IconButton
-// whose spinner should stay still; the Menu's focus indicator should jump, and the TextEditor's colour popover and
-// selection toolbar take the reduced timing. The pending IconButton outside the area keeps its motion.
+// whose spinner should stay still; the Menu's focus indicator and a Calendar's selection in a Popover should jump, and the
+// TextEditor's colour popover and selection toolbar take the reduced timing. The pending IconButton outside the area keeps its motion.
 export function ReducedMotionPortalsFixture() {
   React.useEffect(() => { document.documentElement.dataset.ready = 'true'; }, []);
   return e(React.Fragment, null,
@@ -38,6 +39,8 @@ export function ReducedMotionPortalsFixture() {
           pending('inner-popover-pending')),
         e(Menu.Root, null, e(Menu.Trigger, { id: 'open-inner-menu' }, 'Open inner menu'),
           e(Menu.Popup, null, e(Menu.List, { 'aria-label': 'Inner menu', items: ['One', 'Two', 'Three'] }))),
+        e(Popover, { 'aria-label': 'Calendar popover', trigger: e(Button, { id: 'open-calendar-popover' }, 'Open calendar popover') },
+          e('div', { id: 'popover-calendar' }, e(Calendar, { label: 'Popover calendar', defaultValue: '2026-02-14' }))),
         e(TextEditor, { label: 'Dialog note', toolbar: false, defaultValue: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Select these words' }] }] }, selectionActions: [{ id: 'replace', label: 'Replace' }], onSelectionRequest() {} }),
         e(Dialog, { title: 'Inner dialog', trigger: e(Button, { id: 'open-inner-dialog' }, 'Open inner dialog') },
           pending('inner-dialog-pending'),

@@ -3,8 +3,8 @@ import type { ForwardRefExoticComponent, ForwardedRef, HTMLAttributes, RefAttrib
 import { OverlayTriggerStateContext, PopoverContext } from 'react-aria-components';
 import { AriaModal, AriaModalOverlay } from '../substrate.ts';
 import type { ModalOverlayProps as AriaModalOverlayProps } from 'react-aria-components';
-import { useModalMotion } from '../dialog-motion.mjs';
-import { observeReducedMotion } from '../motion.mjs';
+import { modalStyleSnapshot, useModalMotion } from '../dialog-motion.mjs';
+import { endAnimation, observeReducedMotion } from '../motion.mjs';
 import { h, useIsomorphicLayoutEffect } from './part-utils.ts';
 
 /* AlertDialog */
@@ -45,31 +45,23 @@ function MotionModalBackdrop({ children, className, onOpenChange, triggerRef: pr
     if (typeof ref === 'function') ref(node);
     else if (ref) ref.current = node;
   }, [ref]);
+  // The stylesheet settles a reduced backdrop from the marker alone, so its inline styles stay React Aria's, which hides
+  // the backdrop with them until it is ready. Its running fade is finished first: React Aria unmounts an exiting backdrop
+  // only once that ends, and a translucent palette's marker changes the exit's end colour, which cancels the fade.
   useIsomorphicLayoutEffect(() => {
     if (!backdropNode) return undefined;
-    const originalOpacity = backdropNode.style.opacity;
-    const originalOpacityPriority = backdropNode.style.getPropertyPriority('opacity');
-    const originalTransition = backdropNode.style.transition;
-    const originalTransitionPriority = backdropNode.style.getPropertyPriority('transition');
-    const restoreStyle = () => {
-      if (originalOpacity) backdropNode.style.setProperty('opacity', originalOpacity, originalOpacityPriority);
-      else backdropNode.style.removeProperty('opacity');
-      if (originalTransition) backdropNode.style.setProperty('transition', originalTransition, originalTransitionPriority);
-      else backdropNode.style.removeProperty('transition');
-    };
     const disconnect = observeReducedMotion(backdropNode, triggerRef?.current, (reduced) => {
-      backdropNode.toggleAttribute(REDUCED_MARKER, reduced);
-      if (reduced) {
-        backdropNode.style.setProperty('opacity', '1', 'important');
-        backdropNode.style.setProperty('transition', 'none', 'important');
-      } else {
-        restoreStyle();
+      const CSSTransition = backdropNode.ownerDocument.defaultView?.CSSTransition;
+      if (reduced && CSSTransition && typeof backdropNode.getAnimations === 'function') {
+        for (const animation of backdropNode.getAnimations()) {
+          if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) endAnimation(animation);
+        }
       }
+      backdropNode.toggleAttribute(REDUCED_MARKER, reduced);
     });
     return () => {
       disconnect();
       backdropNode.removeAttribute(REDUCED_MARKER);
-      restoreStyle();
     };
   }, [backdropNode, triggerRef]);
   // The div's native attributes reach React Aria's overlay and modal, whose props type names only their own.
@@ -90,14 +82,19 @@ function MotionModalPopup({ children, className, fade, ...props }: MotionModalPo
   const popoverContext = React.useContext(PopoverContext) as PopoverTrigger;
   const isOpen = motion?.isOpen ?? state?.isOpen ?? true;
   const [popupNode, setPopupNode] = React.useState<HTMLDivElement | null>(null);
+  // React Aria hides the modal node with inline styles until it is ready, from a layout effect that runs after this ref,
+  // so the styles the motion settles back to are read in the ref, once for each node.
+  const snapshotRef = React.useRef<{ node: HTMLDivElement; styles: ReturnType<typeof modalStyleSnapshot> } | null>(null);
   useModalMotion({
     node: popupNode,
+    snapshot: snapshotRef.current?.node === popupNode ? snapshotRef.current.styles : undefined,
     isOpen,
     triggerRef: motion?.triggerRef ?? popoverContext?.triggerRef,
     fade,
     onExitComplete: motion?.onExitComplete,
   });
   const setRef = React.useCallback((node: HTMLDivElement | null) => {
+    if (node && snapshotRef.current?.node !== node) snapshotRef.current = { node, styles: modalStyleSnapshot(node) };
     setPopupNode(node);
     if (typeof ref === 'function') ref(node);
     else if (ref) ref.current = node;

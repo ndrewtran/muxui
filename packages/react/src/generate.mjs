@@ -489,7 +489,7 @@ export type { DialogProps, DropZoneProps, FileTriggerProps, MuxUIDirectoryDropIt
 export const reactCompatibility: Readonly<Record<string, unknown>>;
 `;
 const testingBody = "export const reactPlatformSafetyFixture = Object.freeze({ componentSupportClaim: 'none', fixture: 'react-breadth', discovery: 'informational' });\n";
-const readmeBody = `# @muxui/react\n\nThe standalone Mux UI renderer for React.\n\n- It exports the Mux UI-owned component families, from the root entry and isolated subpaths.\n- React Aria Components ${racVersion} is an internal replaceable substrate.\n- MuxUI owns the public APIs, tokens, selectors, styling, accessibility behavior, lifecycle, and prop names.\n`;
+const readmeBody = `# @muxui/react\n\nThe standalone Mux UI renderer for React.\n\n- It exports the Mux UI-owned component families, from the root entry and isolated subpaths.\n- React Aria Components is an internal replaceable substrate, pinned exactly.\n- MuxUI owns the public APIs, tokens, selectors, styling, accessibility behavior, lifecycle, and prop names.\n`;
 const markdownCell = (value) => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
 const readmeMappingBySlug = new Map(r16SupplementalComponents.map((entry) => [entry.slug, entry]));
 // The root's props, then each part that owns Mux UI props with some, in anatomy order and qualified by the part (`item: id, disabled`).

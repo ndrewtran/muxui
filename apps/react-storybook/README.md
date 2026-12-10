@@ -3,7 +3,7 @@
 This is a private development showcase for the standalone `@muxui/react`
 renderer. Storybook 10.5.10, `@storybook/react-vite` 10.5.10, and the
 `@storybook/addon-a11y` 10.5.10 integration are pinned to the workspace's
-React 19.2.8 and Vite 8.2.1 baseline.
+React 19.2.8 and Vite baseline.
 
 The generator reads the Mux UI-owned React descriptor and the canonical R1 family
 snapshot. It emits one CSF story module per family into the gitignored

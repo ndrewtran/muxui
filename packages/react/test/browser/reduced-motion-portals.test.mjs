@@ -3,8 +3,8 @@ import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // A local reduced-motion area reaches every overlay opened from it, at any depth: a Lightbox, a PreviewTrigger's preview,
-// the Sidebar's and HeaderNav's mobile drawers, the TextEditor's colour popover, a Popover, a Menu and a TextEditor
-// selection toolbar opened from a Dialog, and a Popover opened from a Dialog opened from that Dialog. A pending
+// the Sidebar's and HeaderNav's mobile drawers, the TextEditor's colour popover, a Popover, a Menu, a Calendar in a Popover
+// and a TextEditor selection toolbar opened from a Dialog, and a Popover opened from a Dialog opened from that Dialog. A pending
 // IconButton's spinner stops, starts again when the area lets motion back, and keeps running outside the area. Runs in
 // every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
@@ -148,6 +148,29 @@ for (const engine of browserEngines()) {
       await setScope(true);
       await page.keyboard.press('Escape');
       await page.locator('.muxui-menu__popup').waitFor({ state: 'detached' });
+
+      // A Calendar in a Popover opened from that Dialog moves its selection at once, and travels once the area allows motion.
+      const calendarCell = (day) => page.locator('#popover-calendar .muxui-calendar__cell').filter({ hasText: new RegExp(`^${day}$`, 'u') });
+      const calendarSelection = page.locator('#popover-calendar .muxui-calendar__selection');
+      const selectionAligned = () => calendarSelection.evaluate((marker) => {
+        const circle = marker.getBoundingClientRect();
+        const target = marker.parentElement.getBoundingClientRect();
+        return Math.abs(circle.left + circle.width / 2 - (target.left + target.width / 2)) < 1 && Math.abs(circle.top + circle.height / 2 - (target.top + target.height / 2)) < 1;
+      });
+      await page.locator('#open-calendar-popover').click();
+      await calendarSelection.waitFor();
+      await page.waitForFunction(() => document.getElementById('popover-calendar').closest('[data-muxui-motion-reduced]'), null, { timeout: 2_000 }).catch(() => {});
+      await calendarCell(16).click();
+      await page.waitForFunction(() => document.querySelector('#popover-calendar .muxui-calendar__selection')?.parentElement.textContent.trim() === '16');
+      assert.equal(await calendarSelection.evaluate((marker) => marker.hasAttribute('data-muxui-selection-traveling')), false, 'a Calendar selection in a Popover opened from the area does not travel');
+      assert.equal(await selectionAligned(), true, 'the Calendar selection lands on the new date at once');
+      await setScope(false);
+      await page.waitForFunction(() => !document.getElementById('popover-calendar').closest('[data-muxui-motion-reduced]'));
+      await calendarCell(18).click();
+      await page.waitForFunction(() => document.querySelector('#popover-calendar .muxui-calendar__selection')?.hasAttribute('data-muxui-selection-traveling'), null, { timeout: 1_500 });
+      await setScope(true);
+      await page.keyboard.press('Escape');
+      await calendarSelection.waitFor({ state: 'detached' });
 
       // Text selected in an editor in that Dialog opens its selection toolbar, whose buttons take the reduced timing.
       const dialogEditor = page.locator('.muxui-dialog .ProseMirror');

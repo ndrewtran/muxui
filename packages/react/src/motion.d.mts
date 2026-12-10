@@ -3,6 +3,9 @@
 // declaration names it. Remove this file when the module moves to TypeScript.
 import type { Easing } from 'motion/react';
 
+/** Jumps an animation to its end: finished when it has a finite end, cancelled otherwise. */
+export declare function endAnimation(animation: Animation): void;
+
 /** Reports whether reduced motion applies to a node, now and on every change. Returns the function that stops observing. */
 export declare function observeReducedMotion(node: Element, triggerNode: Element | null | undefined, onChange: (reduced: boolean) => void): () => void;
 

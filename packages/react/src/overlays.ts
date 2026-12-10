@@ -33,7 +33,7 @@ import { AriaDropZone, AriaModalOverlay, AriaPopover, AriaTooltip, AriaToast, Ar
 import type { DropItem, ModalOverlayProps, QueuedToast, TooltipProps as AriaTooltipProps } from 'react-aria-components';
 import { DialogMotion } from './dialog-motion.mjs';
 import { PopoverMotion } from './popover-motion.mjs';
-import { observeReducedMotion } from './motion.mjs';
+import { endAnimation, observeReducedMotion } from './motion.mjs';
 import { observeAncestorAttributes } from './motion-geometry.mjs';
 import { useMotionLayout, useMotionLifecycle } from './motion-components.mjs';
 import { IconButton } from './supplemental/icon-button.ts';
@@ -514,7 +514,7 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
       if (!CSSTransition) return;
       // A centred Dialog's backdrop fades its opacity; a sheet's fades its scrim colour.
       for (const animation of backdrop.getAnimations()) {
-        if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) animation.cancel();
+        if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) endAnimation(animation);
       }
     };
     const disconnect = observeReducedMotion(backdrop, triggerRef.current, (reduced) => {
@@ -1423,7 +1423,7 @@ const TooltipMotion = React.forwardRef<HTMLDivElement, Omit<AriaTooltipProps, 'c
     const settle = (reduced: boolean) => {
       node.toggleAttribute('data-muxui-motion-reduced', reduced);
       if (reduced && typeof node.getAnimations === 'function') {
-        node.getAnimations().forEach((animation) => animation.cancel());
+        node.getAnimations().forEach(endAnimation);
       }
     };
     const disconnect = observeReducedMotion(node, reducedMotionTriggerRef?.current, settle);

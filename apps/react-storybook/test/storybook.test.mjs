@@ -1209,7 +1209,8 @@ test('Separator vertical specimen has content on both sides of a stretched rule'
   const row = vertical.parentElement;
   assert.equal(row.style.display, 'flex');
   assert.deepEqual([...row.children].map((node) => node.textContent || node.getAttribute('role')), ['Left', 'separator', 'Right']);
-  assert.ok(sections.get('horizontal').querySelector('[role="separator"].muxui-separator--horizontal'));
+  // A horizontal Separator is an hr, whose implicit role is separator, so it carries no explicit role.
+  assert.ok(sections.get('horizontal').querySelector('hr.muxui-separator--horizontal:not([role])'));
 });
 
 test('Dialog specimen is a settings dialog because destructive confirmation belongs to AlertDialog', async () => {

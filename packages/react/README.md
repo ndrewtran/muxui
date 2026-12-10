@@ -1,11 +1,11 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:a84fd403c29298be9f921664be395cde0c6498b82466cd5b22bac617fa4c82fa -->
+<!-- @generated-content-sha256: sha256:fcb5c7d928db036ea5530bf857c06226ee6091c868eb6cb96fcb639a5ae7399d -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
 
 - It exports the Mux UI-owned component families, from the root entry and isolated subpaths.
-- React Aria Components 1.20.0 is an internal replaceable substrate.
+- React Aria Components is an internal replaceable substrate, pinned exactly.
 - MuxUI owns the public APIs, tokens, selectors, styling, accessibility behavior, lifecycle, and prop names.
 
 ## Support
