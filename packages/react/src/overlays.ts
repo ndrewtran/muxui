@@ -779,13 +779,18 @@ function hasTabbable(element: HTMLElement) {
 }
 
 // Attributes that can change whether a descendant is tabbable; the filter keeps React Aria's data-* churn out.
-const TABBABLE_ATTRIBUTES = ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable', 'class', 'style', 'open'];
+// `type` covers an input changing to or from hidden, `controls` a media element gaining or losing its controls.
+const TABBABLE_ATTRIBUTES = ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable', 'class', 'style', 'open', 'type', 'controls'];
 
 /**
  * Gives a scrolling overlay surface a tab stop while its content overflows and holds nothing Tab can reach (#572), so
  * the keyboard can reach and scroll it. The surface's height is min(content, the cap React Aria sets), so a change that
  * crosses the overflow threshold resizes the surface itself and one ResizeObserver on it is enough. Its first report
  * also corrects a first measure taken before React Aria clamps the positioner.
+ * Only vertical overflow counts: content that overflows only sideways does not create a stop.
+ * A surface given a fixed height is measured the same way, but its box no longer resizes as content crosses the
+ * threshold, so text edited inside an existing node (not observed) updates the stop only at the next resize or
+ * observed mutation.
  */
 function useScrollTabStop(ref: RefObject<HTMLElement | null>, enabled: boolean) {
   const [tabStop, setTabStop] = React.useState(false);
