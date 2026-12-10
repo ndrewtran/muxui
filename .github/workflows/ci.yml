@@ -145,7 +145,7 @@ jobs:
           - { job: browser chromium 1/2, timeout: 18, tests: cross-engine, engine: chromium, shard: 1/2 }
           - { job: browser chromium 2/2, timeout: 18, tests: cross-engine, engine: chromium, shard: 2/2 }
           - job: browser firefox 1/2
-            timeout: 22
+            timeout: 23
             tests: cross-engine
             engine: firefox
             shard: 1/2
