@@ -565,6 +565,37 @@ engineTest('ToggleButtonGroup selection fill follows a class or style change tha
   }
 });
 
+// Each grouped button but the last draws the divider at its inline end, so right to left the dividers are on the left
+// and every interior boundary keeps one. A vertical group draws its dividers below, in either direction.
+engineTest('ToggleButtonGroup draws its dividers at the inline end, right to left too', { timeout: 60_000 }, async (t, engine) => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-motion-browser-entry.mjs'], pages: { '/toggle-button-group-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+    await page.goto(`${url}/toggle-button-group-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.toggleButtonGroupMotionHydrated === 'true');
+    await awaitFontsAndFrames(page);
+    // The multiple-selection and vertical groups are left to right in the fixture; their sections turn them here.
+    await page.evaluate(() => {
+      for (const id of ['multiple-section', 'vertical-section']) document.getElementById(id).dir = 'rtl';
+    });
+    const sides = (root) => page.locator(root).evaluate((group) => [...group.querySelectorAll(':scope > .muxui-toggle-button')]
+      .map((button) => `${getComputedStyle(button).borderLeftWidth} ${getComputedStyle(button).borderRightWidth}`));
+    // Left and right border widths, the last button with none.
+    const dividers = (count, side) => Array.from({ length: count }, (_, index) => (index === count - 1 ? '0px 0px' : side === 'left' ? '1px 0px' : '0px 1px'));
+
+    // The single-selection groups carry the shared fill after their buttons, and the multiple-selection one does not.
+    assert.deepEqual(await sides('#primary-toggle'), dividers(3, 'right'), 'left to right, each divider is on the right');
+    assert.deepEqual(await sides('#rtl-toggle'), dividers(3, 'left'), 'right to left, each divider is on the left');
+    assert.deepEqual(await sides('#multiple-toggle'), dividers(4, 'left'), 'right to left without the shared fill, each divider is on the left');
+    assert.deepEqual(await sides('#vertical-toggle'), Array(3).fill('0px 0px'), 'a vertical group right to left draws no side dividers');
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
 // Reads the fill's colour transitions and the state duration the page resolves, in ms.
 function readFillMotion(page, root) {
   return page.locator(root).evaluate((group) => {

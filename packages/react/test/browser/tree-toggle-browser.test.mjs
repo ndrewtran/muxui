@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import test from 'node:test';
 import { Select, Tree } from '../../src/collections.mjs';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 const items = [
   {
@@ -120,21 +120,25 @@ function RowFixture({ controlled = false, selectionMode = 'single', disabled = f
   }, React.createElement(Tree, treeProps));
 }
 
-function fixtureDocument(mode = 'chevron', scheme = null, theme = null) {
+function fixtureDocument(mode = 'chevron', scheme = null, theme = null, dir = null) {
   const body = renderToStaticMarkup(React.createElement('div', { id: 'root' }, React.createElement(Fixture, { mode })));
-  const attributes = [scheme && `data-muxui-color-scheme="${scheme}"`, theme && `data-muxui-theme="${theme}"`].filter(Boolean).join(' ');
+  const attributes = [scheme && `data-muxui-color-scheme="${scheme}"`, theme && `data-muxui-theme="${theme}"`, dir && `dir="${dir}"`].filter(Boolean).join(' ');
   return pageShell({ attributes, head: `${theme ? '<link rel="stylesheet" href="/packages/react/generated/themes.css">' : ''}<style>
     body { margin: 0; }
     .muxui-tree { width: 320px; }
   </style>`, body, entry: '/packages/react/test/fixtures/tree-toggle-browser-entry.mjs' });
 }
 
+const pages = {
+  '/tree-toggle.html': (url) => fixtureDocument(url.searchParams.get('mode') ?? 'chevron', url.searchParams.get('scheme'), url.searchParams.get('theme'), url.searchParams.get('dir')),
+};
+
 test('real browser expands Tree from the visible caret and preserves disabled behavior', { timeout: 90_000 }, async () => {
   const { url, close } = await startServer({
     root: 'repository',
     // The middleware HTML is virtual, so scan its real entry before browser requests.
     entries: ['packages/react/test/fixtures/tree-toggle-browser-entry.mjs'],
-    pages: { '/tree-toggle.html': (url) => fixtureDocument(url.searchParams.get('mode') ?? 'chevron', url.searchParams.get('scheme'), url.searchParams.get('theme')) },
+    pages,
   });
   let browser;
   try {
@@ -412,3 +416,41 @@ test('real browser expands Tree from the visible caret and preserves disabled be
     await close();
   }
 });
+
+// The chevron is drawn pointing right. Collapsed, it points to the inline end, so right to left it points left; expanded,
+// it points down in either direction.
+for (const engine of browserEngines()) {
+  test(`a Tree chevron points to the inline end collapsed and down expanded, in either direction, in ${engine}`, { timeout: 60_000 }, async () => {
+    const { url, close } = await startServer({
+      root: 'repository',
+      entries: ['packages/react/test/fixtures/tree-toggle-browser-entry.mjs'],
+      pages,
+    });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+      for (const dir of ['ltr', 'rtl']) {
+        await page.goto(`${url}/tree-toggle.html?dir=${dir}`, { waitUntil: 'load' });
+        const parent = page.locator('.muxui-tree__item[data-key="parent"]');
+        const toggle = parent.locator('.muxui-tree__toggle');
+        await toggle.waitFor();
+        await awaitFontsAndFrames(page);
+        // Where the icon's transform, once its turn has finished, carries the drawn rightward direction, as whole steps.
+        const pointing = () => toggle.locator('svg').evaluate(async (icon) => {
+          await Promise.all(icon.getAnimations().map((animation) => animation.finished));
+          const transform = getComputedStyle(icon).transform;
+          const { a, b } = transform === 'none' ? new DOMMatrix() : new DOMMatrix(transform);
+          return [Math.round(a) || 0, Math.round(b) || 0];
+        });
+        assert.deepEqual(await pointing(), dir === 'rtl' ? [-1, 0] : [1, 0], `${dir}: the collapsed chevron points to the inline end`);
+        await toggle.click();
+        await page.waitForFunction(() => document.querySelector('.muxui-tree__item[data-key="parent"]')?.getAttribute('data-muxui-state-expanded') === 'true');
+        assert.deepEqual(await pointing(), [0, 1], `${dir}: the expanded chevron points down`);
+      }
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+}

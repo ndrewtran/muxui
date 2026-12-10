@@ -3034,6 +3034,12 @@
   transition: transform var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
 }
 
+/* Right to left, a collapsed chevron points to the inline end, on the left. Expanded, the rule below turns it down, a
+   quarter turn anticlockwise, mirroring the clockwise turn left to right. */
+.muxui-tree__toggle:dir(rtl) .muxui-tree__toggle-icon {
+  transform: rotate(180deg);
+}
+
 .muxui-tree__item[data-muxui-state-expanded] .muxui-tree__toggle-icon {
   transform: rotate(90deg);
 }
