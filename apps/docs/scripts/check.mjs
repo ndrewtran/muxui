@@ -18,6 +18,7 @@ function runNode(label, args) {
 try {
 	await withTemporaryBuildDirectory('muxui-docs-check-', (outputDirectory) => {
 		runNode('Astro type check', [astroCli, 'check']);
+		runNode('Temporary docs build lifecycle', ['--test', resolve(docsRoot, 'test/temporary-build.test.mjs')]);
 		runNode('Catalog docs contract', [resolve(import.meta.dirname, 'check-docs.mjs')]);
 		runNode('Component navigation categories', ['--test', resolve(docsRoot, 'test/component-navigation.test.mjs')]);
 		runNode('Component reference projection', ['--test', resolve(docsRoot, 'test/component-reference.test.mjs')]);
