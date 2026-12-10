@@ -77,6 +77,18 @@ async function tabToSurface(page) {
 
 const scrollTop = (page) => page.evaluate(() => document.querySelector('.muxui-popover').scrollTop);
 
+/** Marks the surface as scrolling from each scroll event until scrollend, which all three engines fire. */
+function trackSurfaceScrolling(page) {
+  return page.evaluate(() => {
+    const surface = document.querySelector('.muxui-popover');
+    window.surfaceScrolling = false;
+    surface.addEventListener('scroll', () => { window.surfaceScrolling = true; });
+    surface.addEventListener('scrollend', () => { window.surfaceScrolling = false; });
+  });
+}
+
+const waitForScrollSettled = (page) => page.waitForFunction(() => !window.surfaceScrolling, undefined, WAIT);
+
 for (const engine of browserEngines()) {
   let browser;
   // Runs one case on its own 1000x300 page, asserts the page logged no errors, and closes the page's context.
@@ -104,6 +116,7 @@ for (const engine of browserEngines()) {
       await tabToSurface(page);
       assert.equal(await page.locator('#trigger').getAttribute('aria-expanded'), 'true', 'the Popover is still open');
 
+      await trackSurfaceScrolling(page);
       await page.keyboard.press('PageDown');
       await page.keyboard.press('End');
       await page.waitForFunction(() => {
@@ -112,8 +125,9 @@ for (const engine of browserEngines()) {
       }, undefined, WAIT);
       await page.keyboard.press('PageDown');
       await page.keyboard.press('PageDown');
-      // Headless Chromium now and then drops a Home sent in the same frames as Page Down presses at the end.
-      await awaitFontsAndFrames(page);
+      // Keyboard scrolls are animated, and scrollTop reaches the end a frame or two before End's animation finishes.
+      // Chromium drops a Home pressed in that gap, so Home waits for scrollend.
+      await waitForScrollSettled(page);
       // Home orders the read after anything the presses past the end could have chained to the page.
       await page.keyboard.press('Home');
       await page.waitForFunction(() => document.querySelector('.muxui-popover').scrollTop === 0, undefined, WAIT);
