@@ -50,7 +50,7 @@ function activationEvent<Target extends Element>(event: PressLike | undefined, t
 
 /** One level of a Breadcrumbs path. */
 export interface BreadcrumbItem {
-  /** Identifies the item. An item without one is identified by its position. */
+  /** Identifies the item, and `onNavigate` reports it. Give every item a unique id. An item without one takes its position as its id, and a repeated id, or a position another item's id already holds, gets a numeric suffix in item order (`docs-1`). */
   id?: string;
   /** What the level is called, such as the name of its page. */
   label: ReactNode;
@@ -88,15 +88,22 @@ export const Breadcrumbs: ForwardRefExoticComponent<BreadcrumbsProps & RefAttrib
   onNavigate,
   ...props
 }, ref) {
-  // React Aria refuses a repeated key, so a repeated id, or one matching another item's position, takes a numeric suffix,
-  // as in the other Mux collections.
-  const used = new Set<string>();
+  // React Aria refuses a repeated key. Every explicit id is reserved first, so the first item with an id keeps it, and a
+  // repeated id, or a position another item's id holds, takes a numeric suffix. Ids are strings, and an empty id counts as none.
+  const explicitIds = items.map((item) => (item.id == null ? '' : String(item.id)));
+  const used = new Set(explicitIds.filter(Boolean));
+  const kept = new Set<string>();
   const collectionItems = items.map((item: BreadcrumbItem & { current?: unknown }, index): BreadcrumbEntry => {
     const { current: _current, ...itemWithoutCurrent } = item;
-    const base = item.id ?? String(index);
-    let id = base;
-    for (let suffix = 1; used.has(id); suffix++) id = `${base}-${suffix}`;
-    used.add(id);
+    const explicit = explicitIds[index];
+    let id = explicit;
+    if (explicit && !kept.has(explicit)) kept.add(explicit);
+    else {
+      const base = explicit || String(index);
+      id = base;
+      for (let suffix = 1; used.has(id); suffix++) id = `${base}-${suffix}`;
+      used.add(id);
+    }
     return { ...itemWithoutCurrent, id };
   });
   const labels = useMuxLabels();
