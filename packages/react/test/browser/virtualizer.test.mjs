@@ -8,7 +8,7 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // shrink React Aria's layout spacer to the viewport height, which stopped the
 // scroll at about row 11 of 100. Runs in every engine named by
 // MUXUI_BROWSER_ENGINES (see harness.mjs). The grid layout renders no
-// Virtualizer element and has its own proof in virtualizer-grid.test.mjs. In
+// Virtualizer element and has its own proof in virtualizer-grid-*.test.mjs. In
 // Chromium, a fixed overscan also mounts exactly the rows in view plus the
 // overscan, before and after a scroll.
 
