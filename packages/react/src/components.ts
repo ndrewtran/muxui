@@ -88,9 +88,16 @@ export const Breadcrumbs: ForwardRefExoticComponent<BreadcrumbsProps & RefAttrib
   onNavigate,
   ...props
 }, ref) {
+  // React Aria refuses a repeated key, so a repeated id, or one matching another item's position, takes a numeric suffix,
+  // as in the other Mux collections.
+  const used = new Set<string>();
   const collectionItems = items.map((item: BreadcrumbItem & { current?: unknown }, index): BreadcrumbEntry => {
     const { current: _current, ...itemWithoutCurrent } = item;
-    return { ...itemWithoutCurrent, id: item.id ?? String(index) };
+    const base = item.id ?? String(index);
+    let id = base;
+    for (let suffix = 1; used.has(id); suffix++) id = `${base}-${suffix}`;
+    used.add(id);
+    return { ...itemWithoutCurrent, id };
   });
   const labels = useMuxLabels();
   const resolvedAriaLabel = ariaLabel ?? labels.breadcrumbsName;

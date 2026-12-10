@@ -395,6 +395,36 @@ test('R1.1 MuxUI labels, checkbox indicator states, and breadcrumb current norma
 }
 });
 
+// React Aria refuses a collection with a repeated key, so a repeated id, or one that matches another item's position,
+// is made unique the way the other Mux collections do it, and each item still reports itself.
+test('Breadcrumbs keeps every item when ids repeat or match another item position', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>');
+  const restore = installDom(dom);
+  const navigated = [];
+  try {
+    const root = document.querySelector('#root');
+    await act(async () => createRoot(root).render(React.createElement(Breadcrumbs, {
+      'aria-label': 'Trail',
+      items: [
+        { id: 'docs', label: 'Docs', href: '/docs' },
+        { id: 'docs', label: 'Guides', href: '/guides' },
+        { id: '3', label: 'Topics', href: '/topics' },
+        { label: 'Section', href: '/section' },
+        { label: 'Page' },
+      ],
+      onNavigate: (item) => navigated.push([item.id, item.label]),
+    })));
+    const items = [...root.querySelectorAll('.muxui-breadcrumbs__item')];
+    assert.deepEqual(items.map((item) => item.textContent), ['Docs', 'Guides', 'Topics', 'Section', 'Page']);
+    assert.deepEqual([...root.querySelectorAll('[aria-current="page"]')].map((item) => item.textContent), ['Page']);
+    for (const link of root.querySelectorAll('.muxui-breadcrumbs__link')) await act(async () => link.click());
+    assert.deepEqual(navigated, [['docs', 'Docs'], ['docs-1', 'Guides'], ['3', 'Topics'], ['3-1', 'Section']]);
+  } finally {
+    restore();
+    dom.window.close();
+  }
+});
+
 test('R1.1 Breadcrumbs disabled items and ProgressBar completion stay within the Mux contract', async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>');
   const restore = installDom(dom);
