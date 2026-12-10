@@ -18,7 +18,7 @@ test('ThemePicker\'s Controlled story controls Random as well as the theme', asy
   assert.equal(Controlled.argTypes.random.control?.type ?? Controlled.argTypes.random.control, 'boolean');
 
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' });
-  const globals = ['window', 'document', 'Node', 'NodeFilter', 'Element', 'HTMLElement', 'SVGElement', 'HTMLInputElement', 'HTMLButtonElement', 'Event', 'MouseEvent', 'PointerEvent', 'KeyboardEvent', 'FocusEvent', 'getComputedStyle', 'MutationObserver'];
+  const globals = ['window', 'document', 'Node', 'NodeFilter', 'Element', 'HTMLElement', 'SVGElement', 'HTMLInputElement', 'HTMLButtonElement', 'Event', 'MouseEvent', 'PointerEvent', 'KeyboardEvent', 'FocusEvent', 'getComputedStyle', 'MutationObserver', 'CSS'];
   const previous = new Map(globals.map((name) => [name, globalThis[name]]));
   dom.window.PointerEvent ??= dom.window.MouseEvent;
   dom.window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
