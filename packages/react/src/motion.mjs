@@ -144,6 +144,9 @@ export function endAnimation(animation) {
 // parent in the watched chain, so childList there sees it. An opener that has left the page (a closed menu's item, a
 // node mid-move) keeps the result it last gave. The chain is replaced only while the opener is connected, so its return
 // to a watched parent is seen too.
+// Two gaps are accepted: an opener whose ref is still empty when the overlay opens, and a detached opener re-inserted
+// under a parent outside the last watched chain, are each picked up only at the next watched mutation, and keep the last
+// reading meanwhile.
 function followOpener(node, openerRef, onChange) {
   let openerReduced = false;
   let watched = [];

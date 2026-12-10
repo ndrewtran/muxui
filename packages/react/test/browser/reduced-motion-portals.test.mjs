@@ -345,8 +345,8 @@ for (const engine of browserEngines()) {
 
   test(`${engine}: an open overlay follows its opener, and a reduction finishes a running preview`, { timeout: 60_000 }, () => withPage(engine, async (page) => {
     // An open Popover reads the area around its trigger as the trigger is replaced or moved. A trigger that leaves the page
-    // keeps the reading it last gave, and its return is seen. Each switch is made in the page, since an outside press
-    // could dismiss the Popover.
+    // keeps the reading it last gave, and its return under a watched parent is seen. Each switch is made in the page, since
+    // an outside press could dismiss the Popover.
     const swapState = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
       const node = document.getElementById('swap-pending');
       resolve(node ? (getComputedStyle(node.querySelector('.muxui-button__spinner')).animationName === 'none' ? 'reduced' : 'full') : 'closed');
@@ -375,16 +375,32 @@ for (const engine of browserEngines()) {
     });
     await awaitFontsAndFrames(page);
     follows['taken out of the page'] = await swapState();
-    await page.evaluate(() => document.getElementById('reduced-dock').append(window.__swapTrigger));
-    follows['back in the reduced area'] = await settle(swapState, 'reduced');
-    await page.evaluate(() => {
+    const returnToSlot = () => page.evaluate(() => {
       const [parent, next] = window.__swapSlot;
       parent.insertBefore(window.__swapTrigger, next);
     });
+    await returnToSlot();
     follows['back in its slot'] = await settle(swapState, 'full');
+    // Taken out of its slot, the trigger holds a full reading. It comes back inside a new reduced area put into the
+    // slot's parent, which was watched while the trigger sat there, so the reading changes from the held one.
+    await page.evaluate(() => window.__swapTrigger.remove());
+    await awaitFontsAndFrames(page);
+    follows['taken out of its slot'] = await swapState();
+    await page.evaluate(() => {
+      const area = document.createElement('div');
+      area.id = 'swap-area';
+      area.setAttribute('data-muxui-motion', 'reduced');
+      area.append(window.__swapTrigger);
+      window.__swapSlot[0].append(area);
+    });
+    follows['back in a reduced area'] = await settle(swapState, 'reduced');
+    await returnToSlot();
+    follows['back in its slot again'] = await settle(swapState, 'full');
+    await page.evaluate(() => document.getElementById('swap-area').remove());
     assert.deepEqual(follows, {
       opened: 'full', 'replaced by a reduced trigger': 'reduced', 'replaced back': 'full', 'moved into a reduced area': 'reduced',
-      'taken out of the page': 'reduced', 'back in the reduced area': 'reduced', 'back in its slot': 'full',
+      'taken out of the page': 'reduced', 'back in its slot': 'full', 'taken out of its slot': 'full',
+      'back in a reduced area': 'reduced', 'back in its slot again': 'full',
     }, 'the open Popover follows its trigger');
     await close(page, 'swap-pending');
 
