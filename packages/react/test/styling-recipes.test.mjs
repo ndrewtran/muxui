@@ -1,11 +1,11 @@
 // The generated recipe (CSS Stage 2 PR 4a): copyable CSS for each family, and the static proof that it is valid. Every
 // recipe is checked against facts it was not derived from (the README's own text, the family's Hooks and token rows, a jsdom parse of
 // the Basic example), then two stylesheet mutants show the checks have teeth. That the changes work in a browser is the Chromium
-// test's job (browser/styling-recipes.test.mjs); this file proves what is true for every family without one.
+// test's job (browser/styling-recipes-*.test.mjs); this file proves what is true for every family without one.
 //
 // What this file does not claim: the static cascade model cannot be complete against an arbitrary stylesheet, and the cases below that
 // change the stylesheet (support/cascade-cases.mjs) are hypothetical future ones, checked for the one failure that matters, a step the
-// browser would not bear out. The authority is the Chromium sweep in browser/styling-recipes.test.mjs, which applies every generated
+// browser would not bear out. The authority is the Chromium sweep in browser/styling-recipes-sweep.test.mjs, which applies every generated
 // step to the real stylesheet in light and dark and fails when a step does not change its property or leaves its text under the WCAG rule for its
 // size and weight (4.5:1 for normal text, 3:1 for large text and for a glyph).
 import assert from 'node:assert/strict';

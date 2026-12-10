@@ -24,7 +24,7 @@
 //
 // The model is not complete and cannot be: no static reading of a cascade is complete against an arbitrary stylesheet. It is a
 // conservative generator for the stylesheet that ships, and it is not the authority. The authority is the Chromium sweep
-// (test/browser/styling-recipes.test.mjs, in the `browser-chromium-only` group the planner runs for this module), which applies every
+// (test/browser/styling-recipes-sweep.test.mjs, in the `browser-chromium-only` group the planner runs for this module), which applies every
 // generated step to the real stylesheet in light and dark, fails when a step does not change its property, and fails when a step that
 // paints text or its surface leaves the text under the WCAG rule for its size and weight. The adversarial cases in `cascade-cases.mjs`
 // are hypothetical future stylesheets; a real stylesheet change that breaks a step is caught by the sweep.
@@ -1399,7 +1399,7 @@ function importantOf({ rows, facts }) {
 const recipeScope = 'my-scope';
 /**
  * Colors a token step assigns, chosen by the property a role paints and by what is drawn there. The Chromium sweep
- * (test/browser/styling-recipes.test.mjs) measures every element a step paints in light and dark: text against the WCAG rule for its size
+ * (test/browser/styling-recipes-sweep.test.mjs) measures every element a step paints in light and dark: text against the WCAG rule for its size
  * and weight (4.5:1 under 24px, or 18.66px when bold; 3:1 above) with 1.5x to spare, a mark or fill that holds no text at 3:1, and never
  * lower than it was before the recipe when it was under that already.
  * - `pairs.text`: a surface and the text drawn on it, when the same recipe assigns both. White on this navy is 16:1 in either scheme.

@@ -237,7 +237,7 @@ test('resolved CSS-selected hooks have runtime writers even when catalog SSR exa
     { family: 'prompt-composer', selectors: ['.muxui-prompt-composer[data-muxui-state-invalid]'], element: ({ h, M }) => h(M.PromptComposer, { 'aria-label': 'Message', error: 'Failed' }) },
     { family: 'select', selectors: ['.muxui-select[data-muxui-state-required]'], element: ({ h, M }) => h(M.Select, { label: 'City', items: ['A'], required: true }) },
   ];
-  // Resolved placement needs browser geometry; the two remaining supported hooks are proved with live portals in browser/styling-recipes.test.mjs.
+  // Resolved placement needs browser geometry; the two remaining supported hooks are proved with live portals in browser/styling-recipes-cases.test.mjs.
   assert.equal(cases.flatMap(({ selectors }) => selectors).length, 16);
   for (const fixture of cases) {
     const result = await renderFixture(fixture, fixture.selectors);
