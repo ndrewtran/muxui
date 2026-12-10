@@ -194,12 +194,27 @@ for (const engine of browserEngines()) {
         await open(page, server.url, 'modal=false');
         const box = await measure(page);
         await page.mouse.move(box.port.left + 40, box.top + box.height / 2);
-        for (let turn = 0; turn < 4; turn += 1) {
+        // Each wheel waits until the surface has scrolled further, until it reaches its end.
+        const atEnd = () => page.evaluate(() => {
+          const surface = document.querySelector('.muxui-popover');
+          return surface.scrollTop >= surface.scrollHeight - surface.clientHeight - 1;
+        });
+        for (let turn = 0; !(await atEnd()); turn += 1) {
+          assert.ok(turn < 20, 'the surface reaches its end within 20 wheels');
+          const before = (await measure(page)).scrollTop;
           await page.mouse.wheel(0, 600);
-          await settleScroll(page, '.muxui-popover');
+          await page.waitForFunction((last) => document.querySelector('.muxui-popover').scrollTop > last, before);
         }
-        const after = await measure(page);
-        assert.ok(after.scrollTop >= after.scrollHeight - after.clientHeight - 1, `the surface scrolled to its end (${after.scrollTop})`);
+        // One more wheel, past the end. Once the page has the event, any scroll it chains to the page starts by the
+        // next frame.
+        await page.evaluate(() => {
+          window.wheelsPastEnd = 0;
+          window.addEventListener('wheel', () => { window.wheelsPastEnd += 1; }, { passive: true });
+        });
+        await page.mouse.wheel(0, 600);
+        await page.waitForFunction(() => window.wheelsPastEnd === 1);
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert.ok(await atEnd(), 'the surface stays at its end');
         assert.equal(await page.evaluate(() => window.scrollY), 0, 'the page did not scroll');
         assert.equal(await page.locator('.muxui-popover').count(), 1, 'the Popover stays open');
       }));
