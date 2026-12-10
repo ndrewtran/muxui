@@ -22,6 +22,8 @@ export type MotionModalBackdropProps = HTMLAttributes<HTMLDivElement> & {
   onOpenChange?: (isOpen: boolean) => void;
   isDismissable?: boolean;
   triggerRef?: RefObject<Element | null>;
+  /** The family's class for the hidden span that marks where the Backdrop is declared. */
+  originClassName: string;
 };
 // fade: whether the popup fades as it slides and scales; true unless set.
 export type MotionModalPopupProps = HTMLAttributes<HTMLDivElement> & { isExiting?: boolean; fade?: boolean };
@@ -29,10 +31,16 @@ export type MotionModalPopupProps = HTMLAttributes<HTMLDivElement> & { isExiting
 // PopoverContext is slotted, and a popover's value carries its trigger: the only member read from it.
 type PopoverTrigger = { triggerRef?: RefObject<Element | null> } | null | undefined;
 
-function MotionModalBackdrop({ children, className, onOpenChange, triggerRef: providedTriggerRef, ...props }: MotionModalBackdropProps, ref: ForwardedRef<HTMLDivElement>) {
+function MotionModalBackdrop({ children, className, originClassName, onOpenChange, triggerRef: providedTriggerRef, ...props }: MotionModalBackdropProps, ref: ForwardedRef<HTMLDivElement>) {
   const state = React.useContext(OverlayTriggerStateContext);
   const popoverContext = React.useContext(PopoverContext) as PopoverTrigger;
   const triggerRef = providedTriggerRef ?? popoverContext?.triggerRef;
+  // A modal with no trigger in the page (a controlled AlertDialog or CommandPalette with no Trigger part) takes motion
+  // from where its Backdrop is declared, marked by a hidden span while it is open or exiting.
+  const declarationRef = React.useRef<HTMLSpanElement>(null);
+  const originRef = React.useMemo(() => ({
+    get current(): Element | null { return triggerRef?.current ?? declarationRef.current; },
+  }), [triggerRef]);
   const isOpen = props.isOpen ?? state?.isOpen ?? false;
   const [backdropNode, setBackdropNode] = React.useState<HTMLDivElement | null>(null);
   const [phase, setPhase] = React.useState({ open: Boolean(isOpen), exiting: false });
@@ -50,7 +58,7 @@ function MotionModalBackdrop({ children, className, onOpenChange, triggerRef: pr
   // only once that ends, and a translucent palette's marker changes the exit's end colour, which cancels the fade.
   useIsomorphicLayoutEffect(() => {
     if (!backdropNode) return undefined;
-    const disconnect = observeReducedMotion(backdropNode, triggerRef?.current, (reduced) => {
+    const disconnect = observeReducedMotion(backdropNode, originRef.current, (reduced) => {
       const CSSTransition = backdropNode.ownerDocument.defaultView?.CSSTransition;
       if (reduced && CSSTransition && typeof backdropNode.getAnimations === 'function') {
         for (const animation of backdropNode.getAnimations()) {
@@ -63,15 +71,17 @@ function MotionModalBackdrop({ children, className, onOpenChange, triggerRef: pr
       disconnect();
       backdropNode.removeAttribute(REDUCED_MARKER);
     };
-  }, [backdropNode, triggerRef]);
+  }, [backdropNode, originRef]);
   // The div's native attributes reach React Aria's overlay and modal, whose props type names only their own.
-  return h(AriaModalOverlay, {
-    ...(props as AriaModalOverlayProps),
-    ref: setBackdropRef,
-    onOpenChange,
-    isExiting: !isOpen && phase.exiting,
-    className,
-  }, h(ModalMotionContext.Provider, { value: { isOpen: Boolean(isOpen), isExiting: !isOpen && phase.exiting, triggerRef, onExitComplete: releaseExit } }, children));
+  return h(React.Fragment, null,
+    isOpen || phase.exiting ? h('span', { ref: declarationRef, className: originClassName, hidden: true, 'aria-hidden': 'true' }) : null,
+    h(AriaModalOverlay, {
+      ...(props as AriaModalOverlayProps),
+      ref: setBackdropRef,
+      onOpenChange,
+      isExiting: !isOpen && phase.exiting,
+      className,
+    }, h(ModalMotionContext.Provider, { value: { isOpen: Boolean(isOpen), isExiting: !isOpen && phase.exiting, triggerRef: originRef, onExitComplete: releaseExit } }, children)));
 }
 
 export const MotionModalBackdropForwardRef: ForwardRefExoticComponent<MotionModalBackdropProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ React.forwardRef(MotionModalBackdrop);

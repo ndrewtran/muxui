@@ -324,6 +324,23 @@ for (const engine of browserEngines()) {
       'anchored popover': 'reduced', 'anchored menu': 'reduced', 'anchored select': 'reduced',
       'reverse popover': 'full', 'reverse menu': 'full', 'reverse select': 'full',
     }, 'each overlay follows the area around its trigger, not its anchor');
+
+    // An overlay with no trigger of its own takes motion from where it is declared, not from the control that opened it,
+    // nor from the trigger of a Dialog it is declared in.
+    const stillness = async (id, expected) => (isDeepStrictEqual(await spinnerSettles(page, id, expected === 'reduced' ? STILL : RUNNING), STILL) ? 'reduced' : 'full');
+    const declared = {};
+    for (const name of ['lightbox', 'alert', 'palette']) {
+      await page.locator(`#open-controlled-${name}`).click();
+      declared[name] = await stillness(`controlled-${name}-pending`, 'reduced');
+      await close(page, `controlled-${name}-pending`);
+    }
+    await page.locator('#open-plain-outer').click();
+    declared['plain outer dialog'] = await stillness('plain-outer-pending', 'full');
+    await page.locator('#open-declared-inner').click();
+    declared['dialog declared in it'] = await stillness('declared-inner-pending', 'reduced');
+    await close(page, 'declared-inner-pending');
+    await close(page, 'plain-outer-pending');
+    assert.deepEqual(declared, { lightbox: 'reduced', alert: 'reduced', palette: 'reduced', 'plain outer dialog': 'full', 'dialog declared in it': 'reduced' }, 'each overlay without a trigger reads the area it is declared in');
   }));
 
   test(`${engine}: an open overlay follows its opener, and a reduction finishes a running preview`, { timeout: 60_000 }, () => withPage(engine, async (page) => {

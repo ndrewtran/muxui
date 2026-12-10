@@ -4,6 +4,8 @@ import { Calendar } from '../../src/collections.mjs';
 import { Menu } from '../../src/menu.ts';
 import { Dialog, Popover, PreviewTrigger } from '../../src/overlays.ts';
 import { Select } from '../../src/select.ts';
+import { AlertDialog } from '../../src/supplemental/alert-dialog.ts';
+import { CommandPalette } from '../../src/supplemental/command-palette.ts';
 import { IconButton } from '../../src/supplemental/icon-button.ts';
 import { HeaderNav } from '../../src/supplemental/header-nav.ts';
 import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxPopup, LightboxTrigger } from '../../src/supplemental/lightbox.ts';
@@ -32,6 +34,10 @@ export function ReducedMotionPortalsFixture() {
   const insideAnchor = React.useRef(null);
   const outsideAnchor = React.useRef(null);
   const [swapReduced, setSwapReduced] = React.useState(false);
+  // Overlays with no trigger of their own, opened from outside the area they are declared in.
+  const [controlled, setControlled] = React.useState({ lightbox: false, alert: false, palette: false, declared: false });
+  const openState = (name) => ({ open: controlled[name], onOpenChange: (open) => setControlled((current) => ({ ...current, [name]: open })) });
+  const opener = (name) => e(Button, { id: `open-controlled-${name}`, onActivate: () => setControlled((current) => ({ ...current, [name]: true })) }, `Open controlled ${name}`);
   React.useEffect(() => {
     window.__setSwapReduced = setSwapReduced;
     document.documentElement.dataset.ready = 'true';
@@ -48,6 +54,13 @@ export function ReducedMotionPortalsFixture() {
     ...anchored('reverse', insideAnchor),
     // An open Popover whose trigger is replaced (by its key) or moved into, out of and back from a reduced area.
     e('div', { id: 'reduced-dock', 'data-muxui-motion': 'reduced' }),
+    opener('lightbox'), opener('alert'), opener('palette'),
+    // A Dialog without a trigger, declared in a reduced area inside a Dialog opened from outside it.
+    e(Dialog, { title: 'Plain outer', trigger: e(Button, { id: 'open-plain-outer' }, 'Open plain outer') },
+      pending('plain-outer-pending'),
+      e(Button, { id: 'open-declared-inner', onActivate: () => setControlled((current) => ({ ...current, declared: true })) }, 'Open declared inner'),
+      e('div', { 'data-muxui-motion': 'reduced' },
+        e(Dialog, { title: 'Declared inner', ...openState('declared') }, pending('declared-inner-pending')))),
     e(Popover, { 'aria-label': 'Swap popover', modal: false, trigger: e(Button, { key: swapReduced ? 'reduced' : 'plain', id: 'swap-trigger', 'data-muxui-motion': swapReduced ? 'reduced' : undefined }, 'Swap') },
       pending('swap-pending')),
     e(PreviewTrigger, { 'aria-label': 'Outside preview', delay: 100, closeDelay: 100, trigger: e('a', { id: 'outside-preview-link', href: '#outside-preview' }, 'Outside preview') },
@@ -56,6 +69,21 @@ export function ReducedMotionPortalsFixture() {
       e('span', { id: 'probe-scope', className: 'motion-token-probe' }),
       e('span', { id: 'inside-anchor', ref: insideAnchor }, 'Inside anchor'),
       ...anchored('anchored', outsideAnchor),
+      e(Lightbox, { items: [{ key: 'one', label: 'One' }], ...openState('lightbox') },
+        e(LightboxBackdrop, null,
+          e(LightboxPopup, { 'aria-label': 'Controlled lightbox' },
+            e(LightboxContent, { renderContent: () => pending('controlled-lightbox-pending') }),
+            e(LightboxClose)))),
+      e(AlertDialog.Root, openState('alert'),
+        e(AlertDialog.Backdrop, null,
+          e(AlertDialog.Popup, null,
+            e(AlertDialog.Content, null,
+              e(AlertDialog.Title, null, 'Controlled alert'),
+              pending('controlled-alert-pending'),
+              e(AlertDialog.Actions, null, e(AlertDialog.Close, null, 'Cancel')))))),
+      e(CommandPalette.Root, openState('palette'),
+        e(CommandPalette.Backdrop, null,
+          e(CommandPalette.Popup, { 'aria-label': 'Controlled palette' }, pending('controlled-palette-pending')))),
       e(Lightbox, { items: [{ key: 'one', label: 'One' }] },
         e(LightboxTrigger, { id: 'open-lightbox', itemKey: 'one' }, 'Open lightbox'),
         e(LightboxBackdrop, null,
