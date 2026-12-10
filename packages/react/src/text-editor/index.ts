@@ -20,7 +20,7 @@ import AlignCenter from 'lucide-react/dist/esm/icons/text-align-center.mjs';
 import AlignLeft from 'lucide-react/dist/esm/icons/text-align-start.mjs';
 import AlignRight from 'lucide-react/dist/esm/icons/text-align-end.mjs';
 import ArrowUp from 'lucide-react/dist/esm/icons/arrow-up.mjs';
-import Bold from 'lucide-react/dist/esm/icons/bold.mjs';
+import Bold from 'lucide-react/dist/esm/icons/letter-b.mjs';
 import Check from 'lucide-react/dist/esm/icons/check.mjs';
 import ChevronLeft from 'lucide-react/dist/esm/icons/chevron-left.mjs';
 import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.mjs';

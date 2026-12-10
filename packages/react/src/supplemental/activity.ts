@@ -4,7 +4,7 @@ import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.mjs';
 import Clock from 'lucide-react/dist/esm/icons/clock.mjs';
 import CircleDot from 'lucide-react/dist/esm/icons/circle-dot.mjs';
 import CircleCheck from 'lucide-react/dist/esm/icons/circle-check.mjs';
-import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.mjs';
+import CircleAlert from 'lucide-react/dist/esm/icons/circle-exclamation-point.mjs';
 import CircleMinus from 'lucide-react/dist/esm/icons/circle-minus.mjs';
 import { useCandidateMotion } from './candidate-motion.mjs';
 import { MotionHeight, useDisclosureIconMotion } from '../motion-components.mjs';
