@@ -1055,7 +1055,7 @@ export type PreviewTriggerProps = PreviewTriggerOwnProps & { children: ReactNode
 type PreviewTriggerState = Parameters<typeof usePreviewTrigger>[1];
 type Timer = ReturnType<typeof setTimeout>;
 
-/** One preview in previewRegistry, from when it starts to open until it has closed. */
+/** One preview in previewRegistry, from when it starts to open until it has closed or is disabled. */
 interface PreviewEntry {
   /** The previews whose cards hold this one, outermost first. */
   readonly ancestors: readonly PreviewEntry[];
@@ -1181,8 +1181,6 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     const held = () => nestedFocus() || previewRegistry.entries.some((other) => other.open && other.ancestors.includes(entry));
     const engaged = () => [triggerRef.current, popoverRef.current].some((node) => node && (node.contains(node.ownerDocument.activeElement) || node.matches(':hover')));
     const show = (skipAnimation: boolean) => {
-      // An open that was waiting out its delay when the preview became disabled.
-      if (disabledRef.current) return;
       clear(openTimer);
       clear(closeTimer);
       heldRef.current = false;
@@ -1207,8 +1205,9 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       setInstantFor(undefined);
       report(false);
     };
-    // A disabled preview neither opens nor closes: it registers nothing, so it closes no other preview, and it starts or
-    // extends no cooldown. React Aria's hook is not disabled with it, as that would block the trigger's own press.
+    // While disabled, open and close requests do nothing, so hovering or focusing the trigger closes no other preview
+    // and starts or extends no cooldown. React Aria's hook is not disabled with the preview, as that would block the
+    // trigger's own press.
     const open = (immediate?: boolean) => {
       if (disabledRef.current) return;
       const { delay } = delaysRef.current;
@@ -1254,6 +1253,13 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       open,
       close,
       leave,
+      // Becoming disabled drops a pending open or close, which no later request can cancel, and leaves the registry.
+      cancel() {
+        clear(openTimer);
+        clear(closeTimer);
+        heldRef.current = false;
+        leave();
+      },
       mount() {
         disposed = false;
       },
@@ -1289,6 +1295,9 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     heldRef.current = false;
     state.leave();
   }, [isOpen, state]);
+  React.useEffect(() => {
+    if (disabled) state.cancel();
+  }, [disabled, state]);
   React.useEffect(() => {
     if (instantFor !== undefined && instantFor !== isOpen) setInstantFor(undefined);
   }, [instantFor, isOpen]);

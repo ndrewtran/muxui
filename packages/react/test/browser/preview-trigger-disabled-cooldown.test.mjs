@@ -4,9 +4,10 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // A disabled PreviewTrigger takes no part in the preview group: hovering or focusing its trigger leaves an open preview
 // open and the group's cooldown as it was, while its trigger keeps its own action (a link navigates and a submit button
-// submits, on click and on Enter). The cooldown after a close counts from the close request, not from when the card
-// leaves. Timed cases pause the page clock and step it, so the driver's own pace never moves a boundary. Runs in every
-// engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// submits, on click and on Enter). A preview disabled while it waits out its open delay drops that open, so it never
+// warms the group later. The cooldown after a close lasts until the longer of the cooldown and closeDelay has passed
+// since the close request, not since the card left. Timed cases pause the page clock and step it, so the driver's own
+// pace never moves a boundary. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const FIRST_DELAY = 100;
 const SECOND_DELAY = 800;
@@ -15,6 +16,9 @@ const DISABLED_DELAY = 100;
 const DISABLED_CLOSE_DELAY = 2500;
 // React Aria's TOOLTIP_COOLDOWN, as PREVIEW_COOLDOWN in overlays.ts.
 const COOLDOWN = 500;
+// The toggled card's open delay, and when in it the card is disabled.
+const TOGGLE_DELAY = 800;
+const DISABLE_AT = 100;
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -31,8 +35,10 @@ const entry = `import React from 'react';
 
   function Card({ name, left, top, delay, closeDelay, disabled = false, trigger }) {
     const [open, setOpen] = React.useState(false);
-    // Runs after the PreviewTrigger's own effects in the same commit, so a card that closed has left the registry.
+    // Runs after the PreviewTrigger's own effects in the same commit, so a card that closed, or was disabled, has left
+    // the registry.
     React.useEffect(() => { window.committed[name] = open; }, [open]);
+    React.useEffect(() => { window.committed[name + ' disabled'] = disabled; }, [disabled]);
     return h('div', { style: { position: 'absolute', left, top } },
       h(PreviewTrigger, { 'aria-label': name, className: name + '-card', delay, closeDelay, disabled, placement: 'bottom-start', open,
         onOpenChange: (next) => { window.changes.push(name + ' ' + next); setOpen(next); }, trigger },
@@ -40,6 +46,9 @@ const entry = `import React from 'react';
   }
 
   function App() {
+    // The toggled card's disabled prop, set from the test.
+    const [toggleDisabled, setToggleDisabled] = React.useState(false);
+    window.setToggleDisabled = setToggleDisabled;
     return h(React.Fragment, null,
       h(Card, { name: 'first', left: 40, top: 40, delay: ${FIRST_DELAY}, closeDelay: firstClose,
         trigger: h('a', { id: 'first-link', href: '#first' }, 'First') }),
@@ -50,7 +59,10 @@ const entry = `import React from 'react';
         trigger: h('a', { id: 'disabled-link', href: '#disabled' }, 'Disabled') }),
       h('form', { onSubmit: (event) => { event.preventDefault(); window.submits += 1; } },
         h(Card, { name: 'submit', left: 600, top: 400, delay: ${DISABLED_DELAY}, closeDelay: ${DISABLED_CLOSE_DELAY}, disabled: true,
-          trigger: h('button', { id: 'submit-button', type: 'submit' }, 'Submit') })));
+          trigger: h('button', { id: 'submit-button', type: 'submit' }, 'Submit') })),
+      h(Card, { name: 'toggle', left: 1000, top: 40, delay: ${TOGGLE_DELAY}, closeDelay: 200, disabled: toggleDisabled,
+        trigger: h('a', { id: 'toggle-link', href: '#toggle' }, 'Toggle') }),
+      h('button', { id: 'after', type: 'button', style: { position: 'absolute', left: 1000, top: 0 } }, 'After'));
   }
 
   createRoot(document.getElementById('root')).render(h(App));
@@ -72,6 +84,26 @@ async function openFirst(page) {
   await page.clock.runFor(FIRST_DELAY);
   await committed(page, 'first', true);
   await page.locator('.first-card').waitFor({ state: 'visible' });
+}
+
+/**
+ * Pauses the page clock, opens the first card and moves the pointer off it, asking it to close, then lets the clock
+ * reach `at` ms after that request. `between` runs once the card has closed, or at `at` if it closes later.
+ */
+async function closeFirst(page, firstClose, at, between = async () => {}) {
+  await openFirst(page);
+  await page.mouse.move(1400, 880);
+  const closed = Math.min(firstClose, at);
+  await page.clock.runFor(closed);
+  if (closed === firstClose) await committed(page, 'first', false);
+  await between(page);
+  await page.clock.runFor(at - closed);
+}
+
+/** Asserts the second card opens at once on a hover: the group is warm. */
+async function expectWarmOpen(page) {
+  await pointerTo(page, '#second-link');
+  assert.ok((await changes(page)).includes('second true'), `the second preview opens at once (${await changes(page)})`);
 }
 
 /** Asserts the second card waits out its full open delay after a hover. */
@@ -142,38 +174,79 @@ for (const engine of browserEngines()) {
         assert.equal(await page.locator('.disabled-card').count(), 0, 'the disabled preview does not open');
       }));
 
-      await t.test('hovering and focusing a disabled trigger leave the cooldown as it was', withPage('?firstClose=100', async (page) => {
-        await openFirst(page);
-        // The close request: the cooldown runs COOLDOWN from here.
-        await page.mouse.move(1400, 880);
-        await page.clock.runFor(100);
-        await committed(page, 'first', false);
-        // On and off the disabled trigger by pointer, then into and out of it by keyboard, while the group is warm.
+      // A disabled trigger, hovered and focused while the group is warm, neither extends the cooldown nor cuts it short.
+      const disabledVisits = async (page) => {
         await pointerTo(page, '#disabled-link');
         await page.mouse.move(1400, 880);
         await tabToDisabled(page);
         await page.keyboard.press(tabKey);
         assert.equal(await page.evaluate(() => document.activeElement?.id), 'submit-button');
-        // 50ms past the cooldown from the close request, 100ms of which has run; a press brings back pointer modality
-        // for the hover.
-        await page.clock.runFor(COOLDOWN + 50 - 100);
+        // A press brings back pointer modality for the hover that follows.
+        await page.mouse.click(1400, 880);
+      };
+      const noDisabledChanges = async (page) => {
+        assert.ok(!(await changes(page)).some((change) => /^(disabled|submit) /u.test(change)), `${await changes(page)}`);
+      };
+      await t.test('after a disabled trigger is hovered and focused, the group is still warm just short of the cooldown',
+        withPage('?firstClose=100', async (page) => {
+          await closeFirst(page, 100, COOLDOWN - 10, disabledVisits);
+          await expectWarmOpen(page);
+          await noDisabledChanges(page);
+        }));
+      await t.test('after a disabled trigger is hovered and focused, the group is cold once the cooldown has run',
+        withPage('?firstClose=100', async (page) => {
+          await closeFirst(page, 100, COOLDOWN + 50, disabledVisits);
+          await expectColdOpen(page);
+          await noDisabledChanges(page);
+        }));
+
+      // closeDelay shorter and longer than the cooldown: either way the group stays warm until the longer of the two has
+      // passed since the close request, and is cold after it, however late the card left.
+      for (const firstClose of [350, 1000]) {
+        const boundary = Math.max(COOLDOWN, firstClose);
+        await t.test(`with a ${firstClose}ms closeDelay, the group is warm just short of ${boundary}ms after the close request`,
+          withPage(`?firstClose=${firstClose}`, async (page) => {
+            await closeFirst(page, firstClose, boundary - 10);
+            await expectWarmOpen(page);
+          }));
+        await t.test(`with a ${firstClose}ms closeDelay, the group is cold ${boundary + 100}ms after the close request`,
+          withPage(`?firstClose=${firstClose}`, async (page) => {
+            await closeFirst(page, firstClose, boundary + 100);
+            await expectColdOpen(page);
+          }));
+      }
+
+      // A preview disabled while it waits out its open delay, then left and enabled again before the delay ends: the
+      // dropped open never fires, so the group stays cold and the second preview waits its delay.
+      const disableMidDelay = (leave) => async (page) => {
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+        await leave.start(page);
+        await page.clock.runFor(DISABLE_AT);
+        await page.evaluate(() => window.setToggleDisabled(true));
+        await committed(page, 'toggle disabled', true);
+        await leave.end(page);
+        await page.evaluate(() => window.setToggleDisabled(false));
+        await committed(page, 'toggle disabled', false);
+        await page.clock.runFor(TOGGLE_DELAY);
         await page.mouse.click(1400, 880);
         await expectColdOpen(page);
-        assert.ok(!(await changes(page)).some((change) => change.startsWith('disabled') || change.startsWith('submit')));
-      }));
-
-      // closeDelay shorter and longer than the cooldown: either way the group is cold once the longer of the two has
-      // passed since the close request, however late the card left.
-      for (const firstClose of [350, 1000]) {
-        await t.test(`the cooldown counts from the close request, with a ${firstClose}ms closeDelay`, withPage(`?firstClose=${firstClose}`, async (page) => {
-          await openFirst(page);
-          await page.mouse.move(1400, 880);
-          await page.clock.runFor(firstClose);
-          await committed(page, 'first', false);
-          await page.clock.runFor(Math.max(COOLDOWN, firstClose) + 100 - firstClose);
-          await expectColdOpen(page);
-        }));
-      }
+        assert.ok(!(await changes(page)).includes('toggle true'), `${await changes(page)}`);
+      };
+      await t.test('a preview disabled during its open delay by hover, then enabled, leaves the group cold', withPage('', disableMidDelay({
+        start: (page) => pointerTo(page, '#toggle-link'),
+        end: (page) => page.mouse.move(1400, 880),
+      })));
+      await t.test('a preview disabled during its open delay by keyboard focus, then enabled, leaves the group cold', withPage('', disableMidDelay({
+        start: async (page) => {
+          await page.locator('#submit-button').focus();
+          await page.keyboard.press(tabKey);
+          assert.equal(await page.evaluate(() => document.activeElement?.id), 'toggle-link');
+        },
+        end: async (page) => {
+          await page.keyboard.press(tabKey);
+          assert.equal(await page.evaluate(() => document.activeElement?.id), 'after');
+        },
+      })));
 
       await t.test('a disabled preview\'s link navigates on click and Enter', withPage('', async (page) => {
         await page.locator('#disabled-link').click();
