@@ -2075,12 +2075,13 @@ function controlledArgValue(value) {
 
 /**
  * A controlled arg as its prop: `setProps` names the Set-typed props, whose args are arrays. Another value, such as
- * MultiSelect's 'all', passes through, except a plain object: Controls shows a Set as `{}` and can send that back.
+ * MultiSelect's 'all', passes through, except what the object control can send that is no selection: `{}` from its
+ * "Set object" button and `null` from its raw editor, which become an empty Set.
  */
 function controlledPropValue(name, value, setProps) {
   if (!setProps.has(name)) return value;
   if (Array.isArray(value)) return new Set(value);
-  return value && Object.getPrototypeOf(value) === Object.prototype ? new Set() : value;
+  return value === null || (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) ? new Set() : value;
 }
 
 /**
@@ -2106,8 +2107,11 @@ function ControlledHarness({ record, args, setProps = new Set(), updateArgs }) {
   seen.current ??= Object.fromEntries(controlledPairs.map(({ controlled }) => [controlled, serializableEventValue(args[controlled])]));
   const shown = React.useRef(values);
   shown.current = values;
+  // The args last rendered, for an event handler made before them.
+  const latestArgs = React.useRef(args);
   // Runs for each new args object, which Storybook makes for every update, even one that only echoes a write.
   React.useLayoutEffect(() => {
+    latestArgs.current = args;
     const changed = {};
     for (const { controlled } of controlledPairs) {
       if (args[controlled] === undefined) continue;
@@ -2120,7 +2124,10 @@ function ControlledHarness({ record, args, setProps = new Set(), updateArgs }) {
       seen.current[controlled] = key;
       const pending = written.current[controlled] ?? [];
       const echo = pending.indexOf(key);
-      if (echo >= 0) pending.splice(0, echo + 1);
+      // Storybook renders only the newest args of updates that arrive while a render is pending, so an echo that matches
+      // the shown value means every write so far has landed, even when the same value was written more than once.
+      if (echo >= 0 && key === serializableEventValue(shown.current[controlled])) written.current[controlled] = [];
+      else if (echo >= 0) pending.splice(0, echo + 1);
       else {
         written.current[controlled] = [];
         changed[controlled] = controlledPropValue(controlled, args[controlled], setProps);
@@ -2146,7 +2153,7 @@ function ControlledHarness({ record, args, setProps = new Set(), updateArgs }) {
       const key = serializableEventValue(arg);
       const pending = written.current[controlled] ??= [];
       // Nothing to write when the args already hold it and no write is on its way.
-      if (pending.length === 0 && key === serializableEventValue(args[controlled])) return;
+      if (pending.length === 0 && key === serializableEventValue(latestArgs.current[controlled])) return;
       pending.push(key);
       updateArgs({ [controlled]: arg });
     };

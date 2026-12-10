@@ -20,7 +20,8 @@ const json = (value) => JSON.parse(JSON.stringify(value));
 /**
  * Renders the Controlled story of the generated `slug` story file in a fresh DOM, runs `body`, and asserts the page
  * logged no errors. `body` gets the host, the shown controlled values, the args updates the story asked for so far,
- * `echo()`, which re-renders with the args after the next pending update as Storybook does, and `controls(change)`.
+ * `echo(count)`, which applies the next `count` pending updates and renders once with the args they leave, as Storybook
+ * does when updates arrive while a render is pending, and `controls(change)`.
  */
 async function withControlled(slug, body) {
   const story = await import(`../.storybook/generated/${slug}.stories.mjs`);
@@ -56,9 +57,9 @@ async function withControlled(slug, body) {
       host,
       shown: () => JSON.parse(host.querySelector('[data-muxui-controlled-values]').textContent),
       updates,
-      echo: async () => {
-        assert.ok(queued.length > 0, 'an args update is pending');
-        args = { ...args, ...queued.shift() };
+      echo: async (count = 1) => {
+        assert.ok(queued.length >= count, `${count} args updates are pending`);
+        for (const update of queued.splice(0, count)) args = { ...args, ...update };
         await render();
       },
       controls: async (change) => {
@@ -142,10 +143,15 @@ test('TagSelect\'s Controlled story holds its Set-typed selection as an array ar
     assert.deepEqual(updates, [{ selectedKeys: [] }]);
     assert.deepEqual([shown(), tags()], [{ selectedKeys: [] }, []]);
 
-    // Controls sends arrays, as it shows them, and once sent back a displayed object, which selects nothing.
+    // Controls sends arrays, as it shows them. Its "Set object" button sends `{}` and its raw editor can send `null`; each
+    // selects nothing.
     await controls({ selectedKeys: ['design', 'code'] });
     assert.deepEqual([shown(), tags()], [{ selectedKeys: ['design', 'code'] }, ['Design', 'Code']]);
     await controls({ selectedKeys: {} });
+    assert.deepEqual([shown(), tags()], [{ selectedKeys: [] }, []]);
+    await controls({ selectedKeys: ['code'] });
+    assert.deepEqual([shown(), tags()], [{ selectedKeys: ['code'] }, ['Code']]);
+    await controls({ selectedKeys: null });
     assert.deepEqual([shown(), tags()], [{ selectedKeys: [] }, []]);
     assert.equal(updates.length, 1, 'a change from Controls is not written back');
   });
@@ -167,6 +173,17 @@ test('Resizable\'s Controlled story keeps its sizes object in step with its args
     await controls({ sizes: { main: 30, side: 70 } });
     assert.deepEqual([shown(), handle.getAttribute('aria-valuenow'), panels()], [{ sizes: { main: 30, side: 70 } }, '30', ['0 0 30%', '0 0 70%']]);
     assert.equal(updates.length, 1, 'a change from Controls is not written back');
+
+    // Three steps, one size written twice, rendered once with the newest args: no write is left waiting, so a later
+    // Controls change to the size written in between still shows.
+    for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight']) {
+      await act(async () => handle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
+    }
+    await echo(3);
+    assert.deepEqual(updates.slice(1), [{ sizes: { main: 31, side: 69 } }, { sizes: { main: 30, side: 70 } }, { sizes: { main: 31, side: 69 } }]);
+    assert.deepEqual(shown(), { sizes: { main: 31, side: 69 } });
+    await controls({ sizes: { main: 30, side: 70 } });
+    assert.deepEqual([shown(), handle.getAttribute('aria-valuenow')], [{ sizes: { main: 30, side: 70 } }, '30'], 'a Controls change after a coalesced render shows');
   });
 });
 
