@@ -32,7 +32,6 @@ async function withControlled(slug, body) {
   const previous = new Map(globals.map((name) => [name, globalThis[name]]));
   dom.window.PointerEvent ??= dom.window.MouseEvent;
   dom.window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
-  dom.window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
   for (const name of globals) globalThis[name] = dom.window[name];
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const errors = [];

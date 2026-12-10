@@ -182,6 +182,9 @@ test('Markdown shows apostrophes, quotes, ampersands and angle brackets as writt
   const numericScript = renderToStaticMarkup(React.createElement(Markdown, { source: '&#x3C;script&#x3E;alert(1)&#x3C;/script&#x3E;' }));
   assert.doesNotMatch(numericScript, /<script/u);
   assert.equal(JSDOM.fragment(numericScript).querySelector('p').textContent, '<script>alert(1)</script>');
+  // A link inside another link keeps the inner link and shows the outer one's brackets and destination as text.
+  assert.deepEqual(links('[a [b](https://example.com/b) c](javascript:alert(1))'), [['b', 'https://example.com/b']]);
+  assert.equal(text('[a [b](https://example.com/b) c](javascript:alert(1))', 'p'), '[a b c](javascript:alert(1))');
 });
 test('TextEditor only accepts the finite owned document grammar', () => {
   const input = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi', marks: [{ type: 'link', attrs: { href: 'javascript:bad' } }] }] }, { type: 'script', content: [] }] };
