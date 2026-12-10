@@ -1189,7 +1189,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
       previewRegistry.cooldown = undefined;
       // A request for a preview that is already open (the pointer back on the trigger, focus, the pointer re-entering the
-      // safe area) only cancels its close: it keeps the transition the preview opened with, so a fade in progress runs on.
+      // safe area) only cancels its close. It is no warm swap, so the preview keeps the instant state it opened with.
       if (!(reportedRef.current ?? openRef.current)) setInstantFor(skipAnimation ? true : undefined);
       report(true);
     };
