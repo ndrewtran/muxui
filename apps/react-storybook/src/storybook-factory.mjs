@@ -2086,8 +2086,9 @@ function controlledPropValue(name, value, setProps) {
 /**
  * The Controlled story keeps its controlled values in step with the story's args both ways. A value the component reports
  * shows at once and is written to the args with `updateArgs` (useArgs's, from the story function), so Controls and the URL
- * show it. An arg that differs from the shown value, as from Controls, replaces it, unless it is one this harness wrote
- * and has since superseded: arg updates come back later than the component reports them.
+ * show it. An arg that changed since the last args, as from Controls, replaces the shown value, unless it is one this
+ * harness wrote and has since superseded: arg updates come back later than the component reports them, and an update
+ * for one prop can still carry another's arg from before its pending write.
  */
 function ControlledHarness({ record, args, setProps = new Set(), updateArgs }) {
   const theme = React.useContext(StorybookThemeContext);
@@ -2098,14 +2099,25 @@ function ControlledHarness({ record, args, setProps = new Set(), updateArgs }) {
     for (const { controlled } of controlledPairs) initial[controlled] = controlledPropValue(controlled, initial[controlled], setProps);
     return initial;
   });
-  // Per controlled prop, the args this harness wrote that have not come back yet, oldest first, as serialized values.
+  // Per controlled prop, the args this harness wrote that have not come back yet, oldest first, and the last arg seen,
+  // as serialized values.
   const written = React.useRef({});
+  const seen = React.useRef(null);
+  seen.current ??= Object.fromEntries(controlledPairs.map(({ controlled }) => [controlled, serializableEventValue(args[controlled])]));
+  const shown = React.useRef(values);
+  shown.current = values;
   // Runs for each new args object, which Storybook makes for every update, even one that only echoes a write.
   React.useLayoutEffect(() => {
     const changed = {};
     for (const { controlled } of controlledPairs) {
       if (args[controlled] === undefined) continue;
       const key = serializableEventValue(args[controlled]);
+      if (key === seen.current[controlled]) {
+        // Storybook may render only the last of several updates; args back in step leave no write pending.
+        if (key === serializableEventValue(shown.current[controlled])) written.current[controlled] = [];
+        continue;
+      }
+      seen.current[controlled] = key;
       const pending = written.current[controlled] ?? [];
       const echo = pending.indexOf(key);
       if (echo >= 0) pending.splice(0, echo + 1);

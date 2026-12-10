@@ -110,7 +110,9 @@ test('ThemePicker\'s Controlled story keeps Random and the theme in step with it
     assert.deepEqual(picker(), { value: first, random: true, checked: [first], pressed: 'true' });
     await press(preset(second));
     assert.deepEqual(picker(), { value: second, random: false, checked: [second], pressed: 'false' });
+    // The first update still carries the old Random, whose own update has not come back yet: the canvas keeps it off.
     await echo();
+    assert.deepEqual(picker(), { value: second, random: false, checked: [second], pressed: 'false' }, 'an arg left over from before a pending write is not shown');
     await echo();
     assert.deepEqual(updates, [{ random: true }, { random: false }, { random: true }, { value: second }, { random: false }]);
     assert.deepEqual(picker(), { value: second, random: false, checked: [second], pressed: 'false' });
