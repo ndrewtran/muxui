@@ -1711,7 +1711,7 @@
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Muted text beside a label, such as an output value or a trail: muted text in the light scheme, a dimmer neutral in the dark scheme.",
+      "meaning": "A dimmer muted colour for secondary marks beside a label, such as a trail: muted text in the light scheme, a dimmer neutral in the dark scheme. The dark step can fall below 4.5:1 on container surfaces, so text that must reach it, such as a control's output value, uses content.muted.",
       "overridePolicy": "theme",
       "alias": "semantic.content.muted",
       "equivalence": "semantic-equivalence",
