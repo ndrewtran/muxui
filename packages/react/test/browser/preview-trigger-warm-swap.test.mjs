@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { assertSwapPaints, paintRecorder } from './preview-swap-paints.mjs';
 
 // A warm swap between previews always finishes removing the card it closes: two preview cards, one above the other,
 // whose content loads after opening (a skeleton, then a larger body), stay one card at a time when the pointer moves
-// from one trigger straight to the other. The card swapped out leaves the DOM, no card is left exiting, and one dialog
-// remains, controlled or uncontrolled, whichever card resizes, with full or reduced motion. Runs in every engine named
-// by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// from one trigger straight to the other. No paint record (see preview-swap-paints.mjs) holds both cards, the card
+// swapped out never plays an exit and is never painted again, no card is left exiting, and one dialog remains, controlled or uncontrolled, whichever card resizes, with full
+// or reduced motion. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const LOAD_DELAY = 200;
 // The cards' closeDelay. A card stuck exiting came back about this long after the swap.
@@ -29,8 +30,13 @@ const entry = `import React from 'react';
   // the page, exiting, or removed from it.
   window.marks = [];
   window.mark = (label) => window.marks.push([label, performance.now()]);
+  ${paintRecorder(['first', 'second'])}
   let overId;
-  window.resetMarks = () => { window.marks = []; overId = undefined; };
+  window.resetMarks = () => {
+    window.marks = [];
+    window.resetPaints();
+    overId = undefined;
+  };
   // React dispatches onPointerEnter from the pointerout that precedes pointerover, so a crossing is marked at whichever
   // of the two comes first: the pointerout's relatedTarget, or the pointerover's target when the pointer came from
   // outside the document.
@@ -42,8 +48,6 @@ const entry = `import React from 'react';
   };
   document.addEventListener('pointerout', (event) => markOver(event.relatedTarget), true);
   document.addEventListener('pointerover', (event) => markOver(event.target), true);
-  // The inline transition-duration each card had when it left the DOM: '0s' for a warm swap's instant exit.
-  window.removedTransition = {};
   new MutationObserver((records) => {
     for (const name of ['first', 'second']) {
       if (document.querySelector('.' + name + '-card[data-muxui-state-exiting]')) window.mark(name + ' exiting');
@@ -53,9 +57,7 @@ const entry = `import React from 'react';
         }
         for (const node of record.removedNodes) {
           const card = node.matches?.('.' + name + '-card') ? node : node.querySelector?.('.' + name + '-card');
-          if (!card) continue;
-          window.removedTransition[name] = card.style.transitionDuration;
-          window.mark(name + ' removed');
+          if (card) window.mark(name + ' removed');
         }
       }
     }
@@ -121,7 +123,7 @@ async function pointerTo(page, selector, steps = 4) {
 }
 
 for (const engine of browserEngines()) {
-  test(`a warm swap between previews removes the card it closes in ${engine}`, { timeout: 180_000 }, async (t) => {
+  test(`a warm swap between previews removes the card it closes in ${engine}`, { timeout: 120_000 }, async (t) => {
     const server = await startServer({
       entries: ['src/overlays.ts'],
       pages: { '/warm-swap.html': (url) => pageShell({ attributes: `data-muxui-color-scheme="light" data-muxui-motion="${url.searchParams.has('reduced') ? 'reduced' : 'full'}"`, body: '<div id="root"></div>', entry: '/warm-swap-entry.mjs' }) },
@@ -155,16 +157,11 @@ for (const engine of browserEngines()) {
           await page.locator('.second-card').waitFor({ state: 'visible' });
           await page.locator('.first-card').waitFor({ state: 'detached' });
           assert.ok(await markedAfter(page, 'over second-link', 'first false'), `the hover on the second trigger closes the first card (marks ${await marksText(page)})`);
-          // The swap's exit is instant: the card leaves with no transition, in the same task as it starts exiting.
-          const exit = await page.evaluate(() => ({
-            exiting: window.marks.some(([label]) => label === 'first exiting'),
-            transition: window.removedTransition.first,
-          }));
-          assert.ok(!exit.exiting && exit.transition === '0s', `the card swapped out leaves at once (${JSON.stringify(exit)}; marks ${await marksText(page)})`);
-          // Past the incoming card's load, and in page time past where a stuck card came back: the page still holds one
-          // card and no exiting one.
+          // Past the incoming card's load, and in page time past where a stuck card came back: no paint record held both
+          // cards, the card swapped out played no exit, and the page still holds one card and no exiting one.
           if (resize !== 'outgoing') await page.getByText('second details').waitFor();
           await waitPageTime(page, 'over second-link', SETTLE);
+          await assertSwapPaints(page, 'first', 'second', 'the card swapped out is gone when the other is painted, and stays gone');
           assert.ok(!(await markedAfter(page, 'first removed', 'first added')), `the card swapped out is never added back (marks ${await marksText(page)})`);
           assert.equal(await page.locator('.first-card').count(), 0, 'the card swapped out stays removed');
           assert.equal(await page.locator('[data-muxui-state-exiting]').count(), 0, 'no card is left exiting');

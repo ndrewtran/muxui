@@ -246,6 +246,8 @@ async function openDocumentEditor(browser, url) {
     },
     caretAtStartOf: async (text) => {
       await editor.getByText(text, { exact: true }).click();
+      // The editor re-syncs the page selection from its state in a 20 ms timer queued on focus; wait it out before Home.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)));
       await page.keyboard.press('Home');
       await settle();
     },
@@ -388,6 +390,8 @@ test('TextEditor limit refuses over-limit edits without reporting them and keeps
     const left = (count) => `${count} characters left`;
     const typeAtEnd = async (name, characters) => {
       await page.locator(`#${name}`).click();
+      // The editor re-syncs the page selection from its state in a 20 ms timer queued on focus; wait it out before End.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)));
       await page.keyboard.press('End');
       await page.keyboard.type(characters);
     };

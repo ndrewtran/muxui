@@ -63,7 +63,10 @@ async function hover() {
  * Runs in the page: what each chevron matching `selector` paints and the surface below it, composited through a canvas over
  * white so every engine resolves colour functions alike, with what Select's arrow paints in its scope. The surface is every
  * background from the root down to the toggle. An icon paints its path's stroke at the product of every opacity from the
- * path up to the root, and paints nothing when hidden or stroked with none or at no width. Also each scope's action
+ * path up to the root, and paints nothing when hidden, stroked with none or at no width, or with no rendered geometry: a path
+ * under `display: none`, or one with an empty outline, still computes a stroke and an opacity. The first has no client rect;
+ * the second has an empty `getBBox()`, though Firefox's client rect still counts its stroke. Chromium and WebKit still report
+ * a path's geometry when its `<svg>` has collapsed to nothing, so the `<svg>` needs a box too. Also each scope's action
  * background, to prove its preset is in force, and the system's Highlight pair drawn on the page.
  */
 function chevrons(selector = '.muxui-tree__toggle') {
@@ -95,7 +98,11 @@ function chevrons(selector = '.muxui-tree__toggle') {
     const stroke = /currentcolor/iu.test(style.stroke) ? style.color : style.stroke;
     let opacity = Number(style.strokeOpacity);
     for (let node = path; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
-    const drawn = style.visibility === 'visible' && stroke !== 'none' && Number.parseFloat(style.strokeWidth) > 0;
+    const rect = path.getBoundingClientRect();
+    const box = path.getBBox();
+    const canvas = path.ownerSVGElement.getBoundingClientRect();
+    const shaped = canvas.width > 0 && canvas.height > 0 && (rect.width > 0 || rect.height > 0) && (box.width > 0 || box.height > 0);
+    const drawn = shaped && style.visibility === 'visible' && stroke !== 'none' && Number.parseFloat(style.strokeWidth) > 0;
     return { stroke, opacity: drawn ? opacity : 0 };
   };
   const swatch = document.getElementById('system-highlight');
@@ -160,7 +167,7 @@ for (const engine of browserEngines()) {
     }
   });
 
-  test(`a hovered or pressed Tree chevron stays on its row's fill under forced colours in ${engine}`, async () => {
+  test(`a hovered or pressed Tree chevron stays on its row's fill under forced colours in ${engine}`, { timeout: 120_000 }, async () => {
     const browser = await launchBrowser(engine);
     try {
       const tab = await browser.newPage();
