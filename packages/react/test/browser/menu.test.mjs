@@ -38,11 +38,19 @@ const around = {
 const popupPlacement = params.get('placement') ?? undefined;
 const nestedPlacement = params.get('nested') ?? undefined;
 // ?inner puts a Popover holding a standalone Menu in an item, opened by window.__openInner: an overlay inside the open menu.
+// ?inner=trigger holds a menu button there instead, a Menu.Trigger with its own Menu.Popup, opened by window.__openInnerMenu.
 function InnerPopover() {
   const [open, setOpen] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
   window.__openInner = () => setOpen(true);
+  window.__openInnerMenu = () => setMenuOpen(true);
+  const innerMenu = params.get('inner') === 'trigger'
+    ? h(Menu.Root, { id: 'inner-root', open: menuOpen, onOpenChange: setMenuOpen },
+      h(Menu.Trigger, { id: 'inner-menu-trigger', tabIndex: 0 }, 'More'),
+      h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Inner actions', items: ['Copy', 'Paste'] })))
+    : h(Menu, { 'aria-label': 'Inner actions', items: ['Copy', 'Paste'] });
   return h(Popover, { open, onOpenChange: setOpen, 'aria-label': 'Inner details', trigger: h('button', { id: 'inner-trigger', type: 'button', tabIndex: -1 }, 'Details') },
-    h(Menu, { 'aria-label': 'Inner actions', items: ['Copy', 'Paste'] }),
+    innerMenu,
     h('button', { id: 'inner-after', type: 'button', tabIndex: 0 }, 'After inner menu'));
 }
 // ?submenu puts a submenu in the list, whose popup is a second overlay to close with the first.
@@ -309,9 +317,10 @@ for (const engine of browserEngines()) {
 }
 
 // Tab leaves a menu, not an overlay opened from inside it: in a standalone Menu inside a Popover opened from an open menu's
-// item, Tab stays with that Popover and the outer menu stays open.
+// item, Tab stays with that Popover and the outer menu stays open. A menu button in that Popover closes its own menu on Tab,
+// and only its own: the outer menu and the Popover stay open.
 for (const engine of browserEngines()) {
-  test(`Tab in a Menu inside an overlay opened from a Menu leaves the outer Menu open in ${engine}`, { timeout: 120_000 }, async () => {
+  test(`Tab in a Menu inside an overlay opened from a Menu leaves the outer Menu open in ${engine}`, { timeout: 120_000 }, async (t) => {
     const { url, close } = await startServer({
       entries: ['src/button.ts', 'src/collections.mjs', 'src/overlays.ts'],
       pages: { '/menu.html': page },
@@ -321,30 +330,44 @@ for (const engine of browserEngines()) {
     try {
       browser = await launchBrowser(engine);
       await warmUpServer(browser, `${url}/menu.html`, '#menu-trigger');
-      const tab = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US' });
-      const errors = [];
-      tab.on('pageerror', (error) => errors.push(error.message));
-      await tab.goto(`${url}/menu.html?inner`, { waitUntil: 'load' });
-      await tab.locator('#menu-trigger').waitFor({ timeout: 15_000 });
-      await awaitFontsAndFrames(tab);
-      await tab.locator('#menu-trigger').focus();
-      await tab.keyboard.press('ArrowDown');
-      await tab.locator('[role="menu"][aria-label="Actions"]').waitFor({ timeout: 5000 });
-      await tab.evaluate(() => window.__openInner());
-      const inner = tab.locator('[role="menu"][aria-label="Inner actions"] [role="menuitem"]').first();
-      await inner.waitFor({ timeout: 5000 });
-      await inner.focus();
-      await pollUntil(tab, () => document.activeElement?.closest('[role="menu"]')?.getAttribute('aria-label') === 'Inner actions', undefined, { message: `${engine}: focus enters the inner menu`, report: () => document.activeElement?.outerHTML.slice(0, 120) });
-      await tab.keyboard.press('Tab');
-      await awaitFontsAndFrames(tab);
-      const state = await tab.evaluate(() => ({
-        outerOpen: document.querySelector('.muxui-menu__root')?.hasAttribute('data-muxui-state-open') ?? false,
-        innerShown: document.querySelector('[role="menu"][aria-label="Inner actions"]') != null,
-        focus: document.activeElement?.outerHTML.slice(0, 120),
-      }));
-      assert.equal(state.outerOpen, true, `${engine}: Tab in the inner menu leaves the outer menu open; focus went to ${state.focus}`);
-      assert.equal(state.innerShown, true, `${engine}: Tab in the inner menu leaves its Popover open`);
-      assert.deepEqual(errors, [], `${engine}: the page logged no errors`);
+      for (const variant of ['standalone', 'trigger']) await t.test(variant, async () => {
+        const tab = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US' });
+        const errors = [];
+        tab.on('pageerror', (error) => errors.push(error.message));
+        await tab.goto(`${url}/menu.html?inner${variant === 'trigger' ? '=trigger' : ''}`, { waitUntil: 'load' });
+        await tab.locator('#menu-trigger').waitFor({ timeout: 15_000 });
+        await awaitFontsAndFrames(tab);
+        await tab.locator('#menu-trigger').focus();
+        await tab.keyboard.press('ArrowDown');
+        await tab.locator('[role="menu"][aria-label="Actions"]').waitFor({ timeout: 5000 });
+        await tab.evaluate(() => window.__openInner());
+        // The menu button's menu opens through its state, so no key or click on its trigger reaches the outer menu.
+        if (variant === 'trigger') {
+          await tab.locator('#inner-menu-trigger').waitFor({ timeout: 5000 });
+          await tab.evaluate(() => window.__openInnerMenu());
+        }
+        const inner = tab.locator('[role="menu"][aria-label="Inner actions"] [role="menuitem"]').first();
+        await inner.waitFor({ timeout: 5000 });
+        await inner.focus();
+        await pollUntil(tab, () => document.activeElement?.closest('[role="menu"]')?.getAttribute('aria-label') === 'Inner actions', undefined, { message: `${engine}, ${variant}: focus enters the inner menu`, report: () => document.activeElement?.outerHTML.slice(0, 120) });
+        await tab.keyboard.press('Tab');
+        await awaitFontsAndFrames(tab);
+        // The inner menu's exit runs as long as the outer menu's would, so the Popover is read once the inner menu has left.
+        if (variant === 'trigger') await tab.locator('[role="menu"][aria-label="Inner actions"]').waitFor({ state: 'detached', timeout: 5000 });
+        const state = await tab.evaluate(() => ({
+          outerOpen: document.querySelector('#menu-trigger')?.closest('.muxui-menu__root')?.hasAttribute('data-muxui-state-open') ?? false,
+          innerOpen: document.querySelector('#inner-root')?.hasAttribute('data-muxui-state-open') ?? false,
+          popoverShown: document.querySelector('[aria-label="Inner details"]') != null,
+          innerShown: document.querySelector('[role="menu"][aria-label="Inner actions"]') != null,
+          focus: document.activeElement?.outerHTML.slice(0, 120),
+        }));
+        assert.equal(state.outerOpen, true, `${engine}, ${variant}: Tab in the inner menu leaves the outer menu open; focus went to ${state.focus}`);
+        assert.equal(state.popoverShown, true, `${engine}, ${variant}: Tab in the inner menu leaves its Popover open; focus went to ${state.focus}`);
+        if (variant === 'trigger') assert.equal(state.innerOpen, false, `${engine}, ${variant}: Tab closes the inner menu; focus went to ${state.focus}`);
+        else assert.equal(state.innerShown, true, `${engine}, ${variant}: the standalone inner menu stays shown`);
+        assert.deepEqual(errors, [], `${engine}, ${variant}: the page logged no errors`);
+        await tab.close();
+      });
     } finally {
       await browser?.close();
       await close();

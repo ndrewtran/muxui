@@ -227,6 +227,9 @@ function leaveMenuOnTab(menuTrigger: NonNullable<ContextType<typeof RootMenuTrig
   }
 }
 
+// The Tab key events a menu has already left on, so that only the innermost of nested menus acts on each.
+const tabsLeftMenu = new WeakSet<Event>();
+
 // Whether a key event's target sits in a menu popup: an element by its node type, so one from another window counts too.
 function fromMenuPopup(target: EventTarget): boolean {
   const node = target as Partial<Element>;
@@ -347,8 +350,11 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
         onKeyDown: (event) => {
           domProps.onKeyDown?.(event);
           // A Tab bubbles here through the React tree from the menu's submenus, which sit in menu popups, and also from an
-          // overlay opened inside the menu, which does not and keeps its own Tab.
-          if (event.key === 'Tab' && fromMenuPopup(event.target)) leaveMenuOnTab(menuTrigger!, [popup.triggerRef?.current, opener.current, popup.anchorRef?.current], event.shiftKey);
+          // overlay opened inside the menu, which does not and keeps its own Tab. A menu button in such an overlay has a
+          // popup of its own, and its list acts on the Tab first, so this one leaves it alone.
+          if (event.key !== 'Tab' || !fromMenuPopup(event.target) || tabsLeftMenu.has(event.nativeEvent)) return;
+          tabsLeftMenu.add(event.nativeEvent);
+          leaveMenuOnTab(menuTrigger!, [popup.triggerRef?.current, opener.current, popup.anchorRef?.current], event.shiftKey);
         },
       }) : undefined,
       items: hasChildren ? undefined : normalized,
