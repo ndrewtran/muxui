@@ -322,13 +322,18 @@ function observeToggleButtonSelection(root, selectionMode) {
     if (nextReduced) stop();
     scheduleSync(true, true);
   });
+  const reshapes = (record) => record.type === 'attributes' && (record.attributeName === 'class' || record.attributeName === 'style');
   const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
-    const meaningfulRecords = records.filter((record) => !record.target.closest?.(`[${INTERNAL_ATTRIBUTE}]`));
+    let buttons = null;
+    // A class or style change counts on the group or one of its buttons, not on what a button holds, such as an animated icon.
+    const meaningfulRecords = records.filter((record) => !record.target.closest?.(`[${INTERNAL_ATTRIBUTE}]`)
+      && (!reshapes(record) || record.target === root || (buttons ??= directButtons(root)).includes(record.target)));
     if (!meaningfulRecords.length) return;
     if (meaningfulRecords.some((record) => record.type === 'childList' || record.type === 'characterData')) {
       refreshForeground(foreground, root);
     }
-    scheduleSync();
+    // No user action starts a class or style change, so the fill jumps to the new shape or place, as it does for a resize.
+    scheduleSync(meaningfulRecords.every(reshapes));
   });
   mutationObserver?.observe(root, {
     subtree: true,
