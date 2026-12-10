@@ -39,6 +39,7 @@ function Fixture() {
       onChange: () => {},
     }),
     React.createElement(ColorSwatch, { color: '#ff0000', disabled: true }),
+    // Nothing reads this list: it stays as a hydration smoke check, so a server-rendered Virtualizer that errors while it hydrates fails the colour test.
     React.createElement(Virtualizer, {
       'aria-label': 'Overscan proof list',
       height: 120,
