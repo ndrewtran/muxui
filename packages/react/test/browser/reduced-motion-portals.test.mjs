@@ -152,6 +152,8 @@ for (const engine of browserEngines()) {
       // Text selected in an editor in that Dialog opens its selection toolbar, whose buttons take the reduced timing.
       const dialogEditor = page.locator('.muxui-dialog .ProseMirror');
       await dialogEditor.focus();
+      // The editor re-syncs the page selection from its state in a 20 ms timer queued on focus; run it out before the keys.
+      await page.clock.runFor(20);
       await dialogEditor.press('ControlOrMeta+a');
       const toolbarButton = page.locator('.muxui-text-editor__selection-popover .muxui-button').first();
       await toolbarButton.waitFor();
