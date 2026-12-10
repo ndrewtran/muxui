@@ -7,6 +7,7 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // click on a fresh page. The default inline CommandPalette.Input draws no field box, and the
 // default variant draws the field focus border. The Backdrop paints no scrim unless asked,
 // Popup translucent reaches the popup, and ItemAction replaces ItemMeta on the focused Item.
+// The Title starts where the Description does and ends before the Close button.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `
@@ -27,6 +28,7 @@ createRoot(document.getElementById('root')).render(h(React.Fragment, null,
     h(CommandPalette.Trigger, { id: 'palette-trigger', tabIndex: 0 }, 'Commands'),
     h(CommandPalette.Backdrop, { scrim: params.has('scrim') }, h(CommandPalette.Popup, { translucent: params.has('translucent') },
       h(CommandPalette.Title, null, 'Commands'),
+      h(CommandPalette.Description, null, 'Choose an action'),
       h(CommandPalette.Close, { id: 'palette-close' }),
       h(CommandPalette.Content, null,
         h(CommandPalette.SearchField, { variant: params.get('variant') ?? undefined }, h(CommandPalette.Input, { id: 'palette-input', placeholder: 'Search commands' })),
@@ -117,6 +119,15 @@ for (const engine of browserEngines()) {
         await tab.locator('#palette-close').focus();
         const resting = await readInput(input);
         assert.deepEqual([resting.outline, resting.background], [transparent, transparent], 'a resting inline Input draws no box');
+      });
+
+      await t.test('the Title lines up with the Description and ends before the Close button', async () => {
+        const edges = await tab.evaluate(() => {
+          const box = (selector) => { const { left, right } = document.querySelector(selector).getBoundingClientRect(); return { left, right }; };
+          return { title: box('.muxui-command-palette__title'), description: box('.muxui-command-palette__description'), close: box('#palette-close') };
+        });
+        assert.ok(Math.abs(edges.title.left - edges.description.left) < 0.5, `the Title starts at ${edges.title.left}, the Description at ${edges.description.left}`);
+        assert.ok(edges.title.right <= edges.close.left, `the Title ends at ${edges.title.right}, past the Close button at ${edges.close.left}`);
       });
 
       await t.test('the default-variant Input draws the field border and its focus border', async () => {
