@@ -31,6 +31,8 @@ const page = (url) => pageShell({
 
 for (const engine of browserEngines()) {
   test(`HeaderNav logo link keyboard focus matches the NavButton ring in ${engine}`, { timeout: 120_000 }, async (t) => {
+    // macOS WebKit leaves links and buttons out of plain Tab's order; Option+Tab walks every focusable element there.
+    const tabKey = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
     const { url, close } = await startServer({
       entries: ['src/supplemental/header-nav.ts'],
       pages: { '/header-nav.html': page },
@@ -71,7 +73,7 @@ for (const engine of browserEngines()) {
           assert.equal(resting.outlineStyle, 'none', 'a resting logo link draws no ring');
 
           await tab.locator('#before').focus();
-          await tab.keyboard.press('Tab');
+          await tab.keyboard.press(tabKey);
           const focusedLogo = await read(logo);
           assert.equal(focusedLogo.focused, true, 'Tab from the control before reaches the logo link');
           assert.equal(focusedLogo.outlineStyle, 'solid', 'the ring is the Mux outline, not the browser default');
@@ -79,7 +81,7 @@ for (const engine of browserEngines()) {
           assert.equal(focusedLogo.outlineOffset, '2px');
           assert.equal(focusedLogo.outlineColor, focusedLogo.ring, 'the ring takes the focus-ring role');
 
-          await tab.keyboard.press('Tab');
+          await tab.keyboard.press(tabKey);
           const focusedNav = await read(navButton);
           assert.equal(focusedNav.focused, true, 'Tab moves on to the NavButton');
           for (const key of ['outlineStyle', 'outlineWidth', 'outlineOffset', 'outlineColor']) {
@@ -89,7 +91,7 @@ for (const engine of browserEngines()) {
           // A theme that overrides only the focus ring moves both rings.
           await tab.evaluate(() => document.documentElement.style.setProperty('--muxui-semantic-focus-ring', 'rgb(1, 2, 3)'));
           assert.equal((await read(navButton)).outlineColor, 'rgb(1, 2, 3)');
-          await tab.keyboard.press('Shift+Tab');
+          await tab.keyboard.press(`Shift+${tabKey}`);
           assert.equal((await read(logo)).outlineColor, 'rgb(1, 2, 3)');
           assert.deepEqual(errors, []);
           await tab.close();
