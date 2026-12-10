@@ -61,7 +61,7 @@ test('R1.1 MuxUI Button proves SSR, hydration, disabled and pending state', asyn
   assert.match(disabledServer, / disabled=""/);
   assert.match(disabledServer, /data-muxui-state-disabled="true"/);
   const dom = new JSDOM(`<!doctype html><div id="root">${server}</div>`);
-  const keys = ['window', 'document', 'Element', 'HTMLElement', 'HTMLButtonElement', 'SVGElement', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'PointerEvent', 'MutationObserver'];
+  const keys = ['window', 'document', 'Element', 'HTMLElement', 'HTMLButtonElement', 'SVGElement', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'PointerEvent', 'MutationObserver', 'CSS'];
   const previous = Object.fromEntries(keys.map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, {
     window: dom.window,
@@ -76,6 +76,7 @@ test('R1.1 MuxUI Button proves SSR, hydration, disabled and pending state', asyn
     KeyboardEvent: dom.window.KeyboardEvent,
     PointerEvent: dom.window.PointerEvent ?? dom.window.MouseEvent,
     MutationObserver: dom.window.MutationObserver,
+    CSS: dom.window.CSS,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   let hydrated;

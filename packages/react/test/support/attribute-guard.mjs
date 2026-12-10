@@ -13,9 +13,9 @@ import ts from 'typescript-6';
  * dependency, so it is resolved through React Aria Components.
  */
 export const auditedReactAria = Object.freeze({
-  'react-aria-components': '1.20.0',
-  'react-aria': '3.51.0',
-  'react-stately': '3.49.0',
+  'react-aria-components': '1.23.0',
+  'react-aria': '3.54.0',
+  'react-stately': '3.52.0',
 });
 
 /** What is wrong with the declared and installed React Aria versions, given the package manifest path. */
@@ -113,6 +113,18 @@ export const reviewedRacWriters = Object.freeze({
   SelectionIndicator: 'not imported by Mux',
   SharedElement: 'not imported by Mux',
   ColumnResizer: 'not imported by Mux',
+  NavigationTree: 'not imported by Mux',
+  NavigationTreeItem: 'not imported by Mux',
+  ProgressListItem: 'not imported by Mux',
+  Sheet: 'not imported by Mux',
+  SheetOverlay: 'not imported by Mux',
+  SheetBackdrop: 'not imported by Mux',
+  TabsInner: 'not imported by Mux',
+  TabInner: 'not imported by Mux',
+  Wizard: 'not imported by Mux',
+  WizardStepList: 'not imported by Mux',
+  WizardStep: 'not imported by Mux',
+  WizardPanel: 'not imported by Mux',
 });
 
 /** The react-aria values (hooks and utilities, `module:name`) outside React Aria Components that Mux imports; none writes an attribute. */

@@ -836,7 +836,7 @@ function dateInput() {
   });
 }
 
-// RAC 1.20 owns form reset for most fields, but not TimeField and the
+// React Aria owns form reset for most fields, but not TimeField and the
 // range serialization below. Attach one listener to the component's owning
 // form so multiple forms/components remain isolated and teardown is exact.
 // Capture blocks intermediate RAC changes; the callback waits for consumer

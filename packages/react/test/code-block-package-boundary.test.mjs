@@ -87,7 +87,7 @@ test('packed public consumer hydrates and highlights with exact copy text and re
       const html = renderToString(element);
       assert.ok(!html.includes(${JSON.stringify(guardedPrefixes.codeBlockToken)}));
       const dom = new JSDOM('<!doctype html><div id="root">' + html + '</div>', {pretendToBeVisual: true});
-      for (const name of [...Object.getOwnPropertyNames(dom.window).filter((name) => /^(HTML|SVG)\\w*Element$/.test(name)), 'window', 'document', 'Document', 'DocumentFragment', 'Node', 'NodeFilter', 'Element', 'Event', 'MutationObserver', 'getComputedStyle']) {
+      for (const name of [...Object.getOwnPropertyNames(dom.window).filter((name) => /^(HTML|SVG)\\w*Element$/.test(name)), 'window', 'document', 'Document', 'DocumentFragment', 'Node', 'NodeFilter', 'Element', 'Event', 'MutationObserver', 'CSS', 'getComputedStyle']) {
         if (dom.window[name] !== undefined) Object.defineProperty(globalThis, name, {configurable: true, writable: true, value: name === 'window' ? dom.window : dom.window[name]});
       }
       globalThis.IS_REACT_ACT_ENVIRONMENT = true;

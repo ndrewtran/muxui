@@ -110,7 +110,7 @@ test('a nested GridList restores its own items instead of inheriting the outer d
   }
 });
 
-// Link inherits an item's disabled state exactly where React Aria hands it to a nested Button, and in react-aria-components 1.20.0
+// Link inherits an item's disabled state exactly where React Aria hands it to a nested Button, and in the pinned components package
 // that is a GridListItem alone. TreeItem and Table Row provide ButtonContext only for their chevron and drag slots, and ListBox
 // options and Menu items provide none (they cannot hold interactive content). If a React Aria upgrade starts handing the state to
 // a nested Button elsewhere, this test fails on that row: extend GridListItemDisabledContext to that collection.

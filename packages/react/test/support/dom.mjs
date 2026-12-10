@@ -60,6 +60,9 @@ export function installDom(dom, { globals = [], layoutStubs = false } = {}) {
   elementPrototype.scrollTo ??= () => {};
   elementPrototype.attachEvent ??= () => {};
   elementPrototype.detachEvent ??= () => {};
+  // React Aria's TokenField asks an input event for its target ranges, which jsdom omits. A browser gives a constructed
+  // event the ranges it was created with, none here, so React Aria falls back to the selection.
+  window.InputEvent.prototype.getTargetRanges ??= () => [];
 
   return function restore() {
     for (const [name, descriptor] of previous) {

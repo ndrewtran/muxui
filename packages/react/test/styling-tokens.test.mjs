@@ -445,8 +445,8 @@ test('every substrate export is a pure-annotated internal wrapper of one React A
 test('the audited React Aria versions are the declared and installed ones', () => {
   const manifestPath = resolve(packageRoot, 'package.json');
   assert.deepEqual(reactAriaVersionProblems(manifestPath), []);
-  assert.match(reactAriaVersionProblems(manifestPath, { ...auditedReactAria, 'react-aria': '3.50.0' }).join(), /react-aria is declared as 3\.51\.0, audited at 3\.50\.0/u);
-  assert.match(reactAriaVersionProblems(manifestPath, { ...auditedReactAria, 'react-stately': '3.48.0' }).join(), /react-stately is installed at 3\.49\.0, audited at 3\.48\.0/u);
+  assert.match(reactAriaVersionProblems(manifestPath, { ...auditedReactAria, 'react-aria': '3.53.0' }).join(), /react-aria is declared as 3\.54\.0, audited at 3\.53\.0/u);
+  assert.match(reactAriaVersionProblems(manifestPath, { ...auditedReactAria, 'react-stately': '3.51.0' }).join(), /react-stately is installed at 3\.52\.0, audited at 3\.51\.0/u);
 });
 
 // A family that imports a wrapped component straight from React Aria Components renders the React Aria state names.
