@@ -201,29 +201,9 @@ or removed.
 
 Authoring documents declare `8.0.0`. A document that declares `7.0.0` is
 rejected with `MUXUI_THEME_CONTRACT_INVALID`, and its message names the version
-found and the version required. Changing the version alone is not enough for a
-document that carries Scale inputs: its palette overrides were generated under
-`muxui-oklch-v1`, and under `contrastPivot: "auto"` some neutral foregrounds
-differ as well, so it fails with `MUXUI_THEME_SCALE_ASSIGNMENT_INVALID`, naming
-the first assignment its own inputs no longer produce (`reference.color.brand-5`
-for a Harbour document). Regenerate the Scale-owned assignments, palettes and
-foregrounds alike, from the document's `scale` inputs and keep every other
-override and the modes:
-
-```js
-import { generateScaleTheme, validateThemeAuthoringDocument } from '@muxui/tokens/authoring';
-
-const { assignments } = generateScaleTheme({ source, ...document.scale });
-const kept = Object.fromEntries(Object.entries(document.overrides).filter(([id]) => !Object.hasOwn(assignments, id)));
-const migrated = { ...document, tokenContractVersion: source.tokenContractVersion, overrides: { ...kept, ...assignments } };
-validateThemeAuthoringDocument(migrated, { source });
-```
-
-`source` is the current `muxui:token:default-theme` record. Scale's Import and
-Load apply the same checks, so they reject a `7.0.0` file until it has been
-migrated this way. They also reject an `8.0.0` file until it declares
-`9.0.0` and moves any override of the renamed tokens, as the `9.0.0` section
-above describes.
+found and the version required. Scale's Import and Load apply the same checks,
+so they reject an `8.0.0` file until it declares `9.0.0` and moves any override
+of the renamed tokens, as the `9.0.0` section above describes.
 
 Token contract `7.0.0` is a breaking change to the TagGroup component tokens.
 Tags take a colour (neutral, brand, the status colours, and 17 hue families) and
