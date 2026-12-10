@@ -197,8 +197,11 @@ const useMenuLayoutEffect = typeof window === 'undefined' ? React.useEffect : Re
 const MENU_POPUP_GEOMETRY = Object.freeze({ offset: 4, crossOffset: 0, shouldFlip: true, containerPadding: 12 } as const);
 
 const MenuContext = React.createContext<MenuContextValue>({ disabled: false });
-// The element a popup is anchored to, for the list inside it.
-const MenuAnchorContext = React.createContext<RefObject<Element | null> | null>(null);
+// What a popup knows about its opening, for the list inside it: the element the popup is anchored to, and the trigger React
+// Aria's PopoverContext names. React Aria hides that context from a popover's own content, so the popup, which sits outside
+// its popover, reads it and passes it down.
+type MenuPopupContextValue = { anchorRef: RefObject<Element | null> | null; trigger: AriaPopoverProps['trigger']; triggerRef: AriaPopoverProps['triggerRef'] | undefined };
+const MenuPopupContext = React.createContext<MenuPopupContextValue | null>(null);
 
 // Tab leaves an open menu: the whole menu tree closes, which makes the rest of the page interactive again, and focus goes to
 // the first of `origins` that is still in the page and takes it (the trigger, else the element focused as the menu opened,
@@ -278,10 +281,11 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
     // placement React Aria gives a submenu, beside its item (end top), applies. React Aria renders that popup outside Menu.Submenu's React
     // subtree, so only its PopoverContext, which names the trigger, says the popup is nested; it is read through the popup's own slot, as
     // React Aria reads it. A SubmenuTrigger marker a consumer puts directly around a popup reads as nested too, and Menu.Root replaces any outside it.
-    const nested = useSlottedContext(PopoverContext, props.slot)?.trigger === 'SubmenuTrigger';
+    const popover = useSlottedContext(PopoverContext, props.slot) as AriaPopoverProps | null;
+    const nested = popover?.trigger === 'SubmenuTrigger';
     const { placement: validPlacement, ...geometry } = overlayGeometry({ placement, offset, crossOffset, shouldFlip, containerPadding }, { ...MENU_POPUP_GEOMETRY, placement: 'bottom-start' }, 'Menu.Popup');
     return React.createElement(PopoverMotion, { ...(props as AriaPopoverProps), ...geometry, placement: nested && placement === undefined ? undefined : validPlacement, ref, triggerRef: anchorRef, isNonModal: !normalizeBoolean(modal, true, 'Menu.Popup modal'), className: classNames('muxui-menu__popup', className) },
-      React.createElement(MenuAnchorContext.Provider, { value: anchorRef ?? null }, children));
+      React.createElement(MenuPopupContext.Provider, { value: { anchorRef: anchorRef ?? null, trigger: popover?.trigger, triggerRef: popover?.triggerRef } }, children));
   });
 
   const MenuList = React.forwardRef<HTMLDivElement, MenuListInnerProps>(function MenuList({ items, children, disabled = false, shouldCloseOnSelect, onAction, onSelect, selectionMode, selectedIds, onSelectionChange, className, standalone = false, ...props }, ref) {
@@ -316,9 +320,8 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
     };
     // Tab leaves an open menu, as it does for a menu button. Only the root list handles it, since a submenu's Tab bubbles
     // to it through the React tree.
-    const popover = React.useContext(PopoverContext) as AriaPopoverProps | null;
+    const popup = React.useContext(MenuPopupContext);
     const menuTrigger = React.useContext(RootMenuTriggerStateContext);
-    const anchorRef = React.useContext(MenuAnchorContext);
     // A menu with no trigger button, opened from another control, gives focus back to that control: the one focused as each
     // opening starts, before focus moves into the menu. The list stays mounted while the menu exits, so this follows the
     // open state, not the mount; focus already inside a menu popup is the menu's own, as when StrictMode replays the effect
@@ -333,11 +336,11 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       ...props,
       // The list's own Tab handling moves focus back into the list, so the handler must run after it, which `render` allows.
       // React Aria's MenuTrigger provides both the popover's trigger and the menu's state for as long as the popover reports one.
-      render: popover?.trigger === 'MenuTrigger' ? (domProps) => React.createElement('div', {
+      render: popup?.trigger === 'MenuTrigger' ? (domProps) => React.createElement('div', {
         ...domProps,
         onKeyDown: (event) => {
           domProps.onKeyDown?.(event);
-          if (event.key === 'Tab') leaveMenuOnTab(menuTrigger!, [popover.triggerRef!.current, opener.current, anchorRef?.current], event.shiftKey);
+          if (event.key === 'Tab') leaveMenuOnTab(menuTrigger!, [popup.triggerRef?.current, opener.current, popup.anchorRef?.current], event.shiftKey);
         },
       }) : undefined,
       items: hasChildren ? undefined : normalized,
