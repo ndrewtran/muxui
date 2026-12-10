@@ -367,9 +367,11 @@ for (const engine of browserEngines()) {
       document.getElementById('reduced-dock').append(trigger);
     });
     follows['moved into a reduced area'] = await settle(swapState, 'reduced');
+    // The dock's attribute is set again once the trigger is out, so the Popover reads its inputs while the trigger is away.
     await page.evaluate(() => {
       window.__swapTrigger = document.getElementById('swap-trigger');
       window.__swapTrigger.remove();
+      document.getElementById('reduced-dock').setAttribute('data-muxui-motion', 'reduced');
     });
     await awaitFontsAndFrames(page);
     follows['taken out of the page'] = await swapState();
