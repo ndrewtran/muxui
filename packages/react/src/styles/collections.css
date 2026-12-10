@@ -2106,7 +2106,8 @@
   }
 }
 
-/* The value is text, so it keeps 4.5:1 on every surface: muted-dim's dimmer dark step falls short on a preset's subtle surface. */
+/* The value is text, so it keeps 4.5:1 on every surface: muted-dim's dimmer dark step falls short on a preset's container
+   surfaces (subtle, raised and faint). */
 @scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
   :scope .muxui-slider > .muxui-slider__header > .muxui-slider__output {
     color: var(--muxui-semantic-content-muted);
