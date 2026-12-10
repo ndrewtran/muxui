@@ -333,7 +333,8 @@ function observeToggleButtonSelection(root, selectionMode) {
       refreshForeground(foreground, root);
     }
     // No user action starts a class or style change, so the fill jumps to the new shape or place, as it does for a resize.
-    scheduleSync(meaningfulRecords.every(reshapes));
+    // A sync already waiting for its frame, such as a selection's, reads the change too and keeps its travel.
+    scheduleSync(pendingFrame === null && meaningfulRecords.every(reshapes));
   });
   mutationObserver?.observe(root, {
     subtree: true,

@@ -592,6 +592,51 @@ engineTest('ToggleButtonGroup selection fill jumps to follow a class or style ch
   }
 });
 
+// A style write on the newly selected button that lands after the selection, before the fill's frame, still lets the
+// selection travel: the waiting frame takes both changes.
+engineTest('ToggleButtonGroup selection fill still travels when a style write follows the selection before its frame', { timeout: 60_000 }, async (t, engine) => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-motion-browser-entry.mjs'], pages: { '/toggle-button-group-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+    await page.goto(`${url}/toggle-button-group-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.toggleButtonGroupMotionHydrated === 'true');
+    await awaitFontsAndFrames(page);
+    const root = '#primary-toggle';
+    await waitForAlignment(page, root);
+    await page.locator(root).evaluate((group) => {
+      window.travelled = [];
+      new MutationObserver((records) => {
+        for (const { target } of records) if (target.hasAttribute('data-muxui-toggle-motion-trailing')) window.travelled.push(target.id);
+      }).observe(group, { attributes: true, attributeFilter: ['data-muxui-toggle-motion-trailing'] });
+      // Created after the group's own observer, so in the selection's delivery that observer has already asked for its
+      // frame; this write reaches it as a separate, style-only batch before that frame. It watches only the selected
+      // attribute, so its own write cannot call it again.
+      new MutationObserver((records) => {
+        for (const { target } of records) {
+          if (target.hasAttribute('data-muxui-state-selected')) target.style.setProperty('--fixture-note', '1');
+        }
+      }).observe(group, { subtree: true, attributes: true, attributeFilter: ['data-muxui-state-selected'] });
+    });
+
+    await page.locator(`${root} > .muxui-toggle-button`).nth(2).click();
+    await waitForSelected(page, root, 'Two');
+    // A bounded wait for the fill to land; a timeout leaves it where it is for the assertions below.
+    await page.waitForFunction((selector) => {
+      const group = document.querySelector(selector);
+      const [a, b] = [group.querySelector(':scope > [data-muxui-state-selected]'), group.querySelector('.muxui-toggle-button-group__motion-indicator')].map((node) => node.getBoundingClientRect());
+      return !group.hasAttribute('data-muxui-toggle-motion-trailing') && Math.abs(a.left - b.left) < 0.75 && Math.abs(a.width - b.width) < 0.75;
+    }, root, { timeout: 5000 }).catch(() => {});
+    assert.deepEqual(await page.evaluate(() => window.travelled), ['primary-toggle'], 'the selection travels despite the style write after it');
+    const state = await readGroup(page, root);
+    assertRectsClose(state.indicator, state.selectedRects[0], 'the fill ends on the newly selected button');
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
 // Each grouped button but the last draws the divider at its inline end, so right to left the dividers are on the left
 // and every interior boundary keeps one. A vertical group draws its dividers below, and none at the sides, in either
 // direction.
