@@ -143,8 +143,8 @@ test('TagSelect\'s Controlled story holds its Set-typed selection as an array ar
     assert.deepEqual(updates, [{ selectedKeys: [] }]);
     assert.deepEqual([shown(), tags()], [{ selectedKeys: [] }, []]);
 
-    // Controls sends arrays, as it shows them. Its "Set object" button sends `{}` and its raw editor can send `null`; each
-    // selects nothing.
+    // Controls sends arrays, as it shows them. Its "Set object" button sends `{}`, and its raw editor can send `null`, a
+    // number, a boolean or a string; each selects nothing.
     await controls({ selectedKeys: ['design', 'code'] });
     assert.deepEqual([shown(), tags()], [{ selectedKeys: ['design', 'code'] }, ['Design', 'Code']]);
     await controls({ selectedKeys: {} });
@@ -153,6 +153,11 @@ test('TagSelect\'s Controlled story holds its Set-typed selection as an array ar
     assert.deepEqual([shown(), tags()], [{ selectedKeys: ['code'] }, ['Code']]);
     await controls({ selectedKeys: null });
     assert.deepEqual([shown(), tags()], [{ selectedKeys: [] }, []]);
+    for (const value of [5, true, 'all']) {
+      await controls({ selectedKeys: ['code'] });
+      await controls({ selectedKeys: value });
+      assert.deepEqual([shown(), tags()], [{ selectedKeys: [] }, []], `${JSON.stringify(value)} from Controls selects nothing`);
+    }
     assert.equal(updates.length, 1, 'a change from Controls is not written back');
   });
 });

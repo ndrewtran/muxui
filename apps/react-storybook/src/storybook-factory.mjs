@@ -2074,14 +2074,14 @@ function controlledArgValue(value) {
 }
 
 /**
- * A controlled arg as its prop: `setProps` names the Set-typed props, whose args are arrays. Another value, such as
- * MultiSelect's 'all', passes through, except what the object control can send that is no selection: `{}` from its
- * "Set object" button and `null` from its raw editor, which become an empty Set.
+ * A controlled arg as its prop: `setProps` names the Set-typed props, whose args are arrays. Anything else the object
+ * control can send is no selection and becomes an empty Set: `{}` from its "Set object" button, and `null`, a number, a
+ * boolean or a string from its raw editor. `takesAll` keeps the string 'all' for the one prop that takes it, MultiSelect's.
  */
-function controlledPropValue(name, value, setProps) {
-  if (!setProps.has(name)) return value;
+function controlledPropValue(name, value, setProps, takesAll) {
+  if (!setProps.has(name) || value === undefined || value instanceof Set) return value;
   if (Array.isArray(value)) return new Set(value);
-  return value === null || (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) ? new Set() : value;
+  return takesAll && value === 'all' ? value : new Set();
 }
 
 /**
@@ -2097,7 +2097,7 @@ function ControlledHarness({ record, args, setProps = new Set(), updateArgs }) {
   const [values, setValues] = React.useState(() => {
     const initial = controlledStoryArgsForBinding(record.binding, record.family,
       record.family === 'ColorModeToggle' || record.family === 'ColorModePicker' ? { ...args, mode: args.mode ?? args.defaultMode ?? theme?.scheme ?? 'light' } : args);
-    for (const { controlled } of controlledPairs) initial[controlled] = controlledPropValue(controlled, initial[controlled], setProps);
+    for (const { controlled } of controlledPairs) initial[controlled] = controlledPropValue(controlled, initial[controlled], setProps, record.family === 'MultiSelect');
     return initial;
   });
   // Per controlled prop, the args this harness wrote that have not come back yet, oldest first, and the last arg seen,
@@ -2130,7 +2130,7 @@ function ControlledHarness({ record, args, setProps = new Set(), updateArgs }) {
       else if (echo >= 0) pending.splice(0, echo + 1);
       else {
         written.current[controlled] = [];
-        changed[controlled] = controlledPropValue(controlled, args[controlled], setProps);
+        changed[controlled] = controlledPropValue(controlled, args[controlled], setProps, record.family === 'MultiSelect');
       }
     }
     setValues((previous) => {
