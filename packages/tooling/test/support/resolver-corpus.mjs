@@ -1,6 +1,15 @@
+import { readFile } from 'node:fs/promises';
+import { parseJsonStrict } from '@muxui/schema';
 import { resolveCatalogGraph } from '../../src/local-resolver.mjs';
 
-export { currentCorpus as corpus } from '../../../../tests/fixtures/g0.4/current-corpus.mjs';
+/**
+ * Synthetic package, catalog, renderer, release-manifest, cache and workspace-graph tuples, older query API versions
+ * included. The fixture grammar is test-only, not a public schema: production code reads package manifests, the pnpm
+ * lockfile and the installed package graph.
+ */
+export async function corpus() {
+  return parseJsonStrict(await readFile(new URL('../../../../tests/fixtures/g0.4/corpus.json', import.meta.url), 'utf8'));
+}
 
 export function resolve(value, graph) {
   const { expected: _expected, ...normalizedGraph } = graph;

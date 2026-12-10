@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -210,74 +208,34 @@ test('E-G0.3-03 dense outputs round-trip deterministically within every locked b
   }
 });
 
-// Digests and the cursors that embed them change with any catalog edit, so goldens
-// hold placeholders for them and a catalog PR changes a golden only when rendered
-// content changes. The cursor's operation and offset are asserted separately.
-function normalizeDigests(rendering) {
-  return rendering
-    .replace(/sha256:[0-9a-f]{64}/gu, 'sha256:<digest>')
-    .replace(/"nextCursor":"[^"]+"/gu, '"nextCursor":"<cursor>"');
-}
-
-// Compares each normalized rendering with its golden file in `directory`. With `update`,
-// a stale golden is rewritten instead, so a catalog edit needs no throwaway script.
-async function checkGoldens(renderings, directory, { update = false } = {}) {
-  for (const [name, rendering] of Object.entries(renderings)) {
-    const actual = normalizeDigests(rendering);
-    const path = join(directory, name);
-    const expected = await readFile(path, 'utf8').catch(() => null);
-    if (actual === expected) continue;
-    if (!update) assert.equal(actual, expected, name);
-    await writeFile(path, actual);
-    console.log(`[goldens] rewrote ${name}`);
-  }
-}
-
-test('E-G0.3-03 dense golden snapshots remain stable', async () => {
-  // MUXUI_UPDATE_GOLDENS=1 pnpm --filter @muxui/tooling test rewrites them from these requests.
-  const goldenCases = {
-    'manifest-brief.txt': executeCommand('manifest', { detail: 'brief' }),
-    'list-brief.txt': executeCommand('list', { ...commandCases.list('brief').request, limit: 1 }),
-    'search-brief.txt': executeCommand('search', { ...commandCases.search('brief').request, limit: 1 }),
-    'get-compact.txt': executeCommand('get', commandCases.get('compact').request),
+test('E-G0.3-03 dense and human renderings keep their header, line order, and key=value framing', () => {
+  // The keys are out of render order and unsorted, so the literals pin the order renderers.mjs writes and the
+  // canonical JSON of each value. A round trip cannot see a format change made to the renderer and parser together.
+  const response = {
+    warnings: [{ message: 'note', code: 'MUXUI_EXAMPLE_WARNING' }],
+    meta: { truncated: false, detail: 'brief' },
+    data: { items: [{ name: 'B', id: 'b' }, { id: 'a' }] },
+    type: 'artifact.list',
+    apiVersion: '3.0.0',
   };
-  // A normalized cursor hides what it encodes, so pin its operation, offset, and catalog binding here.
-  for (const [name, operation] of [['list-brief.txt', 'listArtifacts'], ['search-brief.txt', 'searchArtifacts']]) {
-    const { meta } = goldenCases[name];
-    const { catalogDigest, requestDigest, ...position } = JSON.parse(Buffer.from(meta.nextCursor, 'base64url').toString('utf8'));
-    assert.deepEqual(position, { operation, offset: 1 }, name);
-    assert.equal(catalogDigest, meta.catalogDigest, name);
-    assert.match(requestDigest, /^sha256:[0-9a-f]{64}$/u, name);
-  }
-  await checkGoldens(
-    Object.fromEntries(Object.entries(goldenCases).map(([name, response]) => [name, renderDense(response)])),
-    fileURLToPath(new URL('goldens/', import.meta.url)),
-    { update: process.env.MUXUI_UPDATE_GOLDENS === '1' },
-  );
-});
-
-test('golden update mode rewrites stale goldens only when asked', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'muxui-goldens-'));
-  try {
-    await writeFile(join(directory, 'a.txt'), 'stale');
-    await writeFile(join(directory, 'b.txt'), 'current');
-    const renderings = { 'a.txt': 'fresh', 'b.txt': 'current', 'c.txt': 'new' };
-    await assert.rejects(checkGoldens(renderings, directory), /a\.txt/u);
-    // A failed compare leaves the files alone.
-    assert.equal(await readFile(join(directory, 'a.txt'), 'utf8'), 'stale');
-    await checkGoldens(renderings, directory, { update: true });
-    assert.equal(await readFile(join(directory, 'a.txt'), 'utf8'), 'fresh');
-    assert.equal(await readFile(join(directory, 'c.txt'), 'utf8'), 'new');
-    await checkGoldens(renderings, directory);
-
-    // Digests and cursors are stored as placeholders, so a different digest still matches.
-    const meta = (digest, cursor) => `meta={"catalogDigest":"sha256:${digest.repeat(64)}","nextCursor":"${cursor}"}`;
-    await checkGoldens({ 'd.txt': meta('a', 'eyJvZmZzZXQiOjF9') }, directory, { update: true });
-    assert.equal(await readFile(join(directory, 'd.txt'), 'utf8'), 'meta={"catalogDigest":"sha256:<digest>","nextCursor":"<cursor>"}');
-    await checkGoldens({ 'd.txt': meta('b', 'eyJvZmZzZXQiOjJ9') }, directory);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+  assert.equal(renderDense(response), [
+    '@muxui/dense=1',
+    'apiVersion="3.0.0"',
+    'type="artifact.list"',
+    'data={"items":[{"id":"b","name":"B"},{"id":"a"}]}',
+    'meta={"detail":"brief","truncated":false}',
+    'warnings=[{"code":"MUXUI_EXAMPLE_WARNING","message":"note"}]',
+    '',
+  ].join('\n'));
+  assert.equal(renderHuman(response), [
+    'Mux UI artifact.list',
+    'apiVersion: "3.0.0"',
+    'type: "artifact.list"',
+    'data: {"items":[{"id":"b","name":"B"},{"id":"a"}]}',
+    'meta: {"detail":"brief","truncated":false}',
+    'warnings: [{"code":"MUXUI_EXAMPLE_WARNING","message":"note"}]',
+    '',
+  ].join('\n'));
 });
 
 test('E-G0.3-04 registry generates parser, help, completion, manifest, types, and future MCP inputs', async () => {

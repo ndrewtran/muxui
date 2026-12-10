@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { after, before, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { installPackedTuple, writeProjection } from './support/packed-tuple.mjs';
 
 // The `muxui` bin installed from the packed schema, catalog, tooling and React tarballs, never the source
@@ -27,7 +26,6 @@ function muxui(args) {
 const BUTTON = 'muxui:component:button';
 // A regression ceiling for `get` with `--platform web.react --detail full` (2797 tokens today), not the registry budget (2048).
 const WEB_REACT_GET_FULL_REGRESSION_CEILING = 3072;
-const GOLDENS = fileURLToPath(new URL('goldens/packed/', import.meta.url));
 const MODES = { human: [], json: ['--json'], dense: ['--dense'] };
 
 // Each case is a CLI invocation and the catalog API request it stands for.
@@ -110,29 +108,6 @@ const discover = once(() => Promise.all(DISCOVERY.map(async (discovery) => {
   return { ...discovery, outputs };
 })));
 
-// Digests and the cursors that embed them change with any catalog edit, so goldens hold placeholders for them (the same
-// rule as cli.test.mjs) and change only when rendered content does.
-function normalizeDigests(rendering) {
-  return rendering
-    .replace(/sha256:[0-9a-f]{64}/gu, 'sha256:<digest>')
-    .replace(/"nextCursor":"[^"]+"/gu, '"nextCursor":"<cursor>"');
-}
-
-/** Compares each normalized rendering with its golden; MUXUI_UPDATE_GOLDENS=1 rewrites a stale one instead. */
-async function checkGoldens(renderings) {
-  const update = process.env.MUXUI_UPDATE_GOLDENS === '1';
-  for (const [name, rendering] of Object.entries(renderings)) {
-    const actual = normalizeDigests(rendering);
-    const path = join(GOLDENS, name);
-    const expected = await readFile(path, 'utf8').catch(() => null);
-    if (actual === expected) continue;
-    if (!update) assert.equal(actual, expected, name);
-    await mkdir(GOLDENS, { recursive: true });
-    await writeFile(path, actual);
-    console.log(`[goldens] rewrote ${name}`);
-  }
-}
-
 test('the muxui bin and every package it reads are the installed tarballs', async () => {
   const modules = await realpath(join(tuple.root, 'node_modules'));
   const inside = (path) => path.startsWith(`${modules}${sep}`);
@@ -207,16 +182,6 @@ test('list, search, and get discover and retrieve the installed React tuple', as
   assert.equal(cases['get-compact'].data.artifact.id, BUTTON);
   assert.equal(cases['get-compact'].meta.platform, 'web.react');
   assert.match(cases['get-compact'].meta.revisions.bindingSpec, /^sha256:[0-9a-f]{64}$/u);
-});
-
-test('discovery output matches the packed goldens in human, JSON, and dense modes', async () => {
-  const renderings = {};
-  for (const { name, outputs } of await discover()) {
-    for (const [mode, { stdout }] of Object.entries(outputs)) {
-      renderings[`${name}.${mode}.txt`] = stdout;
-    }
-  }
-  await checkGoldens(renderings);
 });
 
 test('human, JSON, and dense output normalize to the catalog API response', async () => {

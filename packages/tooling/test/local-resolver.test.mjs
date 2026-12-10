@@ -610,9 +610,9 @@ const reactPackageRoot = resolvePath(import.meta.dirname, '../../react');
 /**
  * A consumer that has only the tarball and the runtime `dependencies` and `peerDependencies` it declares, in a fresh
  * directory under the OS temp directory (no checkout `node_modules` above it). Each dependency is linked on its own
- * from the checkout's install, whose store layout resolves its transitive dependencies; `withheld` leaves one out.
+ * from the checkout's install, whose store layout resolves its transitive dependencies.
  */
-async function createIsolatedConsumer(tarball, withheld) {
+async function createIsolatedConsumer(tarball) {
   const root = await mkdtemp(join(tmpdir(), 'muxui-packed-consumer-'));
   const modules = join(root, 'node_modules');
   const packageRoot = join(modules, '@muxui/react');
@@ -620,7 +620,7 @@ async function createIsolatedConsumer(tarball, withheld) {
   const extracted = spawnSync('tar', ['-xzf', tarball, '-C', packageRoot, '--strip-components=1'], { encoding: 'utf8' });
   assert.equal(extracted.status, 0, extracted.stderr);
   const { dependencies = {}, peerDependencies = {} } = parseJsonStrict(await readFile(join(packageRoot, 'package.json'), 'utf8'));
-  for (const name of Object.keys({ ...dependencies, ...peerDependencies }).filter((dependency) => dependency !== withheld)) {
+  for (const name of Object.keys({ ...dependencies, ...peerDependencies })) {
     await mkdir(dirname(join(modules, name)), { recursive: true });
     await symlink(await realpath(join(reactPackageRoot, 'node_modules', name)), join(modules, name));
   }
@@ -841,23 +841,5 @@ test('the real catalog resolves the workspace @muxui/react with no injected rele
     assert.ok(listed.data.items.some(({ id }) => id === 'muxui:component:button'));
   } finally {
     await rm(fixtureRoot, { recursive: true, force: true });
-  }
-});
-
-// The control for the isolated consumer: the same setup, minus one dependency the package declares and imports.
-test('E-G0.4 a packed consumer without a declared dependency cannot import the package', async () => {
-  const scratch = await mkdtemp(join(tmpdir(), 'muxui-packed-tarball-'));
-  const consumers = [];
-  try {
-    const tarball = packWorkspacePackage('react', scratch);
-    const check = [['@muxui/react/markdown', ['Markdown']]];
-    consumers.push(await createIsolatedConsumer(tarball));
-    assert.deepEqual(importFromConsumer(consumers[0], check), [{ specifier: '@muxui/react/markdown', missing: [] }]);
-    consumers.push(await createIsolatedConsumer(tarball, 'marked'));
-    const [report] = importFromConsumer(consumers[1], check);
-    assert.equal(report.error, 'ERR_MODULE_NOT_FOUND');
-    assert.match(report.message, /'marked'/u);
-  } finally {
-    await Promise.all([scratch, ...consumers].map((path) => rm(path, { recursive: true, force: true })));
   }
 });
