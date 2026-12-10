@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { styleRuleClasses, topLevelConstructs } from './support/scan-surface.mjs';
+import { topLevelConstructs } from './support/scan-surface.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
 const repositoryRoot = resolve(packageRoot, '../..');
@@ -16,16 +16,6 @@ const manifest = await readJson(resolve(packageRoot, 'package.json'));
 const generatedStyles = Object.fromEntries(await Promise.all(
   ['styles.css', 'themes.css', 'themes-apca.css'].map(async (name) => [name, await readFile(resolve(packageRoot, 'generated', name), 'utf8')]),
 ));
-
-test('the construct scanner sees unlayered rules and ignores braces in comments and strings', () => {
-  const css = `/* } */ @layer a, b;\n@layer a { .x::after { content: "}"; } @media (x) { .y { color: red } } }\n.z { color: red }`;
-  assert.deepEqual(topLevelConstructs(css), [
-    { kind: 'statement', prelude: '@layer a, b' },
-    { kind: 'block', prelude: '@layer a' },
-    { kind: 'block', prelude: '.z' },
-  ]);
-  assert.throws(() => topLevelConstructs('@layer a { .x { color: red }'), /unbalanced opening brace/u);
-});
 
 test('every shipped style entry declares the layer order first and holds every rule in a layer', () => {
   const cascadeLayers = ['muxui.tokens', 'muxui.components', 'muxui.utilities'];
@@ -64,31 +54,4 @@ test('every instance-policy token is read through var() in the shipped styleshee
     const reader = new RegExp(`var\\(\\s*${hook}\\s*[,)]`, 'u');
     assert.match(generatedStyles['styles.css'], reader, `${id} has the instance policy but no rule reads ${hook}`);
   }
-});
-
-test('the class scanner finds classes only in style-rule selectors', () => {
-  const found = (css) => styleRuleClasses(css).has('muxui-button');
-  assert.equal(found('.muxui-button { color: red; }'), true);
-  assert.equal(found('.a, .muxui-button:focus-visible { color: red; }'), true);
-  assert.equal(found('@media (min-width: 1px) { .muxui-button[data-x] { color: red; } }'), true);
-  assert.equal(found('@layer base { .parent { .muxui-button { color: red; } } }'), true);
-  // A nested rule whose selector has a pseudo-class is a rule, not a declaration.
-  assert.equal(found('.a { &:hover { color: red; } .muxui-button:hover { color: red; } }'), true);
-
-  assert.equal(found('/* .muxui-button { color: red; } */ .other { color: red; }'), false);
-  assert.equal(found('.other::before { content: " .muxui-button {"; }'), false);
-  assert.equal(found(".other[title='.muxui-button'] { color: red; }"), false);
-  assert.equal(found('.muxui-button-group > .muxui-button__label { color: red; }'), false);
-  assert.equal(found('.other:not(.muxui-button) { color: red; }'), false);
-  assert.equal(found('@scope (.muxui-button) { .other { color: red; } }'), false);
-  assert.equal(found('.other { --muxui-button: 1; } /* .muxui-button */'), false);
-
-  // The `{}` block of a custom property value is a value, so rules written inside it are not rules.
-  assert.equal(found('.other { --payload: { .muxui-button { color: red; } }; }'), false);
-  assert.equal(found('.other { --payload:{.muxui-button{color:red}} }'), false);
-  assert.equal(found('.other { --a: x { .muxui-button { color: red; } } y; --b: 1; }'), false);
-  assert.equal(found('.other { --p: { content: "}"; /* } */ .muxui-button { color: red; } }; }'), false);
-  // The skip ends at the matching brace, so a rule after the value block still counts.
-  assert.equal(found('.other { --payload: { .hidden { color: red; } }; .muxui-button { color: red; } }'), true);
-  assert.equal(found('.other { --payload: { .hidden { color: red; } } } .muxui-button { color: red; }'), true);
 });

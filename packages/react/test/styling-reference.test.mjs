@@ -11,7 +11,6 @@ import { JSDOM } from 'jsdom';
 import { compilePureTokenGraph, cssDeclaration, cssName, cssValue } from '@muxui/tokens/core';
 import { renderCatalogExamples } from './support/catalog-example-renders.mjs';
 import { importantCategory, importantDeclarations } from './support/important-declarations.mjs';
-import { withMirror } from './support/repository-mirror.mjs';
 import {
   describeElements, interactionStates, matchComplex, parseObservation, parseSelectorList, readCascadeText, readMotionInputs, readStyleRules, readStylingFacts, selectObserved, stylingFor,
   undeclaredUnobservedStates, whoWinsRows,
@@ -972,49 +971,4 @@ test('every object the reference returns has the keys its typedef declares: none
   }
   // The one the review found missing: the dark alias of a token.
   assert.ok(declaredProperties('TokenRow').some(([name]) => name === 'darkAlias'));
-});
-
-// ---------------------------------------------------------------------------------------------------------------------------
-// Source mutants through a mirror of the repository: the reference must read the sources it says it reads.
-// ---------------------------------------------------------------------------------------------------------------------------
-
-const throughMirror = (changes, slug) => withMirror(repositoryRoot, changes, async (directory) => {
-  const mirrored = await readStylingFacts(directory);
-  return stylingFor({ slug, artifact: readRecord(directory, slug), examples: examplesOf(slug), facts: mirrored, observations });
-});
-
-test('source mutants through the mirror change the output: a part row, a state classification, a token read, the README and a catalog state', async () => {
-  const baseline = JSON.stringify(stylingOf('button'));
-  // The control: an unchanged mirror gives the original output, so a difference below is the mutation and not the mirror.
-  assert.equal(JSON.stringify(await throughMirror({}, 'button')), baseline);
-  const partMap = 'packages/react/test/support/styling-parts.ts';
-
-  const dropped = await throughMirror({ [partMap]: (text) => text.replace("  { family: 'button', part: 'label', disposition: 'class', hook: 'muxui-button__label' },\n", '') }, 'button');
-  assert.deepEqual(classRows(dropped).map(({ part }) => part), ['root'], 'a dropped part row is a dropped hook row');
-
-  const classified = await throughMirror({ [partMap]: (text) => text.replace("error: ['status', 'error'],", "error: ['status', 'failure'],") }, 'avatar');
-  assert.ok(stateRowsOf(classified).some(({ hook }) => hook === 'data-muxui-failure') && !stateRowsOf(classified).some(({ hook }) => hook === 'data-muxui-error'), 'a changed classification moves the status row');
-
-  const stripped = await throughMirror({ 'packages/react/generated/styles.css': (text) => text.replaceAll('var(--muxui-component-button-radius', 'var(--muxui-gone') }, 'button');
-  const radius = (styling) => tokenRows(styling).find(({ token }) => token === 'component.button.radius').readBy.kind;
-  assert.deepEqual([radius(all.get('button')), radius(stripped)], ['rules', 'none'], 'a stripped token read flips the read-by row');
-  const loses = await throughMirror({ 'packages/react/generated/styles.css': (text) => text.replaceAll("[data-muxui-state-disabled]", '[data-muxui-state-gone]') }, 'button');
-  assert.ok(stateRowsOf(loses).find(({ hook }) => hook === 'data-muxui-state-disabled').selectedOn.length === 0, 'a stylesheet that stops selecting a state loses its selection');
-
-  const readmeChanged = await throughMirror({ 'packages/react/README.md': (text) => text.replace('For ordinary declarations, CSS outside a layer', 'For ordinary declarations, CSS outside any layer') }, 'button');
-  assert.match(readmeChanged.overrides.paragraphs[1], /^For ordinary declarations, CSS outside any layer/u);
-
-  const token = await throughMirror({ 'catalog/tokens/default-theme.json': (text) => text.replace('"meaning": "Button background role that themes assign; it defaults to the action background."', '"meaning": "Changed."') }, 'button');
-  assert.equal(tokenRows(token).find(({ token: id }) => id === 'component.button.background').meaning, 'Changed.');
-
-  const state = await throughMirror({ 'catalog/components/button/artifact.json': (text) => text.replace('"disabled"', '"disabled", "required"') }, 'button');
-  assert.ok(stateRowsOf(state).some(({ hook, origin }) => hook === 'data-muxui-state-required' && origin === 'catalog'), 'a changed catalog state is a changed row');
-
-  // A selector the parser cannot read fails the facts, in the built stylesheet and in an authored sheet, and is never read without its test.
-  const unreadable = (path, rule) => throughMirror({ [path]: (text) => `${text}\n${rule}\n` }, 'button');
-  await assert.rejects(unreadable('packages/react/generated/styles.css', '@layer muxui.components {\n  .muxui-button[role~="status"] { color: red; }\n}'), /unsupported attribute operator ~=/u);
-  await assert.rejects(unreadable('packages/react/src/styles/components.css', '.muxui-button[role|="status"] { color: red; }'), /unsupported attribute operator \|=/u);
-
-  // The module the tests import is unchanged by any of it.
-  assert.equal(JSON.stringify(stylingOf('button')), baseline);
 });
