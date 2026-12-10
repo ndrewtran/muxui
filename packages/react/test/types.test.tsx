@@ -63,6 +63,15 @@ import {
   useToast,
 } from '@muxui/react';
 import type { TextEditorDocument } from '@muxui/react/text-editor';
+import {
+  MARKDOWN_DEPTH_LIMIT,
+  MARKDOWN_LINE_LENGTH_LIMIT,
+  MARKDOWN_LINE_LIMIT,
+  MARKDOWN_NODE_LIMIT,
+  MARKDOWN_SOURCE_LIMIT,
+  Markdown,
+  type MarkdownProps,
+} from '@muxui/react/markdown';
 // The part map is test data that nothing in this program imports, and `tsc` checks only files it reaches. Importing it here puts
 // it in the compiler's file set without naming it in the test tsconfig, whose text the CI planner would follow into every test
 // that mentions a tsconfig. Keep the `.js` spelling: the planner's text scan matches the `.ts` name.
@@ -596,3 +605,30 @@ void unknownChannel;
 // @ts-expect-error ColorSlider colour spaces are rgb, hsl, or hsb.
 const hexColorSpace = <ColorSlider aria-label="Red" colorSpace="hex" />;
 void hexColorSpace;
+
+const swatch = <ColorSwatch color="#ff0000" secondaryColor="#0000ff80" shape="circle" colorName="Theme colours" aria-label="Workspace" style={{ width: 24 }} ref={createRef<HTMLDivElement>()} />;
+// @ts-expect-error Mux owns the shape vocabulary.
+const invalidShape = <ColorSwatch color="#ff0000" shape="triangle" />;
+// @ts-expect-error Upstream colour objects do not cross the Mux API boundary.
+const upstreamColor = <ColorSwatch color="#ff0000" secondaryColor={{ red: 255 }} />;
+void [swatch, invalidShape, upstreamColor];
+
+const limits: readonly number[] = [
+  MARKDOWN_SOURCE_LIMIT,
+  MARKDOWN_LINE_LIMIT,
+  MARKDOWN_LINE_LENGTH_LIMIT,
+  MARKDOWN_DEPTH_LIMIT,
+  MARKDOWN_NODE_LIMIT,
+];
+const props: MarkdownProps = { source: '# Title', baseUrl: 'https://example.com/', invalidFallback: 'Unavailable' };
+const markdown = <Markdown {...props} />;
+void [limits, markdown];
+
+// @ts-expect-error The limits are numbers, not any.
+const text: string = MARKDOWN_LINE_LENGTH_LIMIT;
+void text;
+
+// The limits are `number`, not their literal values: a variable typed by one can hold any number.
+let sourceLimit: typeof MARKDOWN_SOURCE_LIMIT = MARKDOWN_SOURCE_LIMIT;
+sourceLimit = 1;
+void sourceLimit;
