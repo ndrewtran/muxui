@@ -17,11 +17,27 @@ const HTTP_PROTOCOLS = new Set(['http:', 'https:']);
 const LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 const SCHEME = /^[A-Za-z][A-Za-z\d+.-]*:/u;
 const cx = (...values: unknown[]) => values.filter(Boolean).join(' ');
-// The Markdown parser hands over text as written, and React escapes it. A written `&amp;`, `&lt;`, `&gt;`,
-// `&quot;` or `&#39;` in text shows as its one character, as HTML would show it, decoded in one pass per token so
-// `&amp;lt;` shows as `&lt;`. Code, autolinks and URLs keep every character and are never decoded.
+// The Markdown parser decodes numeric character references in text (`&#60;` is `<`), and in a run where it decoded
+// one it also writes each bare `&` and each `&#38;` as `&amp;`. decodeText then decodes the five named references
+// `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&#39;` once, as HTML would show them, so `&amp;lt;` and `&#38;lt;` show as
+// `&lt;`, and React escapes the result. Other named references, such as `&copy;`, show as typed. Code, autolinks
+// and URLs keep every character and are never decoded.
 const TEXT_ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
 const decodeText = (value = '') => value.replace(/&(?:amp|lt|gt|quot|#39);/gu, (entity) => TEXT_ENTITIES[entity] ?? entity);
+// The parser's own rule for numeric references, which it skips for text inside a raw tag (<pre>, <code>, <kbd>,
+// <script>) and marks `escaped`. Code 0, surrogates and codes past U+10FFFF become U+FFFD.
+const NUMERIC_REFERENCE = /&#(?:(\d{1,7})|[Xx]([A-Fa-f\d]{1,6}));/u;
+const NUMERIC_REFERENCE_OR_AMPERSAND = /&#(?:(\d{1,7})|[Xx]([A-Fa-f\d]{1,6}));|&(?!(?:#\d{1,7}|#[Xx][A-Fa-f\d]{1,6}|\w+);)/gu;
+const decodeNumeric = (value: string) => (NUMERIC_REFERENCE.test(value)
+  ? value.replace(NUMERIC_REFERENCE_OR_AMPERSAND, (_match, decimal?: string, hex?: string) => {
+    const code = decimal !== undefined ? Number.parseInt(decimal, 10) : hex !== undefined ? Number.parseInt(hex, 16) : undefined;
+    if (code === undefined) return '&amp;';
+    if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return '�';
+    return code === 38 ? '&amp;' : String.fromCodePoint(code);
+  })
+  : value);
+// Text inside a dropped raw tag reads like the same text outside it.
+const tokenText = (token: MarkdownToken) => decodeText(token.escaped ? decodeNumeric(token.text ?? '') : token.text);
 const LEXER_OPTIONS = { async: false, breaks: false, gfm: false, pedantic: false } as const;
 
 /**
@@ -44,7 +60,7 @@ type MarkdownCell = { tokens?: MarkdownToken[] };
 // A marked token as the renderer reads it: the fields it reads, each optional because the renderer checks it
 // before use. Every token marked produces fits, as its own Token union is closed shapes plus an open one.
 type MarkdownToken = {
-  type: string; raw?: string; text?: string; href?: string; autolink?: boolean; lang?: string; depth?: number; ordered?: boolean; start?: number | ''; loose?: boolean;
+  type: string; raw?: string; text?: string; escaped?: boolean; href?: string; autolink?: boolean; lang?: string; depth?: number; ordered?: boolean; start?: number | ''; loose?: boolean;
   tokens?: MarkdownToken[]; items?: MarkdownToken[]; header?: MarkdownCell[]; rows?: MarkdownCell[][];
 };
 // One rendered inline piece: text, or an element.
@@ -140,7 +156,7 @@ function plainText(tokens: MarkdownToken[] | undefined, depth = 0): string {
     else if (token.type === 'link' && autolinkText(token) !== undefined) output += autolinkText(token);
     else if (Array.isArray(token.tokens)) output += plainText(token.tokens, depth + 1);
     else if (token.type === 'codespan') output += token.text ?? '';
-    else output += decodeText(token.text);
+    else output += tokenText(token);
   }
   return output;
 }
@@ -154,7 +170,7 @@ function inline(tokens: MarkdownToken[] | undefined, baseUrl: string | undefined
       continue;
     }
     if (token.type === 'text' || token.type === 'escape') {
-      output.push(Array.isArray(token.tokens) ? inline(token.tokens, baseUrl, depth + 1) : decodeText(token.text));
+      output.push(Array.isArray(token.tokens) ? inline(token.tokens, baseUrl, depth + 1) : tokenText(token));
       continue;
     }
     if (token.type === 'strong') { output.push(React.createElement('strong', { key, className: 'muxui-markdown__strong' }, inline(token.tokens, baseUrl, depth + 1))); continue; }

@@ -169,6 +169,19 @@ test('Markdown shows apostrophes, quotes, ampersands and angle brackets as writt
   const html = renderToStaticMarkup(React.createElement(Markdown, { source: '&lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=alert(1)&gt; `<b>`' }));
   assert.doesNotMatch(html, /<script|<img|<b>/u);
   assert.equal(JSDOM.fragment(html).querySelector('p').textContent, '<script>alert(1)</script> <img src=x onerror=alert(1)> <b>');
+  // Numeric references in text show as their characters, inside a dropped tag too; other named references show as typed.
+  assert.equal(text('&#60;', 'p'), '<');
+  assert.equal(text('&#169;', 'p'), '©');
+  assert.equal(text('&copy;', 'p'), '&copy;');
+  assert.equal(text('&#38;lt;', 'p'), '&lt;');
+  assert.equal(text('a & b &#65;', 'p'), 'a & b A');
+  assert.equal(text('<kbd>&#60;</kbd> &#60;', 'p'), '< <');
+  assert.equal(text('<kbd>&#0; &#38;lt; a & b &#x41;</kbd> &#0; &#38;lt; a & b &#x41;', 'p'), '� &lt; a & b A � &lt; a & b A');
+  assert.equal(text('`&#60;`', 'code'), '&#60;');
+  assert.equal(render('![a &#60; b &#x3E;](https://example.com/x.png)').querySelector('img').getAttribute('alt'), 'a < b >');
+  const numericScript = renderToStaticMarkup(React.createElement(Markdown, { source: '&#x3C;script&#x3E;alert(1)&#x3C;/script&#x3E;' }));
+  assert.doesNotMatch(numericScript, /<script/u);
+  assert.equal(JSDOM.fragment(numericScript).querySelector('p').textContent, '<script>alert(1)</script>');
 });
 test('TextEditor only accepts the finite owned document grammar', () => {
   const input = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi', marks: [{ type: 'link', attrs: { href: 'javascript:bad' } }] }] }, { type: 'script', content: [] }] };
