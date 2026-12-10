@@ -5,8 +5,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '0 3 * * 0'
 
 permissions:
   contents: read
@@ -17,14 +15,88 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+defaults:
+  run:
+    # The host's default shell, which a container would replace with sh.
+    shell: bash -e {0}
+
+env:
+  # The generate job's output covers every prerequisite, so package scripts skip
+  # their standalone prerequisite generation (prepare-prerequisites.mjs).
+  MUXUI_PREREQUISITES_READY: '1'
+
 jobs:
-  # Every event runs the same fixed jobs. Each job is self-contained: it installs,
-  # generates every projection in dependency order, then runs its own checks, so
-  # "re-run failed jobs" repeats only the failed ones. The job names are the
-  # release proof's expected list (CI_JOBS in
-  # tooling/audits/repository-policy/src/release-lineage.mjs); keep them in step.
+  # Generates every projection once, in dependency order, proves the tree is
+  # still clean, and hands the git-ignored output to every other job as one tar.
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      artifact: ${{ steps.tar.outputs.artifact }}
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - &node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # Corepack installs the pnpm version pinned by package.json packageManager.
+      - &pnpm
+        name: Activate pinned pnpm
+        run: |
+          corepack enable
+          corepack install
+
+      - &install
+        name: Install workspace
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate
+        run: pnpm --recursive --sort --workspace-concurrency=1 --if-present run generate
+
+      # Generation from the committed sources must reproduce every tracked file
+      # and leave nothing untracked that .gitignore does not cover.
+      - name: Require a clean tree after generation
+        run: |
+          git diff --exit-code
+          status=$(git status --porcelain --untracked-files=all)
+          [ -z "$status" ] || { echo "$status"; exit 1; }
+
+      # A tar keeps the hidden .storybook/generated folder and file modes, which an
+      # artifact upload drops. It is written outside the workspace, where the
+      # clean-tree checks never see it. Each attempt has its own name, so
+      # "re-run all jobs" never collides with an earlier attempt's upload.
+      - name: Tar the generated output
+        id: tar
+        run: |
+          set -o pipefail
+          list="$RUNNER_TEMP/generated.list"
+          git ls-files -z -oi --exclude-standard --directory | grep -zvE '(^|/)node_modules/' > "$list"
+          tr '\0' '\n' < "$list"
+          tar -czf "$RUNNER_TEMP/generated.tgz" --null -T "$list"
+          echo "artifact=generated-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the generated output
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.tar.outputs.artifact }}
+          path: ${{ runner.temp }}/generated.tgz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  # Every event runs the same fixed jobs. Each job installs, unpacks the generate
+  # job's output, then runs its own checks, so "re-run failed jobs" repeats only
+  # the failed ones. The job names are the release proof's expected list (CI_JOBS
+  # in tooling/audits/repository-policy/src/release-lineage.mjs); keep them in
+  # step. The generate job is not in that list: every listed job needs it.
   run:
     name: ${{ matrix.job }}
+    needs: generate
     runs-on: ubuntu-latest
     # Entries with a `container` run in it; '' (no container) keeps the rest on
     # the runner host.
@@ -32,24 +104,16 @@ jobs:
     # Firefox and WebKit jobs add an allowance for the image pull and a cold
     # pnpm install.
     timeout-minutes: ${{ matrix.timeout || 20 }}
-    defaults:
-      run:
-        # The host's default shell, which a container would replace with sh.
-        shell: bash -e {0}
-    env:
-      # Generation below covers every prerequisite, so package scripts skip their
-      # standalone prerequisite generation (prepare-prerequisites.mjs).
-      MUXUI_PREREQUISITES_READY: '1'
     strategy:
       fail-fast: false
       matrix:
         include:
           - job: packages
             checks: |
-              pnpm --filter @muxui/schema run check
-              pnpm --filter @muxui/tokens run check
-              pnpm --filter @muxui/catalog run check
-              pnpm --filter @muxui/tooling run check
+              pnpm --filter @muxui/schema run test
+              pnpm --filter @muxui/tokens run test
+              pnpm --filter @muxui/catalog run test
+              pnpm --filter @muxui/tooling run test
               pnpm --dir tests/fixtures/tailwind-consumer install --ignore-workspace --frozen-lockfile
               pnpm --dir tests/fixtures/tailwind-consumer run check
           - job: apps
@@ -63,7 +127,7 @@ jobs:
               pnpm --filter @muxui/repository-policy run check
               pnpm --filter @muxui/figma run check
           - job: react
-            checks: pnpm --filter @muxui/react run check
+            checks: pnpm --filter @muxui/react run test
           # React browser tests: files that call browserEngines() run in every
           # engine, the rest in Chromium only (src/browser-test-files.mjs).
           # Chromium uses the runner's preinstalled Chrome. Firefox and WebKit run
@@ -96,7 +160,6 @@ jobs:
           - job: storybook-a11y
             storybook: a11y
           - job: storybook
-            checks: pnpm --filter @muxui/react-storybook run generate:check
             storybook: other
           # The published packages claim Node >=24.19.0 <27 but the toolchain is
           # Node 24: pack the release candidate on it as the release does, then
@@ -104,69 +167,43 @@ jobs:
           - job: node-26-consumer
             consumer-node: 26.13.1
     steps:
-      - uses: actions/checkout@v7
+      - *checkout
+      - *node
+      - *pnpm
+      - *install
+
+      # A container job sees the runner's temporary directory at another path than
+      # `runner.temp` names, so the download goes where this job's shell reports it.
+      - name: Locate the temporary directory
+        id: temp
+        run: echo "dir=$RUNNER_TEMP" >> "$GITHUB_OUTPUT"
+
+      - name: Download the generated output
+        uses: actions/download-artifact@v8
         with:
-          fetch-depth: 0
+          name: ${{ needs.generate.outputs.artifact }}
+          path: ${{ steps.temp.outputs.dir }}/generated
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-
-      # Corepack installs the pnpm version pinned by package.json packageManager.
-      - name: Activate pinned pnpm
-        run: |
-          corepack enable
-          corepack install
-          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
-
-      # Only the packages job saves the store cache; the others restore it read-only.
-      - name: Cache pnpm store
-        if: matrix.job == 'packages'
-        uses: actions/cache@v6
-        with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-${{ runner.os }}-
-
-      # A container job can't restore the host's store: the store path (under its
-      # HOME) and the compression (the image has no zstd) both form the cache version.
-      - name: Restore pnpm store
-        if: matrix.job != 'packages' && !matrix.container
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-${{ runner.os }}-
-
-      - name: Install workspace
-        run: pnpm install --frozen-lockfile
-
-      # Drop packages the current lockfile no longer uses before the cache
-      # post-step saves the store, so a restored older store never accumulates.
-      - name: Prune pnpm store
-        if: matrix.job == 'packages'
-        run: pnpm store prune
-
-      - name: Generate
-        id: generate
-        run: pnpm --recursive --sort --workspace-concurrency=1 --if-present run generate
+      - name: Unpack the generated output
+        id: generated
+        run: tar -xzf "$RUNNER_TEMP/generated/generated.tgz"
 
       # Each check step still runs when an earlier check step failed, so one run
-      # reports every failing step; none runs when generation failed.
+      # reports every failing step; none runs without the generated output.
       - name: Package checks
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.checks != '' }}
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.checks != '' }}
         timeout-minutes: 20
         run: ${{ matrix.checks }}
 
       # Regenerates from the committed tree and compares; `generate` alone could
       # repair stale projections instead of failing on them.
       - name: Generation identity
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.generate-check }}
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.generate-check }}
         timeout-minutes: 20
         run: pnpm generate:check
 
       - name: React browser tests
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.tests != '' }}
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.tests != '' }}
         timeout-minutes: 20
         env:
           TESTS: ${{ matrix.tests }}
@@ -180,7 +217,7 @@ jobs:
 
       # The full Storybook audit: no family, story, or proof selection.
       - name: Storybook tests
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.storybook != '' }}
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.storybook != '' }}
         timeout-minutes: 20
         env:
           SUITE: ${{ matrix.storybook }}
@@ -205,7 +242,7 @@ jobs:
 
       - name: Pack release candidate
         id: pack
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.consumer-node != '' }}
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.consumer-node != '' }}
         timeout-minutes: 20
         run: |
           set -euo pipefail
@@ -224,17 +261,9 @@ jobs:
           CANDIDATE_DIR: ${{ steps.pack.outputs.dir }}
         run: node tooling/audits/repository-policy/src/release-node-consumer.mjs "$CANDIDATE_DIR"
 
-      - name: Upload Storybook colour diagnostics
-        if: always() && matrix.storybook != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: storybook-colour-diagnostics-${{ matrix.job }}
-          path: ${{ runner.temp }}/storybook-colour-audit
-          if-no-files-found: ignore
-          retention-days: 3
-
   # The single aggregate status: passes only when every job above passed. A
-  # failed, cancelled, or skipped job fails it.
+  # failed, cancelled, or skipped job fails it. `run` needs `generate`, so a
+  # generate job that did not pass leaves `run` skipped and fails this too.
   check:
     needs: run
     if: always()
