@@ -1422,7 +1422,7 @@ function CommandPalettePreview({
           ))),
           palette.filteredCommands.length === 0 ? e(MuxUI.CommandPalette.Empty, null, 'No matching commands') : null,
         ),
-        e(MuxUI.CommandPalette.Close, null, 'Close'),
+        e(MuxUI.CommandPalette.Close),
       ),
     ),
   );
