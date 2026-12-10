@@ -7,14 +7,15 @@
 //   DISCLOSURE-01    title is required and children optional, the ref is HTMLDivElement, and there is no Disclosure.Title.
 //   SWITCH-FIELD-01  Root's ref is HTMLDivElement and Button's is HTMLLabelElement, with onChange(checked: boolean), name and value.
 //   TEXT-AREA-01     TextArea.Root's ref is HTMLDivElement, TextArea.TextArea's is HTMLTextAreaElement, with its native surface named.
-//   TEXT-EDITOR-02   the text-editor entry lists all 34 exports, each declared exactly (the component's props, three signatures, 30 types).
+//   TEXT-EDITOR-02   the text-editor entry lists all 34 exports, each declared exactly (the component's props, three signatures, 30 types),
+//                    and packages/react/src/text-editor/index.ts declares them as text-editor-declarations.mjs writes them.
 //   X-002 (part)     CommandPalette says which parts need a Root around them.
 //   DATA-DIFF        DataDiff closes its table with the members it types never (a reviewed fact, not a ledger record).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from 'parse5';
 import { attributeValue, elements } from './html-tree.mjs';
-import { textEditorFunctions, textEditorNative, textEditorProps, textEditorRef, textEditorTypes } from './text-editor-declarations.mjs';
+import { sourceProblems, textEditorExports, textEditorFunctions, textEditorNative, textEditorProps, textEditorRef, textEditorTypes } from './text-editor-declarations.mjs';
 import { renderedComponent, routeFile, text } from './typed-reference.mjs';
 
 const repositoryRoot = resolve(import.meta.dirname, '../../..');
@@ -76,13 +77,13 @@ const ref = (record, part, expected) => expect(record, part?.ref === expected, `
 	hasRow(record, partOf(record, api, 'TextArea.Root'), 'onChange', 'optional', '(value: string) => void');
 }
 
-// TEXT-EDITOR-02: the whole entry, every export with its declaration as written (see text-editor-declarations.mjs).
+// TEXT-EDITOR-02: the whole entry, every export with its declaration as written (see text-editor-declarations.mjs), held against the source.
 {
 	const record = 'TEXT-EDITOR-02';
 	const { api } = page('text-editor');
-	const names = ['TextEditor', ...Object.keys(textEditorFunctions), ...Object.keys(textEditorTypes)];
+	problems.push(...sourceProblems(repositoryRoot).map((problem) => `${record}: text-editor-declarations.mjs differs from packages/react/src/text-editor/index.ts: ${problem}.`));
 	const shown = [...api.exports.map(({ name }) => name), ...api.types.map(({ name }) => name)];
-	expect(record, names.length === 34 && shown.length === 34 && names.every((name) => shown.includes(name)), `the page must list the 34 exports of @muxui/react/text-editor, and lists ${shown.length}: missing ${names.filter((name) => !shown.includes(name)).join(', ') || 'none'}.`);
+	expect(record, textEditorExports.length === 34 && shown.length === 34 && textEditorExports.every((name) => shown.includes(name)), `the page must list the 34 exports of @muxui/react/text-editor, and lists ${shown.length}: missing ${textEditorExports.filter((name) => !shown.includes(name)).join(', ') || 'none'}.`);
 	for (const item of api.exports) expect(record, item.import === `import { ${item.name} } from '@muxui/react/text-editor';`, `${item.name} must be imported from @muxui/react/text-editor, and shows "${item.import}".`);
 	for (const type of api.types) expect(record, type.imports.length === 1 && type.imports[0] === `import type { ${type.name} } from '@muxui/react/text-editor';`, `${type.name} must be imported from @muxui/react/text-editor.`);
 	// The three functions, by their exact signatures.
@@ -93,14 +94,15 @@ const ref = (record, part, expected) => expect(record, part?.ref === expected, `
 	// The component: its ref, its attribute surface, and every prop, in order, with its requirement and exact type.
 	const editor = partOf(record, api, 'TextEditor');
 	ref(record, editor, textEditorRef);
-	expect(record, JSON.stringify(editor?.natives) === JSON.stringify(textEditorNative), `TextEditor must show the native surface ${JSON.stringify(textEditorNative)}, and shows ${JSON.stringify(editor?.natives)}.`);
+	const natives = JSON.stringify([textEditorNative]);
+	expect(record, JSON.stringify(editor?.natives) === natives, `TextEditor must show the native surface ${natives}, and shows ${JSON.stringify(editor?.natives)}.`);
 	const props = editor === undefined ? [] : rows(editor);
 	expect(record, JSON.stringify(props.map(({ name }) => name)) === JSON.stringify(textEditorProps.map(([name]) => name)), `TextEditor must list the props ${textEditorProps.map(([name]) => name).join(', ')}, and lists ${props.map(({ name }) => name).join(', ')}.`);
 	for (const [name, type] of textEditorProps) hasRow(record, editor, name, 'optional', type);
 	// Root is the same component as TextEditor, so it shows TextEditor's ref and native surface, never "none declared".
 	const alias = partOf(record, api, 'TextEditor.Root');
 	ref(record, alias, textEditorRef);
-	expect(record, alias?.sameAs === 'TextEditor' && alias.groups.length === 0 && JSON.stringify(alias.natives) === JSON.stringify(textEditorNative), `TextEditor.Root must be shown as the same component as TextEditor with ${JSON.stringify(textEditorNative)}, and shows ${JSON.stringify({ sameAs: alias?.sameAs, natives: alias?.natives })}.`);
+	expect(record, alias?.sameAs === 'TextEditor' && alias.groups.length === 0 && JSON.stringify(alias.natives) === natives, `TextEditor.Root must be shown as the same component as TextEditor with ${natives}, and shows ${JSON.stringify({ sameAs: alias?.sameAs, natives: alias?.natives })}.`);
 	// The types, each declaration as written, so a return type, a payload field or a callback that changes is a different page.
 	for (const [name, declaration] of Object.entries(textEditorTypes)) {
 		const got = api.types.find((type) => type.name === name)?.text;
@@ -131,4 +133,4 @@ const ref = (record, part, expected) => expect(record, part?.ref === expected, `
 }
 
 if (problems.length > 0) throw new Error(`A ledger record's fact is not on its page:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
-console.log('Ledger record pins passed: DISCLOSURE-01, SWITCH-FIELD-01, TEXT-AREA-01 and TEXT-EDITOR-02 show the facts their records ask for, CommandPalette says which parts need a Root (X-002), and DataDiff closes its table with the members it forbids.');
+console.log('Ledger record pins passed: DISCLOSURE-01, SWITCH-FIELD-01, TEXT-AREA-01 and TEXT-EDITOR-02 show the facts their records ask for, the TextEditor source declares what TEXT-EDITOR-02 pins, CommandPalette says which parts need a Root (X-002), and DataDiff closes its table with the members it forbids.');
