@@ -75,7 +75,7 @@
     "@tiptap/react": "3.35.2",
     "@tiptap/starter-kit": "3.35.2",
     "lucide-react": "1.89.0",
-    "marked": "13.0.3",
+    "marked": "18.4.1",
     "motion": "13.4.0",
     "react-aria": "3.54.0",
     "react-aria-components": "1.23.0",
