@@ -67,9 +67,15 @@ runner's Chrome; Firefox and WebKit run in Playwright's container image, which
 has their builds and system libraries, and a test holds the image tag to the
 `playwright-core` version `packages/react` pins. The Storybook jobs run with
 `MUXUI_STORYBOOK_AUDIT_EVENT=check:all`, `MUXUI_STORYBOOK_AUDIT_FORCE=1`, and no
-family or story selection. Each job's time limit is twice its slowest time in
-recent green runs, up to 15 minutes; the cross-engine browser jobs, which 15
-minutes would barely fit, get 1.25 times their slowest time until they are split.
+family or story selection.
+
+Each job's time limit is its slowest time less its Generate step, times 1.25,
+rounded up to a whole minute, with a floor of 3 minutes. The sample is the last
+40 successful runs of the workflow (26 pull requests and 14 pushes to `main`,
+2026-12-06 to 2026-12-10, each job's latest attempt), when every job still
+generated for itself and restored a pnpm store cache. The `generate` job takes
+the slowest time from a job's start to the end of its Generate step. These are
+interim limits: they fall to two minutes when the jobs are split.
 
 The aggregate `check` job passes only when `generate` and every other job
 passed; a failed, cancelled, or skipped job fails it. The job names other than

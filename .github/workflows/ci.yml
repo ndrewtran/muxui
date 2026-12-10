@@ -25,10 +25,13 @@ env:
   # their standalone prerequisite generation (prepare-prerequisites.mjs).
   MUXUI_PREREQUISITES_READY: '1'
 
-# Each job's time limit is twice its slowest time in recent green runs, rounded
-# up to a minute and at most 15. Where 15 would leave less than a quarter over
-# the slowest time (the cross-engine browser jobs, until they are split), the
-# limit is 1.25 times that time instead.
+# Each job's time limit is its slowest time less its Generate step, times 1.25,
+# rounded up to a whole minute, with a floor of 3 minutes. The sample is the
+# last 40 successful runs of this workflow (26 pull requests and 14 pushes to
+# main, 2026-12-06 to 2026-12-10, each job's latest attempt), when every job
+# still generated for itself and restored a pnpm store cache. The generate job
+# takes the slowest time from a job's start to the end of its Generate step.
+# These are interim limits: they fall to two minutes when the jobs are split.
 jobs:
   # Generates every projection once, in dependency order, proves the tree is
   # still clean, and hands the git-ignored output to every other job as one tar.
@@ -84,6 +87,8 @@ jobs:
           tar -czf "$RUNNER_TEMP/generated.tgz" --null -T "$list"
           echo "artifact=generated-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
+      # The upload is kept for 3 days, so "Re-run failed jobs" works within that
+      # time and "Re-run all jobs" is needed after it.
       - name: Upload the generated output
         uses: actions/upload-artifact@v7
         with:
@@ -111,7 +116,7 @@ jobs:
       matrix:
         include:
           - job: packages
-            timeout: 11
+            timeout: 6
             checks: |
               pnpm --filter @muxui/schema run test
               pnpm --filter @muxui/tokens run test
@@ -120,19 +125,19 @@ jobs:
               pnpm --dir tests/fixtures/tailwind-consumer install --ignore-workspace --frozen-lockfile
               pnpm --dir tests/fixtures/tailwind-consumer run check
           - job: apps
-            timeout: 10
+            timeout: 6
             checks: |
               pnpm --filter @muxui/docs run check
               pnpm --filter @muxui/react-playground run check
               pnpm --filter @muxui/scale run check
             generate-check: true
           - job: tooling
-            timeout: 4
+            timeout: 3
             checks: |
               pnpm --filter @muxui/repository-policy run check
               pnpm --filter @muxui/figma run check
           - job: react
-            timeout: 15
+            timeout: 10
             checks: pnpm --filter @muxui/react run test
           # React browser tests: files that call browserEngines() run in every
           # engine, the rest in Chromium only (src/browser-test-files.mjs).
@@ -142,39 +147,39 @@ jobs:
           # packages/react pins; a repository-policy test holds them together.
           # uid 1001 is the runner's user, so the job owns the workspace and HOME
           # (Firefox refuses a HOME another user owns); --init reaps browser processes.
-          - { job: browser chromium 1/2, timeout: 18, tests: cross-engine, engine: chromium, shard: 1/2 }
+          - { job: browser chromium 1/2, timeout: 21, tests: cross-engine, engine: chromium, shard: 1/2 }
           - { job: browser chromium 2/2, timeout: 18, tests: cross-engine, engine: chromium, shard: 2/2 }
           - job: browser firefox 1/2
-            timeout: 23
+            timeout: 26
             tests: cross-engine
             engine: firefox
             shard: 1/2
             container: &playwright-image
               image: mcr.microsoft.com/playwright:v1.64.1-noble
               options: --user 1001 --init
-          - { job: browser firefox 2/2, timeout: 22, tests: cross-engine, engine: firefox, shard: 2/2, container: *playwright-image }
-          - { job: browser webkit 1/2, timeout: 19, tests: cross-engine, engine: webkit, shard: 1/2, container: *playwright-image }
-          - { job: browser webkit 2/2, timeout: 18, tests: cross-engine, engine: webkit, shard: 2/2, container: *playwright-image }
-          - { job: browser chromium-only 1/3, timeout: 14, tests: chromium-only, shard: 1/3 }
-          - { job: browser chromium-only 2/3, timeout: 12, tests: chromium-only, shard: 2/3 }
-          - { job: browser chromium-only 3/3, timeout: 15, tests: chromium-only, shard: 3/3 }
+          - { job: browser firefox 2/2, timeout: 24, tests: cross-engine, engine: firefox, shard: 2/2, container: *playwright-image }
+          - { job: browser webkit 1/2, timeout: 22, tests: cross-engine, engine: webkit, shard: 1/2, container: *playwright-image }
+          - { job: browser webkit 2/2, timeout: 20, tests: cross-engine, engine: webkit, shard: 2/2, container: *playwright-image }
+          - { job: browser chromium-only 1/3, timeout: 9, tests: chromium-only, shard: 1/3 }
+          - { job: browser chromium-only 2/3, timeout: 10, tests: chromium-only, shard: 2/3 }
+          - { job: browser chromium-only 3/3, timeout: 10, tests: chromium-only, shard: 3/3 }
           # Scale's browser checks; the docs one builds the docs site first.
           - job: browser scale
-            timeout: 15
+            timeout: 13
             checks: |
               pnpm --filter @muxui/scale run check:browser
               pnpm --filter @muxui/scale run check:browser:docs
           - job: storybook-a11y
-            timeout: 15
+            timeout: 14
             storybook: a11y
           - job: storybook
-            timeout: 9
+            timeout: 5
             storybook: other
           # The published packages claim Node >=24.19.0 <27 but the toolchain is
           # Node 24: pack the release candidate on it as the release does, then
           # install and run it on the newest claimed Node (release-node-consumer.mjs).
           - job: node-26-consumer
-            timeout: 8
+            timeout: 14
             consumer-node: 26.13.1
     steps:
       - *checkout
@@ -272,7 +277,7 @@ jobs:
     needs: run
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
       - name: Require every job to pass
         env:
