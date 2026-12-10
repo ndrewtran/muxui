@@ -494,7 +494,9 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
   if (phase.open !== isOpen) setPhase({ open: isOpen, exiting: !isOpen });
   const [backdrop, setBackdrop] = React.useState<HTMLDivElement | null>(null);
   const popoverContext = React.useContext(AriaPopoverContext);
-  const triggerRef = (popoverContext && 'triggerRef' in popoverContext ? popoverContext.triggerRef : undefined) ?? originRef;
+  // Only a Dialog with its own trigger reads React Aria's context: a modal does not clear it, so one without a trigger,
+  // declared inside another Dialog, would read that Dialog's trigger in place of where it is declared.
+  const triggerRef = insideTrigger ? (popoverContext && 'triggerRef' in popoverContext ? popoverContext.triggerRef : undefined) ?? originRef : originRef;
 
   const releaseExit = React.useCallback(() => {
     setPhase((current) => current.open || !current.exiting ? current : { ...current, exiting: false });
@@ -542,7 +544,7 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
     overlayProps.onOpenChange = state.onOpenChange;
   }
   return React.createElement(AriaModalOverlay, overlayProps,
-    React.createElement(DialogMotion, { originRef, sheet: presentation === 'sheet', draggable: dismissable, onExitComplete: releaseExit }, children));
+    React.createElement(DialogMotion, { originRef: triggerRef, sheet: presentation === 'sheet', draggable: dismissable, onExitComplete: releaseExit }, children));
 }
 
 function useDialogTriggerState({ open, defaultOpen, dismissable, onOpenChange }: { open?: boolean; defaultOpen: boolean; dismissable: boolean; onOpenChange?: (open: boolean) => void }): DialogTriggerState {
@@ -834,7 +836,7 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
   return React.createElement(PopoverMotion, {
     ...props,
     ref: setRef,
-    triggerRef: anchorRef,
+    anchorRef,
     placement: geometry.placement,
     offset: geometry.offset,
     crossOffset: geometry.crossOffset,
@@ -1347,7 +1349,16 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
     const reducedTriggerRef = preview.triggerRef;
     useIsomorphicLayoutEffect(() => {
       if (!popover) return undefined;
-      const disconnect = observeReducedMotion(popover, reducedTriggerRef.current, (reduced) => popover.toggleAttribute('data-muxui-motion-reduced', reduced));
+      const disconnect = observeReducedMotion(popover, reducedTriggerRef.current, (reduced) => {
+        popover.toggleAttribute('data-muxui-motion-reduced', reduced);
+        // A new transition-duration leaves a running fade as it is, so a reduction ends it. Ended, never cancelled:
+        // React Aria unmounts an exiting preview only once its transitions finish.
+        const CSSTransition = popover.ownerDocument.defaultView?.CSSTransition;
+        if (!reduced || !CSSTransition || typeof popover.getAnimations !== 'function') return;
+        for (const animation of popover.getAnimations()) {
+          if (animation instanceof CSSTransition && animation.playState === 'running') endAnimation(animation);
+        }
+      });
       return () => {
         disconnect();
         popover.removeAttribute('data-muxui-motion-reduced');

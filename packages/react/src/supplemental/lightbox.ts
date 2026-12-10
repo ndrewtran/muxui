@@ -334,6 +334,12 @@ export function Lightbox({ items, renderContent, selectedKey, defaultSelectedKey
   const [localOpen, setLocalOpen] = React.useState(() => Boolean(defaultOpen && initialKey !== undefined));
   const [localKey, setLocalKey] = React.useState<LightboxKey | null | undefined>(initialKey);
   const trigger = React.useRef<HTMLElement | null>(null);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  // Motion comes from the LightboxTrigger that opened it while that is in the page, else from where the Lightbox is
+  // declared, as for a controlled Lightbox with no trigger.
+  const motionOriginRef = React.useMemo(() => ({
+    get current(): HTMLElement | null { return trigger.current?.isConnected ? trigger.current : rootRef.current; },
+  }), []);
   const owner = React.useRef<object>({});
   const openReconciliationProposal = React.useRef<boolean | null>(null);
   const selectionReconciliationProposal = React.useRef<string | null>(null);
@@ -444,7 +450,7 @@ export function Lightbox({ items, renderContent, selectedKey, defaultSelectedKey
   }, []);
 
   const value = React.useMemo((): LightboxContextValue => ({
-    list, selected, visible, present, isExiting, triggerRef: trigger, releaseExit,
+    list, selected, visible, present, isExiting, triggerRef: motionOriginRef, releaseExit,
     loop: Boolean(loop), swipeNavigation: swipeNavigation !== false,
     renderContent: typeof renderContent === 'function' ? renderContent : null,
     setTrigger: (node) => { trigger.current = node; },
@@ -454,7 +460,7 @@ export function Lightbox({ items, renderContent, selectedKey, defaultSelectedKey
     popupLabel: selected?.label ?? labels.lightboxName,
   }), [close, isExiting, labels, list, loop, navigate, present, releaseExit, renderContent, selected, setOpen, setSelection, swipeNavigation, visible]);
 
-  return React.createElement(Context.Provider, { value }, React.createElement('div', { ...props, className: cx('muxui-lightbox', className) }, children));
+  return React.createElement(Context.Provider, { value }, React.createElement('div', { ...props, ref: rootRef, className: cx('muxui-lightbox', className) }, children));
 }
 
 export const LightboxTrigger: ForwardRefExoticComponent<LightboxTriggerProps & RefAttributes<HTMLButtonElement>> = React.forwardRef<HTMLButtonElement, LightboxTriggerProps>(function LightboxTrigger({

@@ -68,7 +68,7 @@ const AlertDialogRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, AlertDialogR
   return h(AriaDialogTrigger, { ...props, ref, isOpen: open, defaultOpen, onOpenChange } as AriaDialogTriggerProps & RefAttributes<HTMLElement>, children);
 });
 const AlertDialogBackdrop = /*#__PURE__*/ React.forwardRef<HTMLDivElement, PartProps<HTMLDivElement>>(function AlertDialogBackdrop({ className, ...props }, ref) {
-  return h(MotionModalBackdropForwardRef, { ...props, ref, className: cx('muxui-alert-dialog__backdrop', className) });
+  return h(MotionModalBackdropForwardRef, { ...props, ref, className: cx('muxui-alert-dialog__backdrop', className), originClassName: 'muxui-alert-dialog__motion-origin' });
 });
 const AlertDialogPopup = /*#__PURE__*/ React.forwardRef<HTMLDivElement, PartProps<HTMLDivElement>>(function AlertDialogPopup({ className, ...props }, ref) {
   return h(MotionModalPopupForwardRef, { ...props, ref, className: cx('muxui-alert-dialog__popup', className) });

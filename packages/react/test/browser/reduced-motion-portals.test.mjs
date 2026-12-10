@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // A local reduced-motion area reaches every overlay opened from it, at any depth: a Lightbox, a PreviewTrigger's preview,
@@ -53,6 +54,47 @@ async function close(page, id) {
   await page.locator(`#${id}`).focus();
   await page.keyboard.press('Escape');
   await page.locator(`#${id}`).waitFor({ state: 'detached' });
+}
+
+// Reads, one frame apart, until the reading is what is expected or 2 s pass, and returns the last reading, so an
+// assertion on several readings at once shows every one that differs.
+async function settle(read, expected, timeout = 2_000) {
+  const deadline = Date.now() + timeout;
+  let value = await read();
+  while (!isDeepStrictEqual(value, expected) && Date.now() < deadline) value = await read();
+  return value;
+}
+
+const nextFrame = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+const spinnerSettles = (page, id, expected) => settle(async () => {
+  await nextFrame(page);
+  return spinnerAnimations(page, id);
+}, expected);
+// Whether the popup matching the selector carries the reduced-motion marker, once it is what is expected.
+const markerSettles = (page, selector, expected) => settle(async () => {
+  await nextFrame(page);
+  return page.locator(selector).evaluate((node) => node.hasAttribute('data-muxui-motion-reduced'));
+}, expected);
+
+// Opens the fixture page in one engine, runs the steps, and fails on any page error.
+async function withPage(engine, run) {
+  const { url, close: closeServer } = await startServer({ entries: [entry], pages: { '/reduced-motion-portals.html': html } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ reducedMotion: 'no-preference' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.goto(`${url}/reduced-motion-portals.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.ready);
+    await awaitFontsAndFrames(page);
+    await run(page);
+    assert.deepEqual(errors, [], errors.join('\n'));
+  } finally {
+    await browser?.close();
+    await closeServer();
+  }
 }
 
 for (const engine of browserEngines()) {
@@ -250,4 +292,166 @@ for (const engine of browserEngines()) {
       await closeServer();
     }
   });
+
+  test(`${engine}: an overlay takes reduced motion from the element that opened or declares it`, { timeout: 60_000 }, () => withPage(engine, async (page) => {
+    // The reduced token block matches the marker an overlay copies its opener's reduction onto, so the tokens reach a
+    // ::after inside it, which the marker's catch-all rule does not.
+    await page.addStyleTag({ content: ".motion-token-probe::after { content: ''; transition: opacity var(--muxui-semantic-motion-state-transition-duration) linear; }" });
+    const probe = (id) => page.locator(`#${id}`).evaluate((node) => getComputedStyle(node, '::after').transitionDuration);
+    assert.notEqual(await probe('probe-outside'), '0s', 'outside the area the token keeps its duration');
+    await page.locator('#open-outer-dialog').click();
+    await page.waitForFunction(() => document.getElementById('probe-in-dialog')?.closest('[data-muxui-motion-reduced]'), null, { timeout: 2_000 });
+    assert.deepEqual({ scope: await probe('probe-scope'), dialog: await probe('probe-in-dialog') }, { scope: '0s', dialog: '0s' }, 'the reduced tokens reach the area and a Dialog opened from it');
+    await close(page, 'outer-dialog-pending');
+
+    // A Popover, Menu or Select takes motion from its trigger, never from the anchor it is placed against.
+    const fromTrigger = {};
+    for (const [name, reduced] of [['anchored', true], ['reverse', false]]) {
+      await page.locator(`#open-${name}-popover`).click();
+      const still = isDeepStrictEqual(await spinnerSettles(page, `${name}-popover-pending`, reduced ? STILL : RUNNING), STILL);
+      fromTrigger[`${name} popover`] = still ? 'reduced' : 'full';
+      await close(page, `${name}-popover-pending`);
+      for (const [family, opener] of [['menu', `#open-${name}-menu`], ['select', `#${name}-select button`]]) {
+        await page.locator(opener).click();
+        const popup = page.locator(`.muxui-${family}__popup`);
+        await popup.waitFor();
+        fromTrigger[`${name} ${family}`] = (await markerSettles(page, `.muxui-${family}__popup`, reduced)) ? 'reduced' : 'full';
+        await page.keyboard.press('Escape');
+        await popup.waitFor({ state: 'detached' });
+      }
+    }
+    assert.deepEqual(fromTrigger, {
+      'anchored popover': 'reduced', 'anchored menu': 'reduced', 'anchored select': 'reduced',
+      'reverse popover': 'full', 'reverse menu': 'full', 'reverse select': 'full',
+    }, 'each overlay follows the area around its trigger, not its anchor');
+
+    // An overlay with no trigger of its own takes motion from where it is declared, not from the control that opened it,
+    // nor from the trigger of a Dialog it is declared in.
+    const stillness = async (id, expected) => (isDeepStrictEqual(await spinnerSettles(page, id, expected === 'reduced' ? STILL : RUNNING), STILL) ? 'reduced' : 'full');
+    const declared = {};
+    for (const name of ['lightbox', 'alert', 'palette']) {
+      await page.locator(`#open-controlled-${name}`).click();
+      declared[name] = await stillness(`controlled-${name}-pending`, 'reduced');
+      await close(page, `controlled-${name}-pending`);
+    }
+    await page.locator('#open-plain-outer').click();
+    declared['plain outer dialog'] = await stillness('plain-outer-pending', 'full');
+    await page.locator('#open-declared-inner').click();
+    declared['dialog declared in it'] = await stillness('declared-inner-pending', 'reduced');
+    await close(page, 'declared-inner-pending');
+    await close(page, 'plain-outer-pending');
+    assert.deepEqual(declared, { lightbox: 'reduced', alert: 'reduced', palette: 'reduced', 'plain outer dialog': 'full', 'dialog declared in it': 'reduced' }, 'each overlay without a trigger reads the area it is declared in');
+  }));
+
+  test(`${engine}: an open overlay follows its opener, and a reduction finishes a running preview`, { timeout: 60_000 }, () => withPage(engine, async (page) => {
+    // An open Popover reads the area around its trigger as the trigger is replaced or moved. A trigger that leaves the page
+    // keeps the reading it last gave, and its return under a watched parent is seen. Each switch is made in the page, since
+    // an outside press could dismiss the Popover.
+    const swapState = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
+      const node = document.getElementById('swap-pending');
+      resolve(node ? (getComputedStyle(node.querySelector('.muxui-button__spinner')).animationName === 'none' ? 'reduced' : 'full') : 'closed');
+    })));
+    const follows = {};
+    await page.locator('#swap-trigger').click();
+    await page.locator('#swap-pending').waitFor();
+    // The pointer leaves the page's controls, so the trigger moving below never shifts a preview's trigger under it.
+    await page.mouse.move(0, 0);
+    follows.opened = await settle(swapState, 'full');
+    await page.evaluate(() => window.__setSwapReduced(true));
+    follows['replaced by a reduced trigger'] = await settle(swapState, 'reduced');
+    await page.evaluate(() => window.__setSwapReduced(false));
+    follows['replaced back'] = await settle(swapState, 'full');
+    await page.evaluate(() => {
+      const trigger = document.getElementById('swap-trigger');
+      window.__swapSlot = [trigger.parentElement, trigger.nextSibling];
+      document.getElementById('reduced-dock').append(trigger);
+    });
+    follows['moved into a reduced area'] = await settle(swapState, 'reduced');
+    // Taken out of the dock, which then lets motion back, the trigger holds its reduced reading. It comes back into the
+    // same dock, so the watched chain is unchanged, and the reading follows the dock as it now is.
+    await page.evaluate(() => {
+      window.__swapTrigger = document.getElementById('swap-trigger');
+      window.__swapTrigger.remove();
+      document.getElementById('reduced-dock').removeAttribute('data-muxui-motion');
+    });
+    await awaitFontsAndFrames(page);
+    follows['out while the dock lets motion back'] = await swapState();
+    await page.evaluate(() => document.getElementById('reduced-dock').append(window.__swapTrigger));
+    follows['back in the dock'] = await settle(swapState, 'full');
+    await page.evaluate(() => document.getElementById('reduced-dock').setAttribute('data-muxui-motion', 'reduced'));
+    follows['in the dock reduced again'] = await settle(swapState, 'reduced');
+    // The dock's attribute is set again once the trigger is out, so the Popover reads its inputs while the trigger is away.
+    await page.evaluate(() => {
+      window.__swapTrigger = document.getElementById('swap-trigger');
+      window.__swapTrigger.remove();
+      document.getElementById('reduced-dock').setAttribute('data-muxui-motion', 'reduced');
+    });
+    await awaitFontsAndFrames(page);
+    follows['taken out of the page'] = await swapState();
+    const returnToSlot = () => page.evaluate(() => {
+      const [parent, next] = window.__swapSlot;
+      parent.insertBefore(window.__swapTrigger, next);
+    });
+    await returnToSlot();
+    follows['back in its slot'] = await settle(swapState, 'full');
+    // Taken out of its slot, the trigger holds a full reading. It comes back inside a new reduced area put into the
+    // slot's parent, which was watched while the trigger sat there, so the reading changes from the held one.
+    await page.evaluate(() => window.__swapTrigger.remove());
+    await awaitFontsAndFrames(page);
+    follows['taken out of its slot'] = await swapState();
+    await page.evaluate(() => {
+      const area = document.createElement('div');
+      area.id = 'swap-area';
+      area.setAttribute('data-muxui-motion', 'reduced');
+      area.append(window.__swapTrigger);
+      window.__swapSlot[0].append(area);
+    });
+    follows['back in a reduced area'] = await settle(swapState, 'reduced');
+    await returnToSlot();
+    follows['back in its slot again'] = await settle(swapState, 'full');
+    await page.evaluate(() => document.getElementById('swap-area').remove());
+    assert.deepEqual(follows, {
+      opened: 'full', 'replaced by a reduced trigger': 'reduced', 'replaced back': 'full', 'moved into a reduced area': 'reduced',
+      'out while the dock lets motion back': 'reduced', 'back in the dock': 'full', 'in the dock reduced again': 'reduced',
+      'taken out of the page': 'reduced', 'back in its slot': 'full', 'taken out of its slot': 'full',
+      'back in a reduced area': 'reduced', 'back in its slot again': 'full',
+    }, 'the open Popover follows its trigger');
+    await close(page, 'swap-pending');
+
+    // A reduction that arrives while a preview fades in or out ends the fade at once; a new duration alone leaves a running
+    // transition as it is. The long timing tells a finished fade from one still running.
+    await page.evaluate(() => document.documentElement.style.setProperty('--muxui-semantic-motion-interaction-transition-duration', '2000ms'));
+    const setLate = (reduced) => page.locator('#late-scope').evaluate((node, value) => {
+      if (value) node.setAttribute('data-muxui-motion', 'reduced');
+      else node.removeAttribute('data-muxui-motion');
+    }, reduced);
+    const running = () => page.evaluate(() => {
+      const preview = document.getElementById('late-preview-body')?.closest('.muxui-preview-trigger');
+      return (preview?.getAnimations() ?? []).filter((animation) => animation.playState === 'running').map((animation) => animation.transitionProperty).filter((property) => property === 'opacity' || property === 'transform').sort();
+    });
+    const marked = (value) => page.waitForFunction((expected) => document.getElementById('late-preview-body')?.closest('.muxui-preview-trigger')?.hasAttribute('data-muxui-motion-reduced') === expected, value, { timeout: 2_000 });
+    // The pointer jumps beside the link first: a path across another preview's trigger could open that one and leave
+    // the previews warm, so this one would open with no fade.
+    const link = await page.locator('#late-preview-link').boundingBox();
+    await page.mouse.move(link.x - 4, link.y + link.height / 2);
+    await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2, { steps: 5 });
+    await page.waitForFunction(() => document.getElementById('late-preview-body')?.closest('.muxui-preview-trigger')?.getAnimations().some((animation) => animation.playState === 'running'), null, { timeout: 2_000 });
+    assert.equal(await page.locator('#late-preview-body').evaluate((node) => node.closest('.muxui-preview-trigger').style.transitionDuration), '', 'the preview opened cold');
+    await setLate(true);
+    await marked(true);
+    await awaitFontsAndFrames(page);
+    const entry = await running();
+    await setLate(false);
+    await marked(false);
+    await settle(running, []);
+    await page.mouse.move(0, 0);
+    await page.waitForFunction(() => {
+      const preview = document.getElementById('late-preview-body')?.closest('.muxui-preview-trigger');
+      return preview?.hasAttribute('data-muxui-state-exiting') && preview.getAnimations().some((animation) => animation.playState === 'running' && animation.transitionProperty === 'opacity');
+    }, null, { timeout: 2_000 });
+    await setLate(true);
+    const exit = await page.locator('#late-preview-body').waitFor({ state: 'detached', timeout: 1_000 }).then(() => 'closed', () => 'still fading');
+    assert.deepEqual({ entry, exit }, { entry: [], exit: 'closed' }, 'a reduction ends the running fade in and the running fade out');
+    await page.evaluate(() => document.documentElement.style.removeProperty('--muxui-semantic-motion-interaction-transition-duration'));
+  }));
 }

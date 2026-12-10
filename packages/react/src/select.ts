@@ -254,7 +254,7 @@ export const Select: SelectComponent = /*#__PURE__*/ (() => {
     const defaults: Required<OverlayGeometryInput> = { ...SELECT_GEOMETRY, ...context.geometry };
     defaults.placement = defaults.placement.replace(' ', '-');
     const geometry = overlayGeometry({ placement, offset, crossOffset, shouldFlip, containerPadding }, defaults, 'Select.Popup');
-    return React.createElement(PopoverMotion, { ...(props as AriaPopoverProps), ...geometry, ref, triggerRef: anchorRef ?? context.anchorRef, isNonModal: !normalizeBoolean(modal, context.modal ?? true, 'Select.Popup modal'), className: classNames('muxui-select__popup', className), ...{ 'data-muxui-size': context.resolvedSize } }, children);
+    return React.createElement(PopoverMotion, { ...(props as AriaPopoverProps), ...geometry, ref, anchorRef: anchorRef ?? context.anchorRef, isNonModal: !normalizeBoolean(modal, context.modal ?? true, 'Select.Popup modal'), className: classNames('muxui-select__popup', className), ...{ 'data-muxui-size': context.resolvedSize } }, children);
   });
   Select.List = React.forwardRef<HTMLDivElement, SelectListProps>(function SelectList({ children, items, className, ...props }, ref) {
     const context = React.useContext(SelectContext);

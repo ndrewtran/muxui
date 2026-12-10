@@ -1,4 +1,4 @@
-import { observeAncestorAttributes } from './motion-geometry.mjs';
+import { collectAncestors, observeAncestorAttributes } from './motion-geometry.mjs';
 
 // An overlay portals out of its trigger's scope, so every overlay reflects its result onto this marker, and whatever
 // sits inside the overlay, a further overlay opened from there included, reads the marker as a reduced scope.
@@ -140,10 +140,53 @@ export function endAnimation(animation) {
   else animation.cancel();
 }
 
+// Watches the opener a ref holds while it is replaced or moved. A moved or replaced opener is always detached from a
+// parent in the watched chain, so childList there sees it. An opener that has left the page (a closed menu's item, a
+// node mid-move) keeps the result it last gave. Any watched mutation that finds the opener connected reads it again,
+// re-watching its chain if that changed, so its return to a watched parent is seen even when that parent's area changed
+// while it was away.
+// Two gaps are accepted: an opener whose ref is still empty when the overlay opens, and a detached opener re-inserted
+// under a parent outside the last watched chain, are each picked up only at the next watched mutation, and keep the last
+// reading meanwhile.
+function followOpener(node, openerRef, onChange) {
+  let openerReduced = false;
+  let watched = [];
+  const update = () => {
+    const opener = openerRef.current;
+    if (opener?.isConnected) openerReduced = hasReducedScope(opener);
+    onChange(isReducedMotion(node, null) || openerReduced);
+  };
+  if (typeof MutationObserver === 'undefined') return [update, () => {}];
+  const observer = new MutationObserver((records) => {
+    const opener = openerRef.current;
+    if (opener?.isConnected) {
+      const next = collectAncestors(node, opener);
+      if (next.length !== watched.length || next.some((element, index) => element !== watched[index])) watch(next);
+      update();
+    } else if (records.some((record) => record.type === 'attributes')) update();
+  });
+  const watch = (elements) => {
+    observer.disconnect();
+    watched = elements;
+    for (const element of elements) observer.observe(element, { attributes: true, attributeFilter: MOTION_SCOPE_ATTRIBUTES, childList: true });
+  };
+  watch(collectAncestors(node, openerRef.current));
+  return [update, () => observer.disconnect()];
+}
+
+/**
+ * Reports whether reduced motion applies to `node`, read on it and on `triggerNode`. A ref in place of an element
+ * follows the element it holds as it is replaced or moved while the overlay is open.
+ */
 export function observeReducedMotion(node, triggerNode, onChange) {
-  const update = () => onChange(isReducedMotion(node, triggerNode));
+  let update;
+  let stopObserving;
+  if (triggerNode && 'current' in triggerNode) [update, stopObserving] = followOpener(node, triggerNode, onChange);
+  else {
+    update = () => onChange(isReducedMotion(node, triggerNode));
+    stopObserving = observeAncestorAttributes([node, triggerNode], MOTION_SCOPE_ATTRIBUTES, update);
+  }
   update();
-  const stopObserving = observeAncestorAttributes([node, triggerNode], MOTION_SCOPE_ATTRIBUTES, update);
   const media = node.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
   media?.addEventListener?.('change', update);
   if (!media?.addEventListener) media?.addListener?.(update);
