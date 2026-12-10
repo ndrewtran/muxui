@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { assertSwapPaints, paintRecorder } from './preview-swap-paints.mjs';
 
 // A warm swap between previews always finishes removing the card it closes: two preview cards, one above the other,
 // whose content loads after opening (a skeleton, then a larger body), stay one card at a time when the pointer moves
-// from one trigger straight to the other. No state of the page paints both cards, the card swapped out is never painted
-// again, no card is left exiting, and one dialog remains, controlled or uncontrolled, whichever card resizes, with full
+// from one trigger straight to the other. No paint record (see preview-swap-paints.mjs) holds both cards, the card
+// swapped out never plays an exit and is never painted again, no card is left exiting, and one dialog remains, controlled or uncontrolled, whichever card resizes, with full
 // or reduced motion. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const LOAD_DELAY = 200;
@@ -29,26 +30,11 @@ const entry = `import React from 'react';
   // the page, exiting, or removed from it.
   window.marks = [];
   window.mark = (label) => window.marks.push([label, performance.now()]);
-  // The cards painted after each change to the page, recorded when they differ from the last record: a card counts when
-  // it is in the page, has a box and is visible. A frame paints the page as some task left it, and a MutationObserver
-  // delivery follows every change a task makes, so these records hold every state a frame can paint, however often
-  // frames come, and no frame callback can miss a short-lived card. The swap is proved by these, not by the inline
-  // transition the outgoing card leaves with.
-  window.paints = [];
-  const painted = (name) => {
-    const card = document.querySelector('.' + name + '-card');
-    return Boolean(card && card.getClientRects().length > 0 && getComputedStyle(card).visibility === 'visible');
-  };
-  const recordPaint = () => {
-    const cards = ['first', 'second'].filter(painted).join('+') || 'none';
-    if (window.paints.at(-1) !== cards) window.paints.push(cards);
-  };
-  new MutationObserver(recordPaint).observe(document.body, { subtree: true, childList: true, attributes: true });
+  ${paintRecorder(['first', 'second'])}
   let overId;
   window.resetMarks = () => {
     window.marks = [];
-    window.paints = [];
-    recordPaint();
+    window.resetPaints();
     overId = undefined;
   };
   // React dispatches onPointerEnter from the pointerout that precedes pointerover, so a crossing is marked at whichever
@@ -116,18 +102,6 @@ const entry = `import React from 'react';
 /** Index order and page time of the marks, for a failure message. */
 const marksText = (page) => page.evaluate(() => window.marks.map(([label, time]) => `${label}@${Math.round(time)}`).join(', '));
 
-/**
- * Asserts the paint records since the last resetMarks swap the cards in one step: none paints both, and once the
- * incoming card is painted the outgoing one never is again.
- */
-async function assertSwapPaints(page, from, to, message) {
-  const paints = await page.evaluate(() => window.paints);
-  const both = paints.some((cards) => cards.split('+').length > 1);
-  const arrived = paints.indexOf(to);
-  const back = arrived >= 0 && paints.slice(arrived).some((cards) => cards.split('+').includes(from));
-  assert.ok(arrived >= 0 && !both && !back, `${message} (paints ${paints.join(' > ')}; marks ${await marksText(page)})`);
-}
-
 /** Waits until `ms` of page time has passed since the first mark labelled `label`. */
 function waitPageTime(page, label, ms) {
   return page.waitForFunction(([label, ms]) => {
@@ -149,7 +123,7 @@ async function pointerTo(page, selector, steps = 4) {
 }
 
 for (const engine of browserEngines()) {
-  test(`a warm swap between previews removes the card it closes in ${engine}`, { timeout: 180_000 }, async (t) => {
+  test(`a warm swap between previews removes the card it closes in ${engine}`, { timeout: 120_000 }, async (t) => {
     const server = await startServer({
       entries: ['src/overlays.ts'],
       pages: { '/warm-swap.html': (url) => pageShell({ attributes: `data-muxui-color-scheme="light" data-muxui-motion="${url.searchParams.has('reduced') ? 'reduced' : 'full'}"`, body: '<div id="root"></div>', entry: '/warm-swap-entry.mjs' }) },
@@ -183,8 +157,8 @@ for (const engine of browserEngines()) {
           await page.locator('.second-card').waitFor({ state: 'visible' });
           await page.locator('.first-card').waitFor({ state: 'detached' });
           assert.ok(await markedAfter(page, 'over second-link', 'first false'), `the hover on the second trigger closes the first card (marks ${await marksText(page)})`);
-          // Past the incoming card's load, and in page time past where a stuck card came back: no state of the page painted
-          // both cards, the page still holds one card and no exiting one.
+          // Past the incoming card's load, and in page time past where a stuck card came back: no paint record held both
+          // cards, the card swapped out played no exit, and the page still holds one card and no exiting one.
           if (resize !== 'outgoing') await page.getByText('second details').waitFor();
           await waitPageTime(page, 'over second-link', SETTLE);
           await assertSwapPaints(page, 'first', 'second', 'the card swapped out is gone when the other is painted, and stays gone');

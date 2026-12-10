@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { assertSwapPaints, paintRecorder } from './preview-swap-paints.mjs';
 
 // An overlay opened from inside a PreviewTrigger's preview does not close it: a preview card holding links with
 // tooltips stays open while the pointer rests on a link and its tooltip shows, and while keyboard focus moves onto the
@@ -17,7 +18,7 @@ const POSTER_DELAY = 2400;
 // Timing is asserted on page-time marks (see window.mark in the fixture), not on when the test driver gets to look, so
 // a slow runner cannot turn a pass into a failure. A timer never fires early, but clocks are coarse: EARLY is the leeway
 // on a lower bound. A warm open, and a case that must act before a timer fires, run on Playwright's page clock, paused
-// so no page timer fires until the test steps it: a warm open has to happen with no page time passing at all.
+// so no page timer fires until the test steps it: a warm open has to happen before any page timer can fire.
 const EARLY = 20;
 // The page clock starts here when a case installs it, and pauses PAUSE_AFTER later: a fixed time, never read from the
 // page, so a slow driver between reading the time and pausing cannot put the pause in the past.
@@ -42,25 +43,11 @@ const entry = `import React from 'react';
   // team card and its trigger, an open or close change, a card exiting or removed, and the nested preview unmounting.
   window.marks = [];
   window.mark = (label) => window.marks.push([label, performance.now()]);
-  // The top-level cards painted after each change to the page, recorded when they differ from the last record: a card
-  // counts when it is in the page, has a box and is visible. A frame paints the page as some task left it, and a
-  // MutationObserver delivery follows every change a task makes, so these records hold every state a frame can paint,
-  // however often frames come. A warm swap is proved by these, not by the inline transition the outgoing card leaves with.
-  window.paints = [];
-  const painted = (name) => {
-    const card = document.querySelector('.' + name + '-card');
-    return Boolean(card && card.getClientRects().length > 0 && getComputedStyle(card).visibility === 'visible');
-  };
-  const recordPaint = () => {
-    const cards = ['team', 'poster'].filter(painted).join('+') || 'none';
-    if (window.paints.at(-1) !== cards) window.paints.push(cards);
-  };
-  new MutationObserver(recordPaint).observe(document.body, { subtree: true, childList: true, attributes: true });
+  ${paintRecorder(['team', 'poster'])}
   let overId;
   window.resetMarks = () => {
     window.marks = [];
-    window.paints = [];
-    recordPaint();
+    window.resetPaints();
     overId = undefined;
   };
   // React dispatches onPointerEnter from the pointerout that precedes pointerover, so a crossing is marked at whichever
@@ -197,7 +184,8 @@ const pauseClock = (page) => page.clock.pauseAt(CLOCK_START + PAUSE_AFTER);
 
 /**
  * Hops the pointer onto `target` with the page clock paused, and asserts each of `changes` happened after the hover with
- * no page time passing: a warm open or close happens in the hover event itself, so any delay, however short, fails.
+ * the clock still paused: a warm open or close waits on no page timer, zero-delay ones included. It does not rule out a
+ * wait on something other than a timer.
  */
 async function hopWarm(page, target, changes, message) {
   await resetMarks(page);
@@ -207,19 +195,7 @@ async function hopWarm(page, target, changes, message) {
     const start = window.marks.findIndex(([label]) => label === over);
     return changes.filter((change) => start < 0 || !window.marks.some(([label], index) => index > start && label === change));
   }, [over, changes]);
-  assert.deepEqual(missing, [], `${message}: with no page time passing after ${over} (marks ${await marksText(page)})`);
-}
-
-/**
- * Asserts the paint records since the last resetMarks swap the cards in one step: none paints both, and once the
- * incoming card is painted the outgoing one never is again.
- */
-async function assertSwapPaints(page, from, to, message) {
-  const paints = await page.evaluate(() => window.paints);
-  const both = paints.some((cards) => cards.split('+').length > 1);
-  const arrived = paints.indexOf(to);
-  const back = arrived >= 0 && paints.slice(arrived).some((cards) => cards.split('+').includes(from));
-  assert.ok(arrived >= 0 && !both && !back, `${message} (paints ${paints.join(' > ')}; marks ${await marksText(page)})`);
+  assert.deepEqual(missing, [], `${message}: with the page clock paused since ${over} (marks ${await marksText(page)})`);
 }
 
 const resetMarks = (page) => page.evaluate(() => window.resetMarks());
@@ -296,7 +272,7 @@ for (const engine of browserEngines()) {
   // Tab. The same platform rule as reachableStops in pattern-probes.mjs.
   const tabKey = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
 
-  test(`an overlay opened inside a PreviewTrigger leaves it open in ${engine}`, { timeout: 180_000 }, async (t) => {
+  test(`an overlay opened inside a PreviewTrigger leaves it open in ${engine}`, { timeout: 120_000 }, async (t) => {
     const server = await startServer({
       entries: ['src/overlays.ts', 'src/collections.mjs'],
       pages: { '/preview-nested.html': pageShell({ attributes: 'data-muxui-color-scheme="light" data-muxui-motion="full"', body: '<div id="root"></div>', entry: '/preview-nested-entry.mjs' }) },
@@ -469,7 +445,8 @@ for (const engine of browserEngines()) {
         await assertSwapPaints(page, 'poster', 'team', 'the poster card is gone when the team card is painted');
 
         // And back again: the team card closes and the poster opens at once. The swap skips the exit animation, so no
-        // closing team card lingers, and past the team card's closeDelay it has not come back.
+        // closing team card lingers. Past the team card's closeDelay it has not come back: a guard, as this fixture never
+        // reproduced a card coming back; preview-trigger-warm-swap.test.mjs proves that case.
         await hopWarm(page, '#poster-link', ['team false', 'poster true'], 'the team card closes and the poster card opens at once');
         await page.locator(POSTER).waitFor({ state: 'visible' });
         await page.locator(CARD).waitFor({ state: 'detached' });
@@ -517,8 +494,8 @@ for (const engine of browserEngines()) {
       }));
       await t.test('a preview waiting out its delay is cancelled when another preview opens', () => withPage('', async (page) => {
         await page.mouse.click(880, 680);
-        // No page time passes from the hover until the team preview has opened, so the poster's delay is still pending
-        // then, however long the driver takes.
+        // The page clock is paused from the hover, and only steps by the team preview's own delay until it has opened, so
+        // the poster's longer delay is still pending then, however long the driver takes.
         await pauseClock(page);
         await resetMarks(page);
         await pointerTo(page, '#poster-link');
@@ -622,7 +599,8 @@ for (const engine of browserEngines()) {
         await hopWarm(page, '#poster-link', ['poster true'], 'the swap is warm');
         await page.locator(POSTER).waitFor({ state: 'visible' });
         await page.locator(CARD).waitFor({ state: 'detached' });
-        // A card stuck exiting came back after its closeDelay.
+        // Past the team card's closeDelay: a guard against a card stuck exiting coming back, which this fixture never
+        // reproduced; preview-trigger-warm-swap.test.mjs proves that case.
         await page.clock.runFor(CLOSE_DELAY + 100);
         await assertSwapPaints(page, 'team', 'poster', 'the team card is gone when the poster card is painted, and stays gone');
         assert.equal(await page.locator(CARD).count(), 0, 'the team card is gone, not stuck exiting');
