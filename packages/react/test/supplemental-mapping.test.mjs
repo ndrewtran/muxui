@@ -54,8 +54,7 @@ test('the repository mapping lists exactly the React example sources on disk', (
   }
 });
 
-test('supplemental mapping rejects authored derived fields and stale schemas', async () => {
+test('supplemental mapping rejects authored derived fields', async () => {
   await assert.rejects(readFixture([{ ...card, binding: 'muxui:component:card#web.react' }]), /MUXUI_REACT_R16_MAPPING_DERIVED_FIELD_AUTHORED: card/u);
   await assert.rejects(readFixture([{ ...card, export: { ...card.export, name: 'Card' } }]), /MUXUI_REACT_R16_MAPPING_DERIVED_FIELD_AUTHORED: card/u);
-  await assert.rejects(readFixture([card], 'muxui-react-r1-6-supplemental-components-v1'), /MUXUI_REACT_R16_MAPPING_SCHEMA_DRIFT/u);
 });

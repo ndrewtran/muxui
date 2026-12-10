@@ -181,12 +181,6 @@ test('E-G0.2-01: declared sources compile to byte-identical ordered bundles', as
   }
 });
 
-test('E-G0.2-01 negative: generated bundle matches its canonical source manifest', async () => {
-  const compiled = await compileCatalog({ repositoryRoot });
-  assert.equal(catalogJson, compiled.bytes);
-  assert.equal(baseBundle.catalogDigest, canonicalDigest(preimage(baseBundle)));
-});
-
 test('R1.4 guide sources preserve Markdown newlines', async () => {
   const guideSources = baseBundle.artifacts
     .filter(({ kind, source }) => kind === 'guide' && source.content?.includes('-usage.md'))

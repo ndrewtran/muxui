@@ -8,7 +8,9 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // shrink React Aria's layout spacer to the viewport height, which stopped the
 // scroll at about row 11 of 100. Runs in every engine named by
 // MUXUI_BROWSER_ENGINES (see harness.mjs). The grid layout renders no
-// Virtualizer element and has its own proof in virtualizer-grid.test.mjs.
+// Virtualizer element and has its own proof in virtualizer-grid.test.mjs. In
+// Chromium, a fixed overscan also mounts exactly the rows in view plus the
+// overscan, before and after a scroll.
 
 const COUNT = 100;
 
@@ -17,8 +19,11 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Virtualizer } from '/src/collections.mjs';
 
-const { count, ...options } = JSON.parse(new URLSearchParams(location.search).get('config'));
-const items = Array.from({ length: count }, (_, index) => ({ id: String(index + 1), label: 'Document ' + String(index + 1).padStart(3, '0') }));
+const { count, label, ...options } = JSON.parse(new URLSearchParams(location.search).get('config'));
+// A label names rows from 0 as label plus index; without one, rows are Document 001 onwards.
+const items = Array.from({ length: count }, (_, index) => (label
+  ? { id: 'item-' + index, label: label + index }
+  : { id: String(index + 1), label: 'Document ' + String(index + 1).padStart(3, '0') }));
 createRoot(document.getElementById('root')).render(React.createElement(Virtualizer, { 'aria-label': 'Project documents', items, ...options }));
 `;
 
@@ -87,6 +92,53 @@ for (const engine of browserEngines()) {
           assert.deepEqual(errors, [], errors.join('\n'));
         });
       }
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+
+  // Rows are mounted for the 120px viewport (three 40px rows) plus two rows of overscan, at the top and at scrollTop 400.
+  // Chromium only, as the proof has always run.
+  if (engine === 'chromium') test('Virtualizer mounts only the rows in view plus its overscan in chromium', { timeout: 120_000 }, async () => {
+    const { url, close } = await startServer({
+      entries: ['src/collections.mjs'],
+      pages: { '/virtualizer.html': page },
+      modules: { '/virtualizer-entry.mjs': entry },
+    });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const tab = await browser.newPage({ viewport: { width: 800, height: 700 } });
+      const errors = [];
+      tab.on('pageerror', (error) => errors.push(error.message));
+      tab.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+      const config = { count: 50, label: 'Item ', height: 120, itemHeight: 40, overscan: 2 };
+      await tab.goto(`${url}/virtualizer.html?config=${encodeURIComponent(JSON.stringify(config))}`, { waitUntil: 'load' });
+
+      const viewport = tab.locator('.muxui-virtualizer');
+      await viewport.waitFor();
+      await tab.locator('.muxui-virtualizer__item').first().waitFor();
+      await awaitFontsAndFrames(tab);
+      const initialLayout = await viewport.evaluate((node) => ({
+        blockSize: getComputedStyle(node).blockSize,
+        items: [...node.querySelectorAll('[role="option"]')].map((item) => item.textContent),
+      }));
+      assert.equal(initialLayout.blockSize, '120px');
+      assert.deepEqual(initialLayout.items, ['Item 0', 'Item 1', 'Item 2', 'Item 3', 'Item 4']);
+
+      await viewport.evaluate((node) => {
+        node.scrollTop = 400;
+        node.dispatchEvent(new Event('scroll', { bubbles: true }));
+      });
+      await tab.waitForFunction(() => document.querySelector('.muxui-virtualizer')?.querySelector('[role="option"]')?.textContent === 'Item 8');
+      const scrolledLayout = await viewport.evaluate((node) => ({
+        blockSize: getComputedStyle(node).blockSize,
+        items: [...node.querySelectorAll('[role="option"]')].map((item) => item.textContent),
+      }));
+      assert.equal(scrolledLayout.blockSize, initialLayout.blockSize);
+      assert.deepEqual(scrolledLayout.items, ['Item 8', 'Item 9', 'Item 10', 'Item 11', 'Item 12', 'Item 13', 'Item 14']);
+      assert.deepEqual(errors, [], errors.join('\n'));
     } finally {
       await browser?.close();
       await close();

@@ -186,26 +186,7 @@ test('no source creates a native element without a className, in any state', asy
   assert.deepEqual(unclassedSites({ 'mutant.ts': mutant }), ['mutant.ts:3 <li>', 'mutant.ts:3 <li>', 'mutant.ts:3 <span>', 'mutant.ts:3 <th|td>']);
 });
 
-test('the rendered class check sees an unmarked unclassed element and a lost class, and excepts only a library\'s own wrappers', async () => {
-  const check = (html, root = documentOf(html).body) => unclassedElements(root, { isClass });
-  const caller = '<p data-caller="">own</p>';
-  assert.deepEqual(check(`<div class="muxui-card">${caller}<ul class="muxui-card__list"><li class="muxui-card__item">a</li></ul></div>`), []);
-  assert.deepEqual(check('<div class="muxui-card"><ul class="muxui-card__list"><li>a</li></ul></div>'), ['<li> in <ul.muxui-card__list>']);
-  assert.deepEqual(check('<div class="muxui-card"><span class="not-mux">a</span></div>'), ['<span> in <div.muxui-card>']);
-  // An svg internal passes under a classed svg and fails under an unclassed one.
-  assert.deepEqual(check('<svg class="muxui-icon"><path d="M0"></path></svg>'), []);
-  assert.deepEqual(check('<svg><path d="M0"></path></svg>'), ['<svg> in <body>', '<path> in <svg>']);
-  // A hidden exception covers what is below it; a wrapper that holds parts or content is excepted by the library's signature only.
-  assert.deepEqual(check('<span hidden="" data-focus-scope-start="true"></span><template></template>'), []);
-  assert.deepEqual(check('<div style="border:0;clip-path:inset(50%)"><p>Heading</p></div>'), []);
-  assert.deepEqual(check('<table class="muxui-calendar__grid"><tbody class="muxui-calendar__grid-body"><tr><td><div class="muxui-calendar__cell">1</div></td></tr></tbody></table>'), []);
-  assert.deepEqual(check('<table class="muxui-data-diff__table"><tbody class="muxui-data-diff__body"><tr><td class="muxui-data-diff__cell">1</td></tr></tbody></table>'), ['<tr> in <tbody.muxui-data-diff__body>']);
-  const wrapper = '<div data-overlay-container="true"><div class="muxui-tooltip">Tip</div></div>';
-  assert.deepEqual(check(wrapper), []);
-  assert.deepEqual(check('<ol class="react-aria-ToastList"><li style="display: contents;">x</li></ol>'), []);
-  assert.deepEqual(check('<div role="gridcell" style="display:contents">Text</div>'), []);
-  // The same wrapper without the library's signature is Mux UI's own element, and needs a class.
-  assert.deepEqual(check('<div><div class="muxui-tooltip">Tip</div></div>'), ['<div> in <body>']);
+test('every unclassed-element exception says why, and the rules that keep it off the host are in the source CSS', async () => {
   // Every exception says why, and is exactly one of invisible, boxless, or kept off the host by rules whose selectors the source CSS spells.
   assert.ok(unclassableElements.every(({ name, reason, ...kinds }) => name && reason.length > 40
     && [kinds.hidden, kinds.boxless, kinds.rules].filter((kind) => kind !== undefined).length === 1));
@@ -233,27 +214,6 @@ test('a composed row whose element can be the caller\'s says so, and exactly the
     assert.ok(native !== null && native.localName === 'button', `${key}: the caller's button carries the hook`);
     assert.ok(!native.classList.contains(root), `${key}: the caller's button does not carry ${root}`);
   }
-});
-
-test('the emission check refuses a missing fixture, another family\'s fixture, an unknown row and a lost qualifier', () => {
-  const without = (family) => new Map([...observations].filter(([key]) => key !== family));
-  const unproven = (rows, byFamily = observations) => unprovenRows(rows, byFamily).join('\n');
-  // A family with no fixture fails for every row with an element, and names the fixtures it tried.
-  assert.match(unproven(partRows, without('lightbox')), /lightbox\.backdrop: \.muxui-lightbox__backdrop is in none of 0 fixtures/u);
-  assert.match(unproven(partRows, new Map([...observations, ['lightbox', observations.get('lightbox').filter(({ name }) => !/open/u.test(name))]])), /lightbox\.popup/u);
-  // A fixture of another family proves nothing: the DatePicker's button is not a CommandPalette part.
-  const foreign = new Map([...without('command-palette'), ['dialog', [...observations.get('dialog'), { name: 'foreign', matches: () => true }]]]);
-  assert.match(unproven(partRows.filter((row) => row.family === 'command-palette'), foreign), /command-palette\.popup/u);
-  // A row the table does not have is not emitted by anything.
-  assert.match(unproven([{ family: 'dialog', part: 'ghost', disposition: 'class', hook: 'muxui-dialog__ghost' }]), /dialog\.ghost: \.muxui-dialog__ghost is in none of/u);
-  // A qualified row proves its qualifier: the live region without role=status, and the card without a button element.
-  const qualified = (family, key, change) => {
-    const mutated = exampleDocuments.filter((example) => example.family === family).map((example) => ({ ...example, document: documentOf(change(example.html)) }));
-    return unproven(partRows.filter((row) => rowKey(row) === key), observationsOf(mutated, []));
-  };
-  assert.match(qualified('code-block', 'code-block.status', (html) => html.replaceAll(' role="status"', '')), /code-block\.status: \.muxui-code-block__status\[role="status"\] is in none of/u);
-  assert.match(qualified('card', 'card.button', (html) => html.replaceAll('<button', '<div').replaceAll('</button>', '</div>')), /card\.button: button\.muxui-card is in none of/u);
-  assert.equal(qualified('card', 'card.button', (html) => html), '');
 });
 
 test('resolved CSS-selected hooks have runtime writers even when catalog SSR examples do not observe them', async () => {

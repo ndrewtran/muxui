@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { DEFAULT_SETTINGS, STANDARD_PRESETS, MONO_PRESETS, createScaleDocument, validateScaleDocument } from '../../src/theme-contract.mjs';
 import { createScaleThemeMiddleware } from '../../src/theme-server.mjs';
-import { chromeExecutable } from './chrome.mjs';
+import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 
 const appRoot = resolve(import.meta.dirname, '../..');
 const repositoryRoot = resolve(appRoot, '../..');
@@ -192,7 +192,7 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     assert.equal(typeof address, 'object');
     const url = `http://127.0.0.1:${address.port}`;
     middleware = createScaleThemeMiddleware({ workspaceRoot, allowedHost: `127.0.0.1:${address.port}`, allowedOrigin: url });
-    browser = await chromium.launch({ executablePath: await chromeExecutable(), headless: true });
+    browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await context.newPage();
     const errors = [];

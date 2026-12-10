@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
-import { chromeExecutable } from './chrome.mjs';
+import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { deadline } from './deadlines.mjs';
 import { motionOff, settle } from './preview-heights.mjs';
 
@@ -31,7 +31,7 @@ const stopFrames = (page, frames, growing = false) => page.evaluate(({ frames, g
 
 let browser;
 test.before(async () => {
-	browser = await chromium.launch({ executablePath: await chromeExecutable(), headless: true });
+	browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
 });
 test.after(() => browser?.close());
 

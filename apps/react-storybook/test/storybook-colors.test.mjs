@@ -1,7 +1,7 @@
 // Component and Block page colours are collected during the axe visit (./helpers/page-visit.mjs).
 // This file keeps the colour audit's unit proofs and the static checks of the Storybook theme and canvas palette.
 import assert from 'node:assert/strict';
-import { access, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -11,19 +11,12 @@ import { tokenGraphs as graphs } from './helpers/page-visit.mjs';
 import { AVATAR_LOADED_SRC } from '../src/storybook-factory.mjs';
 import { backgroundOptions, buildTheme, managerThemeCss, previewThemeCss } from '../.storybook/theme.mjs';
 import { measurePaletteChunk, projectMeasurePalette } from '../.storybook/measure-palette.mjs';
+import { requireChrome } from '../../../tests/fixtures/chrome-path.mjs';
 
 const appRoot = resolve(import.meta.dirname, '..');
 
-async function browserPath() {
-  for (const path of [process.env.MUXUI_CHROME_EXECUTABLE, process.env.CHROME_BIN, process.env.CHROME_PATH,
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean)) {
-    try { await access(path); return path; } catch { /* Try the next installed browser. */ }
-  }
-  throw new Error('Chrome or Chromium is required for the Storybook colour audit');
-}
-
 test('Storybook colour audit detects solid, alpha, shadow, gradient, SVG and pseudo-element leaks', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   try {
     const page = await browser.newPage();
     const foreground = graphs.light['semantic.content.strong'].value;
@@ -87,7 +80,7 @@ test('Storybook colour audit detects solid, alpha, shadow, gradient, SVG and pse
 });
 
 test('Storybook colour audit verifies an image only when every decoded pixel is a canonical colour', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   const channels = (hex) => [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
   try {
     const page = await browser.newPage();
@@ -166,7 +159,7 @@ test('Storybook colour audit verifies an image only when every decoded pixel is 
 });
 
 test('Storybook colour audit leaves a served image unverified even when its Content-DPR header shrinks its size', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   let server;
   try {
     const page = await browser.newPage();
@@ -204,7 +197,7 @@ test('Storybook colour audit leaves a served image unverified even when its Cont
 });
 
 test('Storybook colour audit accepts dynamic color data only on marked Mux paint parts', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   try {
     const page = await browser.newPage();
     const tokens = graphs.light;
@@ -242,7 +235,7 @@ test('Storybook colour audit accepts dynamic color data only on marked Mux paint
 });
 
 test('Storybook colour audit recognizes canonical token mixes and shadow-only focus opacity', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   try {
     const page = await browser.newPage();
     const tokens = graphs.dark;
@@ -291,7 +284,7 @@ test('Storybook colour audit accepts only an inline Banner\'s own tone edge, the
     assert.match(styles, new RegExp(`\\.muxui-banner\\[data-muxui-tone='${tone}'\\]\\s*\\{[^}]*--muxui-banner-icon:\\s*var\\(--muxui-${id.replaceAll('.', '-')}\\);`, 'u'));
   }
 
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   try {
     const page = await browser.newPage();
     const edge = (scheme, tone, weight = 20) => `color-mix(in srgb, ${graphs[scheme][icons[tone]].value} ${weight}%, transparent)`;
@@ -349,7 +342,7 @@ test('Storybook colour audit accepts only an Avatar\'s own disc, its token-backe
   // The allowance mirrors this line; a change to it must revisit it.
   assert.match(styles, /\.muxui-avatar\s*\{[^}]*background:\s*color-mix\(in srgb, currentColor 5%, transparent\);/u);
 
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   try {
     const page = await browser.newPage();
     const text = (scheme) => graphs[scheme]['semantic.content.default'].value;
@@ -383,7 +376,7 @@ test('Storybook colour audit accepts only an Avatar\'s own disc, its token-backe
 });
 
 test('Storybook colour audit reads a nested colour scheme scope against its own scheme\'s tokens', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   try {
     const page = await browser.newPage();
     // A mix of a token whose value differs by scheme, so only the dark graph holds this colour.
@@ -412,7 +405,7 @@ test('Storybook colour audit reads a nested colour scheme scope against its own 
 });
 
 test('Storybook colour audit preserves intrinsic alpha in canonical effect paints', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   try {
     const page = await browser.newPage();
     const effect = structuredClone(graphs.light['semantic.elevation.indicator']);
@@ -458,7 +451,7 @@ test('Storybook colour audit preserves intrinsic alpha in canonical effect paint
 });
 
 test('Storybook colour declarations reference Mux tokens, including values that happen to match the palette', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
   try {
     const page = await browser.newPage();
     const css = [managerThemeCss(), previewThemeCss(), await readFile(resolve(appRoot, '.storybook/preview.css'), 'utf8')];

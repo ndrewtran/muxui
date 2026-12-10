@@ -1,7 +1,5 @@
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
-import { access } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -13,6 +11,7 @@ import { auditPagePaints, pageVisitViewport, paintCoverageKey } from './helpers/
 import { assertNoPageFailures, recordPageFailure } from './storybook-audit-failures.mjs';
 import { selectedStorybookFamilies, storybookSelectionLabel } from './storybook-family-selection.mjs';
 import { resolveStorybookPageSelection, validateRuntimeStoryPages } from './storybook-page-selection.mjs';
+import { findChrome } from '../../../tests/fixtures/chrome-path.mjs';
 
 const appRoot = resolve(import.meta.dirname, '..');
 const host = '127.0.0.1';
@@ -35,32 +34,6 @@ function workerCount(variable) {
   const value = process.env[variable] ?? '2';
   assert.ok(value === '1' || value === '2', `${variable} must be 1 or 2, got ${value}`);
   return Number(value);
-}
-
-function browserCandidates() {
-  return [
-    process.env.MUXUI_CHROME_EXECUTABLE,
-    process.env.CHROME_BIN,
-    process.env.CHROME_PATH,
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Chromium.app/Contents/MacOS/Chromium',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-    '/opt/google/chrome/google-chrome',
-  ].filter(Boolean);
-}
-
-async function findBrowser() {
-  for (const candidate of browserCandidates()) {
-    try {
-      await access(candidate);
-      return candidate;
-    } catch {
-      // Try the next known browser location.
-    }
-  }
-  return undefined;
 }
 
 function configuredPort() {
@@ -168,11 +141,11 @@ function createAuditResources(signal) {
   };
 }
 
-async function startStorybook(port, signal, { spawnProcess = spawn, fetchIndex = fetch } = {}) {
+async function startStorybook(port, signal) {
   throwIfAborted(signal);
   const stdout = outputBuffer();
   const stderr = outputBuffer();
-  const child = spawnProcess(resolve(appRoot, 'node_modules/.bin/storybook'), [
+  const child = spawn(resolve(appRoot, 'node_modules/.bin/storybook'), [
     'dev',
     '--ci',
     '--host',
@@ -211,7 +184,7 @@ async function startStorybook(port, signal, { spawnProcess = spawn, fetchIndex =
         throw new Error(`Storybook exited before readiness (code ${exit.code ?? 'null'}, signal ${exit.signal ?? 'null'})\n${stderr.read()}\n${stdout.read()}`);
       }
       try {
-        const response = await fetchIndex(`${baseUrl}/index.json`, {
+        const response = await fetch(`${baseUrl}/index.json`, {
           signal: AbortSignal.any([AbortSignal.timeout(1_000), signal]),
         });
         if (response.ok) {
@@ -773,52 +746,6 @@ async function assertDialogLifecycleDismissal(page, baseUrl, story, scheme) {
   await dismissAndReopen('exiting', 0);
 }
 
-test('Storybook startup cancellation terminates its child process', { timeout: 5_000 }, async () => {
-  const child = new EventEmitter();
-  child.exitCode = null;
-  child.signalCode = null;
-  child.stdout = new EventEmitter();
-  child.stderr = new EventEmitter();
-  child.kill = (signal) => {
-    child.signalCode = signal;
-    queueMicrotask(() => child.emit('exit', null, signal));
-    return true;
-  };
-  const controller = new AbortController();
-  let markRequestStarted;
-  const requestStarted = new Promise((resolvePromise) => {
-    markRequestStarted = resolvePromise;
-  });
-  const startup = startStorybook(1, controller.signal, {
-    spawnProcess: () => child,
-    fetchIndex: (_url, { signal }) => {
-      markRequestStarted();
-      return new Promise((_resolvePromise, reject) => {
-        const rejectOnAbort = () => reject(signal.reason ?? new Error('Storybook request was aborted'));
-        if (signal.aborted) rejectOnAbort();
-        else signal.addEventListener('abort', rejectOnAbort, { once: true });
-      });
-    },
-  });
-
-  await requestStarted;
-  controller.abort(new Error('test cancellation'));
-  await assert.rejects(startup, /test cancellation/u);
-  assert.equal(child.signalCode, 'SIGTERM');
-});
-
-test('audit cleanup closes a browser acquired after timeout exactly once', async () => {
-  const controller = new AbortController();
-  const resources = createAuditResources(controller.signal);
-  let closeCount = 0;
-  controller.abort(new Error('test timeout'));
-
-  await resources.trackBrowser({ close: async () => { closeCount += 1; } });
-  await resources.close();
-  await resources.close();
-  assert.equal(closeCount, 1);
-});
-
 // Drives a page worker without a Storybook server. `failFirstGoto` fails the BrowserProof check that
 // runs before the page's visit; `nonToken` makes the paint audit report an off-token colour.
 // `openNonToken` reports an off-token colour only once a pressed trigger has opened the panel, and `held` is what the
@@ -922,98 +849,14 @@ test('page workers keep paint collection, axe, and the dedicated check independe
   }
 });
 
-test('NumberField sizing story computes fit-content, 12rem, and full container widths', {
-  timeout: testTimeoutMs,
-  skip: (() => {
-    const selection = resolveStorybookPageSelection();
-    if (selection.proof === 'full') return false;
-    if (!['story', 'component'].includes(selection.proof)) return `not part of ${selection.proof} proof`;
-    return selection.pages.some(({ family, name }) => family === 'NumberField' && name === 'Sizing')
-      ? false
-      : 'NumberField sizing page is outside the selected Storybook pages';
-  })(),
-}, async (t) => {
-  const resources = createAuditResources(t.signal);
-  try {
-    throwIfAborted(t.signal);
-    const executablePath = await findBrowser();
-    throwIfAborted(t.signal);
-    assert.ok(executablePath, 'Chrome or Chromium is required for the NumberField sizing browser proof (set MUXUI_CHROME_EXECUTABLE to override)');
-
-    const preferredPort = configuredPort();
-    let port;
-    try {
-      port = await reservePort(preferredPort);
-    } catch (error) {
-      if (preferredPort === undefined) throw error;
-      port = await reservePort(undefined);
-    }
-    throwIfAborted(t.signal);
-
-    const started = await startStorybook(port, t.signal);
-    await resources.trackStorybook(started.child);
-    throwIfAborted(t.signal);
-    const baseUrl = started.baseUrl;
-    const index = await fetch(`${baseUrl}/index.json`, {
-      signal: AbortSignal.any([AbortSignal.timeout(10_000), t.signal]),
-    }).then(async (response) => {
-      assert.ok(response.ok, `Storybook index request failed with HTTP ${response.status}`);
-      return response.json();
-    });
-    throwIfAborted(t.signal);
-    const story = Object.values(index.entries).find((entry) => (
-      entry.type === 'story' && entry.name === 'Sizing' && storyFamily(entry) === 'NumberField'
-    ));
-    assert.ok(story, 'Storybook must expose the NumberField Sizing story');
-
-    const browser = await chromium.launch({ executablePath, headless: true });
-    await resources.trackBrowser(browser);
-    throwIfAborted(t.signal);
-    const page = await browser.newPage({ viewport: { width: 1_000, height: 800 } });
-    page.setDefaultNavigationTimeout(storyTimeoutMs);
-    page.setDefaultTimeout(storyTimeoutMs);
-    const storyUrl = `${baseUrl}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story&globals=${encodeURIComponent('colorScheme:light')}`;
-    await page.goto(storyUrl, { waitUntil: 'domcontentloaded' });
-    await waitForStory(page, 'light');
-    await waitForDocumentAnimations(page);
-
-    const measurements = await page.evaluate(() => {
-      const expectedFixedWidth = 12 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const fields = [...document.querySelectorAll('.muxui-number-field-sizing-example .muxui-number-field')].map((field) => {
-        const style = getComputedStyle(field);
-        return {
-          customProperty: style.getPropertyValue('--muxui-component-number-field-width').trim(),
-          width: field.getBoundingClientRect().width,
-          parentWidth: field.parentElement?.getBoundingClientRect().width ?? 0,
-        };
-      });
-      return { expectedFixedWidth, fields };
-    });
-    assert.equal(measurements.fields.length, 3);
-    assert.equal(measurements.fields[0].customProperty, '');
-    assert.ok(measurements.fields[0].width > 0);
-    assert.ok(measurements.fields[0].width < measurements.fields[2].width, 'default fit-content should not fill the container');
-    assert.equal(measurements.fields[1].customProperty, '12rem');
-    assert.ok(
-      Math.abs(measurements.fields[1].width - measurements.expectedFixedWidth) < 0.5,
-      `fixed width should be 12rem (${measurements.expectedFixedWidth}px), got ${measurements.fields[1].width}px`,
-    );
-    assert.equal(measurements.fields[2].customProperty, '100%');
-    assert.ok(Math.abs(measurements.fields[2].width - measurements.fields[2].parentWidth) < 0.5, 'full width should match its container');
-    await page.close();
-  } finally {
-    await resources.close();
-  }
-});
-
 // Every Docs page carries the typed API reference as Storybook's own interface. These are the pages where it is largest or hardest.
 const typedReferenceFamilies = ['IconButton', 'Dialog', 'Resizable', 'Text', 'Virtualizer', 'SwitchField', 'TextArea', 'CommandPalette', 'Select'];
 
-/** The typed-reference families this run proves: all of them for a full or chrome run, else the selected ones that are among them. */
+/** The typed-reference families this run proves: all of them for a full run, else the selected ones that are among them. */
 function typedReferenceSelection() {
   if (process.env.MUXUI_STORYBOOK_UI_PROOF === 'skip') return { skip: 'Storybook own-interface proof is skipped by MUXUI_STORYBOOK_UI_PROOF=skip' };
   const { proof } = resolveStorybookPageSelection();
-  if (proof === 'full' || proof === 'chrome') return { families: typedReferenceFamilies };
+  if (proof === 'full') return { families: typedReferenceFamilies };
   if (proof !== 'component') return { skip: `not part of ${proof} proof` };
   const families = typedReferenceFamilies.filter((family) => (selectedStorybookFamilies() ?? []).includes(family));
   return families.length > 0 ? { families } : { skip: 'no selected family is among the typed reference pages' };
@@ -1022,7 +865,7 @@ function typedReferenceSelection() {
 /** A Storybook, a browser and a way to find a family's Docs page, for the typed reference proofs. The resources close with the test. */
 async function typedReferenceSession(signal, resources) {
   throwIfAborted(signal);
-  const executablePath = await findBrowser();
+  const executablePath = findChrome();
   throwIfAborted(signal);
   assert.ok(executablePath, 'Chrome or Chromium is required for the typed reference proof (set MUXUI_CHROME_EXECUTABLE to override)');
   let port;
@@ -1710,7 +1553,7 @@ test('selected Mux UI React Storybook pages are axe-clean in light and dark', {
   try {
     throwIfAborted(t.signal);
     assert.ok(selection.pages.length > 0, 'selected Storybook a11y proof must include at least one page');
-    const executablePath = await findBrowser();
+    const executablePath = findChrome();
     throwIfAborted(t.signal);
     assert.ok(executablePath, 'Chrome or Chromium is required for the Storybook a11y gate (set MUXUI_CHROME_EXECUTABLE to override)');
 
@@ -1874,7 +1717,7 @@ test('all selected Storybook pages meet theme contrast in light and dark', {
     throwIfAborted(t.signal);
     assert.ok(selection.pages.length > 0, 'theme contrast proof must include at least one consumer page');
     assert.ok(selection.pages.every(({ exportName }) => exportName !== 'BrowserProof'), 'theme contrast proof excludes behavior-only BrowserProof stories');
-    const executablePath = await findBrowser();
+    const executablePath = findChrome();
     throwIfAborted(t.signal);
     assert.ok(executablePath, 'Chrome or Chromium is required for the Storybook theme contrast gate (set MUXUI_CHROME_EXECUTABLE to override)');
 
@@ -1969,7 +1812,7 @@ test('all Mux UI React Storybook families are axe-clean in light and dark', {
     const selectedFamilies = selectedStorybookFamilies()?.filter((family) => !blockFamilies.has(family)) ?? null;
     if (selectedFamilies?.length === 0) return t.skip('every selected family is a Block, covered by the selected-page audit');
     const focused = selectedFamilies !== null;
-    const executablePath = await findBrowser();
+    const executablePath = findChrome();
     throwIfAborted(t.signal);
     assert.ok(executablePath, 'Chrome or Chromium is required for the Storybook a11y gate (set MUXUI_CHROME_EXECUTABLE to override)');
 

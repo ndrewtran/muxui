@@ -960,7 +960,7 @@ test('R1.3 errorMessage shows only while Select, ComboBox, or ColorField is inva
     assert.deepEqual(errors(), []);
     assert.equal(container.querySelectorAll('[data-muxui-state-invalid]').length, 0);
 
-    // The failed required direction is proven in test/browser/field-error-message.test.mjs;
+    // The failed required direction is proven in test/browser/form-fields.test.mjs;
     // native invalid events do not commit React Aria validation in this jsdom setup.
     // invalid still shows the message without a validation failure.
     await act(async () => root.render(fields({ select: { key: 'i', invalid: true, defaultValue: 'red' }, combo: { key: 'i', invalid: true }, color: { key: 'i', invalid: true } })));

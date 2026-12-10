@@ -1,9 +1,8 @@
 /**
  * What the declaration reader needs of a TypeScript compiler, and nothing else. The reader never
  * imports `typescript`: a host opens the staged package, answers which declaration a name resolves to,
- * and hides the few places where the compilers' syntax trees differ. The production host is
- * TypeScript 7 (`typescript/unstable/sync`, pinned exactly in package.json), and a test-only
- * TypeScript 6 host must read the same files to byte-identical output.
+ * and hides the quirks of its compiler's syntax tree. There is one host, the production compiler's:
+ * TypeScript 7 (`typescript/unstable/sync`, pinned exactly in package.json), in host-typescript7.mjs.
  *
  * A host is `{ name, version, open({ directory, files }, use) }`. `open` starts a compiler session over
  * `files` (absolute paths of declaration files inside `directory`), runs `use(session)`, and closes the
@@ -38,7 +37,7 @@
  */
 
 /**
- * The syntax kinds the reader admits, by the names both compilers' enums share. A host answers `kind`
+ * The syntax kinds the reader admits, by their `SyntaxKind` enum names. A host answers `kind`
  * with one of these, or with `?<name>` for any other node, which the reader rejects by name.
  */
 export const KIND_NAMES = Object.freeze([

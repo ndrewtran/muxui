@@ -17,7 +17,7 @@ import { access } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
-import { chromeExecutable } from './chrome.mjs';
+import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { step } from './deadlines.mjs';
 import { measureIntrinsicHeights, motionOff, previewMargin } from './preview-heights.mjs';
 
@@ -43,7 +43,7 @@ const server = createServer(async (request, response) => {
 });
 await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
 const origin = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({ executablePath: await chromeExecutable(), headless: true });
+const browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
 
 const checking = process.argv.includes('--check');
 const only = checking ? (process.argv[process.argv.indexOf('--check') + 1] ?? '').split(',').filter(Boolean) : [];

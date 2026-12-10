@@ -10,6 +10,7 @@ import { cascadeCases, claimsStep } from '../support/cascade-cases.mjs';
 import { contrastRatio, requiredContrast } from '../support/contrast.mjs';
 import { readStylingFacts, stylingFor } from '../support/styling-reference.mjs';
 import { awaitFontsAndFrames, launchBrowser, packageRoot, pageShell, repositoryRoot, startServer } from './harness.mjs';
+import { answerPlaceholderImages } from './placeholder-images.mjs';
 
 // The generated recipe, run in Chromium: the authority for the recipe. The static cascade model that picks the steps cannot be
 // complete against an arbitrary stylesheet, so this file is what holds it to the stylesheet that ships: the sweep at the end applies
@@ -145,6 +146,12 @@ const families = fixtures.flatMap(([, list]) => list);
 let browser;
 before(async () => { browser = await launchBrowser(); });
 after(async () => { await browser?.close(); });
+// A page for example markup: the Image example's remote picture is answered on the page, so `setContent` never waits on the network.
+const newPage = async () => {
+  const page = await browser.newPage();
+  await answerPlaceholderImages(page);
+  return page;
+};
 assert.equal(families.length, 18);
 
 const renders = await renderCatalogExamples(families.map(({ slug }) => slug));
@@ -330,7 +337,7 @@ const computedOf = (page, property, value) => page.evaluate(([name, text]) => {
 
 for (const [category, list] of fixtures) {
   test(`recipes work in Chromium, light and dark: ${category}`, { timeout: 180_000 }, async () => {
-    const page = await browser.newPage();
+    const page = await newPage();
     try {
       for (const fixture of list) {
         const recipe = await recipeOf(fixture.slug);
@@ -385,7 +392,7 @@ test('control: the three Button roles change a primary Button on the real styles
   // The default Button is primary, which is the variant these roles drive; the Basic example's danger Button is not.
   const html = renderToString(React.createElement(Button, null, 'Save'));
   assert.match(html, /data-muxui-variant="primary"/u);
-  const page = await browser.newPage();
+  const page = await newPage();
   try {
     const real = await measure(page, { html, rules: '', steps, scheme: 'light', wrapperStyle });
     const mutant = await measure(page, { html, rules: '', steps, scheme: 'light', css: removed, wrapperStyle });
@@ -407,7 +414,7 @@ test('control: the three Button roles change a primary Button on the real styles
 
 test('the cascade model agrees with Chromium on orders, conditions, fallbacks, shadows and shorthands: it claims a step only where the role changes the target', { timeout: 300_000 }, async () => {
   const artifacts = new Map(await Promise.all(['button', 'checkbox', 'text-field'].map(async (slug) => [slug, await readRecord(slug)])));
-  const page = await browser.newPage();
+  const page = await newPage();
   try {
     // The unmutated stylesheet: the role moves the radius of the Basic example's danger Button, and the generator claims it.
     const [real] = await measure(page, { html: basicHtml('button'), rules: '', steps: [{ target: '.muxui-button', property: 'border-top-left-radius', scope: 'wrapper' }], scheme: 'light', wrapperStyle: '--muxui-component-button-radius: 24px' });
@@ -449,7 +456,7 @@ test('every family\'s recipe changes what it says it changes, in light and dark'
   const unreadable = [];
   const kinds = { text: 0, mark: 0, fill: 0 };
   let steps = 0;
-  const page = await browser.newPage();
+  const page = await newPage();
   try {
     for (const slug of slugs) {
       const examples = all.filter(({ family }) => family === slug).map(({ source }) => ({ source: { content: source } }));
@@ -665,7 +672,7 @@ test('previously empty recipes: three reachable wrapper targets and four visible
   const rendered = await renderCatalogExamples(seven);
   const all = rendered.map(({ family, source, html }) => ({ family, source, html }));
   const recipeFor = async (slug) => stylingFor({ slug, artifact: await readRecord(slug), examples: all.filter(({ family }) => family === slug).map(({ source }) => ({ source: { content: source } })), facts, observations: all }).recipe;
-  const page = await browser.newPage();
+  const page = await newPage();
   try {
     for (const slug of ['alert-dialog', 'menu', 'popover']) {
       const recipe = await recipeFor(slug);

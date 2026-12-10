@@ -17,10 +17,8 @@
 - Browser tests: `page.goto(url, { waitUntil: 'load' })`, wait for the ready
   element, then `await awaitFontsAndFrames(page)` from
   `test/browser/harness.mjs`. Never wait on `networkidle`.
-- TypeScript proofs: compile one project's cases in one `tsc` run per compiler,
-  as `test/generic-types-mutations.test.mjs` does. Add a new compiler-proof file
-  to `check:types` and to the `check:rest` exclusions in `package.json`;
-  `test/check-scripts.test.mjs` fails when a file runs twice or never.
+- `check` runs `test`, which globs every `test/*.test.mjs`, so a new test file
+  needs no script change.
 - Build a shared fixture once per file. The package check already runs
   `generate --check`, so tests never regenerate. Pack once, with
   `--config.ignore-scripts=true`, as `test/catalog-examples-types.test.mjs` does.

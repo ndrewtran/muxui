@@ -6,7 +6,7 @@ import { access } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
-import { chromeExecutable } from './chrome.mjs';
+import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { deadline, step } from './deadlines.mjs';
 
 export const docsRoot = resolve(import.meta.dirname, '../../../docs/dist');
@@ -45,7 +45,7 @@ export async function openSite(ready) {
 	};
 	let browser;
 	try {
-		browser = await chromium.launch({ executablePath: await chromeExecutable(), headless: true });
+		browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
 	} catch (error) {
 		await closeServer();
 		throw error;

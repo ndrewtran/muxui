@@ -1,5 +1,5 @@
-// The declaration reader (Decision 0031 typed rendering): what it reads of each construct, what it refuses by
-// name, and that TypeScript 7 (the production host) and TypeScript 6 (a test-only host) read the same bytes.
+// The declaration reader (Decision 0031 typed rendering): what it reads of each construct and what it refuses by
+// name, under TypeScript 7, the production host.
 // The synthetic declarations in support/reference-inputs.mjs hold every construct the reader admits.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,6 @@ import { assignOwners } from '../reference-reader/ownership.mjs';
 import { printDeclaration, printType } from '../reference-reader/printer.mjs';
 import { readGraph } from '../reference-reader/graph.mjs';
 import { readDeclarationGraph, readReference } from '../reference-reader/read.mjs';
-import { typescript6Host } from './support/reference-host-typescript6.mjs';
 import { CONFORMANCE, fixtureManifest, ownedByFixture, realInputs, single, withHeaders } from './support/reference-inputs.mjs';
 
 const read = (declarations, host) => readDeclarationGraph({ declarations, manifest: fixtureManifest, host });
@@ -249,8 +248,8 @@ export declare function PickedWithRef(props: Pick<Forwarded, 'a' | 'ref'>): Reac
   assert.deepEqual(partOf(file, 'Omitted').members.map(({ name }) => name), ['a']);
 });
 
-test('keyof a type with a forwarded ref includes ref, so Omit and Pick of those keys take it away or keep it, under both compilers', () => {
-  for (const host of [typescript7Host, typescript6Host]) {
+test('keyof a type with a forwarded ref includes ref, so Omit and Pick of those keys take it away or keep it', () => {
+  for (const host of [typescript7Host]) {
     const file = modelOf(`${REACT}
 type P = { a: string } & React.RefAttributes<HTMLDivElement>;
 type Q = { b?: string; ref?: never };
@@ -304,7 +303,7 @@ export {};
 });
 
 test('a type and a value that share a name stay two declarations, internal or exported', () => {
-  const hosts = [typescript7Host, typescript6Host];
+  const hosts = [typescript7Host];
   for (const host of hosts) {
     // Internal: `Internal` reaches the interface, `typeof Internal` the constant, and the model holds both.
     const internal = modelOf(`
@@ -341,7 +340,7 @@ export type Reach = { type: Shared; value: typeof Shared };
 test('a bare alias that gives another module\'s type its own name again is that type, and any other alias stays a declaration', () => {
   const part = "export type X = { kind: 'x' };\nexport interface Box<T> { value: T }\nexport type Defaulted<T = string> = { value: T };\nexport type Pair<A = string, B = number> = { a: A; b: B };\nexport type Mandatory<T> = { value: T };";
   const graphOf = (index, host) => read(withHeaders({ 'part.d.ts': part, 'index.d.ts': `import type { X as Renamed, Box as RenamedBox, Defaulted as RenamedDefaulted, Pair as RenamedPair, Mandatory as RenamedMandatory } from './part.js';\n${index}` }), host);
-  for (const host of [typescript7Host, typescript6Host]) {
+  for (const host of [typescript7Host]) {
     const same = graphOf('export type X = Renamed;\nexport type Uses = { event: X };', host);
     assert.deepEqual(same.types.map(({ id }) => id), ['index#Uses', 'part#X'], host.name);
     assert.deepEqual(same.entries[0].exports, [{ name: 'Uses', type: 'index#Uses' }, { name: 'X', type: 'part#X' }], host.name);
@@ -416,8 +415,8 @@ export declare function ByInlineNames<T extends 'p' | 'span'>(props: React.Compo
 
 // TextEditor (Decision 0031 tranche 11a): a forwardRef component whose `Root` is the component's own type, props whose
 // documents are tuples with a rest, nested method signatures, and a callback that returns a Promise of unknown.
-test('a component whose Root is its own type, with tuples, nested methods and a Promise of unknown, reads exactly, under both compilers', () => {
-  for (const host of [typescript7Host, typescript6Host]) {
+test('a component whose Root is its own type, with tuples, nested methods and a Promise of unknown, reads exactly', () => {
+  for (const host of [typescript7Host]) {
     const file = modelOf(`${REACT}
 type Block = { type: 'p'; content?: Block[] };
 export type Doc = { type: 'doc'; content: [Block, ...Block[]] };
@@ -450,7 +449,7 @@ export declare const Widget: Outer;
 `), (error) => error instanceof ReferenceReadError && /a part that is not a single component/u.test(error.message));
 });
 
-test('every printed type compiles again, under TypeScript 7 and 6: optional unnamed tuple elements are parenthesized', () => {
+test('every printed type compiles again: optional unnamed tuple elements are parenthesized', () => {
   const declarations = single(`
 type A = { a: 1 };
 type B = { b: 2 };
@@ -474,7 +473,7 @@ export {};
   const directory = mkdtempSync(join(tmpdir(), 'muxui-roundtrip-'));
   try {
     writeFileSync(join(directory, 'printed.d.ts'), source);
-    for (const host of [typescript7Host, typescript6Host]) {
+    for (const host of [typescript7Host]) {
       assert.deepEqual(host.open({ directory, files: [join(directory, 'printed.d.ts')] }, (session) => session.diagnostics()), [], `${host.name} compiles what the printer wrote`);
     }
     // The bug this holds off: an unparenthesized union element is not valid TypeScript.
@@ -595,12 +594,11 @@ test('ownership: an export no rule reaches, a stale exception, and a made-up own
 
 // ---- the compiler host ----------------------------------------------------------------------------
 
-test('the production host is TypeScript 7 at the exact version the manifest pins, and the test host is TypeScript 6', () => {
+test('the production host is TypeScript 7 at the exact version the manifest pins', () => {
   const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8'));
   assert.match(manifest.devDependencies.typescript, /^\d+\.\d+\.\d+$/u, 'the unstable API is pinned exactly');
   assert.equal(typescript7Host.version, manifest.devDependencies.typescript);
   assert.match(typescript7Host.version, /^7\./u);
-  assert.match(typescript6Host.version, /^6\./u);
 });
 
 test('a host that lacks part of the contract is refused', () => {
@@ -636,23 +634,9 @@ test('the compiler session closes and the scratch directories go when reading su
   }
 });
 
-// ---- the same bytes under both compilers ----------------------------------------------------------
+// ---- the same bytes on every read ----------------------------------------------------------------
 
 const serialize = ({ inventory, files }) => [formatJson(inventory), ...[...files].map(([name, file]) => `${name}\n${formatJson(file)}`)].join('\n');
-
-test('TypeScript 7 and TypeScript 6 read the synthetic declarations to the same graph and the same model', () => {
-  assert.equal(JSON.stringify(read(CONFORMANCE, typescript7Host)), JSON.stringify(read(CONFORMANCE, typescript6Host)));
-  assert.equal(serialize(conformanceModel(typescript7Host)), serialize(conformanceModel(typescript6Host)));
-});
-
-test('TypeScript 7 and TypeScript 6 read the shipped declarations to the same graph and the same model', () => {
-  const inputs = realInputs();
-  const at7 = readReference({ ...inputs, host: typescript7Host });
-  const at6 = readReference({ ...inputs, host: typescript6Host });
-  assert.equal(serialize(at7), serialize(at6));
-  assert.equal(JSON.stringify(readDeclarationGraph({ ...inputs, host: typescript7Host })), JSON.stringify(readDeclarationGraph({ ...inputs, host: typescript6Host })));
-  assert.ok(at7.files.size > 80, 'every family and the shared owners');
-});
 
 test('the model holds no absolute path, no scratch directory and no compiler version, and reads the same twice', () => {
   const inputs = realInputs();

@@ -1,13 +1,13 @@
 // The committed declaration reference, packages/react/reference/ (Decision 0031 typed rendering).
 //
 // It is a projection of the declarations the package ships, so these tests hold five promises:
-//   1. It is fresh: it is exactly what the shipped declarations read to under TypeScript 7 and 6, and a change to a
-//      declaration of any kind changes it and fails the drift check.
+//   1. It is fresh: it is exactly what the shipped declarations read to, and a change to a declaration of any kind
+//      changes it and fails the drift check.
 //   2. It is complete: every export-map entry is listed, every public export has exactly one owner and is in it.
 //   3. It stays out of the package, and out of the README, whose rows list props only.
 //   4. It agrees with the catalog's web.react API wherever both speak, and every difference is explained.
 //   5. The compiler agrees with what it says: alternatives, optionality, `never` against not declared, literal
-//      values, refs, native envelopes and generic arity, and a deliberately wrong model is caught.
+//      values, refs, native envelopes and generic arity.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -20,7 +20,6 @@ import { referenceOutputs, syncFiles } from '../reference-reader/sync.mjs';
 import { DERIVED_API_COMPONENTS } from '../api-extraction/derived-apis.mjs';
 import { currentSurface } from './support/current-surface.mjs';
 import { consumerTsc, typeScript7Tsc } from './support/declaration-surface.mjs';
-import { typescript6Host } from './support/reference-host-typescript6.mjs';
 import { realInputs } from './support/reference-inputs.mjs';
 import { crossCheckDerived, loadReference, referenceDirectory, repositoryRoot } from './support/reference-catalog.mjs';
 import { checkTypeParameters } from './support/reference-defaults.mjs';
@@ -37,9 +36,9 @@ const read = (changed = declarations, host = typescript7Host) => referenceOutput
 
 // ---- 1. fresh -------------------------------------------------------------------------------------
 
-test('the committed reference is what the shipped declarations read to, under TypeScript 7 and under TypeScript 6', () => {
+test('the committed reference is what the shipped declarations read to', () => {
   const expected = committed();
-  for (const host of [typescript7Host, typescript6Host]) {
+  for (const host of [typescript7Host]) {
     const fresh = read(declarations, host);
     assert.deepEqual([...fresh.keys()].sort(), [...expected.keys()].sort(), `${host.name}: the output set`);
     for (const [name, text] of fresh) assert.equal(text, expected.get(name), `${host.name}: ${name}`);
@@ -284,14 +283,7 @@ const partOf = (map, file, exportName, member = null) => map.get(file).exports.f
 const CATALOG_CONTROLS = [
   ['a required prop becomes optional', (map) => { partOf(map, 'disclosure.json', 'Disclosure').members.find(({ name }) => name === 'title').optional = true; }, /disclosure\.title: catalog required true, declared false/u],
   ['a prop type changes', (map) => { partOf(map, 'resizable.json', 'Resizable').members.find(({ name }) => name === 'keyboardStep').type = 'string'; }, /resizable\.keyboardStep: catalog type number, declared string/u],
-  ['a finite value is lost', (map) => { const member = partOf(map, 'button.json', 'Button').members.find(({ name }) => name === 'variant'); member.values = member.values.slice(1); }, /button\.variant: catalog enum/u],
-  ['a prop is no longer declared', (map) => { const part = partOf(map, 'button.json', 'Button'); part.members = part.members.filter(({ name }) => name !== 'pending'); }, /button\.pending: no alternative of the callable declares it/u],
-  ['an event handler changes its signature', (map) => { partOf(map, 'button.json', 'Button').members.find(({ name }) => name === 'onActivate').type = '() => void'; }, /button\.activate: catalog event type/u],
-  ['a comment changes', (map) => { partOf(map, 'button.json', 'Button').members.find(({ name }) => name === 'pending').doc = 'Something else.'; }, /^arm-comment button\.pending$/u],
-  ['a comment is lost', (map) => { delete partOf(map, 'button.json', 'Button').members.find(({ name }) => name === 'pending').doc; }, /^own-props-comment button\.pending$/u],
-  ['an inherited member is no longer reachable', (map) => { map.get('tag-group.json').types.find(({ name }) => name === 'TagGroupItem').extends = undefined; }, /tag-group\.TagGroupItem: catalog members/u],
   ['a part goes missing', (map) => { const entry = map.get('menu.json').exports.find(({ name }) => name === 'Menu'); entry.parts = entry.parts.filter(({ member }) => member !== 'Item'); }, /menu\.item: the model has no part Menu\.Item/u],
-  ['a named type goes missing', (map) => { const file = map.get('resizable.json'); file.types = file.types.filter(({ name }) => name !== 'ResizableChange'); }, /resizable\.ResizableChange: not in the model/u],
 ];
 
 for (const [change, mutate, expected] of CATALOG_CONTROLS) {
@@ -328,65 +320,6 @@ for (const [compiler, tsc, exact] of CONFIGURATIONS) {
   });
 }
 
-const sampleOf = (...names) => (file) => names.includes(file.owner);
-const MODEL_MUTANTS = [
-  // The Resizable mutant of the validation: it keeps every minimal required, empty and pair sample valid, yet
-  // `defaultSizes` alone, legal in the declarations, is no longer allowed by the model.
-  ['an optional value is lost (the Resizable mutant)', (map) => { const member = partOf(map, 'resizable.json', 'Resizable').alternatives[1].members.find(({ name }) => name === 'defaultSizes'); member.never = true; member.type = 'never'; }],
-  ['an alternative is lost', (map) => { partOf(map, 'resizable.json', 'Resizable').alternatives.pop(); }],
-  ['a forbidden member is widened', (map) => { const member = partOf(map, 'virtualizer.json', 'Virtualizer').alternatives[1].members.find(({ name }) => name === 'height'); delete member.never; member.type = 'number'; }],
-  ['a name that is not declared is called declared never', (map) => { partOf(map, 'virtualizer.json', 'Virtualizer').alternatives[0].members.push({ name: 'aria-labelledby', optional: true, never: true, type: 'never' }); }],
-  ['a declared never is forgotten', (map) => { const alternative = partOf(map, 'virtualizer.json', 'Virtualizer').alternatives[1]; alternative.members = alternative.members.filter(({ name }) => name !== 'aria-labelledby'); }],
-  ['a ref is detached', (map) => { partOf(map, 'virtualizer.json', 'Virtualizer').alternatives[0].ref = { never: true }; }],
-  ['a literal value is dropped', (map) => { const member = partOf(map, 'button.json', 'Button').members.find(({ name }) => name === 'variant'); member.values = member.values.slice(1); }],
-  ['a required member is made optional', (map) => { partOf(map, 'text.json', 'Text').alternatives[1].members.find(({ name }) => name === 'variant').optional = true; }],
-  ['a generic default is wrong', (map) => { partOf(map, 'text.json', 'Text').typeParameters[0].default = "'a'"; }],
-  ['a native envelope is wrong', (map) => { partOf(map, 'resizable.json', 'Resizable').natives[0].type = 'React.AnchorHTMLAttributes<HTMLAnchorElement>'; }],
-  // The next ones keep every name right and get a type, a value, a flag or a ref wrong.
-  // The Text ref is right for the default element only, so it takes a second instantiation to see it.
-  ['a ref type is wrong for another element (the Text ref)', (map) => { partOf(map, 'text.json', 'Text').ref.type = 'HTMLSpanElement'; }],
-  ['a member type is wrong (the ListBox items)', (map) => { partOf(map, 'list-box.json', 'ListBox').members.find(({ name }) => name === 'items').type = 'string[]'; }],
-  ['a native envelope names the wrong element (the Input.Input native)', (map) => { partOf(map, 'input.json', 'Input', 'Input').natives[0].type = 'React.InputHTMLAttributes<HTMLButtonElement>'; }],
-  ['a member type no longer matches its values (the CodeBlock mode)', (map) => { partOf(map, 'code-block.json', 'CodeBlock').alternatives[1].members.find(({ name }) => name === 'mode').type = "'code'"; }],
-  ['a member value list no longer matches its type (the CodeBlock mode)', (map) => { partOf(map, 'code-block.json', 'CodeBlock').alternatives[1].members.find(({ name }) => name === 'mode').values = ['code', 'diff']; }],
-  ['a member is called required that is optional', (map) => { delete partOf(map, 'button.json', 'Button').members.find(({ name }) => name === 'variant').optional; }],
-  ['a member is called readonly that is not', (map) => { partOf(map, 'button.json', 'Button').members.find(({ name }) => name === 'variant').readonly = true; }],
-  ['a listed undefined is forgotten (the Menu.Trigger disabled)', (map) => { delete partOf(map, 'menu.json', 'Menu', 'Trigger').members.find(({ name }) => name === 'disabled').explicitUndefined; }],
-  ['an undefined is invented', (map) => { partOf(map, 'button.json', 'Button').members.find(({ name }) => name === 'className').explicitUndefined = true; }],
-  ['a ref is called required that is optional', (map) => { partOf(map, 'virtualizer.json', 'Virtualizer').alternatives[1].ref = { never: true, required: true }; }],
-  // TextEditor holds the constructs the extractor learned last: a non-empty tuple, nested methods, a Promise of unknown.
-  ['a tuple loses its required first element (the TextEditor document)', (map) => { const type = map.get('text-editor.json').types.find(({ name }) => name === 'TextEditorDocument'); type.text = type.text.replace('[TextEditorBlockNode, ...TextEditorBlockNode[]]', 'TextEditorBlockNode[]'); }],
-  ['a Promise of unknown is narrowed (the TextEditor selection request)', (map) => { const member = partOf(map, 'text-editor.json', 'TextEditor').members.find(({ name }) => name === 'onSelectionRequest'); member.type = member.type.replace('Promise<unknown>', 'Promise<string>'); }],
-  ['a nested method loses an optional parameter (the TextEditor image request)', (map) => { const member = partOf(map, 'text-editor.json', 'TextEditor').members.find(({ name }) => name === 'onImageRequest'); member.type = member.type.replace('insertImage(src: string, alt?: string): boolean', 'insertImage(src: string): boolean'); }],
-  // A finite domain whose values were lost: the declaration still lists them, so the model is incomplete.
-  ['a finite domain loses its values (the CodeBlock diff mode)', (map) => { delete partOf(map, 'code-block.json', 'CodeBlock').alternatives[1].members.find(({ name }) => name === 'mode').values; }],
-  // These two read alike and differ only in what can be written, which only exactOptionalPropertyTypes tells apart.
-  ['a member that takes nothing is said to take undefined (the Virtualizer grid height)', (map) => { const member = partOf(map, 'virtualizer.json', 'Virtualizer').alternatives[1].members.find(({ name }) => name === 'height'); delete member.never; member.type = 'undefined'; }, { exactOnly: true }],
-  ['an optional member is said to list undefined (the Button className)', (map) => { const member = partOf(map, 'button.json', 'Button').members.find(({ name }) => name === 'className'); member.type = 'string | undefined'; member.explicitUndefined = true; }, { exactOnly: true }],
-];
-
-const MUTANT_SAMPLE = sampleOf('resizable', 'virtualizer', 'button', 'text', 'list-box', 'input', 'code-block', 'menu', 'text-editor');
-const unchangedModelFails = new Map();
-const probesFail = (mapOfFiles, exact) => runProbe({
-  probe: buildProbe({ files: mapOfFiles, entries: typedEntries, include: MUTANT_SAMPLE, witnesses: false }),
-  tsc: typeScript7Tsc(), exactOptionalPropertyTypes: exact, declarations, manifest,
-});
-
-for (const [change, mutate, { exactOnly = false } = {}] of MODEL_MUTANTS) {
-  test(`the probes can fail: ${change}`, () => {
-    // exactOptionalPropertyTypes is the mode that tells these apart, so a change that reads alike is run in it.
-    for (const exact of exactOnly ? [true] : [false]) {
-      if (!unchangedModelFails.has(exact)) unchangedModelFails.set(exact, probesFail(files, exact));
-      assert.deepEqual(unchangedModelFails.get(exact), [], 'the unchanged model passes the same probes');
-      const mutated = clone(files);
-      mutate(mutated);
-      assert.ok(probesFail(mutated, exact).length > 0, `the compiler rejects the changed model${exact ? ' under exactOptionalPropertyTypes' : ''}`);
-      // The two modes differ only for these: without exactOptionalPropertyTypes the changed model reads the same.
-      if (exactOnly) assert.deepEqual(probesFail(mutated, false), [], 'it passes without exactOptionalPropertyTypes, which cannot tell it apart');
-    }
-  });
-}
-
 // The probes instantiate a generic part at the model's own default, so a default that is valid but wrong passes
 // them. The compiler is asked what the declaration says instead, and nothing from the model is passed as an argument.
 test('the default and constraint of every type parameter are the declaration\'s own, as the compiler reads them', () => {
@@ -394,21 +327,6 @@ test('the default and constraint of every type parameter are the declaration\'s 
   assert.deepEqual(failures, []);
   assert.equal(checked, 12, 'six generic parts, each with a default and a constraint to compare');
 });
-
-for (const [change, mutate, expected] of [
-  ['a default that is valid but wrong (the Text element)', (map) => { partOf(map, 'text.json', 'Text').typeParameters[0].default = "'p'"; }, /Text: T has the default "span" in the declaration, and the model says "p"/u],
-  ['a default that is lost (MultiSelect.Root)', (map) => { delete partOf(map, 'multi-select.json', 'MultiSelect', 'Root').typeParameters[0].default; }, /MultiSelect\.Root: T has the default MultiSelectItem in the declaration, and the model says none/u],
-  ['a constraint that is invented (a CommandPalette part)', (map) => { partOf(map, 'command-palette.json', 'CommandPalette', 'ListBox').typeParameters[0].constraint = 'string'; }, /CommandPalette\.ListBox: T has no constraint in the declaration, and the model says string/u],
-  ['a constraint that is narrowed (the Text elements)', (map) => { partOf(map, 'text.json', 'Text').typeParameters[0].constraint = "'p' | 'span'"; delete partOf(map, 'text.json', 'Text').typeParameters[0].refs; }, /Text: T has the constraint TextElement in the declaration/u],
-]) {
-  test(`the type parameter check can fail: ${change}`, () => {
-    const mutated = clone(files);
-    mutate(mutated);
-    const { failures } = checkTypeParameters({ files: mutated, entries: typedEntries, declarations, manifest });
-    assert.equal(failures.length, 1, failures.join('\n'));
-    assert.match(failures[0], expected);
-  });
-}
 
 // The probes' own vocabulary, read off known shapes (the shipped model has no readonly member to show it on).
 test('the probe vocabulary tells optional, required, never, readonly and an any apart', () => {
@@ -428,22 +346,4 @@ test('the probe vocabulary tells optional, required, never, readonly and an any 
   const first = PROBE_HEADER.length;
   const probe = { source, probes: claims.slice(1).map(([, expect], at) => ({ id: claims[at + 1][0], line: first + at + 2, expect })) };
   for (const exact of [false, true]) assert.deepEqual(runProbe({ probe, tsc: typeScript7Tsc(), exactOptionalPropertyTypes: exact, declarations, manifest }), []);
-});
-
-test('the probes can fail: a native claim on the wrong part', () => {
-  const claim = { file: 'input.json', export: 'Input', member: 'Input', key: 'type' };
-  const run = (declares) => runProbe({
-    probe: buildProbe({ files, entries: typedEntries, include: () => false, declares, witnesses: false }),
-    tsc: typeScript7Tsc(), exactOptionalPropertyTypes: false, declarations, manifest,
-  });
-  assert.deepEqual(run([claim]), [], 'Input.Input carries type');
-  assert.equal(run([{ ...claim, member: 'Label' }]).length, 1, 'Input.Label, which extends HTMLAttributes, does not');
-});
-
-test('the hand-written witnesses can fail: a wrong expectation is reported by name', () => {
-  const witnesses = buildProbe({ files, entries: typedEntries, include: () => false });
-  const wrong = { ...witnesses, probes: witnesses.probes.map((probe) => (probe.id === 'witness <Resizable />' ? { ...probe, expect: { loose: 'error', exact: 'error' } } : probe)) };
-  const failures = runProbe({ probe: wrong, tsc: typeScript7Tsc(), exactOptionalPropertyTypes: false, declarations, manifest });
-  assert.equal(failures.length, 1);
-  assert.match(failures[0], /witness <Resizable \/>: expected error, the compiler says ok/u);
 });

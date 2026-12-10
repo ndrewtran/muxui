@@ -7,9 +7,6 @@
   checks the tarball.
 - Edit `command-registry.json`, then regenerate. Never patch
   `generated/command-surface.mjs` or `generated/response-types.d.ts`.
-- Goldens in `test/goldens/` hold rendered content with digests and cursors
-  replaced. When content changes, refresh with
-  `MUXUI_UPDATE_GOLDENS=1 pnpm --filter @muxui/tooling test` and read the diff.
 
 ## Writing tests
 
