@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { renderToString } from 'react-dom/server';
-import test from 'node:test';
 import { fixture } from '../fixtures/calendar-height-motion-browser-entry.mjs';
 import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+
+// The calendar height page and readers that the calendar-height-motion-*.test.mjs files share, and the check each runs for
+// its kinds of calendar.
 
 function geometry(page) {
   return page.locator('.muxui-calendar__grid').evaluate((grid) => {
@@ -111,7 +113,8 @@ function documentHtml(kind) {
   return pageShell({ attributes: 'data-muxui-motion="full" data-muxui-color-scheme="light"', head: '<link rel="stylesheet" href="/packages/react/generated/styles.css">', bodyAttributes: `data-kind="${kind}" style="margin:80px;background:var(--muxui-semantic-surface-canvas)"`, body: `<div id="root">${renderToString(fixture(kind))}</div>`, entry: '/packages/react/test/fixtures/calendar-height-motion-browser-entry.mjs' });
 }
 
-test('calendar month height interpolates without changing semantics or reduced motion', { timeout: 120_000 }, async () => {
+/** Opens each of `kinds` (calendar, range, picker, range-picker) and checks its month height motion. */
+export async function checkKinds(kinds) {
   const { url, close } = await startServer({
     root: 'repository',
     entries: ['packages/react/test/fixtures/calendar-height-motion-browser-entry.mjs'],
@@ -120,7 +123,7 @@ test('calendar month height interpolates without changing semantics or reduced m
   let browser;
   try {
     browser = await launchBrowser();
-    for (const kind of ['calendar', 'range', 'picker', 'range-picker']) {
+    for (const kind of kinds) {
       const page = await browser.newPage({ viewport: { width: 1000, height: 800 }, locale: 'en-US', reducedMotion: 'no-preference' });
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
@@ -225,4 +228,4 @@ test('calendar month height interpolates without changing semantics or reduced m
     await browser?.close();
     await close();
   }
-});
+}
