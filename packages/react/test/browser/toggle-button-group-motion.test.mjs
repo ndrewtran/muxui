@@ -28,6 +28,8 @@ function documentHtml() {
     .fixture-swatch-group { gap: 8px; border: none; overflow: visible; }
     .fixture-swatch-group > .muxui-toggle-button { border: none; border-radius: 50%; inline-size: 40px; block-size: 40px; padding: 0; }
     .fixture-swatch { display: block; flex: none; inline-size: 16px; block-size: 16px; border-radius: 50%; background: currentColor; }
+    .fixture-swatch-group.fixture-square > .muxui-toggle-button { border-radius: 0; }
+    .muxui-toggle-button-group.fixture-soft > .muxui-toggle-button { border-radius: var(--fixture-radius, 18px); }
   </style>`, body: `<div id="root">${renderToString(React.createElement(ToggleButtonGroupMotionFixture))}</div>`, entry: '/test/fixtures/toggle-button-group-motion-browser-entry.mjs' });
 }
 
@@ -509,6 +511,53 @@ engineTest('ToggleButtonGroup hover layer and selection fill take the shape of t
       assert.ok(clip.endsWith(clipRadius), `${root} label copies are clipped to the button's shape: ${clip}`);
       await page.mouse.move(0, 0);
       await faded(subject);
+    }
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
+// A class or style change that reshapes the selected button keeps its box, so no resize reports it: the fill and the
+// label clip take the new corners from the change itself, with no pointer, layout or selection event after it.
+engineTest('ToggleButtonGroup selection fill follows a class or style change that only reshapes the selected button', { timeout: 60_000 }, async (t, engine) => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-motion-browser-entry.mjs'], pages: { '/toggle-button-group-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+    await page.goto(`${url}/toggle-button-group-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.toggleButtonGroupMotionHydrated === 'true');
+    await awaitFontsAndFrames(page);
+
+    const reshapes = [
+      // A round group made square by a class on the group.
+      { name: 'group class, round to square', root: '#swatch-toggle', change: (root) => root.classList.add('fixture-square'), expected: '0px' },
+      // A square group given rounded buttons by a class on the group.
+      { name: 'group class, square to rounded', root: '#primary-toggle', change: (root) => root.classList.add('fixture-soft'), expected: '18px' },
+      // The same group reshaped again by a custom property in the group's style.
+      { name: 'group style', root: '#primary-toggle', change: (root) => root.style.setProperty('--fixture-radius', '8px'), expected: '8px' },
+      // One button reshaped by its own style.
+      { name: 'button style', root: '#rounded-toggle', change: (root) => { root.querySelector('[data-muxui-state-selected]').style.borderRadius = '6px'; }, expected: '6px' },
+    ];
+    for (const { name, root, change, expected } of reshapes) {
+      const selected = `${root} > .muxui-toggle-button[data-muxui-state-selected]`;
+      const indicator = `${root} .muxui-toggle-button-group__motion-indicator`;
+      await waitForAlignment(page, root);
+      const box = await page.locator(selected).boundingBox();
+      await page.locator(root).evaluate(change);
+      assert.deepEqual(await corners(page, selected), Array(4).fill(expected), `${name}: the selected button takes the new shape`);
+      assert.deepEqual(await page.locator(selected).boundingBox(), box, `${name}: the selected button keeps its box`);
+
+      // The fill repaints on the frame after the change; a timeout leaves the stale shape for the assertions below.
+      await page.waitForFunction(([button, layer, keys]) => {
+        const read = (node) => keys.map((key) => getComputedStyle(node)[key]).join(' ');
+        return read(document.querySelector(button)) === read(document.querySelector(layer));
+      }, [selected, indicator, CORNERS], { timeout: 2000 }).catch(() => {});
+      assert.deepEqual(await corners(page, indicator), await corners(page, selected), `${name}: the fill takes the selected button's new shape`);
+      const clip = await page.locator(`${root} .muxui-toggle-button-group__motion-foreground`).evaluate((node) => getComputedStyle(node).clipPath);
+      // Engines leave out a zero radius when they serialize the clip.
+      assert.ok(expected === '0px' ? !/round [1-9]/u.test(clip) : clip.endsWith(`round ${expected})`), `${name}: the label copies are clipped to the new shape: ${clip}`);
     }
   } finally {
     await browser?.close();

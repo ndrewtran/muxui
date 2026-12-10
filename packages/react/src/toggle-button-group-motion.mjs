@@ -249,7 +249,8 @@ function observeToggleButtonSelection(root, selectionMode) {
       return;
     }
 
-    const changed = nextKey !== currentKey || !sameGeometry(currentTarget, target);
+    // A class or style change can reshape the selected button without resizing it, so its corners count as a change.
+    const changed = nextKey !== currentKey || !sameGeometry(currentTarget, target) || String(currentTarget.radii) !== String(target.radii);
     if (!changed && !forceRefresh) return;
     if (!changed && forceRefresh) {
       refreshForeground(foreground, root);
@@ -334,7 +335,8 @@ function observeToggleButtonSelection(root, selectionMode) {
     childList: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ['aria-checked', 'aria-pressed', 'data-muxui-state-selected', 'data-muxui-state-disabled', 'disabled', 'aria-disabled', 'dir'],
+    // Selection, availability, direction, and the class and style that can reshape the group's buttons.
+    attributeFilter: ['aria-checked', 'aria-pressed', 'data-muxui-state-selected', 'data-muxui-state-disabled', 'disabled', 'aria-disabled', 'dir', 'class', 'style'],
   });
   resizeObserver?.observe(root);
   updateObservedButtons();
