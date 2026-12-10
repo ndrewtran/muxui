@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { after, before, test } from 'node:test';
 import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // Each case renders one Form; submit, change, and select events are logged to
@@ -96,17 +96,27 @@ const entry = `import React from 'react';
   createRoot(document.getElementById('root')).render(h(cases[name]));
   document.documentElement.dataset.ready = name;`;
 
-async function withPage(run) {
+// One server and one browser serve every test in this file; each test opens a page of its own.
+let server;
+let browser;
+before(async () => {
   const html = pageShell({ body: '<div id="root"></div>', entry: '/form-fields-entry.mjs' });
-  const { url, close } = await startServer({
+  server = await startServer({
     entries: ['src/components.ts', 'src/fields.ts', 'src/collections.mjs', 'src/supplemental/radio-field.ts'],
     pages: { '/form-fields.html': html },
     modules: { '/form-fields-entry.mjs': entry },
   });
-  let browser;
+  browser = await launchBrowser();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+async function withPage(run) {
+  const { url } = server;
+  const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
   try {
-    browser = await launchBrowser();
-    const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
     page.setDefaultTimeout(10_000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -120,8 +130,7 @@ async function withPage(run) {
     await run({ page, open, events });
     assert.deepEqual(errors, [], errors.join('\n'));
   } finally {
-    await browser?.close();
-    await close();
+    await page.close();
   }
 }
 
