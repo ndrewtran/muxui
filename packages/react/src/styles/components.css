@@ -796,12 +796,12 @@
 .muxui-toggle-button-group .muxui-toggle-button {
   border-radius: 0;
   border: none;
-  border-right: 1px solid var(--muxui-semantic-color-neutral-22);
+  border-inline-end: 1px solid var(--muxui-semantic-color-neutral-22);
   min-block-size: var(--muxui-control-size-md);
 }
 
 .muxui-toggle-button-group .muxui-toggle-button:last-child {
-  border-right: none;
+  border-inline-end: none;
 }
 
 /* The group border and dividers are the only edges, so grouped buttons drop their own
@@ -819,7 +819,7 @@
 
 .muxui-toggle-button-group[data-muxui-state-orientation='vertical'] .muxui-toggle-button {
   width: 100%;
-  border-right: none;
+  border-inline-end: none;
   border-bottom: 1px solid var(--muxui-semantic-color-neutral-22);
   /* The divider adds to the button's height instead of taking it from the control size. */
   --muxui-toggle-button-divider: 1px;
@@ -831,7 +831,7 @@
 }
 
 .muxui-toggle-button-group[data-muxui-toggle-motion='single'] > .muxui-toggle-button:last-of-type {
-  border-right: none;
+  border-inline-end: none;
 }
 
 .muxui-toggle-button-group[data-muxui-toggle-motion='single'][data-muxui-state-orientation='vertical'] > .muxui-toggle-button:last-of-type {

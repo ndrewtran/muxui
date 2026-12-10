@@ -2106,9 +2106,11 @@
   }
 }
 
+/* The value is text, so it keeps 4.5:1 on every surface: muted-dim's dimmer dark step falls short on a preset's container
+   surfaces (subtle, raised and faint). */
 @scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
   :scope .muxui-slider > .muxui-slider__header > .muxui-slider__output {
-    color: var(--muxui-semantic-content-muted-dim);
+    color: var(--muxui-semantic-content-muted);
   }
 }
 
@@ -3032,6 +3034,12 @@
 
 .muxui-tree__toggle-icon {
   transition: transform var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
+}
+
+/* Right to left, a collapsed chevron points to the inline end, on the left. Expanded, the rule below turns it down, a
+   quarter turn anticlockwise, mirroring the clockwise turn left to right. */
+.muxui-tree__toggle:dir(rtl) .muxui-tree__toggle-icon {
+  transform: rotate(180deg);
 }
 
 .muxui-tree__item[data-muxui-state-expanded] .muxui-tree__toggle-icon {

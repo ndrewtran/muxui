@@ -28,6 +28,9 @@ function documentHtml() {
     .fixture-swatch-group { gap: 8px; border: none; overflow: visible; }
     .fixture-swatch-group > .muxui-toggle-button { border: none; border-radius: 50%; inline-size: 40px; block-size: 40px; padding: 0; }
     .fixture-swatch { display: block; flex: none; inline-size: 16px; block-size: 16px; border-radius: 50%; background: currentColor; }
+    .fixture-swatch-group.fixture-square > .muxui-toggle-button { border-radius: 0; }
+    .muxui-toggle-button-group.fixture-soft > .muxui-toggle-button { border-radius: var(--fixture-radius, 18px); }
+    .fixture-nudge > .muxui-toggle-button[data-muxui-state-selected] { translate: 0 4px; }
   </style>`, body: `<div id="root">${renderToString(React.createElement(ToggleButtonGroupMotionFixture))}</div>`, entry: '/test/fixtures/toggle-button-group-motion-browser-entry.mjs' });
 }
 
@@ -516,6 +519,163 @@ engineTest('ToggleButtonGroup hover layer and selection fill take the shape of t
   }
 });
 
+// A class or style change that reshapes or moves the selected button keeps its box, so no resize reports it: the fill and
+// the label clip follow the change itself, with no pointer, layout or selection event after it. No user action starts such
+// a change, so the fill jumps there instead of travelling.
+engineTest('ToggleButtonGroup selection fill jumps to follow a class or style change that only reshapes or moves the selected button', { timeout: 60_000 }, async (t, engine) => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-motion-browser-entry.mjs'], pages: { '/toggle-button-group-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+    await page.goto(`${url}/toggle-button-group-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.toggleButtonGroupMotionHydrated === 'true');
+    await awaitFontsAndFrames(page);
+    // Records each group whose fill starts to travel from here on.
+    await page.evaluate(() => {
+      window.travelled = [];
+      const observer = new MutationObserver((records) => {
+        for (const { target } of records) if (target.hasAttribute('data-muxui-toggle-motion-trailing')) window.travelled.push(target.id);
+      });
+      for (const group of document.querySelectorAll('.muxui-toggle-button-group')) observer.observe(group, { attributes: true, attributeFilter: ['data-muxui-toggle-motion-trailing'] });
+    });
+
+    const reshapes = [
+      // A round group made square by a class on the group.
+      { name: 'group class, round to square', root: '#swatch-toggle', change: (root) => root.classList.add('fixture-square'), expected: '0px' },
+      // A square group given rounded buttons by a class on the group.
+      { name: 'group class, square to rounded', root: '#primary-toggle', change: (root) => root.classList.add('fixture-soft'), expected: '18px' },
+      // The same group reshaped again by a custom property in the group's style.
+      { name: 'group style', root: '#primary-toggle', change: (root) => root.style.setProperty('--fixture-radius', '8px'), expected: '8px' },
+      // One button reshaped by its own style.
+      { name: 'button style', root: '#rounded-toggle', change: (root) => { root.querySelector('[data-muxui-state-selected]').style.borderRadius = '6px'; }, expected: '6px' },
+    ];
+    for (const { name, root, change, expected } of reshapes) {
+      const selected = `${root} > .muxui-toggle-button[data-muxui-state-selected]`;
+      const indicator = `${root} .muxui-toggle-button-group__motion-indicator`;
+      await waitForAlignment(page, root);
+      const box = await page.locator(selected).boundingBox();
+      await page.locator(root).evaluate(change);
+      assert.deepEqual(await corners(page, selected), Array(4).fill(expected), `${name}: the selected button takes the new shape`);
+      assert.deepEqual(await page.locator(selected).boundingBox(), box, `${name}: the selected button keeps its box`);
+
+      // The fill repaints on the frame after the change; a timeout leaves the stale shape for the assertions below.
+      await page.waitForFunction(([button, layer, keys]) => {
+        const read = (node) => keys.map((key) => getComputedStyle(node)[key]).join(' ');
+        return read(document.querySelector(button)) === read(document.querySelector(layer));
+      }, [selected, indicator, CORNERS], { timeout: 2000 }).catch(() => {});
+      assert.deepEqual(await corners(page, indicator), await corners(page, selected), `${name}: the fill takes the selected button's new shape`);
+      const clip = await page.locator(`${root} .muxui-toggle-button-group__motion-foreground`).evaluate((node) => getComputedStyle(node).clipPath);
+      // Engines leave out a zero radius when they serialize the clip.
+      assert.ok(expected === '0px' ? !/round [1-9]/u.test(clip) : clip.endsWith(`round ${expected})`), `${name}: the label copies are clipped to the new shape: ${clip}`);
+    }
+
+    // A group class that moves the selected button without resizing anything.
+    const moved = '#primary-toggle > .muxui-toggle-button[data-muxui-state-selected]';
+    const before = await page.locator(moved).boundingBox();
+    await page.locator('#primary-toggle').evaluate((root) => root.classList.add('fixture-nudge'));
+    const after = await page.locator(moved).boundingBox();
+    assert.ok(Math.abs(after.y - before.y - 4) < 0.5 && Math.abs(after.x - before.x) < 0.5 && after.width === before.width && after.height === before.height,
+      `the class moves the selected button 4px down and keeps its size: ${JSON.stringify({ before, after })}`);
+    // A bounded wait: a timeout leaves the fill where it was for the assertion below.
+    await page.waitForFunction(() => {
+      const root = document.querySelector('#primary-toggle');
+      const [a, b] = [root.querySelector('[data-muxui-state-selected]'), root.querySelector('.muxui-toggle-button-group__motion-indicator')].map((node) => node.getBoundingClientRect());
+      return Math.abs(a.top - b.top) < 0.75;
+    }, undefined, { timeout: 2000 }).catch(() => {});
+    const state = await readGroup(page, '#primary-toggle');
+    assertRectsClose(state.indicator, state.selectedRects[0], 'the fill follows the moved button');
+    assert.deepEqual(await page.evaluate(() => window.travelled), [], 'no class or style change makes the fill travel');
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
+// A style write on the newly selected button that lands after the selection, before the fill's frame, still lets the
+// selection travel: the waiting frame takes both changes.
+engineTest('ToggleButtonGroup selection fill still travels when a style write follows the selection before its frame', { timeout: 60_000 }, async (t, engine) => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-motion-browser-entry.mjs'], pages: { '/toggle-button-group-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+    await page.goto(`${url}/toggle-button-group-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.toggleButtonGroupMotionHydrated === 'true');
+    await awaitFontsAndFrames(page);
+    const root = '#primary-toggle';
+    await waitForAlignment(page, root);
+    await page.locator(root).evaluate((group) => {
+      window.travelled = [];
+      new MutationObserver((records) => {
+        for (const { target } of records) if (target.hasAttribute('data-muxui-toggle-motion-trailing')) window.travelled.push(target.id);
+      }).observe(group, { attributes: true, attributeFilter: ['data-muxui-toggle-motion-trailing'] });
+      // Created after the group's own observer, so in the selection's delivery that observer has already asked for its
+      // frame; this write reaches it as a separate, style-only batch before that frame. It watches only the selected
+      // attribute, so its own write cannot call it again.
+      new MutationObserver((records) => {
+        for (const { target } of records) {
+          if (target.hasAttribute('data-muxui-state-selected')) target.style.setProperty('--fixture-note', '1');
+        }
+      }).observe(group, { subtree: true, attributes: true, attributeFilter: ['data-muxui-state-selected'] });
+    });
+
+    await page.locator(`${root} > .muxui-toggle-button`).nth(2).click();
+    await waitForSelected(page, root, 'Two');
+    // A bounded wait for the fill to land; a timeout leaves it where it is for the assertions below.
+    await page.waitForFunction((selector) => {
+      const group = document.querySelector(selector);
+      const [a, b] = [group.querySelector(':scope > [data-muxui-state-selected]'), group.querySelector('.muxui-toggle-button-group__motion-indicator')].map((node) => node.getBoundingClientRect());
+      return !group.hasAttribute('data-muxui-toggle-motion-trailing') && Math.abs(a.left - b.left) < 0.75 && Math.abs(a.width - b.width) < 0.75;
+    }, root, { timeout: 5000 }).catch(() => {});
+    assert.deepEqual(await page.evaluate(() => window.travelled), ['primary-toggle'], 'the selection travels despite the style write after it');
+    const state = await readGroup(page, root);
+    assertRectsClose(state.indicator, state.selectedRects[0], 'the fill ends on the newly selected button');
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
+// Each grouped button but the last draws the divider at its inline end, so right to left the dividers are on the left
+// and every interior boundary keeps one. A vertical group draws its dividers below, and none at the sides, in either
+// direction.
+engineTest('ToggleButtonGroup draws its dividers at the inline end, right to left too', { timeout: 60_000 }, async (t, engine) => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-motion-browser-entry.mjs'], pages: { '/toggle-button-group-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+    await page.goto(`${url}/toggle-button-group-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.toggleButtonGroupMotionHydrated === 'true');
+    await awaitFontsAndFrames(page);
+    const widths = (root, sides) => page.locator(root).evaluate((group, names) => [...group.querySelectorAll(':scope > .muxui-toggle-button')]
+      .map((button) => names.map((name) => getComputedStyle(button)[`border${name}Width`]).join(' ')), sides);
+    const sides = (root) => widths(root, ['Left', 'Right']);
+    // Left and right border widths, the last button with none.
+    const dividers = (count, side) => Array.from({ length: count }, (_, index) => (index === count - 1 ? '0px 0px' : side === 'left' ? '1px 0px' : '0px 1px'));
+    // Top and bottom border widths in a vertical group: a divider below each button but the last.
+    const below = ['0px 1px', '0px 1px', '0px 0px'];
+
+    assert.deepEqual(await sides('#vertical-toggle'), Array(3).fill('0px 0px'), 'a vertical group left to right draws no side dividers');
+    assert.deepEqual(await widths('#vertical-toggle', ['Top', 'Bottom']), below, 'a vertical group left to right draws its dividers below');
+    // The multiple-selection and vertical groups are left to right in the fixture; their sections turn them here.
+    await page.evaluate(() => {
+      for (const id of ['multiple-section', 'vertical-section']) document.getElementById(id).dir = 'rtl';
+    });
+
+    // The single-selection groups carry the shared fill after their buttons, and the multiple-selection one does not.
+    assert.deepEqual(await sides('#primary-toggle'), dividers(3, 'right'), 'left to right, each divider is on the right');
+    assert.deepEqual(await sides('#rtl-toggle'), dividers(3, 'left'), 'right to left, each divider is on the left');
+    assert.deepEqual(await sides('#multiple-toggle'), dividers(4, 'left'), 'right to left without the shared fill, each divider is on the left');
+    assert.deepEqual(await sides('#vertical-toggle'), Array(3).fill('0px 0px'), 'a vertical group right to left draws no side dividers');
+    assert.deepEqual(await widths('#vertical-toggle', ['Top', 'Bottom']), below, 'a vertical group right to left draws its dividers below');
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
 // Reads the fill's colour transitions and the state duration the page resolves, in ms.
 function readFillMotion(page, root) {
   return page.locator(root).evaluate((group) => {
@@ -846,7 +1006,7 @@ function focusDocument() {
 
 // Grouped buttons draw the picked focus ring inside the group's clip, above the single-select fill, wherever a page puts
 // the button and whatever it sets on it. A standalone ToggleButton keeps its own ring outside it.
-engineTest('a keyboard-focused grouped ToggleButton draws its whole inset focus ring', { timeout: 240_000 }, async (t, engine) => {
+engineTest('a keyboard-focused grouped ToggleButton draws its whole inset focus ring', { timeout: 120_000 }, async (t, engine) => {
   const { url, close } = await startServer({ entries: ['test/fixtures/toggle-button-group-focus-browser-entry.mjs'], pages: { '/toggle-button-group-focus.html': focusDocument() } });
   let browser;
   try {
