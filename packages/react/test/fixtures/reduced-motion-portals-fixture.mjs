@@ -20,6 +20,8 @@ export function ReducedMotionPortalsFixture() {
   React.useEffect(() => { document.documentElement.dataset.ready = 'true'; }, []);
   return e(React.Fragment, null,
     pending('outside-pending'),
+    // Probes whose ::after transition reads the state duration token where they sit.
+    e('span', { id: 'probe-outside', className: 'motion-token-probe' }),
     // Dialogs that ask for reduced motion on themselves, before opening or (with no attribute here) during entry.
     ...['center', 'sheet'].flatMap((presentation) => [['before', { 'data-muxui-motion': 'reduced' }], ['entry', {}]].map(([when, own]) =>
       e(Dialog, { title: `${presentation} ${when}`, presentation, ...own, trigger: e(Button, { id: `open-${presentation}-${when}` }, `Open ${presentation} ${when}`) },
@@ -27,6 +29,7 @@ export function ReducedMotionPortalsFixture() {
     e(PreviewTrigger, { 'aria-label': 'Outside preview', delay: 100, closeDelay: 100, trigger: e('a', { id: 'outside-preview-link', href: '#outside-preview' }, 'Outside preview') },
       e('span', { id: 'outside-preview-body' }, 'Outside preview')),
     e('div', { id: 'scope', 'data-muxui-motion': 'reduced' },
+      e('span', { id: 'probe-scope', className: 'motion-token-probe' }),
       e(Lightbox, { items: [{ key: 'one', label: 'One' }] },
         e(LightboxTrigger, { id: 'open-lightbox', itemKey: 'one' }, 'Open lightbox'),
         e(LightboxBackdrop, null,
@@ -35,6 +38,7 @@ export function ReducedMotionPortalsFixture() {
             e(LightboxClose)))),
       e(Dialog, { title: 'Outer dialog', trigger: e(Button, { id: 'open-outer-dialog' }, 'Open outer dialog') },
         pending('outer-dialog-pending'),
+        e('span', { id: 'probe-in-dialog', className: 'motion-token-probe' }),
         e(Popover, { 'aria-label': 'Inner popover', trigger: e(Button, { id: 'open-inner-popover' }, 'Open inner popover') },
           pending('inner-popover-pending')),
         e(Menu.Root, null, e(Menu.Trigger, { id: 'open-inner-menu' }, 'Open inner menu'),

@@ -325,8 +325,12 @@ const modeBlocks = axes.flatMap(([axis, values]) => {
   return variants.map(([value, bundle]) => {
     const seedIds = value === values[0] ? axisChanges : changesByValue.get(value);
     const tokenIds = dependentClosure(seedIds, baseTheme.graph, ...variantGraphs);
+    // The marker an overlay copies its opener's reduction onto takes the reduced tokens too, which reach its ::before and
+    // ::after where the marker's catch-all rule does not. It goes first, so the block still ends in the mode's selector.
     return deltaBlock(
-      `[data-muxui-${dataAxis}='${value}']`,
+      axis === 'motion' && value === 'reduced'
+        ? "[data-muxui-motion-reduced], [data-muxui-motion='reduced']"
+        : `[data-muxui-${dataAxis}='${value}']`,
       bundle,
       tokenIds,
       'canonical mode has no token delta',

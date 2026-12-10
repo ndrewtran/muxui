@@ -55,6 +55,27 @@ async function close(page, id) {
   await page.locator(`#${id}`).waitFor({ state: 'detached' });
 }
 
+// Opens the fixture page in one engine, runs the steps, and fails on any page error.
+async function withPage(engine, run) {
+  const { url, close: closeServer } = await startServer({ entries: [entry], pages: { '/reduced-motion-portals.html': html } });
+  let browser;
+  try {
+    browser = await launchBrowser(engine);
+    const page = await browser.newPage({ reducedMotion: 'no-preference' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.goto(`${url}/reduced-motion-portals.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.ready);
+    await awaitFontsAndFrames(page);
+    await run(page);
+    assert.deepEqual(errors, [], errors.join('\n'));
+  } finally {
+    await browser?.close();
+    await closeServer();
+  }
+}
+
 for (const engine of browserEngines()) {
   test(`${engine}: a local reduced-motion preference reaches portalled overlays at any depth`, { timeout: 90_000 }, async () => {
     const { url, close: closeServer } = await startServer({ entries: [entry], pages: { '/reduced-motion-portals.html': html } });
@@ -250,4 +271,16 @@ for (const engine of browserEngines()) {
       await closeServer();
     }
   });
+
+  test(`${engine}: an overlay takes reduced motion from the element that opened or declares it`, { timeout: 60_000 }, () => withPage(engine, async (page) => {
+    // The reduced token block matches the marker an overlay copies its opener's reduction onto, so the tokens reach a
+    // ::after inside it, which the marker's catch-all rule does not.
+    await page.addStyleTag({ content: ".motion-token-probe::after { content: ''; transition: opacity var(--muxui-semantic-motion-state-transition-duration) linear; }" });
+    const probe = (id) => page.locator(`#${id}`).evaluate((node) => getComputedStyle(node, '::after').transitionDuration);
+    assert.notEqual(await probe('probe-outside'), '0s', 'outside the area the token keeps its duration');
+    await page.locator('#open-outer-dialog').click();
+    await page.waitForFunction(() => document.getElementById('probe-in-dialog')?.closest('[data-muxui-motion-reduced]'), null, { timeout: 2_000 });
+    assert.deepEqual({ scope: await probe('probe-scope'), dialog: await probe('probe-in-dialog') }, { scope: '0s', dialog: '0s' }, 'the reduced tokens reach the area and a Dialog opened from it');
+    await close(page, 'outer-dialog-pending');
+  }));
 }
