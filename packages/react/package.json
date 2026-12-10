@@ -79,7 +79,7 @@
     "motion": "13.4.0",
     "react-aria": "3.54.0",
     "react-aria-components": "1.23.0",
-    "shiki": "4.6.1"
+    "shiki": "4.5.0"
   },
   "peerDependencies": {
     "react": ">=19.2.0 <20",
