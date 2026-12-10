@@ -133,7 +133,8 @@ with no routing, data fetching or business state, distributed by copy and paste.
 
 - Generators compile projections and never discover truth by heuristics.
   Generated files carry a marker naming their source and a digest
-  (`repository-policy.json` owns the marker, slug and alias rules).
+  (`repository-policy.json` owns the marker rules). The catalog compiler keeps
+  each component and pattern record in its slug's directory.
 - Every generator supports `--check`, stable ordering and no wall-clock fields.
   `pnpm generate:check` proves repeated generation is a no-op.
 - Bulky generated output is not committed; a fresh checkout runs `pnpm generate`.
