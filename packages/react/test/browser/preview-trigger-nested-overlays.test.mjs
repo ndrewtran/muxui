@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { assertSwapPaints, paintRecorder } from './preview-swap-paints.mjs';
 
 // An overlay opened from inside a PreviewTrigger's preview does not close it: a preview card holding links with
 // tooltips stays open while the pointer rests on a link and its tooltip shows, and while keyboard focus moves onto the
@@ -13,13 +14,16 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 const CLOSE_DELAY = 500;
 const TOOLTIP_DELAY = 700;
-// Long enough that the driver always gets to act on a pending poster preview first, even on a slow runner.
 const POSTER_DELAY = 2400;
 // Timing is asserted on page-time marks (see window.mark in the fixture), not on when the test driver gets to look, so
-// a slow runner cannot turn a pass into a failure. A warm open happens in the hover event itself; WARM bounds it, far
-// short of POSTER_DELAY. A timer never fires early, but clocks are coarse: EARLY is the leeway on a lower bound.
-const WARM = POSTER_DELAY / 2;
+// a slow runner cannot turn a pass into a failure. A timer never fires early, but clocks are coarse: EARLY is the leeway
+// on a lower bound. A warm open, and a case that must act before a timer fires, run on Playwright's page clock, paused
+// so no page timer fires until the test steps it: a warm open has to happen before any page timer can fire.
 const EARLY = 20;
+// The page clock starts here when a case installs it, and pauses PAUSE_AFTER later: a fixed time, never read from the
+// page, so a slow driver between reading the time and pausing cannot put the pause in the past.
+const CLOCK_START = Date.UTC(2026, 0, 1);
+const PAUSE_AFTER = 60 * 60 * 1000;
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -39,8 +43,13 @@ const entry = `import React from 'react';
   // team card and its trigger, an open or close change, a card exiting or removed, and the nested preview unmounting.
   window.marks = [];
   window.mark = (label) => window.marks.push([label, performance.now()]);
+  ${paintRecorder(['team', 'poster'])}
   let overId;
-  window.resetMarks = () => { window.marks = []; overId = undefined; };
+  window.resetMarks = () => {
+    window.marks = [];
+    window.resetPaints();
+    overId = undefined;
+  };
   // React dispatches onPointerEnter from the pointerout that precedes pointerover, so a crossing is marked at whichever
   // of the two comes first: the pointerout's relatedTarget, or the pointerover's target when the pointer came from
   // outside the document.
@@ -56,17 +65,13 @@ const entry = `import React from 'react';
   const inTeam = (node) => Boolean(node?.closest?.('.team-card, #preview-link'));
   document.addEventListener('pointerout', (event) => { if (inTeam(event.target) && !inTeam(event.relatedTarget)) window.mark('team pointer left'); }, true);
   document.addEventListener('focusout', (event) => { if (inTeam(event.target) && !inTeam(event.relatedTarget)) window.mark('team focus left'); }, true);
-  // The inline transition-duration each card had when it left the DOM: '0s' for a warm swap's instant exit.
-  window.removedTransition = {};
   new MutationObserver((records) => {
     for (const name of ['team', 'poster']) {
       if (document.querySelector('.' + name + '-card[data-muxui-state-exiting]')) window.mark(name + ' exiting');
       for (const record of records) {
         for (const node of record.removedNodes) {
           const card = node.matches?.('.' + name + '-card') ? node : node.querySelector?.('.' + name + '-card');
-          if (!card) continue;
-          window.removedTransition[name] = card.style.transitionDuration;
-          window.mark(name + ' removed');
+          if (card) window.mark(name + ' removed');
         }
       }
     }
@@ -171,23 +176,26 @@ async function assertAfter(page, from, to, ms, message) {
   assert.ok(elapsed !== null && elapsed >= ms - EARLY, `${message} (${from} to ${to}: ${elapsed}ms, at least ${ms}ms; marks ${await marksText(page)})`);
 }
 
-/** Asserts that `to` came after `from`, within `ms` of page time. */
-async function assertWithin(page, from, to, ms, message) {
-  const elapsed = await between(page, from, to);
-  assert.ok(elapsed !== null && elapsed < ms, `${message} (${from} to ${to}: ${elapsed}ms, under ${ms}ms; marks ${await marksText(page)})`);
-}
+/**
+ * Pauses the page clock of a case that installed it (see withPage), at a fixed time. Call it once per case, while no
+ * timer the case depends on is pending: the pause jumps the clock forward, firing each timer due on the way once.
+ */
+const pauseClock = (page) => page.clock.pauseAt(CLOCK_START + PAUSE_AFTER);
 
 /**
- * Asserts that the `name` card closed with the instant exit a warm swap gives it: it left the DOM with a transition
- * duration of 0s, in the same task as it started exiting, so the page never saw it exiting.
+ * Hops the pointer onto `target` with the page clock paused, and asserts each of `changes` happened after the hover with
+ * the clock still paused: a warm open or close waits on no page timer, zero-delay ones included. It does not rule out a
+ * wait on something other than a timer.
  */
-async function assertInstantExit(page, name, message) {
-  const { removed, exiting, transition } = await page.evaluate((name) => ({
-    removed: window.marks.some(([label]) => label === name + ' removed'),
-    exiting: window.marks.some(([label]) => label === name + ' exiting'),
-    transition: window.removedTransition[name],
-  }), name);
-  assert.ok(removed && !exiting && transition === '0s', `${message} (removed ${removed}, seen exiting ${exiting}, transition-duration ${transition}; marks ${await marksText(page)})`);
+async function hopWarm(page, target, changes, message) {
+  await resetMarks(page);
+  const over = `over ${target.slice(1)}`;
+  await hopTo(page, target);
+  const missing = await page.evaluate(([over, changes]) => {
+    const start = window.marks.findIndex(([label]) => label === over);
+    return changes.filter((change) => start < 0 || !window.marks.some(([label], index) => index > start && label === change));
+  }, [over, changes]);
+  assert.deepEqual(missing, [], `${message}: with the page clock paused since ${over} (marks ${await marksText(page)})`);
 }
 
 const resetMarks = (page) => page.evaluate(() => window.resetMarks());
@@ -264,7 +272,7 @@ for (const engine of browserEngines()) {
   // Tab. The same platform rule as reachableStops in pattern-probes.mjs.
   const tabKey = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
 
-  test(`an overlay opened inside a PreviewTrigger leaves it open in ${engine}`, { timeout: 180_000 }, async (t) => {
+  test(`an overlay opened inside a PreviewTrigger leaves it open in ${engine}`, { timeout: 120_000 }, async (t) => {
     const server = await startServer({
       entries: ['src/overlays.ts', 'src/collections.mjs'],
       pages: { '/preview-nested.html': pageShell({ attributes: 'data-muxui-color-scheme="light" data-muxui-motion="full"', body: '<div id="root"></div>', entry: '/preview-nested-entry.mjs' }) },
@@ -273,13 +281,15 @@ for (const engine of browserEngines()) {
     let browser;
     try {
       browser = await launchBrowser(engine);
-      const withPage = async (query, body) => {
+      // `clock` installs Playwright's page clock before the page loads. It runs at real speed until pauseClock.
+      const withPage = async (query, body, { clock = false } = {}) => {
         const context = await browser.newContext({ viewport: { width: 900, height: 700 } });
         try {
           const page = await context.newPage();
           page.setDefaultTimeout(5_000);
           const errors = [];
           page.on('pageerror', (error) => errors.push(error.message));
+          if (clock) await page.clock.install({ time: CLOCK_START });
           await page.goto(`${server.url}/preview-nested.html${query}`, { waitUntil: 'load' });
           await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
           await page.locator('#preview-link').waitFor();
@@ -428,27 +438,24 @@ for (const engine of browserEngines()) {
         await assertAfter(page, 'over poster-link', 'poster true', POSTER_DELAY, 'a cold preview waits its delay');
 
         // Onto the team link: the poster card closes as soon as the team preview starts opening, which it does warm.
-        await resetMarks(page);
-        await hopTo(page, '#preview-link');
+        await pauseClock(page);
+        await hopWarm(page, '#preview-link', ['poster false', 'team true'], 'the poster card closes and the team card opens at once');
         await page.locator(CARD).waitFor({ state: 'visible' });
-        await assertWithin(page, 'over preview-link', 'poster false', WARM, 'the poster card closes at once');
-        await assertWithin(page, 'over preview-link', 'team true', WARM, 'a warm preview opens without its delay');
         await page.locator(POSTER).waitFor({ state: 'detached' });
-        await assertInstantExit(page, 'poster', 'the poster card leaves at once, with no exit animation');
+        await assertSwapPaints(page, 'poster', 'team', 'the poster card is gone when the team card is painted');
 
-        // And back again: the team card closes at once and the poster opens well inside its delay.
-        await resetMarks(page);
-        await hopTo(page, '#poster-link');
+        // And back again: the team card closes and the poster opens at once. The swap skips the exit animation, so no
+        // closing team card lingers. Past the team card's closeDelay it has not come back: a guard, as this fixture never
+        // reproduced a card coming back; preview-trigger-warm-swap.test.mjs proves that case.
+        await hopWarm(page, '#poster-link', ['team false', 'poster true'], 'the team card closes and the poster card opens at once');
         await page.locator(POSTER).waitFor({ state: 'visible' });
-        await assertWithin(page, 'over poster-link', 'team false', WARM, 'the team card closes at once');
-        await assertWithin(page, 'over poster-link', 'poster true', WARM, 'a warm preview opens without its delay');
-        // The swap skips the exit animation, so no closing team card lingers.
         await page.locator(CARD).waitFor({ state: 'detached' });
-        await assertInstantExit(page, 'team', 'the team card leaves at once, with no exit animation');
+        await page.clock.runFor(CLOSE_DELAY + 300);
+        await assertSwapPaints(page, 'team', 'poster', 'the team card is gone when the poster card is painted, and stays gone');
         assert.deepEqual(await openChanges(page), [true, false]);
         assert.deepEqual(await page.evaluate(() => window.posterChanges), [true, false, true]);
         assert.equal(await page.evaluate(() => window.maxOpen), 1, 'two previews are never open at once');
-      }));
+      }, { clock: true }));
 
       await t.test('a preview opened inside a card leaves the card open', () => withPage('', async (page) => {
         await page.mouse.move(880, 680);
@@ -487,41 +494,39 @@ for (const engine of browserEngines()) {
       }));
       await t.test('a preview waiting out its delay is cancelled when another preview opens', () => withPage('', async (page) => {
         await page.mouse.click(880, 680);
+        // The page clock is paused from the hover, and only steps by the team preview's own delay until it has opened, so
+        // the poster's longer delay is still pending then, however long the driver takes.
+        await pauseClock(page);
         await resetMarks(page);
         await pointerTo(page, '#poster-link');
         await page.locator('#before').focus();
         await page.keyboard.press(tabKey);
         assert.equal(await activeId(page), 'preview-link');
+        await page.clock.runFor(100);
         await page.locator(CARD).waitFor({ state: 'visible' });
-        // The team preview opened while the poster's delay was still running.
-        await assertWithin(page, 'over poster-link', 'team true', POSTER_DELAY, 'the team preview opened while the poster was pending');
+        assert.deepEqual(await openChanges(page), [true], 'the team preview opened while the poster was pending');
+        assert.ok(await page.evaluate(() => window.marks.findIndex(([label]) => label === 'over poster-link') >= 0), `the poster link was hovered (marks ${await marksText(page)})`);
         // Past the poster's delay in page time, counted from its hover.
-        await page.waitForFunction((delay) => {
-          const over = window.marks.find(([label]) => label === 'over poster-link');
-          return over && performance.now() - over[1] > delay + 300;
-        }, POSTER_DELAY);
+        await page.clock.runFor(POSTER_DELAY + 300);
         assert.equal(await page.locator(POSTER).count(), 0, 'the pending poster preview never opens');
         assert.ok(await page.locator(CARD).isVisible(), 'the team card stays open');
         assert.deepEqual(await page.evaluate(() => window.posterChanges), []);
         assert.equal(await page.evaluate(() => window.maxOpen), 1);
-      }));
+      }, { clock: true }));
 
       await t.test('the previews stay warm while one of them is open', () => withPage('', async (page) => {
         await page.mouse.click(880, 680);
         await pointerTo(page, '#poster-link');
         await page.locator(POSTER).waitFor({ state: 'visible' });
-        await resetMarks(page);
-        await hopTo(page, '#preview-link');
+        await pauseClock(page);
+        await hopWarm(page, '#preview-link', ['team true'], 'the hop to the team card is warm');
         await page.locator(CARD).waitFor({ state: 'visible' });
-        await assertWithin(page, 'over preview-link', 'team true', WARM, 'the hop to the team card is warm');
         // Rest on the team card well past the cooldown: the open card keeps the previews warm, so the hop back is too.
-        await page.waitForTimeout(1000);
-        await resetMarks(page);
-        await hopTo(page, '#poster-link');
+        await page.clock.runFor(1000);
+        await hopWarm(page, '#poster-link', ['poster true'], 'the hop back is warm');
         await page.locator(POSTER).waitFor({ state: 'visible' });
-        await assertWithin(page, 'over poster-link', 'poster true', WARM, 'the hop back is warm');
         assert.equal(await page.evaluate(() => window.maxOpen), 1);
-      }));
+      }, { clock: true }));
 
       await t.test('the pointer on a nested card beyond the outer card keeps both open, and the outer closes last', () => withPage('', async (page) => {
         await hoverOpen(page);
@@ -590,28 +595,26 @@ for (const engine of browserEngines()) {
       await t.test('a warm swap with focus in the first card leaves no card behind, and later closes animate', () => withPage('?controlled', async (page) => {
         await hoverOpen(page);
         await page.locator('#card-menu').focus();
-        await resetMarks(page);
-        await hopTo(page, '#poster-link');
+        await pauseClock(page);
+        await hopWarm(page, '#poster-link', ['poster true'], 'the swap is warm');
         await page.locator(POSTER).waitFor({ state: 'visible' });
-        await assertWithin(page, 'over poster-link', 'poster true', WARM, 'the swap is warm');
         await page.locator(CARD).waitFor({ state: 'detached' });
-        await assertInstantExit(page, 'team', 'the team card leaves at once, with no exit animation');
-        // A card stuck exiting came back after its closeDelay; a slow driver only waits longer.
-        await page.waitForTimeout(600);
+        // Past the team card's closeDelay: a guard against a card stuck exiting coming back, which this fixture never
+        // reproduced; preview-trigger-warm-swap.test.mjs proves that case.
+        await page.clock.runFor(CLOSE_DELAY + 100);
+        await assertSwapPaints(page, 'team', 'poster', 'the team card is gone when the poster card is painted, and stays gone');
         assert.equal(await page.locator(CARD).count(), 0, 'the team card is gone, not stuck exiting');
 
-        // Back to the team card, warm, then closed by the page: that close animates its exit.
-        await resetMarks(page);
-        await hopTo(page, '#preview-link');
+        // Back to the team card, warm, then closed by the page, with the clock running again: that close animates its exit.
+        await hopWarm(page, '#preview-link', ['team true'], 'the hop back is warm');
         await page.locator(CARD).waitFor({ state: 'visible' });
-        await assertWithin(page, 'over preview-link', 'team true', WARM, 'the hop back is warm');
+        await page.clock.resume();
         await page.waitForTimeout(200);
         await resetMarks(page);
         await page.evaluate(() => window.setTeamOpen(false));
         await page.locator(CARD).waitFor({ state: 'detached' });
-        const exit = await page.evaluate(() => ({ exiting: window.marks.some(([label]) => label === 'team exiting'), transition: window.removedTransition.team }));
-        assert.ok(exit.exiting && exit.transition !== '0s', `the team card played its exit (${JSON.stringify(exit)}; marks ${await marksText(page)})`);
-      }));
+        assert.ok(await page.evaluate(() => window.marks.some(([label]) => label === 'team exiting')), `the team card played its exit (marks ${await marksText(page)})`);
+      }, { clock: true }));
     } finally {
       await browser?.close();
       await server.close();
