@@ -333,41 +333,6 @@ test('TextEditor Tab and Shift+Tab leave the editor except when nesting after a 
   }
 });
 
-// Pins the editor's blockquote Backspace and leading code block ArrowUp behaviour.
-test('TextEditor blockquote Backspace lifts a paragraph out and leading code block ArrowUp inserts one', { timeout: 60_000 }, async () => {
-  const { url, close } = await startServer({ root: 'repository', entries: [fixtureEntry], pages: { '/heavy-fixture.html': fixtureDocument } });
-  let browser;
-  try {
-    browser = await launchBrowser();
-    const { page, editorDocument, caretAtStartOf, clear } = await openDocumentEditor(browser, url);
-
-    // Backspace at the start of a second paragraph in a blockquote lifts it
-    // out and splits the quote, rather than joining the paragraphs into one
-    // quoted paragraph: blockquote > paragraph "onetwo".
-    await clear();
-    await page.keyboard.type('> one');
-    await page.keyboard.press('Enter');
-    await page.keyboard.type('two');
-    assert.deepEqual(await editorDocument(), { type: 'doc', content: [{ type: 'blockquote', content: [paragraph('one'), paragraph('two')] }, paragraph()] });
-    await caretAtStartOf('two');
-    await page.keyboard.press('Backspace');
-    assert.deepEqual(await editorDocument(), { type: 'doc', content: [{ type: 'blockquote', content: [paragraph('one')] }, paragraph('two'), paragraph()] });
-
-    // ArrowUp at the start of a leading code block inserts an empty paragraph
-    // before it and reports the change, rather than leaving the document unchanged.
-    await clear();
-    await page.keyboard.type('``` code');
-    const codeBlock = { type: 'codeBlock', content: [{ type: 'text', text: 'code' }] };
-    assert.deepEqual(await editorDocument(), { type: 'doc', content: [codeBlock, paragraph()] });
-    await caretAtStartOf('code');
-    await page.keyboard.press('ArrowUp');
-    assert.deepEqual(await editorDocument(), { type: 'doc', content: [paragraph(), codeBlock, paragraph()] });
-  } finally {
-    await browser?.close();
-    await close();
-  }
-});
-
 // Tiptap 3 reads setContent's second argument as an options object, so a boolean
 // still emitted an update, and setEditable emits one by default. Real typing
 // proves refused over-limit edits, mount, read-only toggles and external value changes

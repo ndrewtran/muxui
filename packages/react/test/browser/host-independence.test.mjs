@@ -14,6 +14,7 @@ import { clientFixtures } from '../support/styling-fixtures.mjs';
 import { readCatalog } from '../support/styling-inventory.mjs';
 import { describe, exceptionFor, markCaller, unclassedNodes } from '../support/unclassed-elements.mjs';
 import { launchBrowser, packageRoot, repositoryRoot } from './harness.mjs';
+import { answerPlaceholderImages } from './placeholder-images.mjs';
 
 // A Mux UI part takes its box sizing, margins, typography and size from Mux UI, never from the page it sits in. Every canonical React
 // example is server-rendered once and placed on two pages that differ only in the host's own CSS: `bare` has the package's
@@ -205,6 +206,8 @@ before(async () => {
   browser = await launchBrowser();
   const open = async (host) => {
     const page = await browser.newPage();
+    // The Image example's remote picture is answered on the page, so `setContent` never waits on the network.
+    await answerPlaceholderImages(page);
     await page.setContent(documentOf({ examples, stylesheet, themes, host }));
     // Sizes are read, so the page's fonts are settled first.
     await page.evaluate(() => document.fonts.ready);
