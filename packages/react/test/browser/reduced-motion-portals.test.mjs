@@ -354,6 +354,8 @@ for (const engine of browserEngines()) {
     const follows = {};
     await page.locator('#swap-trigger').click();
     await page.locator('#swap-pending').waitFor();
+    // The pointer leaves the page's controls, so the trigger moving below never shifts a preview's trigger under it.
+    await page.mouse.move(0, 0);
     follows.opened = await settle(swapState, 'full');
     await page.evaluate(() => window.__setSwapReduced(true));
     follows['replaced by a reduced trigger'] = await settle(swapState, 'reduced');
@@ -383,5 +385,41 @@ for (const engine of browserEngines()) {
       'taken out of the page': 'reduced', 'back in the reduced area': 'reduced', 'back in its slot': 'full',
     }, 'the open Popover follows its trigger');
     await close(page, 'swap-pending');
+
+    // A reduction that arrives while a preview fades in or out ends the fade at once; a new duration alone leaves a running
+    // transition as it is. The long timing tells a finished fade from one still running.
+    await page.evaluate(() => document.documentElement.style.setProperty('--muxui-semantic-motion-interaction-transition-duration', '2000ms'));
+    const setLate = (reduced) => page.locator('#late-scope').evaluate((node, value) => {
+      if (value) node.setAttribute('data-muxui-motion', 'reduced');
+      else node.removeAttribute('data-muxui-motion');
+    }, reduced);
+    const running = () => page.evaluate(() => {
+      const preview = document.getElementById('late-preview-body')?.closest('.muxui-preview-trigger');
+      return (preview?.getAnimations() ?? []).filter((animation) => animation.playState === 'running').map((animation) => animation.transitionProperty).filter((property) => property === 'opacity' || property === 'transform').sort();
+    });
+    const marked = (value) => page.waitForFunction((expected) => document.getElementById('late-preview-body')?.closest('.muxui-preview-trigger')?.hasAttribute('data-muxui-motion-reduced') === expected, value, { timeout: 2_000 });
+    // The pointer jumps beside the link first: a path across another preview's trigger could open that one and leave
+    // the previews warm, so this one would open with no fade.
+    const link = await page.locator('#late-preview-link').boundingBox();
+    await page.mouse.move(link.x - 4, link.y + link.height / 2);
+    await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2, { steps: 5 });
+    await page.waitForFunction(() => document.getElementById('late-preview-body')?.closest('.muxui-preview-trigger')?.getAnimations().some((animation) => animation.playState === 'running'), null, { timeout: 2_000 });
+    assert.equal(await page.locator('#late-preview-body').evaluate((node) => node.closest('.muxui-preview-trigger').style.transitionDuration), '', 'the preview opened cold');
+    await setLate(true);
+    await marked(true);
+    await awaitFontsAndFrames(page);
+    const entry = await running();
+    await setLate(false);
+    await marked(false);
+    await settle(running, []);
+    await page.mouse.move(0, 0);
+    await page.waitForFunction(() => {
+      const preview = document.getElementById('late-preview-body')?.closest('.muxui-preview-trigger');
+      return preview?.hasAttribute('data-muxui-state-exiting') && preview.getAnimations().some((animation) => animation.playState === 'running' && animation.transitionProperty === 'opacity');
+    }, null, { timeout: 2_000 });
+    await setLate(true);
+    const exit = await page.locator('#late-preview-body').waitFor({ state: 'detached', timeout: 1_000 }).then(() => 'closed', () => 'still fading');
+    assert.deepEqual({ entry, exit }, { entry: [], exit: 'closed' }, 'a reduction ends the running fade in and the running fade out');
+    await page.evaluate(() => document.documentElement.style.removeProperty('--muxui-semantic-motion-interaction-transition-duration'));
   }));
 }

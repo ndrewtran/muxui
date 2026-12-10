@@ -55,6 +55,10 @@ export function ReducedMotionPortalsFixture() {
     // An open Popover whose trigger is replaced (by its key) or moved into, out of and back from a reduced area.
     e('div', { id: 'reduced-dock', 'data-muxui-motion': 'reduced' }),
     opener('lightbox'), opener('alert'), opener('palette'),
+    // An area that reduces motion only once its preview is already moving.
+    e('div', { id: 'late-scope' },
+      e(PreviewTrigger, { 'aria-label': 'Late preview', delay: 0, closeDelay: 0, trigger: e('a', { id: 'late-preview-link', href: '#late-preview' }, 'Late preview') },
+        e('span', { id: 'late-preview-body' }, 'Late preview'))),
     // A Dialog without a trigger, declared in a reduced area inside a Dialog opened from outside it.
     e(Dialog, { title: 'Plain outer', trigger: e(Button, { id: 'open-plain-outer' }, 'Open plain outer') },
       pending('plain-outer-pending'),

@@ -1349,7 +1349,16 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
     const reducedTriggerRef = preview.triggerRef;
     useIsomorphicLayoutEffect(() => {
       if (!popover) return undefined;
-      const disconnect = observeReducedMotion(popover, reducedTriggerRef.current, (reduced) => popover.toggleAttribute('data-muxui-motion-reduced', reduced));
+      const disconnect = observeReducedMotion(popover, reducedTriggerRef.current, (reduced) => {
+        popover.toggleAttribute('data-muxui-motion-reduced', reduced);
+        // A new transition-duration leaves a running fade as it is, so a reduction ends it. Ended, never cancelled:
+        // React Aria unmounts an exiting preview only once its transitions finish.
+        const CSSTransition = popover.ownerDocument.defaultView?.CSSTransition;
+        if (!reduced || !CSSTransition || typeof popover.getAnimations !== 'function') return;
+        for (const animation of popover.getAnimations()) {
+          if (animation instanceof CSSTransition && animation.playState === 'running') endAnimation(animation);
+        }
+      });
       return () => {
         disconnect();
         popover.removeAttribute('data-muxui-motion-reduced');
