@@ -1303,7 +1303,7 @@ const EXTERNAL_VALUE = 'muxuiExternalValue';
  * keeps a caret near what an undo or redo changed, which for a replaced block is past its end, in the next block. An
  * attribute change has no place of its own there, so history keeps the caret the person had.
  */
-const textAlignment = TextAlign.extend({
+const textAlignment = /*#__PURE__*/ TextAlign.extend({
   addCommands() {
     return {
       ...this.parent?.(),
