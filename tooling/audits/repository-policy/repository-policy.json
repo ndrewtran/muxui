@@ -76,7 +76,8 @@
     "packages/catalog/src/pattern-imports.mjs": ["@muxui/react"],
     "packages/catalog/token-section-page-budget-profile.json": ["@muxui/react"],
     "packages/tooling/command-registry.json": ["@muxui/react"],
-    "packages/schema/platform-safety-contract.json": ["@muxui/react"]
+    "packages/schema/platform-safety-contract.json": ["@muxui/react"],
+    "tests/fixtures/chrome-path.mjs": ["@muxui/react", "@muxui/scale", "@muxui/react-storybook"]
   },
   "generationPrerequisites": {
     "@muxui/repository-policy": ["@muxui/react"]

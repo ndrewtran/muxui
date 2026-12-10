@@ -238,6 +238,9 @@ test('shared app source selects its declared consumers without a workspace depen
   assert.deepEqual(selected('apps/component-navigation.mjs'), ['@muxui/docs', '@muxui/react-storybook']);
   assert.deepEqual(selected('apps/component-reference.mjs'), ['@muxui/docs', '@muxui/react-storybook']);
   assert.deepEqual(selected('apps/guide-links.mjs'), ['@muxui/docs', '@muxui/react-storybook']);
+  // The shared Chrome finder sits outside every package; the browser tests that import it run when it changes.
+  const chromeFinder = selected('tests/fixtures/chrome-path.mjs');
+  for (const name of ['@muxui/react', '@muxui/react-storybook', '@muxui/scale']) assert.ok(chromeFinder.includes(name), `${name}: ${chromeFinder.join(', ')}`);
   // React generation reads catalog/ although the catalog depends on React (Decision 0031),
   // and React output reaches the catalog through that devDependency.
   const catalogInput = selected('catalog/components/button/artifact.json');
