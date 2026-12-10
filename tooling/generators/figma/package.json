@@ -10,9 +10,9 @@
     "@muxui/react": "workspace:*",
     "@muxui/schema": "workspace:*",
     "@muxui/tokens": "workspace:*",
-    "playwright-core": "1.62.1",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
+    "playwright-core": "1.64.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "vite": "8.4.2"
   },
   "scripts": {

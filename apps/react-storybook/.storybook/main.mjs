@@ -23,6 +23,7 @@ const muxuiPreviewColorSchemeBootstrap = `<script>
 
 export default {
   stories: ['generated/**/*.stories.mjs'],
+  storySorts: [{ method: 'alphabetical' }],
   addons: ['@storybook/addon-docs', '@storybook/addon-a11y'],
   staticDirs: [reactAssets],
   managerHead: (head) => `${head}<style id="muxui-storybook-fonts">${muxuiFontCss}</style><style id="muxui-storybook-theme">${managerThemeCss()}</style>`,
@@ -37,6 +38,11 @@ export default {
     options: {},
   },
   viteFinal: measurePaletteViteConfig,
+  // The stories read their props from the catalog, so neither the docgen
+  // server nor the builder's docgen runs.
+  features: {
+    docgenServer: false,
+  },
   typescript: {
     reactDocgen: false,
   },
