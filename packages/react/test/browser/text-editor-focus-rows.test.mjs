@@ -283,6 +283,43 @@ for (const engine of browserEngines()) {
     }
   });
 
+  test(`TextEditor keeps text typed after a new label unlinked through undo and redo in a row, and after the caret moved, by keyboard, in ${engine}`, { timeout: 120_000 }, async () => {
+    const browser = await launchBrowser(engine);
+    try {
+      const tab = await browser.newPage({ viewport: { width: 800, height: 600 } });
+      // Undo and redo after another undo or redo, or after the caret moved one letter back into the label. Either the caret
+      // comes back after the label holding its marks, or, where undo history brings back the moved caret, it types there.
+      const atLabel = [['#text', 'see '], ['A', 'new'], ['#text', '!'], ['A', 'docs'], ['#text', ' end']];
+      const routes = [
+        { name: 'in a row', move: false, keys: ['ControlOrMeta+z', 'ControlOrMeta+Shift+z', 'ControlOrMeta+z', 'ControlOrMeta+Shift+z'], moved: atLabel },
+        { name: 'after the caret moved', move: true, keys: ['ControlOrMeta+z', 'ControlOrMeta+Shift+z'], moved: [['#text', 'see '], ['A', 'ne!wdocs'], ['#text', ' end']] },
+      ];
+      for (const { name, move, keys, moved } of routes) {
+        await open(tab, { defaultValue: paragraphOf([{ type: 'text', text: 'see ' }, { type: 'text', text: 'docs', marks: [linkA] }, { type: 'text', text: ' end' }]) });
+        // A label just before the link, at its address, joins it.
+        await caretAt(tab, 5);
+        assert.equal(await tab.evaluate(() => window.__handle.current.execute({ type: 'link', href: 'https://a.example/', text: 'new' })), true);
+        await frames(tab);
+        if (move) {
+          await tab.keyboard.press('ArrowLeft');
+          await frames(tab);
+          assert.equal(await tab.evaluate(() => document.querySelector('.ProseMirror').editor.state.selection.head), 7, 'the caret moved into the label');
+        }
+        for (const key of keys) {
+          await tab.keyboard.press(key);
+          await frames(tab);
+        }
+        await tab.keyboard.type('!');
+        await frames(tab);
+        const typed = await children(tab);
+        const expected = [atLabel, moved].map((value) => JSON.stringify(value));
+        assert.ok(expected.includes(JSON.stringify(typed)), `${name}: typed text after the label joins its link: ${JSON.stringify(typed)}`);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
   test(`TextEditor leaves an unfocused heading alone when the heading command already matches it in ${engine}`, { timeout: 120_000 }, async () => {
     const browser = await launchBrowser(engine);
     try {

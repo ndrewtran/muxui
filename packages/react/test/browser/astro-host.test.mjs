@@ -15,8 +15,8 @@ import { awaitFontsAndFrames, launchBrowser, packageRoot } from './harness.mjs';
 // so the test adds no dependency to this package and its lockfile. The install needs the npm
 // registry unless pnpm's cache has the packages. Bump the pins deliberately and keep them level
 // with apps/docs; a docs bump does not plan this test.
-const astroVersion = '7.3.1';
-const astroReactVersion = '5.0.7';
+const astroVersion = '7.5.0';
+const astroReactVersion = '7.1.10';
 const fixture = resolve(packageRoot, 'test/fixtures/astro-host');
 // Copied one by one. Naming each file here also lets the CI planner run this test when one changes, instead of the whole React proof.
 const fixtureFiles = [

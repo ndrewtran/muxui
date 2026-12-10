@@ -400,7 +400,8 @@ export function ResizableHandle({ id, before, after, disabled = false, className
   const bounds = valid ? pairBounds(graph, handle, current) : [0, 100, 0];
   const value = valid ? current[before] : 0;
   const orientation = context?.axis === 'horizontal' ? 'vertical' : 'horizontal';
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => { if (context?.beginPointer(id, event, event.currentTarget)) event.currentTarget.setPointerCapture?.(event.pointerId); };
+  // beginPointer captures the pointer, and tolerates a pointer the user agent does not report as active.
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => { context?.beginPointer(id, event, event.currentTarget); };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => context?.movePointer(id, event);
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => context?.endPointer(id, event.pointerId);
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => { onKeyDown?.(event); if (!event.defaultPrevented && !blocked) context?.keyboard(id, event); };
