@@ -20,7 +20,7 @@ import AlignCenter from 'lucide-react/dist/esm/icons/text-align-center.mjs';
 import AlignLeft from 'lucide-react/dist/esm/icons/text-align-start.mjs';
 import AlignRight from 'lucide-react/dist/esm/icons/text-align-end.mjs';
 import ArrowUp from 'lucide-react/dist/esm/icons/arrow-up.mjs';
-import Bold from 'lucide-react/dist/esm/icons/bold.mjs';
+import Bold from 'lucide-react/dist/esm/icons/letter-b.mjs';
 import Check from 'lucide-react/dist/esm/icons/check.mjs';
 import ChevronLeft from 'lucide-react/dist/esm/icons/chevron-left.mjs';
 import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.mjs';
@@ -617,9 +617,11 @@ function relink(tr: Transaction, link: LinkRange, href: string): boolean {
 
 /**
  * The caret the link command leaves after a label it inserted, with the marks it holds there for typing, which leave out the
- * label's link. Undo history keeps a selection's bookmark from the start of each change and from each undo, and resolves it
- * in the document it restores, so an undo or redo that brings this caret back brings back its marks too, which
- * linkTypingBoundary holds again. Any edit maps it to a plain caret, and its bookmark keeps the marks only where they were held.
+ * label's link. Undo history keeps a selection's bookmark from the start of each change, and from an undo or redo while the
+ * selection has not moved since the change before it, and resolves it in the document it restores, so an undo or redo that
+ * brings this caret back brings back its marks too, which linkTypingBoundary holds again; it holds them for the plain caret
+ * history keeps in the other cases too. Any edit maps it to a plain caret, and its bookmark keeps the marks only where they
+ * were held.
  */
 class HeldMarksSelection extends TextSelection {
   readonly held: readonly Mark[];
@@ -663,9 +665,12 @@ class HeldMarksBookmark implements SelectionBookmark {
   resolve(doc: ProseMirrorNode): Selection {
     const $pos = doc.resolve(this.head);
     if (!$pos.parent.inlineContent) return Selection.near($pos);
-    return this.held ? new HeldMarksSelection($pos, this.held) : new TextSelection($pos);
+    return this.held ? new HeldMarksSelection($pos, this.held) : new ReleasedCaretSelection($pos);
   }
 }
+
+/** The plain caret a HeldMarksBookmark comes back as once it drops its marks, so linkTypingBoundary holds none there either. */
+class ReleasedCaretSelection extends TextSelection {}
 
 /**
  * Puts `text`, linked to `href`, in place of the selected text, of the whole link at a caret in one, or at a caret, with the
@@ -1294,22 +1299,90 @@ function fitsLimit(before: ProseMirrorNode, after: ProseMirrorNode, limit: numbe
 const EXTERNAL_VALUE = 'muxuiExternalValue';
 
 /**
+ * Text alignment that sets the attribute on the blocks the editor's own command picks, without replacing them. Undo history
+ * keeps a caret near what an undo or redo changed, which for a replaced block is past its end, in the next block. An
+ * attribute change has no place of its own there, so history keeps the caret the person had.
+ */
+const textAlignment = /*#__PURE__*/ TextAlign.extend({
+  addCommands() {
+    return {
+      ...this.parent?.(),
+      setTextAlign: (alignment: string) => ({ tr, dispatch }) => {
+        if (!this.options.alignments.includes(alignment)) return false;
+        let aligned = false;
+        // Type by type, each from the selection as the type before left it: at a caret, the block it is in; over a range,
+        // each block that starts in it and the one it starts in.
+        for (const name of this.options.types) {
+          const { selection, doc } = tr;
+          const blocks: number[] = [];
+          for (const { $from: { pos: from }, $to: { pos: to } } of selection.ranges) {
+            let start: number | undefined;
+            doc.nodesBetween(from, to, (node, pos) => {
+              if (node.type.name !== name) return;
+              if (selection.empty || pos < from) start = pos;
+              else blocks.push(pos);
+            });
+            if (start !== undefined) blocks.push(start);
+          }
+          if (dispatch) for (const pos of blocks) tr.setNodeAttribute(pos, 'textAlign', alignment);
+          aligned ||= blocks.length > 0;
+        }
+        return aligned;
+      },
+    };
+  },
+});
+
+/** A caret that held marks for typing after a label, in the document it held them in. */
+type HeldCaret = { readonly doc: ProseMirrorNode; readonly pos: number; readonly held: readonly Mark[] };
+
+// The held carets kept, newest first, about as many as the undo history keeps steps.
+const HELD_CARET_LIMIT = 100;
+
+/**
  * Holds the marks for typing without a link in two places where the next typed text would otherwise extend one. A caret at
  * the start of a block takes the marks of the text after it, so text typed before a link that starts a paragraph would join
  * it, though the start of a link is outside it everywhere else. And an undo or redo brings back the caret after a label the
  * link command inserted but not the marks held for typing there, so it holds the ones that caret carries.
+ *
+ * Once an undo or redo follows another, or follows a moved caret, history keeps a plain caret near the change in place of
+ * the one the person had, so the caret after a label comes back without its marks. The plugin keeps the last state of each
+ * caret after a label, in the document it was in, and a caret history puts back at the same place in an equal document
+ * holds the marks again. A caret put there any other way, or one a HeldMarksBookmark comes back as without its marks, types
+ * as any caret there does, so it clears that state.
  */
 function linkTypingBoundary() {
   return Extension.create({
     name: 'muxuiLinkTypingBoundary',
     addProseMirrorPlugins() {
+      const key = new PluginKey<readonly HeldCaret[]>('muxuiLinkTypingBoundary');
+      const heldAt = (carets: readonly HeldCaret[], { doc, selection }: EditorState) => carets.find((caret) => caret.pos === selection.head && caret.doc.eq(doc));
       return [new Plugin({
-        key: new PluginKey('muxuiLinkTypingBoundary'),
-        appendTransaction(_transactions, _previous, state) {
+        key,
+        state: {
+          init: (): readonly HeldCaret[] => [],
+          apply(tr, carets, _previous, state) {
+            const { selection, doc } = state;
+            if (!selection.empty) return carets;
+            if (selection instanceof HeldMarksSelection) {
+              const [last] = carets;
+              if (last && last.doc === doc && last.pos === selection.head && last.held === selection.held) return carets;
+              const replaced = heldAt(carets, state);
+              return [{ doc, pos: selection.head, held: selection.held }, ...carets.filter((caret) => caret !== replaced)].slice(0, HELD_CARET_LIMIT);
+            }
+            if (!(tr.docChanged || tr.selectionSet) || (isHistoryTransaction(tr) && !(selection instanceof ReleasedCaretSelection))) return carets;
+            const cleared = heldAt(carets, state);
+            return cleared ? carets.filter((caret) => caret !== cleared) : carets;
+          },
+        },
+        appendTransaction(transactions, _previous, state) {
           const type = state.schema.marks.link;
           const { selection, storedMarks } = state;
           if (!type || storedMarks || !selection.empty) return null;
           if (selection instanceof HeldMarksSelection) return state.tr.setStoredMarks(selection.held);
+          const caret = transactions.some(isHistoryTransaction) ? heldAt(key.getState(state) ?? [], state) : undefined;
+          // Selection only, so history leaves the undo or redo as it recorded it.
+          if (caret) return state.tr.setSelection(new HeldMarksSelection(selection.$head, caret.held)).setStoredMarks(caret.held);
           const { $from } = selection;
           const marks = $from.marks();
           return $from.parentOffset === 0 && type.isInSet(marks) ? state.tr.setStoredMarks(type.removeFromSet(marks)) : null;
@@ -2044,7 +2117,7 @@ const TextEditor = React.forwardRef<TextEditorHandle, TextEditorProps>(function 
     extensions: [
       StarterKit.configure({ link: { openOnClick: false, shouldAutoLink: autoLinkable } }),
       TextStyleKit,
-      TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      textAlignment.configure({ types: ['heading', 'paragraph'] }),
       Image,
       // Tiptap keeps the extensions it was created with, so both read the latest placeholder through a ref. The view
       // redraws them when useEditor re-applies the options after each render.

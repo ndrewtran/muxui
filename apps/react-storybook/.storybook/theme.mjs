@@ -139,8 +139,12 @@ body,
   color: var(--muxui-storybook-content-strong);
 }
 
+/* Storybook paints a row's hover and selection on its ::before layer, over the
+   row's own background, so both layers take the same token. */
 #storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:hover,
-#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:focus-within {
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:focus-within,
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:hover::before,
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:focus-within::before {
   background: var(--muxui-storybook-surface-hover);
 }
 
@@ -286,6 +290,12 @@ body,
 #storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true']:focus-within {
   background: var(--muxui-storybook-action-background);
   color: var(--muxui-storybook-action-foreground);
+}
+
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true']::before,
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true']:hover::before,
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true']:focus-within::before {
+  background: var(--muxui-storybook-action-background);
 }
 
 #storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true'] svg[type] {

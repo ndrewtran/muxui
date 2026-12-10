@@ -7,7 +7,7 @@ import test from 'node:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CacheProvider, ThemeProvider, convert, createCache } from 'storybook/theming';
+import { CacheProvider, ThemeProvider, convert, createCache } from 'storybook/theming/emotion';
 import { buildTheme } from '../.storybook/theme.mjs';
 import { ComponentDocs } from '../.storybook/component-docs-page.mjs';
 import manifest from '../.storybook/generated/manifest.mjs';

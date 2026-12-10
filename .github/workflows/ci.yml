@@ -80,7 +80,7 @@ jobs:
             shard: 1/2
             timeout: 30
             container: &playwright-image
-              image: mcr.microsoft.com/playwright:v1.62.1-noble
+              image: mcr.microsoft.com/playwright:v1.64.1-noble
               options: --user 1001 --init
           - { job: browser firefox 2/2, tests: cross-engine, engine: firefox, shard: 2/2, timeout: 30, container: *playwright-image }
           - { job: browser webkit 1/2, tests: cross-engine, engine: webkit, shard: 1/2, timeout: 30, container: *playwright-image }
@@ -104,11 +104,11 @@ jobs:
           - job: node-26-consumer
             consumer-node: 26.13.1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
 
@@ -122,7 +122,7 @@ jobs:
       # Only the packages job saves the store cache; the others restore it read-only.
       - name: Cache pnpm store
         if: matrix.job == 'packages'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.PNPM_STORE }}
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -132,7 +132,7 @@ jobs:
       # HOME) and the compression (the image has no zstd) both form the cache version.
       - name: Restore pnpm store
         if: matrix.job != 'packages' && !matrix.container
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.PNPM_STORE }}
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -212,7 +212,7 @@ jobs:
           node tooling/audits/repository-policy/src/release-prepare.mjs 2>&1 | tee "$RUNNER_TEMP/release-prepare.log"
           echo "dir=$(sed -n 's/^Release candidate written to //p' "$RUNNER_TEMP/release-prepare.log" | tail -n 1)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.pack.outcome == 'success'
         with:
           node-version: ${{ matrix.consumer-node }}
@@ -226,7 +226,7 @@ jobs:
 
       - name: Upload Storybook colour diagnostics
         if: always() && matrix.storybook != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: storybook-colour-diagnostics-${{ matrix.job }}
           path: ${{ runner.temp }}/storybook-colour-audit

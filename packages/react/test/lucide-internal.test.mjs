@@ -283,7 +283,7 @@ const r16IconCases = [
     ['lucide-x', 'Close'],
   ]],
   ['TextEditor', () => h(TextEditor, { label: 'Note', toolbar: 'advanced', floating: true }), [], [
-    ['lucide-bold', 'Bold'],
+    ['lucide-letter-b', 'Bold'],
     ['lucide-italic', 'Italic'],
     ['lucide-underline', 'Underline'],
     ['lucide-type', 'Text color'],
