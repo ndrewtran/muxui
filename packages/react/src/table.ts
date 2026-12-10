@@ -97,6 +97,19 @@ export const Table: ForwardRefExoticComponent<TableProps & RefAttributes<HTMLTab
   // Cells read the consumer's row, not the normalized copy that injects id, label, and value.
   const sourceRows = new Map(normalizedRows.map((row, index) => [row.id, rows?.[index]]));
   const normalizedColumns = normalizeItems(columns) as NormalizedColumn[];
+  // React Aria keys the columns and rows in one collection, so a column whose id is also a row id gets a key no id
+  // uses. Only React Aria sees these keys: every id the table takes or reports is the one the application wrote.
+  const rowIds = new Set(normalizedRows.map((row) => row.id));
+  const usedKeys = new Set([...rowIds, ...normalizedColumns.map((column) => column.id)]);
+  const columnKeys = new Map(normalizedColumns.map((column) => {
+    if (!rowIds.has(column.id)) return [column.id, column.id];
+    let key = `${column.id}-column`;
+    for (let suffix = 1; usedKeys.has(key); suffix++) key = `${column.id}-column-${suffix}`;
+    usedKeys.add(key);
+    return [column.id, key];
+  }));
+  const columnIds = new Map([...columnKeys].map(([id, key]) => [key, id]));
+  const columnKey = (id: string) => columnKeys.get(id) ?? id;
   const normalizedSortDescriptor = normalizeSortDescriptor(sortDescriptor, normalizedColumns);
   accessibleName({ ariaLabel }, 'Table');
   const disabledKeys = disabled ? new Set(normalizedRows.map((row) => row.id)) : new Set(normalizedRows.filter((row) => row.disabled).map((row) => row.id));
@@ -106,7 +119,7 @@ export const Table: ForwardRefExoticComponent<TableProps & RefAttributes<HTMLTab
     selectionMode,
     selectedKeys: keySet(selectedIds),
     defaultSelectedKeys: keySet(defaultSelectedIds),
-    sortDescriptor: normalizedSortDescriptor,
+    sortDescriptor: normalizedSortDescriptor && { ...normalizedSortDescriptor, column: columnKey(normalizedSortDescriptor.column) },
     disabledKeys,
     // React Aria's Table props name neither isDisabled nor the disabled hooks the styles read, and TypeScript accepts such a key in a call only from a spread.
     ...{ isDisabled: disabled },
@@ -115,7 +128,7 @@ export const Table: ForwardRefExoticComponent<TableProps & RefAttributes<HTMLTab
       // Conditionals, not ||: extraction reads a fallback on an owned prop as an executed default.
       if (disabled) return;
       if (!next) return;
-      const descriptor = sortDescriptorOf({ column: String(next.column), direction: next.direction }, normalizedColumns);
+      const descriptor = sortDescriptorOf({ column: columnIds.get(String(next.column)) ?? String(next.column), direction: next.direction }, normalizedColumns);
       onSortChange?.(descriptor);
     },
     ...(onRowAction ? {
@@ -133,7 +146,7 @@ export const Table: ForwardRefExoticComponent<TableProps & RefAttributes<HTMLTab
     className: 'muxui-table__header',
     // A render function is a child of React Aria's collection parts, which TypeScript accepts as a prop here and not as a createElement child.
     children: (column) => React.createElement(AriaColumn, {
-      id: column.id,
+      id: columnKey(column.id),
       textValue: column.textValue,
       isRowHeader: column.isRowHeader,
       allowsSorting: column.sortable,

@@ -16,8 +16,23 @@ export interface DialogMotionProps {
 /** Animates a modal's panel while React Aria owns the modal lifecycle and focus. */
 export declare function DialogMotion(props: DialogMotionProps): ReactElement;
 
+/** The inline styles a modal motion puts back once it settles. */
+export interface ModalStyleSnapshot {
+  opacity: string;
+  opacityPriority: string;
+  y: string;
+  yPriority: string;
+  scale: string;
+  scalePriority: string;
+}
+
+/** Reads a modal node's inline styles, for a ref to take before React Aria hides the node. */
+export declare function modalStyleSnapshot(node: HTMLElement): ModalStyleSnapshot;
+
 export interface ModalMotionOptions {
   node: HTMLElement | null;
+  /** The node's modalStyleSnapshot, taken in its ref; the hook reads the node itself when it is left out. */
+  snapshot?: ModalStyleSnapshot | undefined;
   isOpen: boolean;
   triggerRef?: RefObject<Element | null>;
   /** Whether the panel fades as it slides and scales; true unless set. */

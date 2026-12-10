@@ -298,6 +298,11 @@ test('Enter in a ColorField inside a Form commits the typed colour before the fo
     assert.deepEqual((await events()).slice(4), [['submit', { brand: '#444455' }]]);
     assert.equal(await field.inputValue(), '#444455');
     assert.equal(await state(), 'rgba(68, 68, 85, 1)');
+
+    // Chromium also submits on Shift+Enter, which React Aria's own Enter commit does not match.
+    await type('112233');
+    await page.keyboard.press('Shift+Enter');
+    assert.deepEqual((await events()).slice(5), [['change', 'rgba(17, 34, 51, 1)'], ['submit', { brand: '#112233' }]]);
   });
 });
 
@@ -332,6 +337,11 @@ test('Enter in a ColorField outside a Form commits the typed colour once', { tim
     // Leaving the field applies the same colour, which reports nothing new.
     await field.blur();
     assert.deepEqual(await events(), [['change', 'rgba(68, 85, 102, 1)']]);
+    // A modified Enter commits once too.
+    await field.press('ControlOrMeta+a');
+    await page.keyboard.type('112233');
+    await page.keyboard.press('Alt+Enter');
+    assert.deepEqual((await events()).slice(1), [['change', 'rgba(17, 34, 51, 1)']]);
   });
 });
 

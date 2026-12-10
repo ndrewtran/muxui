@@ -776,19 +776,16 @@
   }
 }
 
+/* As for the modal backdrops: a running exit keeps its end values and finishes, so React Aria still unmounts the tooltip. */
 .muxui-tooltip[data-muxui-motion-reduced] {
-  transition: none !important;
-  translate: 0 0 !important;
-  scale: 1 !important;
-  filter: none !important;
+  transition-duration: 0s !important;
 }
 
 .muxui-tooltip[data-muxui-motion-reduced]:not([data-muxui-state-exiting]) {
   opacity: 1 !important;
-}
-
-.muxui-tooltip[data-muxui-motion-reduced][data-muxui-state-exiting] {
-  opacity: 0 !important;
+  translate: 0 0 !important;
+  scale: 1 !important;
+  filter: none !important;
 }
 
 .muxui-dialog__trigger:focus-visible,

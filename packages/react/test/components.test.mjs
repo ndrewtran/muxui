@@ -395,30 +395,54 @@ test('R1.1 MuxUI labels, checkbox indicator states, and breadcrumb current norma
 }
 });
 
-// React Aria refuses a collection with a repeated key, so a repeated id, or one that matches another item's position,
-// is made unique the way the other Mux collections do it, and each item still reports itself.
+// React Aria refuses a collection with a repeated key. Every explicit id is reserved first, so an item keeps the id the
+// application wrote and a repeated id, or a position another item's id already holds, takes the numeric suffix. Ids are
+// strings, and an empty id counts as none.
 test('Breadcrumbs keeps every item when ids repeat or match another item position', async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>');
   const restore = installDom(dom);
-  const navigated = [];
+  const cases = {
+    'a repeated id and an id equal to a later position': [[
+      { id: 'docs', label: 'Docs', href: '/docs' },
+      { id: 'docs', label: 'Guides', href: '/guides' },
+      { id: '3', label: 'Topics', href: '/topics' },
+      { label: 'Section', href: '/section' },
+      { label: 'Page' },
+    ], [['docs', 'Docs'], ['docs-1', 'Guides'], ['3', 'Topics'], ['3-1', 'Section']]],
+    'an id equal to an earlier position': [[
+      { label: 'Home', href: '/' },
+      { label: 'Docs', href: '/docs' },
+      { id: '1', label: 'Guides', href: '/guides' },
+      { label: 'Page' },
+    ], [['0', 'Home'], ['1-1', 'Docs'], ['1', 'Guides']]],
+    'an id equal to a suffix': [[
+      { id: 'docs', label: 'Docs', href: '/docs' },
+      { id: 'docs', label: 'Guides', href: '/guides' },
+      { id: 'docs-1', label: 'Topics', href: '/topics' },
+      { label: 'Page' },
+    ], [['docs', 'Docs'], ['docs-2', 'Guides'], ['docs-1', 'Topics']]],
+    'a number id and an empty id': [[
+      { label: 'Home', href: '/' },
+      { id: 0, label: 'Docs', href: '/docs' },
+      { id: '', label: 'Guides', href: '/guides' },
+      { label: 'Page' },
+    ], [['0-1', 'Home'], ['0', 'Docs'], ['2', 'Guides']]],
+  };
   try {
-    const root = document.querySelector('#root');
-    await act(async () => createRoot(root).render(React.createElement(Breadcrumbs, {
-      'aria-label': 'Trail',
-      items: [
-        { id: 'docs', label: 'Docs', href: '/docs' },
-        { id: 'docs', label: 'Guides', href: '/guides' },
-        { id: '3', label: 'Topics', href: '/topics' },
-        { label: 'Section', href: '/section' },
-        { label: 'Page' },
-      ],
-      onNavigate: (item) => navigated.push([item.id, item.label]),
-    })));
-    const items = [...root.querySelectorAll('.muxui-breadcrumbs__item')];
-    assert.deepEqual(items.map((item) => item.textContent), ['Docs', 'Guides', 'Topics', 'Section', 'Page']);
-    assert.deepEqual([...root.querySelectorAll('[aria-current="page"]')].map((item) => item.textContent), ['Page']);
-    for (const link of root.querySelectorAll('.muxui-breadcrumbs__link')) await act(async () => link.click());
-    assert.deepEqual(navigated, [['docs', 'Docs'], ['docs-1', 'Guides'], ['3', 'Topics'], ['3-1', 'Section']]);
+    for (const [name, [items, expected]] of Object.entries(cases)) {
+      const root = document.createElement('div');
+      document.body.append(root);
+      const navigated = [];
+      const reactRoot = createRoot(root);
+      await act(async () => reactRoot.render(React.createElement(Breadcrumbs, {
+        'aria-label': 'Trail', items, onNavigate: (item) => navigated.push([item.id, item.label]),
+      })));
+      assert.deepEqual([...root.querySelectorAll('.muxui-breadcrumbs__item')].map((item) => item.textContent), items.map((item) => item.label), name);
+      assert.deepEqual([...root.querySelectorAll('[aria-current="page"]')].map((item) => item.textContent), ['Page'], name);
+      for (const link of root.querySelectorAll('.muxui-breadcrumbs__link')) await act(async () => link.click());
+      assert.deepEqual(navigated, expected, name);
+      await act(async () => reactRoot.unmount());
+    }
   } finally {
     restore();
     dom.window.close();

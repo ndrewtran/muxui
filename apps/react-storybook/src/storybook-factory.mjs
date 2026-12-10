@@ -2858,9 +2858,12 @@ const BROWSER_PROOF_PLANS = {
   },
   Separator: async ({ canvasElement }) => {
     const root = browserProofElement(canvasElement, '.muxui-separator', 'Separator');
-    // A horizontal Separator is an hr, whose separator role is implicit; a vertical one sets it.
-    assertBrowser((root.getAttribute('role') ?? (root.tagName === 'HR' ? 'separator' : null)) === 'separator', 'separator role');
-    assertBrowser(root.getAttribute('aria-orientation') === 'horizontal' || root.classList.contains('muxui-separator--horizontal'), 'separator orientation');
+    // A horizontal Separator is an hr, a separator by its tag, so it carries no role or aria-orientation; a separator
+    // with no aria-orientation is horizontal.
+    const role = root.getAttribute('role') ?? (root.localName === 'hr' ? 'separator' : null);
+    assertBrowser(role === 'separator', 'separator role');
+    const orientation = root.getAttribute('aria-orientation') ?? 'horizontal';
+    assertBrowser(root.classList.contains(`muxui-separator--${orientation}`), 'separator orientation');
   },
   ToggleButton: activationPlan('ToggleButton', '.muxui-toggle-button', 'change'),
   Autocomplete: async ({ canvasElement }) => {

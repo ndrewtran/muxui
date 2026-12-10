@@ -130,6 +130,16 @@ export function resolvedMotionSpring(node, triggerNode, durationRole = 'interact
   };
 }
 
+// Jumps an animation to its end, as reduced motion wants. React Aria waits for an exiting overlay's animations to
+// finish before it unmounts it, and a cancelled one never does, so an animation that can end is finished; only one
+// with no finite end, which finish() would throw on, is cancelled.
+export function endAnimation(animation) {
+  const rate = animation.playbackRate;
+  const end = animation.effect?.getComputedTiming().endTime;
+  if (rate < 0 || (rate > 0 && typeof end === 'number' && Number.isFinite(end))) animation.finish();
+  else animation.cancel();
+}
+
 export function observeReducedMotion(node, triggerNode, onChange) {
   const update = () => onChange(isReducedMotion(node, triggerNode));
   update();

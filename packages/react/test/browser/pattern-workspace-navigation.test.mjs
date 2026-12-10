@@ -97,6 +97,16 @@ const expectFolded = (tab, collapsed, message) => pollUntil(tab, ({ collapsed })
   return { collapsed: root.hasAttribute('data-muxui-collapsed'), width: root.getBoundingClientRect().width, running: root.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length };
 } });
 
+// React Aria clips a popover's entry until it has placed the popover, so a hit test at the item waits that out.
+const expectMenuOnTop = (tab, name, message) => pollUntil(tab, (name) => {
+  const item = [...document.querySelectorAll('[role="menu"] [role="menuitemradio"]')].find((node) => node.textContent === name);
+  const box = item?.getBoundingClientRect();
+  return box != null && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('[role="menu"]') != null;
+}, name, { message, report: (name) => {
+  const item = [...document.querySelectorAll('[role="menu"] [role="menuitemradio"]')].find((node) => node.textContent === name);
+  const box = item?.getBoundingClientRect();
+  return box ? document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.outerHTML.slice(0, 160) : 'no item';
+} });
 const expectFocusIn = (tab, selector, message) => pollUntil(tab, (selector) => document.querySelector(selector)?.contains(document.activeElement) === true, selector, { message, report: () => document.activeElement?.outerHTML.slice(0, 160) });
 const expectFocusLabel = (tab, label, message) => pollUntil(tab, (label) => document.activeElement?.getAttribute('aria-label') === label, label, { message, report: () => document.activeElement?.outerHTML.slice(0, 160) });
 const toggleButton = (tab) => tab.getByRole('button', { name: 'Toggle sidebar' });
@@ -312,7 +322,7 @@ for (const engine of browserEngines()) {
           await menu.waitFor();
           const item = await menu.getByRole('menuitemradio', { name: 'Example team' }).boundingBox();
           assert.ok(item.width > 80 && item.x >= 0, 'the folded menu shows whole items');
-          assert.ok(await tab.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="menu"]') != null, { x: item.x + item.width / 2, y: item.y + item.height / 2 }), 'the menu is the topmost layer');
+          await expectMenuOnTop(tab, 'Example team', 'the menu is the topmost layer');
           await tab.keyboard.press('Escape');
           await menu.waitFor({ state: 'detached' });
           assert.deepEqual(errors, []);
@@ -424,8 +434,7 @@ for (const engine of browserEngines()) {
           await trigger.click();
           const menu = tab.getByRole('menu');
           await menu.waitFor();
-          const item = await menu.getByRole('menuitemradio', { name: 'Example team' }).boundingBox();
-          assert.ok(await tab.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="menu"]') != null, { x: item.x + item.width / 2, y: item.y + item.height / 2 }), 'the menu opens above the drawer');
+          await expectMenuOnTop(tab, 'Example team', 'the menu opens above the drawer');
           await tab.keyboard.press('ArrowDown');
           await tab.keyboard.press('Enter');
           await menu.waitFor({ state: 'detached' });

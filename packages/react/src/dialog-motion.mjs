@@ -76,7 +76,11 @@ function styleValues(node, values) {
   node.style.setProperty(MODAL_SCALE_VARIABLE, String(values.scale));
 }
 
-function originalStyles(node) {
+/**
+ * The inline styles a modal motion puts back once it settles. React Aria hides a modal node with inline styles of its own
+ * until the node is ready, so a caller that owns the node's ref reads these there, before React Aria's layout effect runs.
+ */
+export function modalStyleSnapshot(node) {
   return {
     opacity: node.style.opacity,
     opacityPriority: node.style.getPropertyPriority('opacity'),
@@ -102,9 +106,10 @@ function restoreStyles(node, original) {
  * focus, dismissal, and inertness ownership. Modal-only CSS variables compose
  * the panel's y/scale motion with each surface's existing centering transform.
  * `fade: false` keeps the panel at full opacity while it slides and scales, for
- * a panel with a backdrop filter: any fade shows the unfiltered page through it.
+ * a panel with a backdrop filter: any fade shows the unfiltered page through it. `snapshot` is the node's
+ * modalStyleSnapshot taken in its ref; without one the hook reads the node's styles when it first sees the node.
  */
-export function useModalMotion({ node, isOpen, triggerRef, fade = true, onExitComplete }) {
+export function useModalMotion({ node, snapshot, isOpen, triggerRef, fade = true, onExitComplete }) {
   const isOpenRef = React.useRef(Boolean(isOpen));
   const controlsRef = React.useRef(null);
   const valuesRef = React.useRef(null);
@@ -131,7 +136,7 @@ export function useModalMotion({ node, isOpen, triggerRef, fade = true, onExitCo
 
   useIsomorphicLayoutEffect(() => {
     if (!node || node.nodeType !== 1 || !node.isConnected) return undefined;
-    originalStylesRef.current = originalStyles(node);
+    originalStylesRef.current = snapshot ?? modalStyleSnapshot(node);
     valuesRef.current = null;
     return () => {
       animationIdRef.current += 1;

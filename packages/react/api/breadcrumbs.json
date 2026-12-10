@@ -63,7 +63,7 @@
               },
               "required": false,
               "readonly": false,
-              "description": "Identifies the item. An item without one is identified by its position."
+              "description": "Identifies the item, and `onNavigate` reports it. Give every item a unique id. An item without one takes its position as its id, and a repeated id, or a position another item's id already holds, gets a numeric suffix in item order (`docs-1`)."
             },
             {
               "name": "label",
