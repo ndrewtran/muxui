@@ -122,7 +122,7 @@ const marksText = (page) => page.evaluate(() => window.marks.map(([label, time])
  */
 async function assertSwapPaints(page, from, to, message) {
   const paints = await page.evaluate(() => window.paints);
-  const both = paints.includes(`${from}+${to}`);
+  const both = paints.some((cards) => cards.split('+').length > 1);
   const arrived = paints.indexOf(to);
   const back = arrived >= 0 && paints.slice(arrived).some((cards) => cards.split('+').includes(from));
   assert.ok(arrived >= 0 && !both && !back, `${message} (paints ${paints.join(' > ')}; marks ${await marksText(page)})`);
