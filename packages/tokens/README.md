@@ -170,9 +170,9 @@ utility styles. The adapter also maps typography, spacing, shadows, easing,
 and transition durations. Tailwind's own theme values remain available.
 
 The isolated `tests/fixtures/tailwind-consumer` fixture compiles the real Mux
-stylesheet and exercises each supported namespace with Tailwind 4.1.13.
+stylesheet and exercises each supported namespace with its pinned Tailwind.
 The mapping follows Tailwind's [theme variable contract](https://tailwindcss.com/docs/theme)
-and its [transition-duration implementation](https://github.com/tailwindlabs/tailwindcss/blob/v4.1.13/packages/tailwindcss/src/utilities.ts).
+and its [transition-duration implementation](https://github.com/tailwindlabs/tailwindcss/blob/main/packages/tailwindcss/src/utilities.ts).
 
 ## Compile a theme stylesheet
 

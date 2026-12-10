@@ -10,7 +10,7 @@
     "@muxui/schema": "workspace:*",
     "@muxui/tokens": "workspace:*",
     "@muxui/tooling": "workspace:*",
-    "acorn": "8.18.0",
+    "acorn": "8.19.0",
     "css-tree": "3.2.1"
   },
   "scripts": {

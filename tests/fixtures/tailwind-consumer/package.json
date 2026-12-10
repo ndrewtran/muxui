@@ -6,7 +6,7 @@
     "check": "node check.mjs"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "4.1.13",
-    "tailwindcss": "4.1.13"
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
   }
 }

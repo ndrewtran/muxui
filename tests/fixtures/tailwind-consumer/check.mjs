@@ -46,4 +46,4 @@ assert.ok(layerBlocks.every((index, at) => index >= 0 && (at === 0 || index > la
 assert.ok(output.indexOf('@layer components{') < output.indexOf('.consumer-button{'));
 assert.ok(!output.includes('muxui.muxui'));
 await rm(tempRoot, { recursive: true, force: true });
-console.log('[tailwind-consumer] compiled isolated Tailwind 4.1.13 consumer with Mux variables and a consumer theme-variable override');
+console.log('[tailwind-consumer] compiled isolated Tailwind consumer with Mux variables and a consumer theme-variable override');
