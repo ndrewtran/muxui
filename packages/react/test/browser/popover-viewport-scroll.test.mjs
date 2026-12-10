@@ -112,7 +112,7 @@ async function tabTo(page, id, limit = 40) {
 }
 
 for (const engine of browserEngines()) {
-  test(`a tall Popover holds within the viewport and scrolls its content in ${engine}`, { timeout: 180_000 }, async (t) => {
+  test(`a tall Popover holds within the viewport and scrolls its content in ${engine}`, { timeout: 120_000 }, async (t) => {
     const server = await startServer({ entries: ['test/fixtures/popover-scroll-browser-entry.mjs'], pages: { '/popover-scroll.html': documentHtml } });
     let browser;
     try {
@@ -206,14 +206,19 @@ for (const engine of browserEngines()) {
           await page.waitForFunction((last) => document.querySelector('.muxui-popover').scrollTop > last, before);
         }
         // One more wheel, past the end. Once the page has the event, any scroll it chains to the page starts by the
-        // next frame.
+        // next frame. This catches a leak in Chromium and WebKit. Firefox keeps this wheel on the Popover within one
+        // wheel transaction, so there the check is a smoke check only.
         await page.evaluate(() => {
           window.wheelsPastEnd = 0;
           window.addEventListener('wheel', () => { window.wheelsPastEnd += 1; }, { passive: true });
         });
         await page.mouse.wheel(0, 600);
         await page.waitForFunction(() => window.wheelsPastEnd === 1);
-        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        // Two frames, or half a second where the page makes none.
+        await page.evaluate(() => Promise.race([
+          new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+          new Promise((resolve) => setTimeout(resolve, 500)),
+        ]));
         assert.ok(await atEnd(), 'the surface stays at its end');
         assert.equal(await page.evaluate(() => window.scrollY), 0, 'the page did not scroll');
         assert.equal(await page.locator('.muxui-popover').count(), 1, 'the Popover stays open');
