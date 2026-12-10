@@ -8,7 +8,6 @@ import { expanded, walkBothSchemes } from './pattern-agent-trace-probes.mjs';
 // Cross-engine proof that the agent trace's Task rows variant, loaded from its canonical catalog source through the
 // public `@muxui/react` entry, folds its rows and opens a row's details in place, shows visible focus in light and
 // dark, and never overflows the page horizontally down to 360 and 390 (E-BL1-04).
-// It keeps the block's one top-level test title per engine, as do its sibling pattern-agent-trace-*.test.mjs files.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const taskRows = await patternVariant('agent-trace', 'task-rows');
@@ -91,7 +90,7 @@ async function taskRowsTests(t, browser, url) {
 }
 
 for (const engine of browserEngines()) {
-  test(`agent trace keeps its thinking, tool calls, and task rows behavior in ${engine}`, { timeout: 120_000 }, async (t) => {
+  test(`agent trace Task rows variant folds its rows, opens a row in place, shows focus and fits the page in ${engine}`, { timeout: 120_000 }, async (t) => {
     const servers = [await startVariantServer(taskRows)];
     let browser;
     try {

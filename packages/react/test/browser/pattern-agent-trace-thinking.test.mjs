@@ -8,7 +8,6 @@ import { expanded, walkBothSchemes } from './pattern-agent-trace-probes.mjs';
 // Cross-engine proof that the agent trace's Thinking variant, loaded from its canonical catalog source through the
 // public `@muxui/react` entry, switches its trace kind by pointer and arrow keys and folds each step, shows visible
 // focus in light and dark, and never overflows the page horizontally down to 360 and 390 (E-BL1-04).
-// It keeps the block's one top-level test title per engine, as do its sibling pattern-agent-trace-*.test.mjs files.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const thinking = await patternVariant('agent-trace', 'thinking');
@@ -106,7 +105,7 @@ async function thinkingTests(t, browser, url) {
 }
 
 for (const engine of browserEngines()) {
-  test(`agent trace keeps its thinking, tool calls, and task rows behavior in ${engine}`, { timeout: 120_000 }, async (t) => {
+  test(`agent trace Thinking variant folds its steps, switches kinds, shows focus and fits the page in ${engine}`, { timeout: 120_000 }, async (t) => {
     const servers = [await startVariantServer(thinking)];
     let browser;
     try {

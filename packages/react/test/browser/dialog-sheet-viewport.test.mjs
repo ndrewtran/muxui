@@ -9,7 +9,7 @@ import { changes, LONG_TITLE, openSheet, popoverGap, reach, readSheet, slowDrag,
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`a Dialog presented as a sheet rests on the bottom edge, drags to dismiss, and keeps the Dialog contract in ${engine}`, { timeout: 120_000 }, async (t) => {
+  test(`a Dialog presented as a sheet follows its viewport and ends a drag when it changes in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withSheet(engine, async ({ withPage }) => {
       await t.test('narrowing the window during a drag ends the drag, so the rewrapped sheet neither trails the pointer nor dismisses', () => withPage({ wordy: true }, async (page) => {
         await openSheet(page);

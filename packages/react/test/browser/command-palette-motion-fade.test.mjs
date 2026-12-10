@@ -13,7 +13,7 @@ import { withMotion } from './command-palette-motion-fixture.mjs';
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`CommandPalette translucent Popup keeps the page behind it blurred while it opens and closes in ${engine}`, { timeout: 120_000 }, async (t) => {
+  test(`CommandPalette translucent Popup and Backdrop keep full opacity while opaque ones still fade in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withMotion(engine, async ({ open, cycle }) => {
       await t.test('the Popup and Backdrop keep full opacity while the Popup slides and scales and the scrim fades', async () => {
         for (const query of ['translucent&scrim', 'translucent']) {

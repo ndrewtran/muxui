@@ -9,7 +9,7 @@ import { countResizes, duringEntry, openInner, openSheet, popoverGap, readSheet,
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`a Dialog presented as a sheet rests on the bottom edge, drags to dismiss, and keeps the Dialog contract in ${engine}`, { timeout: 120_000 }, async (t) => {
+  test(`overlays inside a Dialog presented as a sheet sit above it and keep their size and place in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withSheet(engine, async ({ withPage }) => {
       await t.test('a Popover opened inside the sheet sits above it and closes first', () => withPage({}, async (page) => {
         await openSheet(page);

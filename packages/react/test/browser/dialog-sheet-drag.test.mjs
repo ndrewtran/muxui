@@ -11,7 +11,7 @@ import { changes, duringEntry, flick, openSheet, reach, readSheet, slowDrag, VIE
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
-  test(`a Dialog presented as a sheet rests on the bottom edge, drags to dismiss, and keeps the Dialog contract in ${engine}`, { timeout: 120_000 }, async (t) => {
+  test(`a Dialog presented as a sheet closes like a Dialog and drags to dismiss in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withSheet(engine, async ({ withPage }) => {
       await t.test('Escape and an outside press close the sheet as they close a Dialog, and the sheet slides out without fading', () => withPage({}, async (page) => {
         await openSheet(page);
