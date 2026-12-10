@@ -144,16 +144,6 @@ function installRuntimeDom() {
   }
   dom.window.ResizeObserver = ResizeObserverMock;
   dom.window.CSS ??= { escape: (value) => String(value) };
-  dom.window.matchMedia ??= () => ({
-    matches: false,
-    media: '',
-    onchange: null,
-    addEventListener() {},
-    removeEventListener() {},
-    addListener() {},
-    removeListener() {},
-    dispatchEvent: () => false,
-  });
   dom.window.PointerEvent ??= dom.window.MouseEvent;
   // React Aria scrolls a focused option into view; jsdom has no layout to scroll.
   dom.window.Element.prototype.scrollTo ??= () => {};

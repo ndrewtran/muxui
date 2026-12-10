@@ -14,32 +14,18 @@ class ResizeObserverStub {
   disconnect() {}
 }
 
-function matchMediaStub() {
-  return {
-    matches: false,
-    media: '',
-    onchange: null,
-    addEventListener() {},
-    removeEventListener() {},
-    addListener() {},
-    removeListener() {},
-    dispatchEvent: () => false,
-  };
-}
-
 /**
  * Makes a JSDOM window the global browser environment for a React test and
  * returns `restore()`, which puts back every replaced global and closes the window.
  *
  * `globals` exposes extra window properties, such as `File` or `Blob`, that
- * would otherwise keep their Node implementations. `layoutStubs` adds inert
- * `ResizeObserver` and `matchMedia` for positioning code that jsdom lacks.
+ * would otherwise keep their Node implementations. `layoutStubs` adds an inert
+ * `ResizeObserver` for positioning code, which jsdom lacks.
  */
 export function installDom(dom, { globals = [], layoutStubs = false } = {}) {
   const { window } = dom;
   if (layoutStubs) {
     window.ResizeObserver = ResizeObserverStub;
-    window.matchMedia ??= matchMediaStub;
   }
   const elementInterfaces = Object.getOwnPropertyNames(window).filter((name) => /^(?:HTML|SVG)\w*Element$/u.test(name));
   const names = [...new Set([...sharedGlobals, ...elementInterfaces, ...globals, ...(layoutStubs ? ['ResizeObserver'] : [])])];

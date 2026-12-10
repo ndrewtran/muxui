@@ -21,7 +21,6 @@ test('ThemePicker\'s Controlled story controls Random as well as the theme', asy
   const globals = ['window', 'document', 'Node', 'NodeFilter', 'Element', 'HTMLElement', 'SVGElement', 'HTMLInputElement', 'HTMLButtonElement', 'Event', 'MouseEvent', 'PointerEvent', 'KeyboardEvent', 'FocusEvent', 'getComputedStyle', 'MutationObserver', 'CSS'];
   const previous = new Map(globals.map((name) => [name, globalThis[name]]));
   dom.window.PointerEvent ??= dom.window.MouseEvent;
-  dom.window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
   for (const name of globals) globalThis[name] = dom.window[name];
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const host = dom.window.document.querySelector('#root');
