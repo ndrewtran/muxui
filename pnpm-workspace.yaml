@@ -42,6 +42,3 @@ overrides:
   '@tiptap/pm': 3.35.2
   '@tiptap/react': 3.35.2
   '@tiptap/starter-kit': 3.35.2
-  # The editor's undo history stays on the release before undo and redo began restoring a caret near the change, which
-  # loses the marks the link command holds at the caret after a new label.
-  prosemirror-history: 1.5.1
