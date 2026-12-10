@@ -1061,6 +1061,8 @@ interface PreviewEntry {
   readonly ancestors: readonly PreviewEntry[];
   /** Whether the preview is rendered open. */
   open: boolean;
+  /** Whether a close has been asked for and is waiting out closeDelay. */
+  readonly closing: boolean;
   /** Closes at once, with no hold and no exit animation: an unrelated preview is opening. */
   closeNow(): void;
   /** A nested preview closed: a close this preview held goes ahead unless the pointer or focus is back on it. */
@@ -1069,13 +1071,13 @@ interface PreviewEntry {
 
 /**
  * Mux's own registry of previews, kept apart from React Aria's tooltip registry, so a Tooltip neither closes a preview
- * nor shares its warm-up. As React Aria's registry did between previews: one preview is open at a time, so a preview
- * that starts to open closes the others at once, except the previews nested in it or holding it; and while the group
- * is warm, the next preview opens at once, with no enter or exit animation.
+ * nor shares its warm-up. As React Aria's registry did between previews: one unrelated preview is open at a time, so a
+ * preview that starts to open closes the others at once, except the previews nested in it or holding it; and while the
+ * group is warm, the next preview opens at once, with no enter or exit animation. A disabled preview takes no part.
  */
 const previewRegistry: { entries: PreviewEntry[]; warm: boolean; cooldown: Timer | undefined } = { entries: [], warm: false, cooldown: undefined };
 // React Aria's TOOLTIP_COOLDOWN (react-stately useTooltipTriggerState): the group stays warm this long after a close is
-// asked for, or for the preview's closeDelay when that is longer.
+// asked for, or for the preview's closeDelay when that is longer, counted from the request.
 const PREVIEW_COOLDOWN = 500;
 
 // A warm swap's enter or exit runs with no transition instead of being skipped. React Aria's shouldSkipAnimation would
@@ -1091,8 +1093,9 @@ function coolPreviews(ms: number) {
   if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
   previewRegistry.cooldown = setTimeout(() => {
     previewRegistry.cooldown = undefined;
-    // A preview still open keeps the group warm; its own close request starts the next cooldown.
-    if (!previewRegistry.entries.some((entry) => entry.open)) previewRegistry.warm = false;
+    // A preview still open, and not waiting to close, keeps the group warm; its own close request starts the next
+    // cooldown.
+    if (!previewRegistry.entries.some((entry) => entry.open && !entry.closing)) previewRegistry.warm = false;
   }, ms);
 }
 
@@ -1113,7 +1116,7 @@ const PreviewAncestorsContext = /*#__PURE__*/ React.createContext<readonly Previ
  * overlay or a nested preview is open; once neither holds, the close goes ahead after `closeDelay` unless focus or the
  * pointer is back on the preview or its trigger.
  */
-function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { isOpen: boolean; onOpenChange: (open: boolean) => void; delay: number; closeDelay: number }) {
+function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disabled }: { isOpen: boolean; onOpenChange: (open: boolean) => void; delay: number; closeDelay: number; disabled: boolean }) {
   const ancestors = React.useContext(PreviewAncestorsContext);
   // The rendered open state, and an answer reported this tick that React has not rendered yet.
   const openRef = React.useRef(isOpen);
@@ -1123,6 +1126,8 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
   onOpenChangeRef.current = onOpenChange;
   const delaysRef = React.useRef({ delay, closeDelay });
   delaysRef.current = { delay, closeDelay };
+  const disabledRef = React.useRef(disabled);
+  disabledRef.current = disabled;
   const triggerRef = React.useRef<HTMLElement>(null);
   const popoverRef = React.useRef<HTMLElement>(null);
   const openTimer = React.useRef<Timer | undefined>(undefined);
@@ -1160,12 +1165,13 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
       for (const other of [...previewRegistry.entries]) if (!relatedPreviews(entry, other)) other.closeNow();
     };
     // Leaves the registry, by any route: a held ancestor may now close, and the previews cool down unless one is open.
+    // A cooldown already running counts from its close request, so leaving does not restart it.
     const leave = () => {
       const index = previewRegistry.entries.indexOf(entry);
       if (index < 0) return;
       previewRegistry.entries.splice(index, 1);
       for (const ancestor of entry.ancestors) ancestor.release();
-      coolPreviews(PREVIEW_COOLDOWN);
+      if (previewRegistry.cooldown === undefined) coolPreviews(PREVIEW_COOLDOWN);
     };
     // Focus is still on the element in a nested overlay that last took it; a lost blur cannot leave this set.
     const nestedFocus = () => {
@@ -1175,6 +1181,8 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
     const held = () => nestedFocus() || previewRegistry.entries.some((other) => other.open && other.ancestors.includes(entry));
     const engaged = () => [triggerRef.current, popoverRef.current].some((node) => node && (node.contains(node.ownerDocument.activeElement) || node.matches(':hover')));
     const show = (skipAnimation: boolean) => {
+      // An open that was waiting out its delay when the preview became disabled.
+      if (disabledRef.current) return;
       clear(openTimer);
       clear(closeTimer);
       heldRef.current = false;
@@ -1199,7 +1207,10 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
       setInstantFor(undefined);
       report(false);
     };
+    // A disabled preview neither opens nor closes: it registers nothing, so it closes no other preview, and it starts or
+    // extends no cooldown. React Aria's hook is not disabled with it, as that would block the trigger's own press.
     const open = (immediate?: boolean) => {
+      if (disabledRef.current) return;
       const { delay } = delaysRef.current;
       const warm = previewRegistry.warm;
       // As React Aria does, a preview starting to open closes the unrelated ones at once, before its delay.
@@ -1211,6 +1222,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
       }
     };
     const close = (immediate?: boolean) => {
+      if (disabledRef.current) return;
       clear(openTimer);
       coolPreviews(Math.max(PREVIEW_COOLDOWN, delaysRef.current.closeDelay));
       // A cancelled open leaves the registry.
@@ -1222,6 +1234,9 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
     const entry: PreviewEntry = {
       ancestors,
       open: false,
+      get closing() {
+        return closeTimer.current !== undefined;
+      },
       closeNow() {
         clear(openTimer);
         clear(closeTimer);
@@ -1312,7 +1327,7 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
     const geometry = overlayGeometry({ placement, offset, crossOffset, shouldFlip, containerPadding }, PREVIEW_GEOMETRY, 'PreviewTrigger');
     const adapter = useDisabledTimedOverlay({ disabled, open, defaultOpen, onOpenChange });
     const normalizedTrigger = overlayTrigger(trigger, { disabled, className: undefined, markPending: adapter.markPending, clearPending: adapter.clearPending });
-    const preview = usePreviewTriggerState({ isOpen: adapter.isOpen, onOpenChange: adapter.handleOpenChange, delay: normalizedDelay, closeDelay: normalizedCloseDelay });
+    const preview = usePreviewTriggerState({ isOpen: adapter.isOpen, onOpenChange: adapter.handleOpenChange, delay: normalizedDelay, closeDelay: normalizedCloseDelay, disabled });
     const { triggerProps, popoverProps } = usePreviewTrigger({ triggerRef: preview.triggerRef, popoverRef: preview.popoverRef }, preview.previewState);
     // The preview portals out of the trigger's scope, so like every overlay it reflects a reduced-motion result onto the
     // shared marker, for the motion rules and motion code inside it.
