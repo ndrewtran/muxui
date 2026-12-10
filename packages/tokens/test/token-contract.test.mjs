@@ -453,6 +453,16 @@ test('motion compositions preserve references and regenerate spring CSS from the
       },
     },
   }), /MUXUI_TOKEN_MOTION_TRANSITION_TOPOLOGY/u);
+  // Leaving out the spring the token declares breaks its topology too, even with the authored duration and an easing in its place.
+  assert.throws(() => compileWebTheme(source, {
+    overrides: {
+      'semantic.motion.interaction-transition': {
+        type: 'transition',
+        unit: 'structured',
+        value: { kind: 'transition', duration: 'semantic.motion.interaction-duration', easing: 'semantic.motion.interaction-easing' },
+      },
+    },
+  }), /MUXUI_TOKEN_MOTION_TRANSITION_TOPOLOGY/u);
   const native = compileNativeTheme(source, { profile: 'native.ios' });
   assert.ok(native.diagnostics.some(({ id, code }) => id === 'semantic.motion.interaction-transition' && code === 'MUXUI_TOKEN_TRANSITION_NATIVE_DEFERRED'));
 });

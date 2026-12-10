@@ -277,6 +277,26 @@ test('the declarations and the catalog agree on every prop, event and named type
   assert.equal(result.counts.families, DERIVED_API_COMPONENTS.length, 'every derived family is compared');
 });
 
+const partOf = (map, file, exportName, member = null) => map.get(file).exports.find(({ name }) => name === exportName).parts.find((part) => (part.member ?? null) === member);
+
+// Each change makes the model disagree with the catalog in one way, and the check must say so.
+const CATALOG_CONTROLS = [
+  ['a required prop becomes optional', (map) => { partOf(map, 'disclosure.json', 'Disclosure').members.find(({ name }) => name === 'title').optional = true; }, /disclosure\.title: catalog required true, declared false/u],
+  ['a prop type changes', (map) => { partOf(map, 'resizable.json', 'Resizable').members.find(({ name }) => name === 'keyboardStep').type = 'string'; }, /resizable\.keyboardStep: catalog type number, declared string/u],
+  ['a part goes missing', (map) => { const entry = map.get('menu.json').exports.find(({ name }) => name === 'Menu'); entry.parts = entry.parts.filter(({ member }) => member !== 'Item'); }, /menu\.item: the model has no part Menu\.Item/u],
+];
+
+for (const [change, mutate, expected] of CATALOG_CONTROLS) {
+  test(`the catalog check can fail: ${change}`, () => {
+    const mutated = clone(files);
+    mutate(mutated);
+    // A change is caught as a problem, or as a difference the pinned list does not hold.
+    const { problems, differences } = crossCheckDerived({ files: mutated });
+    const raised = [...problems, ...differences.filter((difference) => !EXPLAINED_DIFFERENCES.includes(difference))];
+    assert.ok(raised.some((entry) => expected.test(entry)), `${expected}\n${raised.join('\n')}`);
+  });
+}
+
 // ---- 5. the compiler ------------------------------------------------------------------------------
 
 const typedEntries = inventory.entries.filter(({ untyped }) => !untyped).map(({ key }) => key);
