@@ -136,13 +136,23 @@ for (const engine of browserEngines()) {
         assert.equal(await page.getByRole('button', { name: 'Own disabled', disabled: true }).count(), 1, 'the trigger disabled by its own prop stays disabled');
         assert.deepEqual(await opacities(page), { 'Choose images': '1', Browse: '1', 'Own disabled': '0.45', 'Div trigger': '1', 'Link trigger': '1', 'Nested images': '1' }, 'outside a disabled zone only the trigger disabled by its own prop dims');
         const file = { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('png') };
-        for (const [name, key] of [['Choose images', 'Enter'], ['Browse', 'Space'], ['Div trigger', 'Enter'], ['Nested images', 'Space']]) {
+        // Playwright turns Chrome's file chooser interception on when the page gains its first filechooser listener
+        // and off when it loses the last, without waiting for Chrome. A key press sent straight after can reach the
+        // page first, and that picker then opens outside interception, unseen by the test. One listener held across the loop keeps
+        // interception on, and the round trip after adding it reaches the page behind the command that turns it on.
+        const keepIntercepting = () => {};
+        page.on('filechooser', keepIntercepting);
+        await page.evaluate(() => {});
+        const pressed = [['Choose images', 'Enter'], ['Browse', 'Space'], ['Div trigger', 'Enter'], ['Nested images', 'Space']];
+        for (const [index, [name, key]] of pressed.entries()) {
           await byText(name).focus();
           const chooser = page.waitForEvent('filechooser');
           await page.keyboard.press(key);
           await (await chooser).setFiles(file);
+          // The page has recorded this selection before the next trigger is pressed.
+          await page.waitForFunction((count) => window.selections.length === count, index + 1);
         }
-        await page.waitForFunction(() => window.selections.length === 4);
+        page.off('filechooser', keepIntercepting);
         assert.deepEqual(await page.evaluate(() => window.selections), [['text', 'photo.png'], ['element', 'photo.png'], ['div', 'photo.png'], ['nested', 'photo.png']]);
 
         // Disabling the zone again takes the triggers back out.
