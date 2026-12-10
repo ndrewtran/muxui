@@ -132,7 +132,8 @@ export const reviewedAriaImports = Object.freeze([
   'react-aria/FocusScope:FocusScope', 'react-aria/mergeRefs:mergeRefs', 'react-aria/private/focus/FocusScope:createFocusManager',
   'react-aria/private/interactions/PressResponder:ClearPressResponder', 'react-aria/private/interactions/useFocusable:FocusableProvider',
   'react-aria/private/interactions/useFocusVisible:getInteractionModality', 'react-aria/private/utils/isFocusable:isFocusable',
-  'react-aria/private/utils/runAfterTransition:runAfterTransition', 'react-aria/useInteractOutside:useInteractOutside',
+  'react-aria/private/utils/isFocusable:isTabbable', 'react-aria/private/utils/runAfterTransition:runAfterTransition',
+  'react-aria/useInteractOutside:useInteractOutside',
   'react-aria/usePreviewTrigger:usePreviewTrigger', 'react-aria:UNSAFE_PortalProvider', 'react-aria:useField',
 ]);
 

@@ -23,7 +23,7 @@ import type { DropEvent } from 'react-aria/useDrop';
 import { FocusableProvider } from 'react-aria/private/interactions/useFocusable';
 // The modality useToastRegion uses; React Aria exports it only from this subpath.
 import { getInteractionModality } from 'react-aria/private/interactions/useFocusVisible';
-import { isFocusable } from 'react-aria/private/utils/isFocusable';
+import { isFocusable, isTabbable } from 'react-aria/private/utils/isFocusable';
 import { runAfterTransition } from 'react-aria/private/utils/runAfterTransition';
 import { Button as MuxUIButton } from './button.ts';
 import { overlayGeometry, normalizeBoolean, normalizeNonNegativeFinite } from './overlay-positioning.mjs';
@@ -740,6 +740,8 @@ function useColorScope(source: () => Element | null, read: (node: Element) => Co
 
 interface PopoverSurfaceProps {
   modal: boolean;
+  /** Whether the Popover is requested open; false while it stays mounted for its exit animation. */
+  open: boolean;
   surfaceRef: RefObject<HTMLElement | null>;
   children?: ReactNode;
   onPointerDownCapture: () => void;
@@ -768,8 +770,49 @@ function revealFocusInScrollPadding(event: FocusEvent<HTMLElement>) {
   if (above || below) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-function PopoverSurface({ modal, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
+/** Whether Tab can reach anything inside `element`. isTabbable counts a control in a disabled fieldset, which Tab skips. */
+function hasTabbable(element: HTMLElement) {
+  for (const node of element.querySelectorAll('*')) {
+    if (isTabbable(node) && !node.matches(':disabled')) return true;
+  }
+  return false;
+}
+
+// Attributes that can change whether a descendant is tabbable; the filter keeps React Aria's data-* churn out.
+const TABBABLE_ATTRIBUTES = ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable', 'class', 'style', 'open'];
+
+/**
+ * Gives a scrolling overlay surface a tab stop while its content overflows and holds nothing Tab can reach (#572), so
+ * the keyboard can reach and scroll it. The surface's height is min(content, the cap React Aria sets), so a change that
+ * crosses the overflow threshold resizes the surface itself and one ResizeObserver on it is enough. Its first report
+ * also corrects a first measure taken before React Aria clamps the positioner.
+ */
+function useScrollTabStop(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [tabStop, setTabStop] = React.useState(false);
+  React.useEffect(() => {
+    const element = ref.current;
+    if (!enabled || !element) return undefined;
+    // One pixel of slack keeps rounding from adding a stop.
+    const update = () => setTabStop(element.scrollHeight - element.clientHeight > 1 && !hasTabbable(element));
+    update();
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    resizeObserver?.observe(element);
+    const mutationObserver = new MutationObserver(update);
+    mutationObserver.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: TABBABLE_ATTRIBUTES });
+    return () => {
+      resizeObserver?.disconnect();
+      mutationObserver.disconnect();
+      setTabStop(false);
+    };
+  }, [ref, enabled]);
+  return enabled && tabStop;
+}
+
+function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
   useOpenerFocusFallback();
+  // Only a non-modal surface takes the stop: a modal one already takes focus when it opens. A surface that loses the
+  // stop while focused keeps focus, since only the tab index changes.
+  const tabStop = useScrollTabStop(surfaceRef, !modal && open);
   React.useEffect(() => {
     const surface = surfaceRef.current;
     if (modal && surface && !surface.contains(surface.ownerDocument.activeElement)) {
@@ -780,7 +823,7 @@ function PopoverSurface({ modal, surfaceRef, children, onPointerDownCapture, ...
   // The enclosing RAC Popover remains the focus-restoration owner.
   return React.createElement(FocusScope, {
     contain: modal,
-    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding }, children),
+    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: tabStop ? 0 : -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding }, children),
   });
 }
 
@@ -852,6 +895,7 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
     shouldCloseOnInteractOutside: dismissable ? undefined : () => false,
   }, React.createElement(PopoverSurface, {
     modal,
+    open,
     surfaceRef,
     // Capture phase: RAC's usePress stops pointerdown propagation.
     onPointerDownCapture: () => {
