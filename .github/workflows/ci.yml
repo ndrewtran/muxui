@@ -80,7 +80,7 @@ jobs:
             shard: 1/2
             timeout: 30
             container: &playwright-image
-              image: mcr.microsoft.com/playwright:v1.62.1-noble
+              image: mcr.microsoft.com/playwright:v1.65.2-noble
               options: --user 1001 --init
           - { job: browser firefox 2/2, tests: cross-engine, engine: firefox, shard: 2/2, timeout: 30, container: *playwright-image }
           - { job: browser webkit 1/2, tests: cross-engine, engine: webkit, shard: 1/2, timeout: 30, container: *playwright-image }
