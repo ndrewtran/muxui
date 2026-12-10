@@ -64,10 +64,12 @@ Chromium-only. Each job passes its list to `node --test --test-concurrency=1
 --test-shard=<n>/<total>`, which sorts the files and keeps every n-th, so the
 shards of a list never overlap and together run all of it. Chromium uses the
 runner's Chrome; Firefox and WebKit run in Playwright's container image, which
-has their builds and system libraries, inside a 30-minute job, and a test holds
-the image tag to the `playwright-core` version `packages/react` pins. The Storybook jobs run with
+has their builds and system libraries, and a test holds the image tag to the
+`playwright-core` version `packages/react` pins. The Storybook jobs run with
 `MUXUI_STORYBOOK_AUDIT_EVENT=check:all`, `MUXUI_STORYBOOK_AUDIT_FORCE=1`, and no
-family or story selection. Check steps are limited to 20 minutes.
+family or story selection. Each job's time limit is twice its slowest time in
+recent green runs, up to 15 minutes; the cross-engine browser jobs, which 15
+minutes would barely fit, get 1.25 times their slowest time until they are split.
 
 The aggregate `check` job passes only when `generate` and every other job
 passed; a failed, cancelled, or skipped job fails it. The job names other than

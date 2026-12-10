@@ -25,12 +25,16 @@ env:
   # their standalone prerequisite generation (prepare-prerequisites.mjs).
   MUXUI_PREREQUISITES_READY: '1'
 
+# Each job's time limit is twice its slowest time in recent green runs, rounded
+# up to a minute and at most 15. Where 15 would leave less than a quarter over
+# the slowest time (the cross-engine browser jobs, until they are split), the
+# limit is 1.25 times that time instead.
 jobs:
   # Generates every projection once, in dependency order, proves the tree is
   # still clean, and hands the git-ignored output to every other job as one tar.
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 3
     outputs:
       artifact: ${{ steps.tar.outputs.artifact }}
     steps:
@@ -101,14 +105,13 @@ jobs:
     # Entries with a `container` run in it; '' (no container) keeps the rest on
     # the runner host.
     container: ${{ matrix.container || '' }}
-    # Firefox and WebKit jobs add an allowance for the image pull and a cold
-    # pnpm install.
-    timeout-minutes: ${{ matrix.timeout || 20 }}
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - job: packages
+            timeout: 11
             checks: |
               pnpm --filter @muxui/schema run test
               pnpm --filter @muxui/tokens run test
@@ -117,16 +120,19 @@ jobs:
               pnpm --dir tests/fixtures/tailwind-consumer install --ignore-workspace --frozen-lockfile
               pnpm --dir tests/fixtures/tailwind-consumer run check
           - job: apps
+            timeout: 10
             checks: |
               pnpm --filter @muxui/docs run check
               pnpm --filter @muxui/react-playground run check
               pnpm --filter @muxui/scale run check
             generate-check: true
           - job: tooling
+            timeout: 4
             checks: |
               pnpm --filter @muxui/repository-policy run check
               pnpm --filter @muxui/figma run check
           - job: react
+            timeout: 15
             checks: pnpm --filter @muxui/react run test
           # React browser tests: files that call browserEngines() run in every
           # engine, the rest in Chromium only (src/browser-test-files.mjs).
@@ -136,35 +142,39 @@ jobs:
           # packages/react pins; a repository-policy test holds them together.
           # uid 1001 is the runner's user, so the job owns the workspace and HOME
           # (Firefox refuses a HOME another user owns); --init reaps browser processes.
-          - { job: browser chromium 1/2, tests: cross-engine, engine: chromium, shard: 1/2 }
-          - { job: browser chromium 2/2, tests: cross-engine, engine: chromium, shard: 2/2 }
+          - { job: browser chromium 1/2, timeout: 18, tests: cross-engine, engine: chromium, shard: 1/2 }
+          - { job: browser chromium 2/2, timeout: 18, tests: cross-engine, engine: chromium, shard: 2/2 }
           - job: browser firefox 1/2
+            timeout: 22
             tests: cross-engine
             engine: firefox
             shard: 1/2
-            timeout: 30
             container: &playwright-image
               image: mcr.microsoft.com/playwright:v1.64.1-noble
               options: --user 1001 --init
-          - { job: browser firefox 2/2, tests: cross-engine, engine: firefox, shard: 2/2, timeout: 30, container: *playwright-image }
-          - { job: browser webkit 1/2, tests: cross-engine, engine: webkit, shard: 1/2, timeout: 30, container: *playwright-image }
-          - { job: browser webkit 2/2, tests: cross-engine, engine: webkit, shard: 2/2, timeout: 30, container: *playwright-image }
-          - { job: browser chromium-only 1/3, tests: chromium-only, shard: 1/3 }
-          - { job: browser chromium-only 2/3, tests: chromium-only, shard: 2/3 }
-          - { job: browser chromium-only 3/3, tests: chromium-only, shard: 3/3 }
+          - { job: browser firefox 2/2, timeout: 22, tests: cross-engine, engine: firefox, shard: 2/2, container: *playwright-image }
+          - { job: browser webkit 1/2, timeout: 19, tests: cross-engine, engine: webkit, shard: 1/2, container: *playwright-image }
+          - { job: browser webkit 2/2, timeout: 18, tests: cross-engine, engine: webkit, shard: 2/2, container: *playwright-image }
+          - { job: browser chromium-only 1/3, timeout: 14, tests: chromium-only, shard: 1/3 }
+          - { job: browser chromium-only 2/3, timeout: 12, tests: chromium-only, shard: 2/3 }
+          - { job: browser chromium-only 3/3, timeout: 15, tests: chromium-only, shard: 3/3 }
           # Scale's browser checks; the docs one builds the docs site first.
           - job: browser scale
+            timeout: 15
             checks: |
               pnpm --filter @muxui/scale run check:browser
               pnpm --filter @muxui/scale run check:browser:docs
           - job: storybook-a11y
+            timeout: 15
             storybook: a11y
           - job: storybook
+            timeout: 9
             storybook: other
           # The published packages claim Node >=24.19.0 <27 but the toolchain is
           # Node 24: pack the release candidate on it as the release does, then
           # install and run it on the newest claimed Node (release-node-consumer.mjs).
           - job: node-26-consumer
+            timeout: 8
             consumer-node: 26.13.1
     steps:
       - *checkout
@@ -192,19 +202,16 @@ jobs:
       # reports every failing step; none runs without the generated output.
       - name: Package checks
         if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.checks != '' }}
-        timeout-minutes: 20
         run: ${{ matrix.checks }}
 
       # Regenerates from the committed tree and compares; `generate` alone could
       # repair stale projections instead of failing on them.
       - name: Generation identity
         if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.generate-check }}
-        timeout-minutes: 20
         run: pnpm generate:check
 
       - name: React browser tests
         if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.tests != '' }}
-        timeout-minutes: 20
         env:
           TESTS: ${{ matrix.tests }}
           SHARD: ${{ matrix.shard }}
@@ -218,7 +225,6 @@ jobs:
       # The full Storybook audit: no family, story, or proof selection.
       - name: Storybook tests
         if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.storybook != '' }}
-        timeout-minutes: 20
         env:
           SUITE: ${{ matrix.storybook }}
           MUXUI_STORYBOOK_AUDIT_EVENT: check:all
@@ -243,7 +249,6 @@ jobs:
       - name: Pack release candidate
         id: pack
         if: ${{ !cancelled() && steps.generated.outcome == 'success' && matrix.consumer-node != '' }}
-        timeout-minutes: 20
         run: |
           set -euo pipefail
           node tooling/audits/repository-policy/src/release-prepare.mjs 2>&1 | tee "$RUNNER_TEMP/release-prepare.log"
@@ -256,7 +261,6 @@ jobs:
 
       - name: Release consumer on the newest claimed Node
         if: steps.pack.outcome == 'success'
-        timeout-minutes: 20
         env:
           CANDIDATE_DIR: ${{ steps.pack.outputs.dir }}
         run: node tooling/audits/repository-policy/src/release-node-consumer.mjs "$CANDIDATE_DIR"
@@ -268,7 +272,7 @@ jobs:
     needs: run
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     steps:
       - name: Require every job to pass
         env:
