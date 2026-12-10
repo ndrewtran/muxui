@@ -61,6 +61,22 @@ export async function awaitFontsAndFrames(page) {
   await page.evaluate(() => document.fonts.ready.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
 }
 
+/**
+ * Keeps file chooser interception on until the returned release is called.
+ * Playwright switches the browser's interception in the background when a page
+ * gains its first `filechooser` listener and when it loses its last, and a test
+ * does not wait for it, so a key press sent straight after
+ * `waitForEvent('filechooser')` can arrive first and open the picker unseen.
+ * This holds one listener, and its round trip reaches the page behind the
+ * command that turns interception on.
+ */
+export async function holdFileChooserInterception(page) {
+  const hold = () => {};
+  page.on('filechooser', hold);
+  await page.evaluate(() => {});
+  return () => page.off('filechooser', hold);
+}
+
 // The union of bare dependencies the browser fixtures import.
 const optimizeDepsInclude = [
   'react',
