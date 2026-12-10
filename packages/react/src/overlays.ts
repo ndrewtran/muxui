@@ -33,7 +33,7 @@ import { AriaDropZone, AriaModalOverlay, AriaPopover, AriaTooltip, AriaToast, Ar
 import type { DropItem, ModalOverlayProps, QueuedToast, TooltipProps as AriaTooltipProps } from 'react-aria-components';
 import { DialogMotion } from './dialog-motion.mjs';
 import { PopoverMotion } from './popover-motion.mjs';
-import { observeReducedMotion } from './motion.mjs';
+import { endAnimation, observeReducedMotion } from './motion.mjs';
 import { observeAncestorAttributes } from './motion-geometry.mjs';
 import { useMotionLayout, useMotionLifecycle } from './motion-components.mjs';
 import { IconButton } from './supplemental/icon-button.ts';
@@ -486,16 +486,6 @@ interface DialogOverlayProps {
   state: DialogTriggerState;
   insideTrigger: boolean;
   originRef: RefObject<Element | null>;
-}
-
-// Jumps an animation to its end, as reduced motion wants. React Aria waits for an exiting overlay's animations to
-// finish before it unmounts it, and a cancelled one never does, so an animation that can end is finished; only one
-// with no finite end, which finish() would throw on, is cancelled.
-function endAnimation(animation: Animation) {
-  const rate = animation.playbackRate;
-  const end = animation.effect?.getComputedTiming().endTime;
-  if (rate < 0 || (rate > 0 && typeof end === 'number' && Number.isFinite(end))) animation.finish();
-  else animation.cancel();
 }
 
 function DialogOverlay({ dismissable, presentation, backdropClassName, children, state, insideTrigger, originRef }: DialogOverlayProps) {

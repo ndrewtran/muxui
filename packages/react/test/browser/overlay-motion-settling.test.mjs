@@ -6,9 +6,9 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // hides a modal with inline styles until it is ready, which on a touch device is frames later, and the motion must not
 // keep those styles as the ones it settles back to. Each opening leaves no inline opacity, clip, clip-path or mask on the
 // popup or the backdrop. Reduced motion turned on while an overlay exits still lets the exit end, so the overlay leaves
-// the page: the AlertDialog, CommandPalette and Dialog backdrops (a Dialog centred and as a sheet), the Tooltip, the
-// DatePicker popover, which Motion animates itself, and the MultiSelect popup, which exits on CSS keyframes. Runs in
-// every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// the page: the AlertDialog, CommandPalette (opaque, and translucent, whose backdrop fades its scrim colour) and Dialog
+// backdrops (a Dialog centred and as a sheet), the Tooltip, the DatePicker popover, which Motion animates itself, and the
+// MultiSelect popup, which exits on CSS keyframes. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `
 import React from 'react';
@@ -28,6 +28,14 @@ function Controlled({ render }) {
   return render(open, setOpen);
 }
 const controlledDialog = (presentation) => () => h(Controlled, { render: (open, setOpen) => h(Dialog, { open, onOpenChange: setOpen, presentation, title: 'Review changes', trigger: h('button', { id: 'trigger', type: 'button' }, 'Open dialog') }, h('p', null, 'Dialog body')) });
+const palette = (translucent) => h(CommandPalette.Root, null,
+  h(CommandPalette.Trigger, { id: 'trigger' }, 'Commands'),
+  h(CommandPalette.Backdrop, { scrim: true }, h(CommandPalette.Popup, { translucent },
+    h(CommandPalette.Title, null, 'Commands'),
+    h(CommandPalette.Close, { id: 'close' }),
+    h(CommandPalette.Content, null,
+      h(CommandPalette.SearchField, null, h(CommandPalette.Input, { placeholder: 'Search commands' })),
+      h(CommandPalette.ListBox, null, h(CommandPalette.Item, { id: 'alpha', title: 'Alpha' }))))));
 const overlays = {
   alert: () => h(AlertDialog.Root, null,
     h(AlertDialog.Trigger, { id: 'trigger' }, 'Delete item'),
@@ -35,14 +43,8 @@ const overlays = {
       h(AlertDialog.Title, null, 'Delete item?'),
       h(AlertDialog.Description, null, 'This cannot be undone.'),
       h(AlertDialog.Actions, null, h(AlertDialog.Close, { id: 'close' }, 'Cancel')))))),
-  palette: () => h(CommandPalette.Root, null,
-    h(CommandPalette.Trigger, { id: 'trigger' }, 'Commands'),
-    h(CommandPalette.Backdrop, { scrim: true }, h(CommandPalette.Popup, null,
-      h(CommandPalette.Title, null, 'Commands'),
-      h(CommandPalette.Close, { id: 'close' }),
-      h(CommandPalette.Content, null,
-        h(CommandPalette.SearchField, null, h(CommandPalette.Input, { placeholder: 'Search commands' })),
-        h(CommandPalette.ListBox, null, h(CommandPalette.Item, { id: 'alpha', title: 'Alpha' })))))),
+  palette: () => palette(false),
+  translucent: () => palette(true),
   tooltip: () => h(Controlled, { render: (open, setOpen) => h(Tooltip, { open, onOpenChange: setOpen, delay: 0, trigger: h('button', { id: 'trigger', type: 'button' }, 'Info'), content: 'Helpful description' }) }),
   dialog: controlledDialog('center'),
   sheet: controlledDialog('sheet'),
@@ -147,13 +149,13 @@ for (const engine of browserEngines()) {
   });
 
   const exitCases = {
-    'AlertDialog and CommandPalette backdrops leave': [{ kind: 'alert', node: modals.alert.backdrop }, { kind: 'palette', node: modals.palette.backdrop }],
+    'AlertDialog and CommandPalette backdrops leave': [{ kind: 'alert', node: modals.alert.backdrop }, { kind: 'palette', node: modals.palette.backdrop }, { kind: 'translucent', node: modals.palette.backdrop }],
     'A Tooltip leaves': [{ kind: 'tooltip', node: '.muxui-tooltip' }],
     'A Dialog backdrop, centred and as a sheet, leaves': [{ kind: 'dialog', node: '.muxui-dialog__backdrop' }, { kind: 'sheet', node: '.muxui-dialog__backdrop' }],
     'DatePicker and MultiSelect popovers leave': [{ kind: 'date', node: '.muxui-date-popover' }, { kind: 'multi', node: '.muxui-multi-select__popup' }],
   };
   // How a kind opens and closes: through window.__setOpen, its trigger and #close, or its trigger and Escape.
-  const via = { tooltip: 'setter', dialog: 'setter', sheet: 'setter', date: 'setter', alert: 'close', palette: 'close', multi: 'escape' };
+  const via = { tooltip: 'setter', dialog: 'setter', sheet: 'setter', date: 'setter', alert: 'close', palette: 'close', translucent: 'close', multi: 'escape' };
   const opener = { multi: '.muxui-multi-select__trigger' };
   for (const [subject, cases] of Object.entries(exitCases)) test(`${subject} the page when reduced motion turns on during its exit in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withPage(engine, async (browser, visit) => {

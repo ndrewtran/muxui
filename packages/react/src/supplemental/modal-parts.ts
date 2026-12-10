@@ -4,7 +4,7 @@ import { OverlayTriggerStateContext, PopoverContext } from 'react-aria-component
 import { AriaModal, AriaModalOverlay } from '../substrate.ts';
 import type { ModalOverlayProps as AriaModalOverlayProps } from 'react-aria-components';
 import { modalStyleSnapshot, useModalMotion } from '../dialog-motion.mjs';
-import { observeReducedMotion } from '../motion.mjs';
+import { endAnimation, observeReducedMotion } from '../motion.mjs';
 import { h, useIsomorphicLayoutEffect } from './part-utils.ts';
 
 /* AlertDialog */
@@ -46,10 +46,19 @@ function MotionModalBackdrop({ children, className, onOpenChange, triggerRef: pr
     else if (ref) ref.current = node;
   }, [ref]);
   // The stylesheet settles a reduced backdrop from the marker alone, so its inline styles stay React Aria's, which hides
-  // the backdrop with them until it is ready.
+  // the backdrop with them until it is ready. Its running fade is finished first: React Aria unmounts an exiting backdrop
+  // only once that ends, and a translucent palette's marker changes the exit's end colour, which cancels the fade.
   useIsomorphicLayoutEffect(() => {
     if (!backdropNode) return undefined;
-    const disconnect = observeReducedMotion(backdropNode, triggerRef?.current, (reduced) => backdropNode.toggleAttribute(REDUCED_MARKER, reduced));
+    const disconnect = observeReducedMotion(backdropNode, triggerRef?.current, (reduced) => {
+      const CSSTransition = backdropNode.ownerDocument.defaultView?.CSSTransition;
+      if (reduced && CSSTransition && typeof backdropNode.getAnimations === 'function') {
+        for (const animation of backdropNode.getAnimations()) {
+          if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) endAnimation(animation);
+        }
+      }
+      backdropNode.toggleAttribute(REDUCED_MARKER, reduced);
+    });
     return () => {
       disconnect();
       backdropNode.removeAttribute(REDUCED_MARKER);

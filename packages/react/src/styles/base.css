@@ -1587,8 +1587,8 @@
   transition: opacity var(--muxui-semantic-motion-modal-dismiss-transition-duration) var(--muxui-semantic-motion-modal-dismiss-transition-easing);
 }
 
-/* Reduced motion takes the duration to zero and leaves the exit's end value alone: a running exit transition then still
-   finishes, which React Aria waits for before it unmounts the backdrop. */
+/* Reduced motion takes the duration to zero and leaves the exit's end opacity alone. The backdrop finishes a running
+   fade before it sets the marker, since React Aria waits for that fade before it unmounts the backdrop. */
 :where(
   .muxui-alert-dialog__backdrop[data-muxui-motion-reduced],
   .muxui-command-palette__backdrop[data-muxui-motion-reduced]
