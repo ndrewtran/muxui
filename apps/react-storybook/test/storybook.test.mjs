@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import test from 'node:test';
 import { compilePureTokenGraph } from '@muxui/tokens/core';
 import { transformWithOxc } from 'vite';
-import { convert } from 'storybook/theming';
+import { convert } from 'storybook/theming/emotion';
 import { Menu, ToastProvider } from '@muxui/react';
 import { TextEditor, isTextEditorDocument } from '@muxui/react/text-editor';
 import { StorybookThemeContext } from '../src/storybook-theme.mjs';
@@ -220,8 +220,8 @@ test('current Storybook manifest covers the complete package union', () => {
 });
 
 test('Storybook navigation is alphabetical with stable deep links', async () => {
-  const preview = await readFile(resolve(appRoot, '.storybook/preview.mjs'), 'utf8');
-  assert.match(preview, /parameters:\s*\{\s*options:\s*\{\s*storySort:\s*\{\s*method: 'alphabetical'\s*\}/u);
+  const { default: main } = await import('../.storybook/main.mjs');
+  assert.deepEqual(main.storySorts, [{ method: 'alphabetical' }]);
   const slugFor = ({ family }) => family.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
   const groups = groupComponentNavigation(manifest.families, (item) => componentRecordCategory(slugFor(item)));
   assert.deepEqual(groups.map(({ label }) => label), ['AI Agent', 'Components']);

@@ -10,7 +10,7 @@ import { collectStorybookPaints } from './helpers/color-audit.mjs';
 import { tokenGraphs as graphs } from './helpers/page-visit.mjs';
 import { AVATAR_LOADED_SRC } from '../src/storybook-factory.mjs';
 import { backgroundOptions, buildTheme, managerThemeCss, previewThemeCss } from '../.storybook/theme.mjs';
-import { projectMeasurePalette } from '../.storybook/measure-palette.mjs';
+import { measurePaletteChunk, projectMeasurePalette } from '../.storybook/measure-palette.mjs';
 
 const appRoot = resolve(import.meta.dirname, '..');
 
@@ -541,9 +541,9 @@ test('Storybook manager draws the subtle tint opaque over the page colour', () =
 });
 
 test('Storybook canvas palette adapter rejects upstream drift and removes generated alpha', async () => {
-  const source = await readFile(new URL(import.meta.resolve('storybook/internal/preview/runtime')), 'utf8');
+  const source = await readFile(measurePaletteChunk(), 'utf8');
   const projected = projectMeasurePalette(source);
-  assert.ok(!projected.includes('`${colors[type5]}dd`'));
+  assert.ok(!projected.includes('`${colors$1[type]}dd`'));
   assert.throws(() => projectMeasurePalette(source.replace('#f6b26b', '#123456')), /palette changed/u);
-  assert.throws(() => projectMeasurePalette(source.replaceAll('`${colors[type5]}dd`', 'colors[type5]')), /label alpha changed/u);
+  assert.throws(() => projectMeasurePalette(source.replaceAll('`${colors$1[type]}dd`', () => 'colors$1[type]')), /label alpha changed/u);
 });
