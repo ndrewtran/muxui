@@ -199,7 +199,7 @@ const MENU_POPUP_GEOMETRY = Object.freeze({ offset: 4, crossOffset: 0, shouldFli
 const MenuContext = React.createContext<MenuContextValue>({ disabled: false });
 // What a popup knows about its opening, for the list inside it: the element the popup is anchored to, and the trigger React
 // Aria's PopoverContext names. React Aria hides that context from a popover's own content, so the popup, which sits outside
-// its popover, reads it and passes it down.
+// its popover, reads it and passes it down. It reaches everything inside the popup, overlays opened from it included.
 type MenuPopupContextValue = { anchorRef: RefObject<Element | null> | null; trigger: AriaPopoverProps['trigger']; triggerRef: AriaPopoverProps['triggerRef'] | undefined };
 const MenuPopupContext = React.createContext<MenuPopupContextValue | null>(null);
 
@@ -225,6 +225,12 @@ function leaveMenuOnTab(menuTrigger: NonNullable<ContextType<typeof RootMenuTrig
     }
     return;
   }
+}
+
+// Whether a key event's target sits in a menu popup: an element by its node type, so one from another window counts too.
+function fromMenuPopup(target: EventTarget): boolean {
+  const node = target as Partial<Element>;
+  return node.nodeType === 1 && node.closest?.('.muxui-menu__popup') != null;
 }
 
 // Keeps a submenu item's id in its checkable list's set while the item is mounted, after render, so the list never reports it.
@@ -340,7 +346,9 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
         ...domProps,
         onKeyDown: (event) => {
           domProps.onKeyDown?.(event);
-          if (event.key === 'Tab') leaveMenuOnTab(menuTrigger!, [popup.triggerRef?.current, opener.current, popup.anchorRef?.current], event.shiftKey);
+          // A Tab bubbles here through the React tree from the menu's submenus, which sit in menu popups, and also from an
+          // overlay opened inside the menu, which does not and keeps its own Tab.
+          if (event.key === 'Tab' && fromMenuPopup(event.target)) leaveMenuOnTab(menuTrigger!, [popup.triggerRef?.current, opener.current, popup.anchorRef?.current], event.shiftKey);
         },
       }) : undefined,
       items: hasChildren ? undefined : normalized,

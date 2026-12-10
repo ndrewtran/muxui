@@ -20,6 +20,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Button } from '/src/button.ts';
 import { Menu, Toolbar } from '/src/collections.mjs';
+import { Popover } from '/src/overlays.ts';
 
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -36,8 +37,20 @@ const around = {
 // ?placement and ?nested give the popup, and the submenu's popup, a placement. Left out, each falls back.
 const popupPlacement = params.get('placement') ?? undefined;
 const nestedPlacement = params.get('nested') ?? undefined;
+// ?inner puts a Popover holding a standalone Menu in an item, opened by window.__openInner: an overlay inside the open menu.
+function InnerPopover() {
+  const [open, setOpen] = React.useState(false);
+  window.__openInner = () => setOpen(true);
+  return h(Popover, { open, onOpenChange: setOpen, 'aria-label': 'Inner details', trigger: h('button', { id: 'inner-trigger', type: 'button', tabIndex: -1 }, 'Details') },
+    h(Menu, { 'aria-label': 'Inner actions', items: ['Copy', 'Paste'] }),
+    h('button', { id: 'inner-after', type: 'button', tabIndex: 0 }, 'After inner menu'));
+}
 // ?submenu puts a submenu in the list, whose popup is a second overlay to close with the first.
-const list = params.has('submenu')
+const list = params.has('inner')
+  ? h(Menu.List, { 'aria-label': 'Actions' },
+    h(Menu.Item, { id: 'rename' }, 'Rename'),
+    h(Menu.Item, { id: 'details', textValue: 'Details', shouldCloseOnSelect: false }, h(InnerPopover)))
+  : params.has('submenu')
   ? h(Menu.List, { 'aria-label': 'Actions' },
     h(Menu.Item, { id: 'rename' }, 'Rename'),
     h(Menu.Submenu, { delay: 20 }, h(Menu.Item, { id: 'more' }, 'More'), h(Menu.Popup, { placement: nestedPlacement }, h(Menu.List, { 'aria-label': 'More actions', items: ['Archive', 'Export'] }))))
@@ -95,7 +108,7 @@ const page = pageShell({
 for (const engine of browserEngines()) {
   test(`Menu.Trigger shows keyboard focus in ${engine}`, { timeout: 120_000 }, async (t) => {
     const { url, close } = await startServer({
-      entries: ['src/button.ts', 'src/collections.mjs'],
+      entries: ['src/button.ts', 'src/collections.mjs', 'src/overlays.ts'],
       pages: { '/menu.html': page },
       modules: { '/menu-entry.mjs': entry },
     });
@@ -167,7 +180,7 @@ for (const engine of browserEngines()) {
 for (const engine of browserEngines()) {
   test(`Menu closes on Tab and lets focus move on from its trigger in ${engine}`, { timeout: 300_000 }, async (t) => {
     const { url, close } = await startServer({
-      entries: ['src/button.ts', 'src/collections.mjs'],
+      entries: ['src/button.ts', 'src/collections.mjs', 'src/overlays.ts'],
       pages: { '/menu.html': page },
       modules: { '/menu-entry.mjs': entry },
     });
@@ -295,6 +308,50 @@ for (const engine of browserEngines()) {
   });
 }
 
+// Tab leaves a menu, not an overlay opened from inside it: in a standalone Menu inside a Popover opened from an open menu's
+// item, Tab stays with that Popover and the outer menu stays open.
+for (const engine of browserEngines()) {
+  test(`Tab in a Menu inside an overlay opened from a Menu leaves the outer Menu open in ${engine}`, { timeout: 120_000 }, async () => {
+    const { url, close } = await startServer({
+      entries: ['src/button.ts', 'src/collections.mjs', 'src/overlays.ts'],
+      pages: { '/menu.html': page },
+      modules: { '/menu-entry.mjs': entry },
+    });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      await warmUpServer(browser, `${url}/menu.html`, '#menu-trigger');
+      const tab = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US' });
+      const errors = [];
+      tab.on('pageerror', (error) => errors.push(error.message));
+      await tab.goto(`${url}/menu.html?inner`, { waitUntil: 'load' });
+      await tab.locator('#menu-trigger').waitFor({ timeout: 15_000 });
+      await awaitFontsAndFrames(tab);
+      await tab.locator('#menu-trigger').focus();
+      await tab.keyboard.press('ArrowDown');
+      await tab.locator('[role="menu"][aria-label="Actions"]').waitFor({ timeout: 5000 });
+      await tab.evaluate(() => window.__openInner());
+      const inner = tab.locator('[role="menu"][aria-label="Inner actions"] [role="menuitem"]').first();
+      await inner.waitFor({ timeout: 5000 });
+      await inner.focus();
+      await pollUntil(tab, () => document.activeElement?.closest('[role="menu"]')?.getAttribute('aria-label') === 'Inner actions', undefined, { message: `${engine}: focus enters the inner menu`, report: () => document.activeElement?.outerHTML.slice(0, 120) });
+      await tab.keyboard.press('Tab');
+      await awaitFontsAndFrames(tab);
+      const state = await tab.evaluate(() => ({
+        outerOpen: document.querySelector('.muxui-menu__root')?.hasAttribute('data-muxui-state-open') ?? false,
+        innerShown: document.querySelector('[role="menu"][aria-label="Inner actions"]') != null,
+        focus: document.activeElement?.outerHTML.slice(0, 120),
+      }));
+      assert.equal(state.outerOpen, true, `${engine}: Tab in the inner menu leaves the outer menu open; focus went to ${state.focus}`);
+      assert.equal(state.innerShown, true, `${engine}: Tab in the inner menu leaves its Popover open`);
+      assert.deepEqual(errors, [], `${engine}: the page logged no errors`);
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+}
+
 // The behaviour text states both placement fallbacks and the derived API states the geometry defaults. A popup that is given
 // none lands where they say: the popup's edge sits the offset from its trigger (or from the submenu's item), aligned as the
 // placement says, and the container padding and the flip hold it inside the window.
@@ -312,7 +369,7 @@ for (const engine of browserEngines()) {
     assert.match(described, /Without one, a top-level popup opens at `bottom-start`, and a popup inside a Menu\.Submenu opens beside its item at `end-top`\./u);
     assert.equal(shouldFlip, true);
     const { url, close } = await startServer({
-      entries: ['src/button.ts', 'src/collections.mjs'],
+      entries: ['src/button.ts', 'src/collections.mjs', 'src/overlays.ts'],
       pages: { '/menu.html': page },
       modules: { '/menu-entry.mjs': entry },
     });
