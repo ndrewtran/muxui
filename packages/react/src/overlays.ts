@@ -488,6 +488,16 @@ interface DialogOverlayProps {
   originRef: RefObject<Element | null>;
 }
 
+// Jumps an animation to its end, as reduced motion wants. React Aria waits for an exiting overlay's animations to
+// finish before it unmounts it, and a cancelled one never does, so an animation that can end is finished; only one
+// with no finite end, which finish() would throw on, is cancelled.
+function endAnimation(animation: Animation) {
+  const rate = animation.playbackRate;
+  const end = animation.effect?.getComputedTiming().endTime;
+  if (rate < 0 || (rate > 0 && typeof end === 'number' && Number.isFinite(end))) animation.finish();
+  else animation.cancel();
+}
+
 function DialogOverlay({ dismissable, presentation, backdropClassName, children, state, insideTrigger, originRef }: DialogOverlayProps) {
   const isOpen = Boolean(state.isOpen);
   const [phase, setPhase] = React.useState({ open: isOpen, exiting: false });
@@ -514,7 +524,7 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
       if (!CSSTransition) return;
       // A centred Dialog's backdrop fades its opacity; a sheet's fades its scrim colour.
       for (const animation of backdrop.getAnimations()) {
-        if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) animation.cancel();
+        if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) endAnimation(animation);
       }
     };
     const disconnect = observeReducedMotion(backdrop, triggerRef.current, (reduced) => {
@@ -1421,7 +1431,7 @@ const TooltipMotion = React.forwardRef<HTMLDivElement, Omit<AriaTooltipProps, 'c
     const settle = (reduced: boolean) => {
       node.toggleAttribute('data-muxui-motion-reduced', reduced);
       if (reduced && typeof node.getAnimations === 'function') {
-        node.getAnimations().forEach((animation) => animation.cancel());
+        node.getAnimations().forEach(endAnimation);
       }
     };
     const disconnect = observeReducedMotion(node, reducedMotionTriggerRef?.current, settle);
