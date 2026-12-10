@@ -133,7 +133,11 @@ const pages = {
   '/tree-toggle.html': (url) => fixtureDocument(url.searchParams.get('mode') ?? 'chevron', url.searchParams.get('scheme'), url.searchParams.get('theme'), url.searchParams.get('dir')),
 };
 
-test('real browser expands Tree from the visible caret and preserves disabled behavior', { timeout: 90_000 }, async () => {
+// This test launches Chrome, so it is skipped where MUXUI_BROWSER_ENGINES leaves Chromium out; the chevron direction test
+// below runs in every engine named.
+const chromiumSkip = !browserEngines().includes('chromium') && 'runs in Chromium only, which MUXUI_BROWSER_ENGINES leaves out';
+
+test('real browser expands Tree from the visible caret and preserves disabled behavior', { timeout: 90_000, skip: chromiumSkip }, async () => {
   const { url, close } = await startServer({
     root: 'repository',
     // The middleware HTML is virtual, so scan its real entry before browser requests.
@@ -436,17 +440,27 @@ for (const engine of browserEngines()) {
         const toggle = parent.locator('.muxui-tree__toggle');
         await toggle.waitFor();
         await awaitFontsAndFrames(page);
-        // Where the icon's transform, once its turn has finished, carries the drawn rightward direction, as whole steps.
-        const pointing = () => toggle.locator('svg').evaluate(async (icon) => {
-          await Promise.all(icon.getAnimations().map((animation) => animation.finished));
+        // Where the icon's transform carries the drawn rightward direction, rounded to whole steps.
+        const direction = (icon) => {
           const transform = getComputedStyle(icon).transform;
           const { a, b } = transform === 'none' ? new DOMMatrix() : new DOMMatrix(transform);
           return [Math.round(a) || 0, Math.round(b) || 0];
-        });
-        assert.deepEqual(await pointing(), dir === 'rtl' ? [-1, 0] : [1, 0], `${dir}: the collapsed chevron points to the inline end`);
+        };
+        // Waits, for a bounded time, until the turn lands on `expected`; a timeout leaves the last direction to the assertion.
+        const pointing = async (expected) => {
+          const icon = await toggle.locator('svg').elementHandle();
+          await page.waitForFunction(([node, want]) => {
+            const transform = getComputedStyle(node).transform;
+            const { a, b } = transform === 'none' ? new DOMMatrix() : new DOMMatrix(transform);
+            return Math.abs(a - want[0]) < 0.001 && Math.abs(b - want[1]) < 0.001;
+          }, [icon, expected], { timeout: 3000 }).catch(() => {});
+          return icon.evaluate(direction);
+        };
+        const collapsed = dir === 'rtl' ? [-1, 0] : [1, 0];
+        assert.deepEqual(await pointing(collapsed), collapsed, `${dir}: the collapsed chevron points to the inline end`);
         await toggle.click();
         await page.waitForFunction(() => document.querySelector('.muxui-tree__item[data-key="parent"]')?.getAttribute('data-muxui-state-expanded') === 'true');
-        assert.deepEqual(await pointing(), [0, 1], `${dir}: the expanded chevron points down`);
+        assert.deepEqual(await pointing([0, 1]), [0, 1], `${dir}: the expanded chevron points down`);
       }
     } finally {
       await browser?.close();
