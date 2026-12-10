@@ -638,7 +638,8 @@ test('supplemental adapter modes seed valid values and preserve exclusive defaul
       assert.equal(isTextEditorDocument(controlledStory.args.value), true);
       assert.equal(isTextEditorDocument(uncontrolledStory.args.defaultValue), true);
     } else if (family === 'MultiSelect') {
-      assert.ok(controlledStory.args.selectedKeys instanceof Set);
+      // Controls holds a Set-typed controlled arg as an array; the harness hands the component a Set.
+      assert.ok(Array.isArray(controlledStory.args.selectedKeys));
       assert.ok(uncontrolledStory.args.defaultSelectedKeys instanceof Set);
       assert.equal(renderFamily(family, { selectedKeys: 'all' }).props.selectedKeys, 'all');
     } else {
