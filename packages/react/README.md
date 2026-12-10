@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:68659d323cb9411866f26c8f820fd498972e904666e35b8eb38422ba0cb22b8c -->
+<!-- @generated-content-sha256: sha256:5df4b61f91d462c42b8076b60bf78c2bcc308916d8d086f5837fb24710ed8fb1 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -477,6 +477,7 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - In non-modal mode, a surface whose content scrolls and holds no control that Tab can reach is itself a Tab stop.
 - It stops being one when the content fits or gains such a control.
 - Scrolling past the end of a tall Popover does not scroll the page behind it.
+- Neither does a scroll key, such as Page Down, Space or an arrow key, pressed on the focused surface at its end.
 - Focus that moves to a control below the fold, by Tab or programmatically, scrolls it into view with room for its focus ring.
 - A Popover whose content fits keeps its size and does not scroll.
 - With modal set to false, the Popover is non-blocking: it has no focus containment, outside-content exclusion, or scroll locking.

@@ -19,11 +19,21 @@ after(async () => {
   await server?.close();
 });
 
-/** Loads the fixture with `query`, opens the Popover from the keyboard, and resolves once its entry has settled. */
-async function openPopover(page, query = '') {
+/**
+ * Loads the fixture with `query`, scrolls the page to `pageScroll` while the Popover is closed (React Aria closes an open
+ * non-modal one when the page scrolls), opens the Popover from the keyboard, and resolves once its entry has settled.
+ */
+async function openPopover(page, query = '', pageScroll = 0) {
   await page.goto(`${server.url}/tab-stop.html?${query}`, { waitUntil: 'load' });
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'true', undefined, WAIT);
   await awaitFontsAndFrames(page);
+  if (pageScroll) {
+    // The scroll event comes a frame after scrollTo; opening before it arrives would let it close the Popover.
+    await page.evaluate((top) => new Promise((resolve) => {
+      window.addEventListener('scroll', resolve, { once: true });
+      window.scrollTo({ top, behavior: 'instant' });
+    }), pageScroll);
+  }
   await reopen(page);
 }
 
@@ -89,6 +99,34 @@ function trackSurfaceScrolling(page) {
 
 const waitForScrollSettled = (page) => page.waitForFunction(() => !window.surfaceScrolling, undefined, WAIT);
 
+/**
+ * Waits until the surface rests at its `start` or `end` with its scroll settled, or is gone, so a key that leaked to the
+ * page and closed the Popover fails on the assertions that follow rather than on a timeout. Needs trackSurfaceScrolling.
+ */
+const waitForSurfaceAt = (page, edge) => page.waitForFunction((at) => {
+  const surface = document.querySelector('.muxui-popover');
+  if (!surface) return true;
+  const there = at === 'start' ? surface.scrollTop === 0 : surface.scrollTop >= surface.scrollHeight - surface.clientHeight - 1;
+  return there && !window.surfaceScrolling;
+}, edge, WAIT);
+
+/**
+ * Records each keydown but Shift's own as it reaches the window: its key, Shift, its target (the surface or an id) and
+ * defaultPrevented.
+ */
+function recordKeys(page) {
+  return page.evaluate(() => {
+    window.keys = [];
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Shift') return;
+      const target = event.target.classList?.contains('muxui-popover') ? 'surface' : event.target.id;
+      window.keys.push({ key: event.key, shift: event.shiftKey, target, prevented: event.defaultPrevented });
+    });
+  });
+}
+
+const readKeys = (page) => page.evaluate(() => window.keys);
+
 for (const engine of browserEngines()) {
   let browser;
   // Runs one case on its own 1000x300 page, asserts the page logged no errors, and closes the page's context.
@@ -148,6 +186,80 @@ for (const engine of browserEngines()) {
       const surface = await readSurface(page);
       assert.deepEqual({ tabIndex: surface.tabIndex, focused: surface.focused, overflows: surface.overflows, outline: surface.outline.style },
         { tabIndex: '-1', focused: true, overflows: true, outline: 'none' });
+    }));
+  });
+
+  test(`a scroll key at the end of a focused non-modal Popover surface does not scroll the page in ${engine}`, { timeout: 60_000 }, async (t) => {
+    await t.test('Space and Arrow Down at the bottom stay in the surface', () => withPage(async (page) => {
+      await openPopover(page);
+      await waitForTabIndex(page, '0');
+      await tabToSurface(page);
+      await trackSurfaceScrolling(page);
+      await page.keyboard.press('End');
+      await waitForSurfaceAt(page, 'end');
+      await recordKeys(page);
+      await page.keyboard.press('Space');
+      await page.keyboard.press('ArrowDown');
+      // Home scrolls the surface back, which orders the read after anything the presses at the end chained to the page.
+      await page.keyboard.press('Home');
+      await waitForSurfaceAt(page, 'start');
+      assert.equal(await page.evaluate(() => window.scrollY), 0, 'the page did not scroll');
+      assert.equal(await page.locator('#trigger').getAttribute('aria-expanded'), 'true', 'the Popover is still open');
+      assert.deepEqual(await readKeys(page), [
+        { key: ' ', shift: false, target: 'surface', prevented: true },
+        { key: 'ArrowDown', shift: false, target: 'surface', prevented: true },
+        { key: 'Home', shift: false, target: 'surface', prevented: false },
+      ]);
+    }));
+
+    await t.test('Page Up, Shift+Space and Arrow Up at the top stay in the surface', () => withPage(async (page) => {
+      await openPopover(page, '', 400);
+      await waitForTabIndex(page, '0');
+      await tabToSurface(page);
+      assert.equal(await page.evaluate(() => window.scrollY), 400, 'opening and Tab left the page where it was');
+      await trackSurfaceScrolling(page);
+      await recordKeys(page);
+      await page.keyboard.press('PageUp');
+      await page.keyboard.press('Shift+Space');
+      await page.keyboard.press('ArrowUp');
+      // End scrolls the surface down, which orders the read after anything the presses at the top chained to the page.
+      await page.keyboard.press('End');
+      await waitForSurfaceAt(page, 'end');
+      assert.equal(await page.evaluate(() => window.scrollY), 400, 'the page did not scroll');
+      assert.equal(await page.locator('#trigger').getAttribute('aria-expanded'), 'true', 'the Popover is still open');
+      assert.deepEqual(await readKeys(page), [
+        { key: 'PageUp', shift: false, target: 'surface', prevented: true },
+        { key: ' ', shift: true, target: 'surface', prevented: true },
+        { key: 'ArrowUp', shift: false, target: 'surface', prevented: true },
+        { key: 'End', shift: false, target: 'surface', prevented: false },
+      ]);
+    }));
+
+    await t.test('a textarea inside the surface keeps its keys at either end', () => withPage(async (page) => {
+      await openPopover(page, 'content=textarea');
+      await waitForTabIndex(page, '-1');
+      await page.evaluate(() => document.querySelector('#note').focus());
+      const scrollSurfaceTo = async (edge) => {
+        await page.evaluate((at) => {
+          const surface = document.querySelector('.muxui-popover');
+          surface.scrollTo({ top: at === 'start' ? 0 : surface.scrollHeight, behavior: 'instant' });
+        }, edge);
+        await page.waitForFunction((at) => {
+          const surface = document.querySelector('.muxui-popover');
+          return at === 'start' ? surface.scrollTop === 0 : surface.scrollTop >= surface.scrollHeight - surface.clientHeight - 1;
+        }, edge, WAIT);
+      };
+      await recordKeys(page);
+      await scrollSurfaceTo('end');
+      await page.keyboard.press('Space');
+      await scrollSurfaceTo('start');
+      await page.keyboard.press('Shift+Space');
+      await page.waitForFunction(() => document.querySelector('#note').value.length === 2, undefined, WAIT);
+      assert.deepEqual(await readKeys(page), [
+        { key: ' ', shift: false, target: 'note', prevented: false },
+        { key: ' ', shift: true, target: 'note', prevented: false },
+      ]);
+      assert.equal(await page.evaluate(() => document.querySelector('#note').value), '  ', 'both spaces were typed');
     }));
   });
 

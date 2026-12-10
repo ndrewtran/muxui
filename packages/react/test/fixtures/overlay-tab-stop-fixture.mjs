@@ -13,9 +13,10 @@ function paragraphs(count) {
 
 /**
  * A Popover named Details whose content is `text` (30 paragraphs), `text-short` (8, which fit a tall window), or the
- * tall text plus one link (`link`) or plus a disabled button and a span with tabIndex -1 (`disabled`). Fixed #before and
- * #after buttons sit either side of the trigger, in view, with tabindex 0 so WebKit's default Tab reaches them; the page
- * below is taller than the window. window.setModal(boolean) changes the Popover's mode while it is open.
+ * tall text plus one link (`link`), a textarea (`textarea`), or a disabled button and a span with tabIndex -1
+ * (`disabled`). Fixed #before and #after buttons sit either side of the trigger, in view, with tabindex 0 so WebKit's
+ * default Tab reaches them; the page below is taller than the window. window.setModal(boolean) changes the Popover's
+ * mode while it is open.
  */
 export function OverlayTabStopFixture({ content = 'text', modal: initialModal = false }) {
   const [modal, setModal] = React.useState(initialModal);
@@ -26,6 +27,7 @@ export function OverlayTabStopFixture({ content = 'text', modal: initialModal = 
   const body = content === 'text-short' ? paragraphs(8) : [
     ...paragraphs(30),
     content === 'link' && h('a', { key: 'link', id: 'link', href: '#details' }, 'Read the full report'),
+    content === 'textarea' && h('textarea', { key: 'textarea', id: 'note', 'aria-label': 'Note', rows: 2 }),
     content === 'disabled' && h('button', { key: 'button', id: 'disabled-button', type: 'button', disabled: true }, 'Approve'),
     content === 'disabled' && h('span', { key: 'span', id: 'untabbable', tabIndex: -1 }, 'Not in the Tab order'),
   ];

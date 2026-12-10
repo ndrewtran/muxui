@@ -813,6 +813,21 @@ function useScrollTabStop(ref: RefObject<HTMLElement | null>, enabled: boolean) 
   return enabled && tabStop;
 }
 
+// Which way each key scrolls a focused scroller; Space scrolls down, and up with Shift.
+const SCROLL_KEY_DIRECTIONS = new Map([['PageDown', 1], ['ArrowDown', 1], ['End', 1], ['PageUp', -1], ['ArrowUp', -1], ['Home', -1]]);
+
+/** Firefox passes a scroll key pressed on a focused scroller at its end to the page despite overscroll containment, and
+ * React Aria closes a non-modal Popover when the page scrolls, so such a key on the surface itself is cancelled. */
+function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
+  const surface = event.currentTarget;
+  if (event.target !== surface || event.ctrlKey || event.altKey || event.metaKey) return;
+  const direction = event.key === ' ' ? (event.shiftKey ? -1 : 1) : SCROLL_KEY_DIRECTIONS.get(event.key);
+  const range = surface.scrollHeight - surface.clientHeight;
+  // The same pixel of slack as the Tab stop measure: content that fits is left alone, as the page's own to scroll.
+  if (!direction || range <= 1) return;
+  if (direction < 0 ? surface.scrollTop <= 1 : surface.scrollTop >= range - 1) event.preventDefault();
+}
+
 function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
   useOpenerFocusFallback();
   // Only a non-modal surface takes the stop: a modal one already takes focus when it opens. A surface that loses the
@@ -826,9 +841,10 @@ function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCaptur
   }, [modal, surfaceRef]);
   // A stable scope releases containment without resetting consumer content.
   // The enclosing RAC Popover remains the focus-restoration owner.
+  // A modal Popover needs no scroll key handling: React Aria locks the page's scroll while it is open.
   return React.createElement(FocusScope, {
     contain: modal,
-    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: tabStop ? 0 : -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding }, children),
+    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: tabStop ? 0 : -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding, onKeyDown: modal ? undefined : containScrollKeys }, children),
   });
 }
 
