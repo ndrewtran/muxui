@@ -59,6 +59,14 @@ export async function openSite(ready) {
 	};
 }
 
+// The Image example's picture comes from placehold.co and a Markdown example's from example.com. Every page answers them itself, as those
+// hosts do (a 1px PNG under the example's declared box, a 404), so that no load event waits on a host outside the machine. Chrome pauses
+// only these (Fetch patterns); a Playwright route would pause every request of the page and turn its cache off.
+const remoteAnswers = {
+	'https://placehold.co/*': { responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'image/png' }], body: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGM4AwAAzgDN1GaQsAAAAABJRU5ErkJggg==' },
+	'https://example.com/*': { responseCode: 404 },
+};
+
 /**
  * Runs `run({ origin, newPage, withPage })` against the site, then fails if any page raised an error. `newPage` opens a page in a context of
  * its own; `withPage(options, work)` does, runs `work(page)` and closes the context whatever happens. `within` is a deadline for the whole of
@@ -68,7 +76,15 @@ export async function withSite(ready, run, { colorScheme: defaultScheme = 'dark'
 	const site = await openSite(ready);
 	const errors = [];
 	const newPage = async ({ width = 1280, height = 900, colorScheme = defaultScheme, reducedMotion = 'no-preference' } = {}) => {
-		const page = await step('opening a page', async () => (await site.browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion })).newPage());
+		const page = await step('opening a page', async () => {
+			const context = await site.browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion });
+			const opened = await context.newPage();
+			const session = await context.newCDPSession(opened);
+			// A page that closes first rejects the answer; nothing is waiting on it then.
+			session.on('Fetch.requestPaused', ({ requestId, request }) => session.send('Fetch.fulfillRequest', { requestId, ...remoteAnswers[`${new URL(request.url).origin}/*`] }).catch(() => {}));
+			await session.send('Fetch.enable', { patterns: Object.keys(remoteAnswers).map((urlPattern) => ({ urlPattern })) });
+			return opened;
+		});
 		page.on('pageerror', (error) => errors.push(error.message));
 		return page;
 	};
