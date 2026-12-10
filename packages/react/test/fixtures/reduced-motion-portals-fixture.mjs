@@ -31,7 +31,11 @@ const anchored = (name, anchorRef) => [
 export function ReducedMotionPortalsFixture() {
   const insideAnchor = React.useRef(null);
   const outsideAnchor = React.useRef(null);
-  React.useEffect(() => { document.documentElement.dataset.ready = 'true'; }, []);
+  const [swapReduced, setSwapReduced] = React.useState(false);
+  React.useEffect(() => {
+    window.__setSwapReduced = setSwapReduced;
+    document.documentElement.dataset.ready = 'true';
+  }, []);
   return e(React.Fragment, null,
     pending('outside-pending'),
     // Probes whose ::after transition reads the state duration token where they sit.
@@ -42,6 +46,10 @@ export function ReducedMotionPortalsFixture() {
         e(Button, { id: `${presentation}-${when}-content` }, 'Content')))),
     e('span', { id: 'outside-anchor', ref: outsideAnchor }, 'Outside anchor'),
     ...anchored('reverse', insideAnchor),
+    // An open Popover whose trigger is replaced (by its key) or moved into, out of and back from a reduced area.
+    e('div', { id: 'reduced-dock', 'data-muxui-motion': 'reduced' }),
+    e(Popover, { 'aria-label': 'Swap popover', modal: false, trigger: e(Button, { key: swapReduced ? 'reduced' : 'plain', id: 'swap-trigger', 'data-muxui-motion': swapReduced ? 'reduced' : undefined }, 'Swap') },
+      pending('swap-pending')),
     e(PreviewTrigger, { 'aria-label': 'Outside preview', delay: 100, closeDelay: 100, trigger: e('a', { id: 'outside-preview-link', href: '#outside-preview' }, 'Outside preview') },
       e('span', { id: 'outside-preview-body' }, 'Outside preview')),
     e('div', { id: 'scope', 'data-muxui-motion': 'reduced' },

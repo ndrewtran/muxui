@@ -325,4 +325,46 @@ for (const engine of browserEngines()) {
       'reverse popover': 'full', 'reverse menu': 'full', 'reverse select': 'full',
     }, 'each overlay follows the area around its trigger, not its anchor');
   }));
+
+  test(`${engine}: an open overlay follows its opener, and a reduction finishes a running preview`, { timeout: 60_000 }, () => withPage(engine, async (page) => {
+    // An open Popover reads the area around its trigger as the trigger is replaced or moved. A trigger that leaves the page
+    // keeps the reading it last gave, and its return is seen. Each switch is made in the page, since an outside press
+    // could dismiss the Popover.
+    const swapState = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
+      const node = document.getElementById('swap-pending');
+      resolve(node ? (getComputedStyle(node.querySelector('.muxui-button__spinner')).animationName === 'none' ? 'reduced' : 'full') : 'closed');
+    })));
+    const follows = {};
+    await page.locator('#swap-trigger').click();
+    await page.locator('#swap-pending').waitFor();
+    follows.opened = await settle(swapState, 'full');
+    await page.evaluate(() => window.__setSwapReduced(true));
+    follows['replaced by a reduced trigger'] = await settle(swapState, 'reduced');
+    await page.evaluate(() => window.__setSwapReduced(false));
+    follows['replaced back'] = await settle(swapState, 'full');
+    await page.evaluate(() => {
+      const trigger = document.getElementById('swap-trigger');
+      window.__swapSlot = [trigger.parentElement, trigger.nextSibling];
+      document.getElementById('reduced-dock').append(trigger);
+    });
+    follows['moved into a reduced area'] = await settle(swapState, 'reduced');
+    await page.evaluate(() => {
+      window.__swapTrigger = document.getElementById('swap-trigger');
+      window.__swapTrigger.remove();
+    });
+    await awaitFontsAndFrames(page);
+    follows['taken out of the page'] = await swapState();
+    await page.evaluate(() => document.getElementById('reduced-dock').append(window.__swapTrigger));
+    follows['back in the reduced area'] = await settle(swapState, 'reduced');
+    await page.evaluate(() => {
+      const [parent, next] = window.__swapSlot;
+      parent.insertBefore(window.__swapTrigger, next);
+    });
+    follows['back in its slot'] = await settle(swapState, 'full');
+    assert.deepEqual(follows, {
+      opened: 'full', 'replaced by a reduced trigger': 'reduced', 'replaced back': 'full', 'moved into a reduced area': 'reduced',
+      'taken out of the page': 'reduced', 'back in the reduced area': 'reduced', 'back in its slot': 'full',
+    }, 'the open Popover follows its trigger');
+    await close(page, 'swap-pending');
+  }));
 }
