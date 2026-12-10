@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, launchBrowser, startServer } from './harness.mjs';
-import { captureDisclosureGroupMotion, disclosurePanel, readMetrics, serverOptions, toastSelector, waitForDisclosureClosed, waitForDisclosureIntermediate, waitForDisclosureOpen, waitForEntry, waitForModalIntermediate, waitForReflow, waitForSettledVisual } from './interaction-motion-fixture.mjs';
+import { captureDisclosureGroupMotion, disclosurePanel, readMetrics, serverOptions, toastSelector, waitForDisclosureClosed, waitForDisclosureIntermediate, waitForDisclosureOpen, waitForEntry, waitForModalIntermediate, waitForReflow, waitForSettledVisual } from './interaction-motion-probes.mjs';
 
 // The primary interaction surfaces expose real motion lifecycles and keep their public semantics.
 

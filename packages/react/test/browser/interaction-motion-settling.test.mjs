@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { recordFrames } from '../fixtures/frame-recorder.mjs';
 import { awaitFontsAndFrames, launchBrowser, startServer } from './harness.mjs';
-import { disclosurePanel, readDisclosureLayout, readMetrics, serverOptions, toastSelector, waitForDisclosureClosed, waitForDisclosureIntermediate, waitForDisclosureOpen, waitForEntry, waitForSettledVisual } from './interaction-motion-fixture.mjs';
+import { disclosurePanel, readDisclosureLayout, readMetrics, serverOptions, toastSelector, waitForDisclosureClosed, waitForDisclosureIntermediate, waitForDisclosureOpen, waitForEntry, waitForSettledVisual } from './interaction-motion-probes.mjs';
 
 // A Toast's origin reduction and a Disclosure's late growth settle without flashes, and a Disclosure's soft reveal
 // keeps its initial paint, focus, resizing and reduced semantics.

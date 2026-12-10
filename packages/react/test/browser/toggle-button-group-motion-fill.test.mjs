@@ -7,7 +7,7 @@ import { renderToString } from 'react-dom/server';
 import { ToggleButton, ToggleButtonGroup } from '../../generated/index.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, startServer } from './harness.mjs';
 import { faded, pointOnto, settledOn } from './hover-layer-probes.mjs';
-import { assertRectsClose, corners, CORNERS, documentHtml, readFillMotion, readGroup, recordFillTransitions, setStateDuration, settleFill, takeFillTransitions, waitForAlignment, waitForSelected } from './toggle-button-group-motion-fixture.mjs';
+import { assertRectsClose, corners, CORNERS, documentHtml, readFillMotion, readGroup, recordFillTransitions, setStateDuration, settleFill, takeFillTransitions, waitForAlignment, waitForSelected } from './toggle-button-group-motion-probes.mjs';
 
 // ToggleButtonGroup's hover layer and selection fill take the shape of the button they cover, the fill jumps to
 // follow a class or style change that only reshapes or moves the selected button and still travels when a style

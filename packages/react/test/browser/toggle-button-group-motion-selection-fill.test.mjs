@@ -6,7 +6,7 @@ import { recordFrames } from '../fixtures/frame-recorder.mjs';
 import { ToggleButtonGroupMotionFixture } from '../fixtures/toggle-button-group-motion-fixture.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, startServer } from './harness.mjs';
 import { assertCrossesSelected, assertEntersInPlace, assertFillClear, assertFollowsDirection, assertHiddenInForcedColors, assertIdle, assertJumped, assertLayerColor, assertParksWithoutFade, assertReentersFromFade, assertSkipsItem, assertTravelled, faded, pointOnto, settledOn, travel } from './hover-layer-probes.mjs';
-import { assertRectsClose, documentHtml, readGroup, sampleTravel, setStateDuration, settleFill, waitForAlignment, waitForSelected } from './toggle-button-group-motion-fixture.mjs';
+import { assertRectsClose, documentHtml, readGroup, sampleTravel, setStateDuration, settleFill, waitForAlignment, waitForSelected } from './toggle-button-group-motion-probes.mjs';
 
 // ToggleButtonGroup's selection fill follows its state with a restrained trailing stretch.
 

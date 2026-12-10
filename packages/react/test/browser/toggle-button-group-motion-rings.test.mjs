@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, startServer } from './harness.mjs';
-import { colourDistance, documentHtml, focusDocument, insetRingGaps, isRing, over, placementGaps, readGroup, resolvedColour, RING_TOLERANCE, ringPresenceGaps, ringSamples, sideGaps, turnedRing, waitForAlignment, waitForSelected } from './toggle-button-group-motion-fixture.mjs';
+import { colourDistance, documentHtml, focusDocument, insetRingGaps, isRing, over, placementGaps, readGroup, resolvedColour, RING_TOLERANCE, ringPresenceGaps, ringSamples, sideGaps, turnedRing, waitForAlignment, waitForSelected } from './toggle-button-group-motion-probes.mjs';
 
 // A keyboard-focused grouped ToggleButton draws its whole inset focus ring, and a keyboard-focused ToggleButton
 // keeps its whole ring over the single-select fill, while it slides too.
