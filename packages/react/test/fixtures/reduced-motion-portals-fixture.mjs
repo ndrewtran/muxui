@@ -3,6 +3,7 @@ import { Button } from '../../src/button.ts';
 import { Calendar } from '../../src/collections.mjs';
 import { Menu } from '../../src/menu.ts';
 import { Dialog, Popover, PreviewTrigger } from '../../src/overlays.ts';
+import { Select } from '../../src/select.ts';
 import { IconButton } from '../../src/supplemental/icon-button.ts';
 import { HeaderNav } from '../../src/supplemental/header-nav.ts';
 import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxPopup, LightboxTrigger } from '../../src/supplemental/lightbox.ts';
@@ -12,11 +13,24 @@ import { TextEditor } from '../../src/text-editor/index.ts';
 const e = React.createElement;
 const icon = e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor' }, e('path', { d: 'm6 6 12 12M18 6 6 18' }));
 const pending = (id) => e(IconButton, { id, 'aria-label': id, pending: true }, icon);
+const ITEMS = [{ id: 'one', label: 'One', textValue: 'One' }, { id: 'two', label: 'Two', textValue: 'Two' }];
+
+// A Popover, a Menu and a Select opened from one side of the area and placed against an anchor on the other: each takes
+// motion from where it was opened.
+const anchored = (name, anchorRef) => [
+  e(Popover, { 'aria-label': `${name} popover`, anchorRef, trigger: e(Button, { id: `open-${name}-popover` }, `Open ${name} popover`) },
+    pending(`${name}-popover-pending`)),
+  e(Menu.Root, null, e(Menu.Trigger, { id: `open-${name}-menu` }, `Open ${name} menu`),
+    e(Menu.Popup, { anchorRef }, e(Menu.List, { 'aria-label': `${name} menu`, items: ['One', 'Two'] }))),
+  e('div', { id: `${name}-select` }, e(Select, { 'aria-label': `${name} select`, items: ITEMS, anchorRef })),
+];
 
 // Overlays opened from a reduced-motion area, and overlays opened from inside those. Most hold a pending IconButton
 // whose spinner should stay still; the Menu's focus indicator and a Calendar's selection in a Popover should jump, and the
 // TextEditor's colour popover and selection toolbar take the reduced timing. The pending IconButton outside the area keeps its motion.
 export function ReducedMotionPortalsFixture() {
+  const insideAnchor = React.useRef(null);
+  const outsideAnchor = React.useRef(null);
   React.useEffect(() => { document.documentElement.dataset.ready = 'true'; }, []);
   return e(React.Fragment, null,
     pending('outside-pending'),
@@ -26,10 +40,14 @@ export function ReducedMotionPortalsFixture() {
     ...['center', 'sheet'].flatMap((presentation) => [['before', { 'data-muxui-motion': 'reduced' }], ['entry', {}]].map(([when, own]) =>
       e(Dialog, { title: `${presentation} ${when}`, presentation, ...own, trigger: e(Button, { id: `open-${presentation}-${when}` }, `Open ${presentation} ${when}`) },
         e(Button, { id: `${presentation}-${when}-content` }, 'Content')))),
+    e('span', { id: 'outside-anchor', ref: outsideAnchor }, 'Outside anchor'),
+    ...anchored('reverse', insideAnchor),
     e(PreviewTrigger, { 'aria-label': 'Outside preview', delay: 100, closeDelay: 100, trigger: e('a', { id: 'outside-preview-link', href: '#outside-preview' }, 'Outside preview') },
       e('span', { id: 'outside-preview-body' }, 'Outside preview')),
     e('div', { id: 'scope', 'data-muxui-motion': 'reduced' },
       e('span', { id: 'probe-scope', className: 'motion-token-probe' }),
+      e('span', { id: 'inside-anchor', ref: insideAnchor }, 'Inside anchor'),
+      ...anchored('anchored', outsideAnchor),
       e(Lightbox, { items: [{ key: 'one', label: 'One' }] },
         e(LightboxTrigger, { id: 'open-lightbox', itemKey: 'one' }, 'Open lightbox'),
         e(LightboxBackdrop, null,

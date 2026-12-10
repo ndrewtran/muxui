@@ -293,7 +293,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
     const popover = useSlottedContext(PopoverContext, props.slot) as AriaPopoverProps | null;
     const nested = popover?.trigger === 'SubmenuTrigger';
     const { placement: validPlacement, ...geometry } = overlayGeometry({ placement, offset, crossOffset, shouldFlip, containerPadding }, { ...MENU_POPUP_GEOMETRY, placement: 'bottom-start' }, 'Menu.Popup');
-    return React.createElement(PopoverMotion, { ...(props as AriaPopoverProps), ...geometry, placement: nested && placement === undefined ? undefined : validPlacement, ref, triggerRef: anchorRef, isNonModal: !normalizeBoolean(modal, true, 'Menu.Popup modal'), className: classNames('muxui-menu__popup', className) },
+    return React.createElement(PopoverMotion, { ...(props as AriaPopoverProps), ...geometry, placement: nested && placement === undefined ? undefined : validPlacement, ref, anchorRef, isNonModal: !normalizeBoolean(modal, true, 'Menu.Popup modal'), className: classNames('muxui-menu__popup', className) },
       React.createElement(MenuPopupContext.Provider, { value: { anchorRef: anchorRef ?? null, trigger: popover?.trigger, triggerRef: popover?.triggerRef } }, children));
   });
 

@@ -834,7 +834,7 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
   return React.createElement(PopoverMotion, {
     ...props,
     ref: setRef,
-    triggerRef: anchorRef,
+    anchorRef,
     placement: geometry.placement,
     offset: geometry.offset,
     crossOffset: geometry.crossOffset,

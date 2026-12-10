@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // A local reduced-motion area reaches every overlay opened from it, at any depth: a Lightbox, a PreviewTrigger's preview,
@@ -54,6 +55,26 @@ async function close(page, id) {
   await page.keyboard.press('Escape');
   await page.locator(`#${id}`).waitFor({ state: 'detached' });
 }
+
+// Reads, one frame apart, until the reading is what is expected or 2 s pass, and returns the last reading, so an
+// assertion on several readings at once shows every one that differs.
+async function settle(read, expected, timeout = 2_000) {
+  const deadline = Date.now() + timeout;
+  let value = await read();
+  while (!isDeepStrictEqual(value, expected) && Date.now() < deadline) value = await read();
+  return value;
+}
+
+const nextFrame = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+const spinnerSettles = (page, id, expected) => settle(async () => {
+  await nextFrame(page);
+  return spinnerAnimations(page, id);
+}, expected);
+// Whether the popup matching the selector carries the reduced-motion marker, once it is what is expected.
+const markerSettles = (page, selector, expected) => settle(async () => {
+  await nextFrame(page);
+  return page.locator(selector).evaluate((node) => node.hasAttribute('data-muxui-motion-reduced'));
+}, expected);
 
 // Opens the fixture page in one engine, runs the steps, and fails on any page error.
 async function withPage(engine, run) {
@@ -282,5 +303,26 @@ for (const engine of browserEngines()) {
     await page.waitForFunction(() => document.getElementById('probe-in-dialog')?.closest('[data-muxui-motion-reduced]'), null, { timeout: 2_000 });
     assert.deepEqual({ scope: await probe('probe-scope'), dialog: await probe('probe-in-dialog') }, { scope: '0s', dialog: '0s' }, 'the reduced tokens reach the area and a Dialog opened from it');
     await close(page, 'outer-dialog-pending');
+
+    // A Popover, Menu or Select takes motion from its trigger, never from the anchor it is placed against.
+    const fromTrigger = {};
+    for (const [name, reduced] of [['anchored', true], ['reverse', false]]) {
+      await page.locator(`#open-${name}-popover`).click();
+      const still = isDeepStrictEqual(await spinnerSettles(page, `${name}-popover-pending`, reduced ? STILL : RUNNING), STILL);
+      fromTrigger[`${name} popover`] = still ? 'reduced' : 'full';
+      await close(page, `${name}-popover-pending`);
+      for (const [family, opener] of [['menu', `#open-${name}-menu`], ['select', `#${name}-select button`]]) {
+        await page.locator(opener).click();
+        const popup = page.locator(`.muxui-${family}__popup`);
+        await popup.waitFor();
+        fromTrigger[`${name} ${family}`] = (await markerSettles(page, `.muxui-${family}__popup`, reduced)) ? 'reduced' : 'full';
+        await page.keyboard.press('Escape');
+        await popup.waitFor({ state: 'detached' });
+      }
+    }
+    assert.deepEqual(fromTrigger, {
+      'anchored popover': 'reduced', 'anchored menu': 'reduced', 'anchored select': 'reduced',
+      'reverse popover': 'full', 'reverse menu': 'full', 'reverse select': 'full',
+    }, 'each overlay follows the area around its trigger, not its anchor');
   }));
 }
