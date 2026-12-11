@@ -50,7 +50,10 @@ async function openPage(browser, url) {
   return { page, errors };
 }
 
-test('MultiSelect puts required, invalid, description, and error on the trigger in the accessibility tree', { timeout: 60_000 }, async () => {
+// The cross-engine test below puts this file in every engine's CI job; these read Chromium's tree or drive it alone.
+const chromiumSkip = !browserEngines().includes('chromium') && 'runs in Chromium only, which MUXUI_BROWSER_ENGINES leaves out';
+
+test('MultiSelect puts required, invalid, description, and error on the trigger in the accessibility tree', { timeout: 60_000, skip: chromiumSkip }, async () => {
   const { url, close } = await startServer({
     entries: ['src/supplemental/multi-select.ts'],
     pages: { '/multi-select.html': html },
@@ -85,7 +88,7 @@ test('MultiSelect puts required, invalid, description, and error on the trigger 
   }
 });
 
-test('MultiSelect Escape closes the popup and keeps the selection, and Reset and Select all change it', { timeout: 60_000 }, async () => {
+test('MultiSelect Escape closes the popup and keeps the selection, and Reset and Select all change it', { timeout: 60_000, skip: chromiumSkip }, async () => {
   const { url, close } = await startServer({
     entries: ['src/supplemental/multi-select.ts'],
     pages: { '/multi-select.html': html },
@@ -216,7 +219,7 @@ const nameHtml = pageShell({ attributes: 'data-muxui-color-scheme="light"', head
 
 // Playwright's getByRole computes names itself; this reads the names Chromium exposes. While the popup is open
 // React Aria makes the rest of the page inert, and Chromium then takes no text from a label outside the popup.
-test('MultiSelect names its trigger and popup in Chromium\'s accessibility tree', { timeout: 60_000 }, async () => {
+test('MultiSelect names its trigger and popup in Chromium\'s accessibility tree', { timeout: 60_000, skip: chromiumSkip }, async () => {
   const { url, close } = await startServer({
     entries: ['src/supplemental/multi-select.ts'],
     pages: { '/multi-select.html': nameHtml },
