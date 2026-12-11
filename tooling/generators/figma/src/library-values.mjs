@@ -4,19 +4,31 @@
  * variant. `valuesFromSpec` describes the generator's default variants in the
  * snapshot's terms from a compiled spec and its measurements, and
  * `compareValues` lists the differences per set and field, which the
- * exceptions list may excuse (`applyExceptions`).
+ * exceptions list may excuse (`applyExceptions`); `valueParity` does both per
+ * family, and `groupValueParity` for one record group.
  *
  * Compared: the root's auto-layout direction, gap and padding (in Figma's
- * default modes), sizing, and width and height within 1 px; and per layer,
- * the variables and styles bound to fills, strokes, spacing, padding, radii,
- * sizes and text. Layers inside instances, the instances themselves and
- * effects are not compared.
+ * default modes), sizing, and width and height within 1 px; per layer, the
+ * variables and styles bound to fills, strokes, spacing, padding, radii,
+ * sizes and text; and, across the four measured modes, every part property
+ * the mode audit finds inconsistent and every painted field left unbound.
+ * Layers inside instances, the instances themselves and effects are not
+ * compared.
  */
+import { readFile } from 'node:fs/promises';
 import { compileFigmaExport } from '@muxui/tokens/figma';
-import { partPresent } from './anatomy.mjs';
+import { loadAnatomySources, partPresent, resolveAnatomy } from './anatomy.mjs';
+import { anatomies } from './anatomy/index.mjs';
+import { comparable, modeInconsistencies } from './audit.mjs';
 import { variableNames } from './batches.mjs';
+import { groupOf } from './library-exceptions/groups.mjs';
+import { LIBRARY_EXCEPTIONS, isValueField } from './library-exceptions/index.mjs';
+import { applyExceptions } from './library-snapshot.mjs';
 import { DEFAULT_MODE, loadTokenSource, measureFamilies } from './measure.mjs';
-import { compileComponentSpec } from './spec.mjs';
+import { bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
+
+// Flip to true once the records draw the library: a family with a record then fails on any value difference.
+export const VALUE_PARITY_ENFORCED = false;
 
 const SIDES = ['top', 'right', 'bottom', 'left'];
 const CORNERS = [['topLeft', 'topLeftRadius'], ['topRight', 'topRightRadius'], ['bottomRight', 'bottomRightRadius'], ['bottomLeft', 'bottomLeftRadius']];
@@ -72,17 +84,20 @@ function nodeBindings(node, { names, textStyles }) {
 }
 
 /**
- * A default variant's layers in document order with their snapshot paths:
- * TEXT layers are `text[n]` by position among the TEXT layers whose parent
- * has the same path, and repeated paths are numbered from ` [2]`, as the
- * snapshot names them. Instances are left out with everything inside them.
+ * A default variant's layers with bindings in document order, with their
+ * snapshot paths: TEXT layers are `text[n]` by position among the TEXT layers
+ * whose parent has the same path, and repeated paths among the layers with
+ * bindings are numbered from ` [2]`, as the snapshot names them. Instances
+ * are left out with everything inside them.
  */
 function layerBindings(root, context) {
   const layers = [];
   const texts = new Map();
   const visit = (node, path) => {
     if (node.type === 'INSTANCE' || node.type === 'GLYPH') return;
-    layers.push({ path, bindings: nodeBindings(node, context) });
+    const bindings = nodeBindings(node, context);
+    // The export lists only layers with bindings, and numbers repeated paths among those.
+    if (bindings) layers.push({ path, bindings });
     for (const child of node.children ?? []) {
       let name = child.name;
       if (child.type === 'TEXT') {
@@ -112,7 +127,8 @@ function numberPaths(layers) {
  * The generator's default variants in snapshot terms, per family and set:
  * root `layout` and per-layer `bindings` (keyed by path, joined with ` > `;
  * the root's key is empty). Bound numbers take the variable's value in
- * Figma's first mode; a root without a fixed size takes the rendered size.
+ * Figma's first mode; an auto-layout root without a fixed size takes the
+ * rendered size, and a root without auto layout has no size unless fixed.
  * @param {{ resolvedSets: ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>, spec: any, measurements: any[], exported: any }} input
  */
 export function valuesFromSpec({ resolvedSets, spec, measurements, exported }) {
@@ -127,17 +143,19 @@ export function valuesFromSpec({ resolvedSets, spec, measurements, exported }) {
     const rect = measured.parts[resolved.anatomy.parts[0].id]?.rect?.[DEFAULT_MODE];
     const number = (field) => (field?.token ? variableValue(exported, field.token) : field?.value);
     const direction = node.layout.mode;
-    const fixed = (field) => direction === 'NONE' || node[field] !== undefined;
+    // A frame without auto layout keeps the size the applier gives it: the spec's, else none (Figma's default).
+    const none = direction === 'NONE';
+    const fixed = (field) => none || node[field] !== undefined;
     const layout = {
       direction,
-      ...(direction === 'NONE' ? {} : { gap: round(number(node.gap) ?? 0), padding: SIDES.map((side) => round(number(node.padding?.[side]) ?? 0)) }),
+      ...(none ? {} : { gap: round(number(node.gap) ?? 0), padding: SIDES.map((side) => round(number(node.padding?.[side]) ?? 0)) }),
       sizing: [fixed('width') ? 'FIXED' : 'HUG', fixed('height') ? 'FIXED' : 'HUG'],
-      width: round(number(node.width) ?? rect?.width),
-      height: round(number(node.height) ?? rect?.height),
+      width: round(number(node.width) ?? (none ? undefined : rect?.width)),
+      height: round(number(node.height) ?? (none ? undefined : rect?.height)),
       // A width taken from the rendered fixture depends on the length of its sample text.
-      rendered: { width: node.width === undefined },
+      rendered: { width: !none && node.width === undefined },
     };
-    const bindings = Object.fromEntries(layerBindings(node, context).filter(({ bindings }) => bindings).map(({ path, bindings }) => [path.join(' > '), bindings]));
+    const bindings = Object.fromEntries(layerBindings(node, context).map(({ path, bindings }) => [path.join(' > '), bindings]));
     (families[resolved.family] ??= []).push({ name: resolved.name, layout, bindings });
   }
   return { families };
@@ -153,14 +171,16 @@ function librarySet(set) {
 }
 
 /**
- * Value differences per set present on both sides: `layout.direction`,
- * `layout.gap`, `layout.padding`, `layout.sizing`, `layout.width` and
- * `layout.height` (sizes within 1 px, reported to the whole pixel; a width
- * the generator takes from the rendered sample text is compared only with a
- * library width that hugs too), then
- * `bindings` for the root layer and `bindings:<path>` for each other layer,
- * with each side's value (null when absent). Sets only one side has are
- * structure differences, left out here.
+ * Value differences per generator set: `librarySet` when the library has no
+ * set of that name to compare with; else `layout.direction`, `layout.gap`,
+ * `layout.padding`, `layout.sizing`, `layout.width` and `layout.height`
+ * (sizes within 1 px, reported to the whole pixel; a width the generator
+ * takes from the rendered sample text is compared only with a library width
+ * that hugs too), then `bindings` for the root layer and `bindings:<path>`
+ * for each other layer, with each side's value (null when absent). A set's
+ * `audit` entries (`modeConsistency:<part>.<property>`,
+ * `unbound:<part>.<field>`) are reported whether or not the library has it.
+ * Sets only the library has are structure differences, left out here.
  */
 export function compareValues(plan, snapshot, { families = Object.keys(plan.families) } = {}) {
   const differences = [];
@@ -168,10 +188,14 @@ export function compareValues(plan, snapshot, { families = Object.keys(plan.fami
   for (const family of families) {
     const library = new Map((snapshot.families[family] ?? []).map((set) => [key(set), set]));
     for (const generated of plan.families[family] ?? []) {
-      const set = library.get(generated.name);
-      if (!set) continue;
-      const want = librarySet(set);
       const add = (field, left, right) => differences.push({ family, set: generated.name, field, library: left ?? null, generator: right ?? null });
+      for (const { field, generator } of generated.audit ?? []) add(field, null, generator);
+      const set = library.get(generated.name);
+      if (!set) {
+        add('librarySet', null, generated.name);
+        continue;
+      }
+      const want = librarySet(set);
       const [wantLayout, haveLayout] = [want.layout, generated.layout];
       const near = (left, right, tolerance) => (left ?? null) === (right ?? null) || (typeof left === 'number' && typeof right === 'number' && Math.abs(left - right) <= tolerance);
       if (wantLayout.direction !== haveLayout.direction) add('layout.direction', wantLayout.direction, haveLayout.direction);
@@ -194,9 +218,55 @@ export function compareValues(plan, snapshot, { families = Object.keys(plan.fami
 }
 
 /**
- * Measure each resolved set's default variant alone, in Figma's default
- * modes (whether other modes agree is the mode audit's question), and
- * describe it as `valuesFromSpec` does. A set that cannot be measured or
+ * The mode audit of one set's four-mode measurement: the part properties
+ * that resolve differently across modes. It returns the measurement the
+ * audit ran on, which the default-mode compile then reads, so a step that
+ * rewrites per-mode token pairs to one variable goes here and feeds both.
+ */
+export function auditModes(measurement) {
+  return { measurement, inconsistencies: modeInconsistencies([measurement]) };
+}
+
+/** A measured value as a pinned difference shows it: the token, else the value without its rule (stable across stylesheet edits). */
+function pinnedValue(measured) {
+  return measured?.kind === 'token' ? measured.token : JSON.parse(comparable(measured ?? { kind: 'none' }));
+}
+
+/** A measurement with every part property in the default mode only, which compiles even where the modes disagree. */
+function defaultModeOnly(measurement) {
+  const only = (byMode) => ({ [DEFAULT_MODE]: byMode[DEFAULT_MODE] });
+  return {
+    ...measurement,
+    modes: [DEFAULT_MODE],
+    variants: measurement.variants.map((variant) => ({
+      ...variant,
+      parts: Object.fromEntries(Object.entries(variant.parts).map(([id, part]) => [id, { ...part, properties: Object.fromEntries(Object.entries(part.properties).map(([property, byMode]) => [property, only(byMode)])) }])),
+    })),
+  };
+}
+
+/**
+ * A set's audit entries for `compareValues`: each inconsistent part property
+ * with its value per mode, and each painted field the compiled default
+ * variant leaves unbound, with the reason.
+ */
+export function auditEntries({ measurement, inconsistencies, spec }) {
+  const byVariant = new Map(measurement.variants.map((variant) => [variant.key, variant.parts]));
+  return [
+    ...inconsistencies.map(({ variant, part, property, modes }) => ({
+      field: `modeConsistency:${part}.${property}`,
+      generator: Object.fromEntries(Object.keys(modes).map((mode) => [mode, pinnedValue(byVariant.get(variant)[part].properties[property][mode])])),
+    })),
+    ...bindingCoverageErrors(spec).map(({ part, field, reason }) => ({ field: `unbound:${part}.${field}`, generator: reason })),
+  ];
+}
+
+/**
+ * Measure each resolved set's default variant alone in every mode, describe
+ * it as `valuesFromSpec` does (layout and bindings in Figma's default modes),
+ * and add its `audit` entries: each part property the mode audit finds
+ * inconsistent, with its value per mode, and each painted field the default
+ * mode leaves unbound, with the reason. A set that cannot be measured or
  * compiled is listed under its family in `failures` instead.
  * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedSets
  */
@@ -207,7 +277,7 @@ export async function defaultVariantValues(resolvedSets) {
     const properties = (resolved.anatomy.properties ?? []).filter(({ type, part }) => type !== 'TEXT' || partPresent(resolved.anatomy.parts.find(({ id }) => id === part), variant));
     return { ...resolved, anatomy: { ...resolved.anatomy, properties, preview: [] }, variants: [variant] };
   });
-  const measurements = await measureFamilies(sets, { isolate: true, modes: [DEFAULT_MODE] });
+  const measurements = await measureFamilies(sets, { isolate: true });
   const { source } = await loadTokenSource();
   const exported = compileFigmaExport({ source });
   const failures = {};
@@ -215,11 +285,62 @@ export async function defaultVariantValues(resolvedSets) {
   for (const [index, set] of sets.entries()) {
     try {
       if (measurements[index].error) throw new Error(measurements[index].error);
-      const spec = compileComponentSpec({ resolvedSets: [set], measurements: [measurements[index]], source, exported });
-      for (const [family, values] of Object.entries(valuesFromSpec({ resolvedSets: [set], spec, measurements: [measurements[index]], exported }).families)) (plan.families[family] ??= []).push(...values);
+      const { measurement, inconsistencies } = auditModes(measurements[index]);
+      const measured = defaultModeOnly(measurement);
+      const spec = compileComponentSpec({ resolvedSets: [set], measurements: [measured], source, exported });
+      const audit = auditEntries({ measurement, inconsistencies, spec });
+      for (const [family, values] of Object.entries(valuesFromSpec({ resolvedSets: [set], spec, measurements: [measured], exported }).families)) {
+        (plan.families[family] ??= []).push(...values.map((value) => ({ ...value, audit })));
+      }
     } catch (error) {
       (failures[set.family] ??= []).push(`${set.key}: ${error.message}`);
     }
   }
   return { plan, failures };
+}
+
+/**
+ * Value parity per family of `resolvedSets`: `failures` (sets that could not
+ * be measured or compiled, or no set compared with a library set),
+ * `remaining` (differences no exception excuses) and `unused` (the family's
+ * value exceptions that excuse nothing; checked only when the family
+ * measured, so a measuring failure is not hidden behind its pins).
+ */
+export async function valueParity(resolvedSets, snapshot, exceptions = LIBRARY_EXCEPTIONS) {
+  const families = [...new Set(resolvedSets.map(({ family }) => family))].sort();
+  return familyParity({ ...await defaultVariantValues(resolvedSets), families, snapshot, exceptions });
+}
+
+/** `valueParity` for measured values: `plan` and `failures` as `defaultVariantValues` gives them. */
+export function familyParity({ plan, failures, families, snapshot, exceptions = LIBRARY_EXCEPTIONS }) {
+  const differences = compareValues(plan, snapshot, { families });
+  return Object.fromEntries(families.map((family) => {
+    const own = differences.filter((difference) => difference.family === family);
+    const { remaining, unused } = applyExceptions(own, exceptions.filter((exception) => exception.family === family && isValueField(exception.field)));
+    const failed = [...failures[family] ?? []];
+    const compared = (plan.families[family] ?? []).length > own.filter(({ field }) => field === 'librarySet').length;
+    if (!failed.length && !compared) failed.push(`${family}: no default variant matches a library set to compare with`);
+    return [family, { failures: failed, remaining, unused: failed.length ? [] : unused }];
+  }));
+}
+
+/** The library snapshot the parity tests and the CLI compare with. */
+export async function loadLibrarySnapshot() {
+  return JSON.parse(await readFile(new URL('../test/fixtures/library-structure.json', import.meta.url), 'utf8'));
+}
+
+/**
+ * Value parity for every recorded family of one record group, plus the
+ * group's value exceptions for families without a record, which nothing
+ * would check (`orphaned`).
+ * @param {string} group A key of `RECORD_GROUPS`.
+ */
+export async function groupValueParity(group, { snapshot, exceptions = LIBRARY_EXCEPTIONS } = {}) {
+  const records = anatomies.filter(({ family }) => groupOf(family) === group);
+  const resolvedSets = [];
+  for (const anatomy of records) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
+  const recorded = new Set(records.map(({ family }) => family));
+  const orphaned = exceptions.filter(({ family, field }) => groupOf(family) === group && isValueField(field) && !recorded.has(family));
+  const families = resolvedSets.length ? await valueParity(resolvedSets, snapshot ?? await loadLibrarySnapshot(), exceptions) : {};
+  return { families, orphaned };
 }

@@ -18,21 +18,23 @@
  *
  * `parity` prints, one per line, every structure and value difference with
  * the library snapshot that no exception excuses, in the exceptions files'
- * shape (fill in the reason), then the sets whose default variant could not
- * be measured. It needs no sandbox key.
+ * shape (fill in the reason; the issue is `PIN_ISSUE`), then on stderr the
+ * exceptions of the compared families that excuse nothing and the families
+ * whose default variants could not be measured or matched no library set
+ * (their value exceptions are not checked). It exits 1 when either list is not empty. It needs no
+ * sandbox key.
  *
  * Requires `pnpm generate --package @muxui/react` and Chrome (or
  * MUXUI_CHROME_EXECUTABLE), as the React browser tests do.
  */
-import { readFile } from 'node:fs/promises';
 import { anatomies } from './anatomy/index.mjs';
 import { loadAnatomySources, resolveAnatomy } from './anatomy.mjs';
 import { assertModeConsistency, auditSummary } from './audit.mjs';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { planComponentBatches, writeBatchScripts } from './batches.mjs';
-import { LIBRARY_EXCEPTIONS } from './library-exceptions/index.mjs';
+import { LIBRARY_EXCEPTIONS, PIN_ISSUE, isValueField } from './library-exceptions/index.mjs';
 import { applyExceptions, compareStructure, structureFromSets } from './library-snapshot.mjs';
-import { compareValues, defaultVariantValues } from './library-values.mjs';
+import { loadLibrarySnapshot, valueParity } from './library-values.mjs';
 import { loadTokenSource, measureFamilies } from './measure.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
 
@@ -42,12 +44,16 @@ if (command === 'parity') {
   const families = process.argv.slice(3);
   const resolvedSets = [];
   for (const anatomy of anatomies.filter(({ family }) => !families.length || families.includes(family))) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
-  const snapshot = JSON.parse(await readFile(new URL('../test/fixtures/library-structure.json', import.meta.url), 'utf8'));
-  const { plan, failures } = await defaultVariantValues(resolvedSets);
-  const differences = [...compareStructure(structureFromSets(resolvedSets), snapshot), ...compareValues(plan, snapshot)];
-  for (const difference of applyExceptions(differences, LIBRARY_EXCEPTIONS).remaining) console.log(`${JSON.stringify({ ...difference, reason: '', issue: 534 })},`);
-  for (const [family, errors] of Object.entries(failures)) console.error(`${family} cannot be measured:\n  ${errors.join('\n  ')}`);
-  process.exit(Object.keys(failures).length ? 1 : 0);
+  const snapshot = await loadLibrarySnapshot();
+  const compared = new Set(resolvedSets.map(({ family }) => family));
+  const structure = applyExceptions(compareStructure(structureFromSets(resolvedSets), snapshot), LIBRARY_EXCEPTIONS.filter(({ family, field }) => compared.has(family) && !isValueField(field)));
+  const values = Object.entries(await valueParity(resolvedSets, snapshot));
+  for (const difference of [...structure.remaining, ...values.flatMap(([, { remaining }]) => remaining)]) console.log(`${JSON.stringify({ ...difference, reason: '', issue: PIN_ISSUE })},`);
+  const unused = [...structure.unused, ...values.flatMap(([, family]) => family.unused)];
+  for (const exception of unused) console.error(`unused exception: ${JSON.stringify(exception)}`);
+  const failed = values.filter(([, { failures }]) => failures.length);
+  for (const [family, { failures }] of failed) console.error(`${family} cannot be compared:\n  ${failures.join('\n  ')}`);
+  process.exit(unused.length || failed.length ? 1 : 0);
 }
 if (!['report', 'plan', 'batch'].includes(command) || (flag !== undefined && (flag !== '--out' || !out))) {
   console.error(usage);

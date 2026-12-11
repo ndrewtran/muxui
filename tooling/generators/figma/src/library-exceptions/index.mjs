@@ -2,7 +2,8 @@
  * Differences between the generator and the Figma library that are accepted
  * for now. Figma may lead React: each exception names the family, the
  * compared field (as `compareStructure` or `compareValues` names it, for
- * example `componentProperty:Label` or `layout.gap`), the set (by `setKey`:
+ * example `componentProperty:Label`, `layout.gap` or
+ * `modeConsistency:root.background-color`), the set (by `setKey`:
  * `<name> [2]` for a repeated name; required for the list fields
  * `instances`, `modes`, `propertyReferences`, for `defaultVariant` and for
  * every value field),
@@ -43,8 +44,11 @@ export function exceptionFileProblems(files = exceptionFiles) {
 }
 
 const STRUCTURE_FIELD = /^(?:set|private|kind|variantCount|defaultVariant|instances|modes|propertyReferences|variantProperties\.order|variantProperty:.+|componentProperty:.+)$/u;
-const VALUE_FIELD = /^(?:layout\.(?:direction|gap|padding|sizing|width|height)|bindings(?::.+)?)$/u;
-const SET_FIELDS = /^(?:instances|modes|propertyReferences|defaultVariant|layout\..+|bindings(?::.+)?)$/u;
+const VALUE_FIELD = /^(?:librarySet|layout\.(?:direction|gap|padding|sizing|width|height)|bindings(?::.+)?|modeConsistency:.+|unbound:.+)$/u;
+const SET_FIELDS = /^(?:instances|modes|propertyReferences|defaultVariant|librarySet|layout\..+|bindings(?::.+)?|modeConsistency:.+|unbound:.+)$/u;
+
+/** The follow-up issue the pins `figma:components parity` prints cite. */
+export const PIN_ISSUE = 534;
 
 /** Whether a field is one value parity compares; the rest are structure fields. */
 export const isValueField = (field) => VALUE_FIELD.test(field ?? '');

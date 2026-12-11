@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { compileFigmaExport } from '@muxui/tokens/figma';
+import { exceptionProblems } from '../src/library-exceptions/index.mjs';
+import { auditEntries, auditModes, compareValues, familyParity, valuesFromSpec } from '../src/library-values.mjs';
+import { DEFAULT_MODE, MODES, loadTokenSource } from '../src/measure.mjs';
+
+const { source } = await loadTokenSource();
+const exported = compileFigmaExport({ source });
+const key = 'state=idle';
+const fill = [{ token: 'component.button.background' }];
+
+/** The plan for one default variant drawn as `node`, rendered at `rect`. */
+function planFor(node, rect = { width: 300, height: 40 }) {
+  return valuesFromSpec({
+    resolvedSets: [{ key: 'button', family: 'button', name: 'Button', defaultVariant: { key }, anatomy: { parts: [{ id: 'root' }] } }],
+    spec: { families: [{ family: 'button', variants: [{ key, node }] }] },
+    measurements: [{ family: 'button', variants: [{ key, parts: { root: { rect: { [DEFAULT_MODE]: rect } } } }] }],
+    exported,
+  });
+}
+
+const librarySet = (layout, bindings = {}) => ({ families: { button: [{ name: 'Button', layout, bindings }] } });
+
+test('repeated layer paths are numbered among the layers with bindings, as the export lists them', () => {
+  const row = (fills) => ({ type: 'FRAME', name: 'Row', layout: { mode: 'HORIZONTAL' }, fills });
+  const root = (children) => ({ type: 'FRAME', name: 'root', layout: { mode: 'VERTICAL' }, fills: fill, children });
+  // Only the second Row has bindings: the export lists it alone, so it is `Row`, not `Row [2]`.
+  assert.deepEqual(Object.keys(planFor(root([row([]), row(fill)])).families.button[0].bindings), ['', 'Row']);
+  assert.deepEqual(Object.keys(planFor(root([row(fill), row(fill)])).families.button[0].bindings), ['', 'Row', 'Row [2]']);
+});
+
+test('a root without auto layout has no size unless the spec fixes one, as the applier draws it', () => {
+  const node = { type: 'FRAME', name: 'root', layout: { mode: 'NONE' }, fills: fill };
+  const [set] = planFor(node).families.button;
+  assert.deepEqual(set.layout, { direction: 'NONE', sizing: ['FIXED', 'FIXED'], width: undefined, height: undefined, rendered: { width: false } });
+  const snapshot = librarySet({ direction: 'NONE', sizing: ['FIXED', 'FIXED'], width: 320, height: 120 }, { fills: [{ type: 'SOLID', bound: 'Colour/component/button/background' }] });
+  assert.deepEqual(compareValues(planFor(node), snapshot).map(({ field, library, generator }) => [field, library, generator]), [['layout.width', 320, null], ['layout.height', 120, null]]);
+  // A fixed spec size is the size.
+  assert.deepEqual(compareValues(planFor({ ...node, width: { value: 320 }, height: { value: 120 } }), snapshot), []);
+});
+
+test('a set the library lacks is a difference, and a family with no compared set fails', () => {
+  const plan = planFor({ type: 'FRAME', name: 'root', layout: { mode: 'VERTICAL' }, fills: fill });
+  plan.families.button[0].name = 'Buton';
+  const snapshot = librarySet({ direction: 'VERTICAL', gap: 0, padding: [0, 0, 0, 0], sizing: ['HUG', 'HUG'], width: 300, height: 40 });
+  assert.deepEqual(compareValues(plan, snapshot), [{ family: 'button', set: 'Buton', field: 'librarySet', library: null, generator: 'Buton' }]);
+  const pin = { family: 'button', set: 'Buton', field: 'librarySet', library: null, generator: 'Buton', reason: 'The library names the set Button.', issue: 534 };
+  const { button } = familyParity({ plan, failures: {}, families: ['button'], snapshot, exceptions: [pin] });
+  assert.deepEqual(button, { failures: ['button: no default variant matches a library set to compare with'], remaining: [], unused: [] });
+});
+
+test('unused exceptions are reported per family, and only for families that measured', () => {
+  const plan = planFor({ type: 'FRAME', name: 'root', layout: { mode: 'VERTICAL' }, fills: fill });
+  const snapshot = librarySet({ direction: 'VERTICAL', gap: 0, padding: [0, 0, 0, 0], sizing: ['HUG', 'HUG'], width: 300, height: 40 }, { fills: [{ type: 'SOLID', bound: 'Colour/component/button/background' }] });
+  const stale = (family) => ({ family, set: 'Button', field: 'layout.gap', library: 4, generator: 0, reason: 'Pinned before the gap was bound.', issue: 534 });
+  const result = familyParity({ plan, failures: { input: ['input: MUXUI_FIGMA_COMPONENTS_PART_MISSING'] }, families: ['button', 'input'], snapshot, exceptions: [stale('button'), stale('input')] });
+  assert.deepEqual(result.button, { failures: [], remaining: [], unused: [stale('button')] });
+  // A family that failed to measure keeps its error and does not report its pins as unused.
+  assert.deepEqual(result.input, { failures: ['input: MUXUI_FIGMA_COMPONENTS_PART_MISSING'], remaining: [], unused: [] });
+});
+
+test('the mode audit and unbound fields are value differences, pinned by token or value without rules', () => {
+  const token = (id, line) => ({ kind: 'token', token: id, rule: `.muxui-list-box (packages/react/generated/styles.css:${line})` });
+  const byMode = (light, dark) => Object.fromEntries(MODES.map(({ key: mode, colorScheme }) => [mode, colorScheme === 'light' ? light : dark]));
+  const measurement = {
+    family: 'list-box',
+    modes: MODES.map(({ key: mode }) => mode),
+    variants: [{ key, parts: { root: { properties: {
+      'background-color': byMode(token('semantic.surface.raised-opaque', 10), token('semantic.surface.canvas', 20)),
+      'border-top-width': byMode({ kind: 'literal', value: '1px', rule: 'a (x:1)' }, { kind: 'literal', value: '1px', rule: 'b (x:2)' }),
+    } } } }],
+  };
+  const { inconsistencies } = auditModes(measurement);
+  const spec = { coverage: { 'list-box': { exceptions: [{ part: 'label', field: 'fills', status: 'unbound', reason: 'The colour comes from outside the component instance.', value: 'a (x:1)' }, { part: 'root', field: 'fills', status: 'literal', reason: 'Transparent.' }] } } };
+  const audit = auditEntries({ measurement, inconsistencies, spec });
+  assert.deepEqual(audit, [
+    { field: 'modeConsistency:root.background-color', generator: byMode('semantic.surface.raised-opaque', 'semantic.surface.canvas') },
+    { field: 'unbound:label.fills', generator: 'The colour comes from outside the component instance.' },
+  ]);
+  // Reported whether or not the library has the set, and pinned like any value field (with a set).
+  const plan = { families: { 'list-box': [{ name: 'ListBox', layout: {}, bindings: {}, audit }] } };
+  assert.deepEqual(compareValues(plan, { families: {} }).map(({ field }) => field), ['modeConsistency:root.background-color', 'unbound:label.fills', 'librarySet']);
+  const pin = { family: 'list-box', field: 'modeConsistency:root.background-color', library: null, generator: audit[0].generator, reason: 'Light and dark use different surface tokens.', issue: 534 };
+  assert.deepEqual(exceptionProblems([{ ...pin, set: 'ListBox' }]), []);
+  assert.deepEqual(exceptionProblems([pin]), ['exception 0 (list-box modeConsistency:root.background-color): modeConsistency:root.background-color needs a set']);
+});
