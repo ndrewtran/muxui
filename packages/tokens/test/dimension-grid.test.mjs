@@ -15,9 +15,13 @@ const PILL_RADIUS = 9999;
 
 const isTextSize = (id) => /font-size|\.dimension\.text-|\.typography\.[a-z-]*size$/u.test(id);
 const isLineHeight = (id) => /line-height/u.test(id);
+// The rule's exceptions by category: screen-width limits, and 1 or 2px widths for dividers, borders, outlines and focus rings.
+const isScreenWidth = (id) => /screen-width$/u.test(id);
+const isHairlineWidth = (id) => /(?:border|outline|divider|focus|ring)[a-z.-]*width$/u.test(id);
 
 function gridProblem(id, px) {
-  if (px === 0 || (px === PILL_RADIUS && id.includes('radius'))) return undefined;
+  if (px === 0 || (px === PILL_RADIUS && id.includes('radius')) || isScreenWidth(id)) return undefined;
+  if (isHairlineWidth(id) && (px === 1 || px === 2)) return undefined;
   if (isTextSize(id)) return (px < 24 ? px % 2 === 0 : px % 4 === 0) ? undefined : 'even below 24px and a multiple of 4px from 24px';
   return px % 4 === 0 ? undefined : 'a multiple of 4px';
 }
@@ -38,6 +42,48 @@ test('every dimension of the default theme sits on the 4px grid in every mode', 
     }
   }
   assert.deepEqual([...new Set(problems)], []);
+});
+
+test('the rule exempts screen-width limits and 1 or 2px hairline widths by category', () => {
+  assert.equal(gridProblem('reference.dimension.max-screen-width', 1366), undefined);
+  for (const id of ['semantic.border.width', 'semantic.focus.ring-width', 'semantic.control.outline-width', 'semantic.layout.divider-width']) {
+    assert.equal(gridProblem(id, 1), undefined, id);
+    assert.equal(gridProblem(id, 2), undefined, id);
+    assert.ok(gridProblem(id, 3), id);
+  }
+  assert.ok(gridProblem('semantic.layout.panel-width', 2));
+});
+
+// Viewports in px where each fluid recipe reached its min and max before the
+// grid (token contract 9). Moving the ends onto the grid keeps these viewports.
+const FLUID_VIEWPORTS = {
+  'section-space-xs': [480, 1600], 'section-space-s': [481.3, 1600.5], 'section-space-m': [480.8, 1599.1],
+  'section-space-l': [480, 1600.8], 'section-space-xl': [478.7, 1617.2],
+  'space-3xs': [500, 1500], 'space-2xs': [466.7, 1600], 'space-xs': [470.6, 1588.2], 'space-s': [476.2, 1587.3],
+  'space-m': [476.6, 1598.1], 'space-l': [480, 1600], 'space-xl': [480.1, 1599.3], 'space-2xl': [481.3, 1600.5],
+  'space-3xl': [480.8, 1599.1], 'space-4xl': [480, 1600.8],
+  'text-s': [500, 1500], 'text-m': [500, 1611.1], 'text-l': [473.7, 1605.3], 'text-xl': [656.3, 1593.7],
+  'text-2xl': [741.6, 1595.5], 'text-3xl': [800, 1600], 'text-4xl': [1192.9, 1600], 'text-5xl': [1204.9, 1600],
+  'text-6xl': [1211.1, 1600], 'text-7xl': [1253.7, 1600], 'text-8xl': [1260, 1600],
+};
+
+test('every fluid recipe reaches its min and max at its pre-grid viewports', () => {
+  const problems = [];
+  for (const [id, token] of Object.entries(source.tokens)) {
+    if (!token.fluid || token.fluid.coefficient === 0) continue;
+    const { min, max, coefficient, offset } = token.fluid;
+    const viewports = FLUID_VIEWPORTS[id.replace('reference.dimension.', '')];
+    if (!viewports) {
+      problems.push(`${id} has no pinned viewports`);
+      continue;
+    }
+    // coefficient vw + offset rem equals the end at (end - offset) / coefficient * 1600 px.
+    const reached = [min, max].map((end) => ((end - offset) / coefficient) * 1600);
+    viewports.forEach((want, index) => {
+      if (Math.abs(reached[index] - want) > 0.1) problems.push(`${id} reaches its ${index ? 'max' : 'min'} at ${reached[index].toFixed(1)}px, not ${want}px`);
+    });
+  }
+  assert.deepEqual(problems, []);
 });
 
 test('a dimension literal agrees with its static rem value', () => {

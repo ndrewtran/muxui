@@ -13,8 +13,8 @@ test('default dimensions preserve static rem values and responsive dimensions ar
   assert.equal(cssValue(normal.tokens['reference.dimension.space-3xl']), '7rem');
   assert.equal(cssValue(normal.tokens['semantic.typography.display-s-font-size']), '2.25rem');
   assert.equal(cssValue(normal.tokens['semantic.typography.text-xs-font-size']), '0.75rem');
-  assert.equal(cssValue(responsive.tokens['semantic.typography.display-s-font-size']), 'clamp(1.71397rem, calc(2.17vw + 0.08rem), 2.25rem)');
-  assert.equal(cssValue(responsive.tokens['reference.dimension.text-8xl']), 'clamp(2.09333rem, calc(4.27vw + -1.27rem), 3rem)');
+  assert.equal(cssValue(responsive.tokens['semantic.typography.display-s-font-size']), 'clamp(1.71397rem, calc(2.170591vw + 0.079409rem), 2.25rem)');
+  assert.equal(cssValue(responsive.tokens['reference.dimension.text-8xl']), 'clamp(2.09333rem, calc(4.266682vw + -1.266682rem), 3rem)');
   assert.equal(Object.values(source.tokens).filter((token) => token.fluid?.default).length, 28);
   assert.throws(() => compilePureTokenGraph(source, { responsive: 'yes' }), /OPTIONS_INVALID/u);
   const malformed = structuredClone(source);
