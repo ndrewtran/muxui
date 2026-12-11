@@ -175,20 +175,20 @@ export function reduceLibraryExport(exports, pageFamilies) {
       ...(entry.type === 'COMPONENT_SET' ? { variantCount: entry.variantCount } : {}),
       variantProperties: entry.variantProperties.map(({ name, values }) => ({ name, values: [...values] })),
       componentProperties,
-      instances: entry.instances.map((instance) => ({ path: [...instance.path], of: of(instance.component, instance.componentId), ...(instance.exposed ? { exposed: true } : {}) })).sort(byJson),
-      modes: zip(entry.explicitModes, layerPaths).map(([mode, path]) => ({ path, collection: mode.collection, mode: mode.mode })).sort(byJson),
-      propertyReferences: zip(entry.propertyReferences, layerPaths).map(([layer, path]) => ({
+      instances: numberRepeatedPaths(entry.instances.map((instance) => ({ path: [...instance.path], of: of(instance.component, instance.componentId), ...(instance.exposed ? { exposed: true } : {}) }))).sort(byJson),
+      modes: numberRepeatedPaths(zip(entry.explicitModes, layerPaths).map(([mode, path]) => ({ path, collection: mode.collection, mode: mode.mode })), byCollection).sort(byJson),
+      propertyReferences: numberRepeatedPaths(zip(entry.propertyReferences, layerPaths).map(([layer, path]) => ({
         path,
         node: layer.node,
         references: Object.fromEntries(Object.entries(layer.references).map(([field, name]) => [field, propertyName(name)]).sort(byJson)),
-      })).sort(byJson),
+      }))).sort(byJson),
       // Modes set inside nested instances (`override` when they differ from the instanced component), and per collection the modes overridden there across every variant.
-      ...(entry.nestedExplicitModes?.length ? { nestedModes: zip(entry.nestedExplicitModes, layerPaths).map(([mode, path]) => ({ path, collection: mode.collection, mode: mode.mode, override: mode.override })).sort(byJson) } : {}),
+      ...(entry.nestedExplicitModes?.length ? { nestedModes: numberRepeatedPaths(zip(entry.nestedExplicitModes, layerPaths).map(([mode, path]) => ({ path, collection: mode.collection, mode: mode.mode, override: mode.override })), byCollection).sort(byJson) } : {}),
       ...(entry.nestedModeOverrides ? { nestedModeOverrides: entry.nestedModeOverrides } : {}),
       ...(entry.explicitModeCollections ? { modeCollections: entry.explicitModeCollections } : {}),
       ...(entry.controlCollections?.length ? { controls: [...entry.controlCollections].sort() } : {}),
       layout: publicSafe(entry.layout),
-      bindings: publicSafe({ ...entry.boundVariables, ...(bindingLayers.length ? { layers: zip(bindingLayers, layerPaths).map(([layer, path]) => ({ ...layer, path })) } : {}) }),
+      bindings: publicSafe({ ...entry.boundVariables, ...(bindingLayers.length ? { layers: numberRepeatedPaths(zip(bindingLayers, layerPaths).map(([layer, path]) => ({ ...layer, path }))) } : {}) }),
     };
     (families[family] ??= []).push(set);
   }
@@ -212,6 +212,27 @@ function numberRepeatedNames(sets) {
 /** The name the comparison keys a set by. */
 export const setKey = ({ name, occurrence }) => (occurrence ? `${name} [${occurrence}]` : name);
 
+/**
+ * Same-named layers under one parent share a name path. Within one list, in
+ * document order, the k-th item at a path (per collection, for mode lists)
+ * gets ` [k]` on its last segment from the second on, as `setKey` numbers
+ * repeated sets. The export has no layer ids, so the count is relative to the
+ * list, and the generator numbers its lists the same way: a list that names
+ * only a later one of several siblings numbers it as the first, and when an
+ * ancestor repeats, the descendants' paths are numbered rather than the
+ * ancestor. Items keep their other fields.
+ */
+export function numberRepeatedPaths(items, keyOf = () => '') {
+  const seen = new Map();
+  return items.map((item) => {
+    const key = JSON.stringify([item.path, keyOf(item)]);
+    const occurrence = (seen.get(key) ?? 0) + 1;
+    seen.set(key, occurrence);
+    return occurrence > 1 ? { ...item, path: [...item.path.slice(0, -1), `${item.path.at(-1)} [${occurrence}]`] } : item;
+  });
+}
+const byCollection = ({ collection }) => collection;
+
 /** A list's items paired with their numbered layer paths. */
 const zip = (layers, layerPaths) => layerPaths(layers).map((path, index) => [layers[index], path]);
 
@@ -229,7 +250,8 @@ function byJson(left, right) {
  * explicit modes and property references, with paths as arrays of layer
  * names. TEXT layers are named `text[n]` as the snapshot names them: by
  * position, in document order, among the present TEXT parts whose parent has
- * the same path.
+ * the same path, and each list numbers repeated paths in document order with
+ * `numberRepeatedPaths`, as the snapshot does.
  * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedSets
  */
 export function structureFromSets(resolvedSets) {
@@ -256,7 +278,7 @@ export function structureFromSets(resolvedSets) {
       for (let current = part; current?.parent !== undefined; current = parts.get(current.parent)) names.unshift(layerName(current));
       return names;
     }
-    const instances = present.filter((part) => part.node === 'INSTANCE').map((part) => ({ path: pathOf(part), of: instanceOf(part, variant), ...(part.expose ? { exposed: true } : {}) }));
+    const instances = documentOrder.filter((part) => part.node === 'INSTANCE').map((part) => ({ path: pathOf(part), of: instanceOf(part, variant), ...(part.expose ? { exposed: true } : {}) }));
     const componentProperties = (anatomy.properties ?? []).map((property) => {
       if (property.type === 'SLOT' && property.default) {
         const slotPath = pathOf(parts.get(property.part));
@@ -275,6 +297,7 @@ export function structureFromSets(resolvedSets) {
       const part = parts.get(property.part);
       if (present.includes(part)) references.set(part, { ...references.get(part), [REFERENCE_FIELDS[property.type]]: property.name });
     }
+    const referenced = documentOrder.filter((part) => references.has(part));
     const variantProperties = [...axes.map((axis) => ({ name: axis.name, values: [...axis.values] })), ...(states.length ? [{ name: 'State', values: [...states] }] : [])];
     const kind = variantProperties.length ? 'set' : 'component';
     (families[family] ??= []).push({
@@ -284,13 +307,16 @@ export function structureFromSets(resolvedSets) {
       ...(kind === 'set' ? { variantCount: variants.length } : {}),
       variantProperties,
       componentProperties,
-      instances: instances.sort(byJson),
-      modes: present.flatMap((part) => partModes(part, variant).map(({ collection, mode }) => ({ path: pathOf(part), collection, mode }))).sort(byJson),
-      propertyReferences: [...references].map(([part, fields]) => ({
-        path: pathOf(part),
-        // The applier makes a slot's container a SLOT node.
-        node: fields.slotContentId ? 'SLOT' : part.node,
-        references: Object.fromEntries(Object.entries(fields).sort(byJson)),
+      instances: numberRepeatedPaths(instances).sort(byJson),
+      modes: numberRepeatedPaths(documentOrder.flatMap((part) => partModes(part, variant).map(({ collection, mode }) => ({ path: pathOf(part), collection, mode }))), byCollection).sort(byJson),
+      propertyReferences: numberRepeatedPaths(referenced.map((part) => {
+        const fields = references.get(part);
+        return {
+          path: pathOf(part),
+          // The applier makes a slot's container a SLOT node.
+          node: fields.slotContentId ? 'SLOT' : part.node,
+          references: Object.fromEntries(Object.entries(fields).sort(byJson)),
+        };
       })).sort(byJson),
     });
   }

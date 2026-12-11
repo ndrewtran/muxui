@@ -93,6 +93,39 @@ test('the plan numbers TEXT layers by document order under parents with the same
   assert.deepEqual(gated.propertyReferences.map(({ path }) => path.at(-1)), ['text[0]', 'text[1]', 'text[2]', 'text[0]']);
 });
 
+test('repeated layer paths are numbered by document order the same way in the plan and the snapshot', () => {
+  const anatomy = syntheticAnatomy();
+  const [root, , label] = anatomy.components[0].parts;
+  const icon = (id) => ({ id, parent: 'actions', name: 'plus', node: 'INSTANCE', of: 'lucide/plus', selector: `.${id}`, bind: ['size'] });
+  anatomy.components[0].parts = [root, label, { id: 'actions', parent: 'root', name: 'Actions', node: 'FRAME', selector: '.actions', bind: [] }, icon('previous'), icon('next')];
+  // Properties listed against document order: numbering follows the layers, not the properties.
+  anatomy.components[0].properties = [['Next icon', 'next'], ['Previous icon', 'previous']].map(([name, part]) => ({ name, type: 'INSTANCE_SWAP', part, default: 'lucide/plus' }));
+  const [button] = structureFromSets(resolveAnatomy(anatomy, { catalogRecord, reactTypes })).families.button;
+  // Lists are sorted by content, which puts `plus [2]` first.
+  const instances = [{ path: ['Actions', 'plus [2]'], of: 'lucide/plus' }, { path: ['Actions', 'plus'], of: 'lucide/plus' }];
+  const references = [
+    { path: ['Actions', 'plus [2]'], node: 'INSTANCE', references: { mainComponent: 'Next icon' } },
+    { path: ['Actions', 'plus'], node: 'INSTANCE', references: { mainComponent: 'Previous icon' } },
+  ];
+  assert.deepEqual(button.instances, instances);
+  assert.deepEqual(button.propertyReferences.filter(({ node }) => node === 'INSTANCE'), references);
+  // The export lists the same layers in document order; a mode list counts per collection.
+  const [entry] = sample.components;
+  const layer = { path: ['Actions', 'plus'], name: 'plus', componentId: '90:1', component: { name: 'Lucide/plus', page: 'Lucide Icons', type: 'COMPONENT' }, exposed: false };
+  const reduced = reduceLibraryExport({ components: [{
+    ...entry,
+    instances: [layer, layer],
+    propertyReferences: [{ path: layer.path, node: 'INSTANCE', references: { mainComponent: 'Previous icon#1:2' } }, { path: layer.path, node: 'INSTANCE', references: { mainComponent: 'Next icon#1:3' } }],
+    explicitModes: [{ path: ['Actions'], collection: 'Icon colour', mode: 'Primary' }, { path: ['Actions'], collection: 'Icon size', mode: 'Small' }, { path: layer.path, collection: 'Icon size', mode: 'Small' }, { path: layer.path, collection: 'Icon size', mode: 'Large' }],
+    nestedExplicitModes: [],
+  }] }, { Button: 'button' }).families.button[0];
+  assert.deepEqual(reduced.instances, instances);
+  assert.deepEqual(reduced.propertyReferences, references);
+  assert.deepEqual(reduced.modes.map(({ path, collection }) => [path.join(' > '), collection]), [
+    ['Actions > plus [2]', 'Icon size'], ['Actions > plus', 'Icon size'], ['Actions', 'Icon colour'], ['Actions', 'Icon size'],
+  ]);
+});
+
 const snapshot = await readJson('library-structure.json').catch((error) => {
   if (error.code === 'ENOENT') return undefined;
   throw error;

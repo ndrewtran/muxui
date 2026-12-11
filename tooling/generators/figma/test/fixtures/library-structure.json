@@ -554,7 +554,7 @@
               "muxui-alert-dialog__content",
               "Margin / Actions",
               "Actions",
-              "muxui-button"
+              "muxui-button [2]"
             ],
             "of": "button/Button"
           },
@@ -574,7 +574,7 @@
               "muxui-alert-dialog__content",
               "Margin / Actions",
               "Actions",
-              "muxui-button"
+              "muxui-button [2]"
             ],
             "collection": "Icon colour",
             "mode": "Danger"
@@ -642,7 +642,7 @@
               "Margin / Actions",
               "Actions",
               "muxui-button",
-              "Leading content"
+              "Leading content [2]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large",
@@ -666,7 +666,7 @@
               "Margin / Actions",
               "Actions",
               "muxui-button",
-              "Trailing content"
+              "Trailing content [2]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large",
@@ -850,7 +850,7 @@
                 "muxui-alert-dialog__content",
                 "Margin / Actions",
                 "Actions",
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "INSTANCE",
               "fills": [
@@ -1916,7 +1916,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -1966,7 +1966,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -2111,7 +2111,7 @@
               "path": [
                 "Items",
                 "muxui-breadcrumbs__item",
-                "muxui-breadcrumbs__link"
+                "muxui-breadcrumbs__link [2]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -2800,7 +2800,7 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-icon"
+              "muxui-icon [2]"
             ],
             "of": "foundations/Icon / muxui-icon [2]"
           },
@@ -2823,7 +2823,7 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-icon"
+              "muxui-icon [2]"
             ],
             "node": "INSTANCE",
             "references": {
@@ -3013,7 +3013,7 @@
             {
               "path": [
                 "muxui-calendar__header",
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap",
@@ -3026,7 +3026,7 @@
               "path": [
                 "muxui-calendar__header",
                 "muxui-button",
-                "muxui-button__label"
+                "muxui-button__label [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap"
@@ -3273,7 +3273,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [2]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3319,7 +3319,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [3]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3365,7 +3365,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [4]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3411,7 +3411,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [5]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3457,7 +3457,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [6]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3503,7 +3503,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [7]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3549,7 +3549,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [8]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3595,7 +3595,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [9]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3641,7 +3641,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [10]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3687,7 +3687,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [11]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3733,7 +3733,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [12]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3779,7 +3779,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [13]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3825,7 +3825,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [14]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3871,7 +3871,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [15]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3917,7 +3917,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [16]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -3963,7 +3963,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [17]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4009,7 +4009,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [18]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4055,7 +4055,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [19]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4101,7 +4101,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [20]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4147,7 +4147,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [21]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4193,7 +4193,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [22]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4239,7 +4239,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [23]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4285,7 +4285,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [24]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4331,7 +4331,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [25]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4377,7 +4377,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [26]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4423,7 +4423,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [27]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4469,7 +4469,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [28]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4515,7 +4515,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [29]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4561,7 +4561,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [30]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4607,7 +4607,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [31]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4653,7 +4653,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [32]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4699,7 +4699,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [33]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4745,7 +4745,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [34]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4791,7 +4791,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [35]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4837,7 +4837,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [36]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4883,7 +4883,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [37]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4929,7 +4929,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [38]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -4975,7 +4975,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [39]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -5021,7 +5021,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [40]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -5067,7 +5067,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [41]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -5113,7 +5113,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-calendar__cell"
+                "muxui-calendar__cell [42]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -6565,7 +6565,7 @@
               "path": [
                 "muxui-code-block__pre",
                 "Code content",
-                "muxui-code-block__line"
+                "muxui-code-block__line [2]"
               ],
               "node": "FRAME",
               "strokes": [
@@ -6771,7 +6771,7 @@
               "path": [
                 "muxui-code-block__pre",
                 "Code content",
-                "muxui-code-block__line"
+                "muxui-code-block__line [3]"
               ],
               "node": "FRAME",
               "strokes": [
@@ -6950,7 +6950,7 @@
               "path": [
                 "muxui-code-block__pre",
                 "Code content",
-                "muxui-code-block__line"
+                "muxui-code-block__line [4]"
               ],
               "node": "FRAME",
               "strokes": [
@@ -7218,7 +7218,7 @@
               "path": [
                 "Color area",
                 "muxui-color-area__thumb",
-                "input"
+                "input [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -7546,17 +7546,17 @@
             "path": [
               "muxui-toggle-button-group__motion-foreground",
               "muxui-toggle-button",
-              "muxui-color-mode-picker__icon"
+              "muxui-color-mode-picker__icon [2]"
             ],
-            "of": "lucide/monitor"
+            "of": "lucide/moon"
           },
           {
             "path": [
               "muxui-toggle-button-group__motion-foreground",
               "muxui-toggle-button",
-              "muxui-color-mode-picker__icon"
+              "muxui-color-mode-picker__icon [3]"
             ],
-            "of": "lucide/moon"
+            "of": "lucide/monitor"
           },
           {
             "path": [
@@ -7596,7 +7596,7 @@
             "path": [
               "muxui-toggle-button-group__motion-foreground",
               "muxui-toggle-button",
-              "muxui-color-mode-picker__icon"
+              "muxui-color-mode-picker__icon [2]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large"
@@ -7605,7 +7605,7 @@
             "path": [
               "muxui-toggle-button-group__motion-foreground",
               "muxui-toggle-button",
-              "muxui-color-mode-picker__icon"
+              "muxui-color-mode-picker__icon [3]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large"
@@ -7893,7 +7893,7 @@
             {
               "path": [
                 "muxui-toggle-button-group__motion-foreground",
-                "muxui-toggle-button"
+                "muxui-toggle-button [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap",
@@ -7905,7 +7905,7 @@
               "path": [
                 "muxui-toggle-button-group__motion-foreground",
                 "muxui-toggle-button",
-                "muxui-color-mode-picker__icon"
+                "muxui-color-mode-picker__icon [2]"
               ],
               "node": "INSTANCE",
               "width": "Icon size/icon/size",
@@ -7938,7 +7938,7 @@
             {
               "path": [
                 "muxui-toggle-button-group__motion-foreground",
-                "muxui-toggle-button"
+                "muxui-toggle-button [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap",
@@ -7950,7 +7950,7 @@
               "path": [
                 "muxui-toggle-button-group__motion-foreground",
                 "muxui-toggle-button",
-                "muxui-color-mode-picker__icon"
+                "muxui-color-mode-picker__icon [3]"
               ],
               "node": "INSTANCE",
               "width": "Icon size/icon/size",
@@ -8371,7 +8371,7 @@
                 "Color area",
                 "muxui-color-area",
                 "muxui-color-area__thumb",
-                "input"
+                "input [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -10244,7 +10244,7 @@
                 "muxui-command-palette__section",
                 "muxui-command-palette__item",
                 "muxui-command-palette__shortcut",
-                "muxui-command-palette__shortcut-key"
+                "muxui-command-palette__shortcut-key [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -10295,7 +10295,7 @@
                 "muxui-command-palette__content",
                 "Commands",
                 "muxui-command-palette__section",
-                "muxui-command-palette__item"
+                "muxui-command-palette__item [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -10316,7 +10316,7 @@
                 "Commands",
                 "muxui-command-palette__section",
                 "muxui-command-palette__item",
-                "muxui-command-palette__item-content"
+                "muxui-command-palette__item-content [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap"
@@ -10412,7 +10412,7 @@
                 "muxui-command-palette__content",
                 "Commands",
                 "muxui-command-palette__section",
-                "muxui-command-palette__item"
+                "muxui-command-palette__item [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -10433,7 +10433,7 @@
                 "Commands",
                 "muxui-command-palette__section",
                 "muxui-command-palette__item",
-                "muxui-command-palette__item-content"
+                "muxui-command-palette__item-content [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap"
@@ -10691,7 +10691,7 @@
               "muxui-data-diff__selection",
               "muxui-checkbox",
               "muxui-checkbox__indicator",
-              "muxui-data-diff__selection-icon"
+              "muxui-data-diff__selection-icon [2]"
             ],
             "of": "foundations/Icon / muxui-data-diff__selection-icon"
           },
@@ -10704,7 +10704,7 @@
               "muxui-data-diff__selection",
               "muxui-checkbox",
               "muxui-checkbox__indicator",
-              "muxui-data-diff__selection-icon"
+              "muxui-data-diff__selection-icon [3]"
             ],
             "of": "foundations/Icon / muxui-data-diff__selection-icon"
           },
@@ -11011,7 +11011,7 @@
                 "muxui-data-diff__table",
                 "muxui-data-diff__head",
                 "muxui-data-diff__head-row",
-                "muxui-data-diff__column"
+                "muxui-data-diff__column [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -11055,7 +11055,7 @@
                 "muxui-data-diff__table",
                 "muxui-data-diff__head",
                 "muxui-data-diff__head-row",
-                "muxui-data-diff__column"
+                "muxui-data-diff__column [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -11221,7 +11221,7 @@
                 "muxui-data-diff__table",
                 "muxui-data-diff__body",
                 "muxui-data-diff__row",
-                "muxui-data-diff__selection"
+                "muxui-data-diff__selection [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -11409,7 +11409,7 @@
                 "Changes content",
                 "muxui-data-diff__table",
                 "muxui-data-diff__body",
-                "muxui-data-diff__row"
+                "muxui-data-diff__row [2]"
               ],
               "node": "FRAME",
               "strokes": [
@@ -11425,7 +11425,7 @@
                 "muxui-data-diff__table",
                 "muxui-data-diff__body",
                 "muxui-data-diff__row",
-                "muxui-data-diff__selection"
+                "muxui-data-diff__selection [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -11445,7 +11445,7 @@
                 "muxui-data-diff__body",
                 "muxui-data-diff__row",
                 "muxui-data-diff__selection",
-                "::before"
+                "::before [2]"
               ],
               "node": "FRAME",
               "strokes": [
@@ -11462,7 +11462,7 @@
                 "muxui-data-diff__body",
                 "muxui-data-diff__row",
                 "muxui-data-diff__selection",
-                "muxui-checkbox"
+                "muxui-checkbox [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -11477,7 +11477,7 @@
                 "muxui-data-diff__row",
                 "muxui-data-diff__selection",
                 "muxui-checkbox",
-                "muxui-checkbox__indicator"
+                "muxui-checkbox__indicator [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -11698,7 +11698,7 @@
                 "Changes content",
                 "muxui-data-diff__table",
                 "muxui-data-diff__body",
-                "muxui-data-diff__row"
+                "muxui-data-diff__row [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -11721,7 +11721,7 @@
                 "muxui-data-diff__table",
                 "muxui-data-diff__body",
                 "muxui-data-diff__row",
-                "muxui-data-diff__selection"
+                "muxui-data-diff__selection [4]"
               ],
               "node": "FRAME",
               "fills": [
@@ -11743,7 +11743,7 @@
                 "muxui-data-diff__body",
                 "muxui-data-diff__row",
                 "muxui-data-diff__selection",
-                "::before"
+                "::before [3]"
               ],
               "node": "FRAME",
               "strokes": [
@@ -11760,7 +11760,7 @@
                 "muxui-data-diff__body",
                 "muxui-data-diff__row",
                 "muxui-data-diff__selection",
-                "muxui-checkbox"
+                "muxui-checkbox [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -11775,7 +11775,7 @@
                 "muxui-data-diff__row",
                 "muxui-data-diff__selection",
                 "muxui-checkbox",
-                "muxui-checkbox__indicator"
+                "muxui-checkbox__indicator [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -12228,7 +12228,7 @@
             {
               "path": [
                 "Input",
-                "muxui-date-segment"
+                "muxui-date-segment [2]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -12263,7 +12263,7 @@
             {
               "path": [
                 "Input",
-                "muxui-date-segment"
+                "muxui-date-segment [3]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -12298,7 +12298,7 @@
             {
               "path": [
                 "Input",
-                "muxui-date-segment"
+                "muxui-date-segment [4]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -12333,7 +12333,7 @@
             {
               "path": [
                 "Input",
-                "muxui-date-segment"
+                "muxui-date-segment [5]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -12664,7 +12664,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [2]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -12701,7 +12701,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [3]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -12738,7 +12738,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [4]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -12775,7 +12775,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [5]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13153,7 +13153,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [2]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13190,7 +13190,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [3]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13227,7 +13227,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [4]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13264,7 +13264,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [5]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13324,7 +13324,7 @@
             {
               "path": [
                 "Input",
-                "muxui-date-input"
+                "muxui-date-input [2]"
               ],
               "node": "FRAME",
               "paddingLeft": "Size/control/padding-inline",
@@ -13334,7 +13334,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [6]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13371,7 +13371,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [7]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13408,7 +13408,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [8]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13445,7 +13445,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [9]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13482,7 +13482,7 @@
               "path": [
                 "Input",
                 "muxui-date-input",
-                "muxui-date-segment"
+                "muxui-date-segment [10]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -13669,7 +13669,7 @@
           {
             "path": [
               "Actions",
-              "muxui-button"
+              "muxui-button [2]"
             ],
             "of": "button/Button"
           },
@@ -13694,10 +13694,10 @@
           {
             "path": [
               "Actions",
-              "muxui-button"
+              "muxui-button [2]"
             ],
             "collection": "Icon colour",
-            "mode": "Neutral"
+            "mode": "Primary"
           },
           {
             "path": [
@@ -13705,7 +13705,7 @@
               "muxui-button"
             ],
             "collection": "Icon colour",
-            "mode": "Primary"
+            "mode": "Neutral"
           }
         ],
         "propertyReferences": [
@@ -13784,7 +13784,7 @@
             "path": [
               "Actions",
               "muxui-button",
-              "Leading content"
+              "Leading content [2]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large",
@@ -13804,7 +13804,7 @@
             "path": [
               "Actions",
               "muxui-button",
-              "Trailing content"
+              "Trailing content [2]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large",
@@ -13989,7 +13989,7 @@
             {
               "path": [
                 "Actions",
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "INSTANCE",
               "fills": [
@@ -14222,7 +14222,7 @@
               "muxui-disclosure",
               "muxui-disclosure__header",
               "muxui-disclosure__trigger",
-              "muxui-disclosure__trigger-icon"
+              "muxui-disclosure__trigger-icon [2]"
             ],
             "of": "foundations/Icon / muxui-disclosure__trigger-icon"
           },
@@ -14352,7 +14352,7 @@
             },
             {
               "path": [
-                "muxui-disclosure"
+                "muxui-disclosure [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -14366,7 +14366,7 @@
             {
               "path": [
                 "muxui-disclosure",
-                "muxui-disclosure__header"
+                "muxui-disclosure__header [2]"
               ],
               "node": "FRAME",
               "bottomLeftRadius": "Size/component/disclosuregroup/radius",
@@ -14376,7 +14376,7 @@
               "path": [
                 "muxui-disclosure",
                 "muxui-disclosure__header",
-                "muxui-disclosure__trigger"
+                "muxui-disclosure__trigger [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/action-gap",
@@ -15082,7 +15082,7 @@
             },
             {
               "path": [
-                "muxui-grid-list__item"
+                "muxui-grid-list__item [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -15124,7 +15124,7 @@
             },
             {
               "path": [
-                "muxui-grid-list__item"
+                "muxui-grid-list__item [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -15166,7 +15166,7 @@
             },
             {
               "path": [
-                "muxui-grid-list__item"
+                "muxui-grid-list__item [4]"
               ],
               "node": "FRAME",
               "fills": [
@@ -15234,14 +15234,14 @@
           {
             "path": [
               "Controls",
-              "muxui-button"
+              "muxui-button [2]"
             ],
             "of": "button/Button"
           },
           {
             "path": [
               "Controls",
-              "muxui-button"
+              "muxui-button [3]"
             ],
             "of": "button/Button"
           },
@@ -15257,7 +15257,7 @@
           {
             "path": [
               "Controls",
-              "muxui-button"
+              "muxui-button [2]"
             ],
             "collection": "Icon colour",
             "mode": "Primary"
@@ -15265,7 +15265,7 @@
           {
             "path": [
               "Controls",
-              "muxui-button"
+              "muxui-button [3]"
             ],
             "collection": "Icon colour",
             "mode": "Primary"
@@ -15295,7 +15295,17 @@
             "path": [
               "Controls",
               "muxui-button",
-              "Leading content"
+              "Leading content [2]"
+            ],
+            "collection": "Icon size",
+            "mode": "Medium and large",
+            "override": false
+          },
+          {
+            "path": [
+              "Controls",
+              "muxui-button",
+              "Leading content [3]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large",
@@ -15315,7 +15325,7 @@
             "path": [
               "Controls",
               "muxui-button",
-              "Leading content"
+              "Trailing content [2]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large",
@@ -15325,17 +15335,7 @@
             "path": [
               "Controls",
               "muxui-button",
-              "Trailing content"
-            ],
-            "collection": "Icon size",
-            "mode": "Medium and large",
-            "override": false
-          },
-          {
-            "path": [
-              "Controls",
-              "muxui-button",
-              "Trailing content"
+              "Trailing content [3]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large",
@@ -15428,7 +15428,7 @@
             {
               "path": [
                 "Controls",
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "INSTANCE",
               "fills": [
@@ -15449,7 +15449,7 @@
             {
               "path": [
                 "Controls",
-                "muxui-button"
+                "muxui-button [3]"
               ],
               "node": "INSTANCE",
               "fills": [
@@ -15761,7 +15761,7 @@
             {
               "path": [
                 "Navigation",
-                "muxui-header-nav__nav-button"
+                "muxui-header-nav__nav-button [2]"
               ],
               "node": "FRAME",
               "paddingLeft": "Size/layout/inset-small",
@@ -15799,7 +15799,7 @@
             {
               "path": [
                 "Navigation",
-                "muxui-header-nav__nav-button"
+                "muxui-header-nav__nav-button [3]"
               ],
               "node": "FRAME",
               "paddingLeft": "Size/layout/inset-small",
@@ -15902,7 +15902,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -15953,7 +15953,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -16004,7 +16004,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -16055,7 +16055,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -16909,7 +16909,7 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-lightbox__navigation-icon"
+              "muxui-lightbox__navigation-icon [2]"
             ],
             "of": "foundations/Icon / muxui-lightbox__navigation-icon"
           },
@@ -16936,6 +16936,15 @@
           },
           {
             "path": [
+              "muxui-button [2]"
+            ],
+            "node": "FRAME",
+            "references": {
+              "visible": "Show next"
+            }
+          },
+          {
+            "path": [
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
@@ -16951,7 +16960,7 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-lightbox__navigation-icon"
+              "muxui-lightbox__navigation-icon [2]"
             ],
             "node": "INSTANCE",
             "references": {
@@ -16968,15 +16977,6 @@
             "node": "INSTANCE",
             "references": {
               "mainComponent": "Previous icon"
-            }
-          },
-          {
-            "path": [
-              "muxui-button"
-            ],
-            "node": "FRAME",
-            "references": {
-              "visible": "Show next"
             }
           },
           {
@@ -17130,7 +17130,7 @@
             },
             {
               "path": [
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -17152,7 +17152,7 @@
             },
             {
               "path": [
-                "muxui-button"
+                "muxui-button [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -17528,7 +17528,7 @@
             },
             {
               "path": [
-                "muxui-list-box__item"
+                "muxui-list-box__item [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -17782,7 +17782,7 @@
                 "Document content",
                 "muxui-markdown__list",
                 "muxui-markdown__list-item",
-                "List marker / source disc"
+                "List marker / source disc [2]"
               ],
               "node": "ELLIPSE",
               "fills": [
@@ -18051,7 +18051,7 @@
             {
               "path": [
                 "Items",
-                "muxui-menu__item"
+                "muxui-menu__item [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -18092,7 +18092,7 @@
             {
               "path": [
                 "Items",
-                "muxui-menu__item"
+                "muxui-menu__item [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -18330,7 +18330,7 @@
             "path": [
               "Follow-ups",
               "muxui-button",
-              "muxui-message__follow-up-icon"
+              "muxui-message__follow-up-icon [2]"
             ],
             "of": "foundations/Icon / muxui-message__follow-up-icon"
           },
@@ -18673,7 +18673,7 @@
             {
               "path": [
                 "Follow-ups",
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -19312,9 +19312,9 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-number-field__stepper-icon"
+              "muxui-number-field__stepper-icon [2]"
             ],
-            "of": "foundations/Icon / muxui-number-field__stepper-icon [2]"
+            "of": "foundations/Icon / muxui-number-field__stepper-icon"
           },
           {
             "path": [
@@ -19325,7 +19325,7 @@
               "muxui-icon-button__icon",
               "muxui-number-field__stepper-icon"
             ],
-            "of": "foundations/Icon / muxui-number-field__stepper-icon"
+            "of": "foundations/Icon / muxui-number-field__stepper-icon [2]"
           }
         ],
         "modes": [],
@@ -19337,11 +19337,11 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-number-field__stepper-icon"
+              "muxui-number-field__stepper-icon [2]"
             ],
             "node": "INSTANCE",
             "references": {
-              "mainComponent": "Decrement icon"
+              "mainComponent": "Increment icon"
             }
           },
           {
@@ -19355,7 +19355,7 @@
             ],
             "node": "INSTANCE",
             "references": {
-              "mainComponent": "Increment icon"
+              "mainComponent": "Decrement icon"
             }
           },
           {
@@ -19561,7 +19561,7 @@
               "path": [
                 "CSS outline host",
                 "muxui-number-field__control",
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -19588,7 +19588,7 @@
                 "CSS outline host",
                 "muxui-number-field__control",
                 "muxui-button",
-                "muxui-button__label"
+                "muxui-button__label [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap"
@@ -21449,7 +21449,7 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-icon"
+              "muxui-icon [2]"
             ],
             "of": "foundations/Icon / muxui-icon [2]"
           },
@@ -21472,7 +21472,7 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-icon"
+              "muxui-icon [2]"
             ],
             "node": "INSTANCE",
             "references": {
@@ -21663,7 +21663,7 @@
             {
               "path": [
                 "muxui-calendar__header",
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap",
@@ -21676,7 +21676,7 @@
               "path": [
                 "muxui-calendar__header",
                 "muxui-button",
-                "muxui-button__label"
+                "muxui-button__label [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap"
@@ -21932,7 +21932,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [2]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -21979,7 +21979,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [3]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22026,7 +22026,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [4]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22073,7 +22073,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [5]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22120,7 +22120,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [6]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22167,7 +22167,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [7]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22214,7 +22214,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [8]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22261,7 +22261,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [9]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22308,7 +22308,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [10]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22355,7 +22355,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [11]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22402,7 +22402,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [12]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22449,7 +22449,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [13]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22496,7 +22496,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [14]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22543,7 +22543,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [15]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22590,7 +22590,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [16]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22637,7 +22637,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [17]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22684,7 +22684,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [18]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22731,7 +22731,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [19]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22778,7 +22778,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [20]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22825,7 +22825,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [21]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22872,7 +22872,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [22]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22919,7 +22919,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [23]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -22966,7 +22966,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [24]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23013,7 +23013,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [25]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23060,7 +23060,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [26]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23107,7 +23107,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [27]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23154,7 +23154,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [28]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23201,7 +23201,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [29]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23248,7 +23248,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [30]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23295,7 +23295,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [31]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23342,7 +23342,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [32]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23389,7 +23389,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [33]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23436,7 +23436,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [34]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23483,7 +23483,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [35]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23530,7 +23530,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [36]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23577,7 +23577,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [37]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23624,7 +23624,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [38]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23671,7 +23671,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [39]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23718,7 +23718,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [40]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23765,7 +23765,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [41]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -23812,7 +23812,7 @@
                 "muxui-calendar__grid-body",
                 "tr",
                 "gridcell",
-                "muxui-range-calendar__cell"
+                "muxui-range-calendar__cell [42]"
               ],
               "node": "FRAME",
               "width": "Primitives/dimension/space-m",
@@ -25633,7 +25633,7 @@
                 "muxui-sidebar__nav-details",
                 "muxui-sidebar__nav-children",
                 "muxui-sidebar__nav-item",
-                "muxui-sidebar__nav-link"
+                "muxui-sidebar__nav-link [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap",
@@ -25682,7 +25682,7 @@
                 "muxui-sidebar__nav-details",
                 "muxui-sidebar__nav-children",
                 "muxui-sidebar__nav-item",
-                "muxui-sidebar__nav-link"
+                "muxui-sidebar__nav-link [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap",
@@ -26308,7 +26308,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -26359,7 +26359,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -26410,7 +26410,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -26461,7 +26461,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -26511,7 +26511,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -26562,7 +26562,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -26613,7 +26613,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -26664,7 +26664,7 @@
             },
             {
               "path": [
-                "Vector"
+                "Vector [2]"
               ],
               "node": "VECTOR",
               "strokes": [
@@ -26784,7 +26784,7 @@
                 "Shapes",
                 "div",
                 "muxui-skeleton__line",
-                "muxui-skeleton__bar"
+                "muxui-skeleton__bar [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -26804,7 +26804,7 @@
                 "Shapes",
                 "div",
                 "muxui-skeleton__line",
-                "muxui-skeleton__bar"
+                "muxui-skeleton__bar [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -27880,7 +27880,7 @@
             {
               "path": [
                 "muxui-table__body",
-                "muxui-table__row"
+                "muxui-table__row [2]"
               ],
               "node": "FRAME",
               "strokes": [
@@ -27943,7 +27943,7 @@
             {
               "path": [
                 "muxui-table__body",
-                "muxui-table__row"
+                "muxui-table__row [3]"
               ],
               "node": "FRAME",
               "strokes": [
@@ -28871,7 +28871,7 @@
           {
             "path": [
               "Tags",
-              "Tag"
+              "Tag [2]"
             ],
             "of": "tag-group/Tag"
           },
@@ -28989,7 +28989,7 @@
             {
               "path": [
                 "Tags",
-                "Tag"
+                "Tag [2]"
               ],
               "node": "INSTANCE",
               "paddingLeft": "Size/layout/inset-small",
@@ -29862,7 +29862,7 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-text-editor__icon"
+              "muxui-text-editor__icon [2]"
             ],
             "of": "foundations/Icon / muxui-text-editor__icon [3]"
           },
@@ -29872,49 +29872,59 @@
               "muxui-button",
               "muxui-button__label",
               "muxui-icon-button__icon",
-              "muxui-text-editor__icon"
-            ],
-            "of": "foundations/Icon / muxui-text-editor__icon [3]"
-          },
-          {
-            "path": [
-              "muxui-text-editor__toolbar",
-              "muxui-button",
-              "muxui-button__label",
-              "muxui-icon-button__icon",
-              "muxui-text-editor__icon"
-            ],
-            "of": "foundations/Icon / muxui-text-editor__icon [3]"
-          },
-          {
-            "path": [
-              "muxui-text-editor__toolbar",
-              "muxui-button",
-              "muxui-button__label",
-              "muxui-icon-button__icon",
-              "muxui-text-editor__icon"
-            ],
-            "of": "foundations/Icon / muxui-text-editor__icon [3]"
-          },
-          {
-            "path": [
-              "muxui-text-editor__toolbar",
-              "muxui-button",
-              "muxui-button__label",
-              "muxui-icon-button__icon",
-              "muxui-text-editor__icon"
-            ],
-            "of": "foundations/Icon / muxui-text-editor__icon [3]"
-          },
-          {
-            "path": [
-              "muxui-text-editor__toolbar",
-              "muxui-button",
-              "muxui-button__label",
-              "muxui-icon-button__icon",
-              "muxui-text-editor__icon"
+              "muxui-text-editor__icon [3]"
             ],
             "of": "foundations/Icon / muxui-text-editor__icon [4]"
+          },
+          {
+            "path": [
+              "muxui-text-editor__toolbar",
+              "muxui-button",
+              "muxui-button__label",
+              "muxui-icon-button__icon",
+              "muxui-text-editor__icon [4]"
+            ],
+            "of": "foundations/Icon / muxui-text-editor__icon [3]"
+          },
+          {
+            "path": [
+              "muxui-text-editor__toolbar",
+              "muxui-button",
+              "muxui-button__label",
+              "muxui-icon-button__icon",
+              "muxui-text-editor__icon [5]"
+            ],
+            "of": "foundations/Icon / muxui-text-editor__icon [3]"
+          },
+          {
+            "path": [
+              "muxui-text-editor__toolbar",
+              "muxui-button",
+              "muxui-button__label",
+              "muxui-icon-button__icon",
+              "muxui-text-editor__icon [6]"
+            ],
+            "of": "foundations/Icon / muxui-text-editor__icon [3]"
+          },
+          {
+            "path": [
+              "muxui-text-editor__toolbar",
+              "muxui-button",
+              "muxui-button__label",
+              "muxui-icon-button__icon",
+              "muxui-text-editor__icon [7]"
+            ],
+            "of": "foundations/Icon / muxui-text-editor__icon [3]"
+          },
+          {
+            "path": [
+              "muxui-text-editor__toolbar",
+              "muxui-button",
+              "muxui-button__label",
+              "muxui-icon-button__icon",
+              "muxui-text-editor__icon [8]"
+            ],
+            "of": "foundations/Icon / muxui-text-editor__icon"
           },
           {
             "path": [
@@ -29925,16 +29935,6 @@
               "muxui-text-editor__icon"
             ],
             "of": "foundations/Icon / muxui-text-editor__icon [5]"
-          },
-          {
-            "path": [
-              "muxui-text-editor__toolbar",
-              "muxui-button",
-              "muxui-button__label",
-              "muxui-icon-button__icon",
-              "muxui-text-editor__icon"
-            ],
-            "of": "foundations/Icon / muxui-text-editor__icon"
           }
         ],
         "modes": [],
@@ -30104,7 +30104,7 @@
             {
               "path": [
                 "muxui-text-editor__toolbar",
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -30127,7 +30127,7 @@
               "path": [
                 "muxui-text-editor__toolbar",
                 "muxui-button",
-                "muxui-button__label"
+                "muxui-button__label [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap"
@@ -30135,7 +30135,7 @@
             {
               "path": [
                 "muxui-text-editor__toolbar",
-                "muxui-button"
+                "muxui-button [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -30158,59 +30158,7 @@
               "path": [
                 "muxui-text-editor__toolbar",
                 "muxui-button",
-                "muxui-button__label"
-              ],
-              "node": "FRAME",
-              "itemSpacing": "Size/layout/control-gap"
-            },
-            {
-              "path": [
-                "muxui-text-editor__toolbar",
-                "Margin / muxui-text-editor__separator"
-              ],
-              "node": "FRAME",
-              "paddingLeft": "Size/layout/tight-gap",
-              "paddingRight": "Size/layout/tight-gap"
-            },
-            {
-              "path": [
-                "muxui-text-editor__toolbar",
-                "Margin / muxui-text-editor__separator",
-                "muxui-text-editor__separator"
-              ],
-              "node": "FRAME",
-              "fills": [
-                {
-                  "type": "SOLID",
-                  "bound": "Colour/component/texteditor/separator-background"
-                }
-              ],
-              "width": "Size/layout/micro-gap",
-              "topLeftRadius": "Size/shape/editor-mark-radius",
-              "topRightRadius": "Size/shape/editor-mark-radius",
-              "bottomLeftRadius": "Size/shape/editor-mark-radius",
-              "bottomRightRadius": "Size/shape/editor-mark-radius"
-            },
-            {
-              "path": [
-                "muxui-text-editor__toolbar",
-                "muxui-button"
-              ],
-              "node": "FRAME",
-              "itemSpacing": "Size/layout/control-gap",
-              "width": "Size/component/button/min-height",
-              "topLeftRadius": "Size/shape/indicator-radius",
-              "topRightRadius": "Size/shape/indicator-radius",
-              "bottomLeftRadius": "Size/shape/indicator-radius",
-              "bottomRightRadius": "Size/shape/indicator-radius",
-              "minWidth": "Size/control/size-md",
-              "minHeight": "Size/component/button/min-height"
-            },
-            {
-              "path": [
-                "muxui-text-editor__toolbar",
-                "muxui-button",
-                "muxui-button__label"
+                "muxui-button__label [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap"
@@ -30246,16 +30194,9 @@
             {
               "path": [
                 "muxui-text-editor__toolbar",
-                "muxui-button"
+                "muxui-button [4]"
               ],
               "node": "FRAME",
-              "fills": [
-                {
-                  "type": "SOLID",
-                  "opacity": 0,
-                  "literal": "#000000"
-                }
-              ],
               "itemSpacing": "Size/layout/control-gap",
               "width": "Size/component/button/min-height",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -30269,7 +30210,7 @@
               "path": [
                 "muxui-text-editor__toolbar",
                 "muxui-button",
-                "muxui-button__label"
+                "muxui-button__label [4]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap"
@@ -30277,7 +30218,35 @@
             {
               "path": [
                 "muxui-text-editor__toolbar",
-                "muxui-button"
+                "Margin / muxui-text-editor__separator [2]"
+              ],
+              "node": "FRAME",
+              "paddingLeft": "Size/layout/tight-gap",
+              "paddingRight": "Size/layout/tight-gap"
+            },
+            {
+              "path": [
+                "muxui-text-editor__toolbar",
+                "Margin / muxui-text-editor__separator",
+                "muxui-text-editor__separator [2]"
+              ],
+              "node": "FRAME",
+              "fills": [
+                {
+                  "type": "SOLID",
+                  "bound": "Colour/component/texteditor/separator-background"
+                }
+              ],
+              "width": "Size/layout/micro-gap",
+              "topLeftRadius": "Size/shape/editor-mark-radius",
+              "topRightRadius": "Size/shape/editor-mark-radius",
+              "bottomLeftRadius": "Size/shape/editor-mark-radius",
+              "bottomRightRadius": "Size/shape/editor-mark-radius"
+            },
+            {
+              "path": [
+                "muxui-text-editor__toolbar",
+                "muxui-button [5]"
               ],
               "node": "FRAME",
               "fills": [
@@ -30300,7 +30269,7 @@
               "path": [
                 "muxui-text-editor__toolbar",
                 "muxui-button",
-                "muxui-button__label"
+                "muxui-button__label [5]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap"
@@ -30308,7 +30277,7 @@
             {
               "path": [
                 "muxui-text-editor__toolbar",
-                "muxui-button"
+                "muxui-button [6]"
               ],
               "node": "FRAME",
               "fills": [
@@ -30331,7 +30300,7 @@
               "path": [
                 "muxui-text-editor__toolbar",
                 "muxui-button",
-                "muxui-button__label"
+                "muxui-button__label [6]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap"
@@ -30339,7 +30308,7 @@
             {
               "path": [
                 "muxui-text-editor__toolbar",
-                "muxui-button"
+                "muxui-button [7]"
               ],
               "node": "FRAME",
               "fills": [
@@ -30362,7 +30331,38 @@
               "path": [
                 "muxui-text-editor__toolbar",
                 "muxui-button",
-                "muxui-button__label"
+                "muxui-button__label [7]"
+              ],
+              "node": "FRAME",
+              "itemSpacing": "Size/layout/control-gap"
+            },
+            {
+              "path": [
+                "muxui-text-editor__toolbar",
+                "muxui-button [8]"
+              ],
+              "node": "FRAME",
+              "fills": [
+                {
+                  "type": "SOLID",
+                  "opacity": 0,
+                  "literal": "#000000"
+                }
+              ],
+              "itemSpacing": "Size/layout/control-gap",
+              "width": "Size/component/button/min-height",
+              "topLeftRadius": "Size/shape/indicator-radius",
+              "topRightRadius": "Size/shape/indicator-radius",
+              "bottomLeftRadius": "Size/shape/indicator-radius",
+              "bottomRightRadius": "Size/shape/indicator-radius",
+              "minWidth": "Size/control/size-md",
+              "minHeight": "Size/component/button/min-height"
+            },
+            {
+              "path": [
+                "muxui-text-editor__toolbar",
+                "muxui-button",
+                "muxui-button__label [8]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/control-gap"
@@ -31028,7 +31028,7 @@
               "path": [
                 "Standard themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31046,7 +31046,7 @@
                 "Standard themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31096,7 +31096,7 @@
               "path": [
                 "Standard themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31114,7 +31114,7 @@
                 "Standard themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31164,7 +31164,7 @@
               "path": [
                 "Standard themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [4]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31182,7 +31182,7 @@
                 "Standard themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [4]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31232,7 +31232,7 @@
               "path": [
                 "Standard themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [5]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31250,7 +31250,7 @@
                 "Standard themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [5]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31300,7 +31300,7 @@
               "path": [
                 "Standard themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [6]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31318,7 +31318,7 @@
                 "Standard themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [6]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31368,7 +31368,7 @@
               "path": [
                 "Standard themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [7]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31386,7 +31386,7 @@
                 "Standard themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [7]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31436,7 +31436,7 @@
               "path": [
                 "Standard themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [8]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31454,7 +31454,7 @@
                 "Standard themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [8]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31572,7 +31572,7 @@
               "path": [
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31590,7 +31590,7 @@
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [2]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31640,7 +31640,7 @@
               "path": [
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31658,7 +31658,7 @@
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [3]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31708,7 +31708,7 @@
               "path": [
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [4]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31726,7 +31726,7 @@
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [4]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31776,7 +31776,7 @@
               "path": [
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [5]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31794,7 +31794,7 @@
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [5]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31844,7 +31844,7 @@
               "path": [
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [6]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31862,7 +31862,7 @@
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [6]"
               ],
               "node": "FRAME",
               "fills": [
@@ -31912,7 +31912,7 @@
               "path": [
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
-                "muxui-theme-picker__option"
+                "muxui-theme-picker__option [7]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -31930,7 +31930,7 @@
                 "Monochrome themes",
                 "muxui-theme-picker__grid",
                 "muxui-theme-picker__option",
-                "muxui-theme-picker__swatch"
+                "muxui-theme-picker__swatch [7]"
               ],
               "node": "FRAME",
               "fills": [
@@ -32168,7 +32168,7 @@
             {
               "path": [
                 "Input",
-                "muxui-date-segment"
+                "muxui-date-segment [2]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -32203,7 +32203,7 @@
             {
               "path": [
                 "Input",
-                "muxui-date-segment"
+                "muxui-date-segment [3]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -32238,7 +32238,7 @@
             {
               "path": [
                 "Input",
-                "muxui-date-segment"
+                "muxui-date-segment [4]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -32273,7 +32273,7 @@
             {
               "path": [
                 "Input",
-                "muxui-date-segment"
+                "muxui-date-segment [5]"
               ],
               "node": "FRAME",
               "topLeftRadius": "Size/shape/indicator-radius",
@@ -33240,7 +33240,7 @@
           {
             "path": [
               "Actions",
-              "muxui-button"
+              "muxui-button [2]"
             ],
             "of": "button/Button"
           },
@@ -33256,7 +33256,7 @@
           {
             "path": [
               "Actions",
-              "muxui-button"
+              "muxui-button [2]"
             ],
             "collection": "Icon colour",
             "mode": "Ghost"
@@ -33286,7 +33286,7 @@
             "path": [
               "Actions",
               "muxui-button",
-              "Leading content"
+              "Leading content [2]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large",
@@ -33306,7 +33306,7 @@
             "path": [
               "Actions",
               "muxui-button",
-              "Trailing content"
+              "Trailing content [2]"
             ],
             "collection": "Icon size",
             "mode": "Medium and large",
@@ -33413,7 +33413,7 @@
             {
               "path": [
                 "Actions",
-                "muxui-button"
+                "muxui-button [2]"
               ],
               "node": "INSTANCE",
               "itemSpacing": "Size/layout/control-gap",
@@ -33673,7 +33673,7 @@
               "path": [
                 "muxui-tree__item",
                 "gridcell",
-                "muxui-tree__item-content"
+                "muxui-tree__item-content [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/tight-gap",
@@ -33938,7 +33938,7 @@
             {
               "path": [
                 "presentation",
-                "presentation"
+                "presentation [2]"
               ],
               "node": "FRAME",
               "height": "Size/control/size-md"
@@ -33988,7 +33988,7 @@
             {
               "path": [
                 "presentation",
-                "presentation"
+                "presentation [3]"
               ],
               "node": "FRAME",
               "height": "Size/control/size-md"
@@ -33997,7 +33997,7 @@
               "path": [
                 "presentation",
                 "presentation",
-                "muxui-virtualizer__item"
+                "muxui-virtualizer__item [2]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -34038,7 +34038,7 @@
             {
               "path": [
                 "presentation",
-                "presentation"
+                "presentation [4]"
               ],
               "node": "FRAME",
               "height": "Size/control/size-md"
@@ -34047,7 +34047,7 @@
               "path": [
                 "presentation",
                 "presentation",
-                "muxui-virtualizer__item"
+                "muxui-virtualizer__item [3]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -34088,7 +34088,7 @@
             {
               "path": [
                 "presentation",
-                "presentation"
+                "presentation [5]"
               ],
               "node": "FRAME",
               "height": "Size/control/size-md"
@@ -34097,7 +34097,7 @@
               "path": [
                 "presentation",
                 "presentation",
-                "muxui-virtualizer__item"
+                "muxui-virtualizer__item [4]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -34138,7 +34138,7 @@
             {
               "path": [
                 "presentation",
-                "presentation"
+                "presentation [6]"
               ],
               "node": "FRAME",
               "height": "Size/control/size-md"
@@ -34147,7 +34147,7 @@
               "path": [
                 "presentation",
                 "presentation",
-                "muxui-virtualizer__item"
+                "muxui-virtualizer__item [5]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
@@ -34188,7 +34188,7 @@
             {
               "path": [
                 "presentation",
-                "presentation"
+                "presentation [7]"
               ],
               "node": "FRAME",
               "height": "Size/control/size-md"
@@ -34197,7 +34197,7 @@
               "path": [
                 "presentation",
                 "presentation",
-                "muxui-virtualizer__item"
+                "muxui-virtualizer__item [6]"
               ],
               "node": "FRAME",
               "itemSpacing": "Size/layout/group-gap",
