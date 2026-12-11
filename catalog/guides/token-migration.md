@@ -85,7 +85,9 @@ beside `font-size: var(--muxui-semantic-typography-text-s-font-size)` with
 `var(--muxui-semantic-typography-text-s-line-height)`. Text that inherits its
 size inherits its line, and a calculation that multiplied a unitless line
 height by a font size now reads the length or `1lh`. Scale shows each role's
-line height beside its size and no longer edits leading.
+line height beside its size and no longer edits leading. Under opt-in
+responsive sizes (`data-muxui-responsive`) text sizes still shrink with the
+viewport while line heights stay fixed, so leading loosens at narrow widths.
 
 Radii: `reference.dimension.radius-s` (6px) is removed, and with it the `s`
 multiplier of `theme.scale.radius`; `semantic.shape.radius-s` and
@@ -98,7 +100,12 @@ rejected with `MUXUI_THEME_CONTRACT_INVALID`, and one that overrides a removed
 token is rejected as an unknown token (`MUXUI_THEME_OVERRIDE_UNKNOWN`, or
 `MUXUI_TOKEN_OVERRIDE_UNKNOWN` from the compiler): move a line-height override
 to the per-size tokens as a `px` length, and a `radius-s` override to
-`radius-m`.
+`radius-m`. An override of `body-line-height` or `compact-line-height` written
+as a unitless number is refused with `MUXUI_THEME_OVERRIDE_TYPE_INVALID`; write
+it as a `px` length.
+
+`10.0.0` also adds `component.banner.neutral-edge`, `brand-edge`,
+`success-edge`, `warning-edge` and `danger-edge`.
 
 Token contract `9.0.0` is a breaking change to the typography tokens.
 `semantic.typography.label-weight` is now

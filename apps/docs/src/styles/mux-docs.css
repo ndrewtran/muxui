@@ -247,6 +247,26 @@ main > .content-panel:nth-child(2) {
 	margin-block-start: 0;
 }
 
+/* Starlight multiplies its unitless line heights by each font size, which lands off the 4px grid. Markdown
+   headings and Starlight's small text take the fixed line paired with their size instead. */
+.sl-markdown-content h1:not(:where(.not-content *)) { line-height: var(--muxui-semantic-typography-display-m-line-height); }
+.sl-markdown-content h2:not(:where(.not-content *)) { line-height: var(--muxui-semantic-typography-heading-l-line-height); }
+.sl-markdown-content h3:not(:where(.not-content *)) { line-height: var(--muxui-semantic-typography-heading-m-line-height); }
+.sl-markdown-content h4:not(:where(.not-content *)) { line-height: var(--muxui-semantic-typography-heading-s-line-height); }
+.sl-markdown-content h5:not(:where(.not-content *)) { line-height: var(--muxui-semantic-typography-title-s-line-height); }
+.sl-markdown-content h6:not(:where(.not-content *)) { line-height: var(--muxui-semantic-typography-label-m-line-height); }
+
+.mux-sidebar-content a,
+footer .meta {
+	line-height: var(--muxui-semantic-typography-text-s-line-height);
+}
+.mux-sidebar-content summary {
+	line-height: var(--muxui-semantic-typography-text-m-line-height);
+}
+footer .kudos {
+	line-height: var(--muxui-semantic-typography-text-xs-line-height);
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;
