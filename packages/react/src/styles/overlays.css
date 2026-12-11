@@ -915,7 +915,8 @@
     outline-offset: 2px;
   }
 
-  .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible {
+  .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible,
+  .muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible) {
     outline-color: Highlight;
   }
 
