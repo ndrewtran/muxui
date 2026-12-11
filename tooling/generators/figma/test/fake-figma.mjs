@@ -50,8 +50,7 @@ export const TWO_PATH_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" 
  */
 export function seededSpec(resolvedSets, source) {
   const exported = tokenExport(source);
-  // Stand-ins have no token ID; a seeded value must name a token.
-  const ids = Object.fromEntries(Object.entries(exportedTokenIds(exported)).map(([type, list]) => [type, list.filter(Boolean)]));
+  const ids = exportedTokenIds(exported);
   const measurements = resolvedSets.map(({ key, anatomy, variants }) => {
     const measurement = seededMeasurement({
       family: key,

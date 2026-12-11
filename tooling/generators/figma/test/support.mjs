@@ -130,11 +130,12 @@ function hash(text) {
 
 /**
  * Token IDs by Figma type from a token export, for synthetic measurements of
- * real anatomies: `{ COLOR: [...], FLOAT: [...], EFFECT: [...] }`.
+ * real anatomies: `{ COLOR: [...], FLOAT: [...], EFFECT: [...] }`. Variables
+ * without a token (stand-ins, composed and derived colours) are left out.
  */
 export function exportedTokenIds(exported) {
   const ids = { COLOR: [], FLOAT: [], EFFECT: exported.effectStyles.map(({ tokenId }) => tokenId).sort() };
-  for (const { tokenId, type } of exported.variables) ids[type]?.push(tokenId);
+  for (const { tokenId, type } of exported.variables) if (tokenId) ids[type]?.push(tokenId);
   ids.COLOR.sort();
   ids.FLOAT.sort();
   return ids;

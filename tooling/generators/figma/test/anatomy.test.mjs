@@ -225,7 +225,9 @@ test('the records not yet reshaped plan exactly what v1 planned', async () => {
   const statesToV1 = (properties) => properties.map(({ name, values }) => ({ name, values: name === 'State' ? values.map((value) => (value === 'hovered' ? 'hover' : value)) : values }));
   const digest = (value) => createHash('sha256').update(canonicalJson(value)).digest('hex').slice(0, 16);
   const { source } = await loadTokenSource();
-  const ids = exportedTokenIds(compileFigmaExport({ source }));
+  // The fixture was recorded before the export gained the spring bounce variables.
+  const exported = exportedTokenIds(compileFigmaExport({ source }));
+  const ids = { ...exported, FLOAT: exported.FLOAT.filter((id) => !id.endsWith('-spring-bounce')) };
   const measurements = unchanged.map(({ key, anatomy, variants }) => seededMeasurement({
     family: key,
     variants,
