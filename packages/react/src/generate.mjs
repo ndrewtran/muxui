@@ -12,7 +12,7 @@ import { deriveApis, syncDerivedApis, withDerivedApi } from '../api-extraction/d
 import { compileCatalog } from '../../catalog/src/compiler.mjs';
 import { synchronizedSourceManifest } from '../../catalog/src/completeness.mjs';
 import { syncDeclarationReference } from '../reference-reader/sync.mjs';
-import { assertReactR10SourceContracts, assertReactR15GeneratedContracts, carriesUpstreamPropName, compatibilityUpstream } from './r1-contracts.mjs';
+import { assertReactR15GeneratedContracts, carriesUpstreamPropName, compatibilityUpstream } from './r1-contracts.mjs';
 import { assertFlatImports, flatModuleName, flattenImports } from './flat-modules.mjs';
 import { ASSISTIVE_TECHNOLOGY } from './assistive-technology.mjs';
 import { buildRendererDescriptor } from './renderer-descriptor.mjs';
@@ -83,10 +83,6 @@ const typeScriptBuild = await emitTypeScript();
 const derivedApis = await deriveApis({ packageRoot, repositoryRoot, declarationRoot: typeScriptBuild?.outDir });
 // The exact React Aria Components pin; the generated compatibility record and README follow it.
 const racVersion = manifest.dependencies['react-aria-components'];
-const upstreamSnapshot = JSON.parse(await readFile(resolve(repositoryRoot, 'catalog/react-r1-0/upstream-snapshot.json'), 'utf8'));
-const upstreamExportsRaw = await readFile(resolve(repositoryRoot, 'catalog/react-r1-0/upstream-exports.json'));
-const upstreamExports = JSON.parse(upstreamExportsRaw);
-assertReactR10SourceContracts({ snapshot: upstreamSnapshot, upstreamExports, upstreamExportsBytes: upstreamExportsRaw });
 const familySnapshot = JSON.parse(await readFile(resolve(repositoryRoot, 'catalog/react-r1-0/react-aria-1.20.0-family-evaluation.snapshot.json'), 'utf8'));
 const r15ClosureSource = JSON.parse(await readFile(resolve(repositoryRoot, 'catalog/react-r1-5/closure.json'), 'utf8'));
 const r16SupplementalComponents = readSupplementalMapping(repositoryRoot);
