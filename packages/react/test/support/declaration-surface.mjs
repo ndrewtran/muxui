@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { SyntaxKind } from 'typescript/unstable/ast';
 import { API, SymbolFlags } from 'typescript/unstable/sync';
-import { CHILD_TIMEOUT_MS, runChild } from './child-process.mjs';
+import { CHILD_TIMEOUT_MS } from './child-process.mjs';
 
 const DECLARATION_KINDS = {
   [SyntaxKind.InterfaceDeclaration]: 'interface',
@@ -22,44 +22,9 @@ const DECLARATION_KINDS = {
   [SyntaxKind.VariableDeclaration]: 'const',
 };
 
-/**
- * The compiler options of a strict consumer: bundler resolution and no synthetic default imports,
- * where a declaration that default-imports a CommonJS `export =` module (`import React from 'react'`)
- * fails with TS1259. TypeScript 6 deprecates the two interop flags, which TypeScript 7 removes; drop
- * `ignoreDeprecations` with them.
- */
-export const STRICT_CONSUMER_COMPILER_OPTIONS = {
-  module: 'ESNext',
-  moduleResolution: 'Bundler',
-  esModuleInterop: false,
-  allowSyntheticDefaultImports: false,
-  skipLibCheck: false,
-  ignoreDeprecations: '6.0',
-};
-
-/** `script`, a TypeScript compiler's `bin/tsc`, once it reports TypeScript 6; anything else throws. */
-export function verifiedTypeScript6(script) {
-  const { stdout } = runChild(process.execPath, [script, '--version']);
-  if (!stdout.startsWith('Version 6.')) throw new Error(`The consumer checks need TypeScript 6; ${script} reports ${JSON.stringify(stdout.trim())}`);
-  return script;
-}
-
 /** The script of the package's own compiler, TypeScript 7. Run it as `node <script>`. */
 export function typeScript7Tsc() {
   return resolve(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc');
-}
-
-let consumerScript;
-
-/**
- * The script of the TypeScript 6 compiler the packed consumer runs. The strict-consumer check needs
- * it (TypeScript 7 removed the interop flags it sets), and the index-compatibility record was taken
- * under it. It is the package's `typescript-6` alias, never pnpm's hoisted `tsc`, which is
- * TypeScript 6 on one install and 7 on another. Run it as `node <script>`.
- */
-export function consumerTsc() {
-  consumerScript ??= verifiedTypeScript6(resolve(dirname(createRequire(import.meta.url).resolve('typescript-6/package.json')), 'bin/tsc'));
-  return consumerScript;
 }
 
 /**
@@ -140,11 +105,10 @@ export function tscDiagnostics({ tsc, config, directory, maxBuffer }) {
 /**
  * The exported types that satisfy `T extends Record<string, unknown>`, as a consumer's
  * generic constraint does. A type alias of object literal types qualifies, an interface does
- * not, and an intersection qualifies only when every part does. The record this is compared
- * with was taken under TypeScript 6, so this runs it (`tsc` is its script). `specifier` is what
- * the probe imports the barrel as.
+ * not, and an intersection qualifies only when every part does. `tsc` is the compiler's script
+ * (TypeScript 7 by default) and `specifier` is what the probe imports the barrel as.
  */
-export function indexSignatureCompatible({ directory, specifier, names, exactOptionalPropertyTypes, tsc = consumerTsc() }) {
+export function indexSignatureCompatible({ directory, specifier, names, exactOptionalPropertyTypes, tsc = typeScript7Tsc() }) {
   const probe = join(directory, 'index-signature-probe.ts');
   const config = join(directory, 'tsconfig.index-signature.json');
   writeFileSync(probe, [
@@ -177,9 +141,9 @@ export function indexSignatureCompatible({ directory, specifier, names, exactOpt
  * signature does not give (an index signature alone is not a reach, but an interface that extends one
  * and takes the key is). An entry is `T` when every arm of a union T declares it, `T/I` when only the arm
  * that is the interface I does, and `T/*` when only some other arm does. `tsc` is the compiler's script
- * and `specifier` is what the probe imports the barrel as.
+ * (TypeScript 7 by default) and `specifier` is what the probe imports the barrel as.
  */
-export function augmentationReach({ directory, specifier, interfaces, types, tsc = consumerTsc() }) {
+export function augmentationReach({ directory, specifier, interfaces, types, tsc = typeScript7Tsc() }) {
   const probe = join(directory, 'augmentation-reach-probe.ts');
   const config = join(directory, 'tsconfig.augmentation-reach.json');
   const header = [

@@ -141,39 +141,6 @@ are preserved. Unknown tokens or fields, wrong types, unsafe string values, and
 edits to fixed foundations are rejected. The private Scale app provides a
 local editor and validated file persistence.
 
-## Optional Tailwind integration
-
-Mux components use ordinary CSS. Tailwind is installed and run by consumers;
-it is not a dependency or peer dependency of Mux packages.
-
-At consumer build time, `compileTailwindTheme(source)` from
-`@muxui/tokens/tailwind` emits an `@theme inline` block whose variables refer
-to Mux's CSS variables. Mux's stylesheet puts its rules in the layers
-`muxui.tokens`, `muxui.components`, and `muxui.utilities` itself, so do not
-import it into a layer of your own. Declare your layer order first, with Mux's
-layers below Tailwind's utilities:
-
-```css
-@layer theme, base, muxui.tokens, muxui.components, muxui.utilities, components, utilities;
-@import "tailwindcss";
-@import "@muxui/react/styles.css";
-@import "./muxui-tailwind-theme.css";
-```
-
-For ordinary declarations, CSS outside any layer beats Mux, so your own
-unlayered rules override a component without `!important`.
-
-For example, `bg-muxui-component-button-background` uses the current Mux
-button background token, and `rounded-muxui-component-button-radius` uses its
-radius. Consumers can override the ordinary Mux CSS variables or apply later
-utility styles. The adapter also maps typography, spacing, shadows, easing,
-and transition durations. Tailwind's own theme values remain available.
-
-The isolated `tests/fixtures/tailwind-consumer` fixture compiles the real Mux
-stylesheet and exercises each supported namespace with its pinned Tailwind.
-The mapping follows Tailwind's [theme variable contract](https://tailwindcss.com/docs/theme)
-and its [transition-duration implementation](https://github.com/tailwindlabs/tailwindcss/blob/main/packages/tailwindcss/src/utilities.ts).
-
 ## Compile a theme stylesheet
 
 `theme:css` compiles a theme document into a stylesheet with a provenance

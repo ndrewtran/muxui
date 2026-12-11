@@ -1,8 +1,7 @@
 # Repository policy audit
 
-This package owns Mux UI's repository policy: generated-output markers and
-generation identity, the root task runner, and release preparation and
-publication.
+This package owns Mux UI's repository policy: generated-output markers, the
+root task runner, and release preparation and publication.
 
 ## Root tasks
 
@@ -55,7 +54,7 @@ unpacking the generated output and the docs build) is the composite action
 | `generate` | prints the job matrices and the consumer Node (`node src/ci-jobs.mjs matrix`), giving each WebKit entry Playwright's image as its `container`, generates every package in dependency order, fails unless the tree is still clean (`git diff --exit-code` and an empty `git status --porcelain --untracked-files=all`), and uploads the git-ignored output as one tar |
 | `build-docs` | builds the docs site once and uploads it as one tar |
 | `browser` matrix | the React and Scale browser jobs: Chromium on the runner's Chrome, Firefox from Playwright's build, which each Firefox job restores from the Actions cache (keyed on the `playwright-core` version `packages/react` pins) or installs on a miss, WebKit in Playwright's image, whose tag a test holds to the same pin |
-| `run` matrix | unit files, the named commands (type tests, Scale and playground builds, the Tailwind consumer, generation identity), and the Storybook files |
+| `run` matrix | unit files, the named commands (type tests, the Scale build), and the Storybook files |
 | `run-built` matrix | the files and the docs check that read the built docs site, with `MUXUI_DOCS_DIST` set to the downloaded build |
 | `node-26-consumer` | `src/release-prepare.mjs` packs the release candidate on the toolchain's Node 24, then on `CONSUMER_NODE`, which the generate job prints, `src/release-node-consumer.mjs` installs the four tarballs with React into clean npm and pnpm projects, engine-strict, imports every entry, server-renders React, and runs `muxui --help` |
 | `check` | passes only when every other job passed |
@@ -66,9 +65,9 @@ shard), and each named command is a task. The module owns how tasks group into
 jobs (`JOB_SHAPES`): a browser job holds up to 23 files and runs them one at a
 time; a unit job (`react`, `packages`, `tooling` or `apps unit`) holds up to 54
 tasks and runs three side by side; a `storybook` job holds up to 18 and a
-`storybook served` job up to 14, one at a time. Each named command and each of
-two files that run alone (the playground browser file and the catalog example
-types) is a job named after itself. No step
+`storybook served` job up to 14, one at a time. Each named command and the
+one file that runs alone (the catalog example types) is a job named after
+itself. No step
 assumes how many jobs a matrix holds. Each matrix job runs `node
 src/run-ci.mjs --job "<name>"`, which runs every task in its own process group and sets every
 task's variables (Storybook audit mode, worker counts, engines), so the job
@@ -120,8 +119,7 @@ all of them (see below), and a test holds that list to the workflow.
 `pnpm verify` (`src/run-ci.mjs`) runs the tasks `src/ci-jobs.mjs` finds: each
 test file in each browser engine it supports, each shard of a file that carries
 `// ci-shards: n`, and the named commands (type tests, the docs check, the
-builds, the Tailwind consumer, generation identity, the release pack with the
-Node 26 consumer). It picks the tasks HEAD's change can affect
+Scale build, the release pack with the Node 26 consumer). It picks the tasks HEAD's change can affect
 (`src/verify-selection.mjs`), and on any doubt runs every task on Chromium
 only. It tests the committed HEAD in one reused worktree under
 `~/Library/Caches/muxui-verify`, behind a machine-wide lock; the lock, the
@@ -161,8 +159,7 @@ left it, and `main`'s later changes are not part of it. There is no usable
 base without `origin/main` or a common ancestor with it. It is always
 `origin/main`, whichever remote a branch is pushed to. Nothing is fetched,
 and uncommitted work is not part of it. A task belongs to the workspace
-package at its folder; the Tailwind consumer belongs to tokens and React, and
-the Node 26 consumer to the publish set. Paths compare case-sensitively. The
+package at its folder; the Node 26 consumer belongs to the publish set. Paths compare case-sensitively. The
 rules, in the order the selector applies them:
 
 | Runs | When |
@@ -174,7 +171,7 @@ rules, in the order the selector applies them:
 | Every task on Chromium only | a React test file that is a task with any status but added or modified, in practice a type change; a deleted one has no task left, so it reaches the next rule as React source |
 | Every task on Chromium only | a path the package planner cannot place, or a change whose owners or `affectedPathConsumers` packages, with their dependents, include `@muxui/react` (its source, its test support, its tokens, the schema) |
 | Every task on Chromium only | a task that no rule here selects and that has no owner package (it could never run in a narrower run) |
-| Every unit task that is not a job of its own or run alone, and generation identity | otherwise, always |
+| Every unit task that is not a job of its own or run alone | otherwise, always |
 | A changed or added React test file's own tasks, in every engine and shard, or the command that covers it (`react types`) | that file changed; with a Chromium-only rule too, its Firefox and WebKit tasks join it |
 | The tasks of each changed package, of each package `affectedPathConsumers` names for a changed path, and of every package that depends on them; with the docs, the docs check and every `ci-needs: docs-dist` reader | by package |
 | Nothing more | a `verifyLoosePaths` path: prose and repository tooling that only unit tasks read |
