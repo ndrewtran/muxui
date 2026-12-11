@@ -18,6 +18,7 @@ test('Storybook typed API reference opens and scrolls to the part or type a frag
     if (selection.skip) return selection.skip;
     return selection.families.includes('CommandPalette') ? false : 'CommandPalette is outside the selected families';
   })(),
+  timeout: 120_000,
 }, async (t) => {
   const resources = createAuditResources(t.signal);
   try {
@@ -74,6 +75,7 @@ test('Storybook typed API reference prints every part and type, and puts back wh
     if (selection.skip) return selection.skip;
     return selection.families.includes('CommandPalette') ? false : 'CommandPalette is outside the selected families';
   })(),
+  timeout: 120_000,
 }, async (t) => {
   const resources = createAuditResources(t.signal);
   try {

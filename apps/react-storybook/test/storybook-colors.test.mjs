@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { resolve } from 'node:path';
-import test, { after, before } from 'node:test';
+import test, { after } from 'node:test';
 import { chromium } from 'playwright-core';
 import { collectStorybookPaints } from './helpers/color-audit.mjs';
 import { tokenGraphs as graphs } from './helpers/page-visit.mjs';
@@ -15,15 +15,14 @@ import { requireChrome } from '../../../tests/fixtures/chrome-path.mjs';
 
 const appRoot = resolve(import.meta.dirname, '..');
 
-// One browser serves the file; each test opens its own context in it, as a fresh browser would give it.
-let browser;
-before(async () => {
-  browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
-});
-after(() => browser?.close());
+// One browser serves the file, launched by the first test that needs it so the browser-free tests run without Chrome; each test
+// opens its own context in it, as a fresh browser would give it.
+let launched;
+const newContext = async () => (await (launched ??= chromium.launch({ executablePath: requireChrome(), headless: true }))).newContext();
+after(async () => (await launched?.catch(() => null))?.close());
 
 test('Storybook colour audit detects solid, alpha, shadow, gradient, SVG and pseudo-element leaks', async () => {
-  const context = await browser.newContext();
+  const context = await newContext();
   try {
     const page = await context.newPage();
     const foreground = graphs.light['semantic.content.strong'].value;
@@ -87,7 +86,7 @@ test('Storybook colour audit detects solid, alpha, shadow, gradient, SVG and pse
 });
 
 test('Storybook colour audit verifies an image only when every decoded pixel is a canonical colour', async () => {
-  const context = await browser.newContext();
+  const context = await newContext();
   const channels = (hex) => [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
   try {
     const page = await context.newPage();
@@ -166,7 +165,7 @@ test('Storybook colour audit verifies an image only when every decoded pixel is 
 });
 
 test('Storybook colour audit leaves a served image unverified even when its Content-DPR header shrinks its size', async () => {
-  const context = await browser.newContext();
+  const context = await newContext();
   let server;
   try {
     const page = await context.newPage();
@@ -204,7 +203,7 @@ test('Storybook colour audit leaves a served image unverified even when its Cont
 });
 
 test('Storybook colour audit accepts dynamic color data only on marked Mux paint parts', async () => {
-  const context = await browser.newContext();
+  const context = await newContext();
   try {
     const page = await context.newPage();
     const tokens = graphs.light;
@@ -242,7 +241,7 @@ test('Storybook colour audit accepts dynamic color data only on marked Mux paint
 });
 
 test('Storybook colour audit recognizes canonical token mixes and shadow-only focus opacity', async () => {
-  const context = await browser.newContext();
+  const context = await newContext();
   try {
     const page = await context.newPage();
     const tokens = graphs.dark;
@@ -291,7 +290,7 @@ test('Storybook colour audit accepts only an inline Banner\'s own tone edge, the
     assert.match(styles, new RegExp(`\\.muxui-banner\\[data-muxui-tone='${tone}'\\]\\s*\\{[^}]*--muxui-banner-icon:\\s*var\\(--muxui-${id.replaceAll('.', '-')}\\);`, 'u'));
   }
 
-  const context = await browser.newContext();
+  const context = await newContext();
   try {
     const page = await context.newPage();
     const edge = (scheme, tone, weight = 20) => `color-mix(in srgb, ${graphs[scheme][icons[tone]].value} ${weight}%, transparent)`;
@@ -349,7 +348,7 @@ test('Storybook colour audit accepts only an Avatar\'s own disc, its token-backe
   // The allowance mirrors this line; a change to it must revisit it.
   assert.match(styles, /\.muxui-avatar\s*\{[^}]*background:\s*color-mix\(in srgb, currentColor 5%, transparent\);/u);
 
-  const context = await browser.newContext();
+  const context = await newContext();
   try {
     const page = await context.newPage();
     const text = (scheme) => graphs[scheme]['semantic.content.default'].value;
@@ -383,7 +382,7 @@ test('Storybook colour audit accepts only an Avatar\'s own disc, its token-backe
 });
 
 test('Storybook colour audit reads a nested colour scheme scope against its own scheme\'s tokens', async () => {
-  const context = await browser.newContext();
+  const context = await newContext();
   try {
     const page = await context.newPage();
     // A mix of a token whose value differs by scheme, so only the dark graph holds this colour.
@@ -412,7 +411,7 @@ test('Storybook colour audit reads a nested colour scheme scope against its own 
 });
 
 test('Storybook colour audit preserves intrinsic alpha in canonical effect paints', async () => {
-  const context = await browser.newContext();
+  const context = await newContext();
   try {
     const page = await context.newPage();
     const effect = structuredClone(graphs.light['semantic.elevation.indicator']);
@@ -458,7 +457,7 @@ test('Storybook colour audit preserves intrinsic alpha in canonical effect paint
 });
 
 test('Storybook colour declarations reference Mux tokens, including values that happen to match the palette', async () => {
-  const context = await browser.newContext();
+  const context = await newContext();
   try {
     const page = await context.newPage();
     const css = [managerThemeCss(), previewThemeCss(), await readFile(resolve(appRoot, '.storybook/preview.css'), 'utf8')];

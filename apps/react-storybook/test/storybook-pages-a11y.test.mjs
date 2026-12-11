@@ -21,6 +21,13 @@ import {
 import { createAuditResources, openStorybook, throwIfAborted } from './helpers/storybook-server.mjs';
 import { findChrome } from '../../../tests/fixtures/chrome-path.mjs';
 
+// The full audit's Block pages take about 30 s on CI; a story, component or theme selection gets time for each of its pages.
+function pageScopedAuditTimeout() {
+  const { proof, pages } = resolveStorybookPageSelection();
+  if (!['story', 'component', 'theme'].includes(proof)) return 120_000;
+  return Math.min(600_000, 120_000 + pages.length * 6_000);
+}
+
 // Drives a page worker without a Storybook server. `failFirstGoto` fails the BrowserProof check that
 // runs before the page's visit; `nonToken` makes the paint audit report an off-token colour.
 // `openNonToken` reports an off-token colour only once a pressed trigger has opened the panel, and `held` is what the
@@ -125,6 +132,7 @@ test('page workers keep paint collection, axe, and the dedicated check independe
 });
 
 test('selected Mux UI React Storybook pages are axe-clean in light and dark', {
+  timeout: pageScopedAuditTimeout(),
   skip: (() => {
     const { proof, pages } = resolveStorybookPageSelection();
     // The full audit lists only the Block pages here; its family test covers the rest.
@@ -226,6 +234,7 @@ test('selected Mux UI React Storybook pages are axe-clean in light and dark', {
 });
 
 test('all selected Storybook pages meet theme contrast in light and dark', {
+  timeout: pageScopedAuditTimeout(),
   skip: (() => {
     const { proof } = resolveStorybookPageSelection();
     return proof === 'theme' ? false : `not part of ${proof} proof`;

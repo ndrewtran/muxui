@@ -7,20 +7,32 @@ import axe from 'axe-core';
 import test from 'node:test';
 import { formatViolations, runAxe, waitForDocumentAnimations } from './helpers/storybook-audit.mjs';
 import { createAuditResources, throwIfAborted } from './helpers/storybook-server.mjs';
-import { shardOf, testShard } from './helpers/test-shard.mjs';
-import { typedReferenceSelection, typedReferenceSession, waitForStableHeight } from './helpers/typed-reference-session.mjs';
+import { assertShareNotEmpty, fileShard, shardOf } from './helpers/test-shard.mjs';
+import {
+  typedReferenceFamilies,
+  typedReferenceSelection,
+  typedReferenceSession,
+  waitForStableHeight,
+} from './helpers/typed-reference-session.mjs';
+
+// A shard proves the selected families in its share of all the sorted typed reference families; unset, every selected family
+// in the helper's order.
+const selection = typedReferenceSelection();
+const shard = fileShard(import.meta.filename);
+const share = shard ? new Set(shardOf(typedReferenceFamilies, shard)) : null;
+const families = selection.families?.filter((family) => !share || share.has(family));
 
 test('Storybook typed API reference is axe-clean, keyboard-operable and reflows in light and dark', {
-  skip: typedReferenceSelection().skip ?? false,
+  skip: selection.skip
+    ?? (selection.selected && families.length === 0 ? `none of the selected families is in shard ${shard.index}/${shard.total}` : false),
+  timeout: 120_000,
 }, async (t) => {
-  const { families } = typedReferenceSelection();
+  assertShareNotEmpty(families, shard, 'typed reference family');
   const resources = createAuditResources(t.signal);
   try {
     const session = await typedReferenceSession(t.signal, resources);
     const page = await session.newPage();
-    // A shard proves its share of the sorted families; unset, every family in the order above.
-    const shard = testShard();
-    for (const family of shard ? shardOf(families, shard) : families) {
+    for (const family of families) {
       for (const scheme of ['light', 'dark']) {
         throwIfAborted(t.signal);
         const label = `${family}/${scheme}`;

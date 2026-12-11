@@ -174,8 +174,7 @@ jobs:
           - job: storybook-a11y
             timeout: 14
             storybook: a11y
-          # Holds the Block page and typed reference audits since they left the
-          # storybook-a11y file, so its limit is not from the sample above.
+          # Its 130 s on CI, plus 200 s for the audits moved from storybook-a11y and three more Storybook starts.
           - job: storybook
             timeout: 9
             storybook: other
@@ -242,7 +241,7 @@ jobs:
           MUXUI_STORYBOOK_COLORS_WORKERS: '2'
         run: |
           unset MUXUI_STORYBOOK_AUDIT_PROOF MUXUI_STORYBOOK_FAMILIES MUXUI_STORYBOOK_STORY_IDS \
-            MUXUI_STORYBOOK_FAMILY_FILTER MUXUI_STORYBOOK_FAMILY
+            MUXUI_STORYBOOK_FAMILY_FILTER MUXUI_STORYBOOK_FAMILY MUXUI_TEST_SHARD MUXUI_STORYBOOK_URL
           a11y=test/storybook-a11y.test.mjs
           files=()
           if [ "$SUITE" = a11y ]; then

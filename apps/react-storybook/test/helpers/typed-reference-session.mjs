@@ -6,8 +6,8 @@ import { storyFamily } from './storybook-audit.mjs';
 import { openStorybook, throwIfAborted } from './storybook-server.mjs';
 import { findChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 
-// What the typed API reference proofs share: which families they prove, a Storybook and browser to prove them in, and the
-// waits for a Docs page to settle and for a fragment's target to show.
+// What the typed API reference proofs share: which families they prove, the late-content cases, a Storybook and browser to
+// prove them in, and the waits for a Docs page to settle and for a fragment's target to show.
 
 // A Docs page and its reference can take a while to compile on a cold Storybook, so a wait on one gets twice a story's.
 const docsTimeoutMs = 30_000;
@@ -22,8 +22,19 @@ export function typedReferenceSelection() {
   if (proof === 'full') return { families: typedReferenceFamilies };
   if (proof !== 'component') return { skip: `not part of ${proof} proof` };
   const families = typedReferenceFamilies.filter((family) => (selectedStorybookFamilies() ?? []).includes(family));
-  return families.length > 0 ? { families } : { skip: 'no selected family is among the typed reference pages' };
+  return families.length > 0 ? { families, selected: true } : { skip: 'no selected family is among the typed reference pages' };
 }
+
+// The late-content cases on CommandPalette's page, each one cold load: a part or type fragment with the content this late, and
+// a reader who scrolls, presses a key or touches the page before it arrives. Unset, every case runs in this order.
+export const lateLoads = [1_800, 4_000].flatMap((lateMs) => ['part', 'type'].map((kind) => ({ name: `${kind} fragment, content ${lateMs} ms late`, kind, lateMs })));
+export const interruptions = {
+  'scrolls the wheel': (page) => page.mouse.wheel(0, -4_000),
+  'presses a key': (page) => page.keyboard.press('Shift'),
+  'presses the pointer': async (page) => { await page.mouse.move(600, 12); await page.mouse.down(); await page.mouse.up(); },
+};
+/** The late-content case names, which its shards deal out. */
+export const lateCaseNames = [...lateLoads.map(({ name }) => name), ...Object.keys(interruptions)];
 
 /** A Storybook, a browser and a way to find a family's Docs page, for the typed reference proofs. The resources close with the test. */
 export async function typedReferenceSession(signal, resources) {
@@ -34,7 +45,10 @@ export async function typedReferenceSession(signal, resources) {
   const { baseUrl } = await openStorybook(signal, resources);
   const index = await fetch(`${baseUrl}/index.json`, {
     signal: AbortSignal.any([AbortSignal.timeout(10_000), signal]),
-  }).then((response) => response.json());
+  }).then((response) => {
+    assert.ok(response.ok, `Storybook index request to ${baseUrl}/index.json failed with HTTP ${response.status}`);
+    return response.json();
+  });
   const browser = await chromium.launch({ executablePath, headless: true });
   await resources.trackBrowser(browser);
   return {

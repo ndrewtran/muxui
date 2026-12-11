@@ -6,9 +6,12 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { createAuditResources } from './helpers/storybook-server.mjs';
-import { shardOf, testShard } from './helpers/test-shard.mjs';
+import { assertShareNotEmpty, fileShard, shardOf } from './helpers/test-shard.mjs';
 import {
   commandPaletteFragments,
+  interruptions,
+  lateCaseNames,
+  lateLoads,
   typedReferenceSelection,
   typedReferenceSession,
   waitForFragmentShown,
@@ -19,16 +22,10 @@ import {
 // late content that moves a fragment's target after the page first shows it. These requests are the ones the proof delays.
 const lateContent = /\/sb-vite\/deps\/(?:formatter|syntaxhighlighter)-[^/?]*\.js/u;
 
-// Each case is one cold load. Unset, every case runs in this order; MUXUI_TEST_SHARD=i/n runs one share of the sorted names.
-const lateLoads = [1_800, 4_000].flatMap((lateMs) => ['part', 'type'].map((kind) => ({ name: `${kind} fragment, content ${lateMs} ms late`, kind, lateMs })));
-const interruptions = {
-  'scrolls the wheel': (page) => page.mouse.wheel(0, -4_000),
-  'presses a key': (page) => page.keyboard.press('Shift'),
-  'presses the pointer': async (page) => { await page.mouse.move(600, 12); await page.mouse.down(); await page.mouse.up(); },
-};
-const shard = testShard();
-const shardCases = shard ? new Set(shardOf([...lateLoads.map(({ name }) => name), ...Object.keys(interruptions)], shard)) : null;
-const runs = (name) => !shardCases || shardCases.has(name);
+// MUXUI_TEST_SHARD=i/n runs one share of the sorted case names; unset, every case runs in the order the helper lists them.
+const shard = fileShard(import.meta.filename);
+const shardCases = shard ? shardOf(lateCaseNames, shard) : lateCaseNames;
+const runs = (name) => shardCases.includes(name);
 
 test('Storybook typed API reference keeps the part or type a fragment names in view while the page loads late, until the reader scrolls', {
   skip: (() => {
@@ -36,7 +33,9 @@ test('Storybook typed API reference keeps the part or type a fragment names in v
     if (selection.skip) return selection.skip;
     return selection.families.includes('CommandPalette') ? false : 'CommandPalette is outside the selected families';
   })(),
+  timeout: 120_000,
 }, async (t) => {
+  assertShareNotEmpty(shardCases, shard, 'late-content case');
   const resources = createAuditResources(t.signal);
   try {
     const session = await typedReferenceSession(t.signal, resources);

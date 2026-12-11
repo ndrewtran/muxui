@@ -184,6 +184,22 @@ async function startStorybook(port, signal) {
   }
 }
 
+/** Fails by name when `MUXUI_STORYBOOK_URL` does not serve a Storybook index, rather than with a bare fetch error later. */
+async function probeStorybook(baseUrl, signal) {
+  let problem;
+  try {
+    const response = await fetch(`${baseUrl}/index.json`, { signal: AbortSignal.any([AbortSignal.timeout(10_000), signal]) });
+    const index = response.ok ? await response.json().catch(() => null) : null;
+    if (!response.ok) problem = `HTTP ${response.status}`;
+    else if (!index?.entries || typeof index.entries !== 'object') problem = 'no Storybook index';
+  } catch (error) {
+    if (signal.aborted) throw error;
+    problem = error.cause?.code ?? error.message;
+  }
+  throwIfAborted(signal);
+  if (problem) throw new Error(`MUXUI_STORYBOOK_URL_UNREACHABLE: ${baseUrl}/index.json (from MUXUI_STORYBOOK_URL) gave ${problem}`);
+}
+
 /**
  * The Storybook a test audits. With `MUXUI_STORYBOOK_URL` set it is that running Storybook, which the test never stops;
  * otherwise the test starts its own on a free port (or `MUXUI_STORYBOOK_A11Y_PORT`), tracked by `resources` so it stops with them.
@@ -198,7 +214,9 @@ export async function openStorybook(signal, resources) {
     } catch {
       throw new Error(`MUXUI_STORYBOOK_URL_INVALID: expected the address of a running Storybook, got ${external}`);
     }
-    return { baseUrl: url.href.replace(/\/+$/u, '') };
+    const baseUrl = url.href.replace(/\/+$/u, '');
+    await probeStorybook(baseUrl, signal);
+    return { baseUrl };
   }
   const preferredPort = configuredPort();
   let port;

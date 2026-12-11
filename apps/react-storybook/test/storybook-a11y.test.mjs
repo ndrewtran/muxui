@@ -20,10 +20,39 @@ import {
   workerCount,
 } from './helpers/storybook-audit.mjs';
 import { createAuditResources, openStorybook, throwIfAborted } from './helpers/storybook-server.mjs';
-import { shardOf, testShard } from './helpers/test-shard.mjs';
+import { assertShareNotEmpty, fileShard, shardOf } from './helpers/test-shard.mjs';
 import { findChrome } from '../../../tests/fixtures/chrome-path.mjs';
 
-test('all Mux UI React Storybook families are axe-clean in light and dark', async (t) => {
+/**
+ * The Default, States and Browser proof stories in `stories`, after checking they give each of `families` one Default and one
+ * Browser proof story, and a States story exactly when the manifest shows one, with none for any other family.
+ */
+function familyStories(stories, families, prefix = '') {
+  const defaults = stories.filter((story) => story.name === 'Default');
+  const states = stories.filter((story) => story.name === 'States');
+  const browserProofs = stories.filter((story) => story.name?.toLowerCase() === 'browser proof');
+  // A family shows a States story only when it has named states to show, so the generated manifest lists which do.
+  // Default and Browser proof (hidden from the sidebar, still indexed) are proof for every family.
+  const statesFamilies = new Set(manifest.pageIndex
+    .filter(({ family, stories }) => families.has(family) && stories.some(({ exportName }) => exportName === 'States'))
+    .map(({ family }) => family));
+  assert.equal(defaults.length, families.size, `${prefix}Storybook must expose one selected Default story for every family`);
+  assert.equal(states.length, statesFamilies.size, `${prefix}Storybook must expose one selected States story for every family that shows one`);
+  assert.equal(browserProofs.length, families.size, `${prefix}Storybook must expose one selected Browser proof story for every family`);
+  assert.deepEqual(new Set(defaults.map(storyFamily)), families, `${prefix}Default stories must cover every selected family`);
+  assert.deepEqual(new Set(states.map(storyFamily)), statesFamilies, `${prefix}States stories must cover every family that shows one`);
+  assert.deepEqual(new Set(browserProofs.map(storyFamily)), families, `${prefix}Browser proof stories must cover every selected family`);
+  assert.ok(
+    [...statesFamilies].every((family) => families.has(family)),
+    `${prefix}every States story belongs to a family with a Default story`,
+  );
+  return { defaults, states, browserProofs, statesFamilies };
+}
+
+// The whole audit takes about 4 minutes on CI; a shard's few families take seconds.
+test('all Mux UI React Storybook families are axe-clean in light and dark', {
+  timeout: process.env.MUXUI_TEST_SHARD ? 120_000 : 600_000,
+}, async (t) => {
   const resources = createAuditResources(t.signal);
   const startedAt = performance.now();
   let activeProof = 'browser discovery';
@@ -40,10 +69,11 @@ test('all Mux UI React Storybook families are axe-clean in light and dark', asyn
     const selection = selectedStorybookFamilies()?.filter((family) => !blockFamilies.has(family)) ?? null;
     if (selection?.length === 0) return t.skip('every selected family is a Block, covered by the selected-page audit');
     // A shard audits its share of the sorted families, and of a family selection only the families in that share.
-    const shard = testShard();
+    const shard = fileShard(import.meta.filename);
     const shardFamilies = shard ? new Set(shardOf(auditedFamilies, shard)) : null;
     const selectedFamilies = shardFamilies ? (selection ?? auditedFamilies).filter((family) => shardFamilies.has(family)) : selection;
-    if (selectedFamilies?.length === 0) return t.skip(`no selected family is in shard ${shard.index}/${shard.total}`);
+    if (selection && selectedFamilies.length === 0) return t.skip(`none of the selected families is in shard ${shard.index}/${shard.total}`);
+    assertShareNotEmpty(selectedFamilies ?? auditedFamilies, shard, 'family');
     const focused = selectedFamilies !== null;
     const executablePath = findChrome();
     throwIfAborted(t.signal);
@@ -55,43 +85,29 @@ test('all Mux UI React Storybook families are axe-clean in light and dark', asyn
     const index = await fetch(`${baseUrl}/index.json`, {
       signal: AbortSignal.any([AbortSignal.timeout(10_000), t.signal]),
     }).then(async (response) => {
-      assert.ok(response.ok, `Storybook index request failed with HTTP ${response.status}`);
+      assert.ok(response.ok, `Storybook index request to ${baseUrl}/index.json failed with HTTP ${response.status}`);
       return response.json();
     });
     throwIfAborted(t.signal);
     const stories = Object.values(index.entries).filter(({ type, title }) => type === 'story' && !blockFamilies.has(storyFamily({ title })));
     const familyFilter = focused ? new Set(selectedFamilies) : null;
     const isSelected = (story) => !familyFilter || familyFilter.has(storyFamily(story));
-    const defaults = stories.filter((story) => story.name === 'Default' && isSelected(story));
-    const states = stories.filter((story) => story.name === 'States' && isSelected(story));
-    const browserProofs = stories.filter((story) => story.name?.toLowerCase() === 'browser proof' && isSelected(story));
     const linkIconComposition = stories.find((story) => story.name === 'Icon composition'
       && storyFamily(story) === 'Link' && isSelected(story));
     const buttonMatrix = stories.find((story) => story.exportName === 'Matrix'
       && storyFamily(story) === 'Button' && isSelected(story));
-    const buttonStates = states.find((story) => storyFamily(story) === 'Button');
-    const checkboxStates = states.find((story) => storyFamily(story) === 'Checkbox');
     const autocompleteInteraction = stories.find(({ name }) => name === 'Disabled items keyboard navigation'
       && isSelected({ title: 'Mux UI React/Autocomplete' }));
     const nestedMenu = stories.find((story) => story.name === 'Nested submenu keyboard navigation'
       && storyFamily(story) === 'Menu' && isSelected(story));
-    const expectedFamilies = new Set(selectedFamilies ?? manifest.families.map(({ family }) => family));
+    const allFamilies = new Set(manifest.families.map(({ family }) => family));
+    const expectedFamilies = new Set(selectedFamilies ?? allFamilies);
     assert.ok(expectedFamilies.size > 0, 'the generated Storybook manifest must contain the current union');
-    // A family shows a States story only when it has named states to show, so the generated manifest lists which do.
-    // Default and Browser proof (hidden from the sidebar, still indexed) are proof for every family.
-    const statesFamilies = new Set(manifest.pageIndex
-      .filter(({ family, stories }) => expectedFamilies.has(family) && stories.some(({ exportName }) => exportName === 'States'))
-      .map(({ family }) => family));
-    assert.equal(defaults.length, expectedFamilies.size, 'Storybook must expose one selected Default story for every family');
-    assert.equal(states.length, statesFamilies.size, 'Storybook must expose one selected States story for every family that shows one');
-    assert.equal(browserProofs.length, expectedFamilies.size, 'Storybook must expose one selected Browser proof story for every family');
-    assert.deepEqual(new Set(defaults.map(storyFamily)), expectedFamilies, 'Default stories must cover every selected family');
-    assert.deepEqual(new Set(states.map(storyFamily)), statesFamilies, 'States stories must cover every family that shows one');
-    assert.deepEqual(new Set(browserProofs.map(storyFamily)), expectedFamilies, 'Browser proof stories must cover every selected family');
-    assert.ok(
-      [...statesFamilies].every((family) => expectedFamilies.has(family)),
-      'every States story belongs to a family with a Default story',
-    );
+    const { defaults, states, browserProofs, statesFamilies } = familyStories(stories.filter(isSelected), expectedFamilies);
+    // A shard sees only its own families, so each shard also checks the whole index: no story for a family outside the manifest.
+    if (shard) familyStories(stories, allFamilies, 'whole index: ');
+    const buttonStates = states.find((story) => storyFamily(story) === 'Button');
+    const checkboxStates = states.find((story) => storyFamily(story) === 'Checkbox');
     if (!focused || expectedFamilies.has('Autocomplete')) assert.ok(autocompleteInteraction, 'Storybook must expose the disabled-item Autocomplete interaction story');
     if (!focused || expectedFamilies.has('Menu')) assert.ok(nestedMenu, 'Storybook must expose the nested submenu keyboard story');
     if (!focused || expectedFamilies.has('Link')) assert.ok(linkIconComposition, 'Storybook must expose the Link icon composition story');
@@ -162,8 +178,10 @@ test('all Mux UI React Storybook families are axe-clean in light and dark', asyn
       }
     }
     throwIfAborted(t.signal);
+    // A shard of the full audit is still full proof of its families; a selection is partial proof.
     const scope = shard ? `shard ${shard.index}/${shard.total}: ` : '';
-    successMessage = `${focused ? 'partial' : 'full'} proof: ${scope}${storybookSelectionLabel(selectedFamilies)} (${expectedFamilies.size} families, ${workerTotal} worker${workerTotal === 1 ? '' : 's'}`;
+    const label = shard && !selection ? `families: ${selectedFamilies.join(', ')}` : storybookSelectionLabel(selectedFamilies);
+    successMessage = `${selection ? 'partial' : 'full'} proof: ${scope}${label} (${expectedFamilies.size} families, ${workerTotal} worker${workerTotal === 1 ? '' : 's'}`;
   } finally {
     activeProof = 'cleanup';
     try {

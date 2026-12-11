@@ -55,11 +55,11 @@ import {
 } from '../src/storybook-factory.mjs';
 import { buildTheme, managerThemeCss } from '../.storybook/theme.mjs';
 import { patternVariantExamples } from '../../../tooling/audits/repository-policy/src/pattern-variants.mjs';
-import { shardedTests } from './helpers/test-shard.mjs';
+import { fileShard, shardedTests } from './helpers/test-shard.mjs';
 
 // MUXUI_TEST_SHARD=i/n runs one share of this file's tests, sorted by title, and registerShard() at the end registers it;
 // unset, every test runs as declared.
-const { test, registerShard } = shardedTests(nodeTest);
+const { test, registerShard } = shardedTests(nodeTest, fileShard(import.meta.filename));
 
 const appRoot = resolve(import.meta.dirname, '..');
 const repositoryRoot = resolve(appRoot, '../..');
