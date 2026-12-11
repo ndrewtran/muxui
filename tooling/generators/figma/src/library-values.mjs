@@ -349,12 +349,11 @@ export function shardItems(items, value) {
  * @param {string} group A key of `RECORD_GROUPS`.
  */
 export async function groupValueParity(group, { shard, snapshot, exceptions = LIBRARY_EXCEPTIONS } = {}) {
-  const selected = new Set(shardItems(anatomies.filter(({ family }) => groupOf(family) === group).map(({ family }) => family), shard));
-  const records = anatomies.filter(({ family }) => selected.has(family));
+  const recorded = anatomies.filter(({ family }) => groupOf(family) === group).map(({ family }) => family);
+  const selected = new Set(shardItems(recorded, shard));
   const resolvedSets = [];
-  for (const anatomy of records) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
-  const recorded = new Set(records.map(({ family }) => family));
-  const orphaned = exceptions.filter(({ family, field }) => groupOf(family) === group && isValueField(field) && !recorded.has(family));
+  for (const anatomy of anatomies.filter(({ family }) => selected.has(family))) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
+  const orphaned = exceptions.filter(({ family, field }) => groupOf(family) === group && isValueField(field) && !recorded.includes(family));
   const families = resolvedSets.length ? await valueParity(resolvedSets, snapshot ?? await loadLibrarySnapshot(), exceptions) : {};
   return { families, orphaned };
 }
