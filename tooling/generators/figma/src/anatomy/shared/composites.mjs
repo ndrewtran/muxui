@@ -39,3 +39,26 @@ export function actionSlot({ id, parent, name, selector, of, iconColour, bind = 
     ],
   };
 }
+
+/** Layout direction from the Orientation axis. */
+export const byOrientation = (variant) => (variant.axes.orientation === 'horizontal' ? 'HORIZONTAL' : 'VERTICAL');
+
+/** Whether a variant's state is invalid or compounds it. */
+export const isInvalid = (variant) => variant.state?.startsWith('invalid') ?? false;
+
+/**
+ * The frame of a labelled group of choices (RadioGroup, CheckboxGroup): the
+ * field root, its `muxui-field-label` text and the group that lays the
+ * choices out by orientation. Choices, description and error go in `group`.
+ */
+export function choiceGroupParts({ field, group }) {
+  return [
+    { id: 'root', node: 'FRAME', selector: field, bind: ['gap', 'size'], layout: { direction: 'VERTICAL' } },
+    { id: 'label', parent: 'root', name: 'muxui-field-label', node: 'FRAME', selector: `${field} > .muxui-field-label`, bind: [], layout: { direction: 'HORIZONTAL' } },
+    { id: 'label-text', parent: 'label', node: 'TEXT', selector: `${field} > .muxui-field-label`, bind: ['text'] },
+    { id: 'group', parent: 'root', name: group.replace(/^\./u, ''), node: 'FRAME', selector: group, bind: ['gap'], layout: { direction: byOrientation } },
+  ];
+}
+
+/** The Show label and Label properties of `choiceGroupParts`. */
+export const labelProperties = () => [{ name: 'Show label', type: 'BOOLEAN', part: 'label', default: true }, { name: 'Label', type: 'TEXT', part: 'label-text' }];
