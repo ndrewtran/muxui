@@ -25,7 +25,7 @@ const FOUNDATIONS = 'Foundations helper: the generator does not plan Foundations
 const SEPARATOR = 'React draws this separator as an inset box-shadow, which the generator draws as an inner shadow; the library draws it as a stroke.';
 const GRID = 'The library is not yet synced to the 4 px grid (#625).';
 const MODE_DENSITY_CALC = 'React pads this with a calc() of the control padding and the utility inset, which comes to 20 px comfortable and 12 px compact and binds no single variable, so the compile draws the comfortable value in both densities.';
-const MODE_MIX = 'React mixes this colour from a different token in each colour scheme (color-mix), which no variable carries, so the compile draws the light mode\'s colour in every mode.';
+const MODE_MIX = 'React paints the rows surface/canvas in light mode and mixes neutral-default-100 with black (color-mix) through a dark-scope rule, which no variable carries, so the compile binds the light token in every mode.';
 const MODE_SWAP = 'React paints this with one token in light mode and another through a dark-scope rule; no library variable holds both values, so the compile binds the light token in every mode. One React token per mode, or a library variable with both values, would clear it.';
 const MODE_SWATCH = 'Each preset swatch shows its theme\'s literal sample colour, which differs in dark mode; no variable holds the samples, so the compile draws the light sample in every mode.';
 
