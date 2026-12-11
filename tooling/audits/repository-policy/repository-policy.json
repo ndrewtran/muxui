@@ -42,7 +42,14 @@
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml"
   ],
-  "verifyFullInputs": [
+  "verifyEveryEngineInputs": [
+    "packages/react/test/browser/harness.mjs",
+    "tooling/audits/repository-policy/src/browser-test-files.mjs",
+    "tooling/audits/repository-policy/src/ci-jobs.mjs",
+    "tooling/audits/repository-policy/src/run-ci.mjs",
+    "tooling/audits/repository-policy/src/verify-selection.mjs"
+  ],
+  "verifyEveryTaskInputs": [
     ".github/",
     ".gitignore",
     ".gitattributes",

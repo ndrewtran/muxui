@@ -4,7 +4,7 @@ import { posix } from 'node:path';
 import test from 'node:test';
 import { discoverTasks, repositoryRoot, trackedFiles } from '../src/ci-jobs.mjs';
 import { loadPolicy } from '../src/policy.mjs';
-import { isAlwaysRun, selectTasks, taskOwners } from '../src/verify-selection.mjs';
+import { everyEngineReason, isAlwaysRun, isChromiumOnly, leftToCi, selectTasks, taskOwners } from '../src/verify-selection.mjs';
 import { discoverWorkspacePackages } from '../src/workspace-packages.mjs';
 
 const names = (tasks) => tasks.map(({ name }) => name).sort();
@@ -23,8 +23,9 @@ const fakePackages = [
   pkg('@muxui/figma', 'tooling/generators/figma', '@muxui/react'),
 ];
 const fakePolicy = {
-  globalTaskInputs: ['pnpm-lock.yaml'],
-  verifyFullInputs: ['catalog/', 'tests/'],
+  globalTaskInputs: ['.node-version', 'package.json', 'pnpm-lock.yaml'],
+  verifyEveryEngineInputs: ['packages/react/test/browser/harness.mjs', 'tooling/audits/repository-policy/src/run-ci.mjs'],
+  verifyEveryTaskInputs: ['catalog/', 'tests/'],
   verifyLoosePaths: ['AGENTS.md', 'tooling/git-hooks/'],
   affectedPathOwners: { 'AGENTS.md': ['@muxui/repository-policy'], 'packages/': ['@muxui/repository-policy'], 'tooling/': ['@muxui/repository-policy'] },
   affectedPathConsumers: { 'apps/scale/src/': ['@muxui/docs'], 'apps/guide-links.mjs': ['@muxui/react-storybook'] },
@@ -61,19 +62,42 @@ const assertFull = (result, reason) => {
   assert.match(result.reason, reason);
   assert.equal(result.tasks.length, fakeTasks.length);
 };
+// Every task but the Firefox and WebKit ones, plus `extra` of those (a changed React test file's own).
+const fakeChromium = names(fakeTasks.filter((task) => !leftToCi(task)));
+const assertChromium = (result, reason, extra = []) => {
+  assert.equal(result.scope, 'scoped');
+  assert.match(result.reason, /^every task on Chromium only, Firefox and WebKit left to GitHub CI: /u);
+  assert.match(result.reason, reason);
+  assert.deepEqual(names(result.tasks), [...fakeChromium, ...extra].sort());
+  assert.ok(isChromiumOnly(result, fakeTasks));
+};
 
-test('a full request, no base and no changes each run everything', () => {
+test('only a full request, no base, a toolchain input or an engine input runs every task on every engine', () => {
   assertFull(fake(modified('AGENTS.md'), { full: true }), /asked for/u);
   assertFull(fake(null), /no base/u);
-  assertFull(fake([]), /no changed files/u);
+  for (const path of ['pnpm-lock.yaml', '.node-version', 'package.json']) {
+    assertFull(fake(modified('AGENTS.md', 'packages/react/src/a.mjs', path)), new RegExp(`toolchain inputs changed: ${path.replaceAll('.', '\\.')}$`, 'u'));
+  }
+  for (const path of fakePolicy.verifyEveryEngineInputs) {
+    assertFull(fake(modified('AGENTS.md', path)), new RegExp(`^engine and runner inputs changed: ${path.replaceAll('.', '\\.')}$`, 'u'));
+  }
+  assertFull(fake(modified('pnpm-lock.yaml', 'packages/react/test/browser/harness.mjs')), /^toolchain inputs changed: pnpm-lock\.yaml; engine and runner inputs changed: packages\/react\/test\/browser\/harness\.mjs$/u);
+  assert.ok(!isChromiumOnly(fake(null), fakeTasks));
+  // The rule the runner's "already passed" shortcut asks too.
+  assert.equal(everyEngineReason({ changes: modified('AGENTS.md', 'packages/react/src/a.mjs'), policy: fakePolicy }), null);
+  assert.equal(everyEngineReason({ changes: [], policy: fakePolicy }), null);
+  assert.match(everyEngineReason({ changes: [], policy: fakePolicy, full: true }), /asked for/u);
 });
 
-test('full-run inputs run everything, at any depth for manifests and TypeScript configs', () => {
-  for (const path of ['pnpm-lock.yaml', 'catalog/guides/a.md', 'tests/fixtures/x.mjs', 'apps/docs/package.json', 'packages/react/test/tsconfig.json', 'apps/scale/tsconfig.app.json']) {
-    assertFull(fake(modified('AGENTS.md', path)), new RegExp(path.replaceAll('.', '\\.'), 'u'));
+test('no change, the inputs that reach every task, and manifests or TypeScript configs at any depth run every task on Chromium only', () => {
+  assertChromium(fake([]), /no changed files/u);
+  for (const path of ['catalog/guides/a.md', 'tests/fixtures/x.mjs', 'apps/docs/package.json', 'packages/react/test/tsconfig.json', 'apps/scale/tsconfig.app.json']) {
+    assertChromium(fake(modified('AGENTS.md', path)), new RegExp(`inputs that reach every task changed: ${path.replaceAll('.', '\\.')}$`, 'u'));
   }
+  assert.equal(fake(modified('AGENTS.md', 'catalog/guides/a.md')).why.get('generation identity'), 'every task on Chromium only');
   // Only the exact file or a folder prefix counts.
   assert.equal(fake(modified('apps/docs/src/package.json.md')).scope, 'scoped');
+  assert.ok(!isChromiumOnly(fake(modified('apps/docs/src/package.json.md')), fakeTasks));
 });
 
 test('a changed React test file selects its own tasks, every engine and shard, and the always-run set', () => {
@@ -87,22 +111,30 @@ test('a changed React test file selects its own tasks, every engine and shard, a
   assert.deepEqual(names(fake(modified('packages/react/test/types.test.tsx')).tasks), [...fakeAlways, 'react types'].sort());
 });
 
-test('a React test file neither added nor modified runs everything', () => {
-  assertFull(fake([{ status: 'T', path: wide }]), /neither added nor modified: T .*wide\.test\.mjs/u);
-  // A deleted file has no task left in the tested tree, so it reaches React's owner.
-  assertFull(fake([{ status: 'D', path: 'packages/react/test/browser/gone.test.mjs' }]), /@muxui\/react or upstream of it/u);
+test('React source with a changed React test file runs every task on Chromium only and that file on every engine', () => {
+  const result = fake([{ status: 'M', path: 'packages/react/src/a.mjs' }, { status: 'A', path: wide }]);
+  const ownElsewhere = fakeTasks.filter((task) => task.path === wide && leftToCi(task)).map(({ name }) => name);
+  assert.equal(ownElsewhere.length, 4);
+  assertChromium(result, /@muxui\/react or upstream of it\); on every engine, the React test files packages\/react\/test\/browser\/wide\.test\.mjs$/u, ownElsewhere);
+  assert.equal(result.why.get(`${wide} [firefox] 1/2`), 'its React test file changed');
 });
 
-test('a React test file that is no task (a fixture, the harness, support) runs everything through React', () => {
-  for (const path of ['packages/react/test/fixtures/x.json', 'packages/react/test/browser/harness.mjs', 'packages/react/test/support/x.mjs']) {
-    assertFull(fake(modified(path)), /@muxui\/react or upstream of it/u);
+test('a React test file neither added nor modified runs every task on Chromium only', () => {
+  assertChromium(fake([{ status: 'T', path: wide }]), /neither added nor modified: T .*wide\.test\.mjs/u);
+  // A deleted file has no task left in the tested tree, so it reaches React's owner.
+  assertChromium(fake([{ status: 'D', path: 'packages/react/test/browser/gone.test.mjs' }]), /@muxui\/react or upstream of it/u);
+});
+
+test('a React test file that is no task (a fixture, a probe, support) runs every task on Chromium only through React', () => {
+  for (const path of ['packages/react/test/fixtures/x.json', 'packages/react/test/browser/grid-list-probes.mjs', 'packages/react/test/support/x.mjs']) {
+    assertChromium(fake(modified(path)), /@muxui\/react or upstream of it/u);
   }
 });
 
-test('a path outside every package runs everything unless it is placed on purpose', () => {
+test('a path outside every package runs every task on Chromium only unless it is placed on purpose', () => {
   // A catch-all owner (`tooling/`, `packages/`) does not place a path; a different case is a different path.
   for (const path of ['nowhere/file.txt', 'tooling/shared/chrome.mjs', 'packages/shared/fixture.mjs', 'packages/React/src/badge.ts', 'agents.md', 'apps/guide-links.mjs.bak']) {
-    assertFull(fake(modified('AGENTS.md', path)), new RegExp(`not in verifyLoosePaths: ${path.replaceAll('.', '\\.')}$`, 'u'));
+    assertChromium(fake(modified('AGENTS.md', path)), new RegExp(`not in verifyLoosePaths: ${path.replaceAll('.', '\\.')}$`, 'u'));
   }
   const note = fake([{ status: 'D', path: 'tooling/git-hooks/pre-push' }]);
   assert.deepEqual(names(note.tasks), fakeAlways);
@@ -111,9 +143,10 @@ test('a path outside every package runs everything unless it is placed on purpos
   assert.deepEqual(names(fake(modified('apps/guide-links.mjs')).tasks), [...fakeAlways, 'apps/react-storybook/test/stories.test.mjs'].sort());
 });
 
-test('packages upstream of React run everything', () => {
-  assertFull(fake(modified('packages/schema/src/a.mjs')), /@muxui\/react or upstream of it/u);
-  assertFull(fake(modified('packages/tokens/src/a.mjs')), /@muxui\/react or upstream of it/u);
+test('React and the packages upstream of it run every task on Chromium only', () => {
+  assertChromium(fake(modified('packages/react/src/a.mjs')), /changed owners: @muxui\/react \(@muxui\/react or upstream of it\)$/u);
+  assertChromium(fake(modified('packages/schema/src/a.mjs')), /@muxui\/react or upstream of it/u);
+  assertChromium(fake(modified('packages/tokens/src/a.mjs')), /@muxui\/react or upstream of it/u);
 });
 
 test('a package change selects its own tasks; docs adds its check and the docs build readers', () => {
@@ -138,20 +171,21 @@ test('single and exclusive unit tasks stay out of the always-run set', () => {
 });
 
 test('the result keeps input order and identity, and why covers exactly the returned tasks', () => {
-  for (const result of [fake(modified('apps/docs/a.mjs', wide)), fake(null)]) {
+  for (const result of [fake(modified('apps/docs/a.mjs', wide)), fake(null), fake(modified('packages/react/src/a.mjs', wide))]) {
     assert.deepEqual(result.tasks, fakeTasks.filter((task) => result.tasks.includes(task)));
     assert.ok(result.tasks.every((task) => fakeTasks.includes(task)));
     assert.deepEqual([...result.why.keys()].sort(), names(result.tasks));
   }
 });
 
-test('an empty selection is an error, and a task with no owner runs everything', () => {
+test('an empty selection is an error, and a task with no owner runs every task on Chromium only', () => {
   const only = [file('apps/docs/test/browser.test.mjs', 'browser chromium-only', 'apps/docs')];
   assert.throws(() => selectTasks({ tasks: only, changes: modified('AGENTS.md'), packages: fakePackages, policy: fakePolicy, publishSet: [] }), /VERIFY_SELECTION_EMPTY/u);
   const orphan = command('mystery', '.');
   const result = selectTasks({ tasks: [...fakeTasks, orphan], changes: modified('AGENTS.md'), packages: fakePackages, policy: fakePolicy, publishSet: fakePublishSet });
-  assert.equal(result.scope, 'full');
-  assert.match(result.reason, /no owner package: mystery/u);
+  assert.equal(result.scope, 'scoped');
+  assert.match(result.reason, /^every task on Chromium only, .*no owner package: mystery$/u);
+  assert.deepEqual(names(result.tasks), [...fakeChromium, 'mystery'].sort());
 });
 
 // The real repository: structural checks that hold as test files come and go.
@@ -200,12 +234,46 @@ test('real: declared consumer paths add their consumers', () => {
   assert.deepEqual(names(real(modified('apps/guide-links.mjs')).tasks), expect((task) => task.cwd === 'apps/react-storybook' || readsDocs(task)));
 });
 
-test('real: React source and styles run everything', () => {
+// Every task but the Firefox and WebKit ones, which a Chromium-only run leaves to GitHub CI.
+const assertRealChromium = (result, label) => {
+  assert.equal(result.scope, 'scoped', label);
+  assert.match(result.reason, /^every task on Chromium only, Firefox and WebKit left to GitHub CI: /u, label);
+  assert.deepEqual(names(result.tasks), names(tasks.filter((task) => !leftToCi(task))), label);
+  assert.ok(!result.tasks.some(({ name }) => /\[(?:firefox|webkit)\]/u.test(name)), label);
+};
+
+test('real: React source and styles run every task on Chromium only', () => {
   for (const path of ['packages/react/src/supplemental/badge.ts', 'packages/react/src/styles/overlays.css']) {
     assert.ok(tracked.includes(path), path);
+    assertRealChromium(real(modified(path)), path);
+  }
+  assert.ok(tasks.some((task) => task.engine === 'firefox') && tasks.some((task) => task.engine === 'webkit'));
+});
+
+test('real: each toolchain input runs every task on every engine', () => {
+  // Listed here, not read from the policy, so dropping an entry there fails.
+  for (const path of ['.node-version', '.npmrc', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
+    assert.ok(tracked.includes(path), path);
     const result = real(modified(path));
-    assert.equal(result.scope, 'full');
-    assert.equal(result.tasks.length, tasks.length);
+    assert.equal(result.scope, 'full', path);
+    assert.match(result.reason, /^toolchain inputs changed/u, path);
+    assert.equal(result.tasks.length, tasks.length, path);
+  }
+});
+
+test('real: each engine and runner input runs every task on every engine, and each is a tracked file', () => {
+  // Listed here, not read from the policy, so dropping an entry there fails.
+  const inputs = [
+    'packages/react/test/browser/harness.mjs', 'tooling/audits/repository-policy/src/browser-test-files.mjs',
+    'tooling/audits/repository-policy/src/ci-jobs.mjs', 'tooling/audits/repository-policy/src/run-ci.mjs', 'tooling/audits/repository-policy/src/verify-selection.mjs',
+  ];
+  assert.deepEqual([...policy.verifyEveryEngineInputs].sort(), [...inputs].sort());
+  for (const path of inputs) {
+    assert.ok(tracked.includes(path), path);
+    const result = real(modified(path));
+    assert.equal(result.scope, 'full', path);
+    assert.match(result.reason, /^engine and runner inputs changed/u, path);
+    assert.equal(result.tasks.length, tasks.length, path);
   }
 });
 
@@ -223,17 +291,20 @@ test('real: every task outside the always-run set has an owner, and the Node 26 
   assert.deepEqual(taskOwners(tasks.find(({ name }) => name === 'node-26-consumer'), packages, publishSet).sort(), [...publishSet].sort());
 });
 
-test('real: the change that broke a pattern test runs everything; its test-only fix runs that test', () => {
+test('real: the change that broke a pattern test runs it on Chromium; its test-only fix runs that test on every engine', () => {
   const pattern = 'packages/react/test/browser/pattern-workspace-navigation.test.mjs';
   const patternTasks = tasks.filter((task) => task.path === pattern);
-  assert.ok(patternTasks.length > 0);
+  assert.ok(patternTasks.some((task) => !leftToCi(task)));
   // #537
-  const broke = real(modified('catalog/guides/sidebar-usage.md', 'packages/catalog/test/derived-api-prose.test.mjs', 'packages/react/src/supplemental/sidebar.ts', 'packages/react/src/supplemental/styles.css', 'packages/react/test/browser/sidebar-rows.test.mjs', 'packages/react/test/browser/sidebar.test.mjs'));
-  assert.equal(broke.scope, 'full');
-  assert.ok(patternTasks.every((task) => broke.tasks.includes(task)));
-  // Without the catalog paths, the React source alone still runs everything.
+  const sidebarTests = ['packages/react/test/browser/sidebar-rows.test.mjs', 'packages/react/test/browser/sidebar.test.mjs'];
+  const broke = real(modified('catalog/guides/sidebar-usage.md', 'packages/catalog/test/derived-api-prose.test.mjs', 'packages/react/src/supplemental/sidebar.ts', 'packages/react/src/supplemental/styles.css', ...sidebarTests));
+  assert.ok(isChromiumOnly(broke, tasks));
+  assert.ok(patternTasks.filter((task) => !leftToCi(task)).every((task) => broke.tasks.includes(task)));
+  // The changed test files still run on every engine they have.
+  assert.ok(tasks.filter((task) => sidebarTests.includes(task.path)).every((task) => broke.tasks.includes(task)));
+  // Without the catalog paths, the React source alone still runs every task on Chromium only.
   const source = real(modified('packages/react/src/supplemental/sidebar.ts', 'packages/react/src/supplemental/styles.css'));
-  assert.equal(source.scope, 'full');
+  assertRealChromium(source);
   assert.match(source.reason, /@muxui\/react or upstream of it/u);
   // #543
   const fix = real(modified(pattern));
@@ -241,30 +312,30 @@ test('real: the change that broke a pattern test runs everything; its test-only 
   assert.deepEqual(names(fix.tasks), expect((task) => patternTasks.includes(task)));
 });
 
-test('real: a tracked path under each full-run input runs everything', () => {
+test('real: a tracked path under each input that reaches every task runs every task on Chromium only', () => {
   // Listed here, not read from the policy, so dropping an entry there fails.
   for (const entry of ['.github/', '.gitignore', '.gitattributes', 'LICENSE', 'catalog/', 'packages/catalog/', 'packages/tooling/', 'tests/', 'tooling/audits/repository-policy/']) {
-    const path = tracked.find((item) => (entry.endsWith('/') ? item.startsWith(entry) : item === entry));
+    const path = tracked.find((item) => (entry.endsWith('/') ? item.startsWith(entry) : item === entry) && !policy.verifyEveryEngineInputs.includes(item));
     assert.ok(path, entry);
     const result = real(modified(path));
-    assert.equal(result.scope, 'full', path);
-    assert.match(result.reason, /^full-run inputs changed/u, path);
+    assertRealChromium(result, path);
+    assert.match(result.reason, /: inputs that reach every task changed/u, path);
   }
 });
 
-test('real: a path outside every package that is not placed runs everything', () => {
+test('real: a path outside every package that is not placed runs every task on Chromium only', () => {
   for (const path of ['tooling/shared/chrome.mjs', 'packages/shared/fixture.mjs', 'packages/React/src/badge.ts']) {
     assert.ok(!tracked.includes(path), path);
     const result = real(modified(path));
-    assert.equal(result.scope, 'full', path);
+    assertRealChromium(result, path);
     assert.match(result.reason, /not in verifyLoosePaths/u, path);
   }
 });
 
 test('real: every tracked path is placed, and every verifyLoosePaths entry still matches a tracked path', () => {
-  // Placed: a full-run input, inside a workspace package, a declared consumer path or in verifyLoosePaths. A new loose
+  // Placed: an input that reaches every task, inside a workspace package, a declared consumer path or in verifyLoosePaths. A new loose
   // file fails here until it is placed; misses a path that is placed wrongly (a verifyLoosePaths file a dear task reads).
-  assert.deepEqual(tracked.filter((path) => /^paths outside every package/u.test(real(modified(path)).reason)), []);
+  assert.deepEqual(tracked.filter((path) => /: paths outside every package/u.test(real(modified(path)).reason)), []);
   const loose = tracked.filter((path) => !packages.some((item) => path.startsWith(`${item.path}/`)));
   assert.deepEqual(policy.verifyLoosePaths.filter((entry) => !loose.some((path) => (entry.endsWith('/') ? path.startsWith(entry) : path === entry))), []);
 });

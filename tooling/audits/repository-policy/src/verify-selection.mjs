@@ -1,10 +1,22 @@
 // Which tasks `pnpm verify` runs for a change. Cheap tasks always run; dear tasks run when their owner package, or a
-// package that depends on it, changed; anything in doubt runs everything. A pure function: the caller reads git.
+// package that depends on it, changed; anything in doubt runs every task on Chromium only. Every task on every engine
+// (full) needs `--full`, no base, or a changed toolchain input or engine input (everyEngineReason). Pure functions: the
+// caller reads git.
 import { changedPackageSelection, dependentClosure } from './scoped-verification.mjs';
 
 const REACT = '@muxui/react';
 const DOCS = '@muxui/docs';
 const REACT_TESTS = 'packages/react/test/';
+const CHROMIUM_ONLY = 'every task on Chromium only';
+
+/** A Firefox or WebKit task: a local run leaves it to GitHub CI unless its own React test file changed. */
+export const leftToCi = (task) => task.engine === 'firefox' || task.engine === 'webkit';
+
+/** Whether a scoped `selection` holds every task of `tasks` that is not a Firefox or WebKit one. */
+export function isChromiumOnly(selection, tasks) {
+  const kept = new Set(selection.tasks.map(({ name }) => name));
+  return selection.scope === 'scoped' && tasks.every((task) => leftToCi(task) || kept.has(task.name));
+}
 
 // Named commands that run from the repository root, with the packages whose change they prove.
 const ROOT_COMMAND_OWNERS = {
@@ -24,15 +36,34 @@ export function taskOwners(task, packages, publishSet) {
 
 // A trailing `/` is a folder prefix; anything else names one file.
 const listed = (path, patterns) => patterns.some((pattern) => (pattern.endsWith('/') ? path.startsWith(pattern) : path === pattern));
-const isFullInput = (path, policy) => {
+const isWideInput = (path, policy) => {
   const name = path.split('/').at(-1);
-  return name === 'package.json' || /^tsconfig.*\.json$/u.test(name) || listed(path, [...(policy.globalTaskInputs ?? []), ...(policy.verifyFullInputs ?? [])]);
+  return name === 'package.json' || /^tsconfig.*\.json$/u.test(name) || listed(path, policy.verifyEveryTaskInputs ?? []);
 };
+
+/**
+ * Why a run of `changes` needs every task on every engine, or null when it does not: `full` (`--full`), no base
+ * (`changes` null), a changed toolchain input (`globalTaskInputs`), or a changed file that decides how the engines or the
+ * run itself behave (`verifyEveryEngineInputs`). The selector and the runner's "already passed" shortcut both ask it.
+ */
+export function everyEngineReason({ changes, policy, full = false }) {
+  if (full) return 'a full run was asked for';
+  if (changes === null) return 'no base to compare with: no origin/main, or no common ancestor with it';
+  const matching = (key) => changes.filter(({ path }) => listed(path, policy[key] ?? [])).map(({ path }) => path);
+  const toolchain = matching('globalTaskInputs');
+  const engines = matching('verifyEveryEngineInputs').filter((path) => !toolchain.includes(path));
+  const parts = [
+    toolchain.length > 0 ? `toolchain inputs changed: ${toolchain.join(', ')}` : '',
+    engines.length > 0 ? `engine and runner inputs changed: ${engines.join(', ')}` : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join('; ') : null;
+}
 
 /**
  * selectTasks({ tasks, changes, packages, policy, publishSet, full })
  *   -> { scope: 'full' | 'scoped', reason, tasks, why: Map<task name, rule> }
  * `changes` is `[{ status, path }]` from `git diff --name-status --no-renames`, or null when there is no usable base.
+ * `full` is every task on every engine; every other selection, every task on Chromium only included, is `scoped`.
  * The tasks returned are the input objects, in input order.
  */
 export function selectTasks({ tasks, changes, packages, policy, publishSet, full = false }) {
@@ -43,34 +74,47 @@ export function selectTasks({ tasks, changes, packages, policy, publishSet, full
     return { scope, reason, tasks: selected, why };
   };
   const everything = (reason) => {
-    why.clear();
     for (const task of tasks) why.set(task.name, 'full run');
     return result('full', reason);
   };
 
-  if (full) return everything('a full run was asked for');
-  if (changes === null) return everything('no base to compare with: origin/main is missing or not an ancestor');
-  if (changes.length === 0) return everything('no changed files against the base');
+  // Only these run Firefox and WebKit locally for every task.
+  const everyEngine = everyEngineReason({ changes, policy, full });
+  if (everyEngine !== null) return everything(everyEngine);
 
-  const fullInputs = changes.filter(({ path }) => isFullInput(path, policy)).map(({ path }) => path);
-  if (fullInputs.length > 0) return everything(`full-run inputs changed: ${fullInputs.join(', ')}`);
+  // A changed (added or modified) React test file that is a task runs its own tasks on every engine and shard.
+  const ownTasks = (path) => tasks.filter((task) => task.path === path || task.covers?.includes(path));
+  const reactTests = changes.filter(({ path }) => path.startsWith(REACT_TESTS) && ownTasks(path).length > 0);
+  const testPaths = new Set(reactTests.filter(({ status }) => status === 'A' || status === 'M').map(({ path }) => path));
+  const testTasks = new Set([...testPaths].flatMap(ownTasks));
+  // Any other doubt: every task but the Firefox and WebKit ones, which GitHub CI runs.
+  const chromiumOnly = (cause) => {
+    why.clear();
+    for (const task of tasks) {
+      if (testTasks.has(task)) why.set(task.name, 'its React test file changed');
+      else if (!leftToCi(task)) why.set(task.name, CHROMIUM_ONLY);
+    }
+    const ownEngines = testPaths.size > 0 ? `; on every engine, the React test files ${[...testPaths].join(', ')}` : '';
+    return result('scoped', `${CHROMIUM_ONLY}, Firefox and WebKit left to GitHub CI: ${cause}${ownEngines}`);
+  };
+
+  if (changes.length === 0) return chromiumOnly('no changed files against the base');
+  const wide = changes.filter(({ path }) => isWideInput(path, policy)).map(({ path }) => path);
+  if (wide.length > 0) return chromiumOnly(`inputs that reach every task changed: ${wide.join(', ')}`);
 
   // A path no workspace package folder contains is placed only on purpose: it has declared consumers, or no browser,
-  // Storybook or command task reads it (`verifyLoosePaths`). Any other one, a new shared helper say, runs everything,
+  // Storybook or command task reads it (`verifyLoosePaths`). Any other one, a new shared helper say, is in doubt,
   // because the catch-all owners in `affectedPathOwners` would give it unit tasks alone. Compared case-sensitively.
   const loose = changes.map(({ path }) => path).filter((path) => !packages.some((item) => path.startsWith(`${item.path}/`)));
   const consumed = (path) => listed(path, Object.keys(policy.affectedPathConsumers ?? {}));
   const unread = new Set(loose.filter((path) => !consumed(path) && listed(path, policy.verifyLoosePaths ?? [])));
   const unplaced = loose.filter((path) => !consumed(path) && !unread.has(path));
-  if (unplaced.length > 0) return everything(`paths outside every package with no declared consumers and not in verifyLoosePaths: ${unplaced.join(', ')}`);
+  if (unplaced.length > 0) return chromiumOnly(`paths outside every package with no declared consumers and not in verifyLoosePaths: ${unplaced.join(', ')}`);
 
-  // A changed React test file that is a task runs only its own tasks. Any status but added or modified (a type change)
-  // runs everything; in a run a deleted file has no task left, so it reaches React's owner below and runs everything there.
-  const ownTasks = (path) => tasks.filter((task) => task.path === path || task.covers?.includes(path));
-  const reactTests = changes.filter(({ path }) => path.startsWith(REACT_TESTS) && ownTasks(path).length > 0);
-  const odd = reactTests.filter(({ status }) => status !== 'A' && status !== 'M').map(({ status, path }) => `${status} ${path}`);
-  if (odd.length > 0) return everything(`React test files neither added nor modified: ${odd.join(', ')}`);
-  const testPaths = new Set(reactTests.map(({ path }) => path));
+  // Any status but added or modified (a type change) is in doubt; in a run a deleted file has no task left, so it
+  // reaches React's owner below.
+  const odd = reactTests.filter(({ path }) => !testPaths.has(path)).map(({ status, path }) => `${status} ${path}`);
+  if (odd.length > 0) return chromiumOnly(`React test files neither added nor modified: ${odd.join(', ')}`);
 
   const rest = changes.map(({ path }) => path).filter((path) => !testPaths.has(path) && !unread.has(path));
   let closure = [];
@@ -79,16 +123,16 @@ export function selectTasks({ tasks, changes, packages, policy, publishSet, full
     try {
       owners = changedPackageSelection({ changedPaths: rest, packages, policy });
     } catch (error) {
-      return everything(error.message);
+      return chromiumOnly(error.message);
     }
+    // Only a toolchain input, already handled above.
     if (owners.mode === 'full') return everything(owners.reason);
     closure = dependentClosure(packages, owners.directPackages.map(({ name }) => name)).map(({ name }) => name);
     // React has one stylesheet for every component and hub source files, so nothing inside it narrows soundly.
-    if (closure.includes(REACT)) return everything(`${owners.reason} (${REACT} or upstream of it)`);
+    if (closure.includes(REACT)) return chromiumOnly(`${owners.reason} (${REACT} or upstream of it)`);
   }
 
   const inClosure = new Set(closure);
-  const testTasks = new Set([...testPaths].flatMap(ownTasks));
   const ownerless = [];
   for (const task of tasks) {
     const owners = taskOwners(task, packages, publishSet);
@@ -99,8 +143,8 @@ export function selectTasks({ tasks, changes, packages, policy, publishSet, full
     else if (inClosure.has(DOCS) && (task.name === 'docs check' || task.needs.includes('docs-dist'))) why.set(task.name, 'reads the docs build');
     else if (owners.length === 0) ownerless.push(task.name);
   }
-  // A task with no owner would never run in a scoped run, so its presence makes every run full.
-  if (ownerless.length > 0) return everything(`tasks with no owner package: ${ownerless.join(', ')}`);
+  // A task with no owner would never run in a narrower scoped run.
+  if (ownerless.length > 0) return chromiumOnly(`tasks with no owner package: ${ownerless.join(', ')}`);
 
   const parts = [
     closure.length > 0 ? `owners and dependents: ${closure.join(', ')}` : '',

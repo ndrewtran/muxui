@@ -16,9 +16,12 @@ and `pnpm generate` (`src/scoped-verification.mjs` plans them):
   `affectedPathConsumers` adds packages that read another package's source
   without a workspace dependency. A change to a `globalTaskInputs` path runs the
   full graph; an unmapped path fails with `MUXUI_AFFECTED_PATH_UNMAPPED`.
-  `pnpm verify` reads two more keys of its own (see "The local run"):
-  `verifyFullInputs`, paths whose change runs every task, and
-  `verifyLoosePaths`, paths outside every package that only unit tasks read.
+  `pnpm verify` (see "The local run") runs every task on every engine for a
+  `globalTaskInputs` path, and reads three more keys of its own:
+  `verifyEveryEngineInputs`, files that decide how the engines and the run
+  behave, whose change also runs every task on every engine;
+  `verifyEveryTaskInputs`, paths whose change runs every task on Chromium only;
+  and `verifyLoosePaths`, paths outside every package that only unit tasks read.
 - `--package <name|path>` and `--files <path[,path]>` replace the changed paths
   with an explicit scope, again with dependents. Selectors are repeatable, and
   one command takes one kind.
@@ -118,32 +121,61 @@ all of them (see below), and a test holds that list to the workflow.
 test file in each browser engine it supports, each shard of a file that carries
 `// ci-shards: n`, and the named commands (type tests, the docs check, the
 builds, the Tailwind consumer, generation identity, the release pack with the
-Node 26 consumer). It picks the tasks HEAD's change since the last fetched
-`origin/main` can affect (`src/verify-selection.mjs`), and runs every task on
-any doubt. It tests the committed HEAD in one reused worktree under
+Node 26 consumer). It picks the tasks HEAD's change can affect
+(`src/verify-selection.mjs`), and on any doubt runs every task on Chromium
+only. It tests the committed HEAD in one reused worktree under
 `~/Library/Caches/muxui-verify`, behind a machine-wide lock; the lock, the
 ledger of passed trees and the run logs live in `muxui-verify` under the git
 common directory.
 
-The change is `git diff --name-status --no-renames` from
-`refs/remotes/origin/main` to HEAD: always `origin/main`, whichever remote a
-branch is pushed to (the hook compares with the pushed remote's `main`, so
-with a second remote the two can differ). Nothing is fetched, and uncommitted
-work is not part of it. A task belongs to the workspace package at its
-folder; the Tailwind consumer belongs to tokens and React, and the Node 26
-consumer to the publish set. Paths compare case-sensitively. The rules, in
-the order the selector applies them:
+A run is one of three:
+
+- Every task on every engine (`full`). Four things give it: `--full`; no
+  usable base; a changed toolchain input (`globalTaskInputs`: `.node-version`,
+  `.npmrc`, the root `package.json`, `pnpm-lock.yaml`,
+  `pnpm-workspace.yaml`), where a browser driver's version moves too; and a
+  changed engine or runner input (`verifyEveryEngineInputs`): the React
+  browser harness that launches the engines, `src/ci-jobs.mjs` that gives each
+  task its engine, `src/browser-test-files.mjs` that lists the cross-engine
+  files, the runner `src/run-ci.mjs`, and the selector
+  `src/verify-selection.mjs`. `repository-policy.json` is not on the list: an
+  edit to it changes which tasks a run picks, never how an engine starts, and
+  it already runs every task on Chromium. Files that only find or launch Chromium
+  (`tests/fixtures/chrome-path.mjs`, the Scale and Figma launchers) are not on
+  it, since Chromium runs locally anyway, and neither is the CI workflow's
+  WebKit container, which no local run uses.
+- Every task on Chromium only (`scoped`): every task whose engine is not
+  Firefox or WebKit, which GitHub CI runs. It is what any other doubt gives
+  (373 of 557 tasks when the rule was set, in about 10 minutes against 14 to
+  20 with all three engines). A changed React test file's own tasks still run
+  on every engine.
+- The tasks the change can affect (`scoped`).
+
+Ask for `--full` for a change whose reach you doubt, such as one that only
+Firefox or WebKit reads, or to reproduce a CI failure.
+
+The change is `git diff --name-status --no-renames` from the merge-base of
+`refs/remotes/origin/main` and HEAD to HEAD: what HEAD changed since it left
+the last fetched `main`, so a branch behind `main` is compared from where it
+left it, and `main`'s later changes are not part of it. There is no usable
+base without `origin/main` or a common ancestor with it. It is always
+`origin/main`, whichever remote a branch is pushed to. Nothing is fetched,
+and uncommitted work is not part of it. A task belongs to the workspace
+package at its folder; the Tailwind consumer belongs to tokens and React, and
+the Node 26 consumer to the publish set. Paths compare case-sensitively. The
+rules, in the order the selector applies them:
 
 | Runs | When |
 | --- | --- |
-| Every task | `--full`; no `origin/main`, or one HEAD does not contain; no change |
-| Every task | a path in `globalTaskInputs` or `verifyFullInputs` (`repository-policy.json`), or any `package.json` or `tsconfig*.json` |
-| Every task | a path that no workspace package folder contains, unless it matches an `affectedPathConsumers` key or a `verifyLoosePaths` entry. The catch-all owners in `affectedPathOwners` (`packages/`, `tooling/`) do not count, since they give a path unit tasks alone |
-| Every task | a React test file that is a task with any status but added or modified, in practice a type change; a deleted one has no task left, so it reaches the next rules as React source |
-| Every task | a path the package planner cannot place, or a change whose owners or `affectedPathConsumers` packages, with their dependents, include `@muxui/react` (its source, its test support, its tokens, the schema) |
-| Every task | a task that no rule here selects and that has no owner package (it could never run in a scoped run) |
+| Every task on every engine | `--full`; no `origin/main`, or no common ancestor with it; a path in `globalTaskInputs` or `verifyEveryEngineInputs` (`repository-policy.json`) |
+| Every task on Chromium only | no change |
+| Every task on Chromium only | a path in `verifyEveryTaskInputs`, or any other `package.json` or `tsconfig*.json` |
+| Every task on Chromium only | a path that no workspace package folder contains, unless it matches an `affectedPathConsumers` key or a `verifyLoosePaths` entry. The catch-all owners in `affectedPathOwners` (`packages/`, `tooling/`) do not count, since they give a path unit tasks alone |
+| Every task on Chromium only | a React test file that is a task with any status but added or modified, in practice a type change; a deleted one has no task left, so it reaches the next rule as React source |
+| Every task on Chromium only | a path the package planner cannot place, or a change whose owners or `affectedPathConsumers` packages, with their dependents, include `@muxui/react` (its source, its test support, its tokens, the schema) |
+| Every task on Chromium only | a task that no rule here selects and that has no owner package (it could never run in a narrower run) |
 | Every unit task that is not a job of its own or run alone, and generation identity | otherwise, always |
-| A changed or added React test file's own tasks, in every engine and shard, or the command that covers it (`react types`) | that file changed |
+| A changed or added React test file's own tasks, in every engine and shard, or the command that covers it (`react types`) | that file changed; with a Chromium-only rule too, its Firefox and WebKit tasks join it |
 | The tasks of each changed package, of each package `affectedPathConsumers` names for a changed path, and of every package that depends on them; with the docs, the docs check and every `ci-needs: docs-dist` reader | by package |
 | Nothing more | a `verifyLoosePaths` path: prose and repository tooling that only unit tasks read |
 
@@ -152,9 +184,9 @@ the order the selector applies them:
 `tooling/git-hooks/` (the hook and its installer, which
 `test/pre-push.test.mjs`, a unit task, runs; the root `prepare` script runs
 the installer at install, which no task checks). A new file outside every
-package is on no list, so it runs everything, and a test fails until someone
-places it: check that no browser, Storybook or command task reads it before
-adding it here.
+package is on no list, so it runs every task on Chromium only, and a test
+fails until someone places it: check that no browser, Storybook or command
+task reads it before adding it here.
 `test/verify-selection.test.mjs` fails when a tracked path is not placed or an
 entry matches no tracked path, and holds two rules the selection relies on: no
 script reads a React test file that is a task, other than the file itself; and
@@ -162,22 +194,30 @@ every script outside `apps/docs` that reads `apps/docs` is a unit task, a
 `ci-needs: docs-dist` reader, or imported only by those. It reads scripts as
 text, so a path built at run time escapes it.
 
-- The run prints its scope (`scoped: <n> of <total> tasks` or
-  `full: <total> tasks`) and the reason before the first task, and the scope
-  again at the end. `--plan` prints the selection for HEAD, each task with the
-  rule that kept it, and runs and records nothing. It reads the tasks, the
-  policy, the packages and the publish set from the working tree, not from
-  HEAD, and ignores the ledger, so with uncommitted edits, or for a tree that
-  has already passed, the run that follows can differ.
+- Before the first task, and again at the end, the run prints which of the
+  three it is with its count (`every task on every engine (full): <total>
+  tasks`, `every task on Chromium only (scoped): <n> of <total> tasks`, with
+  `, plus <k> on Firefox and WebKit` before `(scoped)` when a changed React
+  test file adds its own, or
+  `the tasks the change can affect (scoped): <n> of <total> tasks`; a scoped
+  line adds that GitHub CI runs every task on Chromium, Firefox and WebKit on
+  the pull request), and the reason. `--plan` prints the same for HEAD, each
+  task with the rule that kept it, and runs and records nothing. It reads the
+  tasks, the policy, the packages and the publish set from the working tree,
+  not from HEAD, and ignores the ledger, so with uncommitted edits, or for a
+  tree that has already passed, the run that follows can differ.
 - A scoped run does not run what the change cannot affect, so it no longer
-  catches a `main` that is already red; the full run did. GitHub CI still runs
-  every task on every pull request.
-- A `--full` run also works out the scoped selection for the same change and
-  names each failed task it would have skipped as
+  catches a `main` that is already red, and a Chromium-only run does not catch
+  a failure only Firefox or WebKit shows. GitHub CI still runs every task on
+  all three engines on every pull request.
+- A `--full` run also works out the selection a run without `--full` would
+  have made and names each failed task it would have skipped as
   `possible selection miss: <task>`. It may be a wrong rule, or a red `main`,
-  a flaky timeout or an interrupt. Only tasks that ran are named, so a change
-  that stops a shared start (Storybook, the docs build) can leave a miss
-  unnamed.
+  a flaky timeout or an interrupt. A Firefox or WebKit task that only the
+  Chromium-only rule left out is no miss: it is named as
+  `failed only where the local run does not look: <task>`, to show how often
+  that rule hides a failure. Only tasks that ran are named, so a change that
+  stops a shared start (Storybook, the docs build) can leave a miss unnamed.
 - Each task is its own process group with a limit of twice its CI limit, at
   most two minutes (the release pack keeps its 220 s); at the limit the group
   is stopped and the task named. No task is retried.
@@ -191,11 +231,16 @@ text, so a path built at run time escapes it.
   `Verified-tree: <tree>` and `Verified-scope: <scope>`, unless `--no-record`
   is given, HEAD moved during the run, or HEAD already carries a proof that
   covers the pass.
-- A tree that already passed returns at once: `--full` takes only a full pass,
-  any other run either. A full pass on a tree whose proof says `scoped` adds
-  a proof that says `full`. A scoped pass says the tasks the change against
-  the `origin/main` of its run could affect passed, with that `main` assumed
-  green; it is not checked again when `main` moves.
+- A tree that already passed returns at once, before the run tree is
+  touched: a run that needs every engine takes only a full pass, any other run
+  either. Needing every engine is decided as the selector decides it, from the
+  change and the policy file as committed at HEAD, so `--full`, no usable
+  base, or a toolchain or engine input changed since the merge-base never
+  stops at a scoped pass that another change recorded for the same tree. A
+  full pass on a tree whose proof says `scoped` adds a proof that says
+  `full`. A scoped pass says the tasks the change since its merge-base with
+  `origin/main` could affect passed, or every task on Chromium only, with that
+  merge-base assumed green; it is not checked again when `main` moves.
 - `--only <task,...>` runs named tasks in the current checkout and never
   records; `--list` prints every task; `--jobs <n>` sets the pool size;
   `--job <name>` runs one CI job's tasks, as CI does. `--full` and `--plan`
@@ -207,12 +252,12 @@ Every task `pnpm verify` selects passes on this machine before a pull request
 runs CI. Two checks read what a pass leaves:
 
 - `tooling/git-hooks/pre-push` refuses to push a branch unless its tip's
-  `Verified-tree` trailer names the tip's tree, that tree is in this clone's
-  ledger (`muxui-verify/passed` under the git common directory, shared by
-  every worktree), and the last fetched `main` of the remote being pushed to
-  is an ancestor of the tip. It does not fetch. `main` is treated like any
-  other branch; tags and deletes pass. Each refusal prints one line naming
-  what is missing and pointing here. `pnpm verify` puts its proof on the
+  `Verified-tree` trailer names the tip's tree and that tree is in this
+  clone's ledger (`muxui-verify/passed` under the git common directory, shared
+  by every worktree). It reads only the tip, so a push to any remote or URL is
+  checked the same way. `main` is treated like any other branch; tags and
+  deletes pass. Each refusal prints one line naming what is missing and
+  pointing here. `pnpm verify` puts its proof on the
   branch checked out, so when the pushed branch is another one, the line says
   to check that branch out and run `pnpm verify` there; on a detached HEAD, or
   for a pushed commit that is not a branch, it says to check out a branch.
@@ -226,40 +271,62 @@ runs CI. Two checks read what a pass leaves:
   the owner's to change.
 
 Both read only the tree, so a scoped pass satisfies them as a full one does.
-The run's base is always `origin/main`, while the hook checks the `main` of the
-remote being pushed to; with a second remote, keep `origin` the one whose
-`main` pull requests target, or the selection compares with another `main`.
 The scope is the ledger line's fourth field and the proof's `Verified-scope`
 trailer (`git log -1 --format='%(trailers:key=Verified-scope,valueonly)'`).
 
+Neither check asks whether the tip contains `main`. GitHub CI tests a pull
+request merged with `main` as it was at the pull request's last event, and a
+pushed pull request could already sit while `main` moved, so requiring a merge
+before each push added a run without closing that gap. When `main` has moved,
+do nothing unless the branch conflicts with it or needs something newer in it.
+A merge makes a new tree, which needs a new run before the next push.
+
 The hook is installed as a copy. The root `prepare` script runs
-`tooling/git-hooks/install.sh` on every `pnpm install`, and `pnpm verify` runs
-`pnpm install` in its run tree, so a run refreshes the copy unless the tree
-had already passed (that run stops before it installs). The installer
-writes `pre-push` into the hooks folder of the git common directory (a
-temporary file beside it, then a rename), so the hook applies to every
-worktree of the clone, and is a snapshot of the source at install time:
-checking out a branch never runs that branch's hook files. The installer
-never fails an install, and does nothing when it is not run from the top level
-of a git work tree (so a copy of this source inside another repository never
-installs there). It leaves these alone, printing one line: a clone with
+`tooling/git-hooks/install.sh` on every `pnpm install` in a checkout. The
+`pnpm install` that `pnpm verify` runs in its run tree sets
+`MUXUI_SKIP_HOOK_INSTALL=1`, and the installer then exits at once, so a run
+never installs the hook of the commit it tests. The installer writes
+`pre-push` into the hooks folder of the git common directory (a temporary
+file beside it, then a rename), so the hook applies to every worktree of the
+clone, and is a snapshot of the source at install time: checking out a
+branch never runs that branch's hook files. The line after the hook's marker,
+`# muxui-gate-version: <n>`, is its version (a hook without it is version 1);
+the installer replaces an installed hook of the same or a lower version, and
+leaves one of a higher version alone, printing one line, so an install from
+an older checkout that has this installer never puts an older hook back. An
+edit to the hook must raise the number, or an older checkout's install undoes
+it. A hook of a higher version left behind by a branch that was dropped stays
+until it is removed: delete `pre-push` from the hooks folder, then run
+`pnpm install` in a current checkout. The installer never fails an
+install, and does nothing when it is not run from the top level of a git work
+tree (so a copy of this source inside another repository never installs
+there). It leaves these alone, printing one line: a clone with
 `core.hooksPath` set (git then ignores the hooks folder), and an existing
 `pre-push` hook it did not write. A folder it cannot write prints one line.
+
+Both guards live in the commit being installed or verified. A branch that left
+`main` before them runs its own runner and installer, so its `pnpm verify` or
+`pnpm install` can still put its older hook back for every worktree, and that
+hook asks for the latest `main` again. Merge `main` into such a branch, or run
+`pnpm install` again from a current checkout, to restore the current hook.
 
 `git config muxui.gate off` turns the gate off for this clone: the hook passes
 every push and the installer installs nothing. `git config --unset muxui.gate`
 turns it back on; a clone that has no copy yet gets one at the next
 `pnpm install`.
 
-The hook refuses a push to a bare URL, which has no fetched `main` to compare
-with. It checks nothing in a clone that never installed it (no `pnpm install`
-since the gate landed, a hooks path of its own, a `pre-push` of its own), with
-the gate turned off, or for `git push --no-verify`; CI then checks only the
-trailer. Neither check can stop commits or pull requests made in the web
-interface, a hand-typed trailer (the gate stops forgetting, not lying),
-`gh pr create` on a branch already pushed, `main` moving after the push,
-failures that happen only on Linux, a task a scoped run skipped, or a flaky
-test that happened to pass.
+The hook checks nothing in a clone that never installed it (no
+`pnpm install` since the gate landed, a hooks path of its own, a `pre-push` of
+its own), with the gate turned off, or for `git push --no-verify`; CI then
+checks only the trailer. Neither check proves that the branch works merged
+with the current `main`. No local check and no pull request run tests a branch
+merged with a `main` that moved after the pull request's last run, nor a
+direct push to `main`: only `main`'s own push run tests those, after they
+land. Nor can they stop commits or pull requests made
+in the web interface, a hand-typed trailer (the gate stops forgetting, not
+lying), `gh pr create` on a branch already pushed, failures that happen only
+on Linux, a task a scoped run skipped (most Firefox and WebKit tasks among
+them), or a flaky test that happened to pass.
 
 When `pnpm verify` cannot pass because of a task the change does not touch,
 fix that task first in its own pull request, then merge `main` and run again.
