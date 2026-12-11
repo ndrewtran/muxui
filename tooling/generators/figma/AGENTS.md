@@ -31,3 +31,33 @@ anatomy records, the comparison with the library and the transport.
   tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
   plan | batch <n>`) never writes to Figma. Writing any Figma file needs
   Andrew's yes for that file.
+
+## Running the applier
+
+Only with Andrew's yes for the sandbox file, through the Desktop Bridge plugin.
+
+1. Once per sandbox, by hand: run
+   `figma.root.setSharedPluginData('muxui', 'sandbox', '1')` in that file
+   only. Scripts refuse a file without it (`MUXUI_FIGMA_NOT_SANDBOX`) and any
+   other file key (`MUXUI_FIGMA_WRONG_FILE`).
+2. Before every session, read-only: `return figma.fileKey` matches
+   `MUXUI_FIGMA_SANDBOX_FILE_KEY`, and
+   `return figma.root.getSharedPluginData('muxui', 'sandbox')` returns `1`.
+   Stop on any difference.
+3. `figma:components batch all` (or `batch <n>`) writes
+   `muxui-figma-batch-<n>.js` into a new temporary folder and prints it;
+   `--out <folder>` names one outside the repository. Never copy a script
+   into the repository.
+4. Run the batches in order, each with the tool's longest timeout. Never start
+   a batch, or rerun one, before the previous call has returned its summary:
+   a timed-out call can leave its run going.
+5. Each run holds a lock, a timestamp in the `Generated` page's shared plugin
+   data `muxui` / `lock`, and clears it when it ends. A run that finds a lock
+   under ten minutes old refuses with `MUXUI_FIGMA_RUN_LOCKED` and writes
+   nothing.
+6. If a run was interrupted (a timeout, a closed plugin), wait ten minutes, or
+   confirm nothing is still running and clear the lock by hand on the page
+   tagged `muxui` / `id` = `page:generated`:
+   `figma.root.children.find((page) => page.getSharedPluginData('muxui', 'id') === 'page:generated').setSharedPluginData('muxui', 'lock', '')`.
+   Then rerun the same batch; reruns finish what a run left and change
+   nothing else.
