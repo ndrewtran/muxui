@@ -459,12 +459,13 @@
 }
 
 /* A non-modal surface can take focus as a Tab stop when its text scrolls. The ring sits inside it, as on other
-   scrollers that take a stop, so containerPadding cannot clip it and it paints on the Popover's own surface. It is keyed
-   to the mode, not the tab index, so a focused surface whose stop drops keeps its ring. A modal surface's mount focus
-   stays ringless. */
+   scrollers that take a stop, so containerPadding cannot clip it. It is the surface's text colour, which reads on the
+   inverted strong surface, where the focus-ring token does not, and on a scheme-scoped one alike; 4px in, a strip of
+   surface stays on both sides of it, off the border and the page. It is keyed to the mode, not the tab index, so a
+   focused surface whose stop drops keeps its ring. A modal surface's mount focus stays ringless. */
 .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible {
-  outline: 2px solid var(--muxui-semantic-focus-ring);
-  outline-offset: -2px;
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {

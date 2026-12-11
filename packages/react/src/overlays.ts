@@ -815,19 +815,35 @@ function useScrollTabStop(ref: RefObject<HTMLElement | null>, enabled: boolean) 
   return enabled && tabStop;
 }
 
-// Which way each key scrolls a focused scroller; Space scrolls down, and up with Shift.
-const SCROLL_KEY_DIRECTIONS = new Map([['PageDown', 1], ['ArrowDown', 1], ['End', 1], ['PageUp', -1], ['ArrowUp', -1], ['Home', -1]]);
+// Which way each key scrolls a focused scroller, and the one modifier (or none, '') it still scrolls with: Cmd or Option
+// with an arrow on macOS (to an end, by a page), Ctrl with Home or End elsewhere. Any other combination, such as
+// Alt+Left (history), Alt+Home (home page) or Ctrl+Page Down (next tab), is not a scroll key. Space scrolls down, and
+// up with Shift; Shift is ignored on the other keys.
+const SCROLL_KEYS = new Map([
+  ['ArrowDown', { direction: 1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['ArrowUp', { direction: -1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['End', { direction: 1, modifiers: ['', 'Control'] }],
+  ['Home', { direction: -1, modifiers: ['', 'Control'] }],
+  ['PageDown', { direction: 1, modifiers: [''] }],
+  ['PageUp', { direction: -1, modifiers: [''] }],
+  [' ', { direction: 1, modifiers: [''] }],
+]);
 
-/** Firefox passes a scroll key pressed on a focused scroller at its end to the page despite overscroll containment, and
- * React Aria closes a non-modal Popover when the page scrolls, so such a key on the surface itself is cancelled. */
+/** Firefox passes a scroll key pressed on a focused scroller at either end to the page despite overscroll containment,
+ * and React Aria closes a non-modal Popover when the page scrolls, so such a key on the surface itself is cancelled. */
 function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
   const surface = event.currentTarget;
-  if (event.target !== surface || event.ctrlKey || event.altKey || event.metaKey) return;
-  const direction = event.key === ' ' ? (event.shiftKey ? -1 : 1) : SCROLL_KEY_DIRECTIONS.get(event.key);
+  const scrollKey = SCROLL_KEYS.get(event.key);
+  // Two or more held modifiers concatenate to a name no key lists.
+  const modifier = `${event.ctrlKey ? 'Control' : ''}${event.altKey ? 'Alt' : ''}${event.metaKey ? 'Meta' : ''}`;
+  if (event.target !== surface || !scrollKey?.modifiers.includes(modifier)) return;
+  const direction = event.key === ' ' && event.shiftKey ? -1 : scrollKey.direction;
   const range = surface.scrollHeight - surface.clientHeight;
   // The same pixel of slack as the Tab stop measure: content that fits is left alone, as the page's own to scroll.
-  if (!direction || range <= 1) return;
-  if (direction < 0 ? surface.scrollTop <= 1 : surface.scrollTop >= range - 1) event.preventDefault();
+  if (range <= 1) return;
+  // At a fractional zoom the surface can rest short of the rounded range at its end, so the last 2px count as the end
+  // and a key pressed there does nothing rather than reach the page.
+  if (direction < 0 ? surface.scrollTop <= 2 : surface.scrollTop >= range - 2) event.preventDefault();
 }
 
 function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {

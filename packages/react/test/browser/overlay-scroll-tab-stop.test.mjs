@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { contrastRatio } from '../support/contrast.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // A non-modal Popover whose content scrolls and holds nothing Tab can reach is itself a Tab stop with an inset focus
-// ring, so the keyboard can reach it and scroll it; it stops being one when the content fits or gains a control Tab
-// reaches. A modal Popover is left as it was. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// ring in its own text colour, so the keyboard can reach it and scroll it; it stops being one when the content fits or
+// gains a control Tab reaches. A modal Popover is left as it was. Runs in every engine named by MUXUI_BROWSER_ENGINES
+// (see harness.mjs).
 
 const ENTRY = 'test/fixtures/overlay-tab-stop-browser-entry.mjs';
-const documentHtml = () => pageShell({ bodyAttributes: 'style="margin: 0; background: var(--muxui-semantic-surface-canvas);"', body: '<div id="root"></div>', entry: `/${ENTRY}` });
+// ?scheme=dark puts the page in the dark scheme, the library's way, on the root.
+const documentHtml = (url) => pageShell({ attributes: url.searchParams.get('scheme') === 'dark' ? 'data-muxui-color-scheme="dark"' : '', bodyAttributes: 'style="margin: 0; background: var(--muxui-semantic-surface-canvas);"', body: '<div id="root"></div>', entry: `/${ENTRY}` });
 // The default polling is once per animation frame; these waits poll on a timer instead.
 const WAIT = { polling: 50, timeout: 3000 };
 
@@ -52,14 +55,12 @@ async function reopen(page) {
 
 const waitForTabIndex = (page, value) => page.waitForFunction((expected) => document.querySelector('.muxui-popover')?.getAttribute('tabindex') === expected, value, WAIT);
 
-/** The surface's tab index, focus, overflow and outline, and the focus-ring colour, read in one pass. */
+/** The surface's tab index, focus, overflow, outline and text colour, and the system Highlight, read in one pass. */
 function readSurface(page) {
   return page.evaluate(() => {
     const surface = document.querySelector('.muxui-popover');
     const style = getComputedStyle(surface);
     const probe = surface.parentElement.appendChild(document.createElement('span'));
-    probe.style.color = 'var(--muxui-semantic-focus-ring)';
-    const ring = getComputedStyle(probe).color;
     probe.style.color = 'Highlight';
     const highlight = getComputedStyle(probe).color;
     probe.remove();
@@ -69,7 +70,7 @@ function readSurface(page) {
       focusVisible: surface.matches(':focus-visible'),
       overflows: surface.scrollHeight - surface.clientHeight > 1,
       outline: { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset, color: style.outlineColor },
-      ring,
+      text: style.color,
       highlight,
     };
   });
@@ -83,6 +84,33 @@ async function tabToSurface(page) {
   }
   const where = await page.evaluate(() => `${document.activeElement?.tagName}#${document.activeElement?.id}`);
   throw new Error(`three presses of Tab never reached the surface; focus is on ${where}`);
+}
+
+/**
+ * The ring and the surface below it as painted: the page's, the surface's and the outline's colours composited through a
+ * canvas over white, so every engine resolves colour functions alike. Also the outline style and the positioner's scheme.
+ */
+function readRingPaint(page) {
+  return page.evaluate(() => {
+    const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const paint = (layers) => {
+      for (const color of ['white', ...layers]) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+      return { r, g, b };
+    };
+    const surface = document.querySelector('.muxui-popover');
+    const style = getComputedStyle(surface);
+    const ground = [getComputedStyle(document.body).backgroundColor, style.backgroundColor];
+    return {
+      style: style.outlineStyle,
+      scheme: surface.parentElement.getAttribute('data-muxui-color-scheme'),
+      ring: paint([...ground, style.outlineColor]),
+      surface: paint(ground),
+    };
+  });
 }
 
 const scrollTop = (page) => page.evaluate(() => document.querySelector('.muxui-popover').scrollTop);
@@ -102,27 +130,45 @@ const waitForScrollSettled = (page) => page.waitForFunction(() => !window.surfac
 /**
  * Waits until the surface rests at its `start` or `end` with its scroll settled, or is gone, so a key that leaked to the
  * page and closed the Popover fails on the assertions that follow rather than on a timeout. Needs trackSurfaceScrolling.
+ * The end allows the same 2px as the component, which a zoomed surface can rest short of its range by.
  */
 const waitForSurfaceAt = (page, edge) => page.waitForFunction((at) => {
   const surface = document.querySelector('.muxui-popover');
   if (!surface) return true;
-  const there = at === 'start' ? surface.scrollTop === 0 : surface.scrollTop >= surface.scrollHeight - surface.clientHeight - 1;
+  const there = at === 'start' ? surface.scrollTop === 0 : surface.scrollTop >= surface.scrollHeight - surface.clientHeight - 2;
   return there && !window.surfaceScrolling;
 }, edge, WAIT);
 
 /**
- * Records each keydown but Shift's own as it reaches the window: its key, Shift, its target (the surface or an id) and
- * defaultPrevented.
+ * Records each keydown but a modifier's own as it reaches the window: the key with its modifiers in Playwright's form
+ * (Control+End, Shift+Space), its target (the surface or an id) and defaultPrevented.
  */
 function recordKeys(page) {
   return page.evaluate(() => {
     window.keys = [];
     window.addEventListener('keydown', (event) => {
-      if (event.key === 'Shift') return;
+      if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+      const modifiers = [event.ctrlKey && 'Control', event.altKey && 'Alt', event.metaKey && 'Meta', event.shiftKey && 'Shift'];
+      const key = [...modifiers, event.key === ' ' ? 'Space' : event.key].filter(Boolean).join('+');
       const target = event.target.classList?.contains('muxui-popover') ? 'surface' : event.target.id;
-      window.keys.push({ key: event.key, shift: event.shiftKey, target, prevented: event.defaultPrevented });
+      window.keys.push({ key, target, prevented: event.defaultPrevented });
     });
   });
+}
+
+/**
+ * Dispatches an untrusted keydown for each of `keys` (Playwright's form) on the surface. Such an event has no default
+ * action, so it shows whether the component cancels a browser shortcut without the browser going back or switching tabs.
+ */
+function dispatchKeys(page, keys) {
+  return page.evaluate((combos) => {
+    const surface = document.querySelector('.muxui-popover');
+    for (const combo of combos) {
+      const parts = combo.split('+');
+      const key = parts.pop();
+      surface.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ctrlKey: parts.includes('Control'), altKey: parts.includes('Alt'), metaKey: parts.includes('Meta'), shiftKey: parts.includes('Shift') }));
+    }
+  }, keys);
 }
 
 const readKeys = (page) => page.evaluate(() => window.keys);
@@ -189,14 +235,23 @@ for (const engine of browserEngines()) {
     }));
   });
 
-  test(`a scroll key at the end of a focused non-modal Popover surface does not scroll the page in ${engine}`, { timeout: 60_000 }, async (t) => {
-    await t.test('Space and Arrow Down at the bottom stay in the surface', () => withPage(async (page) => {
+  test(`a scroll key at either end of a focused non-modal Popover surface does not scroll the page in ${engine}`, { timeout: 60_000 }, async (t) => {
+    // 2px short of the range, where a surface at a fractional zoom can rest at its end; the exact end is covered below.
+    await t.test('Space and Arrow Down 2px from the bottom stay in the surface', () => withPage(async (page) => {
       await openPopover(page);
       await waitForTabIndex(page, '0');
       await tabToSurface(page);
       await trackSurfaceScrolling(page);
       await page.keyboard.press('End');
       await waitForSurfaceAt(page, 'end');
+      await page.evaluate(() => {
+        const surface = document.querySelector('.muxui-popover');
+        surface.scrollTo({ top: surface.scrollHeight - surface.clientHeight - 2, behavior: 'instant' });
+      });
+      await page.waitForFunction(() => {
+        const surface = document.querySelector('.muxui-popover');
+        return surface.scrollTop === surface.scrollHeight - surface.clientHeight - 2 && !window.surfaceScrolling;
+      }, undefined, WAIT);
       await recordKeys(page);
       await page.keyboard.press('Space');
       await page.keyboard.press('ArrowDown');
@@ -206,9 +261,9 @@ for (const engine of browserEngines()) {
       assert.equal(await page.evaluate(() => window.scrollY), 0, 'the page did not scroll');
       assert.equal(await page.locator('#trigger').getAttribute('aria-expanded'), 'true', 'the Popover is still open');
       assert.deepEqual(await readKeys(page), [
-        { key: ' ', shift: false, target: 'surface', prevented: true },
-        { key: 'ArrowDown', shift: false, target: 'surface', prevented: true },
-        { key: 'Home', shift: false, target: 'surface', prevented: false },
+        { key: 'Space', target: 'surface', prevented: true },
+        { key: 'ArrowDown', target: 'surface', prevented: true },
+        { key: 'Home', target: 'surface', prevented: false },
       ]);
     }));
 
@@ -228,10 +283,64 @@ for (const engine of browserEngines()) {
       assert.equal(await page.evaluate(() => window.scrollY), 400, 'the page did not scroll');
       assert.equal(await page.locator('#trigger').getAttribute('aria-expanded'), 'true', 'the Popover is still open');
       assert.deepEqual(await readKeys(page), [
-        { key: 'PageUp', shift: false, target: 'surface', prevented: true },
-        { key: ' ', shift: true, target: 'surface', prevented: true },
-        { key: 'ArrowUp', shift: false, target: 'surface', prevented: true },
-        { key: 'End', shift: false, target: 'surface', prevented: false },
+        { key: 'PageUp', target: 'surface', prevented: true },
+        { key: 'Shift+Space', target: 'surface', prevented: true },
+        { key: 'ArrowUp', target: 'surface', prevented: true },
+        { key: 'End', target: 'surface', prevented: false },
+      ]);
+    }));
+
+    // Cmd+Down and Option+Down are macOS's, Control+End the other platforms'; each is pressed on every platform, and the
+    // assertions hold whichever of them the platform scrolls with. History and tab shortcuts pass.
+    await t.test('modified scroll keys at the bottom stay in the surface, and other shortcuts pass', () => withPage(async (page) => {
+      await openPopover(page);
+      await waitForTabIndex(page, '0');
+      await tabToSurface(page);
+      await trackSurfaceScrolling(page);
+      await page.keyboard.press('End');
+      await waitForSurfaceAt(page, 'end');
+      await recordKeys(page);
+      await page.keyboard.press('Meta+ArrowDown');
+      await page.keyboard.press('Alt+ArrowDown');
+      await page.keyboard.press('Control+End');
+      await dispatchKeys(page, ['Alt+ArrowLeft', 'Alt+ArrowRight', 'Control+PageDown']);
+      await page.keyboard.press('Home');
+      await waitForSurfaceAt(page, 'start');
+      assert.equal(await page.evaluate(() => window.scrollY), 0, 'the page did not scroll');
+      assert.equal(await page.locator('#trigger').getAttribute('aria-expanded'), 'true', 'the Popover is still open');
+      assert.deepEqual(await readKeys(page), [
+        { key: 'Meta+ArrowDown', target: 'surface', prevented: true },
+        { key: 'Alt+ArrowDown', target: 'surface', prevented: true },
+        { key: 'Control+End', target: 'surface', prevented: true },
+        { key: 'Alt+ArrowLeft', target: 'surface', prevented: false },
+        { key: 'Alt+ArrowRight', target: 'surface', prevented: false },
+        { key: 'Control+PageDown', target: 'surface', prevented: false },
+        { key: 'Home', target: 'surface', prevented: false },
+      ]);
+    }));
+
+    await t.test('modified scroll keys at the top stay in the surface, and other shortcuts pass', () => withPage(async (page) => {
+      await openPopover(page, '', 400);
+      await waitForTabIndex(page, '0');
+      await tabToSurface(page);
+      await trackSurfaceScrolling(page);
+      await recordKeys(page);
+      await page.keyboard.press('Meta+ArrowUp');
+      await page.keyboard.press('Alt+ArrowUp');
+      await page.keyboard.press('Control+Home');
+      await dispatchKeys(page, ['Alt+Home', 'Control+PageUp', 'Meta+Shift+Space']);
+      await page.keyboard.press('End');
+      await waitForSurfaceAt(page, 'end');
+      assert.equal(await page.evaluate(() => window.scrollY), 400, 'the page did not scroll');
+      assert.equal(await page.locator('#trigger').getAttribute('aria-expanded'), 'true', 'the Popover is still open');
+      assert.deepEqual(await readKeys(page), [
+        { key: 'Meta+ArrowUp', target: 'surface', prevented: true },
+        { key: 'Alt+ArrowUp', target: 'surface', prevented: true },
+        { key: 'Control+Home', target: 'surface', prevented: true },
+        { key: 'Alt+Home', target: 'surface', prevented: false },
+        { key: 'Control+PageUp', target: 'surface', prevented: false },
+        { key: 'Meta+Shift+Space', target: 'surface', prevented: false },
+        { key: 'End', target: 'surface', prevented: false },
       ]);
     }));
 
@@ -246,7 +355,7 @@ for (const engine of browserEngines()) {
         }, edge);
         await page.waitForFunction((at) => {
           const surface = document.querySelector('.muxui-popover');
-          return at === 'start' ? surface.scrollTop === 0 : surface.scrollTop >= surface.scrollHeight - surface.clientHeight - 1;
+          return at === 'start' ? surface.scrollTop === 0 : surface.scrollTop >= surface.scrollHeight - surface.clientHeight - 2;
         }, edge, WAIT);
       };
       await recordKeys(page);
@@ -256,8 +365,8 @@ for (const engine of browserEngines()) {
       await page.keyboard.press('Shift+Space');
       await page.waitForFunction(() => document.querySelector('#note').value.length === 2, undefined, WAIT);
       assert.deepEqual(await readKeys(page), [
-        { key: ' ', shift: false, target: 'note', prevented: false },
-        { key: ' ', shift: true, target: 'note', prevented: false },
+        { key: 'Space', target: 'note', prevented: false },
+        { key: 'Shift+Space', target: 'note', prevented: false },
       ]);
       assert.equal(await page.evaluate(() => document.querySelector('#note').value), '  ', 'both spaces were typed');
     }));
@@ -300,13 +409,36 @@ for (const engine of browserEngines()) {
   });
 
   test(`a focused non-modal Popover surface shows an inset focus ring in ${engine}`, { timeout: 60_000 }, async (t) => {
-    await t.test('keyboard focus draws a 2px ring inside the surface in the focus-ring colour', () => withPage(async (page) => {
+    await t.test('keyboard focus draws a 2px ring 4px inside the surface in its text colour', () => withPage(async (page) => {
       await openPopover(page);
       await waitForTabIndex(page, '0');
       await tabToSurface(page);
       const surface = await readSurface(page);
-      assert.deepEqual(surface.outline, { style: 'solid', width: '2px', offset: '-2px', color: surface.ring });
+      assert.deepEqual(surface.outline, { style: 'solid', width: '2px', offset: '-4px', color: surface.text });
     }));
+
+    // The strong surface is inverted against its page and a scheme-scoped one is that scheme's popup surface, so each
+    // pairs the ring with a different ground; 1.4.11 asks 3:1 of the ring against what it sits on.
+    await t.test('the ring reaches 3:1 against the surface, unscoped and scheme-scoped, in light and dark', async () => {
+      const unscoped = {};
+      for (const scheme of ['light', 'dark']) {
+        for (const colorScheme of [null, scheme]) {
+          await withPage(async (page) => {
+            await openPopover(page, `scheme=${scheme}${colorScheme ? `&colorScheme=${colorScheme}` : ''}`);
+            await waitForTabIndex(page, '0');
+            await tabToSurface(page);
+            const paint = await readRingPaint(page);
+            const ratio = contrastRatio(paint.ring, paint.surface);
+            const label = `${scheme} page, ${colorScheme ? `${colorScheme}-scoped` : 'unscoped'} Popover`;
+            assert.deepEqual({ style: paint.style, scheme: paint.scheme }, { style: 'solid', scheme: colorScheme }, label);
+            assert.ok(ratio >= 3, `${label}: the ring is ${ratio.toFixed(2)}:1 against the surface`);
+            if (!colorScheme) unscoped[scheme] = paint.surface;
+          });
+        }
+      }
+      // Proves the dark page took effect: the strong surface inverts with its page.
+      assert.notDeepEqual(unscoped.dark, unscoped.light, 'the strong surface differs between the light and dark page');
+    });
 
     await t.test('a pointer press on the text draws no ring', () => withPage(async (page) => {
       await openPopover(page);
