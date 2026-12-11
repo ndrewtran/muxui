@@ -8,7 +8,7 @@
     "build": "node ../../tooling/audits/repository-policy/src/prepare-prerequisites.mjs @muxui/react... && vite build",
     "check": "node ../../tooling/audits/repository-policy/src/prepare-prerequisites.mjs @muxui/react... && node src/check.mjs",
     "check:browser": "node ../../tooling/audits/repository-policy/src/prepare-prerequisites.mjs @muxui/react... && node --test test/browser/theme-builder.test.mjs test/browser/preview-heights.test.mjs",
-    "check:browser:docs": "pnpm --filter @muxui/docs build && node --test --test-concurrency=3 test/browser/docs-styling.test.mjs test/browser/docs-styling-heights.test.mjs test/browser/docs-blocks.test.mjs test/browser/docs-theme.test.mjs test/browser/docs-api-reference.test.mjs"
+    "check:browser:docs": "pnpm --filter @muxui/docs build && node --test --test-concurrency=3 test/browser/docs-styling.test.mjs test/browser/docs-styling-narrow.test.mjs test/browser/docs-styling-measured.test.mjs test/browser/docs-styling-late-script.test.mjs test/browser/docs-styling-contrast.test.mjs test/browser/docs-styling-heights.test.mjs test/browser/docs-styling-intrinsic.test.mjs test/browser/docs-styling-record.test.mjs test/browser/docs-styling-shift.test.mjs test/browser/docs-blocks.test.mjs test/browser/docs-blocks-overflow.test.mjs test/browser/docs-theme.test.mjs test/browser/docs-api-reference.test.mjs"
   },
   "dependencies": {
     "@muxui/react": "workspace:*",

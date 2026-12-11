@@ -1,93 +1,16 @@
-// Browser proof for the private Blocks section of the built docs site
-// (E-BL1-05 behaviour, E-BL1-06 overflow). Run after `pnpm --filter @muxui/docs build`.
-//
-// MUXUI_BLOCKS_CAPTURE_DIR=<dir> also writes the E-BL1-06 captures and overflow
-// report there, each image at the full height of the block. The test reads blocks
-// from the built rail, so it covers any number of patterns and categories without naming one.
+// ci-needs: docs-dist
+// Browser proof for the private Blocks section of the built docs site (E-BL1-05 behaviour). Run after `pnpm --filter @muxui/docs build`, or with
+// MUXUI_DOCS_DIST set to a build. E-BL1-06, every variant at every width, is docs-blocks-overflow.test.mjs.
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import test from 'node:test';
-import { pageWidths, toolbarPresets } from '../../../docs/src/lib/block-presets.ts';
-import { openSite } from './docs-site.mjs';
+import { toolbarPresets } from '../../../docs/src/lib/block-presets.ts';
+import { checkedRadios, islandsReady, previewDocument, previewReady, railBlockToggle, railRows, railVariantLink, railVariants, toolbarButton, toolbarGroup, widthButton, widthLabels, withSite } from './docs-blocks-page.mjs';
 
-const captureDir = process.env.MUXUI_BLOCKS_CAPTURE_DIR;
-// The toolbar presets and the marketing page widths come from the one module the toolbar reads.
-const THEMES = ['light', 'dark'];
 // The old header's theme picker overshot its content box by its own 8px inline margin; a phone header may not do worse.
 const OLD_HEADER_OVERFLOW = 8;
 
-async function withSite(run) {
-	const { origin, browser, close } = await openSite('blocks/index.html');
-	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-	await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
-	const page = await context.newPage();
-	const errors = [];
-	page.on('pageerror', (error) => errors.push(error.message));
-	try {
-		await run({ page, origin, errors });
-		assert.deepEqual(errors, [], 'the Blocks section raised no page errors');
-	} finally {
-		await close();
-	}
-}
-
-// The rail is Sidebar navigation. A block is a link group: a row holding the block link and its toggle, and the list of
-// its variants beside the row. Groups are the Sidebar sections.
-const railRows = '[data-blocks-rail] .muxui-sidebar__nav-row';
-const railVariantLink = (page, href) => page.locator(`[data-blocks-rail] .muxui-sidebar__nav-children .muxui-sidebar__nav-children a[href="${href}"]`);
-const railBlockToggle = (page, href) => page.locator(railRows, { has: page.locator(`a[href="${href}"]`) }).getByRole('button');
-
-/** Blocks and variants as the built rail lists them, with each block's derived group. */
-async function railVariants(page) {
-	return page.evaluate(() => [...document.querySelectorAll('[data-blocks-rail] [data-group]')].flatMap((section) => [...section.querySelectorAll('.muxui-sidebar__nav-row')].flatMap((row) => {
-		const block = new URL(row.querySelector('a').href).pathname.split('/')[2];
-		return [...row.parentElement.querySelectorAll(':scope > ul a[href]')].map((link) => ({
-			block,
-			group: section.dataset.group,
-			name: link.textContent.trim(),
-			href: link.getAttribute('href'),
-		}));
-	})));
-}
-
-/** Waits for Astro to initialize the page's islands; React's first commit can still be pending. */
-const islandsReady = (page) => page.waitForFunction(() => document.querySelector('astro-island[ssr]') === null);
-
-/** Waits until the page's islands have hydrated and the preview document is loaded with its example island hydrated. */
-async function previewReady(page) {
-	await islandsReady(page);
-	await page.waitForFunction(() => {
-		const doc = document.querySelector('[data-iframe]')?.contentDocument;
-		return doc?.readyState === 'complete' && doc.querySelector('astro-island') !== null && doc.querySelector('astro-island[ssr]') === null;
-	});
-}
-
-const previewDocument = (page) => page.locator('[data-iframe]').evaluate((frame) => frame.contentDocument.documentElement.dataset.theme);
-
-// The toolbar's three groups are Mux ToggleButtonGroups: single-selection radio groups of radio buttons.
-const toolbarGroup = (page, name) => page.getByRole('radiogroup', { name, exact: true });
-const toolbarButton = (page, group, name) => toolbarGroup(page, group).getByRole('radio', { name, exact: true });
-const widthButton = (page, name) => toolbarButton(page, 'Preview width', name);
-const widthLabels = toolbarPresets.map(({ key, width }) => `${key} ${width}`);
-/** Whether a radio group shows its selection: exactly the named radio is checked. */
-const checkedRadios = (group) => group.getByRole('radio').evaluateAll((radios) => radios.filter((radio) => radio.getAttribute('aria-checked') === 'true').map((radio) => radio.textContent.trim()));
-
-/** Waits until the standalone preview page's example island is hydrated. */
-const standalonePreviewReady = (page) => page.waitForFunction(() => document.querySelector('astro-island') !== null && document.querySelector('astro-island[ssr]') === null);
-
-/**
- * Writes the standalone preview of a variant at `width` as one full-height image. The toolbar's frame is only as tall as the window
- * and scrolls the preview inside it, so a screenshot of the frame would clip a long block; the standalone route scrolls the page.
- */
-async function capturePreview(page, url, width, path) {
-	await page.setViewportSize({ width, height: 900 });
-	await page.goto(url);
-	await standalonePreviewReady(page);
-	await page.screenshot({ path, fullPage: true });
-}
-
-test('the Blocks section: rail, filters, presets, handle, theme, views, and copy', { timeout: 360_000 }, async () => {
+// Its steps have no deadlines of their own, so the test has one, and its timeout closes the site (withSite).
+test('the Blocks section: rail, filters, presets, handle, theme, views, and copy', { timeout: 120_000 }, async (t) => {
 	await withSite(async ({ page, origin }) => {
 		await page.goto(`${origin}/blocks/`);
 		await page.locator('[data-blocks-gallery]').waitFor();
@@ -267,7 +190,7 @@ test('the Blocks section: rail, filters, presets, handle, theme, views, and copy
 		await page.locator('[data-blocks-gallery] a.blocks-card-link').first().click();
 		await page.locator('[data-blocks-detail]').waitFor();
 		assert.equal(await page.evaluate(() => window.__sameDocument), true);
-	});
+	}, t.signal);
 });
 
 /** Opens the first variant the built rail lists. */
@@ -539,68 +462,5 @@ test('the site header fits a phone on Starlight docs pages and Blocks pages', as
 				assert.ok(fit.pageOverflow <= 0, `${name}: the page scrolls sideways by ${fit.pageOverflow}px`);
 			}
 		}
-	});
-});
-
-test('E-BL1-06: every variant fits every width preset, light and dark, and marketing variants fit every page width', { timeout: 600_000 }, async () => {
-	await withSite(async ({ page, origin }) => {
-		if (captureDir) await mkdir(captureDir, { recursive: true });
-		await page.goto(`${origin}/blocks/`);
-		await islandsReady(page);
-		const variants = await railVariants(page);
-		assert.ok(variants.length > 0, 'the rail lists variants');
-		const report = [];
-		// Preset images come from a second page, so the toolbar page keeps its theme and preset while each is captured.
-		const capturePage = captureDir ? await page.context().newPage() : null;
-		const record = async (entry, screenshot, name) => {
-			report.push(entry);
-			assert.equal(entry.overflowX, false, `${name} overflows horizontally (${entry.scrollWidth} > ${entry.clientWidth})`);
-			if (captureDir) await screenshot(join(captureDir, `${name}.png`));
-		};
-		const measure = (frame) => frame.evaluate((node) => {
-			const root = node.contentDocument.documentElement;
-			return { clientWidth: root.clientWidth, scrollWidth: root.scrollWidth, overflowX: root.scrollWidth > root.clientWidth };
-		});
-
-		for (const variant of variants) {
-			const slug = `${variant.block}--${variant.href.split('/').at(-2)}`;
-			for (const theme of THEMES) {
-				await page.goto(`${origin}${variant.href}`);
-				await previewReady(page);
-				await toolbarButton(page, 'Preview theme', `${theme === 'light' ? 'Light' : 'Dark'} preview`).click();
-				await page.waitForFunction((expected) => document.querySelector('[data-iframe]').contentDocument.documentElement.dataset.muxuiColorScheme === expected, theme);
-				const radios = toolbarGroup(page, 'Preview width').getByRole('radio');
-				// A preset's key is its pixel width, or `full`, as in the capture file names.
-				const widths = (await radios.allTextContents()).map((label) => (label === 'Full' ? 'full' : label.split(' ').at(-1)));
-				for (const [index, width] of widths.entries()) {
-					await radios.nth(index).click();
-					await page.waitForFunction(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))));
-					const name = `${slug}--${theme}--preset-${width}`;
-					const entry = { kind: 'preset', block: variant.block, variant: variant.href, theme, preset: width, ...await measure(page.locator('[data-iframe]')) };
-					entry.logicalWidth = await page.locator('[data-iframe]').evaluate((frame) => frame.contentWindow.innerWidth);
-					await record(entry, (path) => capturePreview(capturePage, `${origin}${variant.href}preview/?theme=${theme}`, entry.logicalWidth, path), name);
-				}
-			}
-
-			// A marketing section is judged as a page: the standalone preview at each page width.
-			if (variant.group === 'marketing') {
-				for (const theme of THEMES) {
-					for (const width of pageWidths) {
-						await page.setViewportSize({ width, height: 900 });
-						await page.goto(`${origin}${variant.href}preview/?theme=${theme}`);
-						await standalonePreviewReady(page);
-						const entry = await page.evaluate(() => {
-							const root = document.documentElement;
-							return { clientWidth: root.clientWidth, scrollWidth: root.scrollWidth, overflowX: root.scrollWidth > root.clientWidth };
-						});
-						await record({ kind: 'page-width', block: variant.block, variant: variant.href, theme, pageWidth: width, ...entry }, (path) => page.screenshot({ path, fullPage: true }), `${slug}--${theme}--page-${width}`);
-					}
-				}
-				await page.setViewportSize({ width: 1440, height: 900 });
-			}
-		}
-		assert.ok(report.length >= variants.length * THEMES.length * 4, 'every variant was measured at every preset in both themes');
-		await capturePage?.close();
-		if (captureDir) await writeFile(join(captureDir, 'overflow-report.json'), `${JSON.stringify({ pageWidths, measurements: report }, null, 2)}\n`);
 	});
 });

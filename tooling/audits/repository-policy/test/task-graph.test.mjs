@@ -50,7 +50,7 @@ test('full check boundary overrides inherited focused Storybook selection', asyn
     [
       '#!/usr/bin/env node',
       "import { writeFileSync } from 'node:fs';",
-      "writeFileSync(process.env.MUXUI_TASK_LOG, JSON.stringify({ args: process.argv.slice(2), event: process.env.MUXUI_STORYBOOK_AUDIT_EVENT, force: process.env.MUXUI_STORYBOOK_AUDIT_FORCE, families: process.env.MUXUI_STORYBOOK_FAMILIES }));",
+      "writeFileSync(process.env.MUXUI_TASK_LOG, JSON.stringify({ args: process.argv.slice(2), event: process.env.MUXUI_STORYBOOK_AUDIT_EVENT, force: process.env.MUXUI_STORYBOOK_AUDIT_FORCE, families: process.env.MUXUI_STORYBOOK_FAMILIES, shard: process.env.MUXUI_TEST_SHARD, storybookUrl: process.env.MUXUI_STORYBOOK_URL, docsDist: process.env.MUXUI_DOCS_DIST }));",
       '',
     ].join('\n'),
   );
@@ -76,6 +76,9 @@ test('full check boundary overrides inherited focused Storybook selection', asyn
         MUXUI_STORYBOOK_AUDIT_EVENT: 'pull_request',
         MUXUI_STORYBOOK_AUDIT_FORCE: '0',
         MUXUI_STORYBOOK_FAMILIES: 'DatePicker',
+        MUXUI_TEST_SHARD: '1/20',
+        MUXUI_STORYBOOK_URL: 'http://127.0.0.1:9',
+        MUXUI_DOCS_DIST: '/elsewhere/dist',
       },
     },
   );

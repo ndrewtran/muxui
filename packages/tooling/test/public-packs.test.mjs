@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, posix, resolve } from 'node:path';
 import test, { after } from 'node:test';
+import { runStep } from './support/run-step.mjs';
 
 // The entries each packed manifest exposes, and the files its tarball holds beyond them.
 const packagesRoot = resolve(import.meta.dirname, '../..');
@@ -54,16 +54,14 @@ after(async () => {
 async function pack(slug) {
   const destination = await mkdtemp(join(tmpdir(), `muxui-pack-${slug}-`));
   scratch.push(destination);
-  const packed = spawnSync('pnpm', [
+  const packed = runStep('pnpm', [
     '--config.ignore-scripts=true', '--config.engine-strict=false',
     'pack', '--json', '--pack-destination', destination,
-  ], { cwd: join(packagesRoot, slug), encoding: 'utf8' });
-  assert.equal(packed.status, 0, packed.stderr);
-  const { filename, files } = JSON.parse(packed.stdout);
+  ], { cwd: join(packagesRoot, slug), captureStdout: true });
+  const { filename, files } = JSON.parse(packed);
   const root = join(destination, 'package');
   await mkdir(root);
-  const extracted = spawnSync('tar', ['-xzf', filename, '-C', root, '--strip-components=1'], { encoding: 'utf8' });
-  assert.equal(extracted.status, 0, extracted.stderr);
+  runStep('tar', ['-xzf', filename, '-C', root, '--strip-components=1']);
   return {
     root,
     files: new Set(files.map(({ path }) => path)),

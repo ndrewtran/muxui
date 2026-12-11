@@ -54,8 +54,8 @@ installs, unpacks that tar, then runs its own commands:
 | `browser <engine> <n>/2` | the cross-engine React browser tests in Chromium, Firefox, or WebKit |
 | `browser chromium-only <n>/3` | every other React browser test |
 | `browser scale` | Scale's `check:browser` and `check:browser:docs` |
-| `storybook-a11y` | `test/storybook-a11y.test.mjs`, the full audit |
-| `storybook` | every other top-level Storybook test |
+| `storybook-a11y` | `test/storybook-a11y.test.mjs`, the audit of every family |
+| `storybook` | every other top-level Storybook test, the Block page and typed reference audits among them |
 | `node-26-consumer` | `src/release-prepare.mjs` packs the release candidate on the toolchain's Node 24, then on Node 26.13.1 `src/release-node-consumer.mjs` installs the four tarballs with React into clean npm and pnpm projects, engine-strict, imports every entry, server-renders React, and runs `muxui --help` |
 
 `src/browser-test-files.mjs` lists the React browser tests: a file that calls
@@ -76,8 +76,12 @@ rounded up to a whole minute, with a floor of 3 minutes. The sample is the last
 generated for itself and restored a pnpm store cache. The `generate` job takes
 the slowest time from a job's start to the end of its Generate step.
 `node-26-consumer` leaves out one run, whose branch had an extra eight-minute
-step the workflow does not have. These are interim limits: they fall to two
-minutes when the jobs are split.
+step the workflow does not have. The `storybook` job's limit is not from the
+sample: the Block page and typed reference audits moved into it from
+`storybook-a11y`, where they took about 200 s, so its 9 minutes is 1.25 times an
+estimated 6 to 7 (its own time in the sample, those audits, and the Storybook
+starts they add). These are interim limits: they fall to two minutes when the
+jobs are split.
 
 The aggregate `check` job passes only when `generate` and every other job
 passed; a failed, cancelled, or skipped job fails it. The job names other than

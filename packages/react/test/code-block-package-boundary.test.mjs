@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { build } from 'vite';
 import test from 'node:test';
+import { runChild } from './support/child-process.mjs';
 import { guardedPrefixes } from './support/styling-inventory.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
@@ -25,7 +25,7 @@ test('root import and CodeBlock SSR do not load a Shiki module, engine, or gramm
     assert.ok(html.includes('const x = 1;'));
     assert.ok(!html.includes(${JSON.stringify(guardedPrefixes.codeBlockToken)}));
   `;
-  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', script], { cwd: packageRoot, encoding: 'utf8' });
+  const result = runChild(process.execPath, ['--input-type=module', '--eval', script], { cwd: packageRoot, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
@@ -58,7 +58,7 @@ test('packed public consumer hydrates and highlights with exact copy text and re
     const manifest = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'));
     for (const file of new Set(['package.json', ...manifest.files])) await cp(join(packageRoot, file), join(staging, file), { recursive: true });
     const archive = join(directory, 'muxui-react.tgz');
-    const packed = spawnSync('tar', ['-czf', archive, '-C', directory, 'package'], { encoding: 'utf8' });
+    const packed = runChild('tar', ['-czf', archive, '-C', directory, 'package'], { encoding: 'utf8' });
     assert.equal(packed.status, 0, packed.stderr || packed.stdout);
     const consumer = join(directory, 'consumer');
     await mkdir(consumer);
@@ -68,7 +68,7 @@ test('packed public consumer hydrates and highlights with exact copy text and re
       'react-dom': manifest.devDependencies['react-dom'],
       jsdom: manifest.devDependencies.jsdom,
     } }));
-    const install = spawnSync('pnpm', ['install', '--prefer-offline', '--ignore-scripts'], { cwd: consumer, encoding: 'utf8' });
+    const install = runChild('pnpm', ['install', '--prefer-offline', '--ignore-scripts'], { cwd: consumer, encoding: 'utf8' });
     assert.equal(install.status, 0, install.stderr || install.stdout);
     const script = `
       import assert from 'node:assert/strict';
@@ -110,7 +110,7 @@ test('packed public consumer hydrates and highlights with exact copy text and re
       dom.window.close();
       console.log('packed highlight and copy passed');
     `;
-    const check = spawnSync(process.execPath, ['--input-type=module', '--eval', script], { cwd: consumer, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'development' } });
+    const check = runChild(process.execPath, ['--input-type=module', '--eval', script], { cwd: consumer, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'development' } });
     assert.equal(check.status, 0, check.stderr || check.stdout);
     assert.match(check.stdout, /packed highlight and copy passed/u);
   } finally { await rm(directory, { recursive: true, force: true }); }

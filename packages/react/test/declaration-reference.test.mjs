@@ -8,8 +8,8 @@
 //   4. It agrees with the catalog's web.react API wherever both speak, and every difference is explained.
 //   5. The compiler agrees with what it says: alternatives, optionality, `never` against not declared, literal
 //      values, refs, native envelopes and generic arity.
+//   Promise 5 is in declaration-reference-typescript7.test.mjs and declaration-reference-typescript6.test.mjs.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,12 +18,10 @@ import { typescript7Host } from '../reference-reader/host-typescript7.mjs';
 import { INVENTORY_SCHEMA, REFERENCE_SCHEMA, UNTYPED_ENTRIES } from '../reference-reader/model.mjs';
 import { referenceOutputs, syncFiles } from '../reference-reader/sync.mjs';
 import { DERIVED_API_COMPONENTS } from '../api-extraction/derived-apis.mjs';
+import { runChild } from './support/child-process.mjs';
 import { currentSurface } from './support/current-surface.mjs';
-import { consumerTsc, typeScript7Tsc } from './support/declaration-surface.mjs';
 import { realInputs } from './support/reference-inputs.mjs';
 import { crossCheckDerived, loadReference, referenceDirectory, repositoryRoot } from './support/reference-catalog.mjs';
-import { checkTypeParameters } from './support/reference-defaults.mjs';
-import { PROBE_HEADER, WITNESSES, buildProbe, runProbe } from './support/reference-probes.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
 const { declarations, manifest, families } = realInputs();
@@ -195,7 +193,7 @@ test('an owner file holds each type name once', () => {
 test('reference/ is not in the package: not in files, not behind an export, and not in what npm would pack', () => {
   assert.ok(!manifest.files.some((entry) => /^\.?\/?reference/u.test(entry)), 'files');
   assert.ok(!JSON.stringify(manifest.exports).includes('reference'), 'exports');
-  const packed = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: packageRoot, encoding: 'utf8' });
+  const packed = runChild('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: packageRoot, encoding: 'utf8' });
   assert.equal(packed.status, 0, packed.stderr);
   const paths = JSON.parse(packed.stdout)[0].files.map(({ path }) => path);
   assert.ok(paths.length > 100 && paths.includes('package.json'), 'the pack lists the package');
@@ -296,54 +294,3 @@ for (const [change, mutate, expected] of CATALOG_CONTROLS) {
     assert.ok(raised.some((entry) => expected.test(entry)), `${expected}\n${raised.join('\n')}`);
   });
 }
-
-// ---- 5. the compiler ------------------------------------------------------------------------------
-
-const typedEntries = inventory.entries.filter(({ untyped }) => !untyped).map(({ key }) => key);
-
-const CONFIGURATIONS = [
-  ['TypeScript 7', typeScript7Tsc(), false],
-  ['TypeScript 7', typeScript7Tsc(), true],
-  ['TypeScript 6', consumerTsc(), false],
-  ['TypeScript 6', consumerTsc(), true],
-];
-
-let fullProbe;
-const probeOfEverything = () => (fullProbe ??= buildProbe({ files, entries: typedEntries }));
-
-for (const [compiler, tsc, exact] of CONFIGURATIONS) {
-  test(`the compiler agrees with the reference and with the hand-written witnesses: ${compiler}, exactOptionalPropertyTypes ${exact ? 'on' : 'off'}`, () => {
-    const probe = probeOfEverything();
-    assert.ok(probe.probes.length > 9000, `${probe.probes.length} probes`);
-    assert.equal(probe.probes.filter(({ id }) => id.startsWith('witness ')).length, WITNESSES.length + 1);
-    assert.deepEqual(runProbe({ probe, tsc, exactOptionalPropertyTypes: exact, declarations, manifest }), []);
-  });
-}
-
-// The probes instantiate a generic part at the model's own default, so a default that is valid but wrong passes
-// them. The compiler is asked what the declaration says instead, and nothing from the model is passed as an argument.
-test('the default and constraint of every type parameter are the declaration\'s own, as the compiler reads them', () => {
-  const { checked, failures } = checkTypeParameters({ files, entries: typedEntries, declarations, manifest });
-  assert.deepEqual(failures, []);
-  assert.equal(checked, 12, 'six generic parts, each with a default and a constraint to compare');
-});
-
-// The probes' own vocabulary, read off known shapes (the shipped model has no readonly member to show it on).
-test('the probe vocabulary tells optional, required, never, readonly and an any apart', () => {
-  const claims = [
-    ["type S0 = { readonly a: 1; b?: 2; c: never; d?: never; e?: undefined };", 'ok'],
-    ["type S1 = Assert<Mut<Sig<S0, 'a'>, 'required/live/readonly'>>;", 'ok'],
-    ["type S2 = Assert<Mut<Sig<S0, 'b'>, 'optional/live'>>;", 'ok'],
-    ["type S3 = Assert<Mut<Sig<S0, 'c'>, 'required/never'>>;", 'ok'],
-    ["type S4 = Assert<Mut<Sig<S0, 'd'>, 'optional/never'>>;", 'ok'],
-    ["type S5 = Assert<Mut<Sig<S0, 'e'>, 'optional/never'>>;", 'ok'],
-    ["type S6 = Assert<Mut<Sig<S0, 'f'>, 'absent'>>;", 'ok'],
-    ["type S7 = Assert<Mut<Sig<S0, 'a'>, 'required/live'>>;", 'error'],
-    ["type S8 = Assert<Mut<Ty<any>, string>>;", 'error'],
-    ["type S9 = Assert<Mut<Ty<string[]>, readonly string[]>>;", 'error'],
-  ];
-  const source = `${[...PROBE_HEADER, ...claims.map(([line]) => line)].join('\n')}\n`;
-  const first = PROBE_HEADER.length;
-  const probe = { source, probes: claims.slice(1).map(([, expect], at) => ({ id: claims[at + 1][0], line: first + at + 2, expect })) };
-  for (const exact of [false, true]) assert.deepEqual(runProbe({ probe, tsc: typeScript7Tsc(), exactOptionalPropertyTypes: exact, declarations, manifest }), []);
-});

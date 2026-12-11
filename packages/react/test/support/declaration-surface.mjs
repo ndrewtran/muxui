@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { SyntaxKind } from 'typescript/unstable/ast';
 import { API, SymbolFlags } from 'typescript/unstable/sync';
+import { CHILD_TIMEOUT_MS, runChild } from './child-process.mjs';
 
 const DECLARATION_KINDS = {
   [SyntaxKind.InterfaceDeclaration]: 'interface',
@@ -38,7 +39,7 @@ export const STRICT_CONSUMER_COMPILER_OPTIONS = {
 
 /** `script`, a TypeScript compiler's `bin/tsc`, once it reports TypeScript 6; anything else throws. */
 export function verifiedTypeScript6(script) {
-  const { stdout } = spawnSync(process.execPath, [script, '--version'], { encoding: 'utf8' });
+  const { stdout } = runChild(process.execPath, [script, '--version']);
   if (!stdout.startsWith('Version 6.')) throw new Error(`The consumer checks need TypeScript 6; ${script} reports ${JSON.stringify(stdout.trim())}`);
   return script;
 }
@@ -109,10 +110,10 @@ export function barrelDeclarations(entry) {
 /**
  * Runs `tsc --noEmit --pretty false -p config` plus `args` (`tsc` is the compiler's script) and returns its
  * output and exit status. A run that did not complete throws: a spawn error or a truncated read
- * (`maxBuffer`), a signal, and anything on stderr.
+ * (`maxBuffer`), the child deadline (CHILD_TIMEOUT_MS), a signal, and anything on stderr.
  */
 export function runTsc({ tsc, config, directory, args = [], maxBuffer = 1 << 28 }) {
-  const result = spawnSync(process.execPath, [tsc, '--noEmit', '--pretty', 'false', '-p', config, ...args], { cwd: directory, encoding: 'utf8', maxBuffer });
+  const result = spawnSync(process.execPath, [tsc, '--noEmit', '--pretty', 'false', '-p', config, ...args], { cwd: directory, encoding: 'utf8', maxBuffer, timeout: CHILD_TIMEOUT_MS });
   const label = `tsc ${tsc} -p ${config}`;
   if (result.error) throw new Error(`${label} did not complete: ${result.error.message}`, { cause: result.error });
   if (result.signal) throw new Error(`${label} was stopped by ${result.signal}`);

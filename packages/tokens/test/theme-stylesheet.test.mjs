@@ -135,8 +135,9 @@ test('the commit is the checkout HEAD, with or without the dirty mark, and unkno
 });
 
 const command = fileURLToPath(new URL('../src/theme-css.mjs', import.meta.url));
-// The command as pnpm runs it: in the package directory, with INIT_CWD where it was invoked.
-const run = (args, cwd) => spawnSync(process.execPath, [command, ...args], { cwd: fileURLToPath(new URL('..', import.meta.url)), env: { ...process.env, INIT_CWD: cwd }, encoding: 'utf8' });
+// The command as pnpm runs it: in the package directory, with INIT_CWD where it was invoked. The timeout is there so a
+// hung run fails this test by name instead of holding the whole run.
+const run = (args, cwd) => spawnSync(process.execPath, [command, ...args], { cwd: fileURLToPath(new URL('..', import.meta.url)), env: { ...process.env, INIT_CWD: cwd }, encoding: 'utf8', timeout: 30_000 });
 
 test('theme:css writes the file from paths relative to where it was run, and refuses another contract', () => {
   const directory = mkdtempSync(join(tmpdir(), 'muxui-theme-css-'));
