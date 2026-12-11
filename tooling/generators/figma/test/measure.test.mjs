@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { modeInconsistencies } from '../src/audit.mjs';
 import { resolveProperty, transformScaleRotation } from '../src/css.mjs';
-import { MODES, hasMotionStates, layerOrders, sampleVariants, styleContext } from '../src/measure.mjs';
+import { MODES, hasMotionStates, layerOrders, pseudoText, sampleVariants, styleContext } from '../src/measure.mjs';
 import { tokens } from './support.mjs';
 
 // A canned `CSS.getMatchedStylesForNode` payload, shaped as Chrome returns it.
@@ -221,4 +221,18 @@ test('the test sample keeps every state of the base combination, one-axis change
   ]);
   assert.equal(hasMotionStates(resolved), true);
   assert.equal(hasMotionStates({ variants: variants.filter(({ state }) => state !== 'pressed') }), false);
+});
+
+test('a pseudo-element draws the strings of its content value, and nothing generated', () => {
+  const at = 'breadcrumbs separator ::before';
+  // Chrome's computed content: Breadcrumbs separators, escapes, several strings, alternative text.
+  assert.equal(pseudoText('"/"', at), '/');
+  assert.equal(pseudoText('"\\203A " "x"', at), '›x');
+  assert.equal(pseudoText(`'a\\'b' "\\\\"`, at), 'a\'b\\');
+  assert.equal(pseudoText('"›" / "next"', at), '›');
+  assert.equal(pseudoText('none', at), '');
+  assert.equal(pseudoText('normal', at), '');
+  assert.throws(() => pseudoText('counter(item) "."', at), /MUXUI_FIGMA_COMPONENTS_PSEUDO_CONTENT: breadcrumbs separator ::before draws counter\(\), which has no fixed text/u);
+  assert.throws(() => pseudoText('attr(data-label)', at), /draws attr\(\)/u);
+  assert.throws(() => pseudoText('open-quote', at), /draws open-quote/u);
 });

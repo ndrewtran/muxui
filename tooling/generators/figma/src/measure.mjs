@@ -356,6 +356,45 @@ export function styleContext(matched, { depth, pseudo, sources, at = 'part', lay
 }
 
 /**
+ * The text a pseudo-element draws from its computed `content`: its strings
+ * joined, escapes decoded, up to any `/` alternative text; `none` and
+ * `normal` draw none. Generated values (`counter()`, `attr()`, quotes,
+ * images) have no fixed text, so they fail by name.
+ */
+export function pseudoText(content, at) {
+  let text = '';
+  for (let index = 0; index < content.length;) {
+    const character = content[index];
+    if (/\s/u.test(character)) {
+      index += 1;
+    } else if (character === '"' || character === "'") {
+      for (index += 1; index < content.length && content[index] !== character; index += 1) {
+        if (content[index] !== '\\') {
+          text += content[index];
+          continue;
+        }
+        const hex = /^[0-9a-f]{1,6}\s?/iu.exec(content.slice(index + 1));
+        if (hex) {
+          text += String.fromCodePoint(Number.parseInt(hex[0].trim(), 16));
+          index += hex[0].length;
+        } else {
+          index += 1;
+          if (content[index] !== '\n') text += content[index] ?? '';
+        }
+      }
+      index += 1;
+    } else if (character === '/') {
+      break;
+    } else {
+      const word = /^[a-z-]+\(?/iu.exec(content.slice(index))?.[0] ?? character;
+      if (['none', 'normal'].includes(word) && content.trim() === word) return '';
+      throw new Error(`MUXUI_FIGMA_COMPONENTS_PSEUDO_CONTENT: ${at} draws ${word.endsWith('(') ? `${word})` : word}, which has no fixed text; only strings are drawn`);
+    }
+  }
+  return text;
+}
+
+/**
  * Measure `variants` of one resolved set in a live page that renders the set.
  * Returns their measurement records in order and the glyphs they draw.
  * @param {import('playwright-core').CDPSession} cdp
@@ -395,7 +434,8 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
         return {
           depth,
           computed: Object.fromEntries(longhands.map((name) => [name, style.getPropertyValue(name)])),
-          text: 'value' in this && typeof this.value === 'string' ? this.value : this.textContent.trim(),
+          // A pseudo-element's text is its content value, which pseudoText reads.
+          text: pseudo ? style.content : 'value' in this && typeof this.value === 'string' ? this.value : this.textContent.trim(),
           svg: this instanceof SVGElement ? this.outerHTML : null,
           strokeWidth: style.getPropertyValue('stroke-width'),
           // The untransformed border box, which a transform scales.
@@ -475,7 +515,8 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
           if (selector !== own) continue;
           // The root's rendered size, for value parity; the audit compares only properties.
           if (part === rootPart && !part.pseudo) (record.rect ??= {})[mode.key] = facts.rect;
-          if (part.node === 'TEXT') record.text = facts.text;
+          // A placeholder is an element; a ::before or ::after draws its content value.
+          if (part.node === 'TEXT') record.text = part.pseudo && part.pseudo !== 'placeholder' ? pseudoText(facts.text, `${setKey} ${variant.key} part ${part.id} ::${part.pseudo}`) : facts.text;
           const glyph = glyphName(part, variant);
           if (glyph) {
             record.glyph = glyph;
