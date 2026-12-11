@@ -21,9 +21,9 @@
  * the library snapshot that no exception excuses, in the exceptions files'
  * shape (fill in the reason; the issue is `PIN_ISSUE`), then on stderr the
  * exceptions of the compared families that excuse nothing and the families
- * whose default variants could not be measured or matched no library set
- * (their value exceptions are not checked). It exits 1 when either list is not empty. It needs no
- * sandbox key.
+ * whose default variants could not be measured or compiled (their value
+ * exceptions are not checked). It exits 1 when either list is not empty. It
+ * needs no sandbox key.
  *
  * Requires `pnpm generate --package @muxui/react` and Chrome (or
  * MUXUI_CHROME_EXECUTABLE), as the React browser tests do.
