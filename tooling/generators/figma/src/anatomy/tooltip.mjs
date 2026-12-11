@@ -11,8 +11,9 @@ export default {
     fixture: { defaultOpen: true, trigger: { $h: 'Button', children: 'Help' }, content: 'Tooltip' },
     properties: [{ name: 'Content', type: 'TEXT', part: 'text' }],
     parts: [
-      { id: 'root', node: 'FRAME', selector: '.muxui-tooltip', bind: ['fill', 'overlay', 'stroke', 'radius', 'size', 'shadow'] },
-      // The surface's padding: the root has no auto layout in the library, so its content frame carries it.
+      // The root hugs its content frame, so the frame has a size; the library draws it without auto layout.
+      { id: 'root', node: 'FRAME', selector: '.muxui-tooltip', bind: ['fill', 'overlay', 'stroke', 'radius', 'size', 'shadow'], layout: { direction: 'HORIZONTAL' } },
+      // The surface's padding, on the content frame as the library draws it.
       { id: 'scope', parent: 'root', name: 'muxui-tooltip__scope', node: 'FRAME', selector: '.muxui-tooltip', bind: ['padding'], layout: { direction: 'HORIZONTAL' } },
       { id: 'text', parent: 'scope', node: 'TEXT', selector: '.muxui-tooltip__scope', bind: ['text'] },
     ],

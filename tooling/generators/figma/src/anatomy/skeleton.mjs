@@ -31,7 +31,7 @@ export default {
         },
       },
     ],
-    // A circle takes sm, md or lg; a block is drawn at a custom size; a line and the composition at the default.
+    // Size replaces the shapes Part set, so each size belongs to one Part.
     exclude: (variant) => {
       const size = variant.axes.size;
       if (PART(variant) === 'circle') return !['sm', 'md', 'lg'].includes(size);
@@ -41,7 +41,8 @@ export default {
     fixture: { label: 'Loading' },
     properties: [{ name: 'Shapes', type: 'SLOT', part: 'shapes' }],
     parts: [
-      { id: 'root', node: 'FRAME', selector: '.muxui-skeleton', bind: ['size'] },
+      // The group is the caller's layout box; the record hugs its shapes, so the frame has a size.
+      { id: 'root', node: 'FRAME', selector: '.muxui-skeleton', bind: ['size'], layout: { direction: 'VERTICAL' } },
       { id: 'shapes', parent: 'root', name: 'Shapes', node: 'FRAME', selector: '.muxui-skeleton', bind: ['gap'], layout: { direction: 'VERTICAL' } },
       // The composition: a row of a circle and three lines, then a block.
       { id: 'row', parent: 'shapes', name: 'div', node: 'FRAME', selector: '.muxui-skeleton > div', bind: ['gap'], layout: { direction: 'VERTICAL' }, when: (variant) => PART(variant) === 'composition' },
@@ -58,8 +59,8 @@ export default {
     ],
     preview: ['part=composition,size=default', 'part=line,size=default', 'part=circle,size=md', 'part=block,size=custom'],
     notes: [
-      'The Shapes slot holds the caller\'s shapes; the composition is a circle and three lines over a block, as the library draws it.',
-      'The library has six variants; React allows a custom width on a line too, but the record follows the library: a line at the default size, a block at a custom size.',
+      'The Shapes slot holds the caller\'s shapes; the composition is a circle and three lines over a block, as the library\'s default variant draws them.',
+      'Fixture props merge shallowly, so Size can set the shapes for one Part only: a circle at sm, md or lg, a block at a custom size, and a line and the composition at the default. React also allows a custom line width, which the record does not draw.',
       'The sweep animation and the visually hidden label are not drawn.',
     ],
   }],

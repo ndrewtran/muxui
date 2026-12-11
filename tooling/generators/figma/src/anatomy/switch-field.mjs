@@ -28,6 +28,7 @@ export default {
         layout: {
           direction: 'HORIZONTAL',
           align: 'CENTER',
+          expressionTokens: { itemSpacing: 'semantic.layout.inset-tiny', from: 'padding-left' },
           ignore: { paddingLeft: 'CSS reserves the absolutely positioned track in the start padding; Figma lays the track out as a child.' },
         },
       },

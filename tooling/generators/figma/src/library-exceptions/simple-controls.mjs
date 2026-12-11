@@ -24,10 +24,18 @@ const valuePins = (family, set) => {
     { family, set, field: `bindings:muxui-${family}__track`, library: track('Colour/component/meter/track-background'), generator: track('Colour/color/neutral-default-24'), reason: TRACK_COLOUR, issue: 534 },
   ];
 };
-const MARKDOWN_HEIGHT = 'The library draws a longer sample document in a fixed 560 by 430 frame; the record\'s sample is shorter and the root hugs it.';
+const MARKDOWN_HEIGHT = 'The library fixes the root at 560 by 430; the record\'s sample document renders 298 px tall, and the root takes that height.';
 const MARKDOWN_PADDING = 'React pads this block with layout tokens; the library leaves its padding unbound. Figma should bind it.';
 const MARKDOWN_MARKER = 'The library draws each list marker as an ellipse; React\'s marker is the list item\'s ::marker, which the generator does not draw (a record has no ellipse part).';
 const MARKDOWN_STRONG = 'React leaves the strong text\'s weight to the browser\'s bold, which no token names, so no text style matches; the library uses Strong/M.';
+const SPARSE = 'The library draws a subset of the combinations React allows; the record draws every combination React allows, since the snapshot does not say which ones the library keeps.';
+const HUGS = 'The library draws this root without auto layout at a size fixed by hand; React sizes it to its content, so the record gives the root auto layout and hugs it, which gives the frame a size.';
+const hugPins = (family, set, direction, sizing) => [
+  { family, set, field: 'layout.direction', library: 'NONE', generator: direction, reason: HUGS, issue: 534 },
+  { family, set, field: 'layout.gap', library: null, generator: 0, reason: HUGS, issue: 534 },
+  { family, set, field: 'layout.padding', library: null, generator: [0, 0, 0, 0], reason: HUGS, issue: 534 },
+  { family, set, field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: sizing, reason: HUGS, issue: 534 },
+];
 const SAMPLE_WIDTH = 'The root hugs its sample text, which differs from the library\'s; the width follows whatever text a designer types.';
 const noStyle = (token, style) => `React sets this text with ${token}, which no text style binds, so the generator binds the font variables; the library uses the ${style} style. A React token change to the text style\'s tokens would remove this.`;
 const UNBOUND_HEIGHT = 'React sizes the square control with the same token on both axes; the library binds only the width and min height. Figma should bind the height.';
@@ -101,7 +109,7 @@ export default Object.freeze([
   { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch > text[0]', library: { fills: ['Colour/component/switch/label'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/switch/label'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.body-size and control-weight', 'Label/M'), issue: 534 },
   { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch-field__description > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/body-weight' }, reason: noStyle('semantic.typography.small-size', 'Text/S'), issue: 534 },
   { family: 'text', set: 'Text', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_SIZE, issue: 534 },
-  { family: 'text', set: 'Text', field: 'layout.height', library: 24, generator: 20, reason: 'React\'s text is an inline span, whose box is its font\'s content area (20 px); the line it sits in, and the library\'s fixed root, are the 24 px line height.', issue: 534 },
+  { family: 'text', set: 'Text', field: 'layout.height', library: 24, generator: 20, reason: 'React\'s text is an inline span that measures 20 px tall in the default variant; the library fixes the root at 24 px.', issue: 534 },
   { family: 'image', set: 'Image', field: 'bindings:Image content', library: { fills: [null] }, generator: null, reason: 'The library fills Image content with a sample picture; the picture is the designer\'s, so the generator draws the layer without a fill.', issue: 534 },
   { family: 'separator', set: 'Separator', field: 'bindings', library: { fills: ['Colour/color/neutral-20'], height: 'Size/layout/micro-gap' }, generator: { fills: ['Colour/color/neutral-20'] }, reason: 'React draws the line 1px thick with a literal; the library binds layout/micro-gap, whose value is 1px. React should use the token.', issue: 534 },
   { family: 'tooltip', set: 'Tooltip', field: 'kind', library: 'set', generator: 'component', reason: ONE_VARIANT, issue: 534 },
@@ -139,7 +147,7 @@ export default Object.freeze([
     family: 'file-trigger', set: 'FileTrigger', field: 'bindings:CSS shadow 0 · inside',
     library: { bottomLeftRadius: 'Size/component/button/radius', bottomRightRadius: 'Size/component/button/radius', strokes: ['#0a0d12'], topLeftRadius: 'Size/component/button/radius', topRightRadius: 'Size/component/button/radius' },
     generator: null,
-    reason: 'The library draws Button\'s inset edge shadow as a rectangle with a literal stroke; the generator draws the box shadow as an effect on the root.', issue: 534,
+    reason: 'The library draws an edge shadow as a rectangle layer with a literal stroke; the record has no such layer, and the generator draws no effect for the root\'s box shadow.', issue: 534,
   },
   { family: 'file-trigger', set: 'FileTrigger', field: 'bindings:Trigger content > text[0]', library: { fills: ['Colour/component/button/foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/button/foreground'], fontSize: 'Typography/typography/label-m-font-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.control-weight', 'Label/M'), issue: 534 },
   { family: 'drop-zone', set: 'DropZone', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
@@ -162,7 +170,7 @@ export default Object.freeze([
   })),
   { family: 'breadcrumbs', set: 'Breadcrumbs', field: 'bindings:Items > muxui-breadcrumbs__item > muxui-breadcrumbs__current > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Strong/M' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/strong-font-weight' }, reason: noStyle('semantic.typography.body-size', 'Strong/M'), issue: 534 },
   { family: 'disclosure', set: 'Disclosure', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
-  { family: 'disclosure', set: 'Disclosure', field: 'bindings', library: { strokes: ['Colour/border/subtle'] }, generator: null, reason: 'React draws only a bottom border (border-block-end), which the generator does not draw as a stroke; the library strokes the root with border/subtle.', issue: 534 },
+  { family: 'disclosure', set: 'Disclosure', field: 'bindings', library: { strokes: ['Colour/border/subtle'] }, generator: null, reason: 'A lone Disclosure is its parent\'s last child, which React draws without its bottom border (.muxui-disclosure:last-child); the library strokes the root with border/subtle.', issue: 534 },
   {
     family: 'disclosure', set: 'Disclosure', field: 'bindings:muxui-disclosure__trigger',
     library: { bottomLeftRadius: 'Size/control/radius', bottomRightRadius: 'Size/control/radius', fills: ['Colour/action/neutral-background'], itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/control/size-md', paddingBottom: 'Size/layout/navigation-inset-inline', paddingLeft: 'Size/control/padding-inline', paddingRight: 'Size/control/padding-inline', paddingTop: 'Size/layout/navigation-inset-inline', topLeftRadius: 'Size/control/radius', topRightRadius: 'Size/control/radius' },
@@ -180,4 +188,10 @@ export default Object.freeze([
   { family: 'markdown', set: 'Markdown', field: 'bindings:Document content > muxui-markdown__paragraph > muxui-markdown__code', library: { bottomLeftRadius: 'Size/shape/indicator-radius', bottomRightRadius: 'Size/shape/indicator-radius', fills: ['Colour/color/neutral-12'], topLeftRadius: 'Size/shape/indicator-radius', topRightRadius: 'Size/shape/indicator-radius' }, generator: { bottomLeftRadius: 'Size/shape/indicator-radius', bottomRightRadius: 'Size/shape/indicator-radius', fills: ['Colour/color/neutral-12'], paddingBottom: 'Size/layout/inset-tight', paddingLeft: 'Size/layout/inset-tiny', paddingRight: 'Size/layout/inset-tiny', paddingTop: 'Size/layout/inset-tight', topLeftRadius: 'Size/shape/indicator-radius', topRightRadius: 'Size/shape/indicator-radius' }, reason: MARKDOWN_PADDING, issue: 534 },
   { family: 'markdown', set: 'Markdown', field: 'bindings:Document content > muxui-markdown__paragraph > muxui-markdown__code > text[0]', library: { fills: ['Colour/color/neutral-90'], textStyle: 'Mono/S' }, generator: { fills: ['Colour/color/neutral-90'], fontSize: 'Typography/typography/mono-s-font-size', fontWeight: 'Typography/typography/text-font-weight' }, reason: noStyle('semantic.typography.mono-s-font-size with text-font-weight', 'Mono/S'), issue: 534 },
   { family: 'markdown', set: 'Markdown', field: 'bindings:Document content > muxui-markdown__paragraph > muxui-markdown__strong > text[0]', library: { fills: ['Colour/color/neutral-90'], textStyle: 'Strong/M' }, generator: { fills: ['Colour/color/neutral-90'], fontSize: 'Typography/typography/text-m-font-size' }, reason: MARKDOWN_STRONG, issue: 534 },
+  { family: 'text', set: 'Text', field: 'variantCount', library: 52, generator: 100, reason: SPARSE, issue: 534 },
+  { family: 'image', set: 'Image', field: 'variantCount', library: 21, generator: 40, reason: SPARSE, issue: 534 },
+  { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch', library: { itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/control/size-md' }, generator: { itemSpacing: 'Size/layout/inset-tiny', minHeight: 'Size/control/size-md' }, reason: 'React reserves the track in the start padding and spaces the label from it by layout/inset-tiny; the record draws the track as a child with that spacing, as the Switch record does. The library binds layout/control-gap, the CSS gap, which separates nothing in React.', issue: 534 },
+  ...hugPins('skeleton', 'Skeleton', 'VERTICAL', ['HUG', 'HUG']),
+  ...hugPins('tooltip', 'Tooltip', 'HORIZONTAL', ['HUG', 'HUG']),
+  ...hugPins('markdown', 'Markdown', 'VERTICAL', ['FIXED', 'HUG']),
 ]);

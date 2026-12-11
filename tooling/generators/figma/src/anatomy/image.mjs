@@ -13,9 +13,8 @@ export default {
       { prop: 'fit', values: ['cover', 'contain', 'fill', 'none'] },
       { name: 'Source', values: { primary: {}, fallback: { src: BROKEN, fallbackSrc: PICTURE } } },
     ],
-    // The library draws the fallback source once, at the default radius and fit.
-    exclude: (variant) => variant.axes.source === 'fallback' && (variant.axes.radius !== 'none' || variant.axes.fit !== 'cover'),
-    fixture: { src: PICTURE, alt: '', width: 240, height: 144 },
+    // The caller sizes an image; the style gives the frame its size, as a layout would.
+    fixture: { src: PICTURE, alt: '', width: 240, height: 144, style: { width: '240px', height: '144px' } },
     parts: [
       { id: 'root', node: 'FRAME', selector: '.muxui-image', bind: ['radius', 'size'] },
       // The picture itself: a layer filling the frame, for the image fill.
@@ -24,7 +23,7 @@ export default {
     preview: ['radius=none,fit=cover,source=primary', 'radius=md,fit=cover,source=primary', 'radius=full,fit=cover,source=primary', 'radius=none,fit=cover,source=fallback'],
     notes: [
       'The image is an img element; Figma draws it as a frame with an Image content layer for the picture.',
-      'The fallback source is drawn once, at the default radius and fit, as the library draws it.',
+      'Every radius and fit is drawn with the primary and the fallback source, as React allows; the library has fewer variants.',
     ],
   }],
 };

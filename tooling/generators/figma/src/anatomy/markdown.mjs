@@ -22,7 +22,8 @@ export default {
     fixture: { source: SOURCE },
     properties: [{ name: 'Document content', type: 'SLOT', part: 'document' }],
     parts: [
-      { id: 'root', node: 'FRAME', selector: '.muxui-markdown', bind: ['size'], layout: { previewWidth: 560 } },
+      // The root hugs the document's height, so the frame has a size; the library draws it without auto layout.
+      { id: 'root', node: 'FRAME', selector: '.muxui-markdown', bind: ['size'], layout: { direction: 'VERTICAL', previewWidth: 560 } },
       { id: 'document', parent: 'root', name: 'Document content', node: 'FRAME', selector: '.muxui-markdown', bind: ['gap'], layout: { direction: 'VERTICAL' } },
       ...block('heading', 'document', inDocument('.muxui-markdown__heading')),
       // The paragraph's own text, then its inline strong text, link and code.
