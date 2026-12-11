@@ -783,12 +783,71 @@ function semanticIssues(family, value, ownership) {
   return issues;
 }
 
+/**
+ * Whether `JSON.stringify` writes the value exactly: plain objects and arrays
+ * without holes, strings, booleans, null and finite numbers other than -0.
+ * An undefined field, a function or a class instance is not plain.
+ */
+function isPlainJson(value) {
+  switch (typeof value) {
+    case 'string':
+    case 'boolean':
+      return true;
+    case 'number':
+      return Number.isFinite(value) && !Object.is(value, -0);
+    case 'object': {
+      if (value === null) return true;
+      if (Array.isArray(value)) {
+        for (let index = 0; index < value.length; index += 1) {
+          if (!Object.hasOwn(value, index) || !isPlainJson(value[index])) return false;
+        }
+        return true;
+      }
+      const prototype = Object.getPrototypeOf(value);
+      if (prototype !== Object.prototype && prototype !== null) return false;
+      for (const key of Object.keys(value)) {
+        if (!isPlainJson(value[key])) return false;
+      }
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+/** The exact JSON text of a plain value, keys in their own order; undefined for any other value. */
+function fingerprint(value) {
+  return isPlainJson(value) ? JSON.stringify(value) : undefined;
+}
+
+/**
+ * Values that passed `validateFamily` against the default schema documents and
+ * ownership registry: value, then family, to the fingerprint it passed with. A
+ * catalog compile validates the same token source and records hundreds of
+ * times; an unchanged value passes again without re-evaluating, and a changed
+ * one is validated in full. Failures are never kept, and entries go with their
+ * value.
+ */
+const passedValues = new WeakMap();
+
 export function validateFamily(family, value, { schemas, ownership } = {}) {
+  const memoized = schemas === undefined && ownership === undefined
+    && value !== null && typeof value === 'object';
+  const print = memoized ? fingerprint(value) : undefined;
+  if (print !== undefined && passedValues.get(value)?.get(family) === print) return value;
   const { fileName, schema } = loadFamilySchema(family, schemas);
   const issues = [];
   evaluate(schema, value, '$', fileName, issues, validationContext(schemas));
   issues.push(...semanticIssues(family, value, ownership));
   if (issues.length > 0) throw new SchemaValidationError('MUXUI_SCHEMA_INVALID', issues);
+  if (print !== undefined) {
+    let families = passedValues.get(value);
+    if (families === undefined) {
+      families = new Map();
+      passedValues.set(value, families);
+    }
+    families.set(family, print);
+  }
   return value;
 }
 

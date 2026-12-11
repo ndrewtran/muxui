@@ -593,6 +593,89 @@ test('the validator keeps exact diagnostics and resolves references per call', (
   );
 });
 
+test('a value that passed once is validated again in full after any in-place change', () => {
+  // A changed value must fail exactly as a fresh copy of it does.
+  const failsLikeACopy = (family, value) => {
+    const message = (subject) => {
+      try {
+        validateFamily(family, subject);
+      } catch (error) {
+        assert.ok(error instanceof SchemaValidationError);
+        return `${error.code} ${error.message}`;
+      }
+      return 'passed';
+    };
+    const expected = message(structuredClone(value));
+    assert.notEqual(expected, 'passed');
+    assert.equal(message(value), expected);
+  };
+  const passed = () => {
+    const record = tokenSource();
+    // repository allows 256 characters, so CRLF in place of LF crosses the limit.
+    record.sourceCrosswalk = {
+      baseline: {
+        repository: `${'a'.repeat(254)}\nb`,
+        revision: 'a'.repeat(40),
+        path: 'theme.css',
+        sha256: `sha256:${'0'.repeat(64)}`,
+        baseFontSizePx: 16,
+        declarationOccurrences: 1,
+        customPropertyOccurrences: 1,
+        uniqueCustomPropertyNames: 1,
+        nonCustomPropertyOccurrences: 0,
+      },
+      entries: [{
+        occurrence: { ordinal: 1, file: 'theme.css', selector: ':root', name: '--x', value: '0' },
+        disposition: 'defer',
+        reason: 'Not used yet.',
+        targets: {
+          'web.html': 'deferred',
+          'web.react': 'deferred',
+          'native.ios': 'deferred',
+          'native.android': 'deferred',
+          'native.react-native-web': 'deferred',
+        },
+      }],
+      groups: [],
+    };
+    validateFamily('token-source', record);
+    validateFamily('token-source', record);
+    return record;
+  };
+  const tokenId = Object.keys(tokenSource().tokens)[0];
+
+  const nested = passed();
+  nested.tokens[tokenId].value = true;
+  failsLikeACopy('token-source', nested);
+
+  const unknown = passed();
+  unknown.extra = 1;
+  failsLikeACopy('token-source', unknown);
+
+  // JSON text drops an undefined field, but the validator still sees its key.
+  const undefinedField = passed();
+  undefinedField.tokens[tokenId].extra = undefined;
+  failsLikeACopy('token-source', undefinedField);
+
+  const carriageReturn = passed();
+  carriageReturn.sourceCrosswalk.baseline.repository = `${'a'.repeat(254)}\r\nb`;
+  assert.equal(canonicalJson(carriageReturn), canonicalJson(passed()));
+  failsLikeACopy('token-source', carriageReturn);
+
+  // A pass is kept per family, and only for the default documents.
+  const record = passed();
+  failsLikeACopy('component', record);
+  assert.throws(
+    () => validateFamily('token-source', record, { schemas: { 'token-source.schema.json': false } }),
+    /^SchemaValidationError: MUXUI_SCHEMA_INVALID: \$ is denied by the closed schema$/u,
+  );
+  // A value restored to what passed passes again.
+  record.extra = 1;
+  failsLikeACopy('token-source', record);
+  delete record.extra;
+  validateFamily('token-source', record);
+});
+
 test('E-G0.1-02: canonical bytes ignore key order and whitespace but preserve meaning', () => {
   const first = parseJsonStrict('{"b":"line\\r\\nvalue","a":1}');
   const second = parseJsonStrict(' { "a" : 1, "b" : "line\\nvalue" } ');
