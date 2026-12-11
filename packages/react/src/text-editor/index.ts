@@ -1561,9 +1561,9 @@ function addedAddresses() {
 
 /**
  * The ranges a step changes, in the document before it: a step that replaces content or changes marks names its range,
- * and a set of mark steps, as undo and redo make, holds several.
+ * and a set of mark steps, as undo and redo make, holds several. A step that carries only a position, such as
+ * `AddNodeMarkStep`, is skipped: nothing adds a link with one today.
  */
-// A step that carries only a position, such as `AddNodeMarkStep`, is skipped: nothing adds a link with one today.
 function stepRanges(step: Step): Array<readonly [number, number]> {
   if ('steps' in step && Array.isArray(step.steps)) return step.steps.filter((inner) => inner instanceof Step).flatMap(stepRanges);
   return 'from' in step && 'to' in step && typeof step.from === 'number' && typeof step.to === 'number' ? [[step.from, step.to]] : [];
