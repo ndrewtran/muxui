@@ -15,9 +15,23 @@ const TEXT_HEIGHT = 'The stack of single-line texts renders 2 px taller in React
 const RADIO_INDICATOR = 'React rounds the indicator with 50% (no token) and strokes it border/indicator; the library binds pill-radius and the checkbox indicator border. Figma should take React\'s stroke; the radius stays unbound until React names a token.';
 const textStyle = (token) => `React sets this text with semantic.typography.${token}, which no text style binds, so the generator binds the font variables; the library uses a text style. A React token change to the text style's size token would remove this.`;
 
+const UNPUBLISHED = 'The library has never published this set, so it reads as private without a leading dot; the generator makes a set private only by that dot. Publishing the set, or a dot in its name, settles it.';
+const SUBMENU = 'React opens a submenu only on interaction, so a fixture cannot render the library\'s submenu-open state; the record leaves it out.';
+const MENU_LAYOUT = 'The library\'s menu surface has no auto layout and a size fixed by hand; React stacks the list in a column sized to its items, so the generator draws a hugging vertical stack.';
+
 export default Object.freeze([
   { family: 'button-group', set: 'ButtonGroup', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: HUG_HEIGHT, issue: 534 },
   { family: 'button-group', set: 'ButtonGroup', field: 'layout.width', library: 209, generator: 207, reason: 'The width hugs the two sample labels, Primary and Secondary; the library\'s labels render 2 px wider than React\'s.', issue: 534 },
+  { family: 'menu', set: 'Menu', field: 'private', library: true, generator: false, reason: UNPUBLISHED, issue: 534 },
+  { family: 'menu', set: 'Menu', field: 'variantCount', library: 9, generator: 8, reason: SUBMENU, issue: 534 },
+  { family: 'menu', set: 'Menu', field: 'variantProperty:State', library: ['default', 'hovered', 'disabled', 'focus-visible', 'compound-parts', 'submenu-open'], generator: ['default', 'hovered', 'disabled', 'focus-visible', 'compound-parts'], reason: SUBMENU, issue: 534 },
+  { family: 'menu', set: 'Menu', field: 'layout.direction', library: 'NONE', generator: 'VERTICAL', reason: MENU_LAYOUT, issue: 534 },
+  { family: 'menu', set: 'Menu', field: 'layout.gap', library: null, generator: 0, reason: MENU_LAYOUT, issue: 534 },
+  { family: 'menu', set: 'Menu', field: 'layout.padding', library: null, generator: [0, 0, 0, 0], reason: MENU_LAYOUT, issue: 534 },
+  { family: 'menu', set: 'Menu', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['HUG', 'HUG'], reason: MENU_LAYOUT, issue: 534 },
+  { family: 'menu', set: 'Menu', field: 'bindings:Items', library: null, generator: { paddingBottom: 'Size/layout/inset-tight', paddingLeft: 'Size/layout/inset-tight', paddingRight: 'Size/layout/inset-tight', paddingTop: 'Size/layout/inset-tight' }, reason: 'React pads the list by layout/inset-tight, which the record draws on the Items slot; the library binds no padding on the surface or its slot. Figma should bind it.', issue: 534 },
+  { family: 'menu', set: 'Menu Item', field: 'private', library: true, generator: false, reason: UNPUBLISHED, issue: 534 },
+  { family: 'menu', set: 'Menu Item', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'radio-group', set: 'RadioGroup', field: 'layout.sizing', library: ['FIXED', 'HUG'], generator: ['HUG', 'HUG'], reason: FIXED_WIDTH, issue: 534 },
   { family: 'radio-group', set: 'RadioGroup', field: 'layout.height', library: 100, generator: 102, reason: TEXT_HEIGHT, issue: 534 },
   { family: 'radio-group', set: 'RadioGroup', field: 'bindings:muxui-field-label > text[0]', library: { fills: ['Colour/content/label-muted'], textStyle: 'Label/S' }, generator: { fills: ['Colour/content/label-muted'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/control-weight' }, reason: textStyle('small-size'), issue: 534 },
