@@ -167,14 +167,38 @@ function sameStructuredValue(left, right) {
 
 const TOKEN_ID = /^(reference|semantic|component)\.[a-z][a-z0-9]*(?:\.[a-z][a-z0-9-]*)+$/u;
 const SAFE_OVERRIDE_STRING = /^[a-zA-Z0-9 .,+#%()/_-]+$/u;
-export function mixColor(left, right, weight) {
-  const rgba = (hex) => [1, 3, 5, 7].map((index, channel) => channel === 3 ? Number.parseInt(hex.slice(index, index + 2) || 'ff', 16) / 255 : Number.parseInt(hex.slice(index, index + 2), 16));
-  const [leftRed, leftGreen, leftBlue, leftAlpha] = rgba(left);
-  const [rightRed, rightGreen, rightBlue, rightAlpha] = rgba(right);
-  const alpha = leftAlpha * weight + rightAlpha * (1 - weight);
-  const channels = [[leftRed, rightRed], [leftGreen, rightGreen], [leftBlue, rightBlue]].map(([leftChannel, rightChannel]) => Math.round((alpha === 0 ? 0 : (leftChannel * leftAlpha * weight + rightChannel * rightAlpha * (1 - weight)) / alpha)));
-  const encoded = [...channels, Math.round(alpha * 255)].map((channel) => channel.toString(16).padStart(2, '0'));
+/*
+ * Colours are composed unrounded, as CSS color-mix keeps fractional channels through nested mixes, and rounded once
+ * where a hex is written. Channels are [red, green, blue] on 0..255 and alpha on 0..1.
+ */
+export function hexChannels(hex) {
+  return [...[1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)), hex.length === 9 ? Number.parseInt(hex.slice(7, 9), 16) / 255 : 1];
+}
+
+/** An srgb mix of two colours as channels, premultiplied as color-mix is; two opaque colours stay exactly opaque. */
+export function mixChannels(left, right, weight) {
+  const alpha = left[3] === 1 && right[3] === 1 ? 1 : left[3] * weight + right[3] * (1 - weight);
+  return [...[0, 1, 2].map((index) => (alpha === 0 ? 0 : (left[index] * left[3] * weight + right[index] * right[3] * (1 - weight)) / alpha)), alpha];
+}
+
+/** Channels as one hex, each rounded once: six digits where the alpha rounds to a full byte. */
+export function channelsHex(color) {
+  const encoded = [...color.slice(0, 3), color[3] * 255].map((channel) => Math.round(channel).toString(16).padStart(2, '0'));
   return `#${encoded.slice(0, encoded[3] === 'ff' ? 3 : 4).join('')}`;
+}
+
+/**
+ * A compiled colour token as the browser composes it: its mixes followed through the compiled tokens without rounding
+ * between them.
+ *
+ * @param {Record<string, { value: string, mix?: { token: string, color: string, weight: number } }>} tokens compiled tokens
+ * @param {string} id
+ */
+export function composedChannels(tokens, id) {
+  const { value, mix } = tokens[id];
+  if (!mix) return hexChannels(value);
+  const right = TOKEN_ID.test(mix.color) ? composedChannels(tokens, mix.color) : hexChannels(mix.color);
+  return mixChannels(composedChannels(tokens, mix.token), right, mix.weight);
 }
 
 function validateEffectValue(value, path, fail) {
@@ -327,6 +351,12 @@ function assertModes(source, modes, fail) {
   return Object.freeze(selected);
 }
 
+/**
+ * Resolve every token of a source in one combination of modes. It checks each token's own shape and the references it
+ * follows, but not the rules between tokens that the source schema and `assertScaleSurfaces` hold (for example that a
+ * layer's opaque token is that layer over the page colour): it compiles whatever such a source says. Pass a source that
+ * `compileTokenGraph` or theme authoring has validated.
+ */
 export function compilePureTokenGraph(source, { modes, responsive = false, overrides = {}, allowReferenceOverrides = false, fail = defaultFail } = {}) {
   if (!isRecord(source) || !isRecord(source.tokens) || !isRecord(source.theme)) fail('MUXUI_TOKEN_SOURCE_INVALID', 'token graph source must contain theme and tokens');
   if (typeof responsive !== 'boolean') fail('MUXUI_TOKEN_OPTIONS_INVALID', 'responsive must be a boolean');
@@ -376,7 +406,8 @@ export function compilePureTokenGraph(source, { modes, responsive = false, overr
     }
     normalizedOverrides[tokenId] = structuredClone(override);
   }
-  const resolved = new Map(); const dependencies = new Map(); const visiting = [];
+  // Each colour's unrounded channels, so a mix of mixes rounds once.
+  const resolved = new Map(); const dependencies = new Map(); const visiting = []; const exact = new Map();
   const resolveToken = (tokenId) => {
     if (resolved.has(tokenId)) return resolved.get(tokenId);
     const definition = source.tokens[tokenId];
@@ -394,7 +425,7 @@ export function compilePureTokenGraph(source, { modes, responsive = false, overr
       if (LAYER_RANK[target.layer] > LAYER_RANK[definition.layer]) fail('MUXUI_TOKEN_LAYER_DIRECTION', `${tokenId} cannot alias forward to ${targetId}`, { tokenId, targetId });
       if (target.layer === definition.layer && definition.equivalence !== 'semantic-equivalence') fail('MUXUI_TOKEN_LAYER_DIRECTION', `${tokenId} same-layer alias requires an explicit equivalence`, { tokenId, targetId });
       if (target.type !== definition.type || target.unit !== definition.unit) fail('MUXUI_TOKEN_TYPE_MISMATCH', `${tokenId} and ${targetId} have incompatible type or unit`, { tokenId, targetId });
-      const resolvedTarget = resolveToken(targetId); value = resolvedTarget.value; decoration = { ...decoration, fluid: resolvedTarget.fluid, formula: resolvedTarget.formula, relative: resolvedTarget.relative, mix: resolvedTarget.mix, effect: resolvedTarget.effect }; dependencies.set(tokenId, [targetId]); sourceKind = 'alias';
+      const resolvedTarget = resolveToken(targetId); value = resolvedTarget.value; if (exact.has(targetId)) exact.set(tokenId, exact.get(targetId)); decoration = { ...decoration, fluid: resolvedTarget.fluid, formula: resolvedTarget.formula, relative: resolvedTarget.relative, mix: resolvedTarget.mix, effect: resolvedTarget.effect }; dependencies.set(tokenId, [targetId]); sourceKind = 'alias';
     } else {
       if (branch.formula?.kind === 'multiply') {
         const target = source.tokens[branch.formula.token];
@@ -409,14 +440,17 @@ export function compilePureTokenGraph(source, { modes, responsive = false, overr
       } else if (branch.mix) {
         // `token` is always a reference; `color` is a hex literal or a second reference.
         const targetIds = [branch.mix.token, ...(TOKEN_ID.test(branch.mix.color) ? [branch.mix.color] : [])];
-        const [left, right = branch.mix.color] = targetIds.map((targetId) => {
+        const [left, right = hexChannels(branch.mix.color)] = targetIds.map((targetId) => {
           const target = source.tokens[targetId];
           if (!target) fail('MUXUI_TOKEN_MIX_MISSING', `${tokenId} mix references missing ${targetId}`, { tokenId, targetId });
           if (LAYER_RANK[target.layer] > LAYER_RANK[definition.layer]) fail('MUXUI_TOKEN_LAYER_DIRECTION', `${tokenId} mix cannot reference forward to ${targetId}`, { tokenId, targetId });
           if (target.type !== 'color' || target.unit !== 'hex') fail('MUXUI_TOKEN_TYPE_MISMATCH', `${tokenId} mix target has incompatible type or unit`, { tokenId, targetId });
-          return resolveToken(targetId).value;
+          resolveToken(targetId);
+          return exact.get(targetId);
         });
-        value = mixColor(left, right, branch.mix.weight);
+        const mixed = mixChannels(left, right, branch.mix.weight);
+        exact.set(tokenId, mixed);
+        value = channelsHex(mixed);
         dependencies.set(tokenId, targetIds);
         sourceKind = override ? 'authoring-override' : 'mix';
       } else if (definition.type === 'transition') {
@@ -446,6 +480,7 @@ export function compilePureTokenGraph(source, { modes, responsive = false, overr
         sourceKind = override ? 'authoring-override' : 'composition';
       } else {
         validatePureLiteral(definition.type, definition.unit, branch.value, `tokens/${tokenId}`, fail); value = branch.value; dependencies.set(tokenId, []);
+        if (definition.type === 'color') exact.set(tokenId, hexChannels(value));
       }
     }
     // Static dimensions remain defaults; fluid recipes are opt-in.

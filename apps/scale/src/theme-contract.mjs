@@ -148,6 +148,10 @@ function settingsDocument(settings) {
 }
 function withSlug(document, slug) { return { ...document, id: `muxui:theme:${assertSlug(slug)}` }; }
 export function draftScaleDocument(settings, slug) { return withSlug(settingsDocument(settings), slug); }
+// The caption's name for a document's preset: looked up in its own family's list, so an id only the other family has is Custom.
+export function presetName({ family, presetId }) {
+  return (family === 'mono' ? MONO_PRESETS : STANDARD_PRESETS).find(([id]) => id === presetId)?.[1] ?? 'Custom';
+}
 export function presetSettings(family, presetId) {
   if (!['standard', 'mono'].includes(family)) throw new TypeError('MUXUI_SCALE_MODE_INVALID');
   const preset = (family === 'mono' ? MONO_PRESETS : STANDARD_PRESETS).find(([id]) => id === presetId);
