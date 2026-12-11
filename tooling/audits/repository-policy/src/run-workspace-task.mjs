@@ -71,7 +71,7 @@ function environmentFor(plan, options) {
   const environment = { ...process.env };
   // Only this runner's own generation step may mark prerequisites ready.
   delete environment[prerequisitesReadyVariable];
-  // An inherited selection, shard or Storybook address never narrows or redirects a package check.
+  // An inherited selection, shard, Storybook address or docs build never narrows or redirects a package check.
   const selectionKeys = [
     'MUXUI_STORYBOOK_AUDIT_PROOF',
     'MUXUI_STORYBOOK_FAMILIES',
@@ -80,6 +80,7 @@ function environmentFor(plan, options) {
     'MUXUI_STORYBOOK_STORY_IDS',
     'MUXUI_TEST_SHARD',
     'MUXUI_STORYBOOK_URL',
+    'MUXUI_DOCS_DIST',
   ];
   for (const key of selectionKeys) delete environment[key];
   if (plan.full) {

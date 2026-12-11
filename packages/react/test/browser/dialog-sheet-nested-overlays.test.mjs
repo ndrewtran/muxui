@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines } from './harness.mjs';
+import { waitOutDialogRefocus } from './dialog-refocus.mjs';
 import { countResizes, duringEntry, openInner, openSheet, popoverGap, readSheet, settledBox, slowDrag, waitForClosed, waitForFocus, waitForRest, withSheet } from './dialog-sheet-probes.mjs';
 
 // Cross-engine proof for overlays inside Dialog's sheet: a nested Popover sits above it and closes first, follows
@@ -13,6 +14,7 @@ for (const engine of browserEngines()) {
     await withSheet(engine, async ({ withPage }) => {
       await t.test('a Popover opened inside the sheet sits above it and closes first', () => withPage({}, async (page) => {
         await openSheet(page);
+        await waitOutDialogRefocus(page);
         await page.locator('#nested-trigger').click();
         const popover = page.locator('.muxui-popover');
         await popover.waitFor();

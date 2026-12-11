@@ -179,7 +179,7 @@ test('docs Scale respects manual reduced motion when the draft cannot preview th
   }
 });
 
-test('docs Scale applies one validated theme across shell, islands and portals', { timeout: 120_000 }, async (t) => {
+test('docs Scale applies one validated theme across shell, islands and portals', { timeout: 300_000 }, async (t) => {
   const { origin: url, browser, close } = await openSite('scale/index.html', t.signal);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();

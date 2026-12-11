@@ -174,7 +174,7 @@ jobs:
           - job: storybook-a11y
             timeout: 14
             storybook: a11y
-          # Its 130 s on CI, plus 200 s for the audits moved from storybook-a11y and three more Storybook starts.
+          # About two minutes of tests on CI, plus about two and a half for the audits moved out of storybook-a11y.
           - job: storybook
             timeout: 9
             storybook: other

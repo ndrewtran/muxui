@@ -10,18 +10,18 @@
 // Styling section is docs-styling.test.mjs.
 //
 // The recorder gives every wait a deadline that names the page and the step (the longest, rendering the previews, is 75s). spawnSync blocks
-// the event loop, so its own timeout is what bounds the run: 280s unsharded, as before the split, and 105s for a shard, longer than any one
+// the event loop, so its own timeout is what bounds the run: 105s, sharded or not (the whole sample takes 21 to 26s on CI), longer than any one
 // step's deadline so that a slow step fails by its name, and under the test's 120s.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { recordSample } from './docs-lists.mjs';
-import { parseShard, shard, shardLimit, shardVariable } from './shard.mjs';
+import { shard, shardVariable } from './shard.mjs';
 
-const recordWithin = parseShard(shardVariable) === null ? 280_000 : 105_000;
+const recordWithin = 105_000;
 
-test('recording the preview heights again gives the committed file', { timeout: shardLimit(300_000) }, () => {
+test('recording the preview heights again gives the committed file', { timeout: 120_000 }, () => {
 	// The sample (docs-lists.mjs) has the tall, the wrapping, the short and the two-column families; the page already reserves its heights, which is
 	// what a re-recording measures: it has to read the example and not its own reservation, or each recording would grow the file.
 	const sample = shard(import.meta.filename, recordSample, shardVariable);

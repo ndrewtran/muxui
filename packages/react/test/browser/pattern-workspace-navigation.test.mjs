@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { browserEngines, launchBrowser } from './harness.mjs';
 import { focusedStop, measureBox, measurePageFit, openBlock, pageWidths, patternVariant, ringWalk, startVariantServer } from './pattern-probes.mjs';
+import { waitOutDialogRefocus } from './dialog-refocus.mjs';
 import { pollUntil, warmUpServer } from './grid-list-probes.mjs';
 
 // Cross-engine proof that the workspace navigation block, loaded from its canonical
@@ -109,15 +110,6 @@ const expectMenuOnTop = (tab, name, message) => pollUntil(tab, (name) => {
 } });
 const expectFocusIn = (tab, selector, message) => pollUntil(tab, (selector) => document.querySelector(selector)?.contains(document.activeElement) === true, selector, { message, report: () => document.activeElement?.outerHTML.slice(0, 160) });
 const expectFocusLabel = (tab, label, message) => pollUntil(tab, (label) => document.activeElement?.getAttribute('aria-label') === label, label, { message, report: () => document.activeElement?.outerHTML.slice(0, 160) });
-// React Aria's useDialog refocuses a dialog 500ms after focusing it on mount, when focus is then on the dialog or the
-// body (so iOS VoiceOver announces it). A menu closing inside the dialog leaves focus on the body for one frame before
-// returning it to its button, and a refocus landing in that frame keeps focus on the dialog instead. No person closes a
-// menu that fast, so before a test does, it waits from the moment the dialog takes focus until that timer has run: a page
-// timer started after it, with a longer delay, runs after it even on a loaded machine.
-async function waitOutDialogRefocus(tab) {
-  await pollUntil(tab, () => document.querySelector('[role="dialog"]')?.contains(document.activeElement) === true, undefined, { message: 'the dialog takes focus', report: () => document.activeElement?.outerHTML.slice(0, 120) });
-  await tab.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 600); }));
-}
 const toggleButton = (tab) => tab.getByRole('button', { name: 'Toggle sidebar' });
 // A key press makes React Aria treat the next focus as keyboard focus, which is what shows a tooltip.
 const focusByKeyboard = async (tab, selector) => { await tab.keyboard.press('Escape'); await tab.locator(selector).focus(); };

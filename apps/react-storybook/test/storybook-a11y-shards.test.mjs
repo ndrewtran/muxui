@@ -55,6 +55,18 @@ test('every sharded file\'s shards each check something and together check every
   assert.deepEqual(shardOf(auditedFamilies, testShard({})), auditedFamilies.toSorted(), 'without a shard every family is audited');
 });
 
+// The test above deals each list through the helper itself, so it passes even when a file never calls it: such a file runs its whole
+// list in every shard, and storybook.test.mjs without its final registerShard() registers nothing in any shard and passes.
+test('every sharded file takes its own shard, and storybook.test.mjs registers its share last', () => {
+  for (const name of Object.keys(shardedFiles)) {
+    // Comment lines dropped, so a call that is commented out does not count.
+    const code = readFileSync(resolve(testDirectory, name), 'utf8').split('\n').filter((line) => !/^\s*\/\//u.test(line)).join('\n');
+    assert.match(code, /\bfileShard\(import\.meta\.filename\)/u, `${name} calls fileShard(import.meta.filename)`);
+  }
+  const storybook = readFileSync(resolve(testDirectory, 'storybook.test.mjs'), 'utf8').trimEnd();
+  assert.ok(storybook.endsWith('\nregisterShard();'), 'the last statement of storybook.test.mjs is registerShard();');
+});
+
 test('a shard that is not i/n with 1 <= i <= n fails by name', () => {
   for (const value of ['0/20', '21/20', '1/0', '1', 'a/b', '1/20/3']) {
     assert.throws(() => testShard({ MUXUI_TEST_SHARD: value }), /MUXUI_TEST_SHARD_INVALID/u, value);
