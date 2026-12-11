@@ -21,10 +21,10 @@
  * What the round trip normalizes or drops (once; a second round trip changes nothing):
  * - Reading: soft line breaks become spaces; spaces and tabs at the start of a line go, and so do those written at its
  *   end, though a character reference for one there stays text, except at the start or end of a block or after a hard
- *   break, where writing it back would take a reference for every such space; a hard break that ends a block goes and one in a
- *   heading becomes a space; link and image titles go; an image is a block, so one inside a paragraph splits it and one
- *   inside a link or heading becomes its description; a description is plain text of at
- *   most 1,000 characters; inline code takes no other formatting; a fence's info string keeps its first word as the
+ *   break, where writing it back would take a reference for every such space; a hard break that ends a block goes and
+ *   one in a heading becomes a space; link and image titles go; an image is a block, so one inside a paragraph splits
+ *   it and one inside a link or heading becomes its description; a description is plain text of at most 1,000
+ *   characters; inline code takes no other formatting; a fence's info string keeps its first word as the
  *   language; indented code has no language; an ordered list from 0 starts at 1; tight and loose lists read alike; a
  *   list item that starts with another block gets an empty first paragraph; raw HTML stays literal text, an HTML
  *   block or a table keeping its lines as hard breaks; other syntax outside the subset (footnotes, task lists,
@@ -41,9 +41,10 @@
  *   touches from outside, gives up that space or punctuation, as Markdown cannot open or close it there. Where a
  *   paragraph still would not read back as written, each stretch between the spaces of its plain text that would not
  *   is written with the marks that go on past others closed and opened again around them, or inside a link they go on
- *   around, or with strike placed the other way, and failing that drops its italic, then strike, then bold, until it does, so the rest of the paragraph keeps
- *   its formatting. So italic and strike that start together right after a letter lose the italic, inside a link as
- *   outside one, as when `[&#97;~~*b*~~](…)` reads its character reference as a letter.
+ *   around, or with strike placed the other way, and failing that drops its italic, then strike, then bold, until it
+ *   does, so the rest of the paragraph keeps its formatting. So italic and strike that start together right after a
+ *   letter lose the italic, inside a link as outside one, as when `[&#97;~~*b*~~](…)` reads its character reference as
+ *   a letter.
  */
 import type { TextEditorBlockNode, TextEditorDocument, TextEditorInlineNode, TextEditorListItemNode, TextEditorMark } from './index.ts';
 import { normalizeAddress } from './text-editor-address.ts';
@@ -1018,8 +1019,8 @@ function readsAs(markdown: string, runs: readonly Run[], heading: boolean): bool
 /**
  * The runs as Markdown in each delimiter style, then in each again reopening, then reopening with links apart where a
  * link holds a mark, all of them again with strike placed the other way where it opens and closes with another mark,
- * then with italic, strike and bold dropped in turn from `drops`, until one reads back as written,
- * and the runs it holds; links and code always hold, so the last attempt, with no emphasis left, is the fallback.
+ * then with italic, strike and bold dropped in turn from `drops`, until one reads back as written, and the runs it
+ * holds; links and code always hold, so the last attempt, with no emphasis left, is the fallback.
  */
 function writeRuns(runs: readonly Run[], heading: boolean, lineStart: boolean, drops: readonly (readonly EmphasisMark[])[]): { markdown: string; written: readonly Run[] } {
   let fallback: { markdown: string; written: readonly Run[] } = { markdown: '', written: runs };
