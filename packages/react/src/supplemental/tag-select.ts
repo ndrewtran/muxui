@@ -125,7 +125,7 @@ function AnimatedTagChip({ item, index, active, size, disabled, label, tagButton
     'aria-label': labels.tagSelectRemove(label),
     onActivate: () => onRemove(item.id),
     onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => onKeyDown(event, item.id, index),
-  }, h(XIcon, { className: 'muxui-tag-select__remove-icon', size: 14, 'aria-hidden': true, focusable: 'false' })));
+  }, h(XIcon, { className: 'muxui-tag-select__remove-icon', size: 12, 'aria-hidden': true, focusable: 'false' })));
 }
 
 const TagSelectItemPart: ForwardRefExoticComponent<TagSelectItemProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ React.forwardRef<HTMLDivElement, TagSelectItemProps>(function TagSelectItem({ disabled = false, textValue, className, ...props }, ref) {
