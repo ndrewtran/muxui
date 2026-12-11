@@ -116,7 +116,7 @@ for (const engine of browserEngines()) {
       ]) {
         const { tab, context } = await open(query, options);
         try {
-          const widths = await tab.evaluate(sampleWidths, '.muxui-sidebar__toggle');
+          const widths = await withDeadline(tab.evaluate(sampleWidths, '.muxui-sidebar__toggle'), 10_000, 'the sidebar fold widths');
           const [expanded, rail] = [Math.max(...widths), Math.min(...widths)];
           const between = widths.filter((width) => width > rail + 2 && width < expanded - 2);
           const duration = (await read(tab)).transition;
