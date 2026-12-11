@@ -134,6 +134,9 @@ test('a CSS rotation, clockwise, becomes a Figma rotation, counter-clockwise, fr
   const compiled = compileComponentSpec({ resolvedSets: [turningResolved], measurements: [measured], source, exported });
   const root = (key) => compiled.families[0].variants.find((variant) => variant.key === key).node;
   assert.deepEqual(['variant=primary,state=rest', 'variant=primary,state=hovered', 'variant=ghost,state=rest'].map((key) => root(key).rotation), [-90, 90, undefined]);
+  // A declared transform without its computed value fails rather than drawing none.
+  const tokenOnly = syntheticMeasurement(turningResolved, (variant, part, longhand) => (part === 'root' && longhand === 'transform' ? { kind: 'token', token: 'semantic.motion.squash', rule: '.muxui-button' } : undefined));
+  assert.throws(() => compileComponentSpec({ resolvedSets: [turningResolved], measurements: [tokenOnly], source, exported }), /MUXUI_FIGMA_COMPONENTS_TRANSFORM: button variant=primary,state=rest root declares transform but the measurement has no computed value/u);
 });
 
 test('a set compiles its component properties, the layers that reference them, explicit modes, nested instances and record-axis columns', () => {
