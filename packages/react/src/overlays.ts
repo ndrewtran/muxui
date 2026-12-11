@@ -815,35 +815,70 @@ function useScrollTabStop(ref: RefObject<HTMLElement | null>, enabled: boolean) 
   return enabled && tabStop;
 }
 
-// Which way each key scrolls a focused scroller, and the one modifier (or none, '') it still scrolls with: Cmd or Option
-// with an arrow on macOS (to an end, by a page), Ctrl with Home or End elsewhere. Any other combination, such as
-// Alt+Left (history), Alt+Home (home page) or Ctrl+Page Down (next tab), is not a scroll key. Space scrolls down, and
-// up with Shift; Shift is ignored on the other keys.
+// Which way each key scrolls a focused scroller, along which axis, and the one modifier (or none, '') it still scrolls
+// with: Cmd or Option with Up or Down on macOS (to an end, by a page), Ctrl with Home or End elsewhere. Any other
+// combination, such as Alt+Left (history), Alt+Home (home page) or Ctrl+Page Down (next tab), is not a scroll key.
+// Space scrolls down, and up with Shift; Shift is ignored on the other keys. Left and Right are physical directions.
 const SCROLL_KEYS = new Map([
-  ['ArrowDown', { direction: 1, modifiers: ['', 'Alt', 'Meta'] }],
-  ['ArrowUp', { direction: -1, modifiers: ['', 'Alt', 'Meta'] }],
-  ['End', { direction: 1, modifiers: ['', 'Control'] }],
-  ['Home', { direction: -1, modifiers: ['', 'Control'] }],
-  ['PageDown', { direction: 1, modifiers: [''] }],
-  ['PageUp', { direction: -1, modifiers: [''] }],
-  [' ', { direction: 1, modifiers: [''] }],
+  ['ArrowDown', { vertical: true, direction: 1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['ArrowUp', { vertical: true, direction: -1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['ArrowRight', { vertical: false, direction: 1, modifiers: [''] }],
+  ['ArrowLeft', { vertical: false, direction: -1, modifiers: [''] }],
+  ['End', { vertical: true, direction: 1, modifiers: ['', 'Control'] }],
+  ['Home', { vertical: true, direction: -1, modifiers: ['', 'Control'] }],
+  ['PageDown', { vertical: true, direction: 1, modifiers: [''] }],
+  ['PageUp', { vertical: true, direction: -1, modifiers: [''] }],
+  [' ', { vertical: true, direction: 1, modifiers: [''] }],
 ]);
 
-/** Firefox passes a scroll key pressed on a focused scroller at either end to the page despite overscroll containment,
- * and React Aria closes a non-modal Popover when the page scrolls, so such a key on the surface itself is cancelled. */
+/** How far `element` scrolls along an axis: its range, and where it is in it, from 0 at the top or left. */
+function scrollPosition(element: Element, vertical: boolean) {
+  if (vertical) return { range: element.scrollHeight - element.clientHeight, at: element.scrollTop };
+  const range = element.scrollWidth - element.clientWidth;
+  // Right to left, scrollLeft runs from 0 at the start (the right) down to minus the range.
+  return { range, at: getComputedStyle(element).direction === 'rtl' ? range + element.scrollLeft : element.scrollLeft };
+}
+
+/** Whether `element` scrolls along an axis and has room to move `direction` (1 down or right, -1 up or left). */
+function canScroll(element: Element, vertical: boolean, direction: number) {
+  const overflow = vertical ? getComputedStyle(element).overflowY : getComputedStyle(element).overflowX;
+  const { range, at } = scrollPosition(element, vertical);
+  // One pixel of slack, as the Tab stop measure; at a fractional zoom a scroller can rest short of the rounded range at
+  // its end, so the last 2px count as the end.
+  return /auto|scroll/u.test(overflow) && range > 1 && (direction < 0 ? at > 2 : at < range - 2);
+}
+
+/** Whether the focused element uses `key` itself: any key in a field, Space on a native control it presses. */
+function keyUsedByTarget(target: Element, key: string) {
+  if (target instanceof HTMLElement && target.isContentEditable) return true;
+  if (target.matches('input[type=checkbox], input[type=button], input[type=submit], input[type=reset], input[type=image]')) return key === ' ';
+  if (target.matches('input, textarea, select, audio[controls], video[controls]')) return true;
+  return key === ' ' && target.matches('button, summary');
+}
+
+/**
+ * Firefox and WebKit pass a scroll key at either end of a scroller to the page despite overscroll containment, and React
+ * Aria closes a non-modal Popover when the page scrolls, so a key that would carry past the end of a scrolling Popover
+ * or preview is cancelled, whether the surface or something inside it has focus. A key passes when the focused element
+ * uses it, a handler already took it, or a scroller between the focus and the surface can still move that way. Keys from
+ * a nested overlay in another portal reach this handler through React but are not inside the surface, and pass.
+ */
 function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
-  const surface = event.currentTarget;
+  const surface = event.currentTarget.closest('.muxui-popover, .muxui-preview-trigger');
+  const target = event.target;
   const scrollKey = SCROLL_KEYS.get(event.key);
   // Two or more held modifiers concatenate to a name no key lists.
   const modifier = `${event.ctrlKey ? 'Control' : ''}${event.altKey ? 'Alt' : ''}${event.metaKey ? 'Meta' : ''}`;
-  if (event.target !== surface || !scrollKey?.modifiers.includes(modifier)) return;
+  if (!surface || !(target instanceof Element) || !surface.contains(target) || event.defaultPrevented || !scrollKey?.modifiers.includes(modifier)) return;
+  if (keyUsedByTarget(target, event.key)) return;
+  const { vertical } = scrollKey;
   const direction = event.key === ' ' && event.shiftKey ? -1 : scrollKey.direction;
-  const range = surface.scrollHeight - surface.clientHeight;
-  // The same pixel of slack as the Tab stop measure: content that fits is left alone, as the page's own to scroll.
-  if (range <= 1) return;
-  // At a fractional zoom the surface can rest short of the rounded range at its end, so the last 2px count as the end
-  // and a key pressed there does nothing rather than reach the page.
-  if (direction < 0 ? surface.scrollTop <= 2 : surface.scrollTop >= range - 2) event.preventDefault();
+  // Content that fits is left alone, as the page's own to scroll.
+  if (scrollPosition(surface, vertical).range <= 1) return;
+  for (let node: Element | null = target; node; node = node === surface ? null : node.parentElement) {
+    if (canScroll(node, vertical, direction)) return;
+  }
+  event.preventDefault();
 }
 
 function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
@@ -859,7 +894,7 @@ function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCaptur
   }, [modal, surfaceRef]);
   // A stable scope releases containment without resetting consumer content.
   // The enclosing RAC Popover remains the focus-restoration owner.
-  // A modal Popover needs no scroll key handling: React Aria locks the page's scroll while it is open.
+  // A modal Popover needs no scroll key containment: React Aria locks the page's scroll while it is open.
   return React.createElement(FocusScope, {
     contain: modal,
     children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: tabStop ? 0 : -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding, onKeyDown: modal ? undefined : containScrollKeys }, children),

@@ -13,12 +13,13 @@ function paragraphs(count) {
 
 /**
  * A Popover named Details whose content is `text` (30 paragraphs), `text-short` (8, which fit a tall window), or the
- * tall text plus one link (`link`), a textarea (`textarea`), or a disabled button and a span with tabIndex -1
- * (`disabled`), with an optional `colorScheme`. Fixed #before and #after buttons sit either side of the trigger, in
- * view, with tabindex 0 so WebKit's default Tab reaches them; the page below is taller than the window.
- * window.setModal(boolean) changes the Popover's mode while it is open.
+ * tall text plus one link (`link`), a textarea (`textarea`), a disabled button and a span with tabIndex -1
+ * (`disabled`), a button that counts its presses in window.presses (`button`), a scrolling region with its own Tab stop
+ * (`inner`), or a line too wide for the surface and one that scrolls sideways in `dir`, on a page as wide (`wide`), with an optional `colorScheme`. Fixed
+ * #before and #after buttons sit either side of the trigger, in view, with tabindex 0 so WebKit's default Tab reaches
+ * them; the page below is taller than the window. window.setModal(boolean) changes the Popover's mode while it is open.
  */
-export function OverlayTabStopFixture({ content = 'text', modal: initialModal = false, colorScheme }) {
+export function OverlayTabStopFixture({ content = 'text', modal: initialModal = false, colorScheme, dir }) {
   const [modal, setModal] = React.useState(initialModal);
   React.useEffect(() => {
     window.setModal = setModal;
@@ -30,11 +31,15 @@ export function OverlayTabStopFixture({ content = 'text', modal: initialModal = 
     content === 'textarea' && h('textarea', { key: 'textarea', id: 'note', 'aria-label': 'Note', rows: 2 }),
     content === 'disabled' && h('button', { key: 'button', id: 'disabled-button', type: 'button', disabled: true }, 'Approve'),
     content === 'disabled' && h('span', { key: 'span', id: 'untabbable', tabIndex: -1 }, 'Not in the Tab order'),
+    content === 'button' && h('button', { key: 'inside', id: 'inside', type: 'button', onClick: () => { window.presses = (window.presses ?? 0) + 1; } }, 'Approve'),
+    content === 'inner' && h('div', { key: 'inner', id: 'inner', tabIndex: 0, role: 'region', 'aria-label': 'History', style: { height: '80px', overflowY: 'auto' } }, paragraphs(4)),
+    content === 'wide' && h('p', { key: 'wide', style: { whiteSpace: 'nowrap' } }, `${SENTENCE} ${SENTENCE} ${SENTENCE}`),
+    content === 'wide' && h('pre', { key: 'code', id: 'code', tabIndex: 0, dir, style: { overflowX: 'auto' } }, `${SENTENCE} ${SENTENCE} ${SENTENCE}`),
   ];
   return h('main', null,
     h('header', { style: { position: 'fixed', top: 0, insetInline: 0, display: 'flex', gap: '16px', padding: '8px 16px' } },
       h('button', { id: 'before', type: 'button', tabIndex: 0 }, 'Before'),
       h(Popover, { 'aria-label': 'Details', trigger: h(Button, { id: 'trigger' }, 'Open details'), modal, colorScheme }, body),
       h('button', { id: 'after', type: 'button', tabIndex: 0 }, 'After')),
-    h('div', { style: { height: '2400px' } }));
+    h('div', { style: { height: '2400px', width: content === 'wide' ? '3000px' : undefined } }));
 }
