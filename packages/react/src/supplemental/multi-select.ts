@@ -144,8 +144,9 @@ const MultiSelectRoot: MultiSelectRootComponent = /*#__PURE__*/ React.forwardRef
   // As React Aria's Select does, the trigger is named by its visible value text, then the field's name, so a
   // screen reader hears the selection or placeholder. An aria-label is reached through the trigger's own id.
   // While the popup is open React Aria makes the page inert, and Chromium then reads no text from a label outside
-  // it, so the dialog is named by a string: the aria-label first, as the trigger is, then a string label.
-  const dialogLabel = ariaLabel ?? (typeof label === 'string' ? label : undefined);
+  // it, so the dialog follows the trigger's order but by string where it can: a caller's aria-labelledby, then the
+  // aria-label, then a string label, then the label's id.
+  const dialogLabel = ariaLabelledby ? undefined : ariaLabel ?? ((typeof label === 'string' && label) || undefined);
   const triggerLabelledBy = [valueId, fieldLabelledBy ?? (ariaLabel === undefined ? undefined : triggerId)].filter(Boolean).join(' ');
   // aria-required is unsupported on a button and aria-invalid is deprecated there (WAI-ARIA 1.2),
   // and React Aria's Button filters both out. Like React Aria's own fields, state is described

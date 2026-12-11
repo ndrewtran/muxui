@@ -233,7 +233,8 @@ test('MultiSelect names its trigger and popup in Chromium\'s accessibility tree'
     const cases = [
       ['label', 'Select Colours', 'Colours'],
       ['required', 'Select Stack', 'Stack'],
-      ['labelledby', 'Select External', 'Tags'],
+      // The dialog follows the caller's aria-labelledby, whose text Chromium drops while the page is inert.
+      ['labelledby', 'Select External', ''],
       ['aria-label', 'Select Filters', 'Filters'],
       ['both', 'Select Area', 'Area'],
       ['none', 'Select', ''],
