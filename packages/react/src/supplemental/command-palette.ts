@@ -274,6 +274,8 @@ type CommandPaletteContextValue = {
   size: CommandPaletteSize;
   closeOnSelect: boolean;
   triggerRef: RefObject<HTMLButtonElement | null>;
+  /** The Root's element, where a Backdrop with no trigger takes reduced motion from. */
+  rootRef: RefObject<HTMLDivElement | null>;
 };
 const CommandPaletteContext = React.createContext<CommandPaletteContextValue | null>(null);
 const COMMAND_PALETTE_SIZES: ReadonlySet<string> = new Set(['sm', 'md', 'lg']);
@@ -310,9 +312,11 @@ const CommandPaletteRoot = /*#__PURE__*/ React.forwardRef<HTMLDivElement, Comman
   const controlled = open !== undefined;
   const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
   const triggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const setRootRef = React.useCallback((node: HTMLDivElement | null) => { rootRef.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }, [ref]);
   const currentOpen = controlled ? open : internalOpen;
   const setOpen = (next: boolean) => { if (!controlled) setInternalOpen(next); onOpenChange?.(next); };
-  return h(CommandPaletteContext.Provider, { value: { open: currentOpen, setOpen, size: resolvedSize, closeOnSelect, triggerRef } }, h('div', { ...props, ref, className: cx('muxui-command-palette', resolvedSize !== 'md' && `muxui-command-palette--${resolvedSize}`, className), 'data-muxui-size': resolvedSize, 'data-muxui-state-open': dataState(currentOpen) }, children));
+  return h(CommandPaletteContext.Provider, { value: { open: currentOpen, setOpen, size: resolvedSize, closeOnSelect, triggerRef, rootRef } }, h('div', { ...props, ref: setRootRef, className: cx('muxui-command-palette', resolvedSize !== 'md' && `muxui-command-palette--${resolvedSize}`, className), 'data-muxui-size': resolvedSize, 'data-muxui-state-open': dataState(currentOpen) }, children));
 });
 const CommandPaletteTrigger = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, CommandPaletteTriggerProps>(function CommandPaletteTrigger({ disabled = false, onActivate, className, ...props }, ref) {
   const { setOpen, size, triggerRef } = useCommandPart('Trigger');
@@ -320,8 +324,8 @@ const CommandPaletteTrigger = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, 
   return h(AriaButton, { ...(props as AriaButtonProps), ref: setRef, isDisabled: disabled, onPress: (event) => { pressHandler(onActivate)?.(event); setOpen(true); }, ...{ 'data-muxui-size': size }, className: cx('muxui-command-palette__trigger', className) });
 });
 const CommandPaletteBackdrop = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteBackdropProps>(function CommandPaletteBackdrop({ dismissable = true, scrim = false, className, ...props }, ref) {
-  const { open, setOpen, triggerRef } = useCommandPart('Backdrop');
-  return h(MotionModalBackdropForwardRef, { ...props, ref, triggerRef, isOpen: open, onOpenChange: setOpen, isDismissable: dismissable, className: cx('muxui-command-palette__backdrop', !scrim && 'muxui-command-palette__backdrop--transparent', className), originClassName: 'muxui-command-palette__motion-origin' });
+  const { open, setOpen, triggerRef, rootRef } = useCommandPart('Backdrop');
+  return h(MotionModalBackdropForwardRef, { ...props, ref, triggerRef, isOpen: open, onOpenChange: setOpen, isDismissable: dismissable, className: cx('muxui-command-palette__backdrop', !scrim && 'muxui-command-palette__backdrop--transparent', className), declarationRef: rootRef });
 });
 const CommandPalettePopup = /*#__PURE__*/ React.forwardRef<HTMLElement, CommandPalettePopupProps>(function CommandPalettePopup({ translucent = false, className, children, ...props }, ref) {
   // className reaches the dialog inside the popup, so the translucent modifier is the popup's own prop. A translucent
