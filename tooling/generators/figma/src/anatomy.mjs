@@ -109,13 +109,15 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 /**
  * @typedef {string
  *   | { prop: string, name?: string, values?: string[], default?: string }
- *   | { name: string, values: Record<string, Record<string, unknown>>, default?: string }} AxisSpec
+ *   | { name: string, values: Record<string, Record<string, unknown>>, order?: string[], default?: string }} AxisSpec
  *   A catalog prop (its name capitalised unless `name` is given; `values`
  *   picks and orders a subset and must include the catalog default; `default`
  *   names the default variant's value, which without `values` leads; it is
  *   needed when the catalog states no default, and with `values` may only
  *   repeat a catalog default), or a record axis mapping
- *   each value to fixture props. With `values`, the default is the catalog
+ *   each value to fixture props (`order` lists its values when JavaScript
+ *   would reorder the object's keys, as it puts integer keys such as `3`
+ *   first). With `values`, the default is the catalog
  *   default, else `default`, else the first value: the library lists Size as
  *   sm, md, lg with md as the default variant's. A library default that
  *   differs from React's is a `defaultVariant` exception, never a record
@@ -324,6 +326,9 @@ function validateComponent(component, fail) {
     // One value is allowed: the library makes some components sets of one variant (Default=Default).
     if (!isObject(axis.values) || Object.keys(axis.values).length < 1 || Object.values(axis.values).some((props) => !isObject(props))) {
       fail(`${at}.values`, 'a record axis must map at least one value to fixture props');
+    }
+    if (axis.order !== undefined && (!Array.isArray(axis.order) || axis.order.length !== Object.keys(axis.values).length || new Set(axis.order).size !== axis.order.length || axis.order.some((value) => !Object.hasOwn(axis.values, value)))) {
+      fail(`${at}.order`, 'must list each record axis value once');
     }
     if (axis.default !== undefined && !Object.hasOwn(axis.values, axis.default)) fail(`${at}.default`, 'must be one of the record axis values');
     return claim(axis.name, at);
@@ -541,7 +546,8 @@ export function resolveAxes(family, component, { catalogRecord, reactTypes }) {
   if (!api) throw new AnatomyError(family, 'family', 'catalog record has no web.react binding');
   const axes = component.axes.map((spec) => {
     if (typeof spec !== 'string' && spec.prop === undefined) {
-      return { key: axisKey(spec.name), name: spec.name, values: Object.keys(spec.values), default: spec.default ?? Object.keys(spec.values)[0], props: spec.values };
+      const values = spec.order ?? Object.keys(spec.values);
+      return { key: axisKey(spec.name), name: spec.name, values, default: spec.default ?? values[0], props: spec.values };
     }
     const { prop, name, values: listed, default: named } = typeof spec === 'string' ? { prop: spec } : spec;
     if (!api.props.includes(prop)) fail(`axes.${prop}`, `is not a web.react prop in the catalog record (${api.props.join(', ')})`);

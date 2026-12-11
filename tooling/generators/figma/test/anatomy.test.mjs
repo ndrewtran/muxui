@@ -386,3 +386,14 @@ test('statePosition puts the State property among the variant properties, as Mul
   const spec = compileComponentSpec({ resolvedSets: [set], measurements: [syntheticMeasurement(set)], source, exported: compileFigmaExport({ source }) });
   assert.deepEqual(spec.families[0].properties.map(({ name }) => name), ['State', 'Variant']);
 });
+
+test('a record axis lists its values in `order` when JavaScript would reorder them', () => {
+  // select-native's NativeSize: an integer key comes first in an object whatever its place.
+  const values = { sm: {}, md: {}, 3: { size: 3 } };
+  assert.deepEqual(Object.keys(values), ['3', 'sm', 'md']);
+  const set = resolveOne(withComponent(() => ({ axes: [{ name: 'Native size', values, order: ['sm', 'md', '3'] }], preview: [] })));
+  assert.deepEqual([set.variants.filter(({ state }) => state === 'rest').map(({ axes }) => axes['native-size']), set.defaultVariant.axes['native-size']], [['sm', 'md', '3'], 'sm']);
+  for (const order of [['sm', 'md'], ['sm', 'md', '3', 'sm'], ['sm', 'md', 'lg']]) {
+    rejects(withComponent(() => ({ axes: [{ name: 'Native size', values, order }] })), /axes\[0\]\.order: must list each record axis value once/u);
+  }
+});
