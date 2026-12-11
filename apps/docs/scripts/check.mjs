@@ -1,4 +1,8 @@
+// ci-needs: docs-dist
+// The docs check: the type check, the unit tests, a build, and the contracts of the built site. With MUXUI_DOCS_DIST set to a build, the
+// contracts read that build and the check builds nothing; without it, it builds into a temporary directory of its own and removes it.
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { withTemporaryBuildDirectory } from './temporary-build.mjs';
 
@@ -15,26 +19,37 @@ function runNode(label, args) {
 	if (result.status !== 0) throw new Error(`${label} failed with exit code ${result.status ?? 'unknown'}.`);
 }
 
+/** Runs every step; `build(outputDirectory)` is called where the build belongs, and the contracts then read `outputDirectory`. */
+function check(outputDirectory, build) {
+	runNode('Astro type check', [astroCli, 'check']);
+	runNode('Temporary docs build lifecycle', ['--test', resolve(docsRoot, 'test/temporary-build.test.mjs')]);
+	runNode('Catalog docs contract', [resolve(import.meta.dirname, 'check-docs.mjs')]);
+	runNode('Component navigation categories', ['--test', resolve(docsRoot, 'test/component-navigation.test.mjs')]);
+	runNode('Component reference projection', ['--test', resolve(docsRoot, 'test/component-reference.test.mjs')]);
+	runNode('Typed API reference view', ['--test', resolve(docsRoot, 'test/api-reference.test.mjs')]);
+	runNode('Guide links to other families', ['--test', resolve(docsRoot, 'test/guide-links.test.mjs')]);
+	runNode('Installation tested profile', ['--test', resolve(docsRoot, 'test/compatibility-profile.test.mjs')]);
+	runNode('Blocks loader parity', ['--test', resolve(docsRoot, 'test/blocks-loader.test.mjs')]);
+	build(outputDirectory);
+	runNode('Rendered source contract', [resolve(import.meta.dirname, 'check-rendered-source.mjs'), outputDirectory]);
+	runNode('Component reference contract', [resolve(import.meta.dirname, 'check-component-sections.mjs'), outputDirectory]);
+	runNode('Ledger record pins', [resolve(import.meta.dirname, 'check-reference-records.mjs'), outputDirectory]);
+	runNode('Shared guidance contract', [resolve(import.meta.dirname, 'check-shared-guidance.mjs'), outputDirectory]);
+	runNode('Blocks contract', [resolve(import.meta.dirname, 'check-blocks.mjs'), outputDirectory]);
+	runNode('Navigation contract', [resolve(import.meta.dirname, 'check-navigation.mjs'), outputDirectory]);
+	runNode('Token path contract', ['--experimental-strip-types', resolve(import.meta.dirname, 'check-token-path.mjs'), outputDirectory]);
+}
+
 try {
-	await withTemporaryBuildDirectory('muxui-docs-check-', (outputDirectory) => {
-		runNode('Astro type check', [astroCli, 'check']);
-		runNode('Temporary docs build lifecycle', ['--test', resolve(docsRoot, 'test/temporary-build.test.mjs')]);
-		runNode('Catalog docs contract', [resolve(import.meta.dirname, 'check-docs.mjs')]);
-		runNode('Component navigation categories', ['--test', resolve(docsRoot, 'test/component-navigation.test.mjs')]);
-		runNode('Component reference projection', ['--test', resolve(docsRoot, 'test/component-reference.test.mjs')]);
-		runNode('Typed API reference view', ['--test', resolve(docsRoot, 'test/api-reference.test.mjs')]);
-		runNode('Guide links to other families', ['--test', resolve(docsRoot, 'test/guide-links.test.mjs')]);
-		runNode('Installation tested profile', ['--test', resolve(docsRoot, 'test/compatibility-profile.test.mjs')]);
-		runNode('Blocks loader parity', ['--test', resolve(docsRoot, 'test/blocks-loader.test.mjs')]);
-		runNode('Astro build', [astroCli, 'build', '--outDir', outputDirectory]);
-		runNode('Rendered source contract', [resolve(import.meta.dirname, 'check-rendered-source.mjs'), outputDirectory]);
-		runNode('Component reference contract', [resolve(import.meta.dirname, 'check-component-sections.mjs'), outputDirectory]);
-		runNode('Ledger record pins', [resolve(import.meta.dirname, 'check-reference-records.mjs'), outputDirectory]);
-		runNode('Shared guidance contract', [resolve(import.meta.dirname, 'check-shared-guidance.mjs'), outputDirectory]);
-		runNode('Blocks contract', [resolve(import.meta.dirname, 'check-blocks.mjs'), outputDirectory]);
-		runNode('Navigation contract', [resolve(import.meta.dirname, 'check-navigation.mjs'), outputDirectory]);
-		runNode('Token path contract', ['--experimental-strip-types', resolve(import.meta.dirname, 'check-token-path.mjs'), outputDirectory]);
-	});
+	const sharedBuild = process.env.MUXUI_DOCS_DIST;
+	if (sharedBuild) {
+		// A build someone else made and owns: read it, never build into it or remove it.
+		const outputDirectory = resolve(sharedBuild);
+		if (!existsSync(resolve(outputDirectory, 'index.html'))) throw new Error(`MUXUI_DOCS_DIST is ${outputDirectory}, which holds no docs build.`);
+		check(outputDirectory, () => {});
+	} else {
+		await withTemporaryBuildDirectory('muxui-docs-check-', (outputDirectory) => check(outputDirectory, () => runNode('Astro build', [astroCli, 'build', '--outDir', outputDirectory])));
+	}
 } catch (error) {
 	console.error(error instanceof Error ? error.message : error);
 	process.exitCode = 1;

@@ -46,7 +46,7 @@ async function withPage(run) {
 	}
 }
 
-test('a layout that stays the same settles within about the quiet window after frames stop', { timeout: 60_000 }, async () => {
+test('a layout that stays the same settles within about the quiet window after frames stop', async () => {
 	await withPage(async (page) => {
 		await stopFrames(page, 4);
 		// Generous for a shared machine, and far below the 45s the step waited for before (it settles in about 200ms).
@@ -55,7 +55,7 @@ test('a layout that stays the same settles within about the quiet window after f
 	});
 });
 
-test('a layout still changing without frames does not settle, and gives up on time with the report of the page', { timeout: 60_000 }, async () => {
+test('a layout still changing without frames does not settle, and gives up on time with the report of the page', async () => {
 	await withPage(async (page) => {
 		await stopFrames(page, 4, true);
 		const failure = await deadline('giving up without frames', settle(page, 'settling', 1000).then(() => null, (error) => error), 10_000);

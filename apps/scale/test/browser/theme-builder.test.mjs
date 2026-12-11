@@ -8,6 +8,7 @@ import { createServer } from 'vite';
 import { DEFAULT_SETTINGS, STANDARD_PRESETS, MONO_PRESETS, createScaleDocument, validateScaleDocument } from '../../src/theme-contract.mjs';
 import { createScaleThemeMiddleware } from '../../src/theme-server.mjs';
 import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
+import { deadline } from './deadlines.mjs';
 
 const appRoot = resolve(import.meta.dirname, '../..');
 const repositoryRoot = resolve(appRoot, '../..');
@@ -19,7 +20,7 @@ async function settingsIn(page) {
 async function ready(page, url) {
   await page.goto(url);
   await page.getByRole('heading', { name: 'Scale', exact: true }).waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await deadline('loading the fonts', page.evaluate(() => document.fonts.ready), 5000);
 }
 
 async function editor(page, name) {
@@ -175,7 +176,7 @@ async function verifyPreviewColours(page, url) {
   }
 }
 
-test('Scale supports live theme editing, lossless import/export and guarded save/load in a browser', { timeout: 90_000 }, async () => {
+test('Scale supports live theme editing, lossless import/export and guarded save/load in a browser', async () => {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'muxui-scale-browser-'));
   let middleware;
   const server = await createServer({

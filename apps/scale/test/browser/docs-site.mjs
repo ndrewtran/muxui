@@ -1,5 +1,6 @@
 // What the docs browser proofs (docs-*.test.mjs) share: the built site served over HTTP, the Chrome that opens it, and the waits and the pool the
-// Styling proofs use. Run `pnpm --filter @muxui/docs build` first; the proofs read `apps/docs/dist`.
+// Styling proofs use. Run `pnpm --filter @muxui/docs build` first; the proofs read `apps/docs/dist`, or the build in MUXUI_DOCS_DIST when it is
+// set (the `// ci-needs: docs-dist` files, which one build serves).
 import assert from 'node:assert/strict';
 import { createReadStream, readFileSync } from 'node:fs';
 import { access } from 'node:fs/promises';
@@ -9,7 +10,12 @@ import { chromium } from 'playwright-core';
 import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { deadline, step } from './deadlines.mjs';
 
-export const docsRoot = resolve(import.meta.dirname, '../../../docs/dist');
+export const docsRoot = docsDist();
+
+/** The built docs site: MUXUI_DOCS_DIST when it is set, otherwise `apps/docs/dist`. The proofs never build it themselves. */
+export function docsDist(value = process.env.MUXUI_DOCS_DIST) {
+	return value ? resolve(value) : resolve(import.meta.dirname, '../../../docs/dist');
+}
 const mimeTypes = { '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff2': 'font/woff2' };
 
 function staticDocsServer() {

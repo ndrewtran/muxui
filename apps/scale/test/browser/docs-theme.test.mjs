@@ -1,27 +1,34 @@
+// ci-needs: docs-dist
+// Browser proof that a theme applied in the docs' embedded Scale editor reaches the whole site. Run after `pnpm --filter @muxui/docs build`,
+// or with MUXUI_DOCS_DIST set to a build.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createScaleDocument, DEFAULT_SETTINGS } from '../../src/theme-contract.mjs';
+import { deadline, stepWithin } from './deadlines.mjs';
 import { openSite } from './docs-site.mjs';
 
 async function waitForScale(page) {
   await page.locator('#theme-playground-title').waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await deadline('loading the fonts', page.evaluate(() => document.fonts.ready), 5000);
 }
 
 // Docs examples hydrate lazily inside Suspense after their Astro island loads,
 // so a visible trigger can still be inert server markup. Wait until React has
-// hydrated the node and the page is idle before interacting with it.
+// hydrated the node and the page is idle before interacting with it. The poll
+// runs on animation frames and the idle wait on an idle callback, which a page
+// under load can stop sending; both have a deadline (the idle wait falls back
+// to a timeout, as Starlight does), so a stalled page fails here by name.
 async function waitForHydrated(locator) {
   await locator.waitFor();
-  await locator.evaluate((node) => new Promise((resolveReady) => {
+  await deadline(`hydrating ${locator}`, locator.evaluate((node) => new Promise((resolveReady) => {
     const check = () => {
-      if (Object.keys(node).some((key) => key.startsWith('__reactProps$'))) requestIdleCallback(() => resolveReady());
+      if (Object.keys(node).some((key) => key.startsWith('__reactProps$'))) requestIdleCallback(() => resolveReady(), { timeout: 1000 });
       else requestAnimationFrame(check);
     };
     check();
-  }));
+  })), stepWithin);
   return locator;
 }
 
@@ -115,7 +122,7 @@ async function inspectSearch(page, screenshotName) {
 	return values;
 }
 
-test('docs Scale respects manual reduced motion when the draft cannot preview that mode', { timeout: 60_000 }, async () => {
+test('docs Scale respects manual reduced motion when the draft cannot preview that mode', async () => {
   const { origin: url, browser, close } = await openSite('scale/index.html');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' });
   try {
@@ -169,7 +176,7 @@ test('docs Scale respects manual reduced motion when the draft cannot preview th
   }
 });
 
-test('docs Scale applies one validated theme across shell, islands and portals', { timeout: 300_000 }, async () => {
+test('docs Scale applies one validated theme across shell, islands and portals', async () => {
   const { origin: url, browser, close } = await openSite('scale/index.html');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();

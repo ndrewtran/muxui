@@ -7,7 +7,7 @@
 // height barely moves, for the end, and recorded the page up to 3px too tall under load. With motion off the heights are the ones the springs
 // settle on (identical to the layout unit, 1/64px, on every page at every width below), so nothing is lost by not waiting for them.
 
-import { deadline, step, stepWithin } from './deadlines.mjs';
+import { deadline, step } from './deadlines.mjs';
 
 export const previewWidths = [320, 360, 390, 430, 600, 768, 900, 1024, 1180, 1280, 1440, 1700, 1920];
 /** Added to what is measured: a sub-pixel difference of another machine's font must not push the page. */
@@ -15,6 +15,8 @@ export const previewMargin = 2;
 export const motionOff = { reducedMotion: 'reduce' };
 /** How long the page waits for a layout to stop changing. */
 const settleWithin = 15_000;
+/** How much longer than that the page may take to answer: it gives up by itself, so this ends only a page that has stopped answering. */
+const answerWithin = 10_000;
 
 /**
  * The tallest each example gets across `previewWidths`, in whole pixels, once for the single-column layout (`narrow`) and once for the
@@ -42,7 +44,7 @@ export async function measureIntrinsicHeights(page) {
  * page stops answering. A failure says what the page was doing.
  */
 export function settle(page, what, within = settleWithin) {
-	return step(what, settledLayout(page, within), within + stepWithin).catch(async (error) => {
+	return step(what, settledLayout(page, within), within + answerWithin).catch(async (error) => {
 		throw new Error(`${error.message}; the page: ${await settling(page)}`, { cause: error });
 	});
 }

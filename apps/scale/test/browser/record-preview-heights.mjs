@@ -2,6 +2,7 @@
 //
 //   pnpm --filter @muxui/docs build
 //   node apps/scale/test/browser/record-preview-heights.mjs                    record every page
+//   MUXUI_DOCS_DIST=<build> node ...                                            read that build instead of apps/docs/dist
 //   node apps/scale/test/browser/record-preview-heights.mjs --check text,tabs  record those pages and fail if the file is more than 1px from it
 //
 // A preview is a client-only island: it is empty until its example renders, and an empty frame that then grows pushes everything under it
@@ -19,10 +20,11 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { step } from './deadlines.mjs';
+import { docsDist } from './docs-site.mjs';
 import { measureIntrinsicHeights, motionOff, previewMargin } from './preview-heights.mjs';
 
 const docsRoot = resolve(import.meta.dirname, '../../../docs');
-const dist = join(docsRoot, 'dist');
+const dist = docsDist();
 const output = join(docsRoot, 'src/lib/preview-heights.json');
 const mimeTypes = { '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
@@ -54,11 +56,11 @@ const recorded = {};
 async function record(slug) {
 	const page = await step(`${slug}: opening a page`, async () => (await browser.newContext({ viewport: { width: 1280, height: 900 }, ...motionOff })).newPage());
 	try {
-		await step(`${slug}: opening the page`, page.goto(`${origin}/components/${slug}/`), 45_000);
+		await step(`${slug}: opening the page`, page.goto(`${origin}/components/${slug}/`), 35_000);
 		await step(`${slug}: rendering the previews`, page.waitForFunction(() => {
 			const islands = [...document.querySelectorAll('#styling [data-styling-pane] astro-island')];
 			return islands.length === 2 && islands.every((island) => island.firstElementChild !== null && island.querySelector('.example-loading') === null);
-		}, undefined, { timeout: 60000 }), 75_000);
+		}, undefined, { timeout: 30_000 }), 35_000);
 		return await step(`${slug}: measuring the intrinsic heights`, measureIntrinsicHeights(page), Number.POSITIVE_INFINITY);
 	} finally {
 		await step(`${slug}: closing the page`, page.context().close()).catch(() => {});
