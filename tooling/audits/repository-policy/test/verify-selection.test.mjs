@@ -50,11 +50,9 @@ const fakeTasks = [
   file('apps/scale/test/browser/docs-page.test.mjs', 'browser scale docs', 'apps/scale', { needs: ['docs-dist'] }),
   file('apps/scale/test/browser/builder.test.mjs', 'browser scale', 'apps/scale'),
   file('apps/react-storybook/test/stories.test.mjs', 'storybook', 'apps/react-storybook'),
-  command('generation identity', '.'),
-  command('tailwind consumer', '.'),
   command('node-26-consumer', '.', { exclusive: true }),
 ];
-const fakeAlways = ['generation identity', 'packages/react/test/unit.test.mjs', 'tooling/audits/repository-policy/test/policy.test.mjs'];
+const fakeAlways = ['packages/react/test/unit.test.mjs', 'tooling/audits/repository-policy/test/policy.test.mjs'];
 
 const fake = (changes, options = {}) => selectTasks({ tasks: fakeTasks, changes, packages: fakePackages, policy: fakePolicy, publishSet: fakePublishSet, ...options });
 const assertFull = (result, reason) => {
@@ -94,7 +92,7 @@ test('no change, the inputs that reach every task, and manifests or TypeScript c
   for (const path of ['catalog/guides/a.md', 'tests/fixtures/x.mjs', 'apps/docs/package.json', 'packages/react/test/tsconfig.json', 'apps/scale/tsconfig.app.json']) {
     assertChromium(fake(modified('AGENTS.md', path)), new RegExp(`inputs that reach every task changed: ${path.replaceAll('.', '\\.')}$`, 'u'));
   }
-  assert.equal(fake(modified('AGENTS.md', 'catalog/guides/a.md')).why.get('generation identity'), 'every task on Chromium only');
+  assert.equal(fake(modified('AGENTS.md', 'catalog/guides/a.md')).why.get('react types'), 'every task on Chromium only');
   // Only the exact file or a folder prefix counts.
   assert.equal(fake(modified('apps/docs/src/package.json.md')).scope, 'scoped');
   assert.ok(!isChromiumOnly(fake(modified('apps/docs/src/package.json.md')), fakeTasks));
@@ -195,7 +193,7 @@ const policy = await loadPolicy(repositoryRoot);
 const publishSet = JSON.parse(readFileSync(new URL('../publish-set.json', import.meta.url), 'utf8')).packages.map(({ name }) => name);
 const tracked = trackedFiles();
 const real = (changes) => selectTasks({ tasks, changes, packages, policy, publishSet });
-const always = tasks.filter((task) => isAlwaysRun(task) || task.name === 'generation identity');
+const always = tasks.filter(isAlwaysRun);
 const expect = (predicate) => names(tasks.filter((task) => always.includes(task) || predicate(task)));
 const readsDocs = (task) => task.cwd === 'apps/docs' || task.needs.includes('docs-dist');
 

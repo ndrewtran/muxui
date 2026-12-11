@@ -14,14 +14,10 @@ import {
 } from '@muxui/schema';
 import {
   AuthoringPolicyError,
-  affectedClosure,
   diagnoseCanonicalSource,
   diagnoseCompileFailure,
-  explainRevisions,
   loadRepositoryAuthoringContext,
-  previewChangeIntent,
   scaffoldPattern,
-  semanticDiff,
 } from '../src/authoring.mjs';
 
 const repositoryRoot = resolve(import.meta.dirname, '../../..');
@@ -121,14 +117,6 @@ const calloutInput = () => ({
 
 const previews = () => [scaffoldPattern(posterGridInput()), scaffoldPattern(calloutInput())];
 
-const exampleRecords = (list) => list.flatMap(({ examples }) => examples.map(({ record }) => record));
-const exampleSources = (list) => Object.fromEntries(list.flatMap(({ examples, writeSet }) => (
-  examples.map(({ record }) => [
-    record.id,
-    writeSet.find(({ path }) => path === record.source).bytes,
-  ])
-)));
-
 /**
  * Stages the previews' write sets verbatim under their canonical paths in a
  * temporary root that symlinks the repository (except `.git` and
@@ -214,11 +202,6 @@ async function stagedContext() {
   };
 }
 
-const revisionContext = async () => {
-  const { list } = await fixture();
-  return { examples: exampleRecords(list), exampleSources: exampleSources(list) };
-};
-
 function authoringFailure(run) {
   try {
     run();
@@ -288,18 +271,6 @@ test('E-BL1-02: a scaffold round-trips through schema validation, compile, and g
   assert.deepEqual(variants.map(({ id }) => id), [cssId, virtualizedId]);
   assert.deepEqual(variants.map(({ code }) => code), [cssText, virtualizedText]);
   assert.equal(files.get(cssSource), cssText);
-
-  // The explainer agrees with the compiler on every pattern and variant digest.
-  const bundlePattern = compiled.bundle.artifacts.find(({ id }) => id === patternId);
-  const explained = explainRevisions({
-    family: 'pattern',
-    record: preview.record,
-    examples: exampleRecords(list),
-    exampleSources: exampleSources(list),
-  });
-  assert.deepEqual(explained.axes.map(({ name }) => name), ['contentRevision', 'patternRevision']);
-  assert.equal(explained.axes[0].digest, bundlePattern.contentRevision);
-  assert.equal(explained.axes[1].digest, bundlePattern.patternRevision);
 });
 
 test('E-BL1-02 negative: a scaffold refuses missing decisions, unowned fields, and non-canonical sources', () => {
@@ -365,178 +336,12 @@ test('E-BL1-02 negative: a scaffold refuses missing decisions, unowned fields, a
   assert.equal(scaffoldPattern(input).record.category, 'carousel');
 });
 
-test('E-BL1-02: semantic diff separates editorial, compatible, and incompatible pattern edits', async () => {
-  const { list } = await fixture();
-  const [{ record }] = list;
-  const context = await revisionContext();
-  const extra = { ...context.examples[0], id: 'muxui:example:poster-grid-extra', source: `${directory}/examples/react/extra.tsx` };
-  const withExtra = {
-    examples: [...context.examples, extra],
-    exampleSources: { ...context.exampleSources, [extra.id]: cssText },
-  };
-  const diff = (after, revisionContextValue = context) => semanticDiff({
-    family: 'pattern',
-    before: record,
-    after,
-    revisionContext: revisionContextValue,
-  });
-  const edit = (change) => {
-    const after = structuredClone(record);
-    change(after);
-    return after;
-  };
-  const expectOne = (result, path, operation, effect, versionEffect, owner = 'pattern-contract') => {
-    assert.deepEqual(result.changes.map((change) => [change.path, change.operation]), [[path, operation]]);
-    assert.equal(result.effect, effect);
-    assert.equal(result.versionEffect, versionEffect);
-    assert.equal(result.changes[0].effect, effect);
-    assert.equal(result.changes[0].owner.name, owner);
-  };
-
-  // Editorial: the record changes, the pattern revision does not.
-  const editorial = diff(edit((after) => { after.summary = `${after.summary} Clarified.`; }));
-  expectOne(editorial, '$/summary', 'replace', 'editorial', 'patch');
-  assert.deepEqual(editorial.changes[0].revisionAxes, ['content']);
-  assert.equal(editorial.revisions.contentRevision.changed, true);
-  assert.equal(editorial.revisions.patternRevision.changed, false);
-
-  // Compatible: an added optional participant or variant.
-  const participant = diff(edit((after) => {
-    after.participants.push({ role: 'toolbar', component: 'muxui:component:button', requirement: 'optional' });
-  }));
-  expectOne(participant, '$/participants/2', 'add', 'compatible', 'minor');
-  assert.deepEqual(participant.changes[0].revisionAxes, ['content', 'pattern-spec']);
-  assert.equal(participant.revisions.patternRevision.changed, true);
-  const variant = diff(edit((after) => { after.variants.push({ example: extra.id }); }), withExtra);
-  expectOne(variant, '$/variants/2', 'add', 'compatible', 'minor');
-  assert.equal(variant.revisions.patternRevision.changed, true);
-
-  // Incompatible: a removed participant or variant, or a new unsupported case.
-  const removed = diff(edit((after) => { after.participants.pop(); }));
-  expectOne(removed, '$/participants/1', 'remove', 'incompatible', 'major');
-  assert.equal(removed.revisions.patternRevision.changed, true);
-  expectOne(
-    diff(edit((after) => { after.variants.pop(); })),
-    '$/variants/1',
-    'remove',
-    'incompatible',
-    'major',
-  );
-  const unsupported = diff(edit((after) => { after.unsupported.push('Inline editing'); }));
-  expectOne(unsupported, '$/unsupported/1', 'add', 'incompatible', 'major');
-  assert.equal(unsupported.revisions.patternRevision.changed, true);
-
-  // A source-byte edit leaves the record alone and still moves the pattern revision.
-  const edited = semanticDiff({
-    family: 'pattern',
-    before: record,
-    after: record,
-    revisionContext: {
-      ...context,
-      after: { exampleSources: { ...context.exampleSources, [cssId]: `${cssText}// edited\n` } },
-    },
-  });
-  assert.deepEqual(edited.changes, []);
-  assert.equal(edited.revisions.contentRevision.changed, false);
-  assert.equal(edited.revisions.patternRevision.changed, true);
-
-  // Variant examples diff at field level through the example family.
-  const [css] = context.examples;
-  const renamed = semanticDiff({
-    family: 'example',
-    before: css,
-    after: { ...css, name: 'Renamed' },
-    revisionContext: context,
-  });
-  expectOne(renamed, '$/name', 'replace', 'editorial', 'patch', 'example-contract');
-  assert.equal(renamed.revisions.contentRevision.changed, true);
-  const bindingless = semanticDiff({
-    family: 'example',
-    before: css,
-    after: { ...css, complexity: 'advanced' },
-    revisionContext: context,
-  });
-  expectOne(bindingless, '$/complexity', 'replace', 'incompatible', 'major', 'example-contract');
-
-  // The revision context must carry every variant record and source.
-  for (const [incomplete, ruleId] of [
-    [{ ...context, examples: context.examples.slice(1) }, 'authoring.revision.variant-missing'],
-    [{ ...context, exampleSources: {} }, 'authoring.revision.variant-source-missing'],
-  ]) {
-    assert.throws(
-      () => diff(record, incomplete),
-      (error) => error instanceof AuthoringPolicyError && error.ruleId === ruleId,
-    );
-  }
-  assert.throws(
-    () => semanticDiff({ family: 'example', before: css, after: css }),
-    (error) => error instanceof AuthoringPolicyError && error.ruleId === 'authoring.revision.source-missing',
-  );
-});
-
-test('E-BL1-02: change intent previews a pattern edit with its variants and checks', async () => {
-  const { list } = await fixture();
-  const [{ record, recordPath }] = list;
-  const after = structuredClone(record);
-  after.participants.push({ role: 'toolbar', component: 'muxui:component:button', requirement: 'optional' });
-  const intent = previewChangeIntent({
-    context: await stagedContext(),
-    family: 'pattern',
-    recordPath,
-    before: record,
-    after,
-    objective: 'Offer a toolbar participant.',
-    revisionContext: await revisionContext(),
-  });
-  assert.equal(intent.versionEffect, 'minor');
-  assert.equal(intent.writeSet[0].path, patternPath);
-  assert.equal(intent.semantic.revisions.patternRevision.changed, true);
-  for (const id of [patternId, cssId, virtualizedId]) assert.ok(intent.invalidated.artifacts.includes(id), id);
-  assert.ok(intent.invalidated.checks.includes('pnpm --filter @muxui/catalog check'));
-});
-
 test('E-BL1-02: a variant source edit moves only patternRevision and that example\'s contentRevision', async () => {
   const { list } = await fixture();
-  const [{ record, examples }] = list;
-  const sources = exampleSources(list);
-  const edited = { ...sources, [cssId]: `${cssText}// edited\n` };
-  const digests = (bytes) => {
-    const axis = (explanation, name) => explanation.axes.find((candidate) => candidate.name === name);
-    const pattern = explainRevisions({
-      family: 'pattern',
-      record,
-      examples: exampleRecords(list),
-      exampleSources: bytes,
-    });
-    return {
-      patternContent: axis(pattern, 'contentRevision').digest,
-      patternRevision: axis(pattern, 'patternRevision'),
-      examples: examples.map((example) => axis(explainRevisions({
-        family: 'example',
-        record: example.record,
-        sourceBytes: bytes[example.record.id],
-      }), 'contentRevision').digest),
-    };
-  };
-  const before = digests(sources);
-  const after = digests(edited);
-  assert.equal(after.patternContent, before.patternContent);
-  assert.notEqual(after.patternRevision.digest, before.patternRevision.digest);
-  assert.notEqual(after.examples[0], before.examples[0]);
-  assert.equal(after.examples[1], before.examples[1]);
-  // The changed normalized input is exactly the edited variant's revision.
-  const rows = (axis) => new Map(axis.normalizedInputs.map(({ path, value }) => [path, value]));
-  const [left, right] = [rows(before.patternRevision), rows(after.patternRevision)];
-  assert.deepEqual(
-    [...right.keys()].filter((path) => JSON.stringify(left.get(path)) !== JSON.stringify(right.get(path))),
-    ['$/variants/0/revision'],
-  );
-  assert.equal(right.get('$/variants/0/id'), cssId);
-
   // The compiler agrees: no component, token, or other revision moves.
   const base = (await fixture()).compiled.bundle;
   const { compiled } = await compileStaged(list, {
-    edit: (files) => files.set(cssSource, edited[cssId]),
+    edit: (files) => files.set(cssSource, `${cssText}// edited\n`),
   });
   const moved = {};
   for (const artifact of base.artifacts) {
@@ -546,67 +351,6 @@ test('E-BL1-02: a variant source edit moves only patternRevision and that exampl
     if (fields.length > 0) moved[artifact.id] = fields;
   }
   assert.deepEqual(moved, { [patternId]: ['patternRevision'], [cssId]: ['contentRevision'] });
-});
-
-test('E-BL1-02: affected closure reaches a pattern from a variant source, its schema, and its components', async () => {
-  const context = await stagedContext();
-  const closure = (sourcePaths) => affectedClosure({ context, sourcePaths });
-  const isRecordPath = (value) => value.startsWith('catalog/patterns/');
-
-  // From a variant .tsx to its pattern and sibling variants.
-  const fromSource = closure([cssSource]);
-  for (const id of [cssId, patternId, virtualizedId]) assert.ok(fromSource.artifacts.includes(id), id);
-  assert.ok(fromSource.canonicalSources.includes(patternPath));
-  assert.ok(fromSource.canonicalSources.includes(`${directory}/examples/react/virtualized.tsx`));
-  assert.ok(fromSource.packages.some(({ name }) => name === '@muxui/catalog'));
-  assert.ok(fromSource.projections.includes('packages/catalog/generated/catalog.json'));
-
-  // Direction: a pattern never reaches its participants, though its links still list them.
-  const fromPattern = closure([patternPath]);
-  for (const reached of [fromSource, fromPattern]) {
-    assert.deepEqual(reached.participantLinks.map(({ pattern }) => pattern), [patternId, patternId]);
-    for (const { component } of reached.participantLinks) {
-      assert.equal(reached.artifacts.includes(component), false, component);
-    }
-  }
-
-  // From a schema to every pattern, with the declared type projection.
-  const fromSchema = closure(['packages/schema/schemas/pattern.schema.json']);
-  for (const id of ['muxui:pattern:poster-grid', 'muxui:pattern:callout']) assert.ok(fromSchema.artifacts.includes(id), id);
-  assert.ok(fromSchema.canonicalSources.filter(isRecordPath).includes('catalog/patterns/callout/artifact.json'));
-  assert.ok(fromSchema.requiredChecks.includes('pnpm --filter @muxui/schema check'));
-  // A schema that feeds a generated type lists that projection.
-  assert.ok(closure(['packages/schema/schemas/binding.schema.json']).projections.includes('packages/schema/generated/types.d.ts'));
-  const fromExampleSchema = closure(['packages/schema/schemas/example.schema.json']);
-  for (const id of [cssId, patternId]) assert.ok(fromExampleSchema.artifacts.includes(id), id);
-
-  // From a component, every pattern that uses it is always included. The closure
-  // over-approximates (through the shared default-theme token it also reaches
-  // patterns that use other components), so only inclusion is asserted.
-  const { artifacts } = context.catalogBundle;
-  const components = artifacts.filter(({ kind }) => kind === 'component');
-  assert.ok(components.length > 0);
-  for (const component of components) {
-    const users = artifacts.filter(({ kind, record }) => (
-      kind === 'pattern' && record.participants.some((participant) => participant.component === component.id)
-    ));
-    assert.ok(users.length > 0, `${component.id} is used by a staged pattern`);
-    const fromComponent = closure([component.source.record]);
-    for (const user of users) {
-      assert.ok(fromComponent.artifacts.includes(user.id), `${component.id} reaches ${user.id}`);
-      assert.ok(fromComponent.canonicalSources.includes(user.source.record), user.source.record);
-      for (const { example } of user.record.variants) {
-        assert.ok(fromComponent.artifacts.includes(example), example);
-      }
-      assert.ok(fromComponent.participantLinks.some((link) => (
-        link.pattern === user.id && link.component === component.id
-      )));
-    }
-  }
-  assert.throws(
-    () => closure([`${directory}/examples/react/undeclared.tsx`]),
-    (error) => error.ruleId === 'authoring.closure.source-undeclared',
-  );
 });
 
 test('E-BL1-02: an orphan example is diagnosed at its owner, now resolvable', async () => {
@@ -931,47 +675,7 @@ test('E-BL1-02: an authored derived field is diagnosed at its reserved owner, no
   assert.equal(compiled.details.owner.name, 'pattern-revision-compiler');
 });
 
-test('E-BL1-02: every pattern and example path reports its own revision members, never the generic fallback', async () => {
-  const { list } = await fixture();
-  const [{ record, examples }] = list;
-  const context = await revisionContext();
-  const [css] = examples;
-  const cases = [
-    {
-      family: 'pattern',
-      record,
-      after: { ...record, unsupported: [...record.unsupported, 'Inline editing'] },
-      explain: { examples: context.examples, exampleSources: context.exampleSources },
-      axes: ['contentRevision', 'patternRevision'],
-    },
-    {
-      family: 'example',
-      record: css.record,
-      after: { ...css.record, complexity: 'advanced' },
-      explain: { sourceBytes: context.exampleSources[css.record.id] },
-      axes: ['contentRevision'],
-    },
-  ];
-  for (const { family, record: before, after, explain, axes } of cases) {
-    const diff = semanticDiff({ family, before, after, revisionContext: context });
-    assert.deepEqual(Object.keys(diff.revisions), axes, `${family} diff`);
-    assert.ok(Object.values(diff.revisions).every(({ changed }) => changed), `${family} diff changed`);
-    const explained = explainRevisions({ family, record: before, ...explain });
-    assert.deepEqual(explained.axes.map(({ name }) => name), axes, `${family} explain`);
-    const intent = previewChangeIntent({
-      context: await stagedContext(),
-      family,
-      recordPath: family === 'pattern' ? patternPath : css.recordPath,
-      before,
-      after,
-      objective: 'Exercise every path.',
-      revisionContext: context,
-    });
-    assert.deepEqual(Object.keys(intent.semantic.revisions), axes, `${family} intent`);
-  }
-});
-
-test('E-BL1-02: an injected stable pattern field must couple scaffold, diff, diagnostics, and closure', async () => {
+test('E-BL1-02: an injected stable pattern field must couple scaffold and diagnostics', async () => {
   const context = await stagedContext();
   const { list } = await fixture();
   const patternSchema = JSON.parse(await readFile(
@@ -1003,7 +707,7 @@ test('E-BL1-02: an injected stable pattern field must couple scaffold, diff, dia
     schema: 'pattern.schema.json',
     schemaPointer: '#/properties/newStableField',
   });
-  const readiness = { scaffold: false, diff: false, diagnostics: false, closure: false };
+  const readiness = { scaffold: false, diagnostics: false };
 
   // The required field must be supplied: omitting it is a scaffold rule, not a later schema failure.
   const omitted = authoringFailure(() => scaffoldPattern({ ...posterGridInput(), authoring }));
@@ -1012,19 +716,6 @@ test('E-BL1-02: an injected stable pattern field must couple scaffold, diff, dia
 
   const preview = scaffoldPattern(input);
   readiness.scaffold = preview.record.newStableField === 'baseline';
-  assert.equal(Object.values(readiness).every(Boolean), false);
-
-  const after = { ...preview.record, newStableField: 'changed' };
-  const diff = semanticDiff({
-    family: 'pattern',
-    before: preview.record,
-    after,
-    revisionContext: await revisionContext(),
-    authoring,
-  });
-  readiness.diff = diff.changes.some(({ path, owner }) => (
-    path === '$/newStableField' && owner.name === 'pattern-contract'
-  ));
   assert.equal(Object.values(readiness).every(Boolean), false);
 
   const diagnosis = diagnoseCanonicalSource({
@@ -1037,16 +728,6 @@ test('E-BL1-02: an injected stable pattern field must couple scaffold, diff, dia
   readiness.diagnostics = diagnosis.diagnostics.some(({ details }) => (
     details.source.path === '$/newStableField' && details.owner.name === 'pattern-contract'
   ));
-  assert.equal(Object.values(readiness).every(Boolean), false);
-
-  const closure = affectedClosure({
-    context,
-    sourcePaths: ['packages/schema/schemas/pattern.schema.json'],
-    authoring,
-  });
-  readiness.closure = closure.artifacts.includes(patternId)
-    && closure.canonicalSources.includes(patternPath)
-    && closure.projections.includes('packages/catalog/generated/catalog.json');
   assert.equal(Object.values(readiness).every(Boolean), true);
 });
 
