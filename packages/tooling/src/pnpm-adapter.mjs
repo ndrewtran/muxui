@@ -103,22 +103,31 @@ function safeWorkspacePackage(value) {
 
 function fileStamp(path) {
   try {
-    const { ino, mtimeNs, size } = statSync(path, { bigint: true });
-    return `${ino}:${mtimeNs}:${size}`;
+    const { ino, mtimeNs, ctimeNs, size } = statSync(path, { bigint: true });
+    return `${ino}:${mtimeNs}:${ctimeNs}:${size}`;
   } catch {
     return 'missing';
   }
+}
+
+function deepFreeze(value) {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
 }
 
 /**
  * Found dependencies by project, package, mode and the stamps of the files
  * `pnpm list` reads. One process asks the same question many times; an edited
  * manifest, lockfile or install changes a stamp and is listed again. A missing
- * dependency or a failed listing is never kept.
+ * dependency or a failed listing is never kept. Answers are frozen, since every
+ * caller shares them. Exported for its tests only.
  */
 const listedDependencies = new Map();
 
-function pnpmList(projectPath, rootPath, packageName, lockfileOnly) {
+export function pnpmList(projectPath, rootPath, packageName, lockfileOnly) {
   const stamps = [
     join(projectPath, 'package.json'),
     join(projectPath, 'node_modules/.modules.yaml'),
@@ -147,7 +156,7 @@ function pnpmList(projectPath, rootPath, packageName, lockfileOnly) {
   } catch {
     return null;
   }
-  if (dependency) listedDependencies.set(key, dependency);
+  if (dependency) listedDependencies.set(key, deepFreeze(dependency));
   return dependency;
 }
 

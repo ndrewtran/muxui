@@ -783,10 +783,18 @@ function semanticIssues(family, value, ownership) {
   return issues;
 }
 
+/** An own data property's descriptor; undefined for a missing or accessor property. */
+function dataDescriptor(value, key) {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  return descriptor && 'value' in descriptor ? descriptor : undefined;
+}
+
 /**
  * Whether `JSON.stringify` writes the value exactly: plain objects and arrays
  * without holes, strings, booleans, null and finite numbers other than -0.
- * An undefined field, a function or a class instance is not plain.
+ * An undefined field, a function, a class instance, an accessor, a symbol key
+ * or a non-enumerable property (which JSON skips but the validator reads) is
+ * not plain.
  */
 function isPlainJson(value) {
   switch (typeof value) {
@@ -797,16 +805,22 @@ function isPlainJson(value) {
       return Number.isFinite(value) && !Object.is(value, -0);
     case 'object': {
       if (value === null) return true;
+      const prototype = Object.getPrototypeOf(value);
       if (Array.isArray(value)) {
+        // Own keys are the indices and `length`, nothing else.
+        if (prototype !== Array.prototype || Reflect.ownKeys(value).length !== value.length + 1) return false;
         for (let index = 0; index < value.length; index += 1) {
-          if (!Object.hasOwn(value, index) || !isPlainJson(value[index])) return false;
+          const descriptor = dataDescriptor(value, index);
+          if (!descriptor || !isPlainJson(descriptor.value)) return false;
         }
         return true;
       }
-      const prototype = Object.getPrototypeOf(value);
       if (prototype !== Object.prototype && prototype !== null) return false;
-      for (const key of Object.keys(value)) {
-        if (!isPlainJson(value[key])) return false;
+      const keys = Object.keys(value);
+      if (Reflect.ownKeys(value).length !== keys.length) return false;
+      for (const key of keys) {
+        const descriptor = dataDescriptor(value, key);
+        if (!descriptor || !isPlainJson(descriptor.value)) return false;
       }
       return true;
     }

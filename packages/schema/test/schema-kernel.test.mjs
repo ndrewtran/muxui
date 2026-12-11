@@ -662,6 +662,13 @@ test('a value that passed once is validated again in full after any in-place cha
   assert.equal(canonicalJson(carriageReturn), canonicalJson(passed()));
   failsLikeACopy('token-source', carriageReturn);
 
+  // JSON text skips a non-enumerable field, but `required` still sees it.
+  const hidden = passed();
+  Object.defineProperty(hidden, 'summary', { enumerable: false });
+  validateFamily('token-source', hidden);
+  delete hidden.summary;
+  failsLikeACopy('token-source', hidden);
+
   // A pass is kept per family, and only for the default documents.
   const record = passed();
   failsLikeACopy('component', record);

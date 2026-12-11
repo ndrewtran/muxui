@@ -118,7 +118,7 @@ test('a failing isolated React check still runs the later check stage and exits 
   await readFile(join(root, 'packages/app/ran'), 'utf8');
 });
 
-test('a SIGTERM to the runner stops its live pnpm child and starts no later stage', async () => {
+for (const [signal, status] of [['SIGTERM', 143], ['SIGHUP', 129]]) test(`a ${signal} to the runner stops its live pnpm child, the scripts under it, and starts no later stage`, async () => {
   const root = await mkdtemp(join(tmpdir(), 'muxui-task-signal-'));
   const pids = await mkdtemp(join(tmpdir(), 'muxui-task-signal-pids-'));
   await mkdir(join(root, 'tooling/audits/repository-policy'), { recursive: true });
@@ -134,14 +134,18 @@ test('a SIGTERM to the runner stops its live pnpm child and starts no later stag
       JSON.stringify({ name, version: '0.0.0', private: true, scripts: { check: 'true' } }),
     );
   }
-  // Each pnpm call records its PID and waits until a signal ends it.
+  // Each pnpm call starts a script of its own, as pnpm runs `sh -c`, records
+  // both PIDs and waits until a signal ends it. The script gives up on its own
+  // after a minute so a failed run leaves nothing behind for long.
   await writeFile(
     join(root, 'bin/pnpm'),
     [
       '#!/usr/bin/env node',
+      "import { spawn } from 'node:child_process';",
       "import { writeFileSync } from 'node:fs';",
       "import { join } from 'node:path';",
-      'writeFileSync(join(process.env.MUXUI_TASK_PIDS, String(process.pid)), JSON.stringify(process.argv.slice(2)));',
+      "const script = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], { stdio: 'ignore' });",
+      'writeFileSync(join(process.env.MUXUI_TASK_PIDS, String(process.pid)), JSON.stringify({ argv: process.argv.slice(2), script: script.pid }));',
       'setInterval(() => {}, 1000);',
       '',
     ].join('\n'),
@@ -159,24 +163,41 @@ test('a SIGTERM to the runner stops its live pnpm child and starts no later stag
     },
   });
   const closed = new Promise((resolveClose) => runner.on('close', (status, signal) => resolveClose({ status, signal })));
+  // A process that has exited can answer as a zombie until it is reaped.
+  const gone = async (pid) => {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      try {
+        process.kill(pid, 0);
+      } catch (error) {
+        if (error.code === 'ESRCH') return true;
+        throw error;
+      }
+      await delay(50);
+    }
+    return false;
+  };
   let started = [];
+  const scripts = [];
   try {
     for (let attempt = 0; attempt < 600 && started.length === 0; attempt += 1) {
       started = await readdir(pids);
       if (started.length === 0) await delay(50);
     }
     assert.equal(started.length, 1, 'the first stage started one pnpm child');
-    runner.kill('SIGTERM');
-    assert.deepEqual(await closed, { status: 143, signal: null });
-    assert.throws(() => process.kill(Number(started[0]), 0), { code: 'ESRCH' });
+    const call = JSON.parse(await readFile(join(pids, started[0]), 'utf8'));
+    scripts.push(call.script);
+    runner.kill(signal);
+    assert.deepEqual(await closed, { status, signal: null });
+    assert.ok(await gone(Number(started[0])), 'the pnpm child is gone');
+    assert.ok(await gone(call.script), 'the script pnpm started is gone');
     const calls = await readdir(pids);
     assert.equal(calls.length, 1, 'no later stage started');
-    assert.match(await readFile(join(pids, calls[0]), 'utf8'), /"--filter","@muxui\/react"/u);
+    assert.deepEqual(call.argv.slice(call.argv.indexOf('--filter'), call.argv.indexOf('--filter') + 2), ['--filter', '@muxui/react']);
   } finally {
     runner.kill('SIGKILL');
-    for (const pid of started) {
+    for (const pid of [...started.map(Number), ...scripts]) {
       try {
-        process.kill(Number(pid), 'SIGKILL');
+        process.kill(pid, 'SIGKILL');
       } catch {}
     }
     await Promise.all([root, pids].map((path) => rm(path, { recursive: true, force: true })));

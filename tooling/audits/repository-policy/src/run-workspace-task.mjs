@@ -182,26 +182,57 @@ if (plan.focusedComponent) {
   process.exit(failures[0]?.status ?? 0);
 }
 
-// The concurrent stages' live children. A SIGINT or SIGTERM to the runner goes
-// to each of them (pnpm passes it to its script), no later step starts, and the
-// runner exits with 128 plus the signal number once they have closed.
+// The concurrent stages' live children, each leading a process group of its
+// own: pnpm signals only the `sh -c` it runs a script in, so a stop signals the
+// whole group, which reaches the checks and any server they started. A SIGINT,
+// SIGTERM or SIGHUP starts no later step, a second one or the grace's end sends
+// SIGKILL, and the runner exits with 128 plus the signal number once every
+// child has closed. Anything a closed child leaves in its group goes with it.
+// Under `pnpm run`, one Ctrl-C arrives twice within a millisecond (from the
+// terminal and from pnpm), so a repeat inside REPEAT_MS is the same signal.
+// Any other exit, a crash included, kills every group still running.
+const KILL_GRACE_MS = 5_000;
+const REPEAT_MS = 500;
 const liveChildren = new Set();
 let stopSignal = null;
+let stoppedAt = 0;
+let killTimer;
+
+function signalGroup(child, signal) {
+  // A negative PID names the group; never 0, which would be the runner's own.
+  if (!(child.pid > 0)) return;
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    // The group is already gone.
+  }
+}
 
 function stop(signal) {
-  stopSignal ??= signal;
-  for (const child of liveChildren) child.kill(signal);
+  if (stopSignal) {
+    if (Date.now() - stoppedAt < REPEAT_MS) return;
+    for (const child of liveChildren) signalGroup(child, 'SIGKILL');
+    return;
+  }
+  stopSignal = signal;
+  stoppedAt = Date.now();
+  for (const child of liveChildren) signalGroup(child, signal);
+  killTimer = setTimeout(() => {
+    for (const child of liveChildren) signalGroup(child, 'SIGKILL');
+  }, KILL_GRACE_MS);
 }
 
 function runConcurrently(command, args, env) {
   return new Promise((resolveStatus, reject) => {
-    const child = spawn(command, args, { cwd: repositoryRoot, stdio: 'inherit', env });
+    // stdin stays closed: a background group that reads the terminal is stopped.
+    const child = spawn(command, args, { cwd: repositoryRoot, stdio: ['ignore', 'inherit', 'inherit'], env, detached: true });
     liveChildren.add(child);
     child.on('error', (error) => {
       liveChildren.delete(child);
       reject(error);
     });
     child.on('close', (status) => {
+      signalGroup(child, 'SIGKILL');
       liveChildren.delete(child);
       resolveStatus(status ?? 1);
     });
@@ -228,12 +259,20 @@ async function runLane(steps) {
 }
 
 // Run every stage, even after a failure, then exit with the first failure.
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
+const stopSignals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+for (const name of stopSignals) process.on(name, stop);
+process.on('exit', () => {
+  for (const child of liveChildren) signalGroup(child, 'SIGKILL');
+});
 const statuses = [];
-for (const lanes of stages) {
-  if (stopSignal) break;
-  statuses.push(...(await Promise.all(lanes.map(runLane))).flat());
+try {
+  for (const lanes of stages) {
+    if (stopSignal) break;
+    statuses.push(...(await Promise.all(lanes.map(runLane))).flat());
+  }
+} finally {
+  for (const name of stopSignals) process.off(name, stop);
+  clearTimeout(killTimer);
 }
 if (stopSignal) process.exit(128 + constants.signals[stopSignal]);
 process.exit(statuses.find((status) => status !== 0) ?? 0);
