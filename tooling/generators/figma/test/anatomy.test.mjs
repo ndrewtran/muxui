@@ -37,7 +37,12 @@ test('anatomy validation names the family, component and field of each structura
   rejects({ ...syntheticAnatomy(), components: [] }, /button\.components: must list at least one component/u);
   rejects({ ...syntheticAnatomy(), components: [syntheticAnatomy().components[0], syntheticAnatomy().components[0]] }, /button\.components: duplicate component Button/u);
   rejects(withComponent(() => ({ name: 'Tabs/Tab' })), /button\.components: Tabs\/Tab must be a component name/u);
-  rejects(withComponent(() => ({ states: ['hovered'] })), /button\.Button\.states: must start with the rest state rest/u);
+  rejects(withComponent(() => ({ states: ['hovered'] })), /button\.Button\.states: must list the rest state rest/u);
+  // The library may list the rest state after others (Input Tags); the default variant is still at rest, with no effect.
+  const restLater = resolveOne(withComponent(() => ({ states: ['hovered', 'rest', 'disabled'], preview: [] })));
+  assert.deepEqual(restLater.variants.slice(0, 3).map(({ state }) => state), ['hovered', 'rest', 'disabled']);
+  assert.equal(restLater.defaultVariant.key, 'variant=primary,state=rest');
+  assert.deepEqual(restLater.defaultVariant.effect, { pseudo: [], attributes: [], parts: [] });
   rejects(withComponent(({ parts }) => ({ parts: [{ ...parts[1] }, parts[0]] })), /button\.Button\.icon: the first part must be the root FRAME/u);
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[2], parent: 'missing' }] })), /button\.Button\.label\.parent: missing must be declared before its children/u);
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], parts[0]] })), /button\.Button\.parts\[1\]\.id: duplicate part root/u);

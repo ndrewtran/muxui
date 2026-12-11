@@ -151,7 +151,8 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   its parts outside the fixture (an open overlay): each variant is then
  *   measured on its own page, with parts found in the whole document.
  *   Without `states` the set has no State
- *   property. With them, `rest` names the first state, which has no effect;
+ *   property. With them, `rest` names the rest state, which has no effect
+ *   and may stand anywhere in `states`, as the library orders them;
  *   `semantics` gives each catalog state's fixture props (the segment must be
  *   in the catalog record's `states`), `targets` names elements an interaction
  *   may apply to instead of `stateTarget`, `scenarios` gives fixture props for
@@ -387,7 +388,7 @@ function validateStates(component, fail) {
   }
   if (!Array.isArray(component.states) || component.states.length === 0) fail('states', 'must list at least the rest state');
   if (typeof component.rest !== 'string' || !SLUG.test(component.rest)) fail('rest', 'must name the rest state');
-  if (component.states[0] !== component.rest) fail('states', `must start with the rest state ${component.rest}`);
+  if (!component.states.includes(component.rest)) fail('states', `must list the rest state ${component.rest}`);
   if (!isSelector(component.stateTarget)) fail('stateTarget', 'must be a selector or a function of the variant');
   for (const field of ['semantics', 'scenarios']) {
     if (component[field] !== undefined && (!isObject(component[field]) || Object.values(component[field]).some((props) => !isObject(props)))) fail(field, 'must map segments to fixture props');
@@ -408,7 +409,7 @@ function validateStates(component, fail) {
     const { segments, name } = stateSegments(spec);
     if (seen.has(name)) fail(at, `duplicate state ${name}`);
     seen.add(name);
-    if (index === 0) return;
+    if (spec === component.rest) return;
     const kinds = segments.map((segment) => words.get(segment));
     if (kinds.some((kind) => kind === undefined)) {
       fail(at, `${segments.filter((segment) => !words.has(segment)).join(', ')} is not an interaction (${Object.keys(STATE_EFFECTS).join(', ')}) or a semantic, target or scenario of this component`);
@@ -645,7 +646,7 @@ export function resolveAnatomy(anatomy, sources) {
     }
     if (variants.length === 0) fail('exclude', 'excludes every variant');
     // Figma's default variant: every axis at its default, in the rest state.
-    const defaultVariant = variants.find((variant) => axes.every((axis) => variant.axes[axis.key] === axis.default) && variant.state === (states.length ? states[0].name : undefined));
+    const defaultVariant = variants.find((variant) => axes.every((axis) => variant.axes[axis.key] === axis.default) && variant.state === (states.length ? component.rest : undefined));
     if (!defaultVariant) fail('exclude', 'excludes the default variant (every axis at its default, in the rest state)');
     for (const key of component.preview ?? []) {
       if (!variants.some((variant) => variant.key === key)) fail('preview', `${key} is not a variant key`);
