@@ -19,16 +19,17 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 
 /** Kill limits in CI, in milliseconds; localLimitMs gives the local ones. */
 export const LIMITS = Object.freeze({
-  // Every test file, WebKit's too, and every named command. On GitHub's runners a browser file takes a median 18 s, one
-  // in ten over 36 s and the slowest 45-60 s (twice this machine's times); generation identity measures 40-67 s.
-  task: 75_000,
+  // Every test file, WebKit's too, and every named command. On GitHub's runners a browser file takes a median 18 s and
+  // one in ten over 36 s; in the first run of these jobs the slowest file took 53.7 s, and generation identity has
+  // measured 40-67 s. A false stop costs a whole CI round, so the limit sits above them.
+  task: 90_000,
   storybookStart: 35_000,
   docsBuild: 90_000,
   // The release pack and the Node 26 consumer (a named exception).
   node26: 220_000,
-  // A pooled job's runner stops its tasks here. Measured with 23 browser files a job, Firefox jobs took 7.2-8.7 minutes,
-  // Chromium 6.0-7.4 and WebKit 6.1-7.6, setup included; a job now holds 18, so 9 minutes leaves a slow runner room.
-  jobDeadline: 540_000,
+  // A pooled job's runner stops its tasks here. With 23 browser files a job, as now, Firefox jobs took 7.2-8.7 minutes,
+  // Chromium 6.0-7.4 and WebKit 6.1-7.6, setup included, so 11 minutes leaves a slow runner room.
+  jobDeadline: 660_000,
 });
 /**
  * A limit on this machine: twice the CI limit, at most 120 s; a named exception above 120 s keeps its own value.
@@ -43,12 +44,14 @@ export const TARGET_MS = Object.freeze({ ci: 25_000, local: 20_000 });
 export const CONSUMER_NODE = '26.13.1';
 /**
  * Per kind of group: the tasks one CI job runs side by side (lanes) and the most tasks it holds. A browser job runs its
- * files one at a time, so no file's time depends on another's. Measured with 23 browser files a job and 23 tasks a lane
- * elsewhere, the slowest job took 8.7 minutes; Storybook served (14 a job) took 4.4 and 6.2, the unit jobs 1.7-2.8 and
- * storybook 2.2. The unit and storybook sizes here give the job counts that run had.
+ * files one at a time, so no file's time depends on another's. GitHub runs 20 jobs at once: with 15 or 16 browser files
+ * a job, 27 long jobs (3.8-5.7 minutes each) needed a second wave and the run took 11.4 minutes; an earlier run with 23
+ * a job had 19 long jobs in one wave and took about 10, its slowest job 8.7. 23 a job now gives 20 long jobs (browser,
+ * browser scale docs and Storybook served). Storybook served (14 a job) took 4.4-6.2 minutes, the unit jobs 1.7-2.8
+ * and storybook 2.2.
  */
 export const JOB_SHAPES = Object.freeze({
-  browser: { lanes: 1, perJob: 18 },
+  browser: { lanes: 1, perJob: 23 },
   unit: { lanes: 3, perJob: 54 },
   storybook: { lanes: 1, perJob: 18 },
   storybookServed: { lanes: 1, perJob: 14 },
@@ -56,16 +59,18 @@ export const JOB_SHAPES = Object.freeze({
 /** GitHub's cap on the jobs one matrix may expand to. */
 export const MATRIX_CAP = 256;
 /**
- * A job's `timeout-minutes` in ci.yml: its deadline in whole minutes plus two for setup (about 19 s on the host, 46 s in
- * the WebKit container) and the log upload.
+ * A matrix job's `timeout-minutes` in ci.yml: its deadline in whole minutes plus three for setup (up to 52 s in the
+ * WebKit container and once 74 s on the host) and the log upload, so the runner names a stalled file before GitHub
+ * cancels the job.
  */
-export const timeoutMinutes = (deadlineMs) => Math.ceil(deadlineMs / 60_000) + 2;
+export const timeoutMinutes = (deadlineMs) => Math.ceil(deadlineMs / 60_000) + 3;
 
 /** Tracked test files no task runs, with the reason. */
 export const SKIPPED_TEST_FILES = Object.freeze({});
 /**
- * Test files that are each a CI job of its own, stopped 5 s after their limit as a named command is: the playground
- * browser file (36-46 s alone) and the catalog example types (60 s beside two other files).
+ * Test files that are each a CI job of its own, stopped 5 s after their limit as a named command is. Pooled, each would
+ * share a three-lane unit job and slow with its neighbours: the playground browser file starts its own Vite server and
+ * measured 36-46 s alone, and the catalog example types measured 60 s beside two other files.
  */
 const SINGLE_FILES = new Set([
   'apps/react-playground/test/browser.test.mjs',
@@ -267,15 +272,17 @@ function groupShape(group, tasks) {
 const REQUIRED_GROUPS = ['browser chromium', 'browser firefox', 'browser webkit', 'browser chromium-only', 'browser scale', 'react unit', 'packages unit', 'tooling unit', 'apps unit'];
 
 /**
- * The CI jobs: { name, group, matrix ('browser' | 'run' | 'built' | null), lanes, deadlineMs, timeout (minutes),
- * engine?, tasks }. A `single` task is a job named after itself; any other group of n tasks becomes ceil(n / perJob)
- * jobs, dealt round-robin over its sorted tasks.
+ * The CI jobs: { name, group, matrix ('browser' | 'run' | 'built' | null), lanes, deadlineMs, timeout? (minutes, a
+ * matrix job's only: ci.yml times the node-26-consumer job itself), engine?, tasks }. A `single` task is a job named
+ * after itself; any other group of n tasks becomes ceil(n / perJob) jobs, dealt round-robin over its sorted tasks.
  */
 export function ciJobs(tasks = discoverTasks()) {
   const groups = Map.groupBy(tasks, (task) => task.group);
   for (const group of REQUIRED_GROUPS) if (!groups.has(group)) throw new Error(`CI_GROUP_EMPTY: no tasks in ${group}`);
   const jobs = [];
-  const job = (name, group, { matrix, lanes, deadlineMs }, own) => ({ name, group, matrix, lanes, deadlineMs, timeout: timeoutMinutes(deadlineMs), engine: own[0].engine, tasks: own });
+  const job = (name, group, { matrix, lanes, deadlineMs }, own) => ({
+    name, group, matrix, lanes, deadlineMs, ...(matrix ? { timeout: timeoutMinutes(deadlineMs) } : {}), engine: own[0].engine, tasks: own,
+  });
   for (const [group, members] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
     for (const task of members.filter((member) => member.single)) jobs.push(job(task.name, group, groupShape(group, [task]), [task]));
     const pooled = members.filter((member) => !member.single);

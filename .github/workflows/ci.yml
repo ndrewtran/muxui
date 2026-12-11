@@ -25,8 +25,8 @@ defaults:
 # names it, stops the job at its deadline, and sets every task's variables
 # itself, so a matrix job passes it only JOB (and MUXUI_DOCS_DIST, the build it
 # reads). Each matrix entry carries its own `timeout`: the runner's deadline in
-# whole minutes plus two for setup and post-steps, so the runner names a stalled
-# file before GitHub cancels the job. No step assumes a matrix's size. Every job
+# whole minutes plus three for setup and post-steps, so the runner names a
+# stalled file before GitHub cancels the job. No step assumes a matrix's size. Every job
 # name is in the release proof's expected list (expectedCiJobs in
 # src/release-lineage.mjs), and `check` needs every job.
 jobs:

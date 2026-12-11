@@ -163,6 +163,13 @@ function runCiStep(body, name, extraEnv = {}) {
   return spawnSync('bash', ['-e', '-c', script], { cwd: repositoryRoot, env: { ...process.env, ...stepEnv, ...extraEnv }, encoding: 'utf8' });
 }
 
+// Each matrix job has one Tests step with exactly the keys name, env and run, and nothing in the workflow lets a failed
+// step or job pass: a step-level `if:` or an error allowance would let a job succeed without running its tasks.
+const testsStepsGuarded = (workflow) => !workflow.includes('continue-on-error') && ['browser', 'run', 'run-built'].every((id) => {
+  const steps = ciWorkflowJobs(workflow).get(id).split(/\n(?= {6}- )/u).filter((step) => step.startsWith('      - name: Tests\n'));
+  return steps.length === 1 && ['name', ...[...steps[0].matchAll(/^ {8}(\S[^:]*):/gmu)].map(([, key]) => key)].join() === 'name,env,run';
+});
+
 // `check` needs every other job and runs whatever they did.
 const checkNeedsEveryJob = (jobs) => new RegExp(`^ {4}needs: \\[${[...jobs.keys()].filter((id) => id !== 'check').join(', ')}\\]\\n {4}if: always\\(\\)$`, 'mu').test(jobs.get('check'));
 
@@ -198,6 +205,13 @@ test('ci.yml runs the module\'s jobs and the fixed jobs, each with its time limi
     assert.notEqual(mutated, ciWorkflow(), from);
     assert.equal(needsGenerated(mutated), false, from);
   }
+  assert.ok(testsStepsGuarded(ciWorkflow()));
+  for (const added of ["        if: matrix.engine != 'webkit'\n", '        continue-on-error: true\n']) {
+    const mutated = ciWorkflow().replace('      - name: Tests\n', `      - name: Tests\n${added}`);
+    assert.notEqual(mutated, ciWorkflow(), added);
+    assert.equal(testsStepsGuarded(mutated), false, added);
+  }
+  assert.equal(testsStepsGuarded(ciWorkflow().replace('    timeout-minutes: ${{ matrix.timeout }}\n', '    timeout-minutes: ${{ matrix.timeout }}\n    continue-on-error: true\n')), false);
   // A manual dispatch runs the same jobs as a pull request: no job but the gate reads the pull request event.
   assert.match(ciWorkflow(), /^on:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n {2}workflow_dispatch:\n/mu);
   for (const [id, body] of jobs) if (id !== 'verified') assert.doesNotMatch(body, /github\.event\.|github\.head_ref|github\.base_ref/u, id);
@@ -240,12 +254,12 @@ test('the generate job prints the module\'s matrices, with Playwright\'s image a
 });
 
 // The runner stops a job at its deadline and names the task it stopped; GitHub's cancel at `timeout-minutes` names
-// nothing. Each entry's timeout leaves at least two minutes past the deadline for setup and post-steps.
+// nothing. Each entry's timeout leaves at least three minutes past the deadline for setup and post-steps.
 test('every matrix entry carries a whole-minute timeout that outlasts its job\'s deadline', () => {
   const deadlines = new Map(ciJobs().map((entry) => [entry.name, entry.deadlineMs]));
   for (const entry of Object.values(ciMatrices()).flat()) {
     assert.ok(Number.isInteger(entry.timeout) && entry.timeout > 0, `${entry.name} timeout ${entry.timeout}`);
-    assert.ok(entry.timeout * 60_000 >= deadlines.get(entry.name) + 120_000, `${entry.name} timeout ${entry.timeout}`);
+    assert.ok(entry.timeout * 60_000 >= deadlines.get(entry.name) + 180_000, `${entry.name} timeout ${entry.timeout}`);
   }
 });
 

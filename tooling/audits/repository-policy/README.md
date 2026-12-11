@@ -57,32 +57,39 @@ unpacking the generated output and the docs build) is the composite action
 A matrix job is a group of tasks from `src/ci-jobs.mjs`, which reads only
 tracked files: each test file is a task per engine (and per `// ci-shards: n`
 shard), and each named command is a task. The module owns how tasks group into
-jobs: a browser job runs up to 18 files one at a time, a unit job runs three
-side by side, a `storybook served` job holds 14 tasks, and each named command
-and each of two files that run alone (the playground browser file and the
-catalog example types) is a job named after itself. No step
+jobs (`JOB_SHAPES`): a browser job holds up to 23 files and runs them one at a
+time; a unit job (`react`, `packages`, `tooling` or `apps unit`) holds up to 54
+tasks and runs three side by side; a `storybook` job holds up to 18 and a
+`storybook served` job up to 14, one at a time. Each named command and each of
+two files that run alone (the playground browser file and the catalog example
+types) is a job named after itself. No step
 assumes how many jobs a matrix holds. Each matrix job runs `node
 src/run-ci.mjs --job "<name>"`, which runs every task in its own process group and sets every
 task's variables (Storybook audit mode, worker counts, engines), so the job
 passes it only `JOB` and, in `run-built`, `MUXUI_DOCS_DIST`; a test holds that.
 Nothing is retried.
 
-Three limits, each inside the next (`node src/run-ci.mjs --list` prints every
-task's own limit):
+Three limits, each inside the next. `node src/run-ci.mjs --list` prints every
+task's limit on this machine; `CI=1 node src/run-ci.mjs --list` prints CI's.
 
-- A task's limit: 75 s for a test file, in every engine, and for a named
-  command; the Node 26 consumer alone has its own. At it the runner stops the
-  task's process group and prints
-  `TIMEOUT <task> <time> (limit of 75.0s reached)`. Node's own test timeout fires
-  3 s earlier, so the log names the test that hung.
-- A job's deadline: 540 s for a pooled job, a single-task job's limit plus 5 s.
-  At it the runner stops the running tasks (`job deadline reached`) and reports
-  the ones it never started as `NOT RUN`.
+- A task's limit: 90 s for a test file, in every engine, and for a named
+  command. At it the runner stops the task's process group and prints
+  `TIMEOUT <task> <time> (limit of 90.0s reached)`: the file as a whole ran
+  out of time. Node's own `--test-timeout` is 3 s under the file's limit and
+  applies to each test, not the file, so a single hung test usually shows as
+  `TIMEOUT <task> <time> (node's test timeout of 87.0s)` and its log names
+  the test.
+- A job's deadline: 660 s for a pooled job, a single-task job's limit plus 5 s
+  (95 s). At it the runner stops the running tasks (`job deadline reached`) and
+  reports the ones it never started as `NOT RUN`.
 - The workflow's timeout: a matrix job's `timeout-minutes` is its entry's
-  `timeout`, whole minutes, its deadline rounded up plus two for setup and the
-  post-steps, so the runner names a stalled file before GitHub cancels the job. The
-  fixed jobs: `verified` 2, `generate` 3, `build-docs` 3, `node-26-consumer` 6,
-  `check` 2.
+  `timeout`, its deadline in whole minutes rounded up plus three for setup and
+  the post-steps (14 minutes for a pooled job, 5 for a single-task one), so the
+  runner names a stalled file before GitHub cancels the job. The fixed jobs:
+  `verified` 2, `generate` 3, `build-docs` 3, `node-26-consumer` 6, `check` 2.
+
+The Node 26 consumer is a fixed job in CI that the runner does not time: only
+its 6-minute job timeout applies there. Its 220 s limit is the local run's.
 
 To read a failed matrix job, open its Tests step. Each task has a `START` line
 and a `PASS`, `FAIL` or `TIMEOUT` line with its time, and a `running:` line
@@ -114,10 +121,10 @@ ledger of passed trees and the run logs live in `muxui-verify` under the git
 common directory.
 
 - Each task is its own process group with a limit of twice its CI limit, at
-  most two minutes; at the limit the group is stopped and the task named. No
-  task is retried.
-- The release pack and the syntax highlighter's time budget run alone before
-  the pool. A file that carries `// ci-needs: docs-dist` or
+  most two minutes (the release pack keeps its 220 s); at the limit the group
+  is stopped and the task named. No task is retried.
+- The release pack, the syntax highlighter's time budget and the Figma Chrome
+  measurements run alone before the pool. A file that carries `// ci-needs: docs-dist` or
   `// ci-needs: storybook` gets the one docs build or the one Storybook the
   run starts.
 - A full pass appends the tree to the ledger and adds an empty
