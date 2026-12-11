@@ -859,7 +859,7 @@ function escapeText(text: string, lineStart: boolean): string {
   const ordered = /^(\d{1,9})([.)])(?=[ \t]|$)/.exec(escaped);
   if (ordered) return `${ordered[1]}\\${escaped.slice(ordered[1].length)}`;
   // ATX headings, quotes, bullets, setext underlines, thematic breaks, and the `:::` containers of extensions.
-  return /^(?:#{1,6}(?=[ \t]|$)|>|[-+](?=[ \t]|$)|:::|=+[ \t]*$|-+[ \t]*$|(?:-[ \t]*){3,}$)/.test(escaped) ? `\\${escaped}` : escaped;
+  return /^(?:#{1,6}(?=[ \t]|$)|>|[-+](?=[ \t]|$)|:::|=+[ \t]*$|-+[ \t]*$|-[ \t]*-[ \t]*-[- \t]*$)/.test(escaped) ? `\\${escaped}` : escaped;
 }
 
 /** Inline code with a fence longer than any backtick run inside, padded where CommonMark would trim or fuse it. */
