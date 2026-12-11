@@ -348,7 +348,21 @@ for (const engine of browserEngines()) {
       await openPopover(page, 'content=textarea');
       await waitForTabIndex(page, '-1');
       await page.evaluate(() => document.querySelector('#note').focus());
+      // Records where the surface rests as each Space goes down, so a key pressed away from an edge, where the surface's
+      // handler has nothing to cancel, fails rather than passes.
+      await page.evaluate(() => {
+        window.edges = [];
+        window.addEventListener('keydown', (event) => {
+          if (event.key !== ' ') return;
+          const surface = document.querySelector('.muxui-popover');
+          const end = surface.scrollTop >= surface.scrollHeight - surface.clientHeight - 2;
+          window.edges.push(surface.scrollTop === 0 ? 'start' : end ? 'end' : surface.scrollTop);
+        });
+      });
+      // The browser scrolls a typed character's caret into view after the key, Firefox at its next frame, and that undoes
+      // a scroll made before it, so each scroll first waits two frames.
       const scrollSurfaceTo = async (edge) => {
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await page.evaluate((at) => {
           const surface = document.querySelector('.muxui-popover');
           surface.scrollTo({ top: at === 'start' ? 0 : surface.scrollHeight, behavior: 'instant' });
@@ -363,7 +377,8 @@ for (const engine of browserEngines()) {
       await page.keyboard.press('Space');
       await scrollSurfaceTo('start');
       await page.keyboard.press('Shift+Space');
-      await page.waitForFunction(() => document.querySelector('#note').value.length === 2, undefined, WAIT);
+      await page.waitForFunction(() => window.keys.length === 2, undefined, WAIT);
+      assert.deepEqual(await page.evaluate(() => window.edges), ['end', 'start'], 'each Space went down with the surface at an edge');
       assert.deepEqual(await readKeys(page), [
         { key: 'Space', target: 'note', prevented: false },
         { key: 'Shift+Space', target: 'note', prevented: false },
