@@ -6,14 +6,24 @@ const HUG_HEIGHT = 'The library fixes the root\'s height by hand while its width
 const INSTANCE_TEXT = 'No layer of the library\'s default variant references this text property: its text sits inside a nested instance, which a property of this set cannot reference. The record leaves it out.';
 const CALC_MIN_HEIGHT = 'React sizes a grouped toggle\'s height as calc(control size + divider), which binds no single variable, so the slot\'s min height stays unbound; the library binds the control size.';
 
+const PREVIEW_HEIGHT = 'The library gives the set a fixed preview height; React takes its height from its container or content, and the fixture sets none, so the generator hugs the content.';
+
+const REST_NOT_FIRST = 'The library\'s default variant is not its first State value; the generator makes the first state the rest state and the default variant, so it lists the library\'s default state first. Needs the generator to take a rest state that is not first (root).';
+
 export default Object.freeze([
   { family: 'button-group', set: 'ButtonGroup', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: HUG_HEIGHT, issue: 534 },
   { family: 'button-group', set: 'ButtonGroup', field: 'layout.width', library: 209, generator: 207, reason: 'The width hugs the two sample labels, Primary and Secondary; the library\'s labels render 2 px wider than React\'s.', issue: 534 },
+  { family: 'resizable', set: 'Resizable', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: PREVIEW_HEIGHT, issue: 534 },
+  { family: 'resizable', set: 'Resizable', field: 'layout.height', library: 240, generator: 24, reason: PREVIEW_HEIGHT, issue: 534 },
+  { family: 'toolbar', set: 'Toolbar', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  { family: 'toolbar', set: 'Toolbar', field: 'bindings:Actions', library: { itemSpacing: 'Primitives/dimension/space-4xs' }, generator: { itemSpacing: 'Size/layout/tight-gap' }, reason: 'React spaces the actions by the toolbar gap (layout/tight-gap); the library binds the Actions slot to a primitive space. Figma should bind the semantic gap.', issue: 534 },
   { family: 'toggle-button-group', set: 'ToggleButtonGroup', field: 'componentProperty:First label', library: { name: 'First label', type: 'TEXT' }, generator: null, reason: INSTANCE_TEXT, issue: 534 },
   { family: 'toggle-button-group', set: 'ToggleButtonGroup', field: 'componentProperty:Second label', library: { name: 'Second label', type: 'TEXT' }, generator: null, reason: INSTANCE_TEXT, issue: 534 },
   { family: 'toggle-button-group', set: 'ToggleButtonGroup', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: HUG_HEIGHT, issue: 534 },
   { family: 'toggle-button-group', set: 'ToggleButtonGroup', field: 'layout.width', library: 131, generator: 150, reason: 'The width hugs the two sample labels, First and Second; the library\'s labels are shorter.', issue: 534 },
   { family: 'toggle-button-group', set: 'ToggleButtonGroup', field: 'bindings:First toggle', library: { minHeight: 'Size/control/size-md' }, generator: null, reason: CALC_MIN_HEIGHT, issue: 534 },
   { family: 'toggle-button-group', set: 'ToggleButtonGroup', field: 'bindings:Second toggle', library: { minHeight: 'Size/control/size-md' }, generator: null, reason: CALC_MIN_HEIGHT, issue: 534 },
+  { family: 'color-swatch-picker', set: 'ColorSwatchPicker', field: 'variantProperty:State', library: ['selected', 'empty', 'hovered', 'focus-visible', 'disabled'], generator: ['empty', 'selected', 'hovered', 'focus-visible', 'disabled'], reason: REST_NOT_FIRST, issue: 534 },
+  { family: 'color-swatch-picker', set: 'ColorSwatchPicker', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'list-box', set: 'ListBox', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
 ]);
