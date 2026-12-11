@@ -4,6 +4,7 @@ const FIXED_HEIGHT = 'The library fixes the root\'s height by hand; React sizes 
 const FIXED_SIZE = 'The library fixes the root\'s size by hand; React sizes it to its content, so the generator hugs it. Figma should hug once the sync job rebuilds the set.';
 const PILL = 'React rounds this circle with border-radius 50%, which no token names, so the generator binds no radius; the library binds shape/pill-radius.';
 const SWITCH_THUMB = 'The library places the thumb beside the track; the generator nests it in the track, as the Switch record does, so auto layout positions it at either end. React sizes the thumb and track with component-local literals, which the library binds to variables of the same value.';
+const ONE_VARIANT = 'The library makes this a set of one variant, Default=Default; a record axis needs two values, so the record plans a standalone component. Root: allow a one-value record axis, or Figma should drop the variant property.';
 const SAMPLE_WIDTH = 'The root hugs its sample text, which differs from the library\'s; the width follows whatever text a designer types.';
 const noStyle = (token, style) => `React sets this text with ${token}, which no text style binds, so the generator binds the font variables; the library uses the ${style} style. A React token change to the text style\'s tokens would remove this.`;
 const UNBOUND_HEIGHT = 'React sizes the square control with the same token on both axes; the library binds only the width and min height. Figma should bind the height.';
@@ -76,4 +77,18 @@ export default Object.freeze([
   },
   { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch > text[0]', library: { fills: ['Colour/component/switch/label'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/switch/label'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.body-size and control-weight', 'Label/M'), issue: 534 },
   { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch-field__description > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/body-weight' }, reason: noStyle('semantic.typography.small-size', 'Text/S'), issue: 534 },
+  { family: 'text', set: 'Text', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_SIZE, issue: 534 },
+  { family: 'text', set: 'Text', field: 'layout.height', library: 24, generator: 20, reason: 'React\'s text is an inline span, whose box is its font\'s content area (20 px); the line it sits in, and the library\'s fixed root, are the 24 px line height.', issue: 534 },
+  { family: 'image', set: 'Image', field: 'bindings:Image content', library: { fills: [null] }, generator: null, reason: 'The library fills Image content with a sample picture; the picture is the designer\'s, so the generator draws the layer without a fill.', issue: 534 },
+  { family: 'separator', set: 'Separator', field: 'bindings', library: { fills: ['Colour/color/neutral-20'], height: 'Size/layout/micro-gap' }, generator: { fills: ['Colour/color/neutral-20'] }, reason: 'React draws the line 1px thick with a literal; the library binds layout/micro-gap, whose value is 1px. React should use the token.', issue: 534 },
+  { family: 'tooltip', set: 'Tooltip', field: 'kind', library: 'set', generator: 'component', reason: ONE_VARIANT, issue: 534 },
+  { family: 'tooltip', set: 'Tooltip', field: 'variantCount', library: 1, generator: null, reason: ONE_VARIANT, issue: 534 },
+  { family: 'tooltip', set: 'Tooltip', field: 'defaultVariant', library: 'Default=Default', generator: null, reason: ONE_VARIANT, issue: 534 },
+  { family: 'tooltip', set: 'Tooltip', field: 'variantProperty:Default', library: ['Default'], generator: null, reason: ONE_VARIANT, issue: 534 },
+  {
+    family: 'tooltip', set: 'Tooltip', field: 'bindings:muxui-tooltip__scope', library: null,
+    generator: { paddingBottom: 'Size/layout/inset-tight', paddingLeft: 'Size/layout/inset-tiny', paddingRight: 'Size/layout/inset-tiny', paddingTop: 'Size/layout/inset-tight' },
+    reason: 'React pads the tooltip, which the record draws on its content frame since the root has no auto layout; the library binds no padding there. Figma should bind it.', issue: 534,
+  },
+  { family: 'tooltip', set: 'Tooltip', field: 'bindings:muxui-tooltip__scope > text[0]', library: { fills: ['Colour/content/on-solid'], textStyle: 'Label/XS' }, generator: { fills: ['Colour/content/on-solid'], fontSize: 'Typography/typography/tiny-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.tiny-size', 'Label/XS'), issue: 534 },
 ]);
