@@ -140,4 +140,30 @@ export default Object.freeze([
   { family: 'file-trigger', set: 'FileTrigger', field: 'bindings:Trigger content > text[0]', library: { fills: ['Colour/component/button/foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/button/foreground'], fontSize: 'Typography/typography/label-m-font-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.control-weight', 'Label/M'), issue: 534 },
   { family: 'drop-zone', set: 'DropZone', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'drop-zone', set: 'DropZone', field: 'bindings:Drop content > text[0]', library: { fills: ['Colour/content/muted'], textStyle: 'Text/M' }, generator: { fills: ['Colour/content/muted'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/text-font-weight' }, reason: noStyle('semantic.typography.body-size', 'Text/M'), issue: 534 },
+  { family: 'breadcrumbs', set: 'Breadcrumbs', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  ...['::after', '::after [2]'].map((separator) => ({
+    family: 'breadcrumbs', set: 'Breadcrumbs', field: `bindings:Items > muxui-breadcrumbs__item > ${separator}`, library: null,
+    generator: { paddingLeft: 'Size/layout/control-gap', paddingRight: 'Size/layout/control-gap' },
+    reason: 'React spaces the "/" separator with a layout/control-gap inline margin, which the record draws as the separator frame\'s padding; the library leaves it unbound. Figma should bind it.', issue: 534,
+  })),
+  ...['text[0]', 'text[1]'].map((text) => ({
+    family: 'breadcrumbs', set: 'Breadcrumbs', field: `bindings:Items > muxui-breadcrumbs__item > ::after > ${text}`,
+    library: { fills: ['Colour/surface/disabled'], textStyle: 'Text/M' }, generator: { fills: ['Colour/color/neutral-default-40'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/body-weight' },
+    reason: `React paints the separator content/faint, which resolves to color/neutral-default-40; the library binds surface/disabled. ${noStyle('semantic.typography.body-size', 'Text/M')}`, issue: 534,
+  })),
+  ...['text[0]', 'text[1]'].map((text) => ({
+    family: 'breadcrumbs', set: 'Breadcrumbs', field: `bindings:Items > muxui-breadcrumbs__item > muxui-breadcrumbs__link > ${text}`,
+    library: { fills: ['Colour/content/muted-dim'], textStyle: 'Text/M' }, generator: { fills: ['Colour/content/muted-dim'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/text-font-weight' },
+    reason: noStyle('semantic.typography.body-size', 'Text/M'), issue: 534,
+  })),
+  { family: 'breadcrumbs', set: 'Breadcrumbs', field: 'bindings:Items > muxui-breadcrumbs__item > muxui-breadcrumbs__current > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Strong/M' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/strong-font-weight' }, reason: noStyle('semantic.typography.body-size', 'Strong/M'), issue: 534 },
+  { family: 'disclosure', set: 'Disclosure', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  { family: 'disclosure', set: 'Disclosure', field: 'bindings', library: { strokes: ['Colour/border/subtle'] }, generator: null, reason: 'React draws only a bottom border (border-block-end), which the generator does not draw as a stroke; the library strokes the root with border/subtle.', issue: 534 },
+  {
+    family: 'disclosure', set: 'Disclosure', field: 'bindings:muxui-disclosure__trigger',
+    library: { bottomLeftRadius: 'Size/control/radius', bottomRightRadius: 'Size/control/radius', fills: ['Colour/action/neutral-background'], itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/control/size-md', paddingBottom: 'Size/layout/navigation-inset-inline', paddingLeft: 'Size/control/padding-inline', paddingRight: 'Size/control/padding-inline', paddingTop: 'Size/layout/navigation-inset-inline', topLeftRadius: 'Size/control/radius', topRightRadius: 'Size/control/radius' },
+    generator: { bottomLeftRadius: 'Size/control/radius', bottomRightRadius: 'Size/control/radius', fills: ['Colour/action/neutral-background'], itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/control/size-md', paddingLeft: 'Size/control/padding-inline', paddingRight: 'Size/control/padding-inline', topLeftRadius: 'Size/control/radius', topRightRadius: 'Size/control/radius' },
+    reason: 'React\'s block padding is a calc() that centres one line in the minimum height, which the generator draws by centring; the library binds layout/navigation-inset-inline.', issue: 534,
+  },
+  { family: 'disclosure', set: 'Disclosure', field: 'bindings:muxui-disclosure__trigger > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Label/M' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.body-size and control-weight', 'Label/M'), issue: 534 },
 ]);
