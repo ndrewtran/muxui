@@ -62,7 +62,9 @@ anatomy records, the comparison with the library and the transport.
   fails value parity already.
 - `pnpm check --package @muxui/figma` runs the tests; the Chrome measurement
   tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
-  plan | batch <n|all> [--out <folder>]`) never writes to Figma; `batch`
+  plan | batch <n|all> [--out <folder>] | parity [<family>...]`) never
+  writes to Figma; `parity` prints each difference no exception excuses in
+  the exceptions files' shape; `batch`
   writes scripts to a temporary folder and prints it. Writing any Figma file needs
   Andrew's yes for that file.
 
