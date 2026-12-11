@@ -45,7 +45,9 @@
       "behavior": [
         "Items render in source order",
         "The current item is derived from the final item and is not an activation target",
-        "Disabled items are not activation targets"
+        "Disabled items are not activation targets",
+        "An item without an id takes its position as its id",
+        "A repeated id, or a position another item's id already holds, gets a numeric suffix in item order"
       ],
       "accessibility": [
         "Expose a navigation landmark, accessible name, current page, and disabled state"

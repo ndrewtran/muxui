@@ -77,7 +77,6 @@
 .muxui-command-palette__close.muxui-button {
   position: absolute;
   color: var(--muxui-semantic-content-default);
-  min-height: auto;
 }
 
 .muxui-alert-dialog__popup {
@@ -571,7 +570,7 @@
 }
 
 .muxui-color-mode-toggle[data-muxui-motion='reduced'] :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays),
-:where([data-muxui-motion='reduced']) .muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
   transition: none;
 }
 
@@ -678,7 +677,7 @@
   transition-property: background-color;
 }
 
-.muxui-command-palette__backdrop:has(> .muxui-command-palette__popup--translucent):is([data-muxui-state-entering], [data-muxui-state-exiting]):not([data-muxui-dialog-reduced]) {
+.muxui-command-palette__backdrop:has(> .muxui-command-palette__popup--translucent):is([data-muxui-state-entering], [data-muxui-state-exiting]):not([data-muxui-motion-reduced]) {
   opacity: 1;
   background-color: transparent;
 }
@@ -699,6 +698,12 @@
 .muxui-command-palette__title,
 .muxui-command-palette__description {
   margin-inline: var(--muxui-semantic-layout-content-margin);
+}
+
+/* The title also clears the icon close button's width, so a long title wraps short of it. The button sits in from the
+   edge by a small inset, less than the content margin, so the title ends that difference before the button. */
+.muxui-command-palette__title {
+  margin-right: calc(var(--muxui-semantic-layout-content-margin) + var(--muxui-control-size-sm));
 }
 
 .muxui-command-palette__title:first-child {
@@ -2211,7 +2216,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   }
 }
 
-:where([data-muxui-motion='reduced'])
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced])
   :where(.muxui-progress-circle .muxui-progress-circle__indicator[data-muxui-state-indeterminate]) {
   stroke-dasharray: 70, 100;
   stroke-dashoffset: -25;
@@ -3220,12 +3225,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   }
 }
 
-:where([data-muxui-motion='reduced']) :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
   --muxui-component-sidebar-fold-transition-duration: 0s;
 }
 
-:where([data-muxui-motion='reduced']) .muxui-sidebar[data-muxui-foldable],
-:where([data-muxui-motion='reduced']) .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__header, .muxui-sidebar__nav-list, .muxui-sidebar__footer, .muxui-sidebar__account-card, .muxui-sidebar__account-avatar, .muxui-sidebar__search-icon) {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-sidebar[data-muxui-foldable],
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__header, .muxui-sidebar__nav-list, .muxui-sidebar__footer, .muxui-sidebar__account-card, .muxui-sidebar__account-avatar, .muxui-sidebar__search-icon) {
   transition-duration: 0s !important;
 }
 

@@ -3,7 +3,7 @@
  * compiler to an exact version because that API has no stability promise (TypeScript 7.1 reworks it as
  * `typescript/sync`); a future migration changes this file and nothing else.
  *
- * What differs from the TypeScript 6 classic API, and is absorbed here:
+ * Where this API differs from the classic TypeScript API, absorbed here so the reader never sees it:
  * - the optional marker of a property or method signature is `postfixToken`, not `questionToken`;
  * - a type parameter's default is `defaultType`, not `default`;
  * - `SyntaxKind[kind]` can name a kind by a range marker (`FirstLiteralToken`), so kinds are compared

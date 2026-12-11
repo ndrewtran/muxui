@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, holdFileChooserInterception, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // A FileTrigger inside a disabled DropZone, or inside an enabled zone within a disabled one, is disabled with it,
 // whatever its own disabled prop says: Tab skips it, whatever its child, a press never opens the picker, and it is
@@ -136,13 +136,23 @@ for (const engine of browserEngines()) {
         assert.equal(await page.getByRole('button', { name: 'Own disabled', disabled: true }).count(), 1, 'the trigger disabled by its own prop stays disabled');
         assert.deepEqual(await opacities(page), { 'Choose images': '1', Browse: '1', 'Own disabled': '0.45', 'Div trigger': '1', 'Link trigger': '1', 'Nested images': '1' }, 'outside a disabled zone only the trigger disabled by its own prop dims');
         const file = { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('png') };
-        for (const [name, key] of [['Choose images', 'Enter'], ['Browse', 'Space'], ['Div trigger', 'Enter'], ['Nested images', 'Space']]) {
-          await byText(name).focus();
-          const chooser = page.waitForEvent('filechooser');
-          await page.keyboard.press(key);
-          await (await chooser).setFiles(file);
+        // Interception stays on across every press, not just each wait (see the harness).
+        const releaseChooser = await holdFileChooserInterception(page);
+        try {
+          const pressed = [['Choose images', 'Enter'], ['Browse', 'Space'], ['Div trigger', 'Enter'], ['Nested images', 'Space']];
+          for (const [index, [name, key]] of pressed.entries()) {
+            await byText(name).focus();
+            const chooser = page.waitForEvent('filechooser').catch((error) => {
+              throw new Error(`${name} (${key}) opened no file chooser`, { cause: error });
+            });
+            await page.keyboard.press(key);
+            await (await chooser).setFiles(file);
+            // The page has recorded this selection before the next trigger is pressed.
+            await page.waitForFunction((count) => window.selections.length === count, index + 1);
+          }
+        } finally {
+          releaseChooser();
         }
-        await page.waitForFunction(() => window.selections.length === 4);
         assert.deepEqual(await page.evaluate(() => window.selections), [['text', 'photo.png'], ['element', 'photo.png'], ['div', 'photo.png'], ['nested', 'photo.png']]);
 
         // Disabling the zone again takes the triggers back out.

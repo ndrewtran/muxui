@@ -1,0 +1,44 @@
+#!/bin/sh
+# muxui-gate: the pre-push hook copied by tooling/git-hooks/install.sh
+# muxui-gate-version: 2
+# Refuses to push a branch whose tip lacks a passing `pnpm verify` of its own tree: the tip's Verified-tree trailer must
+# name the tip's tree, and that tree must be in this clone's ledger. It does not compare with any remote's main. Tags and
+# deletes pass. `git config muxui.gate off` turns it off; see tooling/audits/repository-policy/README.md, "The gate".
+[ "$(git config --get muxui.gate)" = off ] && exit 0
+ledger="$(git rev-parse --git-common-dir)/muxui-verify/passed"
+# The branch checked out here; empty on a detached HEAD, where `pnpm verify` adds no proof commit.
+current=$(git symbolic-ref -q HEAD)
+refused=0
+refuse() { echo "pre-push: $1; see The gate in tooling/audits/repository-policy/README.md" >&2; refused=1; }
+# Each line is `<local ref> <local id> <remote ref> <remote id>`, the local ref as typed (`HEAD@{1 minute ago}` holds
+# spaces), so the fields are taken from the right and the local ref is what is left.
+while IFS= read -r line; do
+  line=${line% *}
+  remote_ref=${line##* }
+  line=${line% *}
+  local_oid=${line##* }
+  local_ref=${line% *}
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+  # A delete pushes the all-zero id.
+  case "$local_oid" in *[!0]*) ;; *) continue ;; esac
+  branch=${remote_ref#refs/heads/}
+  # The advice fits the local ref being pushed, by name: `pnpm verify` puts its proof on the branch checked out here.
+  [ "$local_ref" = HEAD ] && local_ref=$current
+  if [ -n "$current" ] && [ "$local_ref" = "$current" ]; then
+    advice='run pnpm verify and push the commit it adds'
+  else
+    case "$local_ref" in
+      refs/heads/*) where=${local_ref#refs/heads/} ;;
+      *) where='a branch' ;;
+    esac
+    advice="check out $where, run pnpm verify there and push the commit it adds"
+  fi
+  tree=$(git rev-parse "$local_oid^{tree}")
+  trailer=$(git log -1 --format='%(trailers:key=Verified-tree,valueonly,separator=)' "$local_oid")
+  if [ "$trailer" != "$tree" ]; then
+    refuse "$branch has no Verified-tree trailer for its tip's tree; $advice"
+  elif ! { [ -f "$ledger" ] && grep -q "^$tree " "$ledger"; }; then
+    refuse "$branch's tree $tree is not in this clone's ledger of passes; $advice"
+  fi
+done
+exit "$refused"

@@ -2106,9 +2106,11 @@
   }
 }
 
+/* The value is text, so it keeps 4.5:1 on every surface: muted-dim's dimmer dark step falls short on a preset's container
+   surfaces (subtle, raised and faint). */
 @scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
   :scope .muxui-slider > .muxui-slider__header > .muxui-slider__output {
-    color: var(--muxui-semantic-content-muted-dim);
+    color: var(--muxui-semantic-content-muted);
   }
 }
 
@@ -3034,6 +3036,12 @@
   transition: transform var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
 }
 
+/* Right to left, a collapsed chevron points to the inline end, on the left. Expanded, the rule below turns it down, a
+   quarter turn anticlockwise, mirroring the clockwise turn left to right. */
+.muxui-tree__toggle:dir(rtl) .muxui-tree__toggle-icon {
+  transform: rotate(180deg);
+}
+
 .muxui-tree__item[data-muxui-state-expanded] .muxui-tree__toggle-icon {
   transform: rotate(90deg);
 }
@@ -3157,6 +3165,16 @@
 	vertical-align: middle;
 }
 
+/* The browser's own selection highlight is hidden on a token, so a token inside the text selection draws its own: the
+   selection tint over its fill and a 2px selection ring inside its edge, as a selected grid item does. The ring grows
+   inward and an outline takes no space, so the token keeps its size. */
+.muxui-token-field__token[data-muxui-state-selected] {
+  outline: 2px solid var(--muxui-semantic-selection-track);
+  outline-offset: -2px;
+  background-image: linear-gradient(var(--muxui-semantic-selection-background), var(--muxui-semantic-selection-background));
+  color: var(--muxui-semantic-content-strong);
+}
+
 .muxui-token-field[data-muxui-state-disabled],
 .muxui-token-field[aria-disabled='true'] {
   cursor: not-allowed;
@@ -3216,6 +3234,12 @@
     background: Canvas;
     color: CanvasText;
     box-shadow: none;
+  }
+
+  .muxui-token-field__token[data-muxui-state-selected] {
+    outline-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
   }
 
   /* Dimming only lowers contrast here, so a disabled item keeps full opacity, and one that carries text takes GrayText
@@ -3372,7 +3396,7 @@
   }
 }
 
-:where([data-muxui-motion='reduced']) :where(.muxui-calendar__cell, .muxui-range-calendar__cell, .muxui-grid-list__item, .muxui-list-box__item, .muxui-menu__item, .muxui-select__option, .muxui-combo-box__option, .muxui-tabs__tab, .muxui-table__row, .muxui-tag-group__tag, .muxui-virtualizer) {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :where(.muxui-calendar__cell, .muxui-range-calendar__cell, .muxui-grid-list__item, .muxui-list-box__item, .muxui-menu__item, .muxui-select__option, .muxui-combo-box__option, .muxui-tabs__tab, .muxui-table__row, .muxui-tag-group__tag, .muxui-virtualizer) {
   animation: none !important;
   transition-duration: 0s !important;
 }

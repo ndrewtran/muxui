@@ -18,7 +18,7 @@ The Popover modes example shows a non-modal details Popover with an action and a
 
 - Keep the content to what the trigger names: a few lines of information, or one small control with its action.
 - Name the dialog surface for what it holds, such as Report details, with `aria-label`.
-- A Popover never grows past the visible viewport. Content taller than the room on its side scrolls inside the Popover, and a field that takes focus scrolls into view. A form long enough to scroll is usually a task of its own, better in a [Dialog](/components/dialog/).
+- A Popover never grows past the visible viewport. Content taller than the room on its side scrolls inside the Popover, and a field that takes focus scrolls into view. A non-modal Popover holding only scrolling text becomes a Tab stop itself. A form long enough to scroll is usually a task of its own, better in a [Dialog](/components/dialog/).
 
 ## Color scheme
 

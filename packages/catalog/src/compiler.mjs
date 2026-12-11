@@ -328,11 +328,26 @@ export async function compileCatalog({
   );
   const platformSafetyContract = parseJsonStrict(platformSafetyContractBytes);
   const loaded = [];
+  // A component or pattern under catalog/ lives in the directory its id's slug
+  // names, and no slug belongs to both a component and a pattern. Test fixtures
+  // outside catalog/ may sit anywhere.
+  const slugOwners = new Map();
 
   for (const entry of manifest.records) {
     const recordBytes = await readFile(resolve(repositoryRoot, entry.path), 'utf8');
     const record = parseJsonStrict(recordBytes);
     validateFamily(entry.family, record);
+    if ((entry.family === 'component' || entry.family === 'pattern') && entry.path.startsWith('catalog/')) {
+      const slug = record.id.split(':')[2];
+      if (posix.basename(posix.dirname(entry.path)) !== slug) {
+        throw new CatalogSourceError('artifact-path-drift', entry.path, `${entry.path} must be in a directory named ${slug}`);
+      }
+      const owner = slugOwners.get(slug);
+      if (owner !== undefined) {
+        throw new CatalogSourceError('slug-collision', entry.path, `${slug} is claimed by both ${owner} and ${record.id}`);
+      }
+      slugOwners.set(slug, record.id);
+    }
     let sourceBytes;
     let baselineOccurrencesBytes;
     // Guide and example records name their content file in `source`; the

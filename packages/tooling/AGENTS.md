@@ -7,15 +7,15 @@
   checks the tarball.
 - Edit `command-registry.json`, then regenerate. Never patch
   `generated/command-surface.mjs` or `generated/response-types.d.ts`.
-- Goldens in `test/goldens/` hold rendered content with digests and cursors
-  replaced. When content changes, refresh with
-  `MUXUI_UPDATE_GOLDENS=1 pnpm --filter @muxui/tooling test` and read the diff.
 
 ## Writing tests
 
 - Reuse the memoized fixtures: `compileFixtureBundle` in
   `test/pattern-fixture.mjs`, `setup` in `test/authoring.test.mjs`, and the
-  `once` runs in `test/packed-cli.test.mjs`. Memoize new expensive fixtures.
+  `once` discovery runs in `test/packed-cli.test.mjs` and `packedCliRuns` in
+  `test/support/packed-cli.mjs`. Memoize new expensive fixtures. Helpers run
+  pnpm and tar through `runStep` (`test/support/run-step.mjs`), which gives
+  each step a deadline.
 - `createRendererProject` (`test/support/renderer-project.mjs`) writes a fresh
   project and runs `pnpm install --offline` per call. Build one per test module
   and swap bindings with its `install(list)`.

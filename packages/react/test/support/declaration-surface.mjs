@@ -1,23 +1,16 @@
 // Reads what the package barrel declares: the kind of declaration behind each exported name, which
 // exported types a consumer can use where TypeScript wants an index signature, and which exported
-// types a consumer's module augmentation of an exported interface reaches. The records in
-// test/fixtures/public-declaration-kinds.json and test/fixtures/public-augmentation-reach.json come
-// from running this on the declarations before the TypeScript moves:
-//
-//   node test/support/declaration-surface.mjs <generated directory>
-//   node test/support/declaration-surface.mjs --reach <generated directory>
-//
-// The first prints the kinds record's indexSignatureCompatible field: the types compatible both with
-// and without exactOptionalPropertyTypes. The second prints the augmentation record's reach field,
-// leaving out each interface that reaches no other type.
+// types a consumer's module augmentation of an exported interface reaches. The records these are
+// compared with, test/fixtures/public-declaration-kinds.json (its indexSignatureCompatible list) and
+// test/fixtures/public-augmentation-reach.json, were taken on the declarations before the TypeScript moves.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { SyntaxKind } from 'typescript/unstable/ast';
 import { API, SymbolFlags } from 'typescript/unstable/sync';
+import { CHILD_TIMEOUT_MS, runChild } from './child-process.mjs';
 
 const DECLARATION_KINDS = {
   [SyntaxKind.InterfaceDeclaration]: 'interface',
@@ -46,7 +39,7 @@ export const STRICT_CONSUMER_COMPILER_OPTIONS = {
 
 /** `script`, a TypeScript compiler's `bin/tsc`, once it reports TypeScript 6; anything else throws. */
 export function verifiedTypeScript6(script) {
-  const { stdout } = spawnSync(process.execPath, [script, '--version'], { encoding: 'utf8' });
+  const { stdout } = runChild(process.execPath, [script, '--version']);
   if (!stdout.startsWith('Version 6.')) throw new Error(`The consumer checks need TypeScript 6; ${script} reports ${JSON.stringify(stdout.trim())}`);
   return script;
 }
@@ -117,10 +110,10 @@ export function barrelDeclarations(entry) {
 /**
  * Runs `tsc --noEmit --pretty false -p config` plus `args` (`tsc` is the compiler's script) and returns its
  * output and exit status. A run that did not complete throws: a spawn error or a truncated read
- * (`maxBuffer`), a signal, and anything on stderr.
+ * (`maxBuffer`), the child deadline (CHILD_TIMEOUT_MS), a signal, and anything on stderr.
  */
 export function runTsc({ tsc, config, directory, args = [], maxBuffer = 1 << 28 }) {
-  const result = spawnSync(process.execPath, [tsc, '--noEmit', '--pretty', 'false', '-p', config, ...args], { cwd: directory, encoding: 'utf8', maxBuffer });
+  const result = spawnSync(process.execPath, [tsc, '--noEmit', '--pretty', 'false', '-p', config, ...args], { cwd: directory, encoding: 'utf8', maxBuffer, timeout: CHILD_TIMEOUT_MS });
   const label = `tsc ${tsc} -p ${config}`;
   if (result.error) throw new Error(`${label} did not complete: ${result.error.message}`, { cause: result.error });
   if (result.signal) throw new Error(`${label} was stopped by ${result.signal}`);
@@ -247,25 +240,4 @@ export function barrelTypeNames(entry) {
     interfaces: declarations.filter(([, { kind }]) => kind === 'interface').map(([name]) => name).sort(),
     types: declarations.map(([name]) => name).sort(),
   };
-}
-
-// The record of one declarations directory: its index-compatible types, or with --reach its augmentation reach.
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const args = process.argv.slice(2);
-  const reach = args[0] === '--reach';
-  const entry = resolve(args[reach ? 1 : 0], 'index.d.ts');
-  const { interfaces, types } = barrelTypeNames(entry);
-  const directory = mkdtempSync(join(tmpdir(), 'muxui-declaration-probe-'));
-  try {
-    const specifier = entry.replace(/\.d\.ts$/u, '.js');
-    if (reach) {
-      const reached = Object.entries(augmentationReach({ directory, specifier, interfaces, types })).filter(([, carriers]) => carriers.length > 0);
-      console.log(JSON.stringify(Object.fromEntries(reached), null, 2));
-    } else {
-      const compatible = [false, true].map((exactOptionalPropertyTypes) => indexSignatureCompatible({ directory, specifier, names: types, exactOptionalPropertyTypes }));
-      console.log(JSON.stringify(compatible[0].filter((name) => compatible[1].includes(name)), null, 2));
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
 }

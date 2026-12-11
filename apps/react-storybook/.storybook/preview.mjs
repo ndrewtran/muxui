@@ -116,17 +116,16 @@ function StorySurface({ children, scheme, direction, viewMode }) {
 
 /** Keep every story inside the Mux UI toast context so the Toast family is interactive. */
 export default {
+  initialGlobals: { colorScheme: 'light', direction: 'ltr' },
   globalTypes: {
     colorScheme: {
       name: 'Color scheme',
       description: 'Choose the Mux UI light or dark theme.',
-      defaultValue: 'light',
       toolbar: { icon: 'contrast', items: colorSchemeItems, dynamicTitle: true },
     },
     direction: {
       name: 'Direction',
       description: 'Choose the document writing direction.',
-      defaultValue: 'ltr',
       toolbar: { icon: 'transfer', items: directionItems, dynamicTitle: true },
     },
   },
@@ -149,7 +148,6 @@ export default {
     },
   ],
   parameters: {
-    options: { storySort: { method: 'alphabetical' } },
     controls: { expanded: true },
     backgrounds: { options: backgroundOptions() },
     a11y: { test: 'error' },
@@ -157,6 +155,7 @@ export default {
       theme: buildTheme('light'),
       container: MuxUIDocsContainer,
       page: MuxUIDocsPage,
+      codePanel: false,
       toc: { headingSelector: 'h2', title: 'On this page', ignoreSelector: '.docs-story h2' },
     },
   },

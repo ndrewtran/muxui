@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import React, { act } from 'react';
@@ -15,6 +14,7 @@ import {
 } from '../src/collections.mjs';
 import { ToggleButton } from '../src/components.ts';
 import { readRuntimeSources, runtimeSourceFor } from '../src/runtime-sources.mjs';
+import { runChild } from './support/child-process.mjs';
 import { hasClassToken } from './support/class-tokens.mjs';
 import { createDom } from './support/dom.mjs';
 
@@ -960,7 +960,7 @@ test('R1.3 errorMessage shows only while Select, ComboBox, or ColorField is inva
     assert.deepEqual(errors(), []);
     assert.equal(container.querySelectorAll('[data-muxui-state-invalid]').length, 0);
 
-    // The failed required direction is proven in test/browser/field-error-message.test.mjs;
+    // The failed required direction is proven in test/browser/form-fields.test.mjs;
     // native invalid events do not commit React Aria validation in this jsdom setup.
     // invalid still shows the message without a validation failure.
     await act(async () => root.render(fields({ select: { key: 'i', invalid: true, defaultValue: 'red' }, combo: { key: 'i', invalid: true }, color: { key: 'i', invalid: true } })));
@@ -2146,6 +2146,45 @@ test('R1.3 Table sortable headers carry aria-sort and a decorative sort chevron'
   assert.equal(render({ disabled: true }).querySelector('.muxui-table').hasAttribute('data-muxui-state-disabled'), true);
 });
 
+// React Aria keys a table's columns and rows in one collection, so a row id equal to a column id is valid input that
+// must still render, sort and select by the ids the application wrote.
+test('R1.3 Table keeps a row whose id equals a column id, and reports both ids as written', async () => {
+  const env = createDom();
+  const container = document.querySelector('#root');
+  const root = createRoot(container);
+  const sorts = [];
+  const selections = [];
+  const actions = [];
+  const columns = [{ id: 'name', label: 'Field', sortable: true, isRowHeader: true }, { id: 'value', label: 'Value' }];
+  const rows = [{ id: 'name', values: { name: 'Name', value: 'Ada' } }, { id: 'email', values: { name: 'Email', value: 'ada@example.com' } }];
+  const render = (props) => act(async () => root.render(React.createElement(Table, {
+    'aria-label': 'Properties', columns, rows, selectionMode: 'single',
+    onSortChange: (next) => sorts.push(next), onSelectionChange: (ids) => selections.push(ids), ...props,
+  })));
+  try {
+    await render({ sortDescriptor: { column: 'name', direction: 'ascending' } });
+    const headers = [...container.querySelectorAll('[role="columnheader"]')];
+    assert.deepEqual(headers.map((header) => header.textContent), ['Field', 'Value']);
+    assert.equal(headers[0].getAttribute('aria-sort'), 'ascending', 'the sort descriptor names the column by its public id');
+    assert.deepEqual([...container.querySelectorAll('.muxui-table__row')].map((row) => [...row.querySelectorAll('.muxui-table__cell')].map((cell) => cell.textContent)), [
+      ['Name', 'Ada'],
+      ['Email', 'ada@example.com'],
+    ]);
+    await act(async () => headers[0].click());
+    assert.deepEqual(sorts, [{ column: 'name', direction: 'descending' }], 'onSortChange reports the public column id');
+    await act(async () => container.querySelector('.muxui-table__row').click());
+    assert.deepEqual(selections, [['name']], 'onSelectionChange reports the public row id');
+    await render({ selectedIds: ['name'], onRowAction: (row) => actions.push(row?.id) });
+    assert.equal(container.querySelector('.muxui-table__row').getAttribute('aria-selected'), 'true', 'selectedIds takes the public row id');
+    await render({ selectionMode: 'none', onRowAction: (row) => actions.push(row?.id) });
+    await act(async () => container.querySelector('.muxui-table__row').click());
+    assert.deepEqual(actions, ['name'], 'onRowAction reports the row the application wrote');
+  } finally {
+    await act(async () => root.unmount());
+    env.restore();
+  }
+});
+
 test('R1.3 ToggleButtonGroup bounds IDs and Toolbar keeps child-owned state', async () => {
   assert.throws(() => renderToString(React.createElement(ToggleButtonGroup, {
     'aria-label': 'Styles', selectedIds: ['bold', 'italic'],
@@ -2858,7 +2897,7 @@ test('R1.3 Tree hands React no unkeyed children to warn about', () => {
     }));
     console.log(JSON.stringify(logged));
   `;
-  const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: resolve(import.meta.dirname, '..'), encoding: 'utf8' });
+  const run = runChild(process.execPath, ['--input-type=module', '-e', script], { cwd: resolve(import.meta.dirname, '..'), encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(JSON.parse(run.stdout), []);
 });

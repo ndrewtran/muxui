@@ -1,22 +1,23 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:887cb7e5c3b6b76d0542c8c019baf8d15db379b306f55710fcd3730006e3d2ef -->
+<!-- @generated-content-sha256: sha256:673cb1412dddfab9b4925fbb445400d0aeed95bffb849688af243e8386c61680 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
 
 - It exports the Mux UI-owned component families, from the root entry and isolated subpaths.
-- React Aria Components 1.20.0 is an internal replaceable substrate.
+- React Aria Components is an internal replaceable substrate, pinned exactly.
 - MuxUI owns the public APIs, tokens, selectors, styling, accessibility behavior, lifecycle, and prop names.
 
 ## Support
 
-This package is a prerelease on the `next` dist-tag of the npm registry. It
-contains only the standalone `web.react` renderer and its internal runtime
-dependencies. Every Mux UI component export is experimental; no stable,
-secondary-renderer, or cross-platform support is claimed. No
-assistive-technology support is claimed: automated accessibility, keyboard,
-and focus checks run, and manual and screen-reader testing has not been done
-(`generated/release.json` lists what is unverified).
+Release candidates ship on the `next` dist-tag of the npm registry; non-rc
+releases ship on `latest`. The package contains only the standalone
+`web.react` renderer and its internal runtime dependencies. Every Mux UI
+component export is experimental; no stable, secondary-renderer, or
+cross-platform support is claimed. No assistive-technology support is claimed:
+automated accessibility, keyboard, and focus checks run, and manual and
+screen-reader testing has not been done (`generated/release.json` lists what
+is unverified).
 
 ## Install
 
@@ -26,7 +27,7 @@ Install the prerelease from the `next` dist-tag on npm:
 pnpm add @muxui/react@next
 ```
 
-It requires Node.js `>=24.19.0 <27`, React `>=19.2.0 <20`, and React DOM `>=19.2.0 <20`. npm also points `latest` at the first published version; that is not a stable or `latest` support claim.
+It requires Node.js `>=24.19.0 <27`, React `>=19.2.0 <20`, and React DOM `>=19.2.0 <20`. `latest` is a release channel, not a stable or support claim.
 
 ## Usage
 
@@ -473,7 +474,10 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - anchorRef positions the Popover against another DOM element, while the trigger still opens it and keeps its accessibility relationships.
 - The Popover's height is held within the visible viewport, less containerPadding and offset, on whichever side it opens, a flipped side included, and the limit follows the visible viewport as it shrinks or grows, keeping a focused control where it was in the Popover.
 - Content taller than that scrolls inside the muxui-popover surface, whose padding scrolls with it so the focus ring of a control at any edge is not clipped.
+- In non-modal mode, a surface whose content scrolls and holds no control that Tab can reach is itself a Tab stop.
+- It stops being one when the content fits or gains such a control.
 - Scrolling past the end of a tall Popover does not scroll the page behind it.
+- Neither does a scroll key pressed on the focused surface at either end: Arrow Up or Down, alone or with Cmd or Option; Page Up or Down; Home or End, alone or with Ctrl; or Space, alone or with Shift.
 - Focus that moves to a control below the fold, by Tab or programmatically, scrolls it into view with room for its focus ring.
 - A Popover whose content fits keeps its size and does not scroll.
 - With modal set to false, the Popover is non-blocking: it has no focus containment, outside-content exclusion, or scroll locking.

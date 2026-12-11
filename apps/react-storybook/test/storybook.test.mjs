@@ -1,3 +1,4 @@
+// ci-shards: 4
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -8,10 +9,10 @@ import { join, resolve } from 'node:path';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import test from 'node:test';
+import nodeTest from 'node:test';
 import { compilePureTokenGraph } from '@muxui/tokens/core';
 import { transformWithOxc } from 'vite';
-import { convert } from 'storybook/theming';
+import { convert } from 'storybook/theming/emotion';
 import { Menu, ToastProvider } from '@muxui/react';
 import { TextEditor, isTextEditorDocument } from '@muxui/react/text-editor';
 import { StorybookThemeContext } from '../src/storybook-theme.mjs';
@@ -54,6 +55,11 @@ import {
 } from '../src/storybook-factory.mjs';
 import { buildTheme, managerThemeCss } from '../.storybook/theme.mjs';
 import { patternVariantExamples } from '../../../tooling/audits/repository-policy/src/pattern-variants.mjs';
+import { fileShard, shardedTests } from './helpers/test-shard.mjs';
+
+// MUXUI_TEST_SHARD=i/n runs one share of this file's tests, sorted by title, and registerShard() at the end registers it;
+// unset, every test runs as declared.
+const { test, registerShard } = shardedTests(nodeTest, fileShard(import.meta.filename));
 
 const appRoot = resolve(import.meta.dirname, '..');
 const repositoryRoot = resolve(appRoot, '../..');
@@ -140,16 +146,6 @@ function installRuntimeDom() {
   }
   dom.window.ResizeObserver = ResizeObserverMock;
   dom.window.CSS ??= { escape: (value) => String(value) };
-  dom.window.matchMedia ??= () => ({
-    matches: false,
-    media: '',
-    onchange: null,
-    addEventListener() {},
-    removeEventListener() {},
-    addListener() {},
-    removeListener() {},
-    dispatchEvent: () => false,
-  });
   dom.window.PointerEvent ??= dom.window.MouseEvent;
   // React Aria scrolls a focused option into view; jsdom has no layout to scroll.
   dom.window.Element.prototype.scrollTo ??= () => {};
@@ -226,8 +222,8 @@ test('current Storybook manifest covers the complete package union', () => {
 });
 
 test('Storybook navigation is alphabetical with stable deep links', async () => {
-  const preview = await readFile(resolve(appRoot, '.storybook/preview.mjs'), 'utf8');
-  assert.match(preview, /parameters:\s*\{\s*options:\s*\{\s*storySort:\s*\{\s*method: 'alphabetical'\s*\}/u);
+  const { default: main } = await import('../.storybook/main.mjs');
+  assert.deepEqual(main.storySorts, [{ method: 'alphabetical' }]);
   const slugFor = ({ family }) => family.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
   const groups = groupComponentNavigation(manifest.families, (item) => componentRecordCategory(slugFor(item)));
   assert.deepEqual(groups.map(({ label }) => label), ['AI Agent', 'Components']);
@@ -638,7 +634,8 @@ test('supplemental adapter modes seed valid values and preserve exclusive defaul
       assert.equal(isTextEditorDocument(controlledStory.args.value), true);
       assert.equal(isTextEditorDocument(uncontrolledStory.args.defaultValue), true);
     } else if (family === 'MultiSelect') {
-      assert.ok(controlledStory.args.selectedKeys instanceof Set);
+      // Controls holds a Set-typed controlled arg as an array; the harness hands the component a Set.
+      assert.ok(Array.isArray(controlledStory.args.selectedKeys));
       assert.ok(uncontrolledStory.args.defaultSelectedKeys instanceof Set);
       assert.equal(renderFamily(family, { selectedKeys: 'all' }).props.selectedKeys, 'all');
     } else {
@@ -1208,7 +1205,8 @@ test('Separator vertical specimen has content on both sides of a stretched rule'
   const row = vertical.parentElement;
   assert.equal(row.style.display, 'flex');
   assert.deepEqual([...row.children].map((node) => node.textContent || node.getAttribute('role')), ['Left', 'separator', 'Right']);
-  assert.ok(sections.get('horizontal').querySelector('[role="separator"].muxui-separator--horizontal'));
+  // A horizontal Separator is an hr, whose implicit role is separator, so it carries no explicit role.
+  assert.ok(sections.get('horizontal').querySelector('hr.muxui-separator--horizontal:not([role])'));
 });
 
 test('Dialog specimen is a settings dialog because destructive confirmation belongs to AlertDialog', async () => {
@@ -3551,3 +3549,5 @@ test('manager projection covers internal chrome and keeps docs syntax scoped', a
   assert.match(previewCss, /:is\(\.sbdocs\.sbdocs-preview, \.docblock-source\) \.prismjs/u);
   assert.doesNotMatch(previewCss, /\.sbdocs-content\s+a\s*\{/u);
 });
+
+registerShard();

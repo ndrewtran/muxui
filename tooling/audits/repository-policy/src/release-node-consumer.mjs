@@ -19,8 +19,9 @@ import { parseReleaseVersions, readPublishSet, readSourceVersions, tarballFileNa
 const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 const consumerToolRoot = resolve(import.meta.dirname, 'release-consumer');
 const registry = 'https://registry.npmjs.org/';
-// The React release-prepare.mjs installs in its consumers.
-const reactVersion = '19.2.8';
+// The oldest supported React line, the same release release-prepare.mjs installs in its consumers, so the floor of the
+// published peer range stays tested.
+const oldestSupportedReact = '19.2.8';
 
 /**
  * Why `version` is not what this job must run for an `engines.node` range of the form `>=X.Y.Z <N`, or null: it
@@ -90,7 +91,7 @@ function main(candidateDirectory) {
       const specifiers = Object.fromEntries([...tarballs].map(([name, file]) => [name, `file:./${file}`]));
       writeFileSync(join(consumer, 'package.json'), `${JSON.stringify({
         name: `muxui-node-${manager}-consumer`, private: true, type: 'module',
-        dependencies: { ...specifiers, react: reactVersion, 'react-dom': reactVersion },
+        dependencies: { ...specifiers, react: oldestSupportedReact, 'react-dom': oldestSupportedReact },
         // The set is not on the registry, so the tarballs also stand in for the ranges its members declare on each other.
         pnpm: { overrides: specifiers },
       }, null, 2)}\n`);

@@ -23,7 +23,7 @@ import type { DropEvent } from 'react-aria/useDrop';
 import { FocusableProvider } from 'react-aria/private/interactions/useFocusable';
 // The modality useToastRegion uses; React Aria exports it only from this subpath.
 import { getInteractionModality } from 'react-aria/private/interactions/useFocusVisible';
-import { isFocusable } from 'react-aria/private/utils/isFocusable';
+import { isFocusable, isTabbable } from 'react-aria/private/utils/isFocusable';
 import { runAfterTransition } from 'react-aria/private/utils/runAfterTransition';
 import { Button as MuxUIButton } from './button.ts';
 import { overlayGeometry, normalizeBoolean, normalizeNonNegativeFinite } from './overlay-positioning.mjs';
@@ -33,7 +33,7 @@ import { AriaDropZone, AriaModalOverlay, AriaPopover, AriaTooltip, AriaToast, Ar
 import type { DropItem, ModalOverlayProps, QueuedToast, TooltipProps as AriaTooltipProps } from 'react-aria-components';
 import { DialogMotion } from './dialog-motion.mjs';
 import { PopoverMotion } from './popover-motion.mjs';
-import { observeReducedMotion } from './motion.mjs';
+import { endAnimation, observeReducedMotion } from './motion.mjs';
 import { observeAncestorAttributes } from './motion-geometry.mjs';
 import { useMotionLayout, useMotionLifecycle } from './motion-components.mjs';
 import { IconButton } from './supplemental/icon-button.ts';
@@ -492,25 +492,47 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
   const isOpen = Boolean(state.isOpen);
   const [phase, setPhase] = React.useState({ open: isOpen, exiting: false });
   if (phase.open !== isOpen) setPhase({ open: isOpen, exiting: !isOpen });
-  const backdropRef = React.useRef<HTMLDivElement>(null);
+  const [backdrop, setBackdrop] = React.useState<HTMLDivElement | null>(null);
+  const popoverContext = React.useContext(AriaPopoverContext);
+  // Only a Dialog with its own trigger reads React Aria's context: a modal does not clear it, so one without a trigger,
+  // declared inside another Dialog, would read that Dialog's trigger in place of where it is declared.
+  const triggerRef = insideTrigger ? (popoverContext && 'triggerRef' in popoverContext ? popoverContext.triggerRef : undefined) ?? originRef : originRef;
 
   const releaseExit = React.useCallback(() => {
     setPhase((current) => current.open || !current.exiting ? current : { ...current, exiting: false });
   }, []);
-  const markReduced = React.useCallback((reduced: boolean) => {
-    const backdrop = backdropRef.current;
-    if (!backdrop) return;
-    backdrop.toggleAttribute('data-muxui-dialog-reduced', reduced);
-    if (!reduced || typeof backdrop.getAnimations !== 'function') return;
-    const CSSTransition = backdrop.ownerDocument.defaultView?.CSSTransition;
-    if (!CSSTransition) return;
-    // A centred Dialog's backdrop fades its opacity; a sheet's fades its scrim colour.
-    for (const animation of backdrop.getAnimations()) {
-      if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) animation.cancel();
-    }
-  }, []);
+  // The backdrop reads the reduced inputs itself, from the trigger the panel reads them from: the panel reads the
+  // backdrop's marker as a scope, so a marker the panel wrote here would keep it reduced. A Dialog's own
+  // data-muxui-motion lands on the panel, inside the backdrop, so the backdrop reads that attribute (never the
+  // panel's marker) as well.
+  useIsomorphicLayoutEffect(() => {
+    if (!backdrop) return undefined;
+    let scopeReduced = false;
+    const sync = () => {
+      const reduced = scopeReduced || backdrop.querySelector('.muxui-dialog')?.getAttribute('data-muxui-motion') === 'reduced';
+      backdrop.toggleAttribute('data-muxui-motion-reduced', reduced);
+      if (!reduced || typeof backdrop.getAnimations !== 'function') return;
+      const CSSTransition = backdrop.ownerDocument.defaultView?.CSSTransition;
+      if (!CSSTransition) return;
+      // A centred Dialog's backdrop fades its opacity; a sheet's fades its scrim colour.
+      for (const animation of backdrop.getAnimations()) {
+        if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) endAnimation(animation);
+      }
+    };
+    const disconnect = observeReducedMotion(backdrop, triggerRef.current, (reduced) => {
+      scopeReduced = reduced;
+      sync();
+    });
+    const panelObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(sync);
+    panelObserver?.observe(backdrop, { subtree: true, attributes: true, attributeFilter: ['data-muxui-motion'] });
+    return () => {
+      disconnect();
+      panelObserver?.disconnect();
+      backdrop.removeAttribute('data-muxui-motion-reduced');
+    };
+  }, [backdrop, triggerRef]);
   const overlayProps: ModalOverlayProps & RefAttributes<HTMLDivElement> = {
-    ref: backdropRef,
+    ref: setBackdrop,
     isDismissable: dismissable,
     isKeyboardDismissDisabled: !dismissable,
     className: classNames('muxui-dialog__backdrop', backdropClassName),
@@ -522,7 +544,7 @@ function DialogOverlay({ dismissable, presentation, backdropClassName, children,
     overlayProps.onOpenChange = state.onOpenChange;
   }
   return React.createElement(AriaModalOverlay, overlayProps,
-    React.createElement(DialogMotion, { originRef, sheet: presentation === 'sheet', draggable: dismissable, onExitComplete: releaseExit, onReducedChange: markReduced }, children));
+    React.createElement(DialogMotion, { originRef: triggerRef, sheet: presentation === 'sheet', draggable: dismissable, onExitComplete: releaseExit }, children));
 }
 
 function useDialogTriggerState({ open, defaultOpen, dismissable, onOpenChange }: { open?: boolean; defaultOpen: boolean; dismissable: boolean; onOpenChange?: (open: boolean) => void }): DialogTriggerState {
@@ -720,6 +742,8 @@ function useColorScope(source: () => Element | null, read: (node: Element) => Co
 
 interface PopoverSurfaceProps {
   modal: boolean;
+  /** Whether the Popover is requested open; false while it stays mounted for its exit animation. */
+  open: boolean;
   surfaceRef: RefObject<HTMLElement | null>;
   children?: ReactNode;
   onPointerDownCapture: () => void;
@@ -748,8 +772,85 @@ function revealFocusInScrollPadding(event: FocusEvent<HTMLElement>) {
   if (above || below) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-function PopoverSurface({ modal, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
+/** Whether Tab can reach anything inside `element`. isTabbable counts a control in a disabled fieldset, which Tab skips. */
+function hasTabbable(element: HTMLElement) {
+  for (const node of element.querySelectorAll('*')) {
+    if (isTabbable(node) && !node.matches(':disabled')) return true;
+  }
+  return false;
+}
+
+// Attributes that can change whether a descendant is tabbable; the filter keeps React Aria's data-* churn out.
+// `type` covers an input changing to or from hidden, `controls` a media element gaining or losing its controls.
+const TABBABLE_ATTRIBUTES = ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable', 'class', 'style', 'open', 'type', 'controls'];
+
+/**
+ * Gives a scrolling overlay surface a tab stop while its content overflows and holds nothing Tab can reach (#572), so
+ * the keyboard can reach and scroll it. The surface's height is min(content, the cap React Aria sets), so a change that
+ * crosses the overflow threshold resizes the surface itself and one ResizeObserver on it is enough. Its first report
+ * also corrects a first measure taken before React Aria clamps the positioner.
+ * Only vertical overflow counts: content that overflows only sideways does not create a stop.
+ * A surface given a fixed height is measured the same way, but its box no longer resizes as content crosses the
+ * threshold, so text edited inside an existing node (not observed) updates the stop only at the next resize or
+ * observed mutation.
+ */
+function useScrollTabStop(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [tabStop, setTabStop] = React.useState(false);
+  React.useEffect(() => {
+    const element = ref.current;
+    if (!enabled || !element) return undefined;
+    // One pixel of slack keeps rounding from adding a stop.
+    const update = () => setTabStop(element.scrollHeight - element.clientHeight > 1 && !hasTabbable(element));
+    update();
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    resizeObserver?.observe(element);
+    const mutationObserver = new MutationObserver(update);
+    mutationObserver.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: TABBABLE_ATTRIBUTES });
+    return () => {
+      resizeObserver?.disconnect();
+      mutationObserver.disconnect();
+      setTabStop(false);
+    };
+  }, [ref, enabled]);
+  return enabled && tabStop;
+}
+
+// Which way each key scrolls a focused scroller, and the one modifier (or none, '') it still scrolls with: Cmd or Option
+// with an arrow on macOS (to an end, by a page), Ctrl with Home or End elsewhere. Any other combination, such as
+// Alt+Left (history), Alt+Home (home page) or Ctrl+Page Down (next tab), is not a scroll key. Space scrolls down, and
+// up with Shift; Shift is ignored on the other keys.
+const SCROLL_KEYS = new Map([
+  ['ArrowDown', { direction: 1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['ArrowUp', { direction: -1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['End', { direction: 1, modifiers: ['', 'Control'] }],
+  ['Home', { direction: -1, modifiers: ['', 'Control'] }],
+  ['PageDown', { direction: 1, modifiers: [''] }],
+  ['PageUp', { direction: -1, modifiers: [''] }],
+  [' ', { direction: 1, modifiers: [''] }],
+]);
+
+/** Firefox passes a scroll key pressed on a focused scroller at either end to the page despite overscroll containment,
+ * and React Aria closes a non-modal Popover when the page scrolls, so such a key on the surface itself is cancelled. */
+function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
+  const surface = event.currentTarget;
+  const scrollKey = SCROLL_KEYS.get(event.key);
+  // Two or more held modifiers concatenate to a name no key lists.
+  const modifier = `${event.ctrlKey ? 'Control' : ''}${event.altKey ? 'Alt' : ''}${event.metaKey ? 'Meta' : ''}`;
+  if (event.target !== surface || !scrollKey?.modifiers.includes(modifier)) return;
+  const direction = event.key === ' ' && event.shiftKey ? -1 : scrollKey.direction;
+  const range = surface.scrollHeight - surface.clientHeight;
+  // The same pixel of slack as the Tab stop measure: content that fits is left alone, as the page's own to scroll.
+  if (range <= 1) return;
+  // At a fractional zoom the surface can rest short of the rounded range at its end, so the last 2px count as the end
+  // and a key pressed there does nothing rather than reach the page.
+  if (direction < 0 ? surface.scrollTop <= 2 : surface.scrollTop >= range - 2) event.preventDefault();
+}
+
+function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
   useOpenerFocusFallback();
+  // Only a non-modal surface takes the stop: a modal one already takes focus when it opens. A surface that loses the
+  // stop while focused keeps focus, since only the tab index changes.
+  const tabStop = useScrollTabStop(surfaceRef, !modal && open);
   React.useEffect(() => {
     const surface = surfaceRef.current;
     if (modal && surface && !surface.contains(surface.ownerDocument.activeElement)) {
@@ -758,9 +859,10 @@ function PopoverSurface({ modal, surfaceRef, children, onPointerDownCapture, ...
   }, [modal, surfaceRef]);
   // A stable scope releases containment without resetting consumer content.
   // The enclosing RAC Popover remains the focus-restoration owner.
+  // A modal Popover needs no scroll key handling: React Aria locks the page's scroll while it is open.
   return React.createElement(FocusScope, {
     contain: modal,
-    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding }, children),
+    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: tabStop ? 0 : -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding, onKeyDown: modal ? undefined : containScrollKeys }, children),
   });
 }
 
@@ -814,7 +916,7 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
   return React.createElement(PopoverMotion, {
     ...props,
     ref: setRef,
-    triggerRef: anchorRef,
+    anchorRef,
     placement: geometry.placement,
     offset: geometry.offset,
     crossOffset: geometry.crossOffset,
@@ -832,6 +934,7 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
     shouldCloseOnInteractOutside: dismissable ? undefined : () => false,
   }, React.createElement(PopoverSurface, {
     modal,
+    open,
     surfaceRef,
     // Capture phase: RAC's usePress stops pointerdown propagation.
     onPointerDownCapture: () => {
@@ -1035,12 +1138,14 @@ export type PreviewTriggerProps = PreviewTriggerOwnProps & { children: ReactNode
 type PreviewTriggerState = Parameters<typeof usePreviewTrigger>[1];
 type Timer = ReturnType<typeof setTimeout>;
 
-/** One preview in previewRegistry, from when it starts to open until it has closed. */
+/** One preview in previewRegistry, from when it starts to open until it has closed or is disabled. */
 interface PreviewEntry {
   /** The previews whose cards hold this one, outermost first. */
   readonly ancestors: readonly PreviewEntry[];
   /** Whether the preview is rendered open. */
   open: boolean;
+  /** Whether a close has been asked for and is waiting out closeDelay. */
+  readonly closing: boolean;
   /** Closes at once, with no hold and no exit animation: an unrelated preview is opening. */
   closeNow(): void;
   /** A nested preview closed: a close this preview held goes ahead unless the pointer or focus is back on it. */
@@ -1049,13 +1154,13 @@ interface PreviewEntry {
 
 /**
  * Mux's own registry of previews, kept apart from React Aria's tooltip registry, so a Tooltip neither closes a preview
- * nor shares its warm-up. As React Aria's registry did between previews: one preview is open at a time, so a preview
- * that starts to open closes the others at once, except the previews nested in it or holding it; and while the group
- * is warm, the next preview opens at once, with no enter or exit animation.
+ * nor shares its warm-up. As React Aria's registry did between previews: one unrelated preview is open at a time, so a
+ * preview that starts to open closes the others at once, except the previews nested in it or holding it; and while the
+ * group is warm, the next preview opens at once, with no enter or exit animation. A disabled preview takes no part.
  */
 const previewRegistry: { entries: PreviewEntry[]; warm: boolean; cooldown: Timer | undefined } = { entries: [], warm: false, cooldown: undefined };
 // React Aria's TOOLTIP_COOLDOWN (react-stately useTooltipTriggerState): the group stays warm this long after a close is
-// asked for, or for the preview's closeDelay when that is longer.
+// asked for, or for the preview's closeDelay when that is longer, counted from the request.
 const PREVIEW_COOLDOWN = 500;
 
 // A warm swap's enter or exit runs with no transition instead of being skipped. React Aria's shouldSkipAnimation would
@@ -1071,8 +1176,9 @@ function coolPreviews(ms: number) {
   if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
   previewRegistry.cooldown = setTimeout(() => {
     previewRegistry.cooldown = undefined;
-    // A preview still open keeps the group warm; its own close request starts the next cooldown.
-    if (!previewRegistry.entries.some((entry) => entry.open)) previewRegistry.warm = false;
+    // A preview still open, and not waiting to close, keeps the group warm; its own close request starts the next
+    // cooldown.
+    if (!previewRegistry.entries.some((entry) => entry.open && !entry.closing)) previewRegistry.warm = false;
   }, ms);
 }
 
@@ -1093,7 +1199,7 @@ const PreviewAncestorsContext = /*#__PURE__*/ React.createContext<readonly Previ
  * overlay or a nested preview is open; once neither holds, the close goes ahead after `closeDelay` unless focus or the
  * pointer is back on the preview or its trigger.
  */
-function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { isOpen: boolean; onOpenChange: (open: boolean) => void; delay: number; closeDelay: number }) {
+function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disabled }: { isOpen: boolean; onOpenChange: (open: boolean) => void; delay: number; closeDelay: number; disabled: boolean }) {
   const ancestors = React.useContext(PreviewAncestorsContext);
   // The rendered open state, and an answer reported this tick that React has not rendered yet.
   const openRef = React.useRef(isOpen);
@@ -1103,6 +1209,8 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
   onOpenChangeRef.current = onOpenChange;
   const delaysRef = React.useRef({ delay, closeDelay });
   delaysRef.current = { delay, closeDelay };
+  const disabledRef = React.useRef(disabled);
+  disabledRef.current = disabled;
   const triggerRef = React.useRef<HTMLElement>(null);
   const popoverRef = React.useRef<HTMLElement>(null);
   const openTimer = React.useRef<Timer | undefined>(undefined);
@@ -1140,12 +1248,13 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
       for (const other of [...previewRegistry.entries]) if (!relatedPreviews(entry, other)) other.closeNow();
     };
     // Leaves the registry, by any route: a held ancestor may now close, and the previews cool down unless one is open.
+    // A cooldown already running counts from its close request, so leaving does not restart it.
     const leave = () => {
       const index = previewRegistry.entries.indexOf(entry);
       if (index < 0) return;
       previewRegistry.entries.splice(index, 1);
       for (const ancestor of entry.ancestors) ancestor.release();
-      coolPreviews(PREVIEW_COOLDOWN);
+      if (previewRegistry.cooldown === undefined) coolPreviews(PREVIEW_COOLDOWN);
     };
     // Focus is still on the element in a nested overlay that last took it; a lost blur cannot leave this set.
     const nestedFocus = () => {
@@ -1162,7 +1271,9 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
       previewRegistry.warm = true;
       if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
       previewRegistry.cooldown = undefined;
-      setInstantFor(skipAnimation ? true : undefined);
+      // A request for a preview that is already open (the pointer back on the trigger, focus, the pointer re-entering the
+      // safe area) only cancels its close. It is no warm swap, so the preview keeps the instant state it opened with.
+      if (!(reportedRef.current ?? openRef.current)) setInstantFor(skipAnimation ? true : undefined);
       report(true);
     };
     const hide = () => {
@@ -1179,7 +1290,11 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
       setInstantFor(undefined);
       report(false);
     };
+    // While disabled, open and close requests do nothing, so hovering or focusing the trigger closes no other preview
+    // and starts or extends no cooldown. React Aria's hook is not disabled with the preview, as that would block the
+    // trigger's own press.
     const open = (immediate?: boolean) => {
+      if (disabledRef.current) return;
       const { delay } = delaysRef.current;
       const warm = previewRegistry.warm;
       // As React Aria does, a preview starting to open closes the unrelated ones at once, before its delay.
@@ -1191,6 +1306,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
       }
     };
     const close = (immediate?: boolean) => {
+      if (disabledRef.current) return;
       clear(openTimer);
       coolPreviews(Math.max(PREVIEW_COOLDOWN, delaysRef.current.closeDelay));
       // A cancelled open leaves the registry.
@@ -1202,6 +1318,9 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
     const entry: PreviewEntry = {
       ancestors,
       open: false,
+      get closing() {
+        return closeTimer.current !== undefined;
+      },
       closeNow() {
         clear(openTimer);
         clear(closeTimer);
@@ -1219,6 +1338,13 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
       open,
       close,
       leave,
+      // Becoming disabled drops a pending open or close, which no later request can cancel, and leaves the registry.
+      cancel() {
+        clear(openTimer);
+        clear(closeTimer);
+        heldRef.current = false;
+        leave();
+      },
       mount() {
         disposed = false;
       },
@@ -1254,6 +1380,9 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay }: { i
     heldRef.current = false;
     state.leave();
   }, [isOpen, state]);
+  React.useEffect(() => {
+    if (disabled) state.cancel();
+  }, [disabled, state]);
   React.useEffect(() => {
     if (instantFor !== undefined && instantFor !== isOpen) setInstantFor(undefined);
   }, [instantFor, isOpen]);
@@ -1292,8 +1421,30 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
     const geometry = overlayGeometry({ placement, offset, crossOffset, shouldFlip, containerPadding }, PREVIEW_GEOMETRY, 'PreviewTrigger');
     const adapter = useDisabledTimedOverlay({ disabled, open, defaultOpen, onOpenChange });
     const normalizedTrigger = overlayTrigger(trigger, { disabled, className: undefined, markPending: adapter.markPending, clearPending: adapter.clearPending });
-    const preview = usePreviewTriggerState({ isOpen: adapter.isOpen, onOpenChange: adapter.handleOpenChange, delay: normalizedDelay, closeDelay: normalizedCloseDelay });
+    const preview = usePreviewTriggerState({ isOpen: adapter.isOpen, onOpenChange: adapter.handleOpenChange, delay: normalizedDelay, closeDelay: normalizedCloseDelay, disabled });
     const { triggerProps, popoverProps } = usePreviewTrigger({ triggerRef: preview.triggerRef, popoverRef: preview.popoverRef }, preview.previewState);
+    // The preview portals out of the trigger's scope, so like every overlay it reflects a reduced-motion result onto the
+    // shared marker, for the motion rules and motion code inside it.
+    const [popover, setPopover] = React.useState<HTMLDivElement | null>(null);
+    const setPopoverRef = React.useMemo(() => mergeRefs<HTMLDivElement>(setPopover, ref), [ref]);
+    const reducedTriggerRef = preview.triggerRef;
+    useIsomorphicLayoutEffect(() => {
+      if (!popover) return undefined;
+      const disconnect = observeReducedMotion(popover, reducedTriggerRef.current, (reduced) => {
+        popover.toggleAttribute('data-muxui-motion-reduced', reduced);
+        // A new transition-duration leaves a running fade as it is, so a reduction ends it. Ended, never cancelled:
+        // React Aria unmounts an exiting preview only once its transitions finish.
+        const CSSTransition = popover.ownerDocument.defaultView?.CSSTransition;
+        if (!reduced || !CSSTransition || typeof popover.getAnimations !== 'function') return;
+        for (const animation of popover.getAnimations()) {
+          if (animation instanceof CSSTransition && animation.playState === 'running') endAnimation(animation);
+        }
+      });
+      return () => {
+        disconnect();
+        popover.removeAttribute('data-muxui-motion-reduced');
+      };
+    }, [popover, reducedTriggerRef]);
     // The Popover reads an OverlayTriggerState, as under React Aria's PreviewTrigger: its Escape and close-on-blur
     // ask for a close that waits closeDelay.
     const overlayState: NonNullable<React.ContextType<typeof AriaOverlayTriggerStateContext>> = {
@@ -1315,7 +1466,7 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
         React.createElement(FocusableProvider, { ...triggerProps, ref: preview.triggerRef }, pressableTrigger(normalizedTrigger)),
         React.createElement(AriaPopover, {
           ...props,
-          ref,
+          ref: setPopoverRef,
           isNonModal: true,
           trigger: 'PreviewTrigger',
           placement: geometry.placement,
@@ -1364,7 +1515,7 @@ const TooltipMotion = React.forwardRef<HTMLDivElement, Omit<AriaTooltipProps, 'c
     const settle = (reduced: boolean) => {
       node.toggleAttribute('data-muxui-motion-reduced', reduced);
       if (reduced && typeof node.getAnimations === 'function') {
-        node.getAnimations().forEach((animation) => animation.cancel());
+        node.getAnimations().forEach(endAnimation);
       }
     };
     const disconnect = observeReducedMotion(node, reducedMotionTriggerRef?.current, settle);

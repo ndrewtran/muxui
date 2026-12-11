@@ -3,12 +3,12 @@ import { mkdirSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { patternVariantExamples } from '../../../tooling/audits/repository-policy/src/pattern-variants.mjs';
 import { DERIVED_API_COMPONENTS, extractionComponent } from '../api-extraction/derived-apis.mjs';
 import { extractApis } from '../api-extraction/extract.mjs';
 import { flatModuleName } from '../src/flat-modules.mjs';
+import { runChild } from './support/child-process.mjs';
 import { STRICT_CONSUMER_COMPILER_OPTIONS, augmentationReach, consumerTsc, indexSignatureCompatible, lostAugmentationReach, tscDiagnostics, typeScript7Tsc } from './support/declaration-surface.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
@@ -81,7 +81,7 @@ test('packed @muxui/react declarations typecheck every current catalog example',
   try {
     // Packing skips lifecycle scripts (pnpm rejects `--ignore-scripts` on `pack`): prepack would regenerate generated/ in place, which
     // `generate --check` in the package check has already proved current, and release preparation still packs with the scripts.
-    const packResult = spawnSync('pnpm', ['pack', '--pack-destination', workspace, '--json', '--config.ignore-scripts=true'], {
+    const packResult = runChild('pnpm', ['pack', '--pack-destination', workspace, '--json', '--config.ignore-scripts=true'], {
       cwd: packageRoot,
       env: process.env,
       encoding: 'utf8',
@@ -89,7 +89,7 @@ test('packed @muxui/react declarations typecheck every current catalog example',
     assert.equal(packResult.status, 0, `${packResult.stdout}\n${packResult.stderr}`);
     const packRecord = JSON.parse(packResult.stdout);
     const archive = packRecord.filename;
-    const extract = spawnSync('tar', ['-xzf', archive, '-C', workspace], { encoding: 'utf8' });
+    const extract = runChild('tar', ['-xzf', archive, '-C', workspace], { encoding: 'utf8' });
     assert.equal(extract.status, 0, `${extract.stdout}\n${extract.stderr}`);
 
     const consumer = join(workspace, 'consumer');
@@ -128,7 +128,7 @@ export const selectedSwatch: string = MUXUI_THEME_PRESETS[0].swatch.primary;
     }, null, 2)}\n`);
     // TypeScript 6 on every consumer check: the strict one needs its interop flags and the index one its rules.
     const tsc = consumerTsc();
-    const typecheck = spawnSync(process.execPath, [tsc, '--noEmit', '-p', tsconfig], {
+    const typecheck = runChild(process.execPath, [tsc, '--noEmit', '-p', tsconfig], {
       cwd: consumer,
       env: process.env,
       encoding: 'utf8',
@@ -140,7 +140,7 @@ export const selectedSwatch: string = MUXUI_THEME_PRESETS[0].swatch.primary;
     // does, fails there with TS1259 even though the NodeNext project above accepts it.
     const strictTsconfig = join(consumer, 'tsconfig.strict.json');
     await writeFile(strictTsconfig, `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: STRICT_CONSUMER_COMPILER_OPTIONS }, null, 2)}\n`);
-    const strictTypecheck = spawnSync(process.execPath, [tsc, '--noEmit', '-p', strictTsconfig], {
+    const strictTypecheck = runChild(process.execPath, [tsc, '--noEmit', '-p', strictTsconfig], {
       cwd: consumer,
       env: process.env,
       encoding: 'utf8',
@@ -299,7 +299,7 @@ export const paragraph: TextEditorDocument = { type: 'doc', content: [{ type: 'p
       compilerOptions: { noEmit: false, outDir: 'render-dist', rootDir: 'examples', module: 'ES2022', moduleResolution: 'Bundler' },
       include: renderedSlugs.map((slug) => `examples/${slug}/*.tsx`),
     }, null, 2)}\n`);
-    const emit = spawnSync(process.execPath, [tsc, '-p', renderConfig], { cwd: consumer, env: process.env, encoding: 'utf8' });
+    const emit = runChild(process.execPath, [tsc, '-p', renderConfig], { cwd: consumer, env: process.env, encoding: 'utf8' });
     assert.equal(emit.status, 0, `${emit.stdout}\n${emit.stderr}`);
     await writeFile(join(renderDist, 'package.json'), '{ "type": "module" }\n');
     const renderProbe = join(renderDist, 'render.mjs');
@@ -326,7 +326,7 @@ assert.match(markup.avatar, /<span role="img" aria-label="Andrew"[^>]*data-muxui
 assert.doesNotMatch(markup.avatar, /<span[^>]*hidden=""[^>]*>AB</);
 assert.match(markup['select-native'], /<label[^>]*for="([^"]+)"[^>]*>Saved panel<\\/label><select[^>]*id="\\1"/);
 `);
-    const rendered = spawnSync(process.execPath, [renderProbe], { cwd: consumer, env: process.env, encoding: 'utf8' });
+    const rendered = runChild(process.execPath, [renderProbe], { cwd: consumer, env: process.env, encoding: 'utf8' });
     assert.equal(rendered.status, 0, `${rendered.stdout}\n${rendered.stderr}`);
 
     const loader = join(consumer, 'trace-loader.mjs');
@@ -337,7 +337,7 @@ assert.match(markup['select-native'], /<label[^>]*for="([^"]+)"[^>]*>Saved panel
     const runImportProbe = async (name, source) => {
       const probe = join(consumer, `${name}.mjs`);
       await writeFile(probe, `${source}\n`);
-      return spawnSync(process.execPath, ['--loader', loader, probe], {
+      return runChild(process.execPath, ['--loader', loader, probe], {
         cwd: consumer,
         env: process.env,
         encoding: 'utf8',

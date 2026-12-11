@@ -24,7 +24,7 @@
 //
 // The model is not complete and cannot be: no static reading of a cascade is complete against an arbitrary stylesheet. It is a
 // conservative generator for the stylesheet that ships, and it is not the authority. The authority is the Chromium sweep
-// (test/browser/styling-recipes.test.mjs, in the `browser-chromium-only` group the planner runs for this module), which applies every
+// (test/browser/styling-recipes-sweep.test.mjs, in the `browser-chromium-only` group the planner runs for this module), which applies every
 // generated step to the real stylesheet in light and dark, fails when a step does not change its property, and fails when a step that
 // paints text or its surface leaves the text under the WCAG rule for its size and weight. The adversarial cases in `cascade-cases.mjs`
 // are hypothetical future stylesheets; a real stylesheet change that breaks a step is caught by the sweep.
@@ -780,10 +780,13 @@ export function readCascadeText(readme) {
 export function readMotionInputs(motion, overlays) {
   const mediaQuery = /matchMedia\('\((prefers-reduced-motion: reduce)\)'\)/u.exec(motion)?.[1];
   const scope = /getAttribute\('(data-muxui-motion)'\) === '(reduced)'/u.exec(motion);
-  const marker = /toggleAttribute\('(data-muxui-motion-reduced)'/u.exec(overlays)?.[1];
+  // The marker motion.mjs names, which it reads on an ancestor (never the node's own) and which overlays.ts writes.
+  const marker = /const REDUCED_MARKER = '(data-muxui-[\w-]+)'/u.exec(motion)?.[1];
+  const markerRead = /current !== node && current\.hasAttribute\(REDUCED_MARKER\)/u.test(motion);
+  const markerWritten = marker !== undefined && overlays.includes(`toggleAttribute('${marker}', reduced)`);
   // The node's ancestors, and the trigger's: an overlay is reduced by a scope on either side.
   const triggerToo = /hasReducedScope\(node\) \|\| hasReducedScope\(triggerNode\)/u.test(motion);
-  if (!mediaQuery || !scope || !marker || !triggerToo) throw new Error('motion.mjs and overlays.ts no longer read the reduced-motion inputs the override paragraph describes');
+  if (!mediaQuery || !scope || !marker || !markerRead || !markerWritten || !triggerToo) throw new Error('motion.mjs and overlays.ts no longer read the reduced-motion inputs the override paragraph describes');
   return { mediaQuery, scopeAttribute: scope[1], scopeValue: scope[2], marker };
 }
 
@@ -1369,9 +1372,9 @@ function tokenGroups({ artifact, name, facts }) {
   ];
 }
 
-/** The reduced-motion paragraph, from what motion.mjs reads: two public inputs and an internal marker that is not an input. */
+/** The reduced-motion paragraph, from what motion.mjs reads: two public inputs, and an internal marker overlays carry for their content. */
 function motionParagraph({ mediaQuery, scopeAttribute, scopeValue, marker }) {
-  return `Mux UI treats motion as reduced when the system asks for it (\`${mediaQuery}\`) or when \`${scopeAttribute}="${scopeValue}"\` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger's ancestors. Some overlays copy that result onto an internal \`${marker}\` marker; it is not an input.`;
+  return `Mux UI treats motion as reduced when the system asks for it (\`${mediaQuery}\`) or when \`${scopeAttribute}="${scopeValue}"\` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger's ancestors. An overlay opened from its trigger copies that result onto an internal \`${marker}\` marker on its portalled element, and Mux UI reads the marker for the content inside the overlay, overlays opened from inside it included. The marker is internal: do not set it.`;
 }
 
 function importantOf({ rows, facts }) {
@@ -1396,7 +1399,7 @@ function importantOf({ rows, facts }) {
 const recipeScope = 'my-scope';
 /**
  * Colors a token step assigns, chosen by the property a role paints and by what is drawn there. The Chromium sweep
- * (test/browser/styling-recipes.test.mjs) measures every element a step paints in light and dark: text against the WCAG rule for its size
+ * (test/browser/styling-recipes-sweep.test.mjs) measures every element a step paints in light and dark: text against the WCAG rule for its size
  * and weight (4.5:1 under 24px, or 18.66px when bold; 3:1 above) with 1.5x to spare, a mark or fill that holds no text at 3:1, and never
  * lower than it was before the recipe when it was under that already.
  * - `pairs.text`: a surface and the text drawn on it, when the same recipe assigns both. White on this navy is 16:1 in either scheme.

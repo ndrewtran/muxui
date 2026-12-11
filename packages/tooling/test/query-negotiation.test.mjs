@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import test from 'node:test';
@@ -20,6 +19,7 @@ import { runCli } from '../src/cli.mjs';
 import { resolvePnpmProjectCatalog } from '../src/pnpm-adapter.mjs';
 import { writeProjection } from './support/packed-tuple.mjs';
 import { corpus, directGraph, resolve } from './support/resolver-corpus.mjs';
+import { runStep } from './support/run-step.mjs';
 
 // What a CLI reads is resolver negotiation against the project-declared catalog, tested apart from the range
 // tooling declares on `@muxui/catalog`. The resolver cases edit the contract fields of the retained G0.4 catalog; the
@@ -273,11 +273,7 @@ async function installCatalogProject(fixtureRoot, { version, apiVersion, support
     ),
   };
   await project.write();
-  const install = spawnSync('pnpm', ['install', '--offline', '--ignore-scripts', '--no-frozen-lockfile'], {
-    cwd: fixtureRoot,
-    encoding: 'utf8',
-  });
-  assert.equal(install.status, 0, install.stderr);
+  runStep('pnpm', ['install', '--offline', '--ignore-scripts', '--no-frozen-lockfile'], { cwd: fixtureRoot });
   return project;
 }
 

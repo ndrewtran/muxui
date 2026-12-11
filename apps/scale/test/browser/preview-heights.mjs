@@ -1,5 +1,5 @@
-// How tall a component page's Styling previews are, for record-preview-heights.mjs (which records it) and docs-styling-heights.test.mjs (which holds the
-// page to it). One rule for both, so that they cannot disagree about when an example has settled.
+// How tall a component page's Styling previews are, for record-preview-heights.mjs (which records it) and docs-styling-heights.test.mjs and
+// docs-styling-intrinsic.test.mjs (which hold the page to it). One rule for both, so that they cannot disagree about when an example has settled.
 //
 // The page must be opened with `reducedMotion: 'reduce'` (`motionOff`). Mux's springs (the DisclosureGroup and Activity panels re-measure when
 // the window changes) honour it and land on their height in the frame they start. A spring left running is read wherever it happens to be when
@@ -7,7 +7,7 @@
 // height barely moves, for the end, and recorded the page up to 3px too tall under load. With motion off the heights are the ones the springs
 // settle on (identical to the layout unit, 1/64px, on every page at every width below), so nothing is lost by not waiting for them.
 
-import { deadline, step, stepWithin } from './deadlines.mjs';
+import { deadline, step } from './deadlines.mjs';
 
 export const previewWidths = [320, 360, 390, 430, 600, 768, 900, 1024, 1180, 1280, 1440, 1700, 1920];
 /** Added to what is measured: a sub-pixel difference of another machine's font must not push the page. */
@@ -15,6 +15,8 @@ export const previewMargin = 2;
 export const motionOff = { reducedMotion: 'reduce' };
 /** How long the page waits for a layout to stop changing. */
 const settleWithin = 15_000;
+/** How much longer than that the page may take to answer: it gives up by itself, so this ends only a page that has stopped answering. */
+const answerWithin = 10_000;
 
 /**
  * The tallest each example gets across `previewWidths`, in whole pixels, once for the single-column layout (`narrow`) and once for the
@@ -30,10 +32,7 @@ export async function measureIntrinsicHeights(page) {
 	const heights = { narrow: 0, wide: 0 };
 	for (const width of previewWidths) {
 		await step(`resizing to ${width}px`, page.setViewportSize({ width, height: 900 }));
-		// The page gives up after 15s, but only from an animation frame: this ends the wait when frames stop. A failure says what the page was doing.
-		const { columns, height } = await step(`settling at ${width}px`, settledLayout(page), settleWithin + stepWithin).catch(async (error) => {
-			throw new Error(`${error.message}; the page: ${await settling(page)}`, { cause: error });
-		});
+		const { columns, height } = await settle(page, `settling at ${width}px`);
 		const key = columns > 1 ? 'wide' : 'narrow';
 		heights[key] = Math.max(heights[key], Math.ceil(height));
 	}
@@ -41,12 +40,25 @@ export async function measureIntrinsicHeights(page) {
 }
 
 /**
- * The layout once it has stopped changing: the same column count and height on every animation frame for 200ms (and three frames, so that a
- * frame stalled by load does not count as 200ms of quiet). A resize reaches an example a frame or two later, through its ResizeObserver and
- * React, which is what this waits out. A layout that has not settled in 15s (the proof shares its machine with other browsers) throws: an
- * unsettled reading must never be recorded.
+ * `settledLayout` under a deadline that names `what`. The page gives up after `within` by itself; this deadline ends the wait only when the
+ * page stops answering. A failure says what the page was doing.
  */
-function settledLayout(page) {
+export function settle(page, what, within = settleWithin) {
+	return step(what, settledLayout(page, within), within + answerWithin).catch(async (error) => {
+		throw new Error(`${error.message}; the page: ${await settling(page)}`, { cause: error });
+	});
+}
+
+/**
+ * The layout once it has stopped changing: the same column count and height for 200ms, over at least three animation frames. A resize reaches
+ * an example a frame or two later, through its ResizeObserver and React, which is what this waits out; the three frames are what shows that it
+ * has (a ResizeObserver reports only in a frame, and a frame stalled by load must not count as 200ms of quiet).
+ *
+ * The layout is also read every 50ms on a timer, because a headless page under load can stop producing frames while its timers run: once it
+ * has had its three frames, the timer ends the 200ms, any change it reads starts them again, and it gives up after `within` (the proof shares
+ * its machine with other browsers). A layout that has not settled throws: an unsettled reading must never be recorded.
+ */
+function settledLayout(page, within) {
 	return page.evaluate((within) => new Promise((resolve, reject) => {
 		const read = () => ({
 			columns: getComputedStyle(document.querySelector('#styling [data-styling-compare]')).gridTemplateColumns.split(' ').length,
@@ -56,26 +68,39 @@ function settledLayout(page) {
 		let last = read();
 		let since = start;
 		let frames = 0;
-		// What `settling` reports if this never ends: the frames seen and the last readings, as [ms since the start, height, columns].
+		let done = false;
+		// What `settling` reports if this never ends: the frames seen and the last readings, as [ms since the start, height, columns, 'frame' or 'timer'].
 		const trace = { start, frames: 0, lastFrame: null, readings: [] };
 		window.__muxuiSettling = trace;
-		const look = () => {
+		const finish = (end) => {
+			done = true;
+			clearInterval(timer);
+			end();
+		};
+		const look = (inFrame) => {
 			const now = performance.now();
 			const seen = read();
-			trace.frames += 1;
-			trace.lastFrame = now;
-			trace.readings = [...trace.readings, [Math.round(now - start), seen.height, seen.columns]].slice(-8);
+			if (inFrame) {
+				trace.frames += 1;
+				trace.lastFrame = now;
+			}
+			trace.readings = [...trace.readings, [Math.round(now - start), seen.height, seen.columns, inFrame ? 'frame' : 'timer']].slice(-8);
 			if (seen.columns !== last.columns || seen.height !== last.height) {
 				last = seen;
 				since = now;
 				frames = 0;
-			} else frames += 1;
-			if (frames >= 3 && now - since >= 200) resolve(last);
-			else if (now - start > within) reject(new Error(`the previews were still changing after ${within / 1000}s (${last.height}px, ${last.columns} columns)`));
-			else requestAnimationFrame(look);
+			} else if (inFrame) frames += 1;
+			if (frames >= 3 && now - since >= 200) finish(() => resolve(last));
+			else if (now - start > within) finish(() => reject(new Error(`the previews had not settled after ${within / 1000}s (${last.height}px, ${last.columns} columns, ${trace.frames} frames)`)));
 		};
-		requestAnimationFrame(look);
-	}), settleWithin);
+		const timer = setInterval(() => look(false), 50);
+		const frame = () => {
+			if (done) return;
+			look(true);
+			if (!done) requestAnimationFrame(frame);
+		};
+		requestAnimationFrame(frame);
+	}), within);
 }
 
 /**

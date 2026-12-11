@@ -1,11 +1,11 @@
-// Lists the React browser test files for the browser jobs in .github/workflows/ci.yml.
+// Lists the React browser test files in two kinds, for ci-jobs.mjs (which turns them into CI and `pnpm verify` tasks).
 //
 //   node browser-test-files.mjs cross-engine    files that call the harness's browserEngines()
 //   node browser-test-files.mjs chromium-only   every other file under test/browser
 //
-// A cross-engine file runs once per engine (MUXUI_BROWSER_ENGINES); the rest run in
-// Chromium only. Paths are relative to packages/react, one per line. CI splits each
-// list with Node's --test-shard, which sorts the files and keeps every n-th one.
+// A cross-engine file is one task per engine (MUXUI_BROWSER_ENGINES set to that engine), in the `browser <engine>`
+// jobs; the rest are one Chromium task each, in the `browser chromium-only` jobs. Paths are relative to
+// packages/react, one per line. The list reads the folder on disk; ci-jobs.mjs keeps only tracked files.
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 

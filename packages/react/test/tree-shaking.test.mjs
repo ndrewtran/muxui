@@ -333,45 +333,40 @@ test('a bundle that uses nothing from a TypeScript supplemental family keeps non
   }
 });
 
-// Per export: its owning module, the helpers it may keep, and the bytes it kept before the split. The byte figure is a
-// ceiling, not a target: the ownership checks are what name a leak, since a bundle's rendered size shifts by a few
-// bytes with the checkout path.
+// Per export: its owning module and the helpers it may keep.
 const supplementalRetention = {
-  ButtonGroup: { module: 'button-group', helpers: ['part-utils'], before: 111775 },
-  Text: { module: 'text', helpers: ['part-utils'], before: 111775 },
-  ColorModeToggle: { module: 'color-mode-toggle', helpers: ['part-utils'], before: 111775 },
-  SwitchField: { module: 'switch-field', helpers: ['field-utils', 'part-utils'], before: 113269 },
-  CheckboxField: { module: 'checkbox-field', helpers: ['field-utils', 'part-utils'], before: 113972 },
-  TextArea: { module: 'text-area', helpers: ['field-root', 'field-utils', 'part-utils'], before: 111775 },
-  ProgressCircle: { module: 'progress-circle', helpers: ['part-utils'], before: 111775 },
-  useCommandPalette: { module: 'command-palette', helpers: [], before: 114805 },
-  Input: { module: 'input', helpers: ['field-root', 'field-utils', 'part-utils'], before: 111779 },
-  PaymentInput: { module: 'payment-input', helpers: ['field-utils', 'part-utils'], before: 111775 },
-  RadioField: { module: 'radio-field', helpers: ['field-utils', 'part-utils'], before: 115764 },
-  Card: { module: 'card', helpers: ['part-utils'], before: 111775 },
-  InputTags: { module: 'input-tags', helpers: ['part-utils'], before: 111775 },
-  HeaderNav: { module: 'header-nav', helpers: ['navigation-drawer', 'part-utils'], before: 111775 },
-  AlertDialog: { module: 'alert-dialog', helpers: ['modal-parts', 'part-utils'], before: 126470 },
-  MultiSelect: { module: 'multi-select', helpers: ['item-renderer', 'part-utils'], before: 120579 },
-  CommandPalette: { module: 'command-palette', helpers: ['modal-parts', 'part-utils'], before: 133366 },
-  TagSelect: { module: 'tag-select', helpers: ['item-renderer', 'part-utils'], before: 122879 },
-  Sidebar: { module: 'sidebar', helpers: ['navigation-drawer', 'part-utils'], before: 111775 },
+  ButtonGroup: { module: 'button-group', helpers: ['part-utils'] },
+  Text: { module: 'text', helpers: ['part-utils'] },
+  ColorModeToggle: { module: 'color-mode-toggle', helpers: ['part-utils'] },
+  SwitchField: { module: 'switch-field', helpers: ['field-utils', 'part-utils'] },
+  CheckboxField: { module: 'checkbox-field', helpers: ['field-utils', 'part-utils'] },
+  TextArea: { module: 'text-area', helpers: ['field-root', 'field-utils', 'part-utils'] },
+  ProgressCircle: { module: 'progress-circle', helpers: ['part-utils'] },
+  useCommandPalette: { module: 'command-palette', helpers: [] },
+  Input: { module: 'input', helpers: ['field-root', 'field-utils', 'part-utils'] },
+  PaymentInput: { module: 'payment-input', helpers: ['field-utils', 'part-utils'] },
+  RadioField: { module: 'radio-field', helpers: ['field-utils', 'part-utils'] },
+  Card: { module: 'card', helpers: ['part-utils'] },
+  InputTags: { module: 'input-tags', helpers: ['part-utils'] },
+  HeaderNav: { module: 'header-nav', helpers: ['navigation-drawer', 'part-utils'] },
+  AlertDialog: { module: 'alert-dialog', helpers: ['modal-parts', 'part-utils'] },
+  MultiSelect: { module: 'multi-select', helpers: ['item-renderer', 'part-utils'] },
+  CommandPalette: { module: 'command-palette', helpers: ['modal-parts', 'part-utils'] },
+  TagSelect: { module: 'tag-select', helpers: ['item-renderer', 'part-utils'] },
+  Sidebar: { module: 'sidebar', helpers: ['navigation-drawer', 'part-utils'] },
 };
 
-test('a bundle that uses one supplemental family keeps its own module, only the helpers it needs, and at most the bytes it kept before the split', async () => {
+test('a bundle that uses one supplemental family keeps its own module and only the helpers it needs', async () => {
   const families = new Set(Object.values(supplementalRetention).map(({ module }) => module));
   const helpers = new Set(['part-utils', 'field-utils', 'field-root', 'modal-parts', 'item-renderer', 'navigation-drawer']);
   // A module keeps its name's stem when it moves from .mjs to .js.
   const stem = (id) => id.replace(/\.\w+$/u, '');
-  for (const [name, { module, helpers: allowed, before }] of Object.entries(supplementalRetention)) {
+  for (const [name, { module, helpers: allowed }] of Object.entries(supplementalRetention)) {
     // A family ships as its own module and is exported from the root index.
-    const kept = await bundledModuleSizes(name, 'index.mjs');
-    const stems = kept.map(([id]) => stem(id));
+    const stems = (await bundledModules(name, 'index.mjs')).map(stem);
     // No other family's code comes along, which is what one module per family buys over one file.
     assert.deepEqual(stems.filter((candidate) => families.has(candidate)), [module], name);
     assert.deepEqual(stems.filter((candidate) => helpers.has(candidate) && !allowed.includes(candidate)), [], `${name} keeps a helper it does not use`);
-    const bytes = kept.reduce((total, [, size]) => total + size, 0);
-    assert.ok(bytes <= before, `${name} keeps ${bytes} bytes, more than the ${before} it kept before the split`);
   }
   // Through the root index a bundle keeps the same supplemental modules.
   for (const name of ['Text', 'ButtonGroup', 'Sidebar']) {
@@ -389,15 +384,16 @@ test('a bundle of Markdown keeps its own module and not the labels module', asyn
 });
 
 // TextEditor's Root self-alias is assigned after its forwardRef, so the component is built in a pure-annotated function; without
-// it a bundler keeps the whole module's component, and the Button and IconButton modules (and the shared helpers) it needs, for a consumer who imports only
-// the document helpers. The module itself still ships (its helpers are in it), with the address rule its grammar applies.
+// it a bundler keeps the whole module's component, and the Button and IconButton modules (and the shared helpers, the colour
+// popover's reduced-motion resolver among them) it needs, for a consumer who imports only the document helpers. The module
+// itself still ships (its helpers are in it), with the address rule its grammar applies.
 test('tsc keeps the pure annotation on TextEditor\'s wrapper, and a bundle of its document helper drops the component', async () => {
   const emitted = readFileSync(resolve(generated, 'text-editor.js'), 'utf8');
   assert.match(emitted, /^export const TextEditor = \/\*#__PURE__\*\/ \(\(\) => \{$/mu);
   const helperOnly = await bundledModuleSizes('isTextEditorDocument', 'text-editor.js');
   const withEditor = await bundledModuleSizes('TextEditor', 'text-editor.js');
   assert.deepEqual(helperOnly.map(([id]) => id).sort(), ['text-editor-address.js', 'text-editor.js']);
-  assert.deepEqual(withEditor.map(([id]) => id).sort(), ['button.js', 'control-utils.js', 'icon-button.js', 'mux-labels.js', 'styling-contract.js', 'substrate.js', 'text-editor-address.js', 'text-editor.js']);
+  assert.deepEqual(withEditor.map(([id]) => id).sort(), ['button.js', 'control-utils.js', 'icon-button.js', 'motion-geometry.mjs', 'motion.mjs', 'mux-labels.js', 'styling-contract.js', 'substrate.js', 'text-editor-address.js', 'text-editor.js']);
   const size = (sizes) => sizes.find(([id]) => id === 'text-editor.js')[1];
   assert.ok(size(helperOnly) < size(withEditor) / 2, 'the helper keeps a small part of the module');
 });

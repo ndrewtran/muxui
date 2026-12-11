@@ -12,7 +12,7 @@ import type { ControlSize, NamedFieldProps } from './fields.ts';
 // The props ColorField defines, as a type literal, not an interface, so the public props type stays
 // assignable to Record<string, unknown>, as it was before the move. The grammar lets a type list its
 // members and nothing else, so the members every field shares are written out here; the
-// fields.types.test.tsx test pins them to FieldValidationProps and ControlSize. The public type
+// controls.types.test.tsx test pins them to FieldValidationProps and ControlSize. The public type
 // intersects NamedFieldProps (FieldValidationProps and the accessible name's arms), as it did before
 // the move, so a consumer's module augmentation of FieldValidationProps still reaches it.
 
@@ -46,15 +46,17 @@ export type ColorFieldOwnProps = {
 
 export type ColorFieldProps = Omit<ColorFieldOwnProps, 'label'> & NamedFieldProps;
 
-// React Aria applies typed text to a ColorField only on blur, so Enter would submit the form with the raw text and
-// never report it. Enter commits as blur does, flushed so the input and onChange are current when the form reads
-// them, and leaves the submission itself alone. NumberField does the same for its Enter, and skips the Enter that
-// confirms an input method composition, which is not an attempt to submit.
+// React Aria commits typed text on blur and on an unmodified Enter only, but a browser can submit a form on a
+// modified Enter too, which would send the raw text and report nothing. Those Enters commit as React Aria's does,
+// flushed so the form reads the colour, and skip what React Aria skips: a held key, a composition, a read-only field.
 function ColorFieldInput() {
   const state = React.useContext(AriaColorFieldStateContext);
   return React.createElement(AriaInput, {
     className: 'muxui-field-input',
-    onKeyDown: (event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) flushSync(() => state?.commit()); },
+    onKeyDown: (event) => {
+      const modified = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
+      if (event.key === 'Enter' && modified && !event.repeat && !event.nativeEvent.isComposing && !event.currentTarget.readOnly) flushSync(() => state?.commit());
+    },
   });
 }
 

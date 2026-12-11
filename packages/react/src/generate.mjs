@@ -325,8 +325,12 @@ const modeBlocks = axes.flatMap(([axis, values]) => {
   return variants.map(([value, bundle]) => {
     const seedIds = value === values[0] ? axisChanges : changesByValue.get(value);
     const tokenIds = dependentClosure(seedIds, baseTheme.graph, ...variantGraphs);
+    // The marker an overlay copies its opener's reduction onto takes the reduced tokens too, which reach its ::before and
+    // ::after where the marker's catch-all rule does not. It goes first, so the block still ends in the mode's selector.
     return deltaBlock(
-      `[data-muxui-${dataAxis}='${value}']`,
+      axis === 'motion' && value === 'reduced'
+        ? "[data-muxui-motion-reduced], [data-muxui-motion='reduced']"
+        : `[data-muxui-${dataAxis}='${value}']`,
       bundle,
       tokenIds,
       'canonical mode has no token delta',
@@ -489,7 +493,7 @@ export type { DialogProps, DropZoneProps, FileTriggerProps, MuxUIDirectoryDropIt
 export const reactCompatibility: Readonly<Record<string, unknown>>;
 `;
 const testingBody = "export const reactPlatformSafetyFixture = Object.freeze({ componentSupportClaim: 'none', fixture: 'react-breadth', discovery: 'informational' });\n";
-const readmeBody = `# @muxui/react\n\nThe standalone Mux UI renderer for React.\n\n- It exports the Mux UI-owned component families, from the root entry and isolated subpaths.\n- React Aria Components ${racVersion} is an internal replaceable substrate.\n- MuxUI owns the public APIs, tokens, selectors, styling, accessibility behavior, lifecycle, and prop names.\n`;
+const readmeBody = `# @muxui/react\n\nThe standalone Mux UI renderer for React.\n\n- It exports the Mux UI-owned component families, from the root entry and isolated subpaths.\n- React Aria Components is an internal replaceable substrate, pinned exactly.\n- MuxUI owns the public APIs, tokens, selectors, styling, accessibility behavior, lifecycle, and prop names.\n`;
 const markdownCell = (value) => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
 const readmeMappingBySlug = new Map(r16SupplementalComponents.map((entry) => [entry.slug, entry]));
 // The root's props, then each part that owns Mux UI props with some, in anatomy order and qualified by the part (`item: id, disabled`).
@@ -514,13 +518,14 @@ const readmeCompositionGuidance = ['menu', 'list-box', 'grid-list', 'virtualizer
 const readmeGuidance = `
 ## Support
 
-This package is a prerelease on the \`next\` dist-tag of the npm registry. It
-contains only the standalone \`web.react\` renderer and its internal runtime
-dependencies. Every Mux UI component export is experimental; no stable,
-secondary-renderer, or cross-platform support is claimed. No
-assistive-technology support is claimed: automated accessibility, keyboard,
-and focus checks run, and manual and screen-reader testing has not been done
-(\`generated/release.json\` lists what is unverified).
+Release candidates ship on the \`next\` dist-tag of the npm registry; non-rc
+releases ship on \`latest\`. The package contains only the standalone
+\`web.react\` renderer and its internal runtime dependencies. Every Mux UI
+component export is experimental; no stable, secondary-renderer, or
+cross-platform support is claimed. No assistive-technology support is claimed:
+automated accessibility, keyboard, and focus checks run, and manual and
+screen-reader testing has not been done (\`generated/release.json\` lists what
+is unverified).
 
 ## Install
 
@@ -530,7 +535,7 @@ Install the prerelease from the \`next\` dist-tag on npm:
 pnpm add @muxui/react@next
 \`\`\`
 
-It requires Node.js \`${manifest.engines.node}\`, React \`${manifest.peerDependencies.react}\`, and React DOM \`${manifest.peerDependencies['react-dom']}\`. npm also points \`latest\` at the first published version; that is not a stable or \`latest\` support claim.
+It requires Node.js \`${manifest.engines.node}\`, React \`${manifest.peerDependencies.react}\`, and React DOM \`${manifest.peerDependencies['react-dom']}\`. \`latest\` is a release channel, not a stable or support claim.
 
 ## Usage
 

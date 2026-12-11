@@ -26,7 +26,6 @@ import { Sidebar } from '../src/supplemental/sidebar.ts';
 import { SwitchField } from '../src/supplemental/switch-field.ts';
 import { TagSelect } from '../src/supplemental/tag-select.ts';
 import { TextArea } from '../src/supplemental/text-area.ts';
-import { SupplementalBrowserFixture } from './fixtures/supplemental-browser-fixture.mjs';
 import { installDom } from './support/dom.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
@@ -47,16 +46,6 @@ test('supplemental index exposes the exact admitted 21-family surface, frozen', 
     'PaymentInput', 'ProgressCircle', 'RadioField', 'SelectNative', 'Sidebar',
     'SwitchField', 'TagSelect', 'TextArea', 'Text',
   ]);
-});
-
-test('package-owned browser fixture is self-contained and exposes repeatable assertions', () => {
-  const html = renderToStaticMarkup(React.createElement(SupplementalBrowserFixture));
-  assert.match(html, /data-muxui-supplemental-browser-fixture="true"/u);
-  assert.match(html, /data-testid="mode"/u);
-  assert.match(html, /data-testid="tags"/u);
-  assert.match(html, /data-testid="selected"/u);
-  assert.match(html, /data-testid="tag-selected"/u);
-  assert.match(html, /data-testid="card-surface"/u);
 });
 
 test('supplemental compound parts render with Mux-owned anatomy and no external selectors', () => {

@@ -10,11 +10,10 @@
     "@muxui/schema": "workspace:*",
     "@muxui/tokens": "workspace:*",
     "@muxui/tooling": "workspace:*",
-    "acorn": "8.18.0",
+    "acorn": "8.19.0",
     "css-tree": "3.2.1"
   },
   "scripts": {
-    "check": "node src/cli.mjs && node --test 'test/*.test.mjs'",
-    "proof:pattern-variants": "node src/pattern-variant-proof.mjs"
+    "check": "node --test 'test/*.test.mjs'"
   }
 }

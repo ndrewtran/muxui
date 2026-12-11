@@ -35,13 +35,18 @@ For a non-rc set, packing also:
   manifest check and the installed resolver accept the React it ships with;
 - rewrites each packed README's install guidance for `latest`
   (`pnpm add @muxui/react`, no `@next`). The repository's READMEs keep the rc
-  guidance.
+  install guidance and name both channels, and an rc set packs their channel
+  guidance unchanged.
 
 ## Dry run
 
 Dispatch it on `main` at the release commit; only a main dry run can be
 promoted. It preflights the four versions against the registry, then reuses
 main's green CI run for the same commit, or runs the full `pnpm release:prepare`.
+Green means every job of that `ci.yml` run passed: the fixed `verified`,
+`generate`, `build-docs` and `node-26-consumer` jobs, every matrix job that
+`ci-jobs.mjs` lists, however many, and `check`. One failed or timed-out job
+sends the dry run down the full path.
 
 ```sh
 gh workflow run npm-publish.yml --ref main -f mode=dry-run \
@@ -85,7 +90,26 @@ The publish run re-verifies that dry run's artifact and never rebuilds. It
 preflights the registry, publishes to the manifest's dist-tag in order (schema,
 catalog, tooling, React) with provenance, and reads each package back: for an rc
 release `next` must be the version and `latest` unchanged; for a non-rc release
-`latest` must be the version and `next` unchanged. Then it installs the four
+`latest` must be the version and `next` unchanged. The read-back waits about 15
+minutes for the version to appear and 15 more for its dist-tags, because npm
+can take minutes to process a large tarball it accepted (React's `0.0.1` took
+about 8). When npm printed that the package "is being processed", a read-back
+that still times out (for the version or its dist-tags) says so: the version
+has probably landed, so re-check the registry and never republish it. npm's
+output streams to the job log as it arrives.
+
+The job has a 180-minute limit, measured from its start: its first step
+records the time (`PUBLISH_JOB_STARTED_AT`), and `publish-set` starts nothing
+that could run past the limit less 5 minutes, so a slow registry cannot let the
+job be cancelled before the report prints. Every publish, npm command,
+preflight read and wait attempt checks first, against how long it may take: an `npm publish` is
+stopped after 10 minutes (SIGTERM, then SIGKILL 10 seconds later, and nothing
+waits on it beyond that), the post-publication check's npm commands after 5
+in the same way,
+and each registry read after 30 seconds. The 5 minutes cover the report's reads
+(made in parallel) and the runner's setup before the job's first step, which
+the recorded start does not include. Run locally without that variable, the
+limit is measured from when `publish-set` starts. Then it installs the four
 versions from the registry in a clean project, checks each against its sha512,
 and runs `npm audit signatures`: every attestation must name those bytes, the
 release commit and `npm-publish.yml` on `main`. The first failure stops the
@@ -101,30 +125,54 @@ explicit yes for that exact release.
 
 ## Recovery from a partial publish
 
-The failed run prints a recovery plan and runs none of it. Recovery is the next
-four-package release, prepared from what the registry holds:
+A failed or stopped publish run reports and stops; it decides nothing and runs
+nothing. Recovery reads each package's version document and package document
+once more, and the report lists, for each of the four packages, what this run's
+reads showed:
 
-- `not-attempted`: the next release keeps that version.
-- `healthy` (candidate bytes and provenance on npm): stays published; the next
-  release moves it to its next rc, or for a non-rc release its next patch
-  version (`0.0.1` to `0.0.2`).
-- `bad-bytes`: deprecate with Andrew's yes, then move to the next rc or patch.
-- `unverified`, `unattested` or `tags-unsettled` (the version landed, but a
-  read recovery makes, the final preflight's included, does not show the
-  release's own tag at it and the other tag where the preflight saw it), or a
-  failed post-publication check: stop. Re-check the
-  registry until the state is known. Never republish a version, move no
-  dist-tag by hand, and deprecate nothing until then.
+- whether its publish was attempted, and whether npm said it is being processed;
+- whether any read showed the version published (the version document answering
+  200, the package document listing it, or a dist-tag pointing at it), however a
+  later read answered;
+- the integrities and provenance metadata its version documents showed;
+- the dist-tags last read, beside the ones the preflight recorded;
+- how the last read of each document went;
+- the post-publication check, when it named the package, or failed for the
+  whole set.
 
-A version any read of the run found already published stays unavailable in its
-row for the rest of the run, whatever a later read returns, and the plan stops
-for a decision. When every package is settled, the plan preflights the versions
-it would propose. A version the registry refuses (already published, or drift)
-is marked unavailable in its row and the plan stops for a decision; otherwise it prints
-the next `MUXUI_RELEASE_VERSIONS`; dispatch a new dry run with those versions. An rc
-plan never moves `latest`. After a failed non-rc release, `latest` stays where
-each attempted publish left it; nothing re-tags it by hand, and only the next
-non-rc release (with Andrew's yes) moves it again.
+Each row ends in one state:
+
+- `not attempted`: this run did not publish it, and no read showed the version
+  published.
+- `published, matches the candidate`: every read agrees. The version was seen;
+  every document that described it showed the candidate integrity, and every
+  version document SLSA provenance metadata; the last reads answered with usable
+  documents, the last package document listed the version, and its dist-tags
+  are what the publish leaves (its own tag at the version, the other where the
+  preflight saw it); no read showed other dist-tags; and no post-publication
+  check named it. Evidence against a row stays, however a later read answers.
+  Signatures are verified only by the post-publication check.
+- `needs a decision`: anything else, with the reasons listed.
+
+A post-publication check that names only packages outside the release (a
+dependency) is shown once, on a `Set:` line above the rows.
+
+The report proposes no next version and no deprecation. Its steps are the same
+for every failure: stop; republish no version, whatever a later read shows;
+move no dist-tag by hand; deprecate nothing until Andrew decides; prepare the
+next release by hand from the registry state in the report, with a new dry run
+and a new release manifest. A non-rc publish leaves `latest` wherever each
+attempted publish moved it, and only the next non-rc release, with Andrew's
+yes, moves it again.
+
+Before preparing that dry run:
+
+- keep the failed release's manifest (the `npm-candidate` artifact of its dry
+  run), which lists the set that was approved; the report's rows show which
+  publishes were attempted;
+- re-read the registry for every `needs a decision` row (its version document,
+  integrity, provenance and dist-tags), since the report shows only what the
+  run read.
 
 ## Guards
 
@@ -134,4 +182,4 @@ non-rc release (with Andrew's yes) moves it again.
   `release-prepare.mjs`, `release-proof.mjs`, `release-lineage.mjs`,
   `release-manifest.mjs`
 - `tooling/audits/repository-policy/src/npm-publication.mjs` (preflight,
-  publish, read-back, post-publication check, recovery plan)
+  publish, read-back, post-publication check, recovery report)

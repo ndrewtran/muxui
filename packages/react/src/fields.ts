@@ -76,7 +76,7 @@ export type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'child
 // them (Decision 0031). Each is a type literal, not an interface, so the public props type stays
 // assignable to Record<string, unknown>, as it was before the move. The grammar lets a type list its
 // members and nothing else, so the members every field shares are written out in each; the
-// fields.types.test.tsx test pins them to FieldValidationProps and ControlSize. Each public type
+// controls.types.test.tsx test pins them to FieldValidationProps and ControlSize. Each public type
 // intersects NamedFieldProps (FieldValidationProps and the accessible name's arms), as it did before
 // the move, so a consumer's module augmentation of FieldValidationProps still reaches it; the native
 // attributes and the ref stay in its host part.
@@ -836,7 +836,7 @@ function dateInput() {
   });
 }
 
-// RAC 1.20 owns form reset for most fields, but not TimeField and the
+// React Aria owns form reset for most fields, but not TimeField and the
 // range serialization below. Attach one listener to the component's owning
 // form so multiple forms/components remain isolated and teardown is exact.
 // Capture blocks intermediate RAC changes; the callback waits for consumer

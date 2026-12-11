@@ -85,7 +85,7 @@ async function readEntryMotion(page) {
     const style = getComputedStyle(node);
     return {
       animationName: style.animationName,
-      reduced: node.hasAttribute('data-muxui-date-popover-reduced'),
+      reduced: node.hasAttribute('data-muxui-motion-reduced'),
       opacity: style.opacity,
       transform: style.transform,
       transformY: new DOMMatrixReadOnly(style.transform).m42,
@@ -316,7 +316,7 @@ test('date popup Motion entry and exit retain RAC focus, dismissal, and cleanup'
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => {
       const node = document.querySelector('.muxui-date-popover');
-      return node?.hasAttribute('data-muxui-date-popover-reduced')
+      return node?.hasAttribute('data-muxui-motion-reduced')
         && getComputedStyle(node).opacity === '1'
         && new DOMMatrixReadOnly(getComputedStyle(node).transform).m42 === 0
         && node.getAnimations().every((animation) => Number(animation.effect?.getComputedTiming().duration) <= 1);
@@ -352,7 +352,7 @@ test('date popup Motion entry and exit retain RAC focus, dismissal, and cleanup'
     await page.evaluate(() => document.getElementById('root').setAttribute('data-muxui-motion', 'reduced'));
     await page.waitForFunction(() => {
       const node = document.querySelector('.muxui-date-popover');
-      return node?.hasAttribute('data-muxui-date-popover-reduced')
+      return node?.hasAttribute('data-muxui-motion-reduced')
         && node.getAnimations().every((animation) => Number(animation.effect?.getComputedTiming().duration) <= 1)
         && getComputedStyle(node).opacity === '1'
         && new DOMMatrixReadOnly(getComputedStyle(node).transform).m42 === 0;

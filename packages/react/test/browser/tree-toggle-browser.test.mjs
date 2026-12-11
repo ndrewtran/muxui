@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import test from 'node:test';
 import { Select, Tree } from '../../src/collections.mjs';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 const items = [
   {
@@ -120,21 +120,29 @@ function RowFixture({ controlled = false, selectionMode = 'single', disabled = f
   }, React.createElement(Tree, treeProps));
 }
 
-function fixtureDocument(mode = 'chevron', scheme = null, theme = null) {
+function fixtureDocument(mode = 'chevron', scheme = null, theme = null, dir = null) {
   const body = renderToStaticMarkup(React.createElement('div', { id: 'root' }, React.createElement(Fixture, { mode })));
-  const attributes = [scheme && `data-muxui-color-scheme="${scheme}"`, theme && `data-muxui-theme="${theme}"`].filter(Boolean).join(' ');
+  const attributes = [scheme && `data-muxui-color-scheme="${scheme}"`, theme && `data-muxui-theme="${theme}"`, dir && `dir="${dir}"`].filter(Boolean).join(' ');
   return pageShell({ attributes, head: `${theme ? '<link rel="stylesheet" href="/packages/react/generated/themes.css">' : ''}<style>
     body { margin: 0; }
     .muxui-tree { width: 320px; }
   </style>`, body, entry: '/packages/react/test/fixtures/tree-toggle-browser-entry.mjs' });
 }
 
-test('real browser expands Tree from the visible caret and preserves disabled behavior', { timeout: 90_000 }, async () => {
+const pages = {
+  '/tree-toggle.html': (url) => fixtureDocument(url.searchParams.get('mode') ?? 'chevron', url.searchParams.get('scheme'), url.searchParams.get('theme'), url.searchParams.get('dir')),
+};
+
+// This test launches Chrome, so it is skipped where MUXUI_BROWSER_ENGINES leaves Chromium out; the chevron direction test
+// below runs in every engine named.
+const chromiumSkip = !browserEngines().includes('chromium') && 'runs in Chromium only, which MUXUI_BROWSER_ENGINES leaves out';
+
+test('real browser expands Tree from the visible caret and preserves disabled behavior', { timeout: 90_000, skip: chromiumSkip }, async () => {
   const { url, close } = await startServer({
     root: 'repository',
     // The middleware HTML is virtual, so scan its real entry before browser requests.
     entries: ['packages/react/test/fixtures/tree-toggle-browser-entry.mjs'],
-    pages: { '/tree-toggle.html': (url) => fixtureDocument(url.searchParams.get('mode') ?? 'chevron', url.searchParams.get('scheme'), url.searchParams.get('theme')) },
+    pages,
   });
   let browser;
   try {
@@ -379,8 +387,8 @@ test('real browser expands Tree from the visible caret and preserves disabled be
         `${child} starts ${startsAt(child) - startsAt(parent)}px after ${parent}, not 24px`);
     }
 
-    // The chevron is drawn as Select's arrow is: the same box, rendered stroke and colour in each scheme and without one, and
-    // in dark under a preset, whose neutral steps differ from the default theme's.
+    // The chevron is drawn as Select's arrow is: the same box, rendered stroke, colour and opacity in each scheme and without
+    // one, and in dark under a preset, whose neutral steps differ from the default theme's.
     const arrows = [];
     for (const [scheme, theme] of [[null, null], ['light', null], ['dark', null], ['dark', 'monochrome-forest']]) {
       await page.goto(`${fixtureUrl}?mode=select-parity${scheme ? `&scheme=${scheme}` : ''}${theme ? `&theme=${theme}` : ''}`, { waitUntil: 'load' });
@@ -392,11 +400,17 @@ test('real browser expands Tree from the visible caret and preserves disabled be
       const [chevron, arrow] = await page.evaluate(() => ['.muxui-tree__toggle svg', '.muxui-select__arrow'].map((selector) => {
         const icon = document.querySelector(selector);
         const box = icon.getBoundingClientRect();
+        const path = getComputedStyle(icon.querySelector('path'));
         // lucide draws in a 24-unit viewBox, so the rendered stroke scales with the icon's size.
-        const stroke = parseFloat(getComputedStyle(icon.querySelector('path')).strokeWidth) * box.width / 24;
-        return { width: box.width, height: box.height, stroke, color: getComputedStyle(icon).color };
+        const stroke = parseFloat(path.strokeWidth) * box.width / 24;
+        // What the stroke paints: its colour, at the product of every opacity from the path up to the root, or nothing when hidden.
+        let opacity = Number(path.strokeOpacity);
+        for (let node = icon.querySelector('path'); node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
+        const color = /currentcolor/iu.test(path.stroke) ? path.color : path.stroke;
+        return { width: box.width, height: box.height, stroke, color, opacity: path.visibility === 'visible' ? opacity : 0 };
       }));
       assert.deepEqual(chevron, arrow, `${[scheme ?? 'unthemed', theme].filter(Boolean).join(' ')} Tree chevron differs from Select's arrow`);
+      assert.equal(arrow.opacity, 1, 'Select\'s arrow paints at full opacity');
       arrows.push(arrow.color);
     }
     assert.notEqual(arrows[3], arrows[2], 'the preset paints its own dark arrow');
@@ -406,3 +420,51 @@ test('real browser expands Tree from the visible caret and preserves disabled be
     await close();
   }
 });
+
+// The chevron is drawn pointing right. Collapsed, it points to the inline end, so right to left it points left; expanded,
+// it points down in either direction.
+for (const engine of browserEngines()) {
+  test(`a Tree chevron points to the inline end collapsed and down expanded, in either direction, in ${engine}`, { timeout: 60_000 }, async () => {
+    const { url, close } = await startServer({
+      root: 'repository',
+      entries: ['packages/react/test/fixtures/tree-toggle-browser-entry.mjs'],
+      pages,
+    });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+      for (const dir of ['ltr', 'rtl']) {
+        await page.goto(`${url}/tree-toggle.html?dir=${dir}`, { waitUntil: 'load' });
+        const parent = page.locator('.muxui-tree__item[data-key="parent"]');
+        const toggle = parent.locator('.muxui-tree__toggle');
+        await toggle.waitFor();
+        await awaitFontsAndFrames(page);
+        // Where the icon's transform carries the drawn rightward direction, rounded to whole steps.
+        const direction = (icon) => {
+          const transform = getComputedStyle(icon).transform;
+          const { a, b } = transform === 'none' ? new DOMMatrix() : new DOMMatrix(transform);
+          return [Math.round(a) || 0, Math.round(b) || 0];
+        };
+        // Waits, for a bounded time, until the turn lands on `expected`; a timeout leaves the last direction to the assertion.
+        const pointing = async (expected) => {
+          const icon = await toggle.locator('svg').elementHandle();
+          await page.waitForFunction(([node, want]) => {
+            const transform = getComputedStyle(node).transform;
+            const { a, b } = transform === 'none' ? new DOMMatrix() : new DOMMatrix(transform);
+            return Math.abs(a - want[0]) < 0.001 && Math.abs(b - want[1]) < 0.001;
+          }, [icon, expected], { timeout: 3000 }).catch(() => {});
+          return icon.evaluate(direction);
+        };
+        const collapsed = dir === 'rtl' ? [-1, 0] : [1, 0];
+        assert.deepEqual(await pointing(collapsed), collapsed, `${dir}: the collapsed chevron points to the inline end`);
+        await toggle.click();
+        await page.waitForFunction(() => document.querySelector('.muxui-tree__item[data-key="parent"]')?.getAttribute('data-muxui-state-expanded') === 'true');
+        assert.deepEqual(await pointing([0, 1]), [0, 1], `${dir}: the expanded chevron points down`);
+      }
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+}

@@ -685,9 +685,9 @@ const replaceModule = (inputs, path, transform) => inputs.modules.map((module) =
 
 test('lockfile integrity is read for the exact package version', () => {
   const lockfile = readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8');
-  assert.match(readLockedIntegrity(lockfile, 'lucide-react', '1.37.0'), /^sha512-LPsB4rD1/u);
+  assert.match(readLockedIntegrity(lockfile, 'lucide-react', '1.89.0'), /^sha512-yBHSg1Ax/u);
   assert.match(readLockedIntegrity(lockfile, '@internationalized/date', '3.12.4'), /^sha512-M1dE/u);
-  assert.equal(readLockedIntegrity(lockfile, 'lucide-react', '1.37'), undefined);
+  assert.equal(readLockedIntegrity(lockfile, 'lucide-react', '1.89'), undefined);
   assert.equal(readLockedIntegrity(lockfile, 'lucide-react', '0.0.0'), undefined);
 });
 
@@ -943,9 +943,9 @@ test('the npm publication CLI reads its environment and writes step outputs and 
 
     // rc.2 over a healthy rc.1 is the next release candidate; fixing forward is only the rollback case.
     await run('validate-version');
-    assert.deepEqual(lines.splice(0), ['0.1.0-rc.2 is an admitted candidate version for next; the release after it is 0.1.0-rc.3.']);
+    assert.deepEqual(lines.splice(0), ['0.1.0-rc.2 is an admitted candidate version for next.']);
     await run('validate-version', { VERSION: '0.0.1' });
-    assert.deepEqual(lines.splice(0), ['0.0.1 is an admitted candidate version for latest; the release after it is 0.0.2.']);
+    assert.deepEqual(lines.splice(0), ['0.0.1 is an admitted candidate version for latest.']);
 
     await run('preflight');
     assert.equal(readFileSync(output, 'utf8'), 'kind=later\nlatest=0.1.0-rc.1\nnext=0.1.0-rc.1\n');

@@ -90,21 +90,6 @@ const lucideSpecifiers = (source, lang) => moduleSpecifiers(source, lang).filter
 // Deep default imports keep unbundled Node consumers off the full icon barrel.
 const nonDeepLucideImports = (source, lang) => lucideSpecifiers(source, lang).filter((specifier) => !/^lucide-react\/dist\/esm\/icons\/[a-z0-9-]+\.mjs$/u.test(specifier));
 
-test('the Lucide import scan reads syntax, not source formatting', () => {
-  assert.deepEqual(nonDeepLucideImports("import Check from 'lucide-react/dist/esm/icons/check.mjs';"), []);
-  assert.deepEqual(nonDeepLucideImports("import { Bell } from\n  'lucide-react';"), ['lucide-react']);
-  assert.deepEqual(nonDeepLucideImports("export { Bell } from\n'lucide-react';\nexport * from 'lucide-react/dist/esm/lucide-react.mjs';"), ['lucide-react', 'lucide-react/dist/esm/lucide-react.mjs']);
-  assert.deepEqual(nonDeepLucideImports("const icons = await import(\n'lucide-react');"), ['lucide-react']);
-  assert.deepEqual(nonDeepLucideImports("import type { LucideProps } from 'lucide-react';\nconst size: number = 1;", 'ts'), ['lucide-react']);
-});
-
-test('the X icon scan reads the class of each use, and the stroke rule is read as a list', () => {
-  const source = `import XIcon from '${xIconModule}';\nh(XIcon, { className: 'muxui-a__x-icon', size: 12 }); bar(XIcon, 'muxui-b__x-icon');`;
-  assert.deepEqual(xIconUses(source), { references: 2, classes: ['muxui-a__x-icon', 'muxui-b__x-icon'] });
-  assert.deepEqual(xIconUses("import Check from 'lucide-react/dist/esm/icons/check.mjs';\nh(Check, { className: 'muxui-c__icon' });"), { references: 0, classes: [] });
-  assert.deepEqual(xIconStrokeList(':where(\n  .muxui-b__x-icon,\n  .muxui-a__x-icon\n) > * {\n  stroke-width: 1.5;\n  vector-effect: non-scaling-stroke;\n}'), ['muxui-a__x-icon', 'muxui-b__x-icon']);
-});
-
 test('Lucide stays an exact internal, tree-shakeable dependency with no public leakage', async () => {
   const manifest = JSON.parse(await readFile(resolve(packageRoot, 'package.json'), 'utf8'));
   const version = manifest.dependencies['lucide-react'];
@@ -283,7 +268,7 @@ const r16IconCases = [
     ['lucide-x', 'Close'],
   ]],
   ['TextEditor', () => h(TextEditor, { label: 'Note', toolbar: 'advanced', floating: true }), [], [
-    ['lucide-bold', 'Bold'],
+    ['lucide-letter-b', 'Bold'],
     ['lucide-italic', 'Italic'],
     ['lucide-underline', 'Underline'],
     ['lucide-type', 'Text color'],

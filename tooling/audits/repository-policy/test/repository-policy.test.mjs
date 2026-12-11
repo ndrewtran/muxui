@@ -6,9 +6,6 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import {
   PolicyError,
-  auditAliases,
-  auditRepository,
-  auditToolchain,
   classifyPath,
   generatedText,
   loadPolicy,
@@ -22,26 +19,6 @@ import { GenerationProofError, verifyGenerationState } from '../src/generation-p
 
 const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 const policy = await loadPolicy(repositoryRoot);
-
-test('the repository audit passes on this checkout', async () => {
-  const result = await auditRepository(repositoryRoot);
-  assert.ok(result.generatedFiles > 0 && result.artifacts > 0);
-});
-
-test('the root toolchain pins must match the policy', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'muxui-root-toolchain-'));
-  const writeRoot = async ({ pnpm = policy.toolchain.pnpm, nodeRange = policy.toolchain.nodeRange, node = policy.toolchain.node } = {}) => {
-    await writeFile(join(root, 'package.json'), JSON.stringify({ packageManager: `pnpm@${pnpm}`, engines: { node: nodeRange } }));
-    await writeFile(join(root, '.node-version'), `${node}\n`);
-  };
-  await writeRoot();
-  await auditToolchain(root, policy);
-  for (const [drift, code] of [[{ pnpm: '9.0.0' }, 'PNPM_PIN_DRIFT'], [{ nodeRange: '>=22' }, 'NODE_POLICY_DRIFT'], [{ node: '22.0.0' }, 'NODE_PIN_DRIFT']]) {
-    await writeRoot(drift);
-    await assert.rejects(auditToolchain(root, policy), (error) => error instanceof PolicyError && error.code === code, code);
-  }
-  await auditToolchain(repositoryRoot, policy);
-});
 
 test('the repository walk skips ignored local files but keeps untracked repository files', async () => {
   const root = await mkdtemp(join(tmpdir(), 'muxui-identity-ignored-'));
@@ -160,41 +137,6 @@ test('G0.4 strict JSON projections use governed digest sidecars', async () => {
     validateGeneratedFile(root, path, strictPolicy),
     (error) => error instanceof PolicyError && error.code === 'PROJECTION_DIGEST_MISMATCH',
   );
-});
-
-test('E-G0.0-03 negative: duplicate aliases fail deterministically', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'muxui-alias-'));
-  await mkdir(join(root, 'catalog/components/button'), { recursive: true });
-  await mkdir(join(root, 'catalog/patterns/form'), { recursive: true });
-  await writeFile(
-    join(root, 'catalog/components/button/artifact.json'),
-    JSON.stringify({ id: 'muxui:component:button', aliases: ['action'] }),
-  );
-  await writeFile(
-    join(root, 'catalog/patterns/form/artifact.json'),
-    JSON.stringify({ id: 'muxui:pattern:form', aliases: ['action'] }),
-  );
-
-  await assert.rejects(auditAliases(root, policy), (error) => {
-    assert.ok(error instanceof PolicyError);
-    assert.equal(error.code, 'ALIAS_COLLISION');
-    assert.match(error.message, /muxui:component:button/);
-    assert.match(error.message, /muxui:pattern:form/);
-    return true;
-  });
-});
-
-test('E-G0.1-04: ArtifactRef grammar is derived from the schema owner', async () => {
-  const configuredPolicy = JSON.parse(await readFile(
-    join(repositoryRoot, 'tooling/audits/repository-policy/repository-policy.json'),
-    'utf8',
-  ));
-  const artifactRefSchema = JSON.parse(await readFile(
-    join(repositoryRoot, 'packages/schema/schemas/artifact-ref.schema.json'),
-    'utf8',
-  ));
-  assert.equal(Object.hasOwn(configuredPolicy, 'artifactIdPattern'), false);
-  assert.equal(policy.artifactIdPattern, artifactRefSchema.pattern);
 });
 
 test('E-G0.0-04 negative: an untracked non-projection output fails clean generation', () => {

@@ -12,7 +12,11 @@ The Node entry point exposes `compileTokenGraph`, `compileWebTheme`, and
 compiles the graph once and passes it to `webThemeFromGraph`. The browser-safe `@muxui/tokens/core` entry point owns
 the same graph resolver and CSS value formatting. Sources and overrides are
 validated before output; unsupported native recipes receive explicit
-diagnostics. Native transforms do not establish renderer support.
+diagnostics. Native transforms do not establish renderer support. A source
+with a Scale block is held to the same surface table rules as authoring
+(`MUXUI_THEME_SOURCE_METADATA_INVALID`), so these compilers, the requirement
+sets built on `compileTokenGraph` and the Figma export refuse a source the
+Scale path refuses.
 
 Type and spacing dimensions use their static `rem` defaults. Passing
 `{ responsive: true }` selects the stored fluid recipes. In React's stylesheet,
@@ -166,9 +170,9 @@ utility styles. The adapter also maps typography, spacing, shadows, easing,
 and transition durations. Tailwind's own theme values remain available.
 
 The isolated `tests/fixtures/tailwind-consumer` fixture compiles the real Mux
-stylesheet and exercises each supported namespace with Tailwind 4.1.13.
+stylesheet and exercises each supported namespace with its pinned Tailwind.
 The mapping follows Tailwind's [theme variable contract](https://tailwindcss.com/docs/theme)
-and its [transition-duration implementation](https://github.com/tailwindlabs/tailwindcss/blob/v4.1.13/packages/tailwindcss/src/utilities.ts).
+and its [transition-duration implementation](https://github.com/tailwindlabs/tailwindcss/blob/main/packages/tailwindcss/src/utilities.ts).
 
 ## Compile a theme stylesheet
 

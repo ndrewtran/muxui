@@ -5,8 +5,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '0 3 * * 0'
 
 permissions:
   contents: read
@@ -17,246 +15,334 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-jobs:
-  # Every event runs the same fixed jobs. Each job is self-contained: it installs,
-  # generates every projection in dependency order, then runs its own checks, so
-  # "re-run failed jobs" repeats only the failed ones. The job names are the
-  # release proof's expected list (CI_JOBS in
-  # tooling/audits/repository-policy/src/release-lineage.mjs); keep them in step.
+defaults:
   run:
-    name: ${{ matrix.job }}
+    # The host's default shell, which a container would replace with sh.
+    shell: bash -e {0}
+
+# The matrix jobs come from tooling/audits/repository-policy/src/ci-jobs.mjs, and
+# each runs its tasks through src/run-ci.mjs, which stops a task at its limit and
+# names it, stops the job at its deadline, and sets every task's variables
+# itself, so a matrix job passes it only JOB (and MUXUI_DOCS_DIST, the build it
+# reads). Each matrix entry carries its own `timeout`: the runner's deadline in
+# whole minutes plus three for setup and post-steps, so the runner names a
+# stalled file before GitHub cancels the job. No step assumes a matrix's size. Every job
+# name is in the release proof's expected list (expectedCiJobs in
+# src/release-lineage.mjs), and `check` needs every job.
+jobs:
+  # The gate: a pull request's head commit must be the proof commit `pnpm verify`
+  # adds, whose Verified-tree trailer names its tree. It reads the pull request's
+  # head, not the merge commit. Every other job needs it, so an unverified head
+  # runs nothing else. A push or a manual run passes it.
+  verified:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Require a local pass for the head commit
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tree=$(git rev-parse "$HEAD_SHA^{tree}")
+          trailer=$(git log -1 --format='%(trailers:key=Verified-tree,valueonly,separator=)' "$HEAD_SHA")
+          if [ "$trailer" != "$tree" ]; then
+            echo 'Run pnpm verify and push the commit it adds; see The gate in tooling/audits/repository-policy/README.md'
+            exit 1
+          fi
+
+  # Prints the job matrices, generates every projection once, proves the tree is
+  # still clean, and hands the git-ignored output to every other job as one tar.
+  generate:
+    needs: verified
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    # The generate job's output covers every prerequisite, so package scripts skip
+    # their standalone prerequisite generation (prepare-prerequisites.mjs). The
+    # runner sets this itself for its tasks.
+    env: &prerequisites-ready
+      MUXUI_PREREQUISITES_READY: '1'
+    outputs:
+      artifact: ${{ steps.tar.outputs.artifact }}
+      browser: ${{ steps.matrix.outputs.browser }}
+      run: ${{ steps.matrix.outputs.run }}
+      built: ${{ steps.matrix.outputs.built }}
+      consumer-node: ${{ steps.matrix.outputs.consumer-node }}
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+
+      - uses: ./.github/actions/prepare
+
+      # Reads only tracked files, so the jobs are the same before Generate. Each
+      # WebKit entry gets Playwright's image as its `container`, which the browser
+      # job reads; the other entries have none and run on the host.
+      - name: Job matrices
+        id: matrix
+        env:
+          WEBKIT_CONTAINER: '{"image":"mcr.microsoft.com/playwright:v1.64.1-noble","options":"--user 1001 --init"}'
+        run: |
+          set -o pipefail
+          node tooling/audits/repository-policy/src/ci-jobs.mjs matrix | node -e '
+            const container = JSON.parse(process.env.WEBKIT_CONTAINER);
+            for (const line of require("node:fs").readFileSync(0, "utf8").trim().split("\n")) {
+              const [key, value] = line.split(/=(.*)/su);
+              if (key !== "browser") console.log(line);
+              else console.log(key + "=" + JSON.stringify(JSON.parse(value).map((entry) => (entry.engine === "webkit" ? { ...entry, container } : entry))));
+            }' >> "$GITHUB_OUTPUT"
+
+      - name: Generate
+        run: pnpm --recursive --sort --workspace-concurrency=1 --if-present run generate
+
+      # Generation from the committed sources must reproduce every tracked file
+      # and leave nothing untracked that .gitignore does not cover.
+      - name: Require a clean tree after generation
+        run: |
+          git diff --exit-code
+          status=$(git status --porcelain --untracked-files=all)
+          [ -z "$status" ] || { echo "$status"; exit 1; }
+
+      # A tar keeps the hidden .storybook/generated folder and file modes, which an
+      # artifact upload drops. It is written outside the workspace, where the
+      # clean-tree checks never see it. Each attempt has its own name, so
+      # "re-run all jobs" never collides with an earlier attempt's upload.
+      - name: Tar the generated output
+        id: tar
+        run: |
+          set -o pipefail
+          list="$RUNNER_TEMP/generated.list"
+          git ls-files -z -oi --exclude-standard --directory | grep -zvE '(^|/)node_modules/' > "$list"
+          tr '\0' '\n' < "$list"
+          tar -czf "$RUNNER_TEMP/generated.tgz" --null -T "$list"
+          echo "artifact=generated-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      # Kept for 3 days, so "Re-run failed jobs" (which keeps this job's outputs)
+      # reads it within that time, and "Re-run all jobs" is needed after it.
+      - name: Upload the generated output
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.tar.outputs.artifact }}
+          path: ${{ runner.temp }}/generated.tgz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  # One docs site build for every docs reader, as one tar named per attempt.
+  build-docs:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env: *prerequisites-ready
+    outputs:
+      artifact: ${{ steps.tar.outputs.artifact }}
+    steps:
+      - *checkout
+
+      - uses: ./.github/actions/prepare
+        with:
+          generated: ${{ needs.generate.outputs.artifact }}
+
+      - name: Build the docs site
+        run: pnpm --filter @muxui/docs run build
+
+      - name: Tar the docs build
+        id: tar
+        run: |
+          tar -czf "$RUNNER_TEMP/docs-dist.tgz" -C apps/docs dist
+          echo "artifact=docs-dist-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the docs build
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.tar.outputs.artifact }}
+          path: ${{ runner.temp }}/docs-dist.tgz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  # Browser test jobs. Chromium uses the runner's Chrome and Firefox Playwright's
+  # build, both on the host. WebKit needs system libraries the host lacks, so its
+  # entries name Playwright's image (WEBKIT_CONTAINER in the generate job), which
+  # has its build (PLAYWRIGHT_BROWSERS_PATH); the image tag must be the
+  # playwright-core version packages/react pins, and a repository-policy test
+  # holds them together. uid 1001 is the runner's user, so the job owns the
+  # workspace and HOME; --init reaps browser processes.
+  browser:
+    name: ${{ matrix.name }}
+    needs: generate
     runs-on: ubuntu-latest
     # Entries with a `container` run in it; '' (no container) keeps the rest on
     # the runner host.
     container: ${{ matrix.container || '' }}
-    # Firefox and WebKit jobs add an allowance for the image pull and a cold
-    # pnpm install.
-    timeout-minutes: ${{ matrix.timeout || 20 }}
-    defaults:
-      run:
-        # The host's default shell, which a container would replace with sh.
-        shell: bash -e {0}
-    env:
-      # Generation below covers every prerequisite, so package scripts skip their
-      # standalone prerequisite generation (prepare-prerequisites.mjs).
-      MUXUI_PREREQUISITES_READY: '1'
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - job: packages
-            checks: |
-              pnpm --filter @muxui/schema run check
-              pnpm --filter @muxui/tokens run check
-              pnpm --filter @muxui/catalog run check
-              pnpm --filter @muxui/tooling run check
-              pnpm --dir tests/fixtures/tailwind-consumer install --ignore-workspace --frozen-lockfile
-              pnpm --dir tests/fixtures/tailwind-consumer run check
-          - job: apps
-            checks: |
-              pnpm --filter @muxui/docs run check
-              pnpm --filter @muxui/react-playground run check
-              pnpm --filter @muxui/scale run check
-            generate-check: true
-          - job: tooling
-            checks: |
-              pnpm --filter @muxui/repository-policy run check
-              pnpm --filter @muxui/figma run check
-          - job: react
-            checks: pnpm --filter @muxui/react run check
-          # React browser tests: files that call browserEngines() run in every
-          # engine, the rest in Chromium only (src/browser-test-files.mjs).
-          # Chromium uses the runner's preinstalled Chrome. Firefox and WebKit run
-          # in Playwright's image, which has their builds (PLAYWRIGHT_BROWSERS_PATH)
-          # and system libraries. Its tag must be the playwright-core version
-          # packages/react pins; a repository-policy test holds them together.
-          # uid 1001 is the runner's user, so the job owns the workspace and HOME
-          # (Firefox refuses a HOME another user owns); --init reaps browser processes.
-          - { job: browser chromium 1/2, tests: cross-engine, engine: chromium, shard: 1/2 }
-          - { job: browser chromium 2/2, tests: cross-engine, engine: chromium, shard: 2/2 }
-          - job: browser firefox 1/2
-            tests: cross-engine
-            engine: firefox
-            shard: 1/2
-            timeout: 30
-            container: &playwright-image
-              image: mcr.microsoft.com/playwright:v1.62.1-noble
-              options: --user 1001 --init
-          - { job: browser firefox 2/2, tests: cross-engine, engine: firefox, shard: 2/2, timeout: 30, container: *playwright-image }
-          - { job: browser webkit 1/2, tests: cross-engine, engine: webkit, shard: 1/2, timeout: 30, container: *playwright-image }
-          - { job: browser webkit 2/2, tests: cross-engine, engine: webkit, shard: 2/2, timeout: 30, container: *playwright-image }
-          - { job: browser chromium-only 1/3, tests: chromium-only, shard: 1/3 }
-          - { job: browser chromium-only 2/3, tests: chromium-only, shard: 2/3 }
-          - { job: browser chromium-only 3/3, tests: chromium-only, shard: 3/3 }
-          # Scale's browser checks; the docs one builds the docs site first.
-          - job: browser scale
-            checks: |
-              pnpm --filter @muxui/scale run check:browser
-              pnpm --filter @muxui/scale run check:browser:docs
-          - job: storybook-a11y
-            storybook: a11y
-          - job: storybook
-            checks: pnpm --filter @muxui/react-storybook run generate:check
-            storybook: other
-          # The published packages claim Node >=24.19.0 <27 but the toolchain is
-          # Node 24: pack the release candidate on it as the release does, then
-          # install and run it on the newest claimed Node (release-node-consumer.mjs).
-          # On that Node it also runs the React tests that count work, as only
-          # Node 26 traces regular expression steps (test/support/linear-work.mjs).
-          - job: node-26-consumer
-            consumer-node: 26.13.1
-            timeout: 30
+        include: ${{ fromJSON(needs.generate.outputs.browser) }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - *checkout
 
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/prepare
         with:
-          node-version-file: .node-version
+          generated: ${{ needs.generate.outputs.artifact }}
 
-      # Corepack installs the pnpm version pinned by package.json packageManager.
-      - name: Activate pinned pnpm
+      # Each Firefox job restores Playwright's Firefox build itself and installs it
+      # on a miss (4-6 s cold), so no job waits on another and an evicted cache
+      # only costs that install. The key follows the playwright-core version
+      # React pins, as a build from another driver version would not launch. The
+      # first job to pass saves it in its post step; the others find it saved.
+      - name: Firefox cache key
+        id: firefox
+        if: matrix.engine == 'firefox'
         run: |
-          corepack enable
-          corepack install
-          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright-firefox" >> "$GITHUB_ENV"
+          echo "key=playwright-firefox-$RUNNER_OS-$ImageOS-$(node -p "require('./packages/react/package.json').devDependencies['playwright-core']")" >> "$GITHUB_OUTPUT"
 
-      # Only the packages job saves the store cache; the others restore it read-only.
-      - name: Cache pnpm store
-        if: matrix.job == 'packages'
-        uses: actions/cache@v4
+      - name: Firefox build cache
+        id: firefox-cache
+        if: matrix.engine == 'firefox'
+        uses: actions/cache@v6
         with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-${{ runner.os }}-
+          path: ~/.cache/ms-playwright-firefox
+          key: ${{ steps.firefox.outputs.key }}
 
-      # A container job can't restore the host's store: the store path (under its
-      # HOME) and the compression (the image has no zstd) both form the cache version.
-      - name: Restore pnpm store
-        if: matrix.job != 'packages' && !matrix.container
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-${{ runner.os }}-
+      - name: Install Firefox
+        if: matrix.engine == 'firefox' && steps.firefox-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @muxui/react exec playwright-core install firefox
 
-      - name: Install workspace
-        run: pnpm install --frozen-lockfile
-
-      # Drop packages the current lockfile no longer uses before the cache
-      # post-step saves the store, so a restored older store never accumulates.
-      - name: Prune pnpm store
-        if: matrix.job == 'packages'
-        run: pnpm store prune
-
-      - name: Generate
-        id: generate
-        run: pnpm --recursive --sort --workspace-concurrency=1 --if-present run generate
-
-      # Each check step still runs when an earlier check step failed, so one run
-      # reports every failing step; none runs when generation failed.
-      - name: Package checks
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.checks != '' }}
-        timeout-minutes: 20
-        run: ${{ matrix.checks }}
-
-      # Regenerates from the committed tree and compares; `generate` alone could
-      # repair stale projections instead of failing on them.
-      - name: Generation identity
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.generate-check }}
-        timeout-minutes: 20
-        run: pnpm generate:check
-
-      - name: React browser tests
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.tests != '' }}
-        timeout-minutes: 20
+      # The runner writes each task's log under $RUNNER_TEMP/run-ci-logs, which a
+      # container sees at another path than `runner.temp` names. Artifact names
+      # take no `/`, and each attempt uploads its own.
+      - &runner-logs
+        name: Locate the runner logs
+        id: logs
         env:
-          TESTS: ${{ matrix.tests }}
-          SHARD: ${{ matrix.shard }}
-          # Empty for the Chromium-only files, which launch Chromium themselves.
-          MUXUI_BROWSER_ENGINES: ${{ matrix.engine }}
+          JOB: ${{ matrix.name }}
         run: |
-          files=$(node tooling/audits/repository-policy/src/browser-test-files.mjs "$TESTS")
-          # shellcheck disable=SC2086 # one word per file
-          pnpm --filter @muxui/react exec node --test --test-concurrency=1 --test-shard="$SHARD" $files
+          echo "dir=$RUNNER_TEMP/run-ci-logs" >> "$GITHUB_OUTPUT"
+          echo "artifact=run-ci-logs-${JOB//[^[:alnum:]._-]/_}-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
-      # The full Storybook audit: no family, story, or proof selection.
-      - name: Storybook tests
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.storybook != '' }}
-        timeout-minutes: 20
+      - name: Tests
         env:
-          SUITE: ${{ matrix.storybook }}
-          MUXUI_STORYBOOK_AUDIT_EVENT: check:all
-          MUXUI_STORYBOOK_AUDIT_FORCE: '1'
-          MUXUI_STORYBOOK_A11Y_WORKERS: '2'
-          MUXUI_STORYBOOK_COLORS_WORKERS: '2'
-        run: |
-          unset MUXUI_STORYBOOK_AUDIT_PROOF MUXUI_STORYBOOK_FAMILIES MUXUI_STORYBOOK_STORY_IDS \
-            MUXUI_STORYBOOK_FAMILY_FILTER MUXUI_STORYBOOK_FAMILY
-          a11y=test/storybook-a11y.test.mjs
-          files=()
-          if [ "$SUITE" = a11y ]; then
-            files=("$a11y")
-          else
-            for file in apps/react-storybook/test/*.test.mjs; do
-              file=${file#apps/react-storybook/}
-              [ "$file" = "$a11y" ] || files+=("$file")
-            done
-          fi
-          pnpm --filter @muxui/react-storybook exec node --test --test-concurrency=1 "${files[@]}"
+          JOB: ${{ matrix.name }}
+        run: node tooling/audits/repository-policy/src/run-ci.mjs --job "$JOB"
+
+      # Every task's log, kept 3 days, when a task failed or the job was cancelled.
+      - &upload-runner-logs
+        name: Upload the runner logs
+        if: (failure() || cancelled()) && steps.logs.outputs.dir != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.logs.outputs.artifact }}
+          path: ${{ steps.logs.outputs.dir }}
+          retention-days: 3
+
+  # Unit files, the named commands and the Storybook files.
+  run:
+    name: ${{ matrix.name }}
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.generate.outputs.run) }}
+    steps:
+      - *checkout
+
+      - uses: ./.github/actions/prepare
+        with:
+          generated: ${{ needs.generate.outputs.artifact }}
+
+      - *runner-logs
+
+      - name: Tests
+        env:
+          JOB: ${{ matrix.name }}
+        run: node tooling/audits/repository-policy/src/run-ci.mjs --job "$JOB"
+
+      - *upload-runner-logs
+
+  # The files that read the built docs site (`ci-needs: docs-dist`).
+  run-built:
+    name: ${{ matrix.name }}
+    needs: [generate, build-docs]
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.generate.outputs.built) }}
+    steps:
+      - *checkout
+
+      - uses: ./.github/actions/prepare
+        with:
+          generated: ${{ needs.generate.outputs.artifact }}
+          docs-dist: ${{ needs.build-docs.outputs.artifact }}
+
+      - *runner-logs
+
+      - name: Tests
+        env:
+          JOB: ${{ matrix.name }}
+          MUXUI_DOCS_DIST: ${{ github.workspace }}/apps/docs/dist
+        run: node tooling/audits/repository-policy/src/run-ci.mjs --job "$JOB"
+
+      - *upload-runner-logs
+
+  # The published packages claim Node >=24.19.0 <27 but the toolchain is Node 24:
+  # pack the release candidate on it as the release does, then install and run it
+  # on the newest claimed Node (release-node-consumer.mjs). On main the job took
+  # 178-207 s and its pack step up to 166 s (December 2026). Its Node version is
+  # CONSUMER_NODE in ci-jobs.mjs, which the generate job prints.
+  node-26-consumer:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env: *prerequisites-ready
+    steps:
+      - *checkout
+
+      - uses: ./.github/actions/prepare
+        with:
+          generated: ${{ needs.generate.outputs.artifact }}
 
       - name: Pack release candidate
         id: pack
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' && matrix.consumer-node != '' }}
-        timeout-minutes: 20
         run: |
           set -euo pipefail
           node tooling/audits/repository-policy/src/release-prepare.mjs 2>&1 | tee "$RUNNER_TEMP/release-prepare.log"
           echo "dir=$(sed -n 's/^Release candidate written to //p' "$RUNNER_TEMP/release-prepare.log" | tail -n 1)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v4
-        id: consumer-node
-        if: steps.pack.outcome == 'success'
+      - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.consumer-node }}
+          node-version: ${{ needs.generate.outputs.consumer-node }}
 
       - name: Release consumer on the newest claimed Node
-        if: steps.pack.outcome == 'success'
-        timeout-minutes: 20
         env:
           CANDIDATE_DIR: ${{ steps.pack.outputs.dir }}
         run: node tooling/audits/repository-policy/src/release-node-consumer.mjs "$CANDIDATE_DIR"
 
-      # The react job runs these files on Node 24, which counts their work without
-      # regular expression steps; here they count those steps too, and fail if
-      # the trace comes back empty.
-      - name: React work counts on the newest claimed Node
-        if: ${{ !cancelled() && steps.consumer-node.outcome == 'success' }}
-        timeout-minutes: 20
-        working-directory: packages/react
-        run: node --test test/linear-work.test.mjs test/text-editor-markdown.test.mjs test/heavy-components.test.mjs
-
-      - name: Upload Storybook colour diagnostics
-        if: always() && matrix.storybook != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: storybook-colour-diagnostics-${{ matrix.job }}
-          path: ${{ runner.temp }}/storybook-colour-audit
-          if-no-files-found: ignore
-          retention-days: 3
-
   # The single aggregate status: passes only when every job above passed. A
-  # failed, cancelled, or skipped job fails it.
+  # failed, cancelled (a job that reached its time limit), or skipped job fails
+  # it, and a job is skipped when one it needs did not pass. On a push or a
+  # manual run `verified` passes with its steps skipped.
   check:
-    needs: run
+    needs: [verified, generate, build-docs, browser, run, run-built, node-26-consumer]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     steps:
       - name: Require every job to pass
         env:
-          RUN_RESULT: ${{ needs.run.result }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "run=$RUN_RESULT"
-          [ "$RUN_RESULT" = success ]
+          node -e '
+            const results = Object.entries(JSON.parse(process.env.NEEDS)).map(([id, { result }]) => [id, result]);
+            for (const [id, result] of results) console.log(id + "=" + result);
+            if (results.length === 0 || results.some(([, result]) => result !== "success")) process.exit(1);'

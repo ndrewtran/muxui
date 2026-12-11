@@ -81,6 +81,9 @@ const expectedPeerDependencies = {
   react: '>=19.2.0 <20',
   'react-dom': '>=19.2.0 <20',
 };
+// The consumers below install the oldest supported React line, not the workspace's, so the floor of that peer range stays
+// tested. release-node-consumer.mjs installs the same release.
+const oldestSupportedReact = '19.2.8';
 // Only stylesheets have import-time effects, so bundlers may drop unused JS modules.
 const expectedSideEffects = ['*.css'];
 // Every tarball publishes to the dist-tag its versions name: `next` for an rc set, `latest` for a non-rc set.
@@ -687,7 +690,7 @@ try {
 
   const consumerManifest = `${JSON.stringify({
     name: 'muxui-r1-5-clean-consumer', private: true, type: 'module',
-    dependencies: { '@muxui/react': `file:../muxui-react-${candidateVersion}.tgz`, react: '19.2.8', 'react-dom': '19.2.8' },
+    dependencies: { '@muxui/react': `file:../muxui-react-${candidateVersion}.tgz`, react: oldestSupportedReact, 'react-dom': oldestSupportedReact },
   }, null, 2)}\n`;
   const [consumerPnpm, ...consumerPnpmArguments] = pinnedPnpmCommand();
   const consumerEnvironment = { ...process.env, npm_config_engine_strict: 'false' };
@@ -992,7 +995,7 @@ try {
     copyFileSync(archive, join(matrixConsumer, candidateArchiveName));
     writeFileSync(join(matrixConsumer, 'package.json'), `${JSON.stringify({
       name: `muxui-r1-exit-${name}-consumer`, private: true, type: 'module',
-      dependencies: { '@muxui/react': `file:./${candidateArchiveName}`, react: '19.2.8', 'react-dom': '19.2.8' },
+      dependencies: { '@muxui/react': `file:./${candidateArchiveName}`, react: oldestSupportedReact, 'react-dom': oldestSupportedReact },
     }, null, 2)}\n`);
     const configCheck = runChild(`${name} config check`, process.execPath, [nodeBundledCli('npm'), 'config', 'get', 'userconfig'], { cwd: matrixConsumer, env: environment, timeout: 60_000 });
     if (configCheck.stdout?.trim() !== userConfig) fail('R1_EXIT_CONSUMER_MATRIX_AUTH_LEAK', `${name} consumer reads ${configCheck.stdout?.trim() || 'an unknown'} user config`);
@@ -1030,7 +1033,7 @@ try {
   for (const [name, { archiveBytes: bytes }] of tuple) writeFileSync(join(setConsumer, tarballFileName(name, versions.get(name))), bytes);
   writeFileSync(join(setConsumer, 'package.json'), `${JSON.stringify({
     name: 'muxui-p2-1-set-consumer', private: true, type: 'module',
-    dependencies: { ...setSpecifiers, react: '19.2.8', 'react-dom': '19.2.8' },
+    dependencies: { ...setSpecifiers, react: oldestSupportedReact, 'react-dom': oldestSupportedReact },
     pnpm: { overrides: setSpecifiers },
   }, null, 2)}\n`);
   const [setPnpm, ...setPnpmArguments] = pinnedPnpmCommand();

@@ -321,7 +321,7 @@ const CommandPaletteTrigger = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, 
 });
 const CommandPaletteBackdrop = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteBackdropProps>(function CommandPaletteBackdrop({ dismissable = true, scrim = false, className, ...props }, ref) {
   const { open, setOpen, triggerRef } = useCommandPart('Backdrop');
-  return h(MotionModalBackdropForwardRef, { ...props, ref, triggerRef, isOpen: open, onOpenChange: setOpen, isDismissable: dismissable, className: cx('muxui-command-palette__backdrop', !scrim && 'muxui-command-palette__backdrop--transparent', className) });
+  return h(MotionModalBackdropForwardRef, { ...props, ref, triggerRef, isOpen: open, onOpenChange: setOpen, isDismissable: dismissable, className: cx('muxui-command-palette__backdrop', !scrim && 'muxui-command-palette__backdrop--transparent', className), originClassName: 'muxui-command-palette__motion-origin' });
 });
 const CommandPalettePopup = /*#__PURE__*/ React.forwardRef<HTMLElement, CommandPalettePopupProps>(function CommandPalettePopup({ translucent = false, className, children, ...props }, ref) {
   // className reaches the dialog inside the popup, so the translucent modifier is the popup's own prop. A translucent

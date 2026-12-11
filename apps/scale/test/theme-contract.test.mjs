@@ -267,7 +267,8 @@ test('translucent shade overrides read as n/a without a badge instead of failing
   assert.deepEqual([mixedSwatch.label, mixedSwatch.badge], ['n/a', null]);
 });
 
-// The recovery recipe from catalog/guides/token-migration.md.
+// This test's own regeneration step: regenerate the Scale assignments from the document's settings, keep every other override,
+// and stamp the current contract version.
 function recover(document) {
   const { assignments } = generateScaleTheme({ source, ...document.scale });
   const kept = Object.fromEntries(Object.entries(document.overrides).filter(([id]) => !Object.hasOwn(assignments, id)));

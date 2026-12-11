@@ -13,9 +13,9 @@ import ts from 'typescript-6';
  * dependency, so it is resolved through React Aria Components.
  */
 export const auditedReactAria = Object.freeze({
-  'react-aria-components': '1.20.0',
-  'react-aria': '3.51.0',
-  'react-stately': '3.49.0',
+  'react-aria-components': '1.23.0',
+  'react-aria': '3.54.0',
+  'react-stately': '3.52.0',
 });
 
 /** What is wrong with the declared and installed React Aria versions, given the package manifest path. */
@@ -113,6 +113,18 @@ export const reviewedRacWriters = Object.freeze({
   SelectionIndicator: 'not imported by Mux',
   SharedElement: 'not imported by Mux',
   ColumnResizer: 'not imported by Mux',
+  NavigationTree: 'not imported by Mux',
+  NavigationTreeItem: 'not imported by Mux',
+  ProgressListItem: 'not imported by Mux',
+  Sheet: 'not imported by Mux',
+  SheetOverlay: 'not imported by Mux',
+  SheetBackdrop: 'not imported by Mux',
+  TabsInner: 'not imported by Mux',
+  TabInner: 'not imported by Mux',
+  Wizard: 'not imported by Mux',
+  WizardStepList: 'not imported by Mux',
+  WizardStep: 'not imported by Mux',
+  WizardPanel: 'not imported by Mux',
 });
 
 /** The react-aria values (hooks and utilities, `module:name`) outside React Aria Components that Mux imports; none writes an attribute. */
@@ -120,7 +132,8 @@ export const reviewedAriaImports = Object.freeze([
   'react-aria/FocusScope:FocusScope', 'react-aria/mergeRefs:mergeRefs', 'react-aria/private/focus/FocusScope:createFocusManager',
   'react-aria/private/interactions/PressResponder:ClearPressResponder', 'react-aria/private/interactions/useFocusable:FocusableProvider',
   'react-aria/private/interactions/useFocusVisible:getInteractionModality', 'react-aria/private/utils/isFocusable:isFocusable',
-  'react-aria/private/utils/runAfterTransition:runAfterTransition', 'react-aria/useInteractOutside:useInteractOutside',
+  'react-aria/private/utils/isFocusable:isTabbable', 'react-aria/private/utils/runAfterTransition:runAfterTransition',
+  'react-aria/useInteractOutside:useInteractOutside',
   'react-aria/usePreviewTrigger:usePreviewTrigger', 'react-aria:UNSAFE_PortalProvider', 'react-aria:useField',
 ]);
 
@@ -355,14 +368,6 @@ export const renamedPropAttributes = Object.freeze({
 });
 
 /**
- * Text no longer to be read as current: records of what was decided or measured then, and design mockups that carry their
- * own markup and styles and never load the shipped stylesheet. They keep the names they were written with.
- */
-export const historicalPaths = Object.freeze({
-  'packages/react/advisory/': 'advisory mockups are self-contained pages with their own styles',
-});
-
-/**
  * The renamed names that are not Mux's in a path: another product's attribute that happens to share a name. Each entry
  * must still occur in its path, so a stale exemption fails.
  */
@@ -373,23 +378,17 @@ export const foreignAttributes = Object.freeze([
   { path: 'apps/react-storybook/.storybook/component-docs-page.mjs', names: ['data-part', 'data-type', 'data-${...}'], reason: "the component docs page marks its own parts, type declarations and closing rows" },
   { path: 'apps/react-storybook/.storybook/preview.css', names: ['data-part'], reason: "the component docs page marks its own parts" },
   { path: 'apps/react-storybook/test/typed-reference.test.mjs', names: ['data-part', 'data-type', 'data-${...}'], reason: "reads the docs page's own markers" },
-  { path: 'apps/react-storybook/test/storybook-a11y.test.mjs', names: ['data-part', 'data-type'], reason: "reads the docs page's own markers" },
+  { path: 'apps/react-storybook/test/helpers/typed-reference-session.mjs', names: ['data-part', 'data-type'], reason: "reads the docs page's own markers" },
+  { path: 'apps/react-storybook/test/storybook-typed-reference-fragments.test.mjs', names: ['data-type'], reason: "reads the docs page's own markers" },
   { path: 'apps/scale/test/browser/docs-blocks.test.mjs', names: ['data-mode'], reason: 'reads the docs block viewer' },
-  { path: 'packages/react/test/browser/data-diff.test.mjs', names: ['data-${...}'], reason: 'the template builds screenshot file names that start with data-diff-' },
   { path: 'catalog/patterns/agent-trace/', names: ['data-open'], reason: "the pattern's own element marks its disclosure" },
-  { path: 'packages/react/test/browser/pattern-agent-trace.test.mjs', names: ['data-open'], reason: "reads the pattern's own element" },
   { path: 'packages/react/README.md', names: ['data-placeholder', 'data-disabled'], reason: 'the README names the two attributes React Aria keeps, the date segments\' data-placeholder and the hidden picker input\'s data-disabled' },
   { path: 'packages/react/src/generate.mjs', names: ['data-placeholder', 'data-disabled'], reason: 'the README text it generates names them' },
   { path: 'packages/react/src/text-editor/text-editor.css', names: ['data-placeholder'], reason: "Tiptap's Placeholder extension writes it and the stylesheet reads it with attr()" },
-  { path: 'packages/react/test/heavy-components.test.mjs', names: ['data-placeholder'], reason: "reads the text Tiptap's Placeholder extension writes for the editor stylesheet to draw" },
 ]);
 
-/** Files that define or probe the old names on purpose. */
-export const probePaths = Object.freeze([
-  'packages/react/src/substrate.ts', 'packages/react/src/styling-contract.ts',
-  'packages/react/test/support/attribute-guard.mjs', 'packages/react/test/support/state-matrix.mjs',
-  'packages/react/test/styling-tokens.test.mjs', 'packages/react/test/substrate.test.mjs',
-]);
+/** Files in the scanned paths that define the old names on purpose. */
+export const probePaths = Object.freeze(['packages/react/src/substrate.ts', 'packages/react/src/styling-contract.ts']);
 
 /** Every use of a name in `forbidden` in one file, by what kind of file it is: stylesheet, script or other text. */
 export function attributeFindingsIn(path, text, forbidden) {

@@ -367,9 +367,6 @@ export function compilePureTokenGraph(source, { modes, responsive = false, overr
           candidate.spring.kind === authored.spring.kind
           && candidate.spring.visualDuration === authored.spring.visualDuration
         ));
-      if (!sameRefs && authored?.spring && !candidate.spring) {
-        fail('MUXUI_TOKEN_MOTION_TRANSITION_TOPOLOGY', `${tokenId} declares a spring and an override must keep it: add spring { kind: 'time', visualDuration: '${authored.spring.visualDuration}', bounce } (overrides written for a contract before 6.0.0 omit it and are not accepted)`, { tokenId, visualDuration: authored.spring.visualDuration });
-      }
       if (!sameRefs) fail('MUXUI_TOKEN_MOTION_TRANSITION_TOPOLOGY', `${tokenId} overrides must preserve authored duration, easing, and visualDuration references`, { tokenId });
     }
     if (override.type === 'string' && !SAFE_OVERRIDE_STRING.test(override.value)) fail('MUXUI_TOKEN_STRING_INVALID', `${tokenId} override must use the supported CSS string grammar`, { tokenId });
