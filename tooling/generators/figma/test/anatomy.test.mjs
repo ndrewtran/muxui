@@ -7,7 +7,7 @@ import { canonicalJson } from '@muxui/schema';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { anatomies, recordFiles } from '../src/anatomy/index.mjs';
 import {
-  AnatomyError, glyphName, importedModules, loadAnatomySources, partLonghands, partPresent, repositoryRoot, resolveAnatomy, resolveAxes,
+  AnatomyError, glyphName, importedModules, loadAnatomySources, partLonghands, partModes, partPresent, repositoryRoot, resolveAnatomy, resolveAxes,
   unknownInstanceTargets, validateAnatomyShape,
 } from '../src/anatomy.mjs';
 import { loadTokenSource, sampleVariants } from '../src/measure.mjs';
@@ -110,6 +110,29 @@ test('variant and component property names are unique, designer-facing, and refe
   rejects(property([{ name: 'Content', type: 'SLOT', part: 'content' }, { name: 'More', type: 'SLOT', part: 'content' }]), /content already references a SLOT property/u);
   rejects(property([{ name: 'Label', type: 'TEXT', part: 'label', preferred: ['lucide/x'] }]), /only instance swaps and slots take preferred values/u);
   rejects(withComponent(({ axes }) => ({ axes: [...axes, { name: 'tab', values: { a: {}, b: {} } }] })), /axes\[1\]: tab is an ARIA role/u);
+});
+
+test('a fixture may render a compound part or a component per variant, and a BOOLEAN may show several layers', () => {
+  // `Input.Root` reads its prop values from InputRootProps.
+  const types = `${reactTypes}\nexport interface ButtonRootProps { variant?: 'primary' | 'ghost' | 'danger'; }`;
+  const compound = resolveAnatomy(withComponent(() => ({ component: 'Button.Root', preview: [] })), { catalogRecord, reactTypes: types })[0];
+  assert.deepEqual([compound.axes[0].values, compound.variants[0].component], [['primary', 'ghost', 'danger'], 'Button.Root']);
+  rejects(withComponent(() => ({ component: 'button' })), /button\.Button\.component: must name the React export/u);
+  rejects(withComponent(() => ({ portal: 'yes' })), /button\.Button\.portal: must be a boolean/u);
+  // A per-variant component needs a derived API for its axes' values.
+  const perVariant = withComponent(() => ({ component: (variant) => (variant.axes.variant === 'ghost' ? 'Button.Ghost' : 'Button'), preview: [] }));
+  assert.throws(() => resolveOne(perVariant), isAnatomyError(/axes\.variant: the per-variant component's props\.variant has no finite string values/u));
+  const derived = structuredClone(catalogRecord);
+  derived.bindings['web.react'].api.propDetails = { variant: { enum: ['primary', 'ghost'] } };
+  assert.deepEqual(resolveOne(perVariant, derived).variants.map(({ key, component }) => `${key} ${component}`).slice(3, 5), ['variant=primary,state=disabled Button', 'variant=ghost,state=rest Button.Ghost']);
+  // A mode function may set no mode in a variant.
+  const moded = resolveOne(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], modes: [{ collection: 'Colour', mode: (variant) => (variant.axes.variant === 'ghost' ? 'Dark' : undefined) }] }, parts[2]] })));
+  assert.deepEqual(moded.variants.map((variant) => partModes(moded.anatomy.parts[1], variant).length), [0, 0, 0, 0, 1, 1, 1, 1]);
+  // One BOOLEAN shows and hides two layers; other property types name one part.
+  const shown = withComponent(({ parts }) => ({ parts: [...parts, content], properties: [{ name: 'Show icon', type: 'BOOLEAN', part: ['icon', 'content'], default: true }] }));
+  validateAnatomyShape(shown);
+  rejects(withComponent(({ parts }) => ({ parts: [...parts, content], properties: [{ name: 'Label', type: 'TEXT', part: ['label', 'label'] }] })), /properties\[0\]\.part: only a BOOLEAN names several parts/u);
+  rejects(withComponent(({ parts }) => ({ parts: [...parts, content], properties: [{ name: 'Show', type: 'BOOLEAN', part: ['icon', 'icon'], default: true }] })), /properties\[0\]\.part: icon already references a BOOLEAN property/u);
 });
 
 test('axes come from the catalog record and its derived API or React types, named and narrowed by the record', () => {

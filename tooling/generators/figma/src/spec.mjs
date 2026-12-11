@@ -16,7 +16,7 @@
 import { canonicalDigest } from '@muxui/schema';
 import { compileTokenGraph } from '@muxui/tokens';
 import { compileFigmaExport } from '@muxui/tokens/figma';
-import { glyphName, instanceOf, instanceValues, partModes, partPresent, selectorFor } from './anatomy.mjs';
+import { glyphName, instanceOf, instanceValues, partModes, partPresent, propertyParts, selectorFor } from './anatomy.mjs';
 import { DEFAULT_MODE } from './measure.mjs';
 import { comparable, RELATIVE_LENGTH } from './audit.mjs';
 import { transformScaleRotation } from './css.mjs';
@@ -98,7 +98,7 @@ function compileSet(resolved, measured, tokens) {
   const rowKeys = [];
   const references = new Map();
   for (const property of anatomy.properties ?? []) {
-    references.set(property.part, { ...references.get(property.part), [REFERENCE_FIELDS[property.type]]: property.name });
+    for (const part of propertyParts(property)) references.set(part, { ...references.get(part), [REFERENCE_FIELDS[property.type]]: property.name });
   }
 
   const compiled = variants.map((variant) => {

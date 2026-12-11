@@ -34,16 +34,32 @@ export async function loadTokenSource() {
   return { source, tokens };
 }
 
+// Fixture props are JSON: '$noop' is a no-op function and an object with `$h` an element (see anatomy.mjs).
 const entryModule = (fixtures) => `import React from 'react';
 import { createRoot } from 'react-dom/client';
 import * as Mux from '@muxui/react';
 const fixtures = ${JSON.stringify(fixtures)};
 const h = React.createElement;
 const noop = () => {};
-const props = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === '$noop' ? noop : value]));
+const lookup = (path) => {
+  if (/^[a-z]/.test(path)) return path;
+  const found = path.split('.').reduce((value, name) => value?.[name], Mux);
+  if (!found) throw new Error('MUXUI_FIGMA_FIXTURE: @muxui/react exports no ' + path);
+  return found;
+};
+const value = (item, key) => {
+  if (item === '$noop') return noop;
+  if (Array.isArray(item)) return item.map((child, index) => value(child, index));
+  if (item && typeof item === 'object' && typeof item.$h === 'string') {
+    const { $h, ...rest } = item;
+    return h(lookup($h), { ...props(rest), key });
+  }
+  return item;
+};
+const props = (values) => Object.fromEntries(Object.entries(values).map(([key, item]) => [key, value(item, key)]));
 createRoot(document.getElementById('root')).render(h('div', { 'data-figma-fixtures': '' },
   fixtures.map((fixture) => h('div', { key: fixture.key, 'data-fixture': fixture.key, style: { padding: '12px', width: 'max-content' } },
-    h(Mux[fixture.component], props(fixture.props))))));
+    h(lookup(fixture.component), props(fixture.props))))));
 `;
 
 // Stable rule description: at-rule context, selector, and stylesheet location.
@@ -220,6 +236,7 @@ export function styleContext(matched, { depth, pseudo, sources, at = 'part', lay
  */
 async function measureVariants(cdp, resolved, variants, tokens, sources) {
   const { key: setKey, anatomy } = resolved;
+  const rootPart = anatomy.parts[0];
   const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
   const query = async (nodeId, selector) => (await cdp.send('DOM.querySelector', { nodeId, selector })).nodeId;
   const html = await query(root.nodeId, 'html');
@@ -239,24 +256,26 @@ async function measureVariants(cdp, resolved, variants, tokens, sources) {
       returnByValue: true,
       arguments: [{ value: longhands }, { value: pseudo ? `::${pseudo}` : null }],
       functionDeclaration: `function (longhands, pseudo) {
+        // A portalled part's ancestors up to the body count as the component's.
         let depth = 0;
-        for (let node = this.parentElement; node && !node.hasAttribute('data-fixture'); node = node.parentElement) depth += 1;
+        for (let node = this.parentElement; node && node !== document.body && !node.hasAttribute('data-fixture'); node = node.parentElement) depth += 1;
         const style = getComputedStyle(this, pseudo);
         const px = (name) => parseFloat(style.getPropertyValue(name)) || 0;
         const edges = (sides) => (style.boxSizing === 'content-box' ? sides.reduce((total, side) => total + px('padding-' + side) + px('border-' + side + '-width'), 0) : 0);
         return {
           depth,
           computed: Object.fromEntries(longhands.map((name) => [name, style.getPropertyValue(name)])),
-          text: 'value' in this && typeof this.value === 'string' ? this.value : this.textContent.trim(),
+          text: pseudo === '::placeholder' ? this.placeholder : 'value' in this && typeof this.value === 'string' ? this.value : this.textContent.trim(),
           svg: this instanceof SVGElement ? this.outerHTML : null,
           strokeWidth: style.getPropertyValue('stroke-width'),
           // The untransformed border box, which a transform scales.
           box: longhands.includes('transform') ? { width: px('width') + edges(['left', 'right']), height: px('height') + edges(['top', 'bottom']) } : null,
+          rect: (({ width, height }) => ({ width: Math.round(width * 1000) / 1000, height: Math.round(height * 1000) / 1000 }))(this.getBoundingClientRect()),
         };
       }`,
     });
     await cdp.send('Runtime.releaseObject', { objectId: object.objectId });
-    const { depth, computed, text, svg, strokeWidth, box } = facts.result.value;
+    const { depth, computed, text, svg, strokeWidth, box, rect } = facts.result.value;
     if (!matched.has(nodeId)) matched.set(nodeId, await cdp.send('CSS.getMatchedStylesForNode', { nodeId }));
     const context = styleContext(matched.get(nodeId), { depth, pseudo, sources, layers, at: `${at.family} ${at.variant} part ${at.part}` });
     const resolutions = {};
@@ -266,7 +285,7 @@ async function measureVariants(cdp, resolved, variants, tokens, sources) {
       if (measured.kind === 'literal' || measured.kind === 'expression' || TRANSFORM_LONGHANDS.includes(longhand)) measured.computed = computed[longhand];
       resolutions[longhand] = measured;
     }
-    return { resolutions, text, svg, strokeWidth, box };
+    return { resolutions, text, svg, strokeWidth, box, rect };
   };
 
   // Attributes a state effect names that an element does not already carry.
@@ -279,7 +298,8 @@ async function measureVariants(cdp, resolved, variants, tokens, sources) {
     await cdp.send('DOM.setAttributeValue', { nodeId: html, name: 'data-muxui-color-scheme', value: mode.colorScheme });
     await cdp.send('DOM.setAttributeValue', { nodeId: html, name: 'data-muxui-density', value: mode.density });
     for (const [index, variant] of variants.entries()) {
-      const wrapper = await query(root.nodeId, `[data-fixture="${variant.key}"]`);
+      // A portal set's page renders one variant, whose parts may sit anywhere in the document.
+      const wrapper = anatomy.portal ? root.nodeId : await query(root.nodeId, `[data-fixture="${variant.key}"]`);
       // A set without states has no state target.
       const { effect, stateTarget } = variant;
       const target = stateTarget ? await query(wrapper, stateTarget) : undefined;
@@ -314,6 +334,8 @@ async function measureVariants(cdp, resolved, variants, tokens, sources) {
           for (const longhand of longhands) (record.properties[longhand] ??= {})[mode.key] = facts.resolutions[longhand];
           if (facts.box) (record.box ??= {})[mode.key] = facts.box;
           if (selector !== own) continue;
+          // The root's rendered size, for value parity; the audit compares only properties.
+          if (part === rootPart && !part.pseudo) (record.rect ??= {})[mode.key] = facts.rect;
           if (part.node === 'TEXT') record.text = facts.text;
           const glyph = glyphName(part, variant);
           if (glyph) {
@@ -431,6 +453,9 @@ export async function settleAnimations(page, { rounds = 20, milliseconds = 5000 
   }, { rounds, milliseconds });
 }
 
+/** The fixtures whose root selector matches nothing, in the page: in the fixture, or anywhere for a portal set. */
+const absentRoots = ({ roots, portal }) => roots.filter(({ key, selector }) => !(portal ? document : document.querySelector(`[data-fixture="${key}"]`))?.querySelector(selector));
+
 /**
  * Render and measure resolved anatomies. One server serves every set; each set
  * renders into its own document, measured in slices on `parallelPages` pages.
@@ -445,22 +470,27 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
   // One page per resolved set, named after its position and key.
   const pageNames = new Map(resolvedFamilies.map(({ key }, index) => [key, `figma-${index}-${key.replace(/[^a-z0-9-]+/giu, '-')}`]));
   const pageName = (key) => pageNames.get(key);
+  // A set's page renders every variant; a portal set has a page per variant, named by its position.
+  const pageOf = (resolved, variant) => (resolved.anatomy.portal ? `${pageName(resolved.key)}-${resolved.variants.indexOf(variant)}` : pageName(resolved.key));
   for (const resolved of resolvedFamilies) {
-    const { key, anatomy, variants } = resolved;
-    const fixtures = variants.map((variant) => ({ key: variant.key, component: anatomy.component, props: variant.props }));
-    modules[`/${pageName(key)}.mjs`] = entryModule(fixtures);
-    pages[`/${pageName(key)}.html`] = pageShell({
-      attributes: `data-muxui-color-scheme="${MODES[0].colorScheme}" data-muxui-density="${MODES[0].density}"`,
-      entry: `/${pageName(key)}.mjs`,
-      stillMotion: hasMotionStates(resolved),
-    });
+    const rendered = resolved.anatomy.portal ? resolved.variants.map((variant) => [variant]) : [resolved.variants];
+    for (const variants of rendered) {
+      const page = pageOf(resolved, variants[0]);
+      modules[`/${page}.mjs`] = entryModule(variants.map((variant) => ({ key: variant.key, component: variant.component, props: variant.props })));
+      pages[`/${page}.html`] = pageShell({
+        attributes: `data-muxui-color-scheme="${MODES[0].colorScheme}" data-muxui-density="${MODES[0].density}"`,
+        entry: `/${page}.mjs`,
+        stillMotion: hasMotionStates(resolved),
+      });
+    }
   }
   const server = await startServer({ pages, modules });
   let browser;
   try {
     browser = await launchBrowser();
-    // Open the set's page and measure one slice of its variants.
+    // Open the page that renders a slice of a set's variants and measure the slice.
     const measureSlice = async (resolved, slice) => {
+      const rendered = resolved.anatomy.portal ? slice : resolved.variants;
       const motion = hasMotionStates(resolved);
       const context = await browser.newContext({ viewport: { width: 1600, height: 1200 }, reducedMotion: motion ? 'no-preference' : 'reduce' });
       const browserPage = await context.newPage();
@@ -474,16 +504,24 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
       });
       await cdp.send('DOM.enable');
       await cdp.send('CSS.enable');
-      await browserPage.goto(`${server.url}/${pageName(resolved.key)}.html`);
-      const rootSelector = selectorFor(resolved.anatomy.parts[0].selector, resolved.variants[0]);
-      try {
-        await browserPage.waitForFunction(({ count, selector }) => {
-          const wrappers = document.querySelectorAll('[data-fixture]');
-          return wrappers.length === count && [...wrappers].every((wrapper) => wrapper.querySelector(selector));
-        }, { count: resolved.variants.length, selector: rootSelector }, { timeout: 30_000 });
-      } catch (error) {
-        throw new Error(`${error.message}\n${errors.join('\n')}`);
+      await browserPage.goto(`${server.url}/${pageOf(resolved, slice[0])}.html`);
+      // A page error (a fixture naming no export, say) fails at once rather than at the timeout.
+      const fixtures = () => browserPage.evaluate(() => document.querySelectorAll('[data-fixture]').length);
+      for (const deadline = Date.now() + 30_000; await fixtures() !== rendered.length;) {
+        if (errors.length || Date.now() > deadline) throw new Error(`MUXUI_FIGMA_COMPONENTS_RENDER: ${resolved.key} rendered ${await fixtures()} of ${rendered.length} fixtures\n${errors.join('\n')}`);
+        await new Promise((done) => setTimeout(done, 100));
       }
+      // Every fixture has rendered; its root, which an overlay opens after mounting, gets a few seconds more.
+      const root = resolved.anatomy.parts[0];
+      const roots = rendered.map((variant) => ({ key: variant.key, selector: selectorFor(root.selector, variant) }));
+      const args = { roots, portal: Boolean(resolved.anatomy.portal) };
+      let absent = await browserPage.evaluate(absentRoots, args);
+      for (const deadline = Date.now() + 5_000; absent.length && Date.now() < deadline;) {
+        await new Promise((done) => setTimeout(done, 100));
+        absent = await browserPage.evaluate(absentRoots, args);
+      }
+      const [missing] = absent;
+      if (missing) throw new Error(`MUXUI_FIGMA_COMPONENTS_PART_MISSING: ${resolved.key} ${missing.key} part ${root.id} matches nothing for ${missing.selector}${errors.length ? `\n${errors.join('\n')}` : ''}`);
       // Settle before measuring: fonts load, layout effects (for example the
       // Tabs indicator) run, and every finite transition or animation they start ends.
       await browserPage.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -499,7 +537,13 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
       const size = Math.ceil(resolved.variants.length / parallelPages);
       const slices = [];
       for (let start = 0; start < resolved.variants.length; start += size) slices.push(resolved.variants.slice(start, start + size));
-      const measured = await Promise.all(slices.map((slice) => measureSlice(resolved, slice)));
+      // A portal set measures a page per variant, `parallelPages` at a time.
+      const measured = [];
+      if (resolved.anatomy.portal) {
+        for (let start = 0; start < resolved.variants.length; start += parallelPages) {
+          measured.push(...await Promise.all(resolved.variants.slice(start, start + parallelPages).map((variant) => measureSlice(resolved, [variant]))));
+        }
+      } else measured.push(...await Promise.all(slices.map((slice) => measureSlice(resolved, slice))));
       const glyphs = {};
       for (const [glyph, svg] of measured.flatMap((slice) => Object.entries(slice.glyphs))) {
         if (glyphs[glyph] !== undefined && glyphs[glyph] !== svg) throw new Error(`MUXUI_FIGMA_COMPONENTS_GLYPH_CONFLICT: ${glyph} renders differently within ${resolved.key}`);
