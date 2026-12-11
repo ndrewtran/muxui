@@ -38,7 +38,29 @@ export async function launchBrowser(engine = 'chromium') {
  * used them. Call it after the ready-element wait, since first render requests the fonts.
  */
 export async function awaitFontsAndFrames(page) {
-  await page.evaluate(() => document.fonts.ready.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
+  await withDeadline(
+    page.evaluate(() => document.fonts.ready.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))),
+    5_000,
+    'web fonts and two frames',
+  );
+}
+
+/**
+ * Resolves or rejects as `promise` does, but rejects with an error naming `label`
+ * once `ms` pass first, so a wait that can stall (an animation frame poll,
+ * `animation.finished`) fails by name instead of at the file's kill limit. The
+ * underlying work is not cancelled.
+ */
+export async function withDeadline(promise, ms, label) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} did not finish within ${ms} ms`)), ms); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -113,7 +135,8 @@ export async function startServer({ root = 'package', entries, pages = {}, modul
     // Pre-bundle only where the list resolves to this package's React; elsewhere a
     // stray copy would duplicate React, so those servers rely on `entries` scanning.
     optimizeDeps: { entries, include: root === 'package' || aliasReact ? optimizeDepsInclude : undefined },
-    server: { host: '127.0.0.1', port: 0, fs: { allow: [repositoryRoot, cacheDir] } },
+    // No file watcher and no HMR: test servers only serve, so many can share one checkout.
+    server: { host: '127.0.0.1', port: 0, watch: null, hmr: false, fs: { allow: [repositoryRoot, cacheDir] } },
     plugins: [{
       name: 'muxui-browser-harness',
       resolveId: (id) => moduleIds.get(id),

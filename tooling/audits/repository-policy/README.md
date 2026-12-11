@@ -88,6 +88,34 @@ passed; a failed, cancelled, or skipped job fails it. The job names other than
 `generate` are `CI_JOBS` in `src/release-lineage.mjs`, which the release dry run
 requires (see below), and a test holds that list to the workflow.
 
+## The local full run
+
+`pnpm verify` (`src/run-ci.mjs`) runs every task `src/ci-jobs.mjs` finds: each
+test file in each browser engine it supports, each shard of a file that carries
+`// ci-shards: n`, and the named commands (type tests, the docs check, the
+builds, the Tailwind consumer, generation identity, the release pack with the
+Node 26 consumer). It tests the committed HEAD in one reused worktree under
+`~/Library/Caches/muxui-verify`, behind a machine-wide lock; the lock, the
+ledger of passed trees and the run logs live in `muxui-verify` under the git
+common directory.
+
+- Each task is its own process group with a limit of twice its CI limit, at
+  most two minutes; at the limit the group is stopped and the task named. No
+  task is retried.
+- The release pack and the syntax highlighter's time budget run alone before
+  the pool. A file that carries `// ci-needs: docs-dist` or
+  `// ci-needs: storybook` gets the one docs build or the one Storybook the
+  run starts.
+- A full pass appends the tree to the ledger and adds an empty
+  `Verified locally` commit with a `Verified-tree:` trailer, unless
+  `--no-record` is given or HEAD moved during the run.
+- `--only <task,...>` runs named tasks in the current checkout and never
+  records; `--list` prints every task; `--jobs <n>` sets the pool size;
+  `--job <name>` runs one CI job's tasks (not used by CI yet).
+
+CI still runs the jobs above. The job matrices `ci-jobs.mjs` can print are not
+used by the workflow yet.
+
 ## Release preparation and lineage
 
 A release is the declared publish set, `publish-set.json`: `@muxui/schema`,
