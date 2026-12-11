@@ -2,7 +2,7 @@ import React from 'react';
 import { animate } from 'motion/react';
 import { PopoverContext, RangeCalendarStateContext } from 'react-aria-components';
 import { sameGeometry } from './motion-geometry.mjs';
-import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const RANGE_CELL_SELECTOR = '.muxui-range-calendar__cell';
@@ -149,28 +149,12 @@ export function RangeSelectionMotion({ children }) {
     const clearPointerMode = () => root.removeAttribute(pointerModeAttribute);
     const triggerNode = triggerRef?.current ?? null;
     const exitingKeys = new Set();
-    const settleFrames = new Map();
 
-    const stopControls = (key) => {
+    const stopControls = (key, release = true) => {
       const controls = controlsRef.current.get(key);
       controlsRef.current.delete(key);
-      controls?.stop();
-      const frameId = settleFrames.get(key);
-      if (frameId !== undefined) window.cancelAnimationFrame(frameId);
-      settleFrames.delete(key);
-    };
-
-    const settleGeometry = (key, band, target) => {
-      setGeometry(band, target);
-      const previousFrame = settleFrames.get(key);
-      if (previousFrame !== undefined) window.cancelAnimationFrame(previousFrame);
-      const frameId = window.requestAnimationFrame(() => {
-        settleFrames.delete(key);
-        if (active && bandsRef.current.get(key) === band && sameGeometry(targetsRef.current.get(key), target) && !controlsRef.current.has(key)) {
-          setGeometry(band, target);
-        }
-      });
-      settleFrames.set(key, frameId);
+      if (release) stopAndRelease(controls, bandsRef.current.get(key));
+      else controls?.stop();
     };
 
     const removeBand = (key, immediate = false) => {
@@ -210,7 +194,7 @@ export function RangeSelectionMotion({ children }) {
       for (const [key, band] of bandsRef.current) {
         stopControls(key);
         const target = targetsRef.current.get(key);
-        if (target) settleGeometry(key, band, target);
+        if (target) setGeometry(band, target);
       }
       exitingKeys.clear();
     };
@@ -245,27 +229,29 @@ export function RangeSelectionMotion({ children }) {
         if (returningFromExit) {
           stopControls(target.key);
           exitingKeys.delete(target.key);
-          settleGeometry(target.key, band, target);
+          setGeometry(band, target);
           continue;
         }
         if (!previous || sameGeometry(previous, target)) {
           if (reducedRef.current) {
             stopControls(target.key);
-            settleGeometry(target.key, band, target);
+            setGeometry(band, target);
           }
           continue;
         }
         if (reducedRef.current) {
           stopControls(target.key);
-          settleGeometry(target.key, band, target);
+          setGeometry(band, target);
           continue;
         }
-        stopControls(target.key);
         const transition = resolvedMotionSpring(band, triggerNode, 'state', 'interaction');
         if (!transition) {
-          settleGeometry(target.key, band, target);
+          stopControls(target.key);
+          setGeometry(band, target);
           continue;
         }
+        // Not released: the new spring starts from the interrupted band's value and velocity.
+        stopControls(target.key, false);
         const controls = animate(band, {
           left: target.left,
           top: target.top,
@@ -319,8 +305,6 @@ export function RangeSelectionMotion({ children }) {
       disconnectReduced();
       for (const controls of controlsRef.current.values()) controls.stop();
       controlsRef.current.clear();
-      for (const frameId of settleFrames.values()) window.cancelAnimationFrame(frameId);
-      settleFrames.clear();
       exitingKeys.clear();
       for (const band of bandsRef.current.values()) band.remove();
       bandsRef.current.clear();

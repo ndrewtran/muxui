@@ -1,7 +1,7 @@
 {
 	"activity": {
-		"narrow": 326,
-		"wide": 251
+		"narrow": 340,
+		"wide": 300
 	},
 	"autocomplete": {
 		"narrow": 62,
@@ -24,48 +24,48 @@
 		"wide": 38
 	},
 	"calendar": {
-		"narrow": 281,
-		"wide": 281
+		"narrow": 288,
+		"wide": 288
 	},
 	"card": {
-		"narrow": 162,
-		"wide": 162
+		"narrow": 164,
+		"wide": 164
 	},
 	"checkbox": {
 		"narrow": 38,
 		"wide": 38
 	},
 	"checkbox-field": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"checkbox-group": {
-		"narrow": 105,
-		"wide": 105
+		"narrow": 102,
+		"wide": 102
 	},
 	"code-block": {
-		"narrow": 167,
-		"wide": 167
+		"narrow": 169,
+		"wide": 169
 	},
 	"color-area": {
 		"narrow": 122,
 		"wide": 122
 	},
 	"color-field": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"color-mode-toggle": {
 		"narrow": 38,
 		"wide": 38
 	},
 	"color-picker": {
-		"narrow": 261,
-		"wide": 261
+		"narrow": 266,
+		"wide": 266
 	},
 	"color-slider": {
-		"narrow": 31,
-		"wide": 31
+		"narrow": 34,
+		"wide": 34
 	},
 	"color-swatch": {
 		"narrow": 24,
@@ -80,36 +80,36 @@
 		"wide": 194
 	},
 	"combo-box": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"command-palette": {
 		"narrow": 38,
 		"wide": 38
 	},
 	"data-diff": {
-		"narrow": 413,
-		"wide": 413
+		"narrow": 461,
+		"wide": 441
 	},
 	"date-field": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"date-picker": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"date-range-picker": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"disclosure": {
 		"narrow": 38,
 		"wide": 38
 	},
 	"disclosure-group": {
-		"narrow": 575,
-		"wide": 447
+		"narrow": 614,
+		"wide": 486
 	},
 	"drop-zone": {
 		"narrow": 126,
@@ -120,16 +120,16 @@
 		"wide": 38
 	},
 	"form": {
-		"narrow": 132,
-		"wide": 132
+		"narrow": 133,
+		"wide": 133
 	},
 	"grid-list": {
-		"narrow": 156,
-		"wide": 156
+		"narrow": 162,
+		"wide": 162
 	},
 	"group": {
-		"narrow": 84,
-		"wide": 84
+		"narrow": 86,
+		"wide": 86
 	},
 	"header-nav": {
 		"narrow": 67,
@@ -144,12 +144,12 @@
 		"wide": 182
 	},
 	"input": {
-		"narrow": 109,
-		"wide": 89
+		"narrow": 106,
+		"wide": 86
 	},
 	"input-tags": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"lightbox": {
 		"narrow": 38,
@@ -160,72 +160,72 @@
 		"wide": 26
 	},
 	"list-box": {
-		"narrow": 133,
-		"wide": 133
+		"narrow": 128,
+		"wide": 128
 	},
 	"markdown": {
-		"narrow": 81,
-		"wide": 81
+		"narrow": 78,
+		"wide": 78
 	},
 	"message": {
 		"narrow": 255,
 		"wide": 255
 	},
 	"meter": {
-		"narrow": 45,
-		"wide": 45
+		"narrow": 42,
+		"wide": 42
 	},
 	"multi-select": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"number-field": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"payment-input": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"progress-bar": {
-		"narrow": 45,
-		"wide": 45
+		"narrow": 42,
+		"wide": 42
 	},
 	"progress-circle": {
-		"narrow": 101,
-		"wide": 101
+		"narrow": 98,
+		"wide": 98
 	},
 	"prompt-composer": {
-		"narrow": 47,
-		"wide": 47
+		"narrow": 44,
+		"wide": 44
 	},
 	"radio-field": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"radio-group": {
-		"narrow": 146,
-		"wide": 146
+		"narrow": 142,
+		"wide": 142
 	},
 	"range-calendar": {
-		"narrow": 281,
-		"wide": 281
+		"narrow": 288,
+		"wide": 288
 	},
 	"resizable": {
 		"narrow": 26,
 		"wide": 26
 	},
 	"search-field": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"select": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"select-native": {
-		"narrow": 89,
-		"wide": 89
+		"narrow": 106,
+		"wide": 86
 	},
 	"separator": {
 		"narrow": 3,
@@ -236,52 +236,52 @@
 		"wide": 482
 	},
 	"slider": {
-		"narrow": 48,
-		"wide": 48
+		"narrow": 46,
+		"wide": 46
 	},
 	"switch": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 82,
+		"wide": 62
 	},
 	"switch-field": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 82,
+		"wide": 62
 	},
 	"table": {
-		"narrow": 216,
-		"wide": 216
+		"narrow": 218,
+		"wide": 218
 	},
 	"tabs": {
-		"narrow": 120,
-		"wide": 120
+		"narrow": 121,
+		"wide": 121
 	},
 	"tag-group": {
-		"narrow": 82,
-		"wide": 52
+		"narrow": 78,
+		"wide": 78
 	},
 	"tag-select": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"text": {
-		"narrow": 182,
-		"wide": 158
+		"narrow": 170,
+		"wide": 146
 	},
 	"text-area": {
-		"narrow": 161,
-		"wide": 161
+		"narrow": 158,
+		"wide": 158
 	},
 	"text-editor": {
-		"narrow": 266,
-		"wide": 266
+		"narrow": 272,
+		"wide": 272
 	},
 	"text-field": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"time-field": {
-		"narrow": 64,
-		"wide": 64
+		"narrow": 62,
+		"wide": 62
 	},
 	"toggle-button": {
 		"narrow": 38,
@@ -292,12 +292,12 @@
 		"wide": 40
 	},
 	"token-field": {
-		"narrow": 89,
-		"wide": 64
+		"narrow": 86,
+		"wide": 60
 	},
 	"toolbar": {
-		"narrow": 51,
-		"wide": 51
+		"narrow": 48,
+		"wide": 48
 	},
 	"tree": {
 		"narrow": 38,

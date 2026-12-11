@@ -246,6 +246,12 @@ async function renderAll(table) {
     await click(`[aria-label="${label('textEditorInsertImage')}"]`);
   });
   const document_ = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'äöü åäö' }] }] };
+  // The Markdown preset's toolbar and bubble menu, which show Strikethrough in place of Underline.
+  await scenario(h(TextEditor, { 'aria-label': 'ж26', toolbar: 'simple', bubbleMenu: true, preset: 'markdown', defaultValue: document_ }), async () => {
+    const pm = document.querySelector('.ProseMirror');
+    await act(async () => { pm.focus(); pm.editor.commands.setTextSelection({ from: 1, to: 4 }); });
+    await tick();
+  });
   for (const outcome of ['pending', 'error', 'review']) {
     let controller;
     await scenario(h(TextEditor, {

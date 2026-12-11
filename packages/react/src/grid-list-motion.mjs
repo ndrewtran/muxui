@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
-import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const ROW_SELECTOR = '[role="row"]';
@@ -77,7 +77,7 @@ function observeGridListHover(root) {
   const observedRows = new Set();
 
   const stop = () => {
-    controls?.stop();
+    stopAndRelease(controls, layer);
     controls = null;
   };
 

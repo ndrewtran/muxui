@@ -14,14 +14,14 @@ export { getApcaContrast as getScaleApcaContrast, getContrastRatio as getScaleCo
 // The token contract version this module accepts. The package must not import the
 // canonical theme (it is not packed), so authoring.test.mjs asserts this equals
 // catalog/tokens/default-theme.json's tokenContractVersion.
-const TOKEN_CONTRACT_VERSION = '9.0.0';
+const TOKEN_CONTRACT_VERSION = '10.0.0';
 const DOCUMENT_KEYS = ['schema', 'id', 'source', 'tokenContractVersion', 'modes', 'overrides', 'scale'];
 const MODE_AXES = ['colorScheme', 'contrast', 'motion', 'density', 'direction'];
 const SCALE_KEYS = ['mode', 'presetId', 'namedColor', 'neutralColor', 'whiteAnchor', 'contrastPivot', 'contrastAlgorithm', 'curvature'];
 const HEX = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu;
 const OPAQUE_HEX = /^#[0-9a-f]{6}$/iu;
-const SCALE_OVERRIDE_ID = /^(?:reference\.color\.(?:brand|neutral)-\d+|reference\.dimension\.radius-(?:xs|s|m|l|xl|2xl)|semantic\.color\.(?:color|neutral)-\d+-fg)$/u;
-const RADIUS_FACTORS = Object.freeze({ xs: 4, s: 6, m: 8, l: 12, xl: 16, '2xl': 24 });
+const SCALE_OVERRIDE_ID = /^(?:reference\.color\.(?:brand|neutral)-\d+|reference\.dimension\.radius-(?:xs|m|l|xl|2xl)|semantic\.color\.(?:color|neutral)-\d+-fg)$/u;
+const RADIUS_FACTORS = Object.freeze({ xs: 4, m: 8, l: 12, xl: 16, '2xl': 24 });
 const CONTRAST_PIVOTS = Object.freeze([5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
 const CONTRAST_ALGORITHMS = Object.freeze(['wcag2-endpoint-v1', 'apca-endpoint-v1']);
 // A foreground is safe at WCAG 4.5:1 or APCA |Lc| 60.
@@ -155,7 +155,7 @@ function assertSourceMetadata(source) {
       || typeof font.provenance.revision !== 'string' || !/^[a-f0-9]{40}$/u.test(font.provenance.revision)) invalid(`theme.fonts.${role}.provenance`);
   }
   const typographyRoles = ['display', 'heading', 'title', 'label', 'strong', 'body', 'mono', 'expressive'];
-  const variantTypes = { fontSize: ['dimension', 'px'], fontWeight: ['number', 'unitless'], lineHeight: ['number', 'unitless'], letterSpacing: ['string', 'string'] };
+  const variantTypes = { fontSize: ['dimension', 'px'], fontWeight: ['number', 'unitless'], lineHeight: ['dimension', 'px'], letterSpacing: ['string', 'string'] };
   assertKeys(typography, ['roles'], 'theme.typography');
   assertKeys(typography.roles, typographyRoles, 'theme.typography.roles');
   for (const role of typographyRoles) {

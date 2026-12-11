@@ -5,7 +5,7 @@
   "name": "Mux UI default theme tokens",
   "summary": "Mux-owned default theme with complete palette, typography, motion, effects, and Scale foundation inputs.",
   "lifecycle": "experimental",
-  "tokenContractVersion": "9.0.0",
+  "tokenContractVersion": "10.0.0",
   "theme": {
     "name": "default",
     "modeAxes": {
@@ -121,19 +121,19 @@
             "l": {
               "fontSize": "semantic.typography.display-l-font-size",
               "fontWeight": "semantic.typography.display-font-weight",
-              "lineHeight": "semantic.typography.display-line-height",
+              "lineHeight": "semantic.typography.display-l-line-height",
               "letterSpacing": "semantic.typography.display-letter-spacing"
             },
             "m": {
               "fontSize": "semantic.typography.display-m-font-size",
               "fontWeight": "semantic.typography.display-font-weight",
-              "lineHeight": "semantic.typography.display-line-height",
+              "lineHeight": "semantic.typography.display-m-line-height",
               "letterSpacing": "semantic.typography.display-letter-spacing"
             },
             "s": {
               "fontSize": "semantic.typography.display-s-font-size",
               "fontWeight": "semantic.typography.display-font-weight",
-              "lineHeight": "semantic.typography.display-line-height",
+              "lineHeight": "semantic.typography.display-s-line-height",
               "letterSpacing": "semantic.typography.display-letter-spacing"
             }
           }
@@ -145,19 +145,19 @@
             "l": {
               "fontSize": "semantic.typography.heading-l-font-size",
               "fontWeight": "semantic.typography.heading-font-weight",
-              "lineHeight": "semantic.typography.heading-line-height",
+              "lineHeight": "semantic.typography.heading-l-line-height",
               "letterSpacing": "semantic.typography.heading-letter-spacing"
             },
             "m": {
               "fontSize": "semantic.typography.heading-m-font-size",
               "fontWeight": "semantic.typography.heading-font-weight",
-              "lineHeight": "semantic.typography.heading-line-height",
+              "lineHeight": "semantic.typography.heading-m-line-height",
               "letterSpacing": "semantic.typography.heading-letter-spacing"
             },
             "s": {
               "fontSize": "semantic.typography.heading-s-font-size",
               "fontWeight": "semantic.typography.heading-font-weight",
-              "lineHeight": "semantic.typography.heading-line-height",
+              "lineHeight": "semantic.typography.heading-s-line-height",
               "letterSpacing": "semantic.typography.heading-letter-spacing"
             }
           }
@@ -169,19 +169,19 @@
             "l": {
               "fontSize": "semantic.typography.title-l-font-size",
               "fontWeight": "semantic.typography.title-font-weight",
-              "lineHeight": "semantic.typography.title-line-height",
+              "lineHeight": "semantic.typography.title-l-line-height",
               "letterSpacing": "semantic.typography.title-letter-spacing"
             },
             "m": {
               "fontSize": "semantic.typography.title-m-font-size",
               "fontWeight": "semantic.typography.title-font-weight",
-              "lineHeight": "semantic.typography.title-line-height",
+              "lineHeight": "semantic.typography.title-m-line-height",
               "letterSpacing": "semantic.typography.title-letter-spacing"
             },
             "s": {
               "fontSize": "semantic.typography.title-s-font-size",
               "fontWeight": "semantic.typography.title-font-weight",
-              "lineHeight": "semantic.typography.title-line-height",
+              "lineHeight": "semantic.typography.title-s-line-height",
               "letterSpacing": "semantic.typography.title-letter-spacing"
             }
           }
@@ -193,25 +193,25 @@
             "l": {
               "fontSize": "semantic.typography.label-l-font-size",
               "fontWeight": "semantic.typography.label-font-weight",
-              "lineHeight": "semantic.typography.label-line-height",
+              "lineHeight": "semantic.typography.label-l-line-height",
               "letterSpacing": "semantic.typography.label-letter-spacing"
             },
             "m": {
               "fontSize": "semantic.typography.label-m-font-size",
               "fontWeight": "semantic.typography.label-font-weight",
-              "lineHeight": "semantic.typography.label-line-height",
+              "lineHeight": "semantic.typography.label-m-line-height",
               "letterSpacing": "semantic.typography.label-letter-spacing"
             },
             "s": {
               "fontSize": "semantic.typography.label-s-font-size",
               "fontWeight": "semantic.typography.label-font-weight",
-              "lineHeight": "semantic.typography.label-line-height",
+              "lineHeight": "semantic.typography.label-s-line-height",
               "letterSpacing": "semantic.typography.label-letter-spacing"
             },
             "xs": {
               "fontSize": "semantic.typography.label-xs-font-size",
               "fontWeight": "semantic.typography.label-font-weight",
-              "lineHeight": "semantic.typography.label-line-height",
+              "lineHeight": "semantic.typography.label-xs-line-height",
               "letterSpacing": "semantic.typography.label-letter-spacing"
             }
           }
@@ -223,19 +223,19 @@
             "m": {
               "fontSize": "semantic.typography.strong-m-font-size",
               "fontWeight": "semantic.typography.strong-font-weight",
-              "lineHeight": "semantic.typography.strong-line-height",
+              "lineHeight": "semantic.typography.strong-m-line-height",
               "letterSpacing": "semantic.typography.strong-letter-spacing"
             },
             "s": {
               "fontSize": "semantic.typography.strong-s-font-size",
               "fontWeight": "semantic.typography.strong-font-weight",
-              "lineHeight": "semantic.typography.strong-line-height",
+              "lineHeight": "semantic.typography.strong-s-line-height",
               "letterSpacing": "semantic.typography.strong-letter-spacing"
             },
             "xs": {
               "fontSize": "semantic.typography.strong-xs-font-size",
               "fontWeight": "semantic.typography.strong-font-weight",
-              "lineHeight": "semantic.typography.strong-line-height",
+              "lineHeight": "semantic.typography.strong-xs-line-height",
               "letterSpacing": "semantic.typography.strong-letter-spacing"
             }
           }
@@ -247,25 +247,25 @@
             "l": {
               "fontSize": "semantic.typography.text-l-font-size",
               "fontWeight": "semantic.typography.text-font-weight",
-              "lineHeight": "semantic.typography.text-line-height",
+              "lineHeight": "semantic.typography.text-l-line-height",
               "letterSpacing": "semantic.typography.text-letter-spacing"
             },
             "m": {
               "fontSize": "semantic.typography.text-m-font-size",
               "fontWeight": "semantic.typography.text-font-weight",
-              "lineHeight": "semantic.typography.text-line-height",
+              "lineHeight": "semantic.typography.text-m-line-height",
               "letterSpacing": "semantic.typography.text-letter-spacing"
             },
             "s": {
               "fontSize": "semantic.typography.text-s-font-size",
               "fontWeight": "semantic.typography.text-font-weight",
-              "lineHeight": "semantic.typography.text-line-height",
+              "lineHeight": "semantic.typography.text-s-line-height",
               "letterSpacing": "semantic.typography.text-letter-spacing"
             },
             "xs": {
               "fontSize": "semantic.typography.text-xs-font-size",
               "fontWeight": "semantic.typography.text-font-weight",
-              "lineHeight": "semantic.typography.text-line-height",
+              "lineHeight": "semantic.typography.text-xs-line-height",
               "letterSpacing": "semantic.typography.text-letter-spacing"
             }
           }
@@ -277,25 +277,25 @@
             "l": {
               "fontSize": "semantic.typography.mono-l-font-size",
               "fontWeight": "semantic.typography.mono-font-weight",
-              "lineHeight": "semantic.typography.mono-line-height",
+              "lineHeight": "semantic.typography.mono-l-line-height",
               "letterSpacing": "semantic.typography.mono-letter-spacing"
             },
             "m": {
               "fontSize": "semantic.typography.mono-m-font-size",
               "fontWeight": "semantic.typography.mono-font-weight",
-              "lineHeight": "semantic.typography.mono-line-height",
+              "lineHeight": "semantic.typography.mono-m-line-height",
               "letterSpacing": "semantic.typography.mono-letter-spacing"
             },
             "s": {
               "fontSize": "semantic.typography.mono-s-font-size",
               "fontWeight": "semantic.typography.mono-font-weight",
-              "lineHeight": "semantic.typography.mono-line-height",
+              "lineHeight": "semantic.typography.mono-s-line-height",
               "letterSpacing": "semantic.typography.mono-letter-spacing"
             },
             "xs": {
               "fontSize": "semantic.typography.mono-xs-font-size",
               "fontWeight": "semantic.typography.mono-font-weight",
-              "lineHeight": "semantic.typography.mono-line-height",
+              "lineHeight": "semantic.typography.mono-xs-line-height",
               "letterSpacing": "semantic.typography.mono-letter-spacing"
             }
           }
@@ -307,25 +307,25 @@
             "l": {
               "fontSize": "semantic.typography.text-l-font-size",
               "fontWeight": "semantic.typography.text-font-weight",
-              "lineHeight": "semantic.typography.text-line-height",
+              "lineHeight": "semantic.typography.text-l-line-height",
               "letterSpacing": "semantic.typography.text-letter-spacing"
             },
             "m": {
               "fontSize": "semantic.typography.text-m-font-size",
               "fontWeight": "semantic.typography.text-font-weight",
-              "lineHeight": "semantic.typography.text-line-height",
+              "lineHeight": "semantic.typography.text-m-line-height",
               "letterSpacing": "semantic.typography.text-letter-spacing"
             },
             "s": {
               "fontSize": "semantic.typography.text-s-font-size",
               "fontWeight": "semantic.typography.text-font-weight",
-              "lineHeight": "semantic.typography.text-line-height",
+              "lineHeight": "semantic.typography.text-s-line-height",
               "letterSpacing": "semantic.typography.text-letter-spacing"
             },
             "xs": {
               "fontSize": "semantic.typography.text-xs-font-size",
               "fontWeight": "semantic.typography.text-font-weight",
-              "lineHeight": "semantic.typography.text-line-height",
+              "lineHeight": "semantic.typography.text-xs-line-height",
               "letterSpacing": "semantic.typography.text-letter-spacing"
             }
           }
@@ -493,7 +493,6 @@
         },
         "multipliers": {
           "xs": 4,
-          "s": 6,
           "m": 8,
           "l": 12,
           "xl": 16,
@@ -997,30 +996,6 @@
       "alias": "semantic.color.neutral-50",
       "equivalence": "semantic-equivalence"
     },
-    "semantic.typography.compact-line-height": {
-      "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line height for compact labels and controls.",
-      "overridePolicy": "theme",
-      "value": 1.3
-    },
-    "semantic.typography.supporting-line-height": {
-      "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line height for supporting content and descriptions.",
-      "overridePolicy": "theme",
-      "value": 1.4
-    },
-    "semantic.typography.prose-line-height": {
-      "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line height for readable prose.",
-      "overridePolicy": "theme",
-      "value": 1.6
-    },
     "semantic.motion.interaction-duration": {
       "layer": "semantic",
       "type": "duration",
@@ -1139,9 +1114,9 @@
       "unit": "px",
       "meaning": "Separation between keys in a keyboard shortcut.",
       "overridePolicy": "theme",
-      "value": 3,
+      "value": 4,
       "relative": {
-        "value": 0.1875,
+        "value": 0.25,
         "unit": "rem"
       }
     },
@@ -1151,7 +1126,7 @@
       "unit": "px",
       "meaning": "Corner radius for header navigation buttons and mobile triggers.",
       "overridePolicy": "theme",
-      "value": 6
+      "value": 8
     },
     "semantic.typography.badge-size": {
       "layer": "semantic",
@@ -1159,11 +1134,19 @@
       "unit": "px",
       "meaning": "Text size for compact count badges.",
       "overridePolicy": "theme",
-      "value": 11,
+      "value": 12,
       "relative": {
-        "value": 0.6875,
+        "value": 0.75,
         "unit": "rem"
       }
+    },
+    "semantic.typography.badge-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for compact count badges.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-xs"
     },
     "semantic.motion.selection-enter-duration": {
       "layer": "semantic",
@@ -1234,9 +1217,9 @@
       "unit": "px",
       "meaning": "Inline inset within navigation search and utility actions.",
       "overridePolicy": "theme",
-      "value": 10,
+      "value": 12,
       "relative": {
-        "value": 0.625,
+        "value": 0.75,
         "unit": "rem"
       }
     },
@@ -1246,9 +1229,9 @@
       "unit": "px",
       "meaning": "Leading clearance for the navigation search icon.",
       "overridePolicy": "theme",
-      "value": 34,
+      "value": 36,
       "relative": {
-        "value": 2.125,
+        "value": 2.25,
         "unit": "rem"
       }
     },
@@ -1258,7 +1241,7 @@
       "unit": "px",
       "meaning": "Corner radius for navigation search surfaces.",
       "overridePolicy": "theme",
-      "value": 10
+      "value": 12
     },
     "semantic.shape.feature-card-radius": {
       "layer": "semantic",
@@ -2118,7 +2101,7 @@
       "unit": "px",
       "meaning": "Small corner radius for utility surfaces.",
       "overridePolicy": "theme",
-      "alias": "reference.dimension.radius-s"
+      "alias": "reference.dimension.radius-m"
     },
     "semantic.shape.container-radius": {
       "layer": "semantic",
@@ -2142,7 +2125,7 @@
       "unit": "px",
       "meaning": "Corner radius for selectable options and rows.",
       "overridePolicy": "theme",
-      "alias": "reference.dimension.radius-s"
+      "alias": "reference.dimension.radius-m"
     },
     "semantic.shape.pill-radius": {
       "layer": "semantic",
@@ -2178,11 +2161,35 @@
     },
     "semantic.typography.body-line-height": {
       "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Relaxed line height for readable content.",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height paired with `body-size` utility text.",
       "overridePolicy": "theme",
-      "alias": "reference.number.line-height-relaxed"
+      "alias": "reference.dimension.line-height-m"
+    },
+    "semantic.typography.small-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height paired with `small-size` utility text.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-s"
+    },
+    "semantic.typography.tiny-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height paired with `tiny-size` utility text.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-xs"
+    },
+    "semantic.typography.compact-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Tight 20px line for single-line labels and headings at the body size.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-s"
     },
     "semantic.typography.body-size": {
       "layer": "semantic",
@@ -7319,7 +7326,7 @@
       "unit": "px",
       "meaning": "2xl typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 24.6
+      "value": 24
     },
     "reference.dimension.font-size-3xl": {
       "layer": "reference",
@@ -7327,7 +7334,7 @@
       "unit": "px",
       "meaning": "3xl typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 27.3
+      "value": 28
     },
     "reference.dimension.font-size-4xl": {
       "layer": "reference",
@@ -7335,7 +7342,7 @@
       "unit": "px",
       "meaning": "4xl typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 30
+      "value": 32
     },
     "reference.dimension.font-size-5xl": {
       "layer": "reference",
@@ -7343,7 +7350,7 @@
       "unit": "px",
       "meaning": "5xl typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 34
+      "value": 36
     },
     "reference.dimension.font-size-6xl": {
       "layer": "reference",
@@ -7351,7 +7358,7 @@
       "unit": "px",
       "meaning": "6xl typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 38
+      "value": 40
     },
     "reference.dimension.font-size-7xl": {
       "layer": "reference",
@@ -7359,7 +7366,7 @@
       "unit": "px",
       "meaning": "7xl typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 41
+      "value": 44
     },
     "reference.dimension.font-size-8xl": {
       "layer": "reference",
@@ -7367,7 +7374,7 @@
       "unit": "px",
       "meaning": "8xl typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 45
+      "value": 48
     },
     "reference.dimension.font-size-l": {
       "layer": "reference",
@@ -7375,7 +7382,7 @@
       "unit": "px",
       "meaning": "l typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 19.2
+      "value": 20
     },
     "reference.dimension.font-size-m": {
       "layer": "reference",
@@ -7391,7 +7398,7 @@
       "unit": "px",
       "meaning": "s typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 13.3
+      "value": 14
     },
     "reference.dimension.font-size-xl": {
       "layer": "reference",
@@ -7399,7 +7406,7 @@
       "unit": "px",
       "meaning": "xl typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 21.9
+      "value": 22
     },
     "reference.dimension.font-size-xs": {
       "layer": "reference",
@@ -7407,7 +7414,7 @@
       "unit": "px",
       "meaning": "xs typography scale reference size.",
       "overridePolicy": "fixed",
-      "value": 12.3
+      "value": 12
     },
     "reference.dimension.radius-2xl": {
       "layer": "reference",
@@ -7461,18 +7468,6 @@
       "overridePolicy": "fixed",
       "value": 0
     },
-    "reference.dimension.radius-s": {
-      "layer": "reference",
-      "type": "dimension",
-      "unit": "px",
-      "meaning": "Mux-owned default s corner-radius reference dimension.",
-      "overridePolicy": "fixed",
-      "value": 6,
-      "relative": {
-        "value": 0.375,
-        "unit": "rem"
-      }
-    },
     "reference.dimension.radius-xl": {
       "layer": "reference",
       "type": "dimension",
@@ -7503,16 +7498,16 @@
       "unit": "px",
       "meaning": "section-space-l spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 158.3,
+      "value": 160,
       "fluid": {
-        "min": 3.05,
-        "max": 9.89375,
-        "coefficient": 9.77,
-        "offset": 0.11875,
+        "min": 3.08275,
+        "max": 10,
+        "coefficient": 9.874927,
+        "offset": 0.120019,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 9.89375,
+          "value": 10,
           "unit": "rem"
         }
       }
@@ -7523,16 +7518,16 @@
       "unit": "px",
       "meaning": "section-space-m spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 111.9,
+      "value": 112,
       "fluid": {
-        "min": 2.44375,
-        "max": 6.99375,
-        "coefficient": 6.51,
-        "offset": 0.4875,
+        "min": 2.44593,
+        "max": 7,
+        "coefficient": 6.515823,
+        "offset": 0.48793,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 6.99375,
+          "value": 7,
           "unit": "rem"
         }
       }
@@ -7543,16 +7538,16 @@
       "unit": "px",
       "meaning": "section-space-s spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 79.2,
+      "value": 80,
       "fluid": {
-        "min": 1.95625,
-        "max": 4.95,
-        "coefficient": 4.28,
-        "offset": 0.66875,
+        "min": 1.97601,
+        "max": 5,
+        "coefficient": 4.323232,
+        "offset": 0.675505,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 4.95,
+          "value": 5,
           "unit": "rem"
         }
       }
@@ -7563,16 +7558,16 @@
       "unit": "px",
       "meaning": "section-space-xl spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 223.7,
+      "value": 224,
       "fluid": {
-        "min": 3.8125,
-        "max": 13.98125,
-        "coefficient": 14.29,
-        "offset": -0.4625,
+        "min": 3.81761,
+        "max": 14,
+        "coefficient": 14.309168,
+        "offset": -0.463124,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 13.98125,
+          "value": 14,
           "unit": "rem"
         }
       }
@@ -7583,16 +7578,16 @@
       "unit": "px",
       "meaning": "section-space-xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 39.6,
+      "value": 40,
       "fluid": {
-        "min": 1.25,
-        "max": 2.475,
-        "coefficient": 1.75,
-        "offset": 0.725,
+        "min": 1.26263,
+        "max": 2.5,
+        "coefficient": 1.767671,
+        "offset": 0.732329,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 2.475,
+          "value": 2.5,
           "unit": "rem"
         }
       }
@@ -7603,16 +7598,16 @@
       "unit": "px",
       "meaning": "space-2xl spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 79.2,
+      "value": 80,
       "fluid": {
-        "min": 1.95625,
-        "max": 4.95,
-        "coefficient": 4.28,
-        "offset": 0.66875,
+        "min": 1.97601,
+        "max": 5,
+        "coefficient": 4.323232,
+        "offset": 0.675505,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 4.95,
+          "value": 5,
           "unit": "rem"
         }
       }
@@ -7623,16 +7618,16 @@
       "unit": "px",
       "meaning": "space-2xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 9.9,
+      "value": 12,
       "fluid": {
-        "min": 0.5125,
-        "max": 0.61875,
-        "coefficient": 0.15,
-        "offset": 0.46875,
+        "min": 0.62121,
+        "max": 0.75,
+        "coefficient": 0.181821,
+        "offset": 0.568179,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.61875,
+          "value": 0.75,
           "unit": "rem"
         }
       }
@@ -7643,16 +7638,16 @@
       "unit": "px",
       "meaning": "space-3xl spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 111.9,
+      "value": 112,
       "fluid": {
-        "min": 2.44375,
-        "max": 6.99375,
-        "coefficient": 6.51,
-        "offset": 0.4875,
+        "min": 2.44593,
+        "max": 7,
+        "coefficient": 6.515823,
+        "offset": 0.48793,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 6.99375,
+          "value": 7,
           "unit": "rem"
         }
       }
@@ -7663,16 +7658,16 @@
       "unit": "px",
       "meaning": "space-3xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 7,
+      "value": 8,
       "fluid": {
-        "min": 0.4125,
-        "max": 0.4375,
-        "coefficient": 0.04,
-        "offset": 0.4,
+        "min": 0.47143,
+        "max": 0.5,
+        "coefficient": 0.045712,
+        "offset": 0.457145,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.4375,
+          "value": 0.5,
           "unit": "rem"
         }
       }
@@ -7683,16 +7678,16 @@
       "unit": "px",
       "meaning": "space-4xl spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 158.3,
+      "value": 160,
       "fluid": {
-        "min": 3.05,
-        "max": 9.89375,
-        "coefficient": 9.77,
-        "offset": 0.11875,
+        "min": 3.08275,
+        "max": 10,
+        "coefficient": 9.874927,
+        "offset": 0.120019,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 9.89375,
+          "value": 10,
           "unit": "rem"
         }
       }
@@ -7703,16 +7698,16 @@
       "unit": "px",
       "meaning": "space-4xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 5.2,
+      "value": 4,
       "fluid": {
-        "min": 0.325,
-        "max": 0.30625,
-        "coefficient": -0.03,
-        "offset": 0.3375,
+        "min": 0.25,
+        "max": 0.25,
+        "coefficient": 0,
+        "offset": 0.25,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.325,
+          "value": 0.25,
           "unit": "rem"
         }
       }
@@ -7723,16 +7718,16 @@
       "unit": "px",
       "meaning": "space-l spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 39.6,
+      "value": 40,
       "fluid": {
-        "min": 1.25,
-        "max": 2.475,
-        "coefficient": 1.75,
-        "offset": 0.725,
+        "min": 1.26263,
+        "max": 2.5,
+        "coefficient": 1.767671,
+        "offset": 0.732329,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 2.475,
+          "value": 2.5,
           "unit": "rem"
         }
       }
@@ -7763,16 +7758,16 @@
       "unit": "px",
       "meaning": "space-s spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 19.8,
+      "value": 20,
       "fluid": {
-        "min": 0.8,
-        "max": 1.2375,
-        "coefficient": 0.63,
-        "offset": 0.6125,
+        "min": 0.80808,
+        "max": 1.25,
+        "coefficient": 0.636365,
+        "offset": 0.618686,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 1.2375,
+          "value": 1.25,
           "unit": "rem"
         }
       }
@@ -7803,16 +7798,16 @@
       "unit": "px",
       "meaning": "space-xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 14,
+      "value": 16,
       "fluid": {
-        "min": 0.6375,
-        "max": 0.875,
-        "coefficient": 0.34,
-        "offset": 0.5375,
+        "min": 0.72857,
+        "max": 1,
+        "coefficient": 0.388573,
+        "offset": 0.614284,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.875,
+          "value": 1,
           "unit": "rem"
         }
       }
@@ -7840,14 +7835,6 @@
       "meaning": "font weight 600 reference value.",
       "overridePolicy": "fixed",
       "value": 600
-    },
-    "reference.number.line-height-relaxed": {
-      "layer": "reference",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "1.5 line-height reference value.",
-      "overridePolicy": "fixed",
-      "value": 1.5
     },
     "semantic.surface.background": {
       "layer": "semantic",
@@ -7880,16 +7867,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-xs.",
       "overridePolicy": "fixed",
-      "value": 12.3,
+      "value": 12,
       "fluid": {
-        "min": 0.76875,
-        "max": 0.69375,
-        "coefficient": -0.11,
-        "offset": 0.8,
+        "min": 0.75,
+        "max": 0.75,
+        "coefficient": 0,
+        "offset": 0.75,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.76875,
+          "value": 0.75,
           "unit": "rem"
         }
       }
@@ -7900,16 +7887,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-s.",
       "overridePolicy": "fixed",
-      "value": 13.3,
+      "value": 14,
       "fluid": {
-        "min": 0.81875,
-        "max": 0.83125,
-        "coefficient": 0.02,
-        "offset": 0.8125,
+        "min": 0.86184,
+        "max": 0.875,
+        "coefficient": 0.021056,
+        "offset": 0.85526,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.83125,
+          "value": 0.875,
           "unit": "rem"
         }
       }
@@ -7940,16 +7927,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-l.",
       "overridePolicy": "fixed",
-      "value": 19.2,
+      "value": 20,
       "fluid": {
-        "min": 0.93125,
-        "max": 1.2,
-        "coefficient": 0.38,
-        "offset": 0.81875,
+        "min": 0.97005,
+        "max": 1.25,
+        "coefficient": 0.395836,
+        "offset": 0.852862,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 1.2,
+          "value": 1.25,
           "unit": "rem"
         }
       }
@@ -7960,16 +7947,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-xl.",
       "overridePolicy": "fixed",
-      "value": 21.9,
+      "value": 22,
       "fluid": {
-        "min": 0.99375,
-        "max": 1.36875,
-        "coefficient": 0.64,
-        "offset": 0.73125,
+        "min": 0.99829,
+        "max": 1.375,
+        "coefficient": 0.642918,
+        "offset": 0.734593,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 1.36875,
+          "value": 1.375,
           "unit": "rem"
         }
       }
@@ -7980,16 +7967,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-2xl.",
       "overridePolicy": "fixed",
-      "value": 24.6,
+      "value": 24,
       "fluid": {
-        "min": 1.0625,
-        "max": 1.5375,
-        "coefficient": 0.89,
-        "offset": 0.65,
+        "min": 1.03659,
+        "max": 1.5,
+        "coefficient": 0.868284,
+        "offset": 0.634155,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 1.5375,
+          "value": 1.5,
           "unit": "rem"
         }
       }
@@ -8000,16 +7987,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-3xl.",
       "overridePolicy": "fixed",
-      "value": 27.3,
+      "value": 28,
       "fluid": {
-        "min": 1.13125,
-        "max": 1.70625,
-        "coefficient": 1.15,
-        "offset": 0.55625,
+        "min": 1.16026,
+        "max": 1.75,
+        "coefficient": 1.17948,
+        "offset": 0.57052,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 1.70625,
+          "value": 1.75,
           "unit": "rem"
         }
       }
@@ -8020,16 +8007,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-4xl.",
       "overridePolicy": "fixed",
-      "value": 30,
+      "value": 32,
       "fluid": {
-        "min": 1.51875,
-        "max": 1.875,
-        "coefficient": 1.4,
-        "offset": 0.475,
+        "min": 1.62,
+        "max": 2,
+        "coefficient": 1.493333,
+        "offset": 0.506667,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 1.875,
+          "value": 2,
           "unit": "rem"
         }
       }
@@ -8040,16 +8027,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-5xl.",
       "overridePolicy": "fixed",
-      "value": 34,
+      "value": 36,
       "fluid": {
-        "min": 1.61875,
-        "max": 2.125,
-        "coefficient": 2.05,
-        "offset": 0.075,
+        "min": 1.71397,
+        "max": 2.25,
+        "coefficient": 2.170591,
+        "offset": 0.079409,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 2.125,
+          "value": 2.25,
           "unit": "rem"
         }
       }
@@ -8060,16 +8047,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-6xl.",
       "overridePolicy": "fixed",
-      "value": 38,
+      "value": 40,
       "fluid": {
-        "min": 1.71875,
-        "max": 2.375,
-        "coefficient": 2.7,
-        "offset": -0.325,
+        "min": 1.80921,
+        "max": 2.5,
+        "coefficient": 2.842107,
+        "offset": -0.342107,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 2.375,
+          "value": 2.5,
           "unit": "rem"
         }
       }
@@ -8080,16 +8067,16 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-7xl.",
       "overridePolicy": "fixed",
-      "value": 41,
+      "value": 44,
       "fluid": {
-        "min": 1.8375,
-        "max": 2.5625,
-        "coefficient": 3.35,
-        "offset": -0.7875,
+        "min": 1.97195,
+        "max": 2.75,
+        "coefficient": 3.595128,
+        "offset": -0.845128,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 2.5625,
+          "value": 2.75,
           "unit": "rem"
         }
       }
@@ -8100,18 +8087,162 @@
       "unit": "px",
       "meaning": "Mux-owned token for --text-8xl.",
       "overridePolicy": "fixed",
-      "value": 45,
+      "value": 48,
       "fluid": {
-        "min": 1.9625,
-        "max": 2.8125,
-        "coefficient": 4,
-        "offset": -1.1875,
+        "min": 2.09333,
+        "max": 3,
+        "coefficient": 4.266682,
+        "offset": -1.266682,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 2.8125,
+          "value": 3,
           "unit": "rem"
         }
+      }
+    },
+    "reference.dimension.line-height-xs": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 12px text (text-xs).",
+      "overridePolicy": "fixed",
+      "value": 16,
+      "relative": {
+        "value": 1,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-s": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 14px text (text-s).",
+      "overridePolicy": "fixed",
+      "value": 20,
+      "relative": {
+        "value": 1.25,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-m": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 16px text (text-m).",
+      "overridePolicy": "fixed",
+      "value": 24,
+      "relative": {
+        "value": 1.5,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-l": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 20px text (text-l).",
+      "overridePolicy": "fixed",
+      "value": 28,
+      "relative": {
+        "value": 1.75,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-xl": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 22px text (text-xl).",
+      "overridePolicy": "fixed",
+      "value": 28,
+      "relative": {
+        "value": 1.75,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-2xl": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 24px text (text-2xl).",
+      "overridePolicy": "fixed",
+      "value": 32,
+      "relative": {
+        "value": 2,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-3xl": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 28px text (text-3xl).",
+      "overridePolicy": "fixed",
+      "value": 36,
+      "relative": {
+        "value": 2.25,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-4xl": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 32px text (text-4xl).",
+      "overridePolicy": "fixed",
+      "value": 40,
+      "relative": {
+        "value": 2.5,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-5xl": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 36px text (text-5xl).",
+      "overridePolicy": "fixed",
+      "value": 44,
+      "relative": {
+        "value": 2.75,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-6xl": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 40px text (text-6xl).",
+      "overridePolicy": "fixed",
+      "value": 48,
+      "relative": {
+        "value": 3,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-7xl": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 44px text (text-7xl).",
+      "overridePolicy": "fixed",
+      "value": 52,
+      "relative": {
+        "value": 3.25,
+        "unit": "rem"
+      }
+    },
+    "reference.dimension.line-height-8xl": {
+      "layer": "reference",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for 48px text (text-8xl).",
+      "overridePolicy": "fixed",
+      "value": 56,
+      "relative": {
+        "value": 3.5,
+        "unit": "rem"
       }
     },
     "semantic.typography.display-color": {
@@ -8248,12 +8379,8 @@
       "unit": "px",
       "meaning": "Large font size for titles.",
       "overridePolicy": "theme",
-      "value": 0,
-      "formula": {
-        "kind": "multiply",
-        "token": "reference.dimension.text-xl",
-        "factor": 1.1
-      }
+      "alias": "reference.dimension.text-2xl",
+      "equivalence": "semantic-equivalence"
     },
     "semantic.typography.title-m-font-size": {
       "layer": "semantic",
@@ -8270,12 +8397,8 @@
       "unit": "px",
       "meaning": "Small font size for titles.",
       "overridePolicy": "theme",
-      "value": 0,
-      "formula": {
-        "kind": "multiply",
-        "token": "reference.dimension.text-l",
-        "factor": 1.1
-      }
+      "alias": "reference.dimension.text-l",
+      "equivalence": "semantic-equivalence"
     },
     "semantic.typography.label-l-font-size": {
       "layer": "semantic",
@@ -8460,61 +8583,221 @@
       "overridePolicy": "theme",
       "alias": "reference.number.font-weight-regular"
     },
-    "semantic.typography.display-line-height": {
+    "semantic.typography.display-l-line-height": {
       "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line spacing for prominent display, heading, and title text.",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for display text at size l.",
       "overridePolicy": "theme",
-      "alias": "reference.number.line-height-relaxed"
+      "alias": "reference.dimension.line-height-7xl",
+      "equivalence": "semantic-equivalence"
     },
-    "semantic.typography.heading-line-height": {
+    "semantic.typography.display-m-line-height": {
       "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line spacing for section headings.",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for display text at size m.",
       "overridePolicy": "theme",
-      "alias": "reference.number.line-height-relaxed"
+      "alias": "reference.dimension.line-height-6xl",
+      "equivalence": "semantic-equivalence"
     },
-    "semantic.typography.title-line-height": {
+    "semantic.typography.display-s-line-height": {
       "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line spacing for titles.",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for display text at size s.",
       "overridePolicy": "theme",
-      "alias": "reference.number.line-height-relaxed"
+      "alias": "reference.dimension.line-height-5xl",
+      "equivalence": "semantic-equivalence"
     },
-    "semantic.typography.label-line-height": {
+    "semantic.typography.heading-l-line-height": {
       "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line spacing for labels and controls.",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for heading text at size l.",
       "overridePolicy": "theme",
-      "alias": "reference.number.line-height-relaxed"
+      "alias": "reference.dimension.line-height-4xl",
+      "equivalence": "semantic-equivalence"
     },
-    "semantic.typography.strong-line-height": {
+    "semantic.typography.heading-m-line-height": {
       "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line spacing for strong labels.",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for heading text at size m.",
       "overridePolicy": "theme",
-      "alias": "reference.number.line-height-relaxed"
+      "alias": "reference.dimension.line-height-3xl",
+      "equivalence": "semantic-equivalence"
     },
-    "semantic.typography.text-line-height": {
+    "semantic.typography.heading-s-line-height": {
       "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line spacing for body and supporting text.",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for heading text at size s.",
       "overridePolicy": "theme",
-      "alias": "reference.number.line-height-relaxed"
+      "alias": "reference.dimension.line-height-2xl",
+      "equivalence": "semantic-equivalence"
     },
-    "semantic.typography.mono-line-height": {
+    "semantic.typography.title-l-line-height": {
       "layer": "semantic",
-      "type": "number",
-      "unit": "unitless",
-      "meaning": "Line spacing for code and technical text.",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for title text at size l.",
       "overridePolicy": "theme",
-      "alias": "reference.number.line-height-relaxed"
+      "alias": "reference.dimension.line-height-2xl",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.title-m-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for title text at size m.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-xl",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.title-s-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for title text at size s.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-l",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.label-l-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for label text at size l.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-l",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.label-m-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for label text at size m.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-m",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.label-s-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for label text at size s.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-s",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.label-xs-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for label text at size xs.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-xs",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.strong-m-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for strong text at size m.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-m",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.strong-s-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for strong text at size s.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-s",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.strong-xs-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for strong text at size xs.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-xs",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.text-l-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for body and supporting text at size l.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-l",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.text-m-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for body and supporting text at size m.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-m",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.text-s-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for body and supporting text at size s.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-s",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.text-xs-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for body and supporting text at size xs.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-xs",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.mono-l-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for mono text at size l.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-l",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.mono-m-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for mono text at size m.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-m",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.mono-s-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for mono text at size s.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-s",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.mono-xs-line-height": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Fixed line height for mono text at size xs.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.line-height-xs",
+      "equivalence": "semantic-equivalence"
     },
     "semantic.typography.display-letter-spacing": {
       "layer": "semantic",

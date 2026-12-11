@@ -66,7 +66,7 @@ test('Scale starts at the canonical radius default and preserves explicit curvat
   assert.equal(DEFAULT_SETTINGS.curvature, 0.5);
   const fresh = createScaleDocument(DEFAULT_SETTINGS, { slug: 'fresh-default' });
   assert.equal(fresh.scale.curvature, 0.5);
-  for (const [name, px] of [['xs', 4], ['s', 6], ['m', 8], ['l', 12], ['xl', 16], ['2xl', 24]]) {
+  for (const [name, px] of [['xs', 4], ['m', 8], ['l', 12], ['xl', 16], ['2xl', 24]]) {
     assert.equal(fresh.overrides[`reference.dimension.radius-${name}`].value, px);
   }
 
@@ -291,7 +291,7 @@ test('Scale rejects a 7.0.0 document with both versions and the guide, and impor
   assert.notEqual(current.overrides['semantic.color.neutral-60-fg'].value, light);
   const before = structuredClone(written);
 
-  assert.throws(() => validateScaleDocument(written), { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 9.0.0. See the token contract migration guide.' });
+  assert.throws(() => validateScaleDocument(written), { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 10.0.0. See the token contract migration guide.' });
   assert.throws(() => settingsFromDocument({ ...written, tokenContractVersion: source.tokenContractVersion }), /MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: semantic\.color\.neutral-60-fg/u);
   assert.deepEqual(written, before, 'rejecting a document does not rewrite it');
 
@@ -314,7 +314,7 @@ test('Scale rejects a 7.0.0 Harbour document with muxui-oklch-v1 palettes, and i
   }
   const before = structuredClone(written);
 
-  assert.throws(() => validateScaleDocument(written), { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 9.0.0. See the token contract migration guide.' });
+  assert.throws(() => validateScaleDocument(written), { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 10.0.0. See the token contract migration guide.' });
   assert.throws(() => settingsFromDocument({ ...written, tokenContractVersion: source.tokenContractVersion }), /MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: reference\.color\.brand-5/u);
   assert.deepEqual(written, before, 'rejecting a document does not rewrite it');
 
@@ -414,7 +414,7 @@ test('typography matrix metadata follows canonical roles and round-trips linked 
     ...DEFAULT_SETTINGS,
     additionalOverrides: {
       [body.metrics.fontWeight]: { type: 'number', unit: 'unitless', value: 450 },
-      [body.metrics.lineHeight]: { type: 'number', unit: 'unitless', value: 1.4 },
+      'semantic.typography.text-m-line-height': { type: 'dimension', unit: 'px', value: 28 },
       [body.metrics.letterSpacing]: { type: 'string', unit: 'string', value: '0.02em' },
       ['semantic.typography.display-font-weight']: { type: 'number', unit: 'unitless', value: 700 },
     },
@@ -424,7 +424,7 @@ test('typography matrix metadata follows canonical roles and round-trips linked 
   const compiled = previewTheme(settings);
   assert.equal(compiled.tokens[body.metrics.fontWeight].value, 450);
   assert.equal(compiled.tokens[expressive.metrics.fontWeight].value, 450);
-  assert.equal(compiled.tokens[body.metrics.lineHeight].value, 1.4);
+  assert.equal(compiled.tokens['semantic.typography.text-m-line-height'].value, 28);
   assert.equal(compiled.tokens[body.metrics.letterSpacing].value, '0.02em');
 
   const restored = settingsFromDocument(JSON.parse(serializeScaleDocument(document)));

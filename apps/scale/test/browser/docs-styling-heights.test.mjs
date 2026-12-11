@@ -13,11 +13,15 @@
 // Every wait has a deadline that names the family and the step (deadlines.mjs), and the walk one as a whole (300s, or 120s for a shard), so a
 // stalled browser fails the file instead of holding the job until it is cancelled; pages close in `finally`, the browser and the server in
 // `withSite`.
+//
+// Pages open with motion off, as the recording does: a reservation is the settled height, and a resize spring (Activity's content-resize spring
+// overshoots by about 3px after its 1280px rewrap) is motion in flight, not a taller example.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { step } from './deadlines.mjs';
 import { families } from './docs-lists.mjs';
 import { pool, previewsRendered } from './docs-site.mjs';
+import { motionOff } from './preview-heights.mjs';
 import { after, renderedWithin, withSite } from './docs-styling-page.mjs';
 import { shard, shardLimit, shardVariable } from './shard.mjs';
 
@@ -25,7 +29,7 @@ test('every family reserves the height of its example: a preview does not grow w
 	await withSite(async ({ origin, withPage }) => {
 		const grown = [];
 		// This task's families: all of them, or one shard's.
-		await pool(shard(import.meta.filename, families, shardVariable), 6, (slug) => withPage({}, async (page) => {
+		await pool(shard(import.meta.filename, families, shardVariable), 6, (slug) => withPage(motionOff, async (page) => {
 			await step(`${slug}: opening the page`, page.goto(`${origin}/components/${slug}/`), after(30_000));
 			await step(`${slug}: rendering the previews`, previewsRendered(page, renderedWithin), after(renderedWithin));
 			for (const width of [360, 768, 1280]) {

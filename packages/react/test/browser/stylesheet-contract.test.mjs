@@ -67,7 +67,7 @@ function observe() {
   const labelS = 'var(--muxui-semantic-typography-label-s-font-size)';
   return [
     ['padding', style('#icon-button').paddingLeft, probe('padding-left', 'var(--muxui-semantic-layout-inset-tight)'), probe('padding-left', '0')],
-    ['chipIcon', style('#chip .muxui-icon-button__icon').width, probe('width', '0.875rem'), probe('width', '1rem')],
+    ['chipIcon', style('#chip .muxui-icon-button__icon').width, probe('width', '0.75rem'), probe('width', '1rem')],
     ['iconButtonFont', style('#icon-button').fontSize, probe('font-size', labelM), probe('font-size', labelS)],
     ['lightboxFont', style('#lightbox-close').fontSize, probe('font-size', labelM), probe('font-size', labelS)],
     ['lightboxPadding', style('#lightbox-close').paddingLeft, probe('padding-left', 'var(--muxui-semantic-layout-inset-tight)'), probe('padding-left', 'var(--muxui-semantic-layout-inset-small)')],

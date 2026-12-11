@@ -157,6 +157,7 @@ export type MuxLabels = {
   textEditorSelectionActions: string;
   textEditorSelectionToolbar: string;
   textEditorSend: string;
+  textEditorStrikethrough: string;
   textEditorTextColor: string;
   textEditorToolbar: string;
   textEditorTryAgain: string;
@@ -319,6 +320,7 @@ export const MUXUI_DEFAULT_LABELS: Readonly<MuxLabels> = /*#__PURE__*/ Object.fr
   textEditorSelectionActions: 'Selection actions',
   textEditorSelectionToolbar: 'Selection formatting',
   textEditorSend: 'Send',
+  textEditorStrikethrough: 'Strikethrough',
   textEditorTextColor: 'Text color',
   textEditorToolbar: 'Formatting',
   textEditorTryAgain: 'Try again',

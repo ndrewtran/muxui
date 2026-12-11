@@ -10,7 +10,7 @@
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-text-s-line-height);
 }
 
 .muxui-data-diff__header,
@@ -26,7 +26,7 @@
 
 .muxui-data-diff__title { font-weight: var(--muxui-semantic-typography-strong-font-weight); overflow-wrap: anywhere; }
 .muxui-data-diff__description,
-.muxui-data-diff__totals { color: var(--muxui-semantic-content-default); font-size: var(--muxui-semantic-typography-text-xs-font-size); overflow-wrap: anywhere; }
+.muxui-data-diff__totals { color: var(--muxui-semantic-content-default); font-size: var(--muxui-semantic-typography-text-xs-font-size); line-height: var(--muxui-semantic-typography-text-xs-line-height); overflow-wrap: anywhere; }
 .muxui-data-diff__viewport { overflow: auto; border-block: 1px solid var(--muxui-semantic-border-default); }
 .muxui-data-diff__table { inline-size: 100%; min-inline-size: 26rem; border-collapse: collapse; text-align: start; }
 .muxui-data-diff__column,

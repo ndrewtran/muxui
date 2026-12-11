@@ -126,7 +126,7 @@ export function ThemeSettingsPopoverExample() {
           color: var(--muxui-semantic-content-muted);
           font-size: var(--muxui-semantic-typography-text-xs-font-size);
           font-weight: var(--muxui-semantic-typography-text-font-weight);
-          line-height: var(--muxui-semantic-typography-text-line-height);
+          line-height: var(--muxui-semantic-typography-text-xs-line-height);
           letter-spacing: 0.08em;
           text-transform: uppercase;
         }

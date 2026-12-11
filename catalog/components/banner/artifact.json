@@ -208,7 +208,7 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.typography.text-line-height",
+            "token": "semantic.typography.text-s-line-height",
             "requirement": "required"
           },
           {

@@ -41,7 +41,7 @@ const ARGUED = new Map([
 test('every pattern the counted modules use is a literal without a shape that backtracks more than linearly, but the two argued for', () => {
   const { literals, built } = patterns();
   assert.deepEqual(built, [], 'a pattern built at run time cannot be read here');
-  assert.equal(literals.length, 53, 'a pattern was added or removed: check its shape here');
+  assert.equal(literals.length, 54, 'a pattern was added or removed: check its shape here');
   const shaped = literals.map((pattern) => [pattern.source, backtrackingShapes(pattern)]).filter(([, shapes]) => shapes.length > 0);
   assert.deepEqual(shaped.map(([source]) => source).sort(), [...ARGUED.keys()].sort(), shaped.map(([source, shapes]) => `/${source}/: ${shapes.join('; ')}`).join('\n'));
 });

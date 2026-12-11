@@ -6,6 +6,8 @@ id: muxui:guide:foundations-spacing
 
 Reference dimensions provide the shared space and text scales, screen limits, section rhythm, and control metrics. Semantic dimensions give those measurements a job, such as control padding, panel spacing, or minimum target size. Some dimensions include a fluid recipe; the static value is the default and responsive output is explicitly opt-in.
 
+Every dimension of the default theme sits on a 4px grid: spacing, sizes and radii are multiples of 4px, text sizes are even below 24px and multiples of 4px from there, and each text size has a fixed line height that is a multiple of 4px. The spacing scale runs 4, 8, 12, 16, 20, 28, 40, 56, 80, 112 and 160px from `space-4xs` to `space-4xl`, and section spacing 40, 80, 112, 160 and 224px. Only 1px and 2px hairlines, the 9999px pill radius, shadows, transforms, letter spacing and screen limits stay off the grid. Responsive output need not sit on the grid between the ends of its range. In component CSS, round a length that no token describes to the nearest multiple of 4px.
+
 Use the spacing scale to create rhythm, then use a semantic role when one exists. Interactive controls have three shared targets: `semantic.control.size-sm` is 32px, `semantic.control.size-md` is 36px and the default, and `semantic.control.size-lg` is 40px.
 
 ```css

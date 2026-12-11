@@ -2,7 +2,7 @@ import React from 'react';
 import type { HTMLAttributes, Ref } from 'react';
 import { animate } from 'motion/react';
 import { attachRef } from './motion-geometry.mjs';
-import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 
@@ -61,7 +61,7 @@ export function SwitchMotionIndicator({ isSelected, isPressed, isDisabled, isRea
       if (!nextReduced) return;
       const controls = controlsRef.current;
       controlsRef.current = null;
-      controls?.cancel();
+      stopAndRelease(controls, node);
       node.style.removeProperty('transform');
       settledTransformRef.current = readTransform(node);
     });
@@ -85,7 +85,8 @@ export function SwitchMotionIndicator({ isSelected, isPressed, isDisabled, isRea
     const controls = controlsRef.current;
     const interruptedTransform = controls ? readTransform(node) : settledTransformRef.current;
     controlsRef.current = null;
-    controls?.stop();
+    // Releases even with no live animation, for one the previous run's cleanup stopped.
+    stopAndRelease(controls, node);
     node.style.removeProperty('transform');
 
     if (reduced || blocked) {

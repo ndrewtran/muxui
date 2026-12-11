@@ -122,7 +122,15 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.typography.text-line-height",
+            "token": "semantic.typography.text-m-line-height",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.text-s-line-height",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.text-xs-line-height",
             "requirement": "required"
           },
           {

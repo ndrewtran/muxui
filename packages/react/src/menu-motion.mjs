@@ -2,7 +2,7 @@ import React from 'react';
 import { animate } from 'motion/react';
 import { PopoverContext } from 'react-aria-components';
 import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
-import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const MENU_ITEM_SELECTOR = '.muxui-menu__item';
@@ -70,7 +70,7 @@ function observeMenuFocus(root, triggerNode) {
   const view = root.ownerDocument.defaultView;
 
   const stop = () => {
-    controls?.stop();
+    stopAndRelease(controls, indicator);
     controls = null;
   };
 

@@ -50,6 +50,13 @@ test('the spec binds by token ID and reports every literal, derived, or lossy fi
   assert.ok(exceptions.includes('root opacity literal'));
   assert.ok(exceptions.includes('root paddingTop derived'));
   assert.ok(exceptions.includes('label text.lineHeight literal'));
+  // A line-height token is a pixel length: the label takes its value as a literal that names the token, since the applier binds no variable.
+  const tokenLine = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'label' && longhand === 'line-height'
+    ? { kind: 'token', token: 'semantic.typography.label-m-line-height', rule: '.muxui-button__label' } : undefined));
+  const tokenLineSpec = compileComponentSpec({ resolvedSets: [resolved], measurements: [tokenLine], source, exported });
+  const tokenLabel = tokenLineSpec.families[0].variants[0].node.children.find(({ part }) => part === 'label');
+  assert.deepEqual(tokenLabel.text.lineHeight, { unit: 'PIXELS', value: 24 });
+  assert.deepEqual(tokenLineSpec.coverage.button.exceptions.filter(({ part, field }) => part === 'label' && field === 'text.lineHeight').map(({ status, value }) => [status, value]), [['literal', 'semantic.typography.label-m-line-height']]);
   assert.ok(exceptions.includes('label opacity literal'));
   assert.ok(exceptions.includes('icon width literal'));
 

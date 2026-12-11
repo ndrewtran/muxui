@@ -264,3 +264,58 @@ test('Tree coordinates branch motion and full-row hover while collapse stays sem
     await close();
   }
 });
+
+// Reduces motion on the first Tree and waits three frames, so a write Motion leaves for its next frame has landed.
+function reduceAndWaitFrames(page) {
+  return page.evaluate(() => new Promise((resolve) => {
+    document.querySelector('.muxui-tree').setAttribute('data-muxui-motion', 'reduced');
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }));
+}
+
+test('Tree lands its reveal and hover overlay at their ends when motion is reduced mid-flight', { timeout: 60_000 }, async () => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/tree-motion-browser-entry.mjs'], pages: { '/tree-motion.html': documentHtml() } });
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
+    await page.goto(`${url}/tree-motion.html`);
+    await page.waitForFunction(() => document.querySelectorAll('.muxui-tree[data-muxui-tree-motion-ready="true"]').length === 2);
+    // Long enough that each interruption below lands mid-flight.
+    await page.evaluate(() => {
+      for (const name of ['interaction-transition-duration', 'state-duration', 'state-transition-duration', 'state-transition-spring-visual-duration']) {
+        document.documentElement.style.setProperty(`--muxui-semantic-motion-${name}`, '4000ms');
+      }
+    });
+    const primary = page.locator('.muxui-tree').nth(0);
+
+    const parentBox = await row(primary, 'parent').boundingBox();
+    await page.mouse.move(parentBox.x + 48, parentBox.y + parentBox.height / 2);
+    await page.waitForFunction(() => document.querySelector('.muxui-tree .muxui-tree__hover:not([hidden])'));
+    const tailBox = await row(primary, 'tail').boundingBox();
+    await page.mouse.move(tailBox.x + 48, tailBox.y + tailBox.height / 2);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.muxui-tree .muxui-tree__hover')).transform !== 'none');
+    await reduceAndWaitFrames(page);
+    const hover = await page.evaluate(() => {
+      const root = document.querySelector('.muxui-tree');
+      const shape = root.querySelector('.muxui-tree__hover');
+      return { transform: shape.style.transform, top: shape.getBoundingClientRect().top, target: root.querySelector('[data-key="tail"]').getBoundingClientRect().top };
+    });
+    assert.equal(hover.transform, 'none', 'the hover overlay ends its travel without a transform');
+    assert.ok(Math.abs(hover.top - hover.target) < 1, `the hover overlay lands on the hovered row (${hover.top}px vs ${hover.target}px)`);
+
+    await page.mouse.move(1050, 760);
+    await primary.evaluate((node) => node.removeAttribute('data-muxui-motion'));
+    await page.waitForFunction(() => !document.querySelector('.muxui-tree').hasAttribute('data-muxui-tree-motion-reduced'));
+    await row(primary, 'parent').locator('.muxui-tree__toggle').click();
+    await page.waitForFunction(() => document.querySelector('.muxui-tree [data-key="child-a"]')?.style.height);
+    await reduceAndWaitFrames(page);
+    const reveal = await page.evaluate(() => {
+      const child = document.querySelector('.muxui-tree [data-key="child-a"]');
+      return { height: child.style.height, revealing: child.hasAttribute('data-muxui-tree-revealing') };
+    });
+    assert.deepEqual(reveal, { height: '', revealing: false }, 'a reduced reveal returns its rows to natural sizing');
+  } finally {
+    await browser.close();
+    await close();
+  }
+});

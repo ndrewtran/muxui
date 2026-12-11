@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
-import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const SELECTED_OPTION_SELECTOR = '[role="option"][aria-selected="true"], [role="option"][data-muxui-state-selected]';
@@ -65,7 +65,7 @@ function observeListBoxSelection(root, selectionMode) {
   const observedOptions = new Set();
 
   const stop = () => {
-    controls?.stop();
+    stopAndRelease(controls, indicator);
     controls = null;
   };
 
@@ -159,7 +159,6 @@ function observeListBoxSelection(root, selectionMode) {
       root.removeAttribute(READY_ATTRIBUTE);
       const option = selectedOption(root);
       currentKey = optionKey(option);
-      controls?.complete?.();
       settle(geometry(root, option));
     } else {
       root.setAttribute(READY_ATTRIBUTE, 'true');

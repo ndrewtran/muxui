@@ -113,15 +113,21 @@ export function measureForcedSelection(rowSelector) {
  * paint read next is a settled value and not one frame of a transition: a read taken before the
  * first frame still shows the transition's start, and one taken while it runs shows a blend that
  * can equal the paint it is leaving. `target` is a locator or an element handle. A transition that
- * a later style change replaces rejects its `finished` promise, so each pass looks again. Fails,
- * naming what still runs, after `timeout`.
+ * a later style change replaces rejects its `finished` promise, so each pass looks again. A finished
+ * animation already paints its end and is skipped: Motion holds a finished WAAPI animation (the
+ * GridList ripple's, with `fill: both`) until its finish event, and waiting on its settled `finished`
+ * would loop in microtasks that never let that event run. Fails, naming what still runs, after `timeout`.
  */
 export function settleMotion(target, timeout = 5000) {
   return target.evaluate(async (node, limit) => {
     const deadline = Date.now() + limit;
     const expired = new Promise((resolve) => setTimeout(resolve, limit));
-    for (let running = node.getAnimations({ subtree: true }); running.length > 0; running = node.getAnimations({ subtree: true })) {
-      if (Date.now() >= deadline) throw new Error(`still animating after ${limit}ms: ${running.map((animation) => animation.transitionProperty ?? animation.animationName).join(', ')}`);
+    const moving = () => node.getAnimations({ subtree: true }).filter((animation) => animation.playState !== 'finished');
+    for (let running = moving(); running.length > 0; running = moving()) {
+      if (Date.now() >= deadline) {
+        const names = running.map((animation) => animation.transitionProperty ?? animation.animationName ?? `${animation.playState} script animation on .${animation.effect?.target?.classList[0]}`);
+        throw new Error(`still animating after ${limit}ms: ${names.join(', ')}`);
+      }
       await Promise.race([Promise.allSettled(running.map((animation) => animation.finished)), expired]);
     }
   }, timeout);

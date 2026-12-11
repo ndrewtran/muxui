@@ -3,7 +3,7 @@
   --muxui-activity-parent-resize-easing: var(--muxui-semantic-motion-content-resize-transition-easing);
   --muxui-activity-parent-resize-visual-duration: var(--muxui-semantic-motion-content-resize-transition-spring-visual-duration);
   --muxui-activity-parent-resize-bounce: var(--muxui-semantic-motion-content-resize-transition-spring-bounce);
-  box-sizing: border-box; min-inline-size: min(300px, 100%); max-inline-size: 100%; color: var(--muxui-semantic-content-default); font-family: var(--muxui-semantic-typography-text-font-family); font-size: var(--muxui-semantic-typography-text-s-font-size); line-height: 1.5;
+  box-sizing: border-box; min-inline-size: min(300px, 100%); max-inline-size: 100%; color: var(--muxui-semantic-content-default); font-family: var(--muxui-semantic-typography-text-font-family); font-size: var(--muxui-semantic-typography-text-s-font-size); line-height: var(--muxui-semantic-typography-text-s-line-height);
 }
 /* Match DisclosureGroup's component spring without retiming nested controls. */
 .muxui-activity__motion-panel, .muxui-activity__chevron, .muxui-activity__item-chevron {
@@ -21,11 +21,11 @@
   display: flow-root;
 }
 .muxui-activity__header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--muxui-semantic-layout-action-gap); }
-.muxui-activity__trigger { display: flex; align-items: center; flex-wrap: wrap; gap: var(--muxui-semantic-layout-action-gap); line-height: var(--muxui-semantic-typography-text-line-height); min-inline-size: 0; max-inline-size: 100%; text-align: start; white-space: normal; }
+.muxui-activity__trigger { display: flex; align-items: center; flex-wrap: wrap; gap: var(--muxui-semantic-layout-action-gap); min-inline-size: 0; max-inline-size: 100%; text-align: start; white-space: normal; }
 .muxui-activity__chevron { display: block; flex: none; color: var(--muxui-semantic-color-neutral-default-50); transform: rotate(0); }
 .muxui-activity__trigger[aria-expanded='true'] .muxui-activity__chevron { transform: rotate(180deg); }
 .muxui-activity__label { color: var(--muxui-semantic-content-default); overflow-wrap: anywhere; }
-.muxui-activity__count, .muxui-activity__time, .muxui-activity__meta { color: var(--muxui-semantic-content-default); font-size: var(--muxui-semantic-typography-text-xs-font-size); }
+.muxui-activity__count, .muxui-activity__time, .muxui-activity__meta { color: var(--muxui-semantic-content-default); font-size: var(--muxui-semantic-typography-text-xs-font-size); line-height: var(--muxui-semantic-typography-text-xs-line-height); }
 .muxui-activity__items { display: grid; gap: var(--muxui-semantic-layout-tight-gap); margin: var(--muxui-semantic-layout-tight-gap) 0 0; padding: 0; list-style: none; }
 .muxui-activity__item { box-sizing: border-box; min-inline-size: min(300px, 100%); border: 1px solid var(--muxui-semantic-border-default); border-radius: var(--muxui-semantic-shape-container-radius); background: var(--muxui-semantic-surface-raised); }
 .muxui-activity__item summary, .muxui-activity__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 var(--muxui-semantic-layout-action-gap); padding: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-medium); }
@@ -37,8 +37,8 @@
 .muxui-activity__item-label { grid-column: 2; grid-row: 1; min-inline-size: 0; font-weight: var(--muxui-semantic-typography-label-font-weight); overflow-wrap: anywhere; }
 .muxui-activity__item-metadata { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--muxui-semantic-layout-tight-gap); }
 .muxui-activity__meta { max-inline-size: 100%; overflow-wrap: anywhere; }
-.muxui-activity__status-time { min-inline-size: 0; max-inline-size: 100%; margin-inline-start: auto; text-align: end; overflow-wrap: anywhere; font-size: var(--muxui-semantic-typography-text-xs-font-size); }
-.muxui-activity__status { font-size: var(--muxui-semantic-typography-text-xs-font-size); white-space: nowrap; }
+.muxui-activity__status-time { min-inline-size: 0; max-inline-size: 100%; margin-inline-start: auto; text-align: end; overflow-wrap: anywhere; font-size: var(--muxui-semantic-typography-text-xs-font-size); line-height: var(--muxui-semantic-typography-text-xs-line-height); }
+.muxui-activity__status { font-size: var(--muxui-semantic-typography-text-xs-font-size); line-height: var(--muxui-semantic-typography-text-xs-line-height); white-space: nowrap; }
 .muxui-activity__mark { grid-column: 1; grid-row: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: 20px; block-size: 20px; color: var(--muxui-semantic-content-default); font-weight: var(--muxui-semantic-typography-text-font-weight); }
 .muxui-activity__mark > svg { display: block; flex: none; }
 .muxui-activity__item[data-muxui-status='completed'] .muxui-activity__mark { color: var(--muxui-semantic-status-success); }

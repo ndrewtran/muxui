@@ -999,7 +999,7 @@ export const SearchField: ForwardRefExoticComponent<SearchFieldProps & RefAttrib
           ref: inputRef,
         }),
       }),
-      React.createElement(IconButton, { slot: 'clear', type: 'button', className: 'muxui-search-field__clear', 'aria-label': labels.searchFieldClear }, React.createElement(XIcon, { className: 'muxui-search-field__clear-icon', 'aria-hidden': 'true', focusable: 'false', size: 14 }))),
+      React.createElement(IconButton, { slot: 'clear', type: 'button', className: 'muxui-search-field__clear', 'aria-label': labels.searchFieldClear }, React.createElement(XIcon, { className: 'muxui-search-field__clear-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 }))),
   }));
 });
 

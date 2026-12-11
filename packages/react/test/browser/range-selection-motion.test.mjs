@@ -3,6 +3,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { after, before, test } from 'node:test';
 import { RangeSelectionMotionFixture } from '../fixtures/range-selection-motion-fixture.mjs';
+import { recordFrames } from '../fixtures/frame-recorder.mjs';
 import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // One browser for both tests.
@@ -488,6 +489,88 @@ test('RangeCalendar selects a start and end date with the keyboard', { timeout: 
     assert.deepEqual(errors, [], errors.join('\n'));
   } finally {
     await page.close();
+    await close();
+  }
+});
+
+test('a range band stopped by reduced motion stays where it settles, and its next move starts there', { timeout: 60_000 }, async () => {
+  const { url, close } = await startServer({ entries: ['src/fields.ts'], pages: { '/range-selection-motion.html': documentHtml } });
+  let browser;
+  try {
+    browser = await launchBrowser();
+    const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
+    await page.goto(`${url}/range-selection-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.muxuiRangeSelectionHydrated === 'true');
+    await page.evaluate(() => window.__muxuiRangeSetOpen(true));
+    await page.locator('.muxui-date-popover').waitFor();
+    await page.locator('.muxui-range-calendar__cell[data-muxui-date="2026-08-26"]').click();
+    await page.waitForFunction(() => document.querySelector('.muxui-range-calendar__selection-motion')?.hasAttribute('data-muxui-range-selecting'));
+    const { sameRowDate, nextRowDate } = await page.locator('.muxui-range-calendar__cell[data-muxui-date]').evaluateAll((nodes) => {
+      const cells = nodes.map((node) => ({ date: node.getAttribute('data-muxui-date'), top: node.getBoundingClientRect().top,
+        open: !node.hasAttribute('data-muxui-state-disabled') && !node.hasAttribute('data-muxui-state-unavailable') }));
+      const anchorTop = cells.find(({ date }) => date === '2026-08-26').top;
+      return {
+        sameRowDate: cells.find(({ date, top, open }) => open && date > '2026-08-26' && top === anchorTop)?.date,
+        nextRowDate: cells.find(({ date, top, open }) => open && top > anchorTop)?.date,
+      };
+    });
+    assert.ok(sameRowDate && nextRowDate, 'the fixture has a later date in the anchor row and in the next row');
+    // The band in the anchor's row, the topmost one, widens to the row end for a later row and narrows for the same row.
+    const anchorBand = () => page.evaluate(() => {
+      const bands = [...document.querySelectorAll('.muxui-range-calendar__selection-motion [data-muxui-range-band]')]
+        .map((node) => node.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+      return bands[0] && { left: bands[0].left, width: bands[0].width };
+    });
+    const hoverDate = (date) => page.locator(`.muxui-range-calendar__cell[data-muxui-date="${date}"]`).hover();
+    const frames = (count) => page.evaluate((left) => new Promise((resolve) => {
+      const step = (remaining) => (remaining ? requestAnimationFrame(() => step(remaining - 1)) : resolve());
+      step(left);
+    }), count);
+
+    await hoverDate(nextRowDate);
+    await waitForEndpointBand(page);
+    await frames(30);
+    const wide = await anchorBand();
+    // Long enough that the reduction lands mid-flight.
+    await page.evaluate(() => {
+      for (const name of ['state-duration', 'state-transition-duration', 'state-transition-spring-visual-duration']) {
+        document.documentElement.style.setProperty(`--muxui-semantic-motion-${name}`, '4000ms');
+      }
+    });
+    await hoverDate(sameRowDate);
+    await page.waitForFunction((width) => {
+      const bands = [...document.querySelectorAll('.muxui-range-calendar__selection-motion [data-muxui-range-band]')]
+        .map((node) => node.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+      return bands.length === 1 && bands[0].width < width - 2;
+    }, wide.width);
+    await page.evaluate(() => document.getElementById('root').setAttribute('data-muxui-motion', 'reduced'));
+    await frames(3);
+    const settled = await anchorBand();
+    await frames(10);
+    assert.deepEqual(await anchorBand(), settled, 'a settled band stays where it settled');
+    assert.ok(settled.width < wide.width - 8, `the settled band spans the same-row range (${settled.width}px of ${wide.width}px)`);
+
+    await page.evaluate(() => document.getElementById('root').removeAttribute('data-muxui-motion'));
+    await page.waitForFunction(() => !document.querySelector('.muxui-range-calendar__selection-motion')?.hasAttribute('data-muxui-range-selection-reduced'));
+    // So slow that only a jump in the origin, not a stalled frame, can move the band a quarter of the way.
+    await page.evaluate(() => {
+      for (const name of ['state-duration', 'state-transition-duration', 'state-transition-spring-visual-duration']) {
+        document.documentElement.style.setProperty(`--muxui-semantic-motion-${name}`, '60000ms');
+      }
+    });
+    const recording = await recordFrames(page, () => {
+      const bands = [...document.querySelectorAll('.muxui-range-calendar__selection-motion [data-muxui-range-band]')]
+        .map((node) => node.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+      return bands[0]?.width;
+    });
+    await hoverDate(nextRowDate);
+    await frames(20);
+    const widths = await recording.stop();
+    const largestStep = Math.max(...widths.slice(1).map((width, index) => Math.abs(width - widths[index])));
+    assert.ok(largestStep < (wide.width - settled.width) / 4,
+      `the next move starts from the settled band, not from where the stopped spring was (${JSON.stringify(widths.slice(0, 8))})`);
+  } finally {
+    await browser?.close();
     await close();
   }
 });

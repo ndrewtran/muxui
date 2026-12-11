@@ -249,6 +249,7 @@ function variableScopes(token) {
   if (token.type === 'color') return [...PAINT];
   if (token.type === 'dimension') {
     if (/radius/u.test(token.id)) return ['CORNER_RADIUS'];
+    if (/line-height$/u.test(token.id)) return ['LINE_HEIGHT'];
     if (/font-size|\.typography\..*size$/u.test(token.id)) return ['FONT_SIZE'];
     return ['WIDTH_HEIGHT', 'GAP'];
   }
@@ -672,19 +673,20 @@ export function compileFigmaExport({ source }) {
     const ids = {
       fontFamily: `${prefix}-font-family`,
       fontWeight: `${prefix}-font-weight`,
-      lineHeight: `${prefix}-line-height`,
+      lineHeight: undefined, // Each size has its own fixed line height, set below.
       letterSpacing: `${prefix}-letter-spacing`,
     };
     for (const size of roles.get(role).sort((a, b) => sizeOrder.indexOf(b) - sizeOrder.indexOf(a))) {
       const sizeId = `${prefix}-${size}-font-size`;
+      ids.lineHeight = `${prefix}-${size}-line-height`;
       const weight = baseGraph.tokens[ids.fontWeight]?.value ?? 400;
-      const lineHeight = baseGraph.tokens[ids.lineHeight]?.value;
+      const lineHeight = baseGraph.tokens[ids.lineHeight];
       const spacing = letterSpacing(baseGraph.tokens[ids.letterSpacing]?.value ?? 'normal');
       const bindings = {};
       for (const [field, tokenId] of [['fontFamily', ids.fontFamily], ['fontSize', sizeId], ['fontWeight', ids.fontWeight]]) {
         if (keyOf.has(tokenId)) bindings[field] = tokenId;
       }
-      if (lineHeight !== undefined) note(ids.lineHeight, 'text-style-line-height-unbound', 'Text styles use a percent line height; Figma binds line height to pixel values only.');
+      if (lineHeight !== undefined) note(ids.lineHeight, 'text-style-line-height-unbound', 'Text styles use a literal pixel line height; only family, size and weight are bound to variables.');
       if (spacing) note(ids.letterSpacing, 'text-style-letter-spacing-unbound', 'Text styles use a literal letter spacing; Figma cannot bind a string variable to letter spacing.');
       else note(ids.letterSpacing, 'text-style-letter-spacing-unsupported', 'The letter-spacing value has no Figma equivalent; text styles use 0%.');
       textStyles.push({
@@ -693,7 +695,7 @@ export function compileFigmaExport({ source }) {
         description: `Mux typography role ${role}, size ${size}.\n\nMux tokens: ${[sizeId, ...Object.values(ids)].join(', ')}`,
         fontName: { family: firstFontFamily(baseGraph.tokens[ids.fontFamily].value), style: FONT_STYLES[weight] ?? 'Regular' },
         fontSize: dimensionPx(baseGraph.tokens[sizeId]),
-        lineHeight: lineHeight === undefined ? { unit: 'AUTO' } : { unit: 'PERCENT', value: round(lineHeight * 100) },
+        lineHeight: lineHeight === undefined ? { unit: 'AUTO' } : { unit: 'PIXELS', value: dimensionPx(lineHeight) },
         letterSpacing: spacing ?? { unit: 'PERCENT', value: 0 },
         bindings,
       });

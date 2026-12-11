@@ -1,6 +1,6 @@
 /*!
- * The spring equations and threshold choices are adapted from Motion 13.4.0's
- * motion-dom spring generator (motion-dom 13.3.0),
+ * The spring equations and threshold choices are adapted from the spring
+ * generator in Motion's motion-dom package,
  * https://github.com/motiondivision/motion/blob/main/packages/motion-dom/src/animation/generators/spring.ts.
  *
  * The MIT License (MIT)

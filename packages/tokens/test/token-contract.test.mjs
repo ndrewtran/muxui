@@ -300,7 +300,10 @@ test('E-G1.0-02 web and native transforms retain canonical provenance without cr
   assert.equal(android.provenance.digest, web.provenance.digest);
   assert.ok(Object.keys(ios.theme).length < Object.keys(source.tokens).length);
   assert.ok(ios.diagnostics.some(({ code }) => code === 'MUXUI_TOKEN_RELATIVE_ROOT_METRIC_REQUIRED'));
-  assert.ok(ios.diagnostics.some(({ code }) => code === 'MUXUI_TOKEN_FORMULA_DEFERRED'));
+  const withFormula = structuredClone(source);
+  const { alias, equivalence, ...titleSize } = withFormula.tokens['semantic.typography.title-l-font-size'];
+  withFormula.tokens['semantic.typography.title-l-font-size'] = { ...titleSize, value: 0, formula: { kind: 'multiply', token: 'reference.dimension.text-xl', factor: 1.1 } };
+  assert.ok(compileNativeTheme(withFormula, { profile: 'native.ios' }).diagnostics.some(({ code }) => code === 'MUXUI_TOKEN_FORMULA_DEFERRED'));
   assert.equal(web.tokenContractVersion, source.tokenContractVersion);
   for (const transform of [web, react]) {
     assert.equal(transform.kind, 'web.css.static');

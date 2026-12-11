@@ -102,7 +102,7 @@ test('every table has a caption, column headers and row headers, and a closed gr
 		}
 		assert.deepEqual(closed, {
 			button: [], 'text-field': [], 'date-picker': [], 'alert-dialog': [], separator: [], 'tag-group': [],
-			'code-block': [['semantic', false, 30]], 'data-diff': [['semantic', false, 25]], text: [['semantic', false, 50]],
+			'code-block': [['semantic', false, 32]], 'data-diff': [['semantic', false, 26]], text: [['semantic', false, 65]],
 		});
 		const page = await newPage();
 		await page.goto(`${origin}/components/tag-group/`);

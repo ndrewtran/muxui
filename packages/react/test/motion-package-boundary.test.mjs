@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { build } from 'vite';
@@ -84,6 +84,15 @@ test('public Switch bundle retains its required private motion edge', async () =
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+for (const file of ['radio-motion.mjs', 'calendar-selection-motion.mjs']) {
+  test(`${file} imports Motion from motion/react-sync`, async () => {
+    const source = await readFile(resolve(repositoryRoot, 'packages/react/src', file), 'utf8');
+    const reason = 'motion/react fetches layout code lazily, so a first selection change could arrive before it and not animate';
+    assert.match(source, /from 'motion\/react-sync';/u, `${file}: ${reason}`);
+    assert.doesNotMatch(source, /from 'motion\/react';/u, `${file}: ${reason}`);
+  });
+}
 
 // Shiki stays bundled here (only the runtime packages above are external), so its engine and grammars are seen to stay
 // behind dynamic chunks.

@@ -48,7 +48,7 @@ test('client effects discard stale source, language, mode, and unmount completio
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
-test('Shiki loading failure returns plain output and retries the engine on a later request', () => {
+test('a failed Shiki load stays plain for the page and is not retried', () => {
   const script = `
     import assert from 'node:assert/strict';
     import { registerHooks } from 'node:module';
@@ -59,7 +59,27 @@ test('Shiki loading failure returns plain output and retries the engine on a lat
     } });
     const { highlightCodeDocuments } = await import('./src/supplemental/code-block-highlight.mjs');
     assert.equal(await highlightCodeDocuments(['const x = 1;'], 'typescript'), null);
-    assert.ok(await highlightCodeDocuments(['const x = 1;'], 'typescript'));
+    assert.equal(await highlightCodeDocuments(['const x = 1;'], 'typescript'), null);
+    assert.equal(attempts, 1);
+  `;
+  const result = runChild(process.execPath, ['--input-type=module', '--eval', script], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
+test('a WebAssembly load that fails in a test DOM leaves every later CodeBlock plain with no unhandled rejection', () => {
+  // jsdom's Blob has no stream(), which Shiki's inlined WebAssembly needs to unpack.
+  const script = `
+    import assert from 'node:assert/strict';
+    import { JSDOM } from 'jsdom';
+    const unhandled = [];
+    process.on('unhandledRejection', (reason) => unhandled.push(String(reason)));
+    globalThis.Blob = new JSDOM().window.Blob;
+    const { highlightCodeDocuments } = await import('./src/supplemental/code-block-highlight.mjs');
+    for (let index = 0; index < 3; index++) {
+      assert.equal(await highlightCodeDocuments(['const x = 1;'], 'typescript'), null);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual(unhandled, []);
   `;
   const result = runChild(process.execPath, ['--input-type=module', '--eval', script], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);

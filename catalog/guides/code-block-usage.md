@@ -19,6 +19,7 @@ The Diff React CodeBlock example compares two versions of one file.
 - Long lines scroll sideways by default. Set `wrap` to wrap them without changing the text.
 - Copy takes the exact `source`, or the `after` text of a diff, without line numbers or change markers.
 - A listing over 500 lines shows without highlighting, and one over 10,000 lines or 1,000,000 characters throws an error.
+- Highlighting needs Chrome 132, Firefox 128, Safari 18 or later. Older browsers and test DOMs such as jsdom show plain code. If the highlighter fails to load, every CodeBlock on the page stays plain.
 
 ## Common mistake
 

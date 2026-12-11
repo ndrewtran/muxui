@@ -225,6 +225,6 @@ Library variables with no React token yet are stand-ins named
 (issue #532); then its row is removed and the token takes its place.
 
 Typography roles become text styles bound to their family, size and weight
-variables, with a percent line height. Effect tokens become effect styles
+variables, with each size's fixed pixel line height. Effect tokens become effect styles
 whose non-zero layer fields bind the Primitives `shadow/<name>/<layer>/<field>`
 variables; effect tokens are styles, not variables, so they are not in the map.

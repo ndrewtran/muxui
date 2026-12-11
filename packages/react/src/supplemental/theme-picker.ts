@@ -158,7 +158,7 @@ export const ThemePicker: ForwardRefExoticComponent<ThemePickerProps & RefAttrib
       // The visible text (themePickerRandom) should stay at the start of the name (themePickerRandomName).
       'aria-label': labels.themePickerRandomName,
       children: h(React.Fragment, null,
-        swatch(h(Shuffle, { className: 'muxui-theme-picker__random-icon', size: 14, 'aria-hidden': true, focusable: 'false' })),
+        swatch(h(Shuffle, { className: 'muxui-theme-picker__random-icon', size: 16, 'aria-hidden': true, focusable: 'false' })),
         name(labels.themePickerRandom)),
     }));
 });

@@ -255,7 +255,7 @@ test('DisclosureGroup paints the hovered or pressed trigger fill in the item\'s 
     }), scope);
     const [open] = await boxes('open');
     const [first, last] = await boxes('closed');
-    assert.ok(48 > open.header, `the 3rem radius is past the cap, half the row (${open.header}px)`);
+    assert.ok(48 > open.header / 2, `the 3rem radius is past the cap, half the row (${open.header / 2}px)`);
     // A point inside the trigger box but outside the item's top-left arc, and one inside the arc by the header's bottom edge.
     const outsideTopArc = (item) => [item.x + 2, item.y + 4];
     const insideByHeaderBottom = (item) => [item.x + 3, item.y + item.header - 3];

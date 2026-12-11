@@ -116,7 +116,7 @@ with no routing, data fetching or business state, distributed by copy and paste.
 
 - A package version names a tarball; a version unit names a contract. Current
   units: `schemaVersion` 4.0.0 (`packages/schema/src/index.mjs`), query API
-  3.0.0 (`packages/catalog/catalog-sources.json`), `tokenContractVersion` 9.0.0
+  3.0.0 (`packages/catalog/catalog-sources.json`), `tokenContractVersion` 10.0.0
   (`catalog/tokens/default-theme.json`). The catalog package version is
   `catalogVersion`.
 - The resolver (`packages/tooling/src/local-resolver.mjs`) reads the
@@ -160,6 +160,10 @@ with no routing, data fetching or business state, distributed by copy and paste.
   assistive-technology proof such a claim needs does not exist; automated proof
   is axe in one browser plus package keyboard and focus tests. The published
   `release.json` lists what is unverified (`assistiveTechnology.unverified`).
+- axe stays on 4.13. From 4.14.1, `label-content-name-mismatch` wants a
+  menu or list item's visible hint inside its accessible name; the hint is
+  its description, as WCAG 2.5.3's Understanding page describes, and axe
+  closed the same report as intended (axe-core #5560).
 
 ## Invariants
 

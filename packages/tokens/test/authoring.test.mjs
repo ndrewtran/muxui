@@ -73,16 +73,16 @@ test('documents, sources and Scale generation stay on the canonical token contra
 });
 
 test('authoring documents written for the previous contract version are rejected with the versions and the guide to read', () => {
-  assert.equal(source.tokenContractVersion, '9.0.0');
+  assert.equal(source.tokenContractVersion, '10.0.0');
   assert.throws(
-    () => validateThemeAuthoringDocument({ ...base, tokenContractVersion: '8.0.0', overrides: {} }, { source }),
-    { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 8.0.0, required 9.0.0. See the token contract migration guide.' },
+    () => validateThemeAuthoringDocument({ ...base, tokenContractVersion: '9.0.0', overrides: {} }, { source }),
+    { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 9.0.0, required 10.0.0. See the token contract migration guide.' },
   );
-  assert.throws(() => validateThemeAuthoringDocument({ ...base, tokenContractVersion: undefined, overrides: {} }, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion undefined, required 9\.0\.0/u);
+  assert.throws(() => validateThemeAuthoringDocument({ ...base, tokenContractVersion: undefined, overrides: {} }, { source }), /MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion undefined, required 10\.0\.0/u);
   // An off-contract source is a different fault, so it names the source and no guide.
   assert.throws(
-    () => validateThemeAuthoringDocument({ ...base, overrides: {} }, { source: { ...source, tokenContractVersion: '8.0.0' } }),
-    { message: 'MUXUI_THEME_CONTRACT_INVALID: source declares tokenContractVersion 8.0.0, required 9.0.0' },
+    () => validateThemeAuthoringDocument({ ...base, overrides: {} }, { source: { ...source, tokenContractVersion: '9.0.0' } }),
+    { message: 'MUXUI_THEME_CONTRACT_INVALID: source declares tokenContractVersion 9.0.0, required 10.0.0' },
   );
 });
 
@@ -215,7 +215,10 @@ test('schema rejects effect-shaped objects on non-effect literals and mode branc
 
 test('effect tokens reject non-effect recipes in schema and compiler', () => {
   for (const field of ['fluid', 'formula', 'relative', 'mix']) {
-    const recipe = Object.values(source.tokens).find((token) => Object.hasOwn(token, field))?.[field];
+    // The default theme has no formula token, so that recipe is written here.
+    const recipe = field === 'formula'
+      ? { kind: 'multiply', token: 'reference.dimension.text-xl', factor: 1.1 }
+      : Object.values(source.tokens).find((token) => Object.hasOwn(token, field))?.[field];
     assert.ok(recipe, `canonical ${field} recipe is available`);
     for (const withValue of [true, false]) {
       const invalid = effectSource(effectValue({}));
@@ -432,7 +435,6 @@ test('authoring defaults curvature from the canonical Scale metadata', () => {
   assert.equal(generated.radius.curvature, 0.5);
   for (const [name, sourcePx, sourceRem, generatedPx, generatedRem] of [
     ['xs', 4, 0.25, 4, 0.25],
-    ['s', 6, 0.375, 6, 0.375],
     ['m', 8, 0.5, 8, 0.5],
     ['l', 12, 0.75, 12, 0.75],
     ['xl', 16, 1, 16, 1],
@@ -451,9 +453,9 @@ test('semantic radius aliases track nondefault Scale curvature', () => {
   const document = documentFor(generated.assignments, scale);
   const { tokens } = compileThemeAuthoringDocument(document, { source });
   assert.equal(tokens['semantic.shape.radius-xs'].value, 10);
-  assert.equal(tokens['semantic.shape.radius-s'].value, 15);
+  assert.equal(tokens['semantic.shape.radius-s'].value, 20);
   assert.equal(tokens['semantic.shape.radius-xs'].value, tokens['reference.dimension.radius-xs'].value);
-  assert.equal(tokens['semantic.shape.radius-s'].value, tokens['reference.dimension.radius-s'].value);
+  assert.equal(tokens['semantic.shape.radius-s'].value, tokens['reference.dimension.radius-m'].value);
 });
 
 test('authoring validation rejects unsafe string overrides', () => {

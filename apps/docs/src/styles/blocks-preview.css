@@ -44,7 +44,7 @@ body {
 	background: var(--muxui-semantic-surface-canvas);
 	color: var(--muxui-semantic-content-default);
 	font-family: var(--muxui-semantic-typography-text-font-family);
-	line-height: var(--muxui-semantic-typography-text-line-height);
+	line-height: var(--muxui-semantic-typography-text-m-line-height);
 	-webkit-font-smoothing: antialiased;
 }
 

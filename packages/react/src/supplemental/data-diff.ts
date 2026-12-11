@@ -152,7 +152,7 @@ function cellValue(row: DataDiffRow, column: DataDiffColumn, labels: MuxLabels) 
     React.createElement('span', { className: 'muxui-data-diff__before' },
       React.createElement('span', { className: 'muxui-data-diff__sr-only' }, labels.dataDiffBefore),
       React.createElement('del', { className: 'muxui-data-diff__removed' }, scalar(before))),
-    React.createElement(ArrowRight, { className: 'muxui-data-diff__arrow', size: 14, 'aria-hidden': true, focusable: 'false' }),
+    React.createElement(ArrowRight, { className: 'muxui-data-diff__arrow', size: 16, 'aria-hidden': true, focusable: 'false' }),
     React.createElement('span', { className: 'muxui-data-diff__after' },
       React.createElement('span', { className: 'muxui-data-diff__sr-only' }, labels.dataDiffAfter),
       React.createElement('ins', { className: 'muxui-data-diff__added' }, scalar(after))));
@@ -258,7 +258,7 @@ export const DataDiff: ForwardRefExoticComponent<DataDiffProps & RefAttributes<H
         columns.map((column, index) => React.createElement(index === 0 ? 'th' : 'td', {
           key: column.id, className: 'muxui-data-diff__cell', scope: index === 0 ? 'row' : undefined,
         }, index === 0 && React.createElement(React.Fragment, null,
-          React.createElement('span', { className: 'muxui-data-diff__change', 'aria-hidden': true }, row.kind === 'updated' ? React.createElement(RefreshCw, { className: 'muxui-data-diff__change-icon', size: 14, 'aria-hidden': true, focusable: 'false' }) : changeMarkers[row.kind]),
+          React.createElement('span', { className: 'muxui-data-diff__change', 'aria-hidden': true }, row.kind === 'updated' ? React.createElement(RefreshCw, { className: 'muxui-data-diff__change-icon', size: 16, 'aria-hidden': true, focusable: 'false' }) : changeMarkers[row.kind]),
           React.createElement('span', { className: 'muxui-data-diff__sr-only' }, labels.dataDiffRowSummary({ row: row.label, change: changeText(labels, row.kind) }))), cellValue(row, column, labels))))) : React.createElement('tr', { className: 'muxui-data-diff__empty-row' }, React.createElement('td', { colSpan: columns.length + 1, className: 'muxui-data-diff__empty' }, emptyMessage))))),
   React.createElement('div', { className: 'muxui-data-diff__footer' },
     React.createElement('span', { ref: totalsRef, className: 'muxui-data-diff__totals', role: 'status', 'aria-live': 'polite', 'aria-atomic': true }, totals),

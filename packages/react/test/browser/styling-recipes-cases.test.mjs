@@ -138,14 +138,14 @@ test('the contrast guard has teeth: the colors the recipe once assigned are reje
     const round = (entries) => entries.map(({ ratio }) => Number(ratio.toFixed(2)));
     const missed = (entries) => entries.filter(({ ratio, bar }) => ratio < bar);
 
-    // DataDiff's removed rows in the opaque teal the palette once had: 13.3px text at 3.05:1 on the light page and 3.36:1 on the dark.
-    // The old guard asked 3:1 and passed them; the rule for 13.3px text is 4.5:1.
+    // DataDiff's removed rows in the opaque teal the palette once had: 14px text at 3.05:1 on the light page and 3.36:1 on the dark.
+    // The old guard asked 3:1 and passed them; the rule for 14px text is 4.5:1.
     const removed = { target: ".muxui-data-diff__row[data-muxui-change='removed']", property: 'background-color' };
     const tealRows = '.my-scope { --muxui-component-datadiff-removed-background: #287f72; }';
     for (const [scheme, expected] of [['light', 3.05], ['dark', 3.36]]) {
       const cells = (await entriesOf('data-diff', tealRows, removed, scheme)).filter(({ label }) => label.startsWith('td'));
       assert.equal(cells.length, 4, 'two cells in each of two removed rows');
-      assert.ok(cells.every(({ ratio, required, fontSize }) => required === 4.5 && Math.abs(ratio - expected) < 0.02 && Math.abs(fontSize - 13.3) < 0.05), `${scheme}: 13.3px text at ${expected}:1`);
+      assert.ok(cells.every(({ ratio, required, fontSize }) => required === 4.5 && Math.abs(ratio - expected) < 0.02 && Math.abs(fontSize - 14) < 0.05), `${scheme}: 14px text at ${expected}:1`);
       assert.ok(cells.every(({ ratio, required }) => ratio >= 3 && ratio < required), 'a 3:1 guard accepts it and the rule rejects it');
     }
     // White rows under the dark scheme's light text (the colors once assigned by position) are under 3:1 too.

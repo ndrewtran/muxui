@@ -40,9 +40,9 @@ const typographyRoleEntries = Object.entries(typographyMetadata).map(([id, defin
     color: definition.color,
     metricGroup: representative.fontWeight.replace(/^semantic\.typography\./u, '').replace(/-font-weight$/u, ''),
     representativeVariant: representative.name,
+    // Line heights are fixed per size, so like sizes they are not role metrics.
     metrics: Object.freeze({
       fontWeight: representative.fontWeight,
-      lineHeight: representative.lineHeight,
       letterSpacing: representative.letterSpacing,
     }),
     variants: Object.freeze(variants),

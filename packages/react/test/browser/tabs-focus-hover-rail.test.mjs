@@ -288,11 +288,12 @@ const railPage = pageShell({
   entry: '/tabs-rail-entry.mjs',
 });
 
-// The default theme in each scheme and density, then a pill radius under the computed corner, which the cap must keep,
+// The default theme in each scheme and density, then a pill radius under the computed corner, which the cap must keep (larger than the
+// 8px rail inset, so the arrows still reach into its corners),
 // a theme rail inset written as a unitless zero, which must still add to lengths, and a negative one, which counts as zero.
 const railCases = [
   ...['light', 'dark'].flatMap((scheme) => ['comfortable', 'compact'].map((density) => ({ name: `${scheme} ${density}`, scheme, density, theme: {} }))),
-  { name: 'an 8px pill radius', scheme: 'light', density: 'comfortable', theme: { '--muxui-semantic-shape-pill-radius': '8px' } },
+  { name: 'a 12px pill radius', scheme: 'light', density: 'comfortable', theme: { '--muxui-semantic-shape-pill-radius': '12px' } },
   { name: 'a unitless zero rail inset', scheme: 'light', density: 'comfortable', theme: { '--muxui-semantic-layout-inset-tiny': '0' } },
   { name: 'a negative rail inset', scheme: 'light', density: 'comfortable', theme: { '--muxui-semantic-layout-inset-tiny': '-3px' } },
 ];
@@ -414,7 +415,7 @@ for (const engine of browserEngines()) {
           for (const { variant, id, horizontal: horizontalId, arrows } of rails) {
             const where = `${id} in ${name}`;
             const horizontal = await tab.locator(`#${horizontalId}`).evaluate(readRail);
-            if (theme['--muxui-semantic-shape-pill-radius'] && horizontal.radii.some((radius) => off(radius, 8))) problems.push(`${where}: the horizontal rail did not take the 8px theme radius (${horizontal.radii})`);
+            if (theme['--muxui-semantic-shape-pill-radius'] && horizontal.radii.some((radius) => off(radius, 12))) problems.push(`${where}: the horizontal rail did not take the 12px theme radius (${horizontal.radii})`);
             if (theme['--muxui-semantic-layout-inset-tiny'] && horizontal.listPadding !== '0px') problems.push(`${where}: the horizontal rail's padding is ${horizontal.listPadding}, not the theme inset's zero`);
             const root = tab.locator(`#${id}`);
             const first = await root.evaluate(readRail);
