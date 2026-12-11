@@ -342,6 +342,11 @@ function validateManifest(manifest) {
   }
 }
 
+/**
+ * `compile` (default `compileCatalog`) lets a caller share one compile of
+ * sources it knows are unchanged; its result is still checked against the
+ * declared bundle.
+ */
 export async function loadRepositoryAuthoringContext({
   repositoryRoot,
   expectedSourceRevision,
@@ -349,6 +354,7 @@ export async function loadRepositoryAuthoringContext({
   catalogBundlePath = 'packages/catalog/generated/catalog.json',
   repositoryPolicyPath = 'tooling/audits/repository-policy/repository-policy.json',
   typeProjectionPath = 'packages/schema/schemas/type-projection.json',
+  compile = compileCatalog,
 } = {}) {
   if (!repositoryRoot) {
     throw new AuthoringPolicyError(
@@ -371,7 +377,7 @@ export async function loadRepositoryAuthoringContext({
       discoverWorkspacePackages(repositoryRoot),
     ]);
   validateManifest(sourceManifest);
-  const compiled = await compileCatalog({ repositoryRoot, sourceManifestPath });
+  const compiled = await compile({ repositoryRoot, sourceManifestPath });
   if (
     compiled.bundle.sourceRevision !== catalogBundle.sourceRevision
     || compiled.bundle.catalogDigest !== catalogBundle.catalogDigest

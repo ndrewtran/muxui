@@ -39,9 +39,13 @@ function deepFreeze(value) {
   return value;
 }
 
+// No test changes the live sources, so every load of the repository shares one compile.
+let liveCompile;
+const compileLive = (options) => (liveCompile ??= compileCatalog(options));
+
 /** Loads the live repository's authoring context; throws when it drifts from `sourceRevision`. */
 function loadContext(sourceRevision) {
-  return loadRepositoryAuthoringContext({ repositoryRoot, expectedSourceRevision: sourceRevision });
+  return loadRepositoryAuthoringContext({ repositoryRoot, expectedSourceRevision: sourceRevision, compile: compileLive });
 }
 
 async function buildBaseline() {
@@ -250,15 +254,32 @@ test('E-G0.5-01: scaffold, validation, compilation, retrieval, diagnosis, and re
 
 test('E-G0.5-01 negative: diagnostics require an exact manifest source and source revision', async () => {
   const { sourceRevision, component, context } = await setup();
-  // The revision and drift checks load the repository themselves: each must compile and then fail on what it compiled.
+  // The revision check reuses the live compile and fails on the requested revision. The drift checks fail on what
+  // the compile returns: a changed result here, and a real compile of a changed copy below.
   await assert.rejects(
     loadRepositoryAuthoringContext({
       repositoryRoot,
       expectedSourceRevision: `sha256:${'0'.repeat(64)}`,
+      compile: compileLive,
     }),
     (error) => {
       assert.ok(error instanceof AuthoringPolicyError);
       assert.equal(error.ruleId, 'authoring.source.revision-stale');
+      return true;
+    },
+  );
+  await assert.rejects(
+    loadRepositoryAuthoringContext({
+      repositoryRoot,
+      expectedSourceRevision: sourceRevision,
+      compile: async (options) => {
+        const compiled = await compileLive(options);
+        return { ...compiled, bytes: `${compiled.bytes} ` };
+      },
+    }),
+    (error) => {
+      assert.ok(error instanceof AuthoringPolicyError);
+      assert.equal(error.ruleId, 'authoring.source.bundle-drift');
       return true;
     },
   );
