@@ -210,3 +210,15 @@ test('RangeCalendar\'s Controlled story keeps its range object in step with its 
     assert.equal(updates.length, 1, 'a change from Controls is not written back');
   });
 });
+
+// Only the controlled values are the harness's own: every other arg reaches the canvas as Controls sets it.
+test('A Controlled story passes a change from Controls to a prop outside its controlled pairs to the canvas', async () => {
+  await withControlled('r1-2-switch', async ({ host, controls }) => {
+    const input = () => host.querySelector('input[type="checkbox"]');
+    assert.equal(input().disabled, false);
+    await controls({ disabled: true });
+    assert.equal(input().disabled, true, 'disabled from Controls reaches the Switch');
+    await controls({ disabled: false });
+    assert.equal(input().disabled, false);
+  });
+});
