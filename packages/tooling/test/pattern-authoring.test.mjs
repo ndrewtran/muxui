@@ -179,17 +179,21 @@ const fixture = () => (shared ??= (async () => {
   return { list, ...outcome };
 })());
 
+// No test changes the live sources, so every load of the repository shares one compile.
+let liveCompile;
+const compileLive = (options) => (liveCompile ??= compileCatalog(options));
+
+const liveSourceRevision = async () => JSON.parse(await readFile(
+  resolve(repositoryRoot, 'packages/catalog/generated/catalog.json'),
+  'utf8',
+)).sourceRevision;
+
 let realContext;
-const repositoryContext = () => (realContext ??= (async () => {
-  const bundle = JSON.parse(await readFile(
-    resolve(repositoryRoot, 'packages/catalog/generated/catalog.json'),
-    'utf8',
-  ));
-  return loadRepositoryAuthoringContext({
-    repositoryRoot,
-    expectedSourceRevision: bundle.sourceRevision,
-  });
-})());
+const repositoryContext = () => (realContext ??= (async () => loadRepositoryAuthoringContext({
+  repositoryRoot,
+  expectedSourceRevision: await liveSourceRevision(),
+  compile: compileLive,
+}))());
 
 /** The repository context with the staged catalog and manifest substituted. */
 async function stagedContext() {
@@ -211,6 +215,31 @@ function authoringFailure(run) {
   }
   return assert.fail('the scaffold unexpectedly succeeded');
 }
+
+test('E-G0.5-01: the repository context rejects a stale revision and a compile that differs from the declared bundle', async () => {
+  const sourceRevision = await liveSourceRevision();
+  assert.equal((await repositoryContext()).sourceRevision, sourceRevision);
+  const rejectsWith = (ruleId, options) => assert.rejects(
+    loadRepositoryAuthoringContext({ repositoryRoot, ...options }),
+    (error) => {
+      assert.ok(error instanceof AuthoringPolicyError);
+      assert.equal(error.ruleId, ruleId);
+      return true;
+    },
+  );
+  await rejectsWith('authoring.source.revision-stale', {
+    expectedSourceRevision: `sha256:${'0'.repeat(64)}`,
+    compile: compileLive,
+  });
+  // The injected compile is the one checked: a changed result is drift.
+  await rejectsWith('authoring.source.bundle-drift', {
+    expectedSourceRevision: sourceRevision,
+    compile: async (options) => {
+      const compiled = await compileLive(options);
+      return { ...compiled, bytes: `${compiled.bytes} ` };
+    },
+  });
+});
 
 test('E-BL1-02: a scaffold emits only canonical inputs under catalog/patterns and previews the manifest', () => {
   const preview = scaffoldPattern(posterGridInput());

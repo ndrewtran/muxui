@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { InteractionMotionFixture } from '../fixtures/interaction-motion-fixture.mjs';
-import { pageShell } from './harness.mjs';
+import { pageShell, withDeadline } from './harness.mjs';
 
 // The page and the motion readers that the interaction-motion-*.test.mjs files share.
 
@@ -42,7 +42,7 @@ export async function readMetrics(page, selector) {
 }
 
 export async function readDisclosureLayout(page, selector, { stableFrames = 0, padding } = {}) {
-  return page.locator(selector).evaluate(async (panel, options) => {
+  return withDeadline(page.locator(selector).evaluate(async (panel, options) => {
     const host = panel.parentElement;
     const content = panel.firstElementChild;
     if (!host || !content) throw new Error('Disclosure motion wrapper is incomplete.');
@@ -92,11 +92,11 @@ export async function readDisclosureLayout(page, selector, { stableFrames = 0, p
       previous = current;
     }
     throw new Error(`Disclosure layout did not settle: ${JSON.stringify(read())}`);
-  }, { stableFrames, padding });
+  }, { stableFrames, padding }), 10_000, `the disclosure layout of ${selector}`);
 }
 
 export async function captureDisclosureGroupMotion(page, triggerSelector, duration = 1150) {
-  return page.locator(triggerSelector).evaluate(async (trigger, sampleDuration) => {
+  return withDeadline(page.locator(triggerSelector).evaluate(async (trigger, sampleDuration) => {
     const group = trigger.closest('.muxui-disclosure-group');
     if (!group) throw new Error('Disclosure trigger is outside its group.');
     const rows = [...group.children].filter((row) => row.classList.contains('muxui-disclosure'));
@@ -134,7 +134,7 @@ export async function captureDisclosureGroupMotion(page, triggerSelector, durati
       frames.push(read());
     }
     return { before, immediate, frames, after: read() };
-  }, duration);
+  }, duration), duration + 10_000, `the disclosure group's motion from ${triggerSelector}`);
 }
 
 // Resolves with the in-flight geometry from the same frame that matched.

@@ -112,7 +112,11 @@ canonical source through `{ source }`:
   CSS from this API rather than copying the canonical seed definitions.
 - `validateThemeAuthoringDocument(document, { source })` checks identity,
   contract version, declared modes, token types, override policy, and Scale
-  assignment consistency.
+  assignment consistency, then compiles the document in every combination of
+  its declared modes, as `compileThemeAuthoringDocument` does. A document is
+  valid when each combination compiles; a cycle, including a page colour that
+  reads a surface fitted over it, is refused with the combination that closes
+  it (`... in colorScheme.dark`).
 - `serializeThemeAuthoringDocument(document, { source })` produces stable JSON.
 - `compileThemeAuthoringDocument(document, { source, target, modes,
   responsive, selector })` compiles a selected theme. Web selectors are `:root`
@@ -123,11 +127,17 @@ canonical source through `{ source }`:
   (default `[data-muxui-theme='<slug>']` from the document id; also `:root` or
   a class). The two dark blocks sit in a dark `@scope` that stops at the next
   nested scheme, so a scope without its own `data-muxui-color-scheme` follows
-  the scheme around it. The blocks declare the document's Scale colour assignments, every
-  token whose compiled value differs from the default theme's in any of the
-  four states, and every token that reads one of those, with values resolved.
-  A token a motion, density, direction or responsive block changes is refused
-  (`MUXUI_THEME_STYLESHEET_MODE_HIDDEN`). Returns `{ css, body, tokenIds,
+  the scheme around it. Each decision compares the document compiled in every
+  combination of its modes, responsive or not, with the default theme in the
+  same combination. The blocks declare the document's Scale colour
+  assignments, every token whose compiled value differs from the default's in
+  any combination, and every token that reads one of those there, with values
+  resolved. A declared token whose block value is not the document's in some
+  combination, or that a motion, density or responsive block of `styles.css`
+  would declare with another value, is refused
+  (`MUXUI_THEME_STYLESHEET_MODE_HIDDEN`, naming the combination each token was
+  found hidden in and, for a token the document does not set, the tokens it set
+  that it reads). Returns `{ css, body, tokenIds,
   diagnostics }`; React's build joins each preset's light blocks and gathers
   every preset's dark blocks into one dark scope.
 

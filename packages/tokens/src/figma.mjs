@@ -5,8 +5,8 @@
  * only Figma-led values are the stand-ins in `FIGMA_STAND_INS`.
  */
 import { canonicalDigest } from '@muxui/schema';
-import { compileScalePresetTheme, composedChannels } from './authoring.mjs';
-import { cssName, cssValue } from './core.mjs';
+import { compileScalePresetTheme } from './authoring.mjs';
+import { composedChannels, cssName, cssValue } from './core.mjs';
 import { TokenContractError, compileTokenGraph } from './index.mjs';
 
 export const FIGMA_EXPORT_FORMAT = 'muxui-figma-library-v1';
@@ -477,10 +477,10 @@ export function compileFigmaExport({ source }) {
       else return opaque(token.value) ? { id: current, weight } : undefined;
     }
   };
+  // A mixed colour keeps its unrounded channels, as CSS composes it; Figma stores floats.
   const composedRaw = (context, id) => {
-    const channels = composedChannels(context.tokens, id);
-    const hex = `#${[...channels.slice(0, 3), channels[3] * 255].map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
-    return { raw: hexToFigmaColor(hex) };
+    const [red, green, blue, alpha] = composedChannels(context.tokens, id);
+    return { raw: { r: round(red / 255), g: round(green / 255), b: round(blue / 255), a: round(alpha) } };
   };
   const themeForm = (context, id, collection) => {
     const token = context.tokens[id];
