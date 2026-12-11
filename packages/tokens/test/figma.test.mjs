@@ -58,9 +58,9 @@ test('the nine library collections keep their names, modes and variable counts',
     ['Icon colour', ['Default', 'Primary', 'Neutral', 'Ghost', 'Danger', 'Danger neutral', 'Danger ghost', 'Inverse']],
     ['Icon size', ['Default', 'Small', 'Medium and large']],
   ]);
-  // Counts per collection in the Figma library as last synced (1,343 variables).
+  // Counts per collection: the library as last synced (1,343 variables) plus the five Banner edge colours, which the next sync adds.
   assert.deepEqual(document.report.summary.variablesByCollection, {
-    primitives: 538, 'theme-monochrome': 59, theme: 59, color: 502, size: 56, typography: 65, motion: 61, 'icon-colour': 1, 'icon-size': 2,
+    primitives: 538, 'theme-monochrome': 59, theme: 59, color: 507, size: 56, typography: 65, motion: 61, 'icon-colour': 1, 'icon-size': 2,
   }, 'The library variable counts changed. If you added or removed a token, update these counts; '
     + 'the Figma library then needs a sync (packages/tokens/README.md, "Export to Figma").');
   for (const variable of document.variables) {

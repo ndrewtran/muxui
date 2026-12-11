@@ -71,11 +71,10 @@ export async function openSite(ready, signal) {
 	return { origin, browser, close };
 }
 
-// The Image example's picture comes from placehold.co and a Markdown example's from example.com. Every page answers them itself, as those
-// hosts do (a 1px PNG under the example's declared box, a 404), so that no load event waits on a host outside the machine. Chrome pauses
-// only these (Fetch patterns); a Playwright route would pause every request of the page and turn its cache off.
+// A Markdown example's picture comes from example.com. Every page answers it itself, as that host does (a 404), so that no load event
+// waits on a host outside the machine. Chrome pauses only these (Fetch patterns); a Playwright route would pause every request of the
+// page and turn its cache off.
 const remoteAnswers = {
-	'https://placehold.co/*': { responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'image/png' }], body: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGM4AwAAzgDN1GaQsAAAAABJRU5ErkJggg==' },
 	'https://example.com/*': { responseCode: 404 },
 };
 

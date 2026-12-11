@@ -67,6 +67,26 @@ test('compound Menu action ordering is Mux-owned and disabled cannot be overridd
   } finally { await act(async () => root.unmount()); env.restore(); }
 });
 
+// The README's context-coordinates use: a controlled Menu.Root with no Menu.Trigger, opened against a consumer's anchorRef.
+// React Aria's trigger warns in development when nothing pressable registers with it; with a Menu.Trigger and without, nothing warns.
+test('a controlled Menu.Root with anchorRef and no Menu.Trigger mounts without warnings', async () => {
+  const warnings = [];
+  const original = console.warn;
+  for (const withTrigger of [false, true]) {
+    console.warn = (...args) => warnings.push(args.join(' '));
+    const env = createDom('<button id="anchor" type="button">More</button><div id="root"></div>', { layoutStubs: true });
+    const container = createRoot(document.getElementById('root'));
+    const anchorRef = { current: document.getElementById('anchor') };
+    try {
+      await act(async () => container.render(h(Menu.Root, { open: true, onOpenChange: () => {} },
+        withTrigger && h(Menu.Trigger, null, 'Actions'),
+        h(Menu.Popup, { anchorRef, placement: 'bottom-end' }, h(Menu.List, { 'aria-label': 'More actions' }, h(Menu.Item, { id: 'copy' }, 'Copy link'))))));
+      assert.ok(document.querySelector('[role="menu"]'), 'the menu opens');
+    } finally { await act(async () => container.unmount()); env.restore(); console.warn = original; }
+  }
+  assert.deepEqual(warnings, []);
+});
+
 // A Menu.Item's own shouldCloseOnSelect is a declared prop that the item forwards as given. A boolean wins; left out or undefined, the
 // item follows its list, the list follows the root, and the root closes the menu unless it says otherwise.
 test('Menu.Item shouldCloseOnSelect overrides the list and the root, and unset it follows them', async () => {
