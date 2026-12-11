@@ -27,6 +27,8 @@ const withComponent = (change) => {
   return anatomy;
 };
 const resolveOne = (anatomy, record = catalogRecord) => resolveAnatomy(anatomy, { catalogRecord: record, reactTypes })[0];
+// A child frame of the synthetic root that SLOT properties can reference.
+const content = { id: 'content', parent: 'root', node: 'FRAME', selector: '.muxui-button__content', bind: [] };
 
 test('anatomy validation names the family, component and field of each structural error', () => {
   validateAnatomyShape(syntheticAnatomy());
@@ -46,6 +48,10 @@ test('anatomy validation names the family, component and field of each structura
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[2], of: 'lucide/x' }] })), /button\.Button\.label\.of: belongs to INSTANCE parts/u);
   rejects(withComponent(({ parts }) => ({ parts: [{ ...parts[0], bind: ['paint'] }] })), /button\.Button\.root\.bind: must list bind groups/u);
   rejects(withComponent(({ parts }) => ({ parts: [{ ...parts[0], modes: [{ collection: 'Icon colour' }] }] })), /button\.Button\.root\.modes/u);
+  // The spec draws a transform as a frame's size and rotation, so only frames bind it.
+  validateAnatomyShape(withComponent(({ parts }) => ({ parts: [{ ...parts[0], bind: [...parts[0].bind, 'transform'] }, ...parts.slice(1)] })));
+  rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], bind: ['size', 'transform'] }, parts[2]] })), /button\.Button\.icon\.bind: only a FRAME part can bind transform/u);
+  rejects(withComponent(({ parts }) => ({ parts: [parts[0], parts[1], { ...parts[2], bind: ['text', 'transform'] }] })), /button\.Button\.label\.bind: only a FRAME part can bind transform/u);
 });
 
 test('states are a grammar of generator interactions and record semantics, targets and scenarios', () => {
@@ -75,12 +81,17 @@ test('states are a grammar of generator interactions and record semantics, targe
   rejects(state([], { semantics: { focused: {} } }), /focused is defined twice/u);
   rejects(state([], { partEffects: { pressed: [{ part: 'missing', attributes: ['data-x'] }] } }), /partEffects\.pressed: must list \{ part, attributes \}/u);
   rejects(withComponent(() => ({ states: undefined, rest: undefined, stateTarget: undefined })), /button\.Button\.semantics: needs states/u);
+  // A compound lists semantics and scenarios, then the target, then interactions.
+  validateAnatomyShape(state([['disabled', 'field', 'hovered'], ['checked', 'disabled', 'pressed']], { targets: { field: '.x' }, scenarios: { checked: {} } }));
+  rejects(state([['hovered', 'disabled']]), /states\[1\]: hovered-disabled must list semantics and scenarios first, then the target, then interactions/u);
+  rejects(state([['field', 'disabled', 'hovered']], { targets: { field: '.x' } }), /states\[1\]: field-disabled-hovered must list semantics/u);
+  rejects(state([['hovered', 'field']], { targets: { field: '.x' } }), /states\[1\]: hovered-field must list semantics/u);
   // Semantic segments must be catalog states; `invalid` is not one of the synthetic Button's.
   assert.throws(() => resolveOne(state(['invalid'], { semantics: { invalid: { invalid: true } } })), isAnatomyError(/button\.Button\.semantics\.invalid: is not in the catalog record's states \(idle, disabled\)/u));
 });
 
 test('variant and component property names are unique, designer-facing, and reference the right part kind', () => {
-  const property = (properties, change = {}) => withComponent(() => ({ properties, ...change }));
+  const property = (properties, change = {}) => withComponent(({ parts }) => ({ parts: [...parts, content], properties, ...change }));
   validateAnatomyShape(property([{ name: 'Label', type: 'TEXT', part: 'label' }, { name: 'Show icon', type: 'BOOLEAN', part: 'icon', default: true }, { name: 'Icon', type: 'INSTANCE_SWAP', part: 'icon', default: 'lucide/check', preferred: ['lucide/x'] }]));
   rejects(property([{ name: 'Variant', type: 'TEXT', part: 'label' }]), /properties\[0\]\.name: Variant is also axes\[0\]/u);
   rejects(property([{ name: 'State', type: 'BOOLEAN', part: 'icon', default: true }]), /State is also states/u);
@@ -89,11 +100,14 @@ test('variant and component property names are unique, designer-facing, and refe
   rejects(property([{ name: 'leading-icon', type: 'BOOLEAN', part: 'icon', default: true }]), /leading-icon reads as a CSS class/u);
   rejects(property([{ name: 'presentation', type: 'SLOT', part: 'root' }]), /presentation is an ARIA role/u);
   rejects(property([{ name: 'Label#1:50', type: 'TEXT', part: 'label' }]), /must not contain #/u);
-  rejects(property([{ name: 'Label', type: 'TEXT', part: 'root' }]), /a TEXT property references a TEXT part/u);
+  rejects(property([{ name: 'Label', type: 'TEXT', part: 'content' }]), /a TEXT property references a TEXT part/u);
+  // The applier builds properties on child layers only.
+  rejects(property([{ name: 'Content', type: 'SLOT', part: 'root' }]), /properties\[0\]\.part: root is the root, which the applier does not build properties on/u);
+  rejects(property([{ name: 'Show', type: 'BOOLEAN', part: 'root', default: true }]), /properties\[0\]\.part: root is the root/u);
   rejects(property([{ name: 'Icon', type: 'INSTANCE_SWAP', part: 'label', default: 'lucide/x' }]), /an INSTANCE_SWAP property references an INSTANCE part/u);
   rejects(property([{ name: 'Show', type: 'BOOLEAN', part: 'icon' }]), /a BOOLEAN property needs a boolean default/u);
-  rejects(property([{ name: 'Content', type: 'SLOT', part: 'root', default: { instanceOf: 'button/Button', count: 0 } }]), /slot content is \{ instanceOf, count, values\?\(index\) \}/u);
-  rejects(property([{ name: 'Content', type: 'SLOT', part: 'root' }, { name: 'More', type: 'SLOT', part: 'root' }]), /root already references a SLOT property/u);
+  rejects(property([{ name: 'Content', type: 'SLOT', part: 'content', default: { instanceOf: 'button/Button', count: 0 } }]), /slot content is \{ instanceOf, count, values\?\(index\) \}/u);
+  rejects(property([{ name: 'Content', type: 'SLOT', part: 'content' }, { name: 'More', type: 'SLOT', part: 'content' }]), /content already references a SLOT property/u);
   rejects(property([{ name: 'Label', type: 'TEXT', part: 'label', preferred: ['lucide/x'] }]), /only instance swaps and slots take preferred values/u);
   rejects(withComponent(({ axes }) => ({ axes: [...axes, { name: 'tab', values: { a: {}, b: {} } }] })), /axes\[1\]: tab is an ARIA role/u);
 });
@@ -145,15 +159,21 @@ test('instance parts name a record\'s component or a Lucide icon, and glyph name
   const icon = resolved.anatomy.parts[1];
   assert.equal(glyphName(icon, resolved.variants[0]), 'lucide-check');
   const nested = withComponent(({ parts }) => ({
-    parts: [parts[0], { ...parts[1], of: (variant) => (variant.axes.variant === 'ghost' ? 'tag-group/Tag' : 'button/Button'), values: { State: 'idle' } }],
-    properties: [{ name: 'Content', type: 'SLOT', part: 'root', default: { instanceOf: 'tabs/Tab', count: 2, values: (index) => ({ Selected: String(index === 0) }) } }],
+    parts: [parts[0], { ...parts[1], of: (variant) => (variant.axes.variant === 'ghost' ? 'tag-group/Tag' : 'button/Button'), values: { State: 'idle' } }, content],
+    properties: [{ name: 'Content', type: 'SLOT', part: 'content', default: { instanceOf: 'tabs/Tab', count: 2, values: (index) => ({ Selected: String(index === 0) }) } }],
   }));
   const set = resolveOne(nested);
   assert.equal(glyphName(set.anatomy.parts[1], set.variants[0]), undefined);
   assert.deepEqual(unknownInstanceTargets([set]), ['tabs/Tab', 'tag-group/Tag']);
-  // Foundations helpers, like Lucide icons, are not records.
-  const helper = resolveOne(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], of: 'foundations/Icon / muxui-button__icon' }] })));
-  assert.deepEqual(unknownInstanceTargets([helper]), []);
+  // Foundations helpers are named only in the library snapshot: the applier cannot build them, so no record may instance one.
+  const helper = 'foundations/Icon / muxui-button__icon';
+  const foundations = /names a Foundations helper, which the applier cannot build yet/u;
+  rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], of: helper }] })), /button\.Button\.icon\.of: foundations\/Icon .* names a Foundations helper/u);
+  assert.throws(() => resolveOne(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], of: (variant) => (variant.axes.variant === 'ghost' ? helper : 'lucide/check') }] }))), isAnatomyError(/button\.Button\.icon\.of: foundations\/Icon .* for variant=ghost,state=rest names a Foundations helper/u));
+  const property = (properties) => withComponent(({ parts }) => ({ parts: [...parts, content], properties }));
+  rejects(property([{ name: 'Icon', type: 'INSTANCE_SWAP', part: 'icon', default: helper }]), foundations);
+  rejects(property([{ name: 'Icon', type: 'INSTANCE_SWAP', part: 'icon', default: 'lucide/check', preferred: ['lucide/x', helper] }]), foundations);
+  rejects(property([{ name: 'Content', type: 'SLOT', part: 'content', default: { instanceOf: helper, count: 1 } }]), foundations);
   assert.throws(() => resolveOne(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], values: () => ({ State: 1 }) }] }))), isAnatomyError(/button\.Button\.icon\.values: returned no variant values/u));
 });
 

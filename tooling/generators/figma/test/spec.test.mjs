@@ -146,9 +146,10 @@ test('a set compiles its component properties, the layers that reference them, e
     properties: [
       { name: 'Label', type: 'TEXT', part: 'label' },
       { name: 'Show icon', type: 'BOOLEAN', part: 'icon', default: false },
-      { name: 'Content', type: 'SLOT', part: 'root', default: { instanceOf: 'button/Button', count: 2, values: (index) => ({ Variant: index ? 'ghost' : 'primary' }) } },
+      { name: 'Content', type: 'SLOT', part: 'content', default: { instanceOf: 'button/Button', count: 2, values: (index) => ({ Variant: index ? 'ghost' : 'primary' }) } },
     ],
   });
+  component.parts.push({ id: 'content', parent: 'root', node: 'FRAME', selector: '.muxui-button__content', bind: [] });
   component.parts[1] = { ...component.parts[1], of: 'tag-group/Tag', values: (variant) => ({ State: variant.state === 'disabled' ? 'disabled' : 'idle' }), expose: true, modes: [{ collection: 'Icon colour', mode: (variant) => variant.axes.variant }] };
   const [item] = resolveAnatomy(anatomy, { catalogRecord, reactTypes });
   const [set] = compileComponentSpec({ resolvedSets: [item], measurements: [syntheticMeasurement(item)], source, exported }).families;
@@ -161,8 +162,8 @@ test('a set compiles its component properties, the layers that reference them, e
   ]);
   const variant = (key) => set.variants.find((candidate) => candidate.key === key);
   const root = variant('variant=ghost,selected=true,state=hovered').node;
-  const [icon, label] = root.children.filter(({ part }) => part === 'icon' || part === 'label');
-  assert.deepEqual(root.componentPropertyReferences, { slotContentId: 'Content' });
+  const [icon, label, content] = root.children.filter(({ part }) => ['icon', 'label', 'content'].includes(part));
+  assert.deepEqual([root.componentPropertyReferences, content.componentPropertyReferences], [undefined, { slotContentId: 'Content' }]);
   assert.deepEqual([icon.type, icon.of, icon.values, icon.expose, icon.modes, icon.componentPropertyReferences], ['INSTANCE', 'tag-group/Tag', { State: 'idle' }, true, [{ collection: 'Icon colour', mode: 'ghost' }], { visible: 'Show icon' }]);
   assert.deepEqual(label.componentPropertyReferences, { characters: 'Label' });
   // Rows are catalog-axis combinations; columns are record-axis values times states.

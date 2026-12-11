@@ -178,6 +178,9 @@ const ARIA_ROLES = new Set(`alert alertdialog application article banner blockqu
 // Kebab, BEM or `muxui` names: a CSS class, not a designer-facing name.
 const CSS_CLASS = /^\.?(?:muxui|[a-z][a-z0-9]*(?:(?:-|--|__)[a-z0-9]+)+$)/u;
 
+/** The longhands whose computed values the spec reads to draw a transform. */
+export const TRANSFORM_LONGHANDS = BIND_LONGHANDS.transform;
+
 /**
  * Longhands measured for a part: its bind groups plus opacity, which CSS can
  * apply to any part (a disabled field dims its label, for example).
@@ -196,9 +199,15 @@ export class AnatomyError extends Error {
 }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
-// `<family>/<component name>`, `foundations/<helper name>` or `lucide/<icon>`: the family is the
-// text before the first `/`, and library component names may contain `/` (`Structural icon / …`).
+// `<family>/<component name>` or `lucide/<icon>`: the family is the text before the first `/`, and
+// library component names may contain `/` (`Structural icon / …`).
 const INSTANCE_OF = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[^,=]+$/u;
+// Library helpers are named `foundations/<helper name>` only in the library snapshot: the applier
+// cannot find them yet, so a record may not instance one.
+const FOUNDATIONS = 'foundations/';
+const FOUNDATIONS_PROBLEM = 'names a Foundations helper, which the applier cannot build yet; instance a record\'s component or a Lucide icon';
+const isInstanceOf = (value) => typeof value === 'string' && INSTANCE_OF.test(value) && !value.startsWith(FOUNDATIONS);
+const ofProblem = (value) => (typeof value === 'string' && value.startsWith(FOUNDATIONS) ? FOUNDATIONS_PROBLEM : undefined);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isSelector = (value) => ['string', 'function'].includes(typeof value);
 
@@ -220,6 +229,9 @@ function stateSegments(spec) {
 }
 
 // The segment vocabulary of a component: generator interactions plus record semantics, targets and scenarios.
+// Compound segments run semantics and scenarios first, then the target, then interactions.
+const SEGMENT_ORDER = Object.freeze({ semantic: 0, scenario: 0, target: 1, interaction: 2 });
+
 function vocabulary(component) {
   const groups = { semantic: component.semantics, target: component.targets, scenario: component.scenarios };
   const words = new Map(Object.keys(STATE_EFFECTS).map((word) => [word, 'interaction']));
@@ -304,11 +316,15 @@ function validateComponent(component, fail) {
     claim(property.name, `${at}.name`);
     const part = parts.get(property.part);
     if (!part) fail(`${at}.part`, `${property.part} is not a part`);
+    if (part === component.parts[0]) fail(`${at}.part`, `${property.part} is the root, which the applier does not build properties on; reference a child part`);
     const reference = `${property.part}.${PROPERTY_TYPES[property.type]}`;
     if (referenced.has(reference)) fail(`${at}.part`, `${property.part} already references a ${property.type} property`);
     referenced.add(reference);
-    const isOf = (value) => typeof value === 'string' && INSTANCE_OF.test(value);
-    if (property.preferred !== undefined && (!['INSTANCE_SWAP', 'SLOT'].includes(property.type) || !Array.isArray(property.preferred) || !property.preferred.every(isOf))) {
+    if (['INSTANCE_SWAP', 'SLOT'].includes(property.type)) {
+      const targets = [property.default, property.default?.instanceOf, ...(Array.isArray(property.preferred) ? property.preferred : [])];
+      for (const of of targets) if (ofProblem(of)) fail(at, `${of} ${FOUNDATIONS_PROBLEM}`);
+    }
+    if (property.preferred !== undefined && (!['INSTANCE_SWAP', 'SLOT'].includes(property.type) || !Array.isArray(property.preferred) || !property.preferred.every(isInstanceOf))) {
       fail(`${at}.preferred`, 'only instance swaps and slots take preferred values, each <family>/<component> or lucide/<icon>');
     }
     if (property.type === 'TEXT') {
@@ -318,11 +334,11 @@ function validateComponent(component, fail) {
       if (typeof property.default !== 'boolean') fail(`${at}.default`, 'a BOOLEAN property needs a boolean default');
     } else if (property.type === 'INSTANCE_SWAP') {
       if (part.node !== 'INSTANCE') fail(`${at}.part`, 'an INSTANCE_SWAP property references an INSTANCE part');
-      if (!isOf(property.default)) fail(`${at}.default`, 'must be <family>/<component> or lucide/<icon>');
+      if (!isInstanceOf(property.default)) fail(`${at}.default`, 'must be <family>/<component> or lucide/<icon>');
     } else {
       if (part.node !== 'FRAME') fail(`${at}.part`, 'a SLOT property references a FRAME part');
       const content = property.default;
-      if (content !== undefined && (!isObject(content) || !isOf(content.instanceOf) || !Number.isInteger(content.count) || content.count < 1 || (content.values !== undefined && typeof content.values !== 'function'))) {
+      if (content !== undefined && (!isObject(content) || !isInstanceOf(content.instanceOf) || !Number.isInteger(content.count) || content.count < 1 || (content.values !== undefined && typeof content.values !== 'function'))) {
         fail(`${at}.default`, 'slot content is { instanceOf, count, values?(index) }');
       }
     }
@@ -367,6 +383,9 @@ function validateStates(component, fail) {
     if (new Set(segments).size !== segments.length) fail(at, 'repeats a segment');
     const targets = kinds.filter((kind) => kind === 'target').length;
     if (targets > 1 || (targets === 1 && !kinds.includes('interaction'))) fail(at, 'a target segment needs an interaction and comes once');
+    if (kinds.some((kind, position) => position > 0 && SEGMENT_ORDER[kind] < SEGMENT_ORDER[kinds[position - 1]])) {
+      fail(at, `${name} must list semantics and scenarios first, then the target, then interactions`);
+    }
   });
 }
 
@@ -385,8 +404,11 @@ function validateParts(component, fail) {
       fail(`${part.id}.bind`, `must list bind groups from ${BIND_GROUPS.join(', ')}`);
     }
     if (part.node === 'TEXT' && !part.bind.includes('text')) fail(`${part.id}.bind`, 'a TEXT part must bind text');
+    // The spec draws a transform as a frame's size and rotation; TEXT and INSTANCE layers would drop it.
+    if (part.node !== 'FRAME' && part.bind.includes('transform')) fail(`${part.id}.bind`, 'only a FRAME part can bind transform');
     if (part.node === 'INSTANCE') {
-      if (!(typeof part.of === 'function' || (typeof part.of === 'string' && INSTANCE_OF.test(part.of)))) fail(`${part.id}.of`, 'an INSTANCE part names <family>/<component> or lucide/<icon>, or a function of the variant');
+      if (ofProblem(part.of)) fail(`${part.id}.of`, `${part.of} ${FOUNDATIONS_PROBLEM}`);
+      if (!(typeof part.of === 'function' || isInstanceOf(part.of))) fail(`${part.id}.of`, 'an INSTANCE part names <family>/<component> or lucide/<icon>, or a function of the variant');
       if (part.values !== undefined && !(typeof part.values === 'function' || isObject(part.values))) fail(`${part.id}.values`, 'must map variant properties to values, or be a function of the variant');
       if (part.expose !== undefined && typeof part.expose !== 'boolean') fail(`${part.id}.expose`, 'must be a boolean');
     } else {
@@ -591,7 +613,8 @@ export function resolveAnatomy(anatomy, sources) {
         if (typeof selector !== 'string' || !selector) fail(`${part.id}.selector`, `returned no selector for ${variant.key}`);
         if (part.node === 'INSTANCE') {
           const of = instanceOf(part, variant);
-          if (typeof of !== 'string' || !INSTANCE_OF.test(of)) fail(`${part.id}.of`, `returned no <family>/<component> for ${variant.key}`);
+          if (ofProblem(of)) fail(`${part.id}.of`, `${of} for ${variant.key} ${FOUNDATIONS_PROBLEM}`);
+          if (!isInstanceOf(of)) fail(`${part.id}.of`, `returned no <family>/<component> for ${variant.key}`);
           const values = instanceValues(part, variant);
           if (!isObject(values) || Object.values(values).some((value) => typeof value !== 'string')) fail(`${part.id}.values`, `returned no variant values for ${variant.key}`);
         }
@@ -628,7 +651,7 @@ export function resolveAnatomy(anatomy, sources) {
 /**
  * The `<family>/<component>` instance targets of resolved sets (parts and
  * instance-swap or slot properties) that name no resolved set. Lucide icons
- * and Foundations helpers are not records and are left out.
+ * are not records and are left out.
  * @param {ReturnType<typeof resolveAnatomy>} sets
  */
 export function unknownInstanceTargets(sets) {
@@ -643,7 +666,7 @@ export function unknownInstanceTargets(sets) {
       for (const of of [property.type === 'INSTANCE_SWAP' ? property.default : property.default?.instanceOf, ...(property.preferred ?? [])]) if (of) named.add(of);
     }
   }
-  return [...named].filter((of) => !of.startsWith('lucide/') && !of.startsWith('foundations/') && !known.has(of)).sort();
+  return [...named].filter((of) => !of.startsWith('lucide/') && !known.has(of)).sort();
 }
 
 /** Selector for a part or the state target in one variant. */

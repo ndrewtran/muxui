@@ -256,7 +256,7 @@ export function syntheticMeasurement(resolved, override = () => undefined) {
         const longhands = partLonghands(part);
         const properties = {};
         for (const longhand of longhands) {
-          properties[longhand] = Object.fromEntries(MODES.map(({ key }) => [key, override(variant, part.id, longhand, key) ?? facts[part.id][longhand] ?? { kind: 'none' }]));
+          properties[longhand] = Object.fromEntries(MODES.map(({ key }) => [key, override(variant, part.id, longhand, key) ?? facts[part.id]?.[longhand] ?? { kind: 'none' }]));
         }
         parts[part.id] = { properties, ...(part.node === 'TEXT' ? { text: 'Button' } : {}), ...(glyphName(part, variant) ? { glyph: glyphName(part, variant) } : {}) };
       }
