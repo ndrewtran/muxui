@@ -762,7 +762,8 @@ interface PopoverSurfaceProps {
 function revealFocusInScrollPadding(event: FocusEvent<HTMLElement>) {
   const scroller = event.currentTarget.closest<HTMLElement>('.muxui-popover, .muxui-preview-trigger');
   const target = event.target;
-  if (!scroller || target === scroller || !scroller.contains(target)) return;
+  // A preview card's content, its Tab stop, is taller than the card; scrolling it into view would scroll the page.
+  if (!scroller || target === scroller || target === event.currentTarget || !scroller.contains(target)) return;
   const style = getComputedStyle(scroller);
   const top = scroller.getBoundingClientRect().top + scroller.clientTop;
   const rect = target.getBoundingClientRect();
@@ -785,33 +786,35 @@ function hasTabbable(element: HTMLElement) {
 const TABBABLE_ATTRIBUTES = ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable', 'class', 'style', 'open', 'type', 'controls'];
 
 /**
- * Gives a scrolling overlay surface a tab stop while its content overflows and holds nothing Tab can reach (#572), so
- * the keyboard can reach and scroll it. The surface's height is min(content, the cap React Aria sets), so a change that
- * crosses the overflow threshold resizes the surface itself and one ResizeObserver on it is enough. Its first report
- * also corrects a first measure taken before React Aria clamps the positioner.
+ * Whether a scrolling overlay surface needs a tab stop: while it overflows and its content holds nothing Tab can reach
+ * (#572), so the keyboard can reach and scroll it. The stop goes on the surface itself or, in a preview card, on the
+ * content inside it, which is what `contentRef` names and what is searched. The surface's height is min(content, the
+ * cap React Aria sets), so a change that crosses the overflow threshold resizes the surface itself and one
+ * ResizeObserver on it is enough. Its first report also corrects a first measure taken before React Aria clamps it.
  * Only vertical overflow counts: content that overflows only sideways does not create a stop.
  * A surface given a fixed height is measured the same way, but its box no longer resizes as content crosses the
  * threshold, so text edited inside an existing node (not observed) updates the stop only at the next resize or
  * observed mutation.
  */
-function useScrollTabStop(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+function useScrollTabStop(surfaceRef: RefObject<HTMLElement | null>, contentRef: RefObject<HTMLElement | null>, enabled: boolean) {
   const [tabStop, setTabStop] = React.useState(false);
   React.useEffect(() => {
-    const element = ref.current;
-    if (!enabled || !element) return undefined;
+    const surface = surfaceRef.current;
+    const content = contentRef.current;
+    if (!enabled || !surface || !content) return undefined;
     // One pixel of slack keeps rounding from adding a stop.
-    const update = () => setTabStop(element.scrollHeight - element.clientHeight > 1 && !hasTabbable(element));
+    const update = () => setTabStop(surface.scrollHeight - surface.clientHeight > 1 && !hasTabbable(content));
     update();
     const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    resizeObserver?.observe(element);
+    resizeObserver?.observe(surface);
     const mutationObserver = new MutationObserver(update);
-    mutationObserver.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: TABBABLE_ATTRIBUTES });
+    mutationObserver.observe(content, { subtree: true, childList: true, attributes: true, attributeFilter: TABBABLE_ATTRIBUTES });
     return () => {
       resizeObserver?.disconnect();
       mutationObserver.disconnect();
       setTabStop(false);
     };
-  }, [ref, enabled]);
+  }, [surfaceRef, contentRef, enabled]);
   return enabled && tabStop;
 }
 
@@ -885,7 +888,7 @@ function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCaptur
   useOpenerFocusFallback();
   // A modal surface takes the stop too: it takes focus when it opens, but axe and Shift+Tab need it in the Tab order. A
   // surface that loses the stop while focused keeps focus, since only the tab index changes.
-  const tabStop = useScrollTabStop(surfaceRef, open);
+  const tabStop = useScrollTabStop(surfaceRef, surfaceRef, open);
   React.useEffect(() => {
     const surface = surfaceRef.current;
     if (modal && surface && !surface.contains(surface.ownerDocument.activeElement)) {
@@ -1492,13 +1495,27 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
       setPoint: () => {},
     };
     const popoverContext = { trigger: 'PreviewTrigger', triggerRef: preview.triggerRef, ref: preview.popoverRef, isNonModal: true, ...popoverProps };
+    // React Aria writes tabIndex -1 on the card and its Tab from the trigger looks only inside it, so a card whose text
+    // scrolls puts its Tab stop on the content. The card draws the ring, as the content scrolls with the text.
+    const contentRef = React.useRef<HTMLDivElement>(null);
+    const tabStop = useScrollTabStop(preview.popoverRef, contentRef, adapter.isOpen && popover !== null);
+    // Tab from the trigger moves into the card as React Aria's does, but without scrolling: WebKit lines up the top of
+    // focused content taller than the viewport with the viewport's, scrolling the page, which closes the card.
+    const onTriggerKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'Tab' && !event.shiftKey && tabStop && contentRef.current) {
+        event.preventDefault();
+        contentRef.current.focus({ preventScroll: true });
+        return;
+      }
+      triggerProps.onKeyDown?.(event);
+    };
     const onContentFocus = (event: FocusEvent<HTMLElement>) => {
       preview.onFocus(event);
       revealFocusInScrollPadding(event);
     };
     return React.createElement(AriaOverlayTriggerStateContext.Provider, { value: overlayState },
       React.createElement(AriaPopoverContext.Provider, { value: popoverContext },
-        React.createElement(FocusableProvider, { ...triggerProps, ref: preview.triggerRef }, pressableTrigger(normalizedTrigger)),
+        React.createElement(FocusableProvider, { ...triggerProps, onKeyDown: onTriggerKeyDown, ref: preview.triggerRef }, pressableTrigger(normalizedTrigger)),
         React.createElement(AriaPopover, {
           ...props,
           ref: setPopoverRef,
@@ -1515,7 +1532,7 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
           // focus stays on the trigger until Tab moves into the preview.
           'aria-label': ariaLabel,
           'aria-labelledby': ariaLabelledby,
-        }, React.createElement('div', { className: 'muxui-preview-trigger__content', onFocus: onContentFocus, onBlur: preview.onBlur },
+        }, React.createElement('div', { ref: contentRef, className: 'muxui-preview-trigger__content', ...(tabStop && { tabIndex: 0, role: 'document' }), onFocus: onContentFocus, onBlur: preview.onBlur, onKeyDown: containScrollKeys },
           React.createElement(PreviewAncestorsContext.Provider, { value: preview.nestedAncestors }, children)))));
   });
   component.displayName = 'PreviewTrigger';

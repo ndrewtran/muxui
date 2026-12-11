@@ -37,7 +37,7 @@ Keeping something the user needs only in the preview. It appears only on hover, 
 
 ## Keyboard and focus
 
-Opening the preview does not move focus: a keyboard user stays on the trigger, and a user typing elsewhere keeps typing. When the preview holds something focusable, Tab moves into it, and Escape closes the preview and returns focus to the trigger. The PreviewTrigger with a focusable control example puts a Button in the preview.
+Opening the preview on hover or keyboard focus does not move focus: a keyboard user stays on the trigger, and a user typing elsewhere keeps typing. A touch long press moves focus into the preview, so a screen reader reads it. When the preview holds something focusable, Tab moves into it, and Escape closes the preview and returns focus to the trigger. When it holds only text that scrolls, the text is itself a Tab stop, so the keyboard can scroll it. The PreviewTrigger with a focusable control example puts a Button in the preview.
 
 ## Disabled previews
 
