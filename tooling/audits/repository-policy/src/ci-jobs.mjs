@@ -78,9 +78,10 @@ const SINGLE_FILES = new Set([
 ]);
 /**
  * Files a local run runs one at a time before the pool. code-block-highlight holds a time budget that failed under
- * load and passed alone. The Figma Chrome measurements are the slowest file here (64-76 s alone) and reached the
- * two-minute limit inside the pool on a busy machine; they run only where MUXUI_CHROME_EXECUTABLE is given, so CI,
- * which gives no Chrome path, skips them. In CI each is an ordinary task.
+ * load and passed alone. The Figma Chrome measurement reached the two-minute limit inside the pool on a busy machine
+ * when it measured all of Button (64-76 s alone); it now measures a sample, about 11 s alone under load. The Figma
+ * Chrome tests run only where MUXUI_CHROME_EXECUTABLE is given, so CI, which gives no Chrome path, skips them. In CI
+ * each is an ordinary task.
  */
 const LOCAL_EXCLUSIVE_FILES = new Set([
   'packages/react/test/code-block-highlight.test.mjs',
@@ -101,7 +102,7 @@ export function withoutGitRedirects(env = process.env) {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !GIT_REDIRECT.test(name)));
 }
 // The full Storybook audit, as CI's storybook jobs run it.
-const storybookEnv = { MUXUI_STORYBOOK_AUDIT_EVENT: 'check:all', MUXUI_STORYBOOK_AUDIT_FORCE: '1', MUXUI_STORYBOOK_A11Y_WORKERS: '2', MUXUI_STORYBOOK_COLORS_WORKERS: '2' };
+const storybookEnv = { MUXUI_STORYBOOK_AUDIT_EVENT: 'check:all', MUXUI_STORYBOOK_AUDIT_FORCE: '1', MUXUI_STORYBOOK_A11Y_WORKERS: '2' };
 
 const isTestFile = (path) => /\.test\.[cm]?[jt]sx?$/u.test(path);
 

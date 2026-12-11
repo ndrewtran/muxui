@@ -252,7 +252,7 @@ const r16IconCases = [
     ['lucide-x', 'Close navigation'],
   ]],
   ['MultiSelect', () => h(MultiSelect.Root, { label: 'Technologies', items: r16Items, showSearch: true, defaultSelectedKeys: new Set(['react']) }, (item) => h(MultiSelect.Item, { id: item.id, textValue: item.label }, item.label)), ['.muxui-multi-select__trigger'], [
-    ['lucide-chevron-down', 'Technologies'],
+    ['lucide-chevron-down', '1 selected Technologies'],
     ['lucide-search', null],
   ]],
   ['PaymentInput', () => h(PaymentInput.Root, null, h(PaymentInput.Label, null, 'Card number'), h(PaymentInput.Group, null, h(PaymentInput.Input, { inputMode: 'numeric' }), h(PaymentInput.CardIcon))), [], [

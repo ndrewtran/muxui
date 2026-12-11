@@ -124,7 +124,7 @@ opaque neutral steps (raised `semantic.color.neutral-10`, subtle
 transparency at the strength that paints the former step on
 `semantic.surface.background`: `semantic.color.neutral-30` at 12.6% in light
 and 4.7% in dark for raised, 21.1% and 14.4% for subtle, 65.2% in light for
-track, and `semantic.color.neutral-60` at 79.8% for the dark track, which keeps
+track, and `semantic.color.neutral-60` at 79.9% for the dark track, which keeps
 at least the former track's contrast against the page. On the page they land
 within 4/255 of their former colours in the default theme; on canvas, inside a subtle or
 raised panel, or on a strong surface they tint what is under them. Their CSS

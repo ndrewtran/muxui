@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { canonicalJson } from '@muxui/schema';
 import { compileTokenGraph, webThemeFromGraph } from '@muxui/tokens';
-import { compileScalePresetTheme, compileThemeStylesheet } from '@muxui/tokens/authoring';
+import { compileScalePresetTheme, compileThemeStylesheet, modeBlockTokens } from '@muxui/tokens/authoring';
 import { cssName, cssValue } from '@muxui/tokens/core';
 import { deriveApis, syncDerivedApis, withDerivedApi } from '../api-extraction/derived-apis.mjs';
 import { compileCatalog } from '../../catalog/src/compiler.mjs';
@@ -225,48 +225,6 @@ function themeBundle(options = {}) {
   return { theme, graph, declarations: cssDeclarations, values };
 }
 
-function changedTokenIds(base, variant) {
-  const changed = new Set();
-  for (const [id, token] of Object.entries(variant.graph.tokens)) {
-    const prefix = cssName(id);
-    const names = [`${prefix}`, `${prefix}-duration`, `${prefix}-easing`];
-    if (token.type === 'transition' && token.value.spring) {
-      names.push(
-        `${prefix}-spring-visual-duration`,
-        `${prefix}-spring-duration`,
-        `${prefix}-spring-easing`,
-        `${prefix}-spring-bounce`,
-      );
-    }
-    if (names.some((name) => base.declarations.get(name) !== variant.declarations.get(name))) changed.add(id);
-  }
-  return changed;
-}
-
-function dependentClosure(seedIds, ...graphs) {
-  const dependents = new Map();
-  for (const graph of graphs) {
-    for (const [id, dependencies] of Object.entries(graph.dependencies)) {
-      for (const dependency of dependencies) {
-        const ids = dependents.get(dependency) ?? [];
-        ids.push(id);
-        dependents.set(dependency, ids);
-      }
-    }
-  }
-  const closure = new Set(seedIds);
-  const pending = [...closure];
-  while (pending.length > 0) {
-    const id = pending.pop();
-    for (const dependent of dependents.get(id) ?? []) {
-      if (closure.has(dependent)) continue;
-      closure.add(dependent);
-      pending.push(dependent);
-    }
-  }
-  return closure;
-}
-
 function serializeDeclarations(bundle, tokenIds) {
   return [...tokenIds].sort((left, right) => left.localeCompare(right)).flatMap((id) => {
     const token = bundle.graph.tokens[id];
@@ -291,50 +249,34 @@ function deltaBlock(selector, bundle, tokenIds, emptyComment) {
   return `${selector} {\n${values}\n}`;
 }
 
-const axes = [
-  ['colorScheme', ['light', 'dark']],
-  ['contrast', ['standard', 'more']],
-  ['motion', ['full', 'reduced']],
-  ['density', ['comfortable', 'compact']],
-];
+const axes = ['colorScheme', 'contrast', 'motion', 'density'];
 const baseTheme = themeBundle();
-const responsiveTheme = themeBundle({ responsive: true });
-const responsiveChanges = dependentClosure(
-  changedTokenIds(baseTheme, responsiveTheme),
-  baseTheme.graph,
-  responsiveTheme.graph,
-);
+// One bundle per set of modes; modeBlockTokens picks each block's tokens from their graphs.
+const bundles = new Map();
+function bundleFor(modes, responsive) {
+  const key = JSON.stringify([modes, responsive]);
+  if (!bundles.has(key)) bundles.set(key, themeBundle({ modes, responsive }));
+  return bundles.get(key);
+}
+const blockTokens = modeBlockTokens(tokenSource, (modes, responsive) => bundleFor(modes, responsive).graph, axes);
 const responsiveBlock = deltaBlock(
   '[data-muxui-responsive]',
-  responsiveTheme,
-  responsiveChanges,
+  bundleFor(tokenSource.theme.defaultModes, true),
+  blockTokens.get('responsive'),
   'canonical theme has no responsive token delta',
 );
-const modeBlocks = axes.flatMap(([axis, values]) => {
-  const variants = values.map((value) => [value, themeBundle({ modes: { [axis]: value } })]);
-  const variantGraphs = variants.map(([, bundle]) => bundle.graph);
-  const axisChanges = new Set();
-  const changesByValue = new Map();
-  for (const [value, bundle] of variants) {
-    const changes = changedTokenIds(baseTheme, bundle);
-    changesByValue.set(value, changes);
-    if (value !== values[0]) for (const id of changes) axisChanges.add(id);
-  }
+const modeBlocks = axes.flatMap((axis) => {
   const dataAxis = axis.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-  return variants.map(([value, bundle]) => {
-    const seedIds = value === values[0] ? axisChanges : changesByValue.get(value);
-    const tokenIds = dependentClosure(seedIds, baseTheme.graph, ...variantGraphs);
+  return tokenSource.theme.modeAxes[axis].map((value) => deltaBlock(
     // The marker an overlay copies its opener's reduction onto takes the reduced tokens too, which reach its ::before and
     // ::after where the marker's catch-all rule does not. It goes first, so the block still ends in the mode's selector.
-    return deltaBlock(
-      axis === 'motion' && value === 'reduced'
-        ? "[data-muxui-motion-reduced], [data-muxui-motion='reduced']"
-        : `[data-muxui-${dataAxis}='${value}']`,
-      bundle,
-      tokenIds,
-      'canonical mode has no token delta',
-    );
-  });
+    axis === 'motion' && value === 'reduced'
+      ? "[data-muxui-motion-reduced], [data-muxui-motion='reduced']"
+      : `[data-muxui-${dataAxis}='${value}']`,
+    bundleFor({ ...tokenSource.theme.defaultModes, [axis]: value }, false),
+    blockTokens.get(`${axis}.${value}`),
+    'canonical mode has no token delta',
+  ));
 });
 
 // Both stylesheets compile the same presets; only the method that picks each shade's text colour differs.
