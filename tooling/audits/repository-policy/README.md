@@ -83,10 +83,11 @@ estimated 6 to 7 (its own time in the sample, those audits, and the Storybook
 starts they add). These are interim limits: they fall to two minutes when the
 jobs are split.
 
-The aggregate `check` job passes only when `generate` and every other job
-passed; a failed, cancelled, or skipped job fails it. The job names other than
-`generate` are `CI_JOBS` in `src/release-lineage.mjs`, which the release dry run
-requires (see below), and a test holds that list to the workflow.
+The aggregate `check` job passes only when `verified` (see "The gate"),
+`generate` and every other job passed; a failed, cancelled, or skipped job
+fails it. The job names other than `verified` and `generate` are `CI_JOBS` in
+`src/release-lineage.mjs`, which the release dry run requires (see below), and
+a test holds that list to the workflow.
 
 ## The local full run
 
@@ -115,6 +116,64 @@ common directory.
 
 CI still runs the jobs above. The job matrices `ci-jobs.mjs` can print are not
 used by the workflow yet.
+
+## The gate
+
+Every test passes on this machine before a pull request runs CI. Two checks
+read what a full `pnpm verify` pass leaves:
+
+- `tooling/git-hooks/pre-push` refuses to push a branch unless its tip's
+  `Verified-tree` trailer names the tip's tree, that tree is in this clone's
+  ledger (`muxui-verify/passed` under the git common directory, shared by
+  every worktree), and the last fetched `main` of the remote being pushed to
+  is an ancestor of the tip. It does not fetch. `main` is treated like any
+  other branch; tags and deletes pass. Each refusal prints one line naming
+  what is missing and pointing here. `pnpm verify` puts its proof on the
+  branch checked out, so when the pushed branch is another one, the line says
+  to check that branch out and run `pnpm verify` there; on a detached HEAD, or
+  for a pushed commit that is not a branch, it says to check out a branch.
+- CI's first job, `verified`, checks out a pull request's head commit (not
+  the merge commit) and fails unless its trailer names its tree, printing one
+  line that points here. It reads one commit, so its limit is two minutes,
+  not one from the sample above. `generate` needs it, so an unverified head
+  runs nothing else and `check` fails. On a push or a manual run its steps
+  are skipped and it passes. It is a signal: a red `check` blocks a merge only
+  if `check` is made a required status in the repository's settings, which is
+  the owner's to change.
+
+The hook is installed as a copy. The root `prepare` script runs
+`tooling/git-hooks/install.sh` on every `pnpm install`, and `pnpm verify` runs
+`pnpm install` in its run tree, so a run refreshes the copy unless the tree
+had already passed (that run stops before it installs). The installer
+writes `pre-push` into the hooks folder of the git common directory (a
+temporary file beside it, then a rename), so the hook applies to every
+worktree of the clone, and is a snapshot of the source at install time:
+checking out a branch never runs that branch's hook files. The installer
+never fails an install, and does nothing when it is not run from the top level
+of a git work tree (so a copy of this source inside another repository never
+installs there). It leaves these alone, printing one line: a clone with
+`core.hooksPath` set (git then ignores the hooks folder), and an existing
+`pre-push` hook it did not write. A folder it cannot write prints one line.
+
+`git config muxui.gate off` turns the gate off for this clone: the hook passes
+every push and the installer installs nothing. `git config --unset muxui.gate`
+turns it back on; a clone that has no copy yet gets one at the next
+`pnpm install`.
+
+The hook refuses a push to a bare URL, which has no fetched `main` to compare
+with. It checks nothing in a clone that never installed it (no `pnpm install`
+since the gate landed, a hooks path of its own, a `pre-push` of its own), with
+the gate turned off, or for `git push --no-verify`; CI then checks only the
+trailer. Neither check can stop commits or pull requests made in the web
+interface, a hand-typed trailer (the gate stops forgetting, not lying),
+`gh pr create` on a branch already pushed, `main` moving after the push,
+failures that happen only on Linux, or a flaky test that happened to pass.
+
+When `pnpm verify` cannot pass because of a task the change does not touch,
+fix that task first in its own pull request, then merge `main` and run again.
+`git push --no-verify` is only for backing up a branch that has no pull
+request. `test/pre-push.test.mjs` runs the hook, the installer and the
+`verified` job's script in scratch repositories.
 
 ## Release preparation and lineage
 
