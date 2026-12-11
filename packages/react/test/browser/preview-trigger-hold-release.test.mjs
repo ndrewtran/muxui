@@ -4,8 +4,8 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // When a preview card's hold on its close lets go, and what does not count as letting go. A card held by the mouse
 // resting on a non-modal Popover opened from it closes after its closeDelay once that pointer leaves the window, or once
-// the Popover is removed from under it; another pointer moving elsewhere, or the mouse moving into a frame, does not
-// release it. A controlled card closed and reopened through its props starts afresh, and an open a consumer applies
+// the Popover is removed from under it; another pointer moving elsewhere, or the mouse moving into a frame in the Popover,
+// does not release it. A controlled card closed and reopened through its props starts afresh, and an open a consumer applies
 // late does not close the preview that opened after it, but the next preview to open closes it. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const CLOSE_DELAY = 400;
@@ -52,13 +52,13 @@ const entry = `import React from 'react';
           ...(params.has('controlled') ? { open } : {}), onOpenChange: change('team'), trigger: h('a', { id: 'team-link', href: '#team' }, 'Team') },
           h('p', { style: { margin: 0, width: 160 } }, 'Team members'),
           h(Popover, { 'aria-label': 'Notes', modal: false, placement: 'end', offset: 120, open: notes, onOpenChange: setNotes, trigger: h(Button, { id: 'notes-opener' }, 'Notes') },
-            h('p', { id: 'notes-text', style: { margin: 0, width: 200, height: 120 } }, 'Shared notes')))),
+            h('p', { id: 'notes-text', style: { margin: 0, width: 200, height: 120 } }, 'Shared notes'),
+            h('iframe', { id: 'frame', title: 'Frame', srcDoc: '<p>Framed</p>', style: { display: 'block', width: 200, height: 80 } })))),
       h('div', { style: { position: 'absolute', left: 40, top: 420, display: 'flex', gap: 400 } },
         h(PreviewTrigger, { 'aria-label': 'Late', className: 'late-card', delay: 50, closeDelay: 100, open: late, onOpenChange: change('late'), trigger: h('a', { id: 'late-link', href: '#late' }, 'Late') },
           h('p', { style: { margin: 0, width: 160 } }, 'Late details')),
         h(PreviewTrigger, { 'aria-label': 'Next', className: 'next-card', delay: 50, closeDelay: 100, onOpenChange: change('next'), trigger: h('a', { id: 'next-link', href: '#next' }, 'Next') },
-          h('p', { style: { margin: 0, width: 160 } }, 'Next details'))),
-      h('iframe', { id: 'frame', title: 'Frame', srcDoc: '<p>Framed</p>', style: { position: 'absolute', left: 760, top: 200, width: 200, height: 120 } }));
+          h('p', { style: { margin: 0, width: 160 } }, 'Next details'))));
   }
   createRoot(document.getElementById('root')).render(h(App));`;
 
@@ -143,8 +143,9 @@ for (const engine of browserEngines()) {
       assert.deepEqual(await changes(page), ['team true']);
     }));
 
-    // Moving into a frame sends the document a pointerout to nothing, as leaving the window does.
-    await t.test('the mouse moving from the Popover into a frame does not release the card', withPage('', async (page) => {
+    // Moving into a frame can send the document a pointerout to nothing, as leaving the window does. Playwright's mouse
+    // sends the frame element as relatedTarget, so the event is dispatched.
+    await t.test('the mouse moving into a frame in the Popover does not release the card', withPage('', async (page) => {
       await holdOverPopover(page);
       const { x, y } = await centre(page, '#frame');
       await dispatchPointer(page, '#notes-text', 'pointerout', { relatedTarget: null, clientX: x, clientY: y });
