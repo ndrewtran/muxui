@@ -6,7 +6,7 @@ import { resolveStorybookPageSelection } from '../test/storybook-page-selection.
 const packageRoot = resolve(import.meta.dirname, '..');
 const testFiles = Object.freeze({
   selection: 'test/storybook-page-selection.test.mjs',
-  a11y: 'test/storybook-a11y.test.mjs',
+  a11y: 'test/storybook-pages-a11y.test.mjs',
   colours: 'test/storybook-colors.test.mjs',
 });
 

@@ -174,8 +174,10 @@ jobs:
           - job: storybook-a11y
             timeout: 14
             storybook: a11y
+          # Holds the Block page and typed reference audits since they left the
+          # storybook-a11y file, so its limit is not from the sample above.
           - job: storybook
-            timeout: 5
+            timeout: 9
             storybook: other
           # The published packages claim Node >=24.19.0 <27 but the toolchain is
           # Node 24: pack the release candidate on it as the release does, then
