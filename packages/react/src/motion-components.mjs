@@ -1,6 +1,6 @@
 import React from 'react';
-import { animate } from 'motion/react';
-import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
+import { animate, releaseElement } from 'motion/react';
+import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const ENTRY_DISTANCE = 4;
@@ -463,9 +463,8 @@ export function MotionHeight({ children, isOpen, triggerRef, hostRef, className,
       if (nextReduced) {
         const contentControls = contentControlsRef.current;
         contentControlsRef.current = null;
-        if (grouped) contentControls?.cancel();
-        else contentControls?.stop();
         const content = contentRef.current;
+        stopAndRelease(contentControls, content);
         if (content) {
           if (grouped) content.style.opacity = isOpenRef.current ? '1' : '0';
           else content.style.removeProperty('opacity');
@@ -522,12 +521,14 @@ export function MotionHeight({ children, isOpen, triggerRef, hostRef, className,
     controls.then(() => {
       if (!active || contentControlsRef.current !== controls) return;
       contentControlsRef.current = null;
+      // Motion 15 writes the finished values on its next frame, after settle() removes them.
+      releaseElement(content);
       settle();
     });
     return () => {
       active = false;
       if (contentControlsRef.current === controls) {
-        controls.stop();
+        stopAndRelease(controls, content);
         contentControlsRef.current = null;
       }
     };

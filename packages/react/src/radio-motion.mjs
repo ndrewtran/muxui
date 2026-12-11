@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { LayoutGroup, MotionConfig, motion } from 'motion/react';
+// motion/react fetches layout code on first use; react-sync bundles it so the first change travels.
+import { LayoutGroup, MotionConfig, motion } from 'motion/react-sync';
 import { useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 

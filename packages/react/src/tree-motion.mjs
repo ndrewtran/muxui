@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
-import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const ROW_SELECTOR = '.muxui-tree__item[role="row"]';
@@ -141,13 +141,13 @@ function observeTreeMotion(root) {
   let entries = new Map();
 
   const stopHover = () => {
-    hoverControls?.stop();
+    stopAndRelease(hoverControls, hover);
     hoverControls = null;
   };
 
   const stopReveal = (key) => {
     const reveal = activeReveal.get(key);
-    reveal?.controls?.stop();
+    if (reveal) stopAndRelease(reveal.controls, reveal.row);
     if (reveal?.row.isConnected) clearRowReveal(reveal.row);
     activeReveal.delete(key);
   };
@@ -315,7 +315,7 @@ function observeTreeMotion(root) {
   };
 
   const settleAll = () => {
-    stopHover();
+    settleHover(hoverTarget);
     for (const [key] of activeReveal) stopReveal(key);
     for (const run of [...exitRuns.values()]) stopExit(run);
     for (const row of treeRows(root)) clearRowReveal(row);

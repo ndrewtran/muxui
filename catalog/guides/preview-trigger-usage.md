@@ -27,7 +27,7 @@ The PreviewTrigger on a link or a separate control example shows both.
 
 ## Overlays inside the preview
 
-A preview can hold controls that open overlays of their own, such as links with tooltips, a Menu, or a nested preview. Opening one does not close the preview, and neither does a tooltip elsewhere on the page. The preview stays open while focus is in such an overlay or a nested preview is open. Escape closes the inner overlay first, then the preview. Once nothing inside holds it, and the pointer and focus are off the preview and its trigger, the preview closes after its close delay. A tooltip inside the preview waits for its own delay.
+A preview can hold controls that open overlays of their own, such as links with tooltips, a Menu, or a nested preview. Opening one does not close the preview, and neither does a tooltip elsewhere on the page. The preview stays open while focus is in such an overlay, the mouse rests on one, or a nested preview is open. Escape closes the inner overlay first, then the preview. Once nothing inside holds it, and the pointer and keyboard focus are off the preview and its trigger, the preview closes after its close delay. A tooltip inside the preview waits for its own delay.
 
 Only one preview is open at a time, apart from previews opened from inside it. In a row of preview links, moving from one link to the next closes the first preview and opens the next at once.
 
@@ -37,7 +37,7 @@ Keeping something the user needs only in the preview. It appears only on hover, 
 
 ## Keyboard and focus
 
-Opening the preview does not move focus: a keyboard user stays on the trigger, and a user typing elsewhere keeps typing. When the preview holds something focusable, Tab moves into it, and Escape closes the preview and returns focus to the trigger. The PreviewTrigger with a focusable control example puts a Button in the preview.
+Opening the preview on hover or keyboard focus does not move focus: a keyboard user stays on the trigger, and a user typing elsewhere keeps typing. A touch long press moves focus into the preview, so a screen reader reads it. When the preview holds something focusable, Tab moves into it, and Escape closes the preview and returns focus to the trigger. When it holds only text that scrolls, the text is itself a Tab stop, so the keyboard can scroll it. The PreviewTrigger with a focusable control example puts a Button in the preview.
 
 ## Disabled previews
 

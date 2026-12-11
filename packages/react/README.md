@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:2d0eb20292bd9320ccf73518c39f79f731bd95e6754d4d6dc60f81803722a453 -->
+<!-- @generated-content-sha256: sha256:284b96044a55061168452499c1780d96347c277af2dad39a722d2e97e4310af8 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -474,10 +474,10 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - anchorRef positions the Popover against another DOM element, while the trigger still opens it and keeps its accessibility relationships.
 - The Popover's height is held within the visible viewport, less containerPadding and offset, on whichever side it opens, a flipped side included, and the limit follows the visible viewport as it shrinks or grows, keeping a focused control where it was in the Popover.
 - Content taller than that scrolls inside the muxui-popover surface, whose padding scrolls with it so the focus ring of a control at any edge is not clipped.
-- In non-modal mode, a surface whose content scrolls and holds no control that Tab can reach is itself a Tab stop.
+- A surface whose content scrolls and holds no control that Tab can reach is itself a Tab stop, in modal and non-modal mode. A focused stop shows a ring inset in the surface's text colour; a modal surface's focus on opening shows it only when the surface is a stop.
 - It stops being one when the content fits or gains such a control.
-- Scrolling past the end of a tall Popover does not scroll the page behind it.
-- Neither does a scroll key pressed on the focused surface at either end: Arrow Up or Down, alone or with Cmd or Option; Page Up or Down; Home or End, alone or with Ctrl; or Space, alone or with Shift.
+- Scrolling past the end of a tall Popover does not scroll the page behind it, including a new wheel gesture that starts at the end of a non-modal one; a wheel counts along each axis it moves, sideways with Shift, and passes when the surface or a scroller inside can take it along any of them; a zoom gesture (Ctrl or Cmd) and a wheel over content that fits along every axis it moves are left to the page.
+- Nor does a scroll key that would carry past either end of a non-modal surface, whether the surface or something inside it has focus: Arrow Up or Down, alone or with Cmd or Option; Page Up or Down; Home or End, alone or with Ctrl; Space, alone or with Shift; or Arrow Left or Right when the content is wider than the surface, which clips it. Shift with any other of these keys extends a selection and is left to the page. A key the focused element uses itself, such as one typed in a field or Space on a button, or one a scroller inside the surface can still take, is left to it, inside an open shadow root too.
 - Focus that moves to a control below the fold, by Tab or programmatically, scrolls it into view with room for its focus ring.
 - A Popover whose content fits keeps its size and does not scroll.
 - With modal set to false, the Popover is non-blocking: it has no focus containment, outside-content exclusion, or scroll locking.
@@ -493,6 +493,7 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - A trigger node replaced while the Popover is open is picked up on the Popover's next render or the next time it opens. A trigger node moved under other ancestors while the Popover is open is not watched there until it reopens.
 - With colorScheme unset, the Popover adds none of these attributes, renders no extra element, and looks and behaves as before.
 - A dismissable non-modal Popover also closes on an outside press, and on Escape while focus is on the trigger.
+- A key pressed on the trigger that the Popover does not use goes on to the elements around the trigger, so Escape on the trigger of a closed Popover reaches an overlay that holds it. A trigger with its own onKeyDown decides that itself: on a React Aria component trigger, such as Button, a key its handler does not pass on with continuePropagation stops there.
 - With dismissable set to false, Escape, an outside press, and the trigger do not close the Popover, in modal and non-modal mode.
 - A button with slot="close" in the content still closes it.
 - Pressing a close-slot button closes an uncontrolled Popover and calls onOpenChange(false).
