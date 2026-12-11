@@ -6,8 +6,8 @@ export default {
     component: 'Tooltip',
     // Open on mount; the tooltip renders in a portal outside the fixture.
     portal: true,
-    // The library's set has one variant, Default=Default; a record axis needs two values, so this is a standalone component.
-    axes: [],
+    // The library names its single variant property Default.
+    axes: [{ name: 'Default', values: { Default: {} } }],
     fixture: { defaultOpen: true, trigger: { $h: 'Button', children: 'Help' }, content: 'Tooltip' },
     properties: [{ name: 'Content', type: 'TEXT', part: 'text' }],
     parts: [
@@ -17,7 +17,7 @@ export default {
       { id: 'scope', parent: 'root', name: 'muxui-tooltip__scope', node: 'FRAME', selector: '.muxui-tooltip', bind: ['padding'], layout: { direction: 'HORIZONTAL' } },
       { id: 'text', parent: 'scope', node: 'TEXT', selector: '.muxui-tooltip__scope', bind: ['text'] },
     ],
-    preview: [''],
+    preview: ['default=Default'],
     notes: ['The surface only: the trigger is not part of the library component. The fixture opens the Tooltip on mount.'],
   }],
 };

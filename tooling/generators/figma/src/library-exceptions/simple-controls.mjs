@@ -4,7 +4,6 @@ const FIXED_HEIGHT = 'The library fixes the root\'s height by hand; React sizes 
 const FIXED_SIZE = 'The library fixes the root\'s size by hand; React sizes it to its content, so the generator hugs it. Figma should hug once the sync job rebuilds the set.';
 const PILL = 'React rounds this circle with border-radius 50%, which no token names, so the generator binds no radius; the library binds shape/pill-radius.';
 const SWITCH_THUMB = 'The library places the thumb beside the track; the generator nests it in the track, as the Switch record does, so auto layout positions it at either end. React sizes the thumb and track with component-local literals, which the library binds to variables of the same value.';
-const ONE_VARIANT = 'The library makes this a set of one variant, Default=Default; a record axis needs two values, so the record plans a standalone component. Root: allow a one-value record axis, or Figma should drop the variant property.';
 const VALUE_GAP = 'React spaces the bar with layout/tight-gap; the library uses an unbound 5.188 px gap. Figma should bind it.';
 const VALUE_MARGIN = 'React separates the header with a layout/control-gap bottom margin; the library\'s Margin frame leaves its padding unbound. Figma should bind it.';
 const LABEL_COLOUR = 'React paints the value label with the progress label colour, which resolves to color/neutral-default-80 in the default mode; the library binds component/meter/label-foreground. React should use that token.';
@@ -112,10 +111,6 @@ export default Object.freeze([
   { family: 'text', set: 'Text', field: 'layout.height', library: 24, generator: 20, reason: 'React\'s text is an inline span that measures 20 px tall in the default variant; the library fixes the root at 24 px.', issue: 534 },
   { family: 'image', set: 'Image', field: 'bindings:Image content', library: { fills: [null] }, generator: null, reason: 'The library fills Image content with a sample picture; the picture is the designer\'s, so the generator draws the layer without a fill.', issue: 534 },
   { family: 'separator', set: 'Separator', field: 'bindings', library: { fills: ['Colour/color/neutral-20'], height: 'Size/layout/micro-gap' }, generator: { fills: ['Colour/color/neutral-20'] }, reason: 'React draws the line 1px thick with a literal; the library binds layout/micro-gap, whose value is 1px. React should use the token.', issue: 534 },
-  { family: 'tooltip', set: 'Tooltip', field: 'kind', library: 'set', generator: 'component', reason: ONE_VARIANT, issue: 534 },
-  { family: 'tooltip', set: 'Tooltip', field: 'variantCount', library: 1, generator: null, reason: ONE_VARIANT, issue: 534 },
-  { family: 'tooltip', set: 'Tooltip', field: 'defaultVariant', library: 'Default=Default', generator: null, reason: ONE_VARIANT, issue: 534 },
-  { family: 'tooltip', set: 'Tooltip', field: 'variantProperty:Default', library: ['Default'], generator: null, reason: ONE_VARIANT, issue: 534 },
   {
     family: 'tooltip', set: 'Tooltip', field: 'bindings:muxui-tooltip__scope', library: null,
     generator: { paddingBottom: 'Size/layout/inset-tight', paddingLeft: 'Size/layout/inset-tiny', paddingRight: 'Size/layout/inset-tiny', paddingTop: 'Size/layout/inset-tight' },
@@ -128,10 +123,6 @@ export default Object.freeze([
   { family: 'progress-circle', set: 'ProgressCircle', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'progress-circle', set: 'ProgressCircle', field: 'bindings:muxui-progress-circle__label > text[0]', library: { fills: ['Colour/color/neutral-80'], textStyle: 'Label/S' }, generator: { fills: ['Colour/color/neutral-80'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.small-size and control-weight', 'Label/S'), issue: 534 },
   { family: 'skeleton', set: 'Skeleton', field: 'layout.height', library: 320, generator: 122, reason: 'The library draws the composition in a 384 by 320 frame; React\'s group is the caller\'s layout box and is as tall as its shapes.', issue: 534 },
-  { family: 'group', set: 'Group', field: 'kind', library: 'set', generator: 'component', reason: ONE_VARIANT, issue: 534 },
-  { family: 'group', set: 'Group', field: 'variantCount', library: 1, generator: null, reason: ONE_VARIANT, issue: 534 },
-  { family: 'group', set: 'Group', field: 'defaultVariant', library: 'Default=Default', generator: null, reason: ONE_VARIANT, issue: 534 },
-  { family: 'group', set: 'Group', field: 'variantProperty:Default', library: ['Default'], generator: null, reason: ONE_VARIANT, issue: 534 },
   { family: 'group', set: 'Group', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'form', set: 'Form', field: 'layout.height', library: 128, generator: 130, reason: 'The library\'s stack is 2 px shorter than the rendered form at this width; where Figma loses the height (likely text-style line heights, as for Input) needs checking in the library.', issue: 534 },
   {
