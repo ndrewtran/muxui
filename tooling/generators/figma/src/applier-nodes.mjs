@@ -196,6 +196,8 @@ export async function applierNodes(figma, payload) {
     if (!isRoot) changed = setValue(node, 'name', spec.name) || changed;
     // Any part may carry opacity: a bound FLOAT variable or a literal.
     changed = setNumber(node, 'opacity', spec.opacity) || changed;
+    // Figma turns a node about its top-left corner, counter-clockwise in degrees.
+    changed = setValue(node, 'rotation', spec.rotation || 0) || changed;
     if (spec.modes) changed = setModes(node, spec.modes) || changed;
     if (spec.componentPropertyReferences && !isRoot) changed = applyRefs(node, spec.componentPropertyReferences, owner) || changed;
     if (spec.type === 'TEXT') return await applyText(node, spec.text) || changed;

@@ -117,6 +117,22 @@ test('asymmetric corners bind per corner, and a fluid root takes the anatomy pre
   assert.ok(preview.coverage.button.exceptions.some(({ field, value, reason }) => field === 'width' && value === '208px' && /fills its container/u.test(reason)));
 });
 
+test('a CSS rotation, clockwise, becomes a Figma rotation, counter-clockwise, from -180 to 180 degrees', () => {
+  const turning = syntheticAnatomy();
+  turning.components[0].parts[0].bind = [...turning.components[0].parts[0].bind, 'transform'];
+  const [turningResolved] = resolveAnatomy(turning, { catalogRecord, reactTypes });
+  const literal = (value) => ({ kind: 'literal', value, computed: value, rule: '.muxui-button' });
+  // rotate(90deg) as a matrix on the rest variant; that plus rotate: 180deg (270 clockwise) on the hovered one.
+  const transforms = { 'variant=primary,state=rest': { transform: 'matrix(0, 1, -1, 0, 0, 0)' }, 'variant=primary,state=hovered': { transform: 'matrix(0, 1, -1, 0, 0, 0)', rotate: '180deg' } };
+  const measured = syntheticMeasurement(turningResolved, (variant, part, longhand) => {
+    const value = part === 'root' ? transforms[variant.key]?.[longhand] : undefined;
+    return value ? literal(value) : undefined;
+  });
+  const compiled = compileComponentSpec({ resolvedSets: [turningResolved], measurements: [measured], source });
+  const root = (key) => compiled.families[0].variants.find((variant) => variant.key === key).node;
+  assert.deepEqual(['variant=primary,state=rest', 'variant=primary,state=hovered', 'variant=ghost,state=rest'].map((key) => root(key).rotation), [-90, 90, undefined]);
+});
+
 test('a set compiles its component properties, the layers that reference them, explicit modes, nested instances and record-axis columns', () => {
   const anatomy = syntheticAnatomy();
   const component = anatomy.components[0];

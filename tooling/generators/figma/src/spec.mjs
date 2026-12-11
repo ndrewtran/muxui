@@ -483,9 +483,12 @@ function compileSet(resolved, measured, tokens) {
           node[field] = { value: round(size * factor) };
           note(id, field, 'derived', `CSS scales the part by ${factor} around ${origin}; Figma draws the scaled size.`, `${round(size)}px x ${factor}`);
         }
-        if (rotation) {
-          node.rotation = -rotation;
-          note(id, 'rotation', 'derived', `CSS rotates the part ${rotation}deg around ${origin}; Figma rotates the node.`, `${-rotation}`);
+        // Figma reads rotation back from -180 to 180 degrees, so the spec stays in that range.
+        const turned = -rotation % 360;
+        const figmaRotation = turned > 180 ? turned - 360 : turned <= -180 ? turned + 360 : turned;
+        if (figmaRotation) {
+          node.rotation = round(figmaRotation);
+          note(id, 'rotation', 'derived', `CSS rotates the part ${rotation}deg clockwise around ${origin}; Figma turns the node ${node.rotation}deg counter-clockwise about its top-left corner.`, `${node.rotation}`);
         }
       }
       let rings;

@@ -13,7 +13,8 @@
  * a new node ID, instances and their sublayers read their main component's
  * plugin data until they set their own (probed in Figma, October 2026),
  * resize() fixes both auto-layout axes and moves or stretches children by
- * their constraints, and `figma.fileKey` is the file's key.
+ * their constraints, `rotation` reads back from -180 to 180 degrees (the
+ * Plugin API documentation), and `figma.fileKey` is the file's key.
  *
  * Component properties, modelled on the Plugin API documentation and the
  * library's earlier slot scripts rather than probed: they live on a set or a
@@ -28,6 +29,11 @@ import { compileFigmaExport, figmaTokenMap } from '@muxui/tokens/figma';
 import { glyphName, partLonghands, partPresent } from '../src/anatomy.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
 import { exportedTokenIds, seededMeasurement } from './support.mjs';
+
+function turnInRange(degrees) {
+  const turned = degrees % 360;
+  return turned > 180 ? turned - 360 : turned <= -180 ? turned + 360 : turned;
+}
 
 /** An invented sandbox file key: the key tests build scripts for. */
 export const SANDBOX_FILE_KEY = 'SandboxFileKey0001';
@@ -81,7 +87,7 @@ export function createFakeFigma(source, options = {}) {
     const data = new Map();
     const target = {
       id: newId(type), type, name: type, parent: null, children: [], x: 0, y: 0, width: 100, height: 100,
-      fills: [], strokes: [], effects: [], effectStyleId: '', opacity: 1, boundVariables: {}, layoutMode: 'NONE', explicitVariableModes: {},
+      fills: [], strokes: [], effects: [], effectStyleId: '', opacity: 1, rotation: 0, boundVariables: {}, layoutMode: 'NONE', explicitVariableModes: {},
       ...(['COMPONENT', 'COMPONENT_SET'].includes(type) ? { key: `key-${nextId}`, definitions: {} } : {}),
       ...fields,
     };
@@ -114,7 +120,8 @@ export function createFakeFigma(source, options = {}) {
           assert.ok(ownerOf(object.parent), 'only an instance inside a component can be exposed');
         }
         write();
-        object[key] = structuredClone(value);
+        // Figma reads a rotation back in degrees from -180 to 180.
+        object[key] = key === 'rotation' ? turnInRange(value) : structuredClone(value);
         return true;
       },
     });

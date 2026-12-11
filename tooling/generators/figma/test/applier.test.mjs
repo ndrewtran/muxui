@@ -328,6 +328,21 @@ test('a text style is found by its Figma name', async () => {
   assert.deepEqual([rerun.created, rerun.updated, rerun.errors], [0, 0, []]);
 });
 
+test('a rotation is written, reruns unchanged, and goes back to 0 when the spec drops it', async () => {
+  const { figma, pages } = createFakeFigma(source);
+  const turned = structuredClone(spec);
+  const icon = turned.families[0].variants[0].node.children.find(({ part }) => part === 'icon');
+  icon.rotation = -90;
+  await applyAll(figma, planFor(turned));
+  const node = byTag(pages[2], `${turned.families[0].variants[0].id}/icon`);
+  assert.equal(node.rotation, -90);
+  const rerun = await applyAll(figma, planFor(turned));
+  assert.deepEqual([rerun.created, rerun.updated, rerun.errors], [0, 0, []]);
+  delete icon.rotation;
+  const reset = await applyAll(figma, planFor(turned));
+  assert.deepEqual([reset.updated, reset.errors, node.rotation], [1, [], 0]);
+});
+
 test('per-corner radii set each corner and rerun unchanged', async () => {
   const { figma, pages, variableId } = createFakeFigma(source);
   const cornered = structuredClone(spec);
