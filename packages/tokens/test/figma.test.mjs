@@ -2,20 +2,40 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { canonicalJson, parseJsonStrict } from '@muxui/schema';
-import { TokenContractError, compileTokenGraph, compileWebTheme } from '../src/index.mjs';
-import { FIGMA_NAME_SEGMENT, compileFigmaExport } from '../src/figma.mjs';
+import { compileScalePresetTheme, composedChannels } from '../src/authoring.mjs';
+import { compileTokenGraph, compileWebTheme } from '../src/index.mjs';
+import { FIGMA_NAME_SEGMENT, FIGMA_STAND_INS, compileFigmaExport, figmaTokenMap } from '../src/figma.mjs';
 
 const source = parseJsonStrict(await readFile(
   new URL('../../../catalog/tokens/default-theme.json', import.meta.url),
   'utf8',
 ));
 const document = compileFigmaExport({ source });
-const variableById = new Map(document.variables.map((variable) => [variable.tokenId, variable]));
+const map = figmaTokenMap(document);
+const byKey = new Map(document.variables.map((variable) => [variable.key, variable]));
+const byToken = new Map(document.variables.filter(({ tokenId }) => tokenId).map((variable) => [variable.tokenId, variable]));
+const modesOf = new Map(document.collections.map(({ key, modes }) => [key, modes]));
 
-function withToken(id, patch) {
-  const copy = structuredClone(source);
-  copy.tokens[id] = { ...copy.tokens[id], ...patch };
-  return copy;
+// Follow a variable through aliases under `assignment` ({ collection key: mode
+// name }, first mode when unnamed). A composed colour takes its base's colour
+// at its opacity, and its base must be reached through plain aliases and be opaque.
+function resolve(key, assignment, plainOnly = false) {
+  const variable = byKey.get(key);
+  assert.ok(variable, `missing alias target ${key}`);
+  const value = variable.values[assignment[variable.collection] ?? modesOf.get(variable.collection)[0]];
+  if (value.alias === undefined) return value.raw;
+  if (value.opacity === undefined) return resolve(value.alias, assignment, plainOnly);
+  assert.ok(!plainOnly, `${key} is composed inside a composed colour`);
+  const base = resolve(value.alias, assignment, true);
+  assert.equal(base.a, 1, `${key} composes over a translucent colour`);
+  return { ...base, a: value.opacity / 100 };
+}
+
+function sameColour(actual, expected, subject) {
+  for (const channel of ['r', 'g', 'b', 'a']) {
+    if (channel !== 'a' && expected.a === 0) continue;
+    assert.ok(Math.abs(actual[channel] - expected[channel]) * 255 <= 0.51, `${subject} ${channel}: ${actual[channel]} != ${expected[channel]}`);
+  }
 }
 
 test('export is deterministic and independent of source key order', () => {
@@ -25,121 +45,188 @@ test('export is deterministic and independent of source key order', () => {
   assert.equal(document.provenance.sourceDigest, compileTokenGraph(source).sourceRevision);
 });
 
-test('every token is exported or reported, and lossy notes only describe exported tokens', () => {
-  const exported = [...document.variables.map(({ tokenId }) => tokenId), ...document.effectStyles.map(({ tokenId }) => tokenId)];
-  const reported = document.report.unsupported.map(({ tokenId }) => tokenId);
-  assert.equal(new Set([...exported, ...reported]).size, exported.length + reported.length);
-  assert.deepEqual([...exported, ...reported].sort(), Object.keys(source.tokens).sort());
-  for (const { tokenId, reason } of document.report.unsupported) {
-    assert.ok(['duration', 'easing', 'transition'].includes(source.tokens[tokenId].type));
-    assert.ok(reason.length > 0);
+test('the nine library collections keep their names, modes and variable counts', () => {
+  assert.deepEqual(document.collections.map(({ name, modes }) => [name, modes]), [
+    ['Primitives', ['Value']],
+    ['Theme monochrome', ['Antique', 'Forest', 'Mauve', 'Mountain Meadow', 'Rosewater', 'Teal', 'Sienna']],
+    ['Theme', ['Base', 'Harbour', 'Lagoon', 'Blueprint', 'Violet Dusk', 'Wildflower', 'Terracotta', 'Amber Grove', 'Fern', 'Monochrome']],
+    ['Colour', ['Light', 'Dark']],
+    ['Size', ['Comfortable', 'Compact']],
+    ['Typography', ['Value']],
+    ['Motion', ['Full', 'Reduced']],
+    ['Icon colour', ['Default', 'Primary', 'Neutral', 'Ghost', 'Danger', 'Danger neutral', 'Danger ghost', 'Inverse']],
+    ['Icon size', ['Default', 'Small', 'Medium and large']],
+  ]);
+  // Counts per collection in the library's variable spec of 11 December 2026
+  // (figma-sync-85029078/spec/spec.json, 1,343 variables). A token added or
+  // removed since changes them: update them with the library sync.
+  assert.deepEqual(document.report.summary.variablesByCollection, {
+    primitives: 538, 'theme-monochrome': 59, theme: 59, color: 502, size: 56, typography: 65, motion: 61, 'icon-colour': 1, 'icon-size': 2,
+  });
+  for (const variable of document.variables) {
+    assert.deepEqual(Object.keys(variable.values), modesOf.get(variable.collection), variable.key);
   }
-  const exportedSet = new Set(exported);
-  for (const { tokenId } of document.report.lossy) assert.ok(exportedSet.has(tokenId), tokenId);
 });
 
-test('aliases stay Figma aliases, including across collections', () => {
-  assert.deepEqual(variableById.get('semantic.color.color-5').values, {
-    'colorScheme.light': { alias: 'reference.color.brand-5' },
-    'colorScheme.dark': { alias: 'reference.color.brand-100' },
-  });
-  const graphs = new Map();
-  for (const variable of document.variables) {
-    const collection = document.collections.find(({ key }) => key === variable.collection);
-    for (const mode of collection.modes) {
-      const graphKey = JSON.stringify(mode.modes);
-      if (!graphs.has(graphKey)) graphs.set(graphKey, compileTokenGraph(source, { modes: mode.modes }));
-      const graph = graphs.get(graphKey);
-      const token = graph.tokens[variable.tokenId];
-      const value = variable.values[mode.key];
-      if (token.source === 'alias') assert.deepEqual(value, { alias: graph.dependencies[variable.tokenId][0] });
-      else assert.equal(value.alias, undefined);
+test('every token is a variable or an effect style', () => {
+  const exported = new Set([...byToken.keys(), ...document.effectStyles.map(({ tokenId }) => tokenId)]);
+  for (const id of Object.keys(source.tokens)) assert.ok(exported.has(id), id);
+  for (const { subject } of document.report.lossy) assert.ok(byKey.has(subject) || source.tokens[subject], subject);
+});
+
+test('Colour variables resolve to the compiled colour in every scheme and Scale preset', () => {
+  const contexts = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const color = colorScheme === 'light' ? 'Light' : 'Dark';
+    contexts.push({ assignment: { color, theme: 'Base' }, tokens: compileTokenGraph(source, { modes: { colorScheme } }).tokens });
+    // One standard and one monochrome preset keep the test fast; the export compiles all of them.
+    for (const [collection, preset] of [['standard', source.theme.scale.standardPresets[1]], ['monochrome', source.theme.scale.monochromePresets[2]]]) {
+      const { tokens } = compileScalePresetTheme({ source, collection, presetId: preset.id, modes: { colorScheme, contrast: 'standard' } }).compiled;
+      const assignment = collection === 'standard'
+        ? { color, theme: preset.name }
+        : { color, theme: 'Monochrome', 'theme-monochrome': preset.name };
+      contexts.push({ assignment, tokens });
+    }
+  }
+  for (const variable of document.variables.filter(({ type, tokenId }) => type === 'COLOR' && tokenId)) {
+    for (const { assignment, tokens } of contexts) {
+      // As the browser composes it: nested mixes are not rounded between steps.
+      const [r, g, b, a] = composedChannels(tokens, variable.tokenId);
+      sameColour(resolve(variable.key, assignment), { r: r / 255, g: g / 255, b: b / 255, a }, `${variable.key} ${JSON.stringify(assignment)}`);
     }
   }
 });
 
+test('composed colours are an alias plus opacity over a plain opaque colour', () => {
+  assert.deepEqual(byKey.get('color:action/neutral-background').values, {
+    Light: { alias: 'color:surface/strong', opacity: 8 },
+    Dark: { alias: 'color:surface/strong', opacity: 8 },
+  });
+  // Raised is translucent with a weight each preset fits, so Colour reads a derived Theme variable.
+  assert.deepEqual(byKey.get('color:surface/raised').values, {
+    Light: { alias: 'theme:derived/surface-raised' },
+    Dark: { alias: 'theme:derived/dark-surface-raised' },
+  });
+  assert.deepEqual(byKey.get('theme:derived/surface-raised').values.Base, { alias: 'theme:color/neutral-30', opacity: 12.6 });
+  // Faint is raised at 50%: composed colours do not nest, so it composes the same base at half the weight.
+  assert.deepEqual(byKey.get('theme:derived/surface-faint').values.Base, { alias: 'theme:color/neutral-30', opacity: 6.3 });
+  assert.deepEqual(byKey.get('color:component/button/danger-ghost-background-hover').values.Light,
+    { alias: 'primitives:color/error-60', opacity: 10 });
+  const assignments = modesOf.get('theme').flatMap((theme) => ['Light', 'Dark'].map((color) => ({ color, theme })));
+  for (const variable of document.variables.filter(({ values }) => Object.values(values).some(({ opacity }) => opacity !== undefined))) {
+    for (const assignment of assignments) resolve(variable.key, assignment);
+  }
+});
+
+test('Theme holds the ramp per preset and the other collections keep source aliases', () => {
+  const brand = byKey.get('theme:color/brand-50');
+  assert.deepEqual(brand.values.Base, { alias: 'primitives:color/bluegreen-50' });
+  assert.deepEqual(brand.values.Monochrome, { alias: 'theme-monochrome:color/brand-50' });
+  assert.equal(byKey.get('theme-monochrome:color/brand-50').hidden, true);
+  assert.deepEqual(byKey.get('typography:typography/label-font-family').values, { Value: { alias: 'primitives:typography/body-font' } });
+  assert.deepEqual(byKey.get('primitives:typography/body-font').values, { Value: { raw: 'Inter' } });
+  assert.deepEqual(byKey.get('size:control/size-md').values, { Comfortable: { raw: 36 }, Compact: { raw: 36 } });
+  assert.deepEqual(byKey.get('motion:motion/state-duration').values, {
+    Full: { alias: 'primitives:motion/duration-fast' }, Reduced: { alias: 'primitives:motion/duration-instant' },
+  });
+  assert.deepEqual(byKey.get('primitives:motion/easing-standard').values.Value.raw,
+    { type: 'CUSTOM_CUBIC_BEZIER', easingFunctionCubicBezier: { x1: 0.2, y1: 0, x2: 0, y2: 1 } });
+  // A transition exports its CSS parts: a spring's settle duration and curve, or its duration and easing tokens.
+  assert.deepEqual(byKey.get('motion:motion/state-transition-duration').values, { Full: { raw: 0.25 }, Reduced: { raw: 0 } });
+  assert.deepEqual(byKey.get('motion:motion/state-transition-spring-visual-duration').values.Full, { alias: 'motion:motion/state-duration' });
+  assert.deepEqual(byKey.get('motion:motion/progress-transition-easing').values.Full, { alias: 'motion:motion/progress-easing' });
+  assert.equal(byKey.get('motion:motion/progress-transition-easing').type, 'EASING');
+});
+
 test('code syntax names the exact CSS custom properties from the web compiler', () => {
   const properties = new Set([...compileWebTheme(source).css.matchAll(/^\s+(--[a-z0-9-]+):/gmu)].map(([, name]) => name));
-  for (const variable of document.variables) {
+  for (const variable of document.variables.filter(({ tokenId }) => tokenId)) {
     const [, property] = /^var\((--[a-z0-9-]+)\)$/u.exec(variable.codeSyntax.WEB);
     assert.ok(properties.has(property), property);
   }
 });
 
-test('collections follow the axes tokens vary on and reject more than four modes', () => {
-  assert.deepEqual(document.collections.map(({ key, modes }) => [key, modes.map(({ name }) => name)]), [
-    ['reference', ['Default']],
-    ['semantic-color', ['Light', 'Dark']],
-    ['semantic-dimension', ['Comfortable', 'Compact']],
-    ['semantic-number-string', ['Default']],
-  ]);
-  assert.ok(document.variables.filter(({ tokenId }) => tokenId.startsWith('reference.')).every(({ scopes }) => scopes.length === 0));
-
-  const contrast = compileFigmaExport({ source: withToken('semantic.content.default', {
-    modes: { 'contrast.more': { alias: 'semantic.color.neutral-100' } },
-  }) });
-  assert.deepEqual(contrast.collections.find(({ key }) => key === 'semantic-color').modes.map(({ name }) => name),
-    ['Light', 'Light more contrast', 'Dark', 'Dark more contrast']);
-
-  const tooMany = withToken('semantic.content.default', {
-    modes: {
-      'colorScheme.dark': { alias: 'semantic.color.neutral-80' },
-      'contrast.more': { alias: 'semantic.color.neutral-100' },
-      'density.compact': { alias: 'semantic.color.neutral-70' },
-    },
-  });
-  assert.throws(() => compileFigmaExport({ source: tooMany }),
-    (error) => error instanceof TokenContractError && error.code === 'MUXUI_FIGMA_MODE_LIMIT');
-
-  const darkFirst = structuredClone(source);
-  darkFirst.theme.defaultModes.colorScheme = 'dark';
-  assert.deepEqual(compileFigmaExport({ source: darkFirst }).collections.find(({ key }) => key === 'semantic-color').modes.map(({ name }) => name),
-    ['Dark', 'Light']);
-
-  const motionOnly = compileFigmaExport({ source: withToken('semantic.layout.dense-gap', { modes: { 'motion.reduced': { value: 3 } } }) });
-  assert.deepEqual(Object.values(motionOnly.variables.find(({ tokenId }) => tokenId === 'semantic.layout.dense-gap').values), [{ value: 2 }, { value: 2 }]);
-  assert.ok(motionOnly.report.lossy.some(({ tokenId, code }) => tokenId === 'semantic.layout.dense-gap' && code === 'axis-not-exported'));
+test('stand-ins name existing tokens and are hidden', () => {
+  for (const [collection, name, , , values] of FIGMA_STAND_INS) {
+    for (const value of Object.values(values)) {
+      const [ref] = Array.isArray(value) ? value : [value];
+      if (typeof ref === 'string' && !ref.startsWith('#')) assert.ok(source.tokens[ref], `${name} names ${ref}`);
+    }
+    const variable = byKey.get(`${collection}:${name}`);
+    assert.equal(variable.hidden, true);
+    assert.equal(variable.tokenId, null);
+  }
 });
 
-test('literal conversions keep Figma units and effect layers', () => {
+test('the token map resolves every bindable token to a library variable by name', () => {
+  const names = new Map(document.collections.map(({ key, name }) => [name, key]));
+  for (const [id, { collection, name }] of Object.entries(map)) assert.equal(byKey.get(`${names.get(collection)}:${name}`).tokenId, id);
+  // The real guarantee: every source token that becomes a variable is in the map.
+  for (const [id, token] of Object.entries(source.tokens)) {
+    if (token.type !== 'effect') assert.ok(map[id], id);
+  }
+  // A sample the six generator records bind (React CSS for Button, Checkbox, Switch, Tabs, TagGroup and TextField).
+  for (const id of [
+    'component.button.background', 'component.button.min-height', 'component.button.padding-inline', 'component.button.icon-size',
+    'component.checkbox.selected-background', 'component.switch.selected-track', 'component.tabs.selected-foreground',
+    'component.taggroup.amber-tint-weak', 'component.textfield.label', 'semantic.surface.raised', 'semantic.surface.strong',
+    'semantic.selection.track', 'semantic.content.strong', 'semantic.focus.ring', 'semantic.focus.inner', 'semantic.control.size-md',
+    'semantic.control.radius', 'semantic.layout.inset-tiny', 'semantic.typography.label-font-family', 'semantic.typography.label-m-font-size',
+    'semantic.typography.control-weight',
+  ]) assert.ok(map[id], id);
+  assert.deepEqual(map['semantic.surface.raised'], { collection: 'Colour', name: 'surface/raised' });
+  assert.deepEqual(map['reference.color.brand-50'], { collection: 'Theme', name: 'color/brand-50' });
+  // Shadows bind as effect styles, not variables.
+  assert.equal(map['semantic.elevation.control'], undefined);
+  assert.ok(document.effectStyles.some(({ tokenId }) => tokenId === 'semantic.elevation.control'));
+});
+
+test('literal conversions keep Figma units, and styles bind their variables', () => {
   const textStyle = (name) => document.textStyles.find((style) => style.name === name);
   assert.equal(textStyle('Text/M').fontSize, 16);
-  assert.deepEqual(variableById.get('reference.dimension.text-m').values, { default: { value: 16 } });
+  assert.deepEqual(byKey.get('primitives:dimension/text-m').values, { Value: { raw: 16 } });
   assert.equal(textStyle('Title/L').fontSize, 24.09);
-  assert.deepEqual(Object.values(variableById.get('semantic.typography.title-l-font-size').values), [{ value: 24.09 }, { value: 24.09 }]);
   assert.deepEqual(textStyle('Text/M').lineHeight, { unit: 'PERCENT', value: 150 });
   // The strong role: the label sizes at semibold, on the same 150% line.
   assert.deepEqual(
     ['Strong/XS', 'Strong/S', 'Strong/M'].map((name) => [textStyle(name).fontSize, textStyle(name).fontName.style, textStyle(name).lineHeight.value]),
     [[12.3, 'Semi Bold', 150], [13.3, 'Semi Bold', 150], [16, 'Semi Bold', 150]],
   );
-  assert.deepEqual(textStyle('Strong/S').bindings, { fontSize: 'semantic.typography.strong-s-font-size', fontWeight: 'semantic.typography.strong-font-weight' });
+  assert.deepEqual(textStyle('Strong/S').bindings, {
+    fontFamily: 'semantic.typography.strong-font-family',
+    fontSize: 'semantic.typography.strong-s-font-size',
+    fontWeight: 'semantic.typography.strong-font-weight',
+  });
 
-  const { effects } = document.effectStyles.find(({ tokenId }) => tokenId === 'semantic.elevation.control');
+  const control = document.effectStyles.find(({ tokenId }) => tokenId === 'semantic.elevation.control');
   const layers = source.tokens['semantic.elevation.control'].value.layers;
-  assert.deepEqual(effects.map(({ type }) => type), layers.map(({ inset }) => (inset ? 'INNER_SHADOW' : 'DROP_SHADOW')));
+  assert.deepEqual(control.effects.map(({ type }) => type), layers.map(({ inset }) => (inset ? 'INNER_SHADOW' : 'DROP_SHADOW')));
   const index = layers.findIndex(({ inset, color }) => inset && color.alpha === 0.18);
-  assert.ok(index >= 0);
-  assert.equal(effects[index].color.a, 0.18);
-  assert.equal(effects[index].showShadowBehindNode, undefined);
+  assert.equal(control.effects[index].color.a, 0.18);
+  assert.equal(control.bindings[index].color, `primitives:shadow/control/${index + 1}/color`);
+  // Transparent and zero fields stay literal.
+  assert.deepEqual(control.bindings[0], {});
+  const medium = document.effectStyles.find(({ tokenId }) => tokenId === 'reference.effect.shadow-m');
+  assert.deepEqual(Object.keys(medium.bindings[0]), ['y', 'blur', 'spread', 'color']);
+  assert.deepEqual(byKey.get('primitives:shadow/m/1/blur').values, { Value: { raw: medium.effects[0].radius } });
 });
 
-test('fluid recipes without a static default report their fallback value', () => {
-  const recipe = structuredClone(source.tokens['reference.dimension.section-space-l']);
-  delete recipe.fluid.default;
-  const fallback = compileFigmaExport({ source: withToken('reference.dimension.section-space-l', recipe) });
-  assert.deepEqual(fallback.variables.find(({ tokenId }) => tokenId === 'reference.dimension.section-space-l').values, { default: { value: 158.3 } });
-  assert.ok(fallback.report.lossy.some(({ tokenId, code }) => tokenId === 'reference.dimension.section-space-l' && code === 'fluid-value-fallback'));
+test('values the library cannot select are reported', () => {
+  const changed = structuredClone(source);
+  changed.tokens['semantic.layout.dense-gap'].modes = { 'motion.reduced': { value: 3 } };
+  delete changed.tokens['reference.dimension.section-space-l'].fluid.default;
+  const { variables, report } = compileFigmaExport({ source: changed });
+  const variable = (id) => variables.find(({ tokenId }) => tokenId === id);
+  assert.deepEqual(variable('semantic.layout.dense-gap').values, { Comfortable: { raw: 2 }, Compact: { raw: 2 } });
+  assert.ok(report.lossy.some(({ subject, code }) => subject === 'semantic.layout.dense-gap' && code === 'axis-not-exported'));
+  assert.deepEqual(variable('reference.dimension.section-space-l').values, { Value: { raw: 158.3 } });
+  assert.ok(report.lossy.some(({ subject, code }) => subject === 'reference.dimension.section-space-l' && code === 'fluid-value-fallback'));
 });
 
 test('variable and style names are valid, grouped, and unique', () => {
-  const seen = new Set();
-  for (const { collection, name } of document.variables) {
-    assert.ok(name.split('/').every((segment) => FIGMA_NAME_SEGMENT.test(segment)), name);
-    assert.ok(!seen.has(`${collection}|${name}`), name);
-    seen.add(`${collection}|${name}`);
-  }
-  assert.equal(variableById.get('component.button.background').name, 'component/button/background');
+  for (const { name } of document.variables) assert.ok(name.split('/').every((segment) => FIGMA_NAME_SEGMENT.test(segment)), name);
+  assert.equal(byKey.size, document.variables.length);
+  assert.equal(byToken.get('component.button.background').name, 'component/button/background');
   assert.equal(new Set(document.textStyles.map(({ name }) => name)).size, document.textStyles.length);
   assert.equal(new Set(document.effectStyles.map(({ name }) => name)).size, document.effectStyles.length);
 });
