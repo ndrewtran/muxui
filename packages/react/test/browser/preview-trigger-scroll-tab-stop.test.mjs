@@ -18,15 +18,23 @@ const entry = `import React from 'react';
   const content = params.get('content') ?? 'text';
   const SENTENCE = 'The quarterly report lists every change to the shared budget, who approved it, and when it took effect.';
   const paragraphs = (count) => Array.from({ length: count }, (_, index) => h('p', { key: index }, (index + 1) + '. ' + SENTENCE));
-  createRoot(document.getElementById('root')).render(h('main', null,
-    h('header', { style: { position: 'fixed', top: 0, insetInline: 0, display: 'flex', gap: '16px', padding: '8px 16px' } },
-      h('button', { id: 'before', type: 'button', tabIndex: 0 }, 'Before'),
-      h(PreviewTrigger, { 'aria-label': 'Report', delay: 50, closeDelay: 200, placement: 'bottom-start', trigger: h('a', { id: 'trigger', href: '#report' }, 'Report') },
-        content === 'short' ? paragraphs(2) : paragraphs(30),
-        content === 'link' && h('a', { id: 'inside', href: '#full' }, 'Read the full report')),
-      h('button', { id: 'after', type: 'button', tabIndex: 0 }, 'After')),
-    h('div', { style: { height: '2400px' } })));
-  document.documentElement.dataset.ready = 'true';`;
+  // window.addLink() adds a link to the content while the card is open.
+  function App() {
+    const [link, setLink] = React.useState(content === 'link');
+    React.useEffect(() => {
+      window.addLink = () => setLink(true);
+      document.documentElement.dataset.ready = 'true';
+    }, []);
+    return h('main', null,
+      h('header', { style: { position: 'fixed', top: 0, insetInline: 0, display: 'flex', gap: '16px', padding: '8px 16px' } },
+        h('button', { id: 'before', type: 'button', tabIndex: 0 }, 'Before'),
+        h(PreviewTrigger, { 'aria-label': 'Report', delay: 50, closeDelay: 200, placement: 'bottom-start', trigger: h('a', { id: 'trigger', href: '#report' }, 'Report') },
+          content === 'short' ? paragraphs(2) : paragraphs(30),
+          link && h('a', { id: 'inside', href: '#full' }, 'Read the full report')),
+        h('button', { id: 'after', type: 'button', tabIndex: 0 }, 'After')),
+      h('div', { style: { height: '2400px' } }));
+  }
+  createRoot(document.getElementById('root')).render(h(App));`;
 
 const documentHtml = (url) => pageShell({
   attributes: url.searchParams.get('scheme') === 'dark' ? 'data-muxui-color-scheme="dark"' : '',
@@ -91,9 +99,9 @@ function readCard(page) {
 
 for (const engine of browserEngines()) {
   let browser;
-  const withPage = async (body) => {
+  const withPage = async (body, options = {}) => {
     browser ??= await launchBrowser(engine);
-    const context = await browser.newContext({ viewport: { width: 1000, height: 300 } });
+    const context = await browser.newContext({ viewport: { width: 1000, height: 300 }, ...options });
     try {
       const page = await context.newPage();
       const errors = [];
@@ -179,6 +187,43 @@ for (const engine of browserEngines()) {
       await openCard(page, 'content=short');
       assert.equal(await page.locator(content).getAttribute('tabindex'), null);
     }));
+
+    await t.test('content that gains a link while its stop has focus keeps focus and the card until focus moves on', () => withPage(async (page) => {
+      const tab = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+      await openCard(page);
+      await waitForStop(page, '0');
+      await page.keyboard.press(tab);
+      await page.waitForFunction((selector) => document.activeElement === document.querySelector(selector), content, WAIT);
+      await page.evaluate(() => window.addLink());
+      await page.waitForSelector('#inside', WAIT);
+      // Longer than closeDelay, so a card closing on lost focus would be gone.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 400)));
+      assert.deepEqual({
+        focused: await page.evaluate((selector) => document.activeElement === document.querySelector(selector), content),
+        tabIndex: await page.locator(content).getAttribute('tabindex'),
+        open: await isOpen(page),
+      }, { focused: true, tabIndex: '-1', open: true });
+      await page.evaluate(() => document.querySelector('#inside').focus());
+      await waitForStop(page, null);
+      assert.equal(await isOpen(page), true, 'the card is still open');
+    }));
+
+    await t.test('the ring is Highlight under forced colours', { skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, () => withPage(async (page) => {
+      await openCard(page);
+      await waitForStop(page, '0');
+      await page.keyboard.press('Tab');
+      await page.waitForFunction((selector) => document.activeElement === document.querySelector(selector), content, WAIT);
+      const { outline, highlight } = await page.evaluate(() => {
+        const card = document.querySelector('.muxui-preview-trigger');
+        const style = getComputedStyle(card);
+        const probe = card.appendChild(document.createElement('span'));
+        probe.style.color = 'Highlight';
+        const highlight = getComputedStyle(probe).color;
+        probe.remove();
+        return { outline: { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor }, highlight };
+      });
+      assert.deepEqual(outline, { style: 'solid', width: '2px', color: highlight });
+    }, { forcedColors: 'active' }));
 
     await t.test('a pointer press on the text draws no ring', () => withPage(async (page) => {
       await openCard(page);
