@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { catalogPageFamilies, reduceLibraryExport, setKey } from '../src/library-snapshot.mjs';
+
+const readJson = async (name) => JSON.parse(await readFile(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
+const sample = await readJson('library-export-sample.json');
+const pages = { Button: 'button', Tabs: 'tabs' };
+
+/**
+ * What the public snapshot must not carry: a TEXT layer path not named
+ * `text[n]`, and anything shaped like a node id (property name suffixes
+ * included), component key, variable id, URL or address.
+ */
+function privacyProblems(snapshot) {
+  const problems = [];
+  const visit = (value, at) => {
+    if (Array.isArray(value)) return value.forEach((item, index) => visit(item, `${at}[${index}]`));
+    if (value && typeof value === 'object') {
+      if (value.node === 'TEXT' && !/(?:^|\/)text\[\d+\]$/u.test(value.path)) problems.push(`${at}: TEXT layer path ${value.path}`);
+      return Object.entries(value).forEach(([field, item]) => visit(item, `${at}.${field}`));
+    }
+    if (typeof value !== 'string') return;
+    for (const [pattern, what] of [[/\d+:\d+/u, 'node id'], [/[0-9a-f]{40}/u, 'component key'], [/VariableID/u, 'variable id'], [/https?:|www\./u, 'URL'], [/@/u, 'address']]) {
+      if (pattern.test(value)) problems.push(`${at}: ${what} in ${value}`);
+    }
+  };
+  visit(snapshot, 'snapshot');
+  return problems;
+}
+
+test('the library export reduces to names and structure', () => {
+  const snapshot = reduceLibraryExport(sample, pages);
+  const [button] = snapshot.families.button;
+  assert.deepEqual(button.componentProperties, [
+    { name: 'Label', type: 'TEXT' },
+    { name: 'Show leading icon', type: 'BOOLEAN', default: false },
+    { name: 'Leading content', type: 'SLOT', preferred: ['lucide/plus'] },
+    { name: 'Icon', type: 'INSTANCE_SWAP', default: 'foundations/muxui-button__icon', preferred: ['lucide/plus', 'lucide/x'] },
+  ]);
+  // Foundations helpers and Lucide icons are referenced by page and name, never by id.
+  assert.deepEqual(button.instances, [{ path: 'Icon / muxui-button__icon', of: 'foundations/muxui-button__icon' }, { path: 'Leading content/plus', of: 'lucide/plus' }]);
+  assert.deepEqual(button.propertyReferences, [
+    { path: 'Icon / muxui-button__icon', node: 'INSTANCE', references: { mainComponent: 'Icon' } },
+    { path: 'Leading content', node: 'SLOT', references: { slotContentId: 'Leading content', visible: 'Show leading icon' } },
+    { path: 'text[0]', node: 'TEXT', references: { characters: 'Label' } },
+  ]);
+  assert.equal(button.variantCount, 3);
+  assert.deepEqual(button.modes, [{ path: 'Leading content', collection: 'Icon colour', mode: 'Primary' }]);
+  assert.deepEqual(button.nestedModes, [{ path: 'Leading content/plus/Vector', collection: 'Icon size', mode: 'Small', override: true }]);
+  assert.deepEqual(button.nestedModeOverrides, { 'Icon size': { modes: ['Small'], count: 2 } });
+  assert.deepEqual(button.controls, ['Icon colour', 'Icon size']);
+  assert.deepEqual(button.layout, { type: 'COMPONENT', direction: 'HORIZONTAL', gap: 8, padding: [0, 12, 0, 12], width: 80, height: 32 });
+  assert.deepEqual(button.bindings.layers.map(({ path }) => path), ['text[0]', 'text[1]']);
+  assert.equal('privateReason' in button || 'description' in button, false);
+  assert.deepEqual(snapshot.families.tabs.map((set) => [setKey(set), set.private, set.kind]), [
+    ['.Tabs overflow arrow', true, 'set'],
+    ['Structural icon / close', false, 'component'],
+    ['Structural icon / close [2]', false, 'component'],
+    ['Tabs', true, 'component'],
+  ]);
+  assert.deepEqual(snapshot.families.tabs[3].instances, [{ path: 'Tabs/Tab', of: 'tabs/Tab', exposed: true }]);
+  // Per-page export files reduce to the same snapshot as one file.
+  const [first, ...rest] = sample.components;
+  assert.deepEqual(reduceLibraryExport([{ components: [first] }, { components: rest.toReversed() }], pages), snapshot);
+  assert.throws(() => reduceLibraryExport(sample, { Button: 'button' }), /Tabs: no catalog family/u);
+});
+
+test('the snapshot keeps no sample text, ids, keys or file key', () => {
+  const snapshot = reduceLibraryExport(sample, pages);
+  assert.deepEqual(privacyProblems(snapshot), []);
+  const text = JSON.stringify(snapshot);
+  const textLayerNames = sample.components.flatMap((entry) => [...entry.propertyReferences, ...(entry.boundVariables.layers ?? [])].filter(({ node }) => node === 'TEXT').map(({ path }) => path.at(-1)));
+  assert.deepEqual(textLayerNames.sort(), ['Card 4242 4242 4242 4242', 'Sample Person', 'Sample Person']);
+  for (const leak of [...textLayerNames, sample.fileKey, sample.fileName, 'Sample description']) assert.ok(!text.includes(leak), leak);
+  // The check itself catches a leaked text layer name and an id.
+  assert.deepEqual(privacyProblems({ layers: [{ path: 'Body/Sample Person', node: 'TEXT' }, { path: 'I10:2;3:4', node: 'FRAME' }] }), [
+    'snapshot.layers[0]: TEXT layer path Body/Sample Person',
+    'snapshot.layers[1].path: node id in I10:2;3:4',
+  ]);
+});
+
+const snapshot = await readJson('library-structure.json').catch((error) => {
+  if (error.code === 'ENOENT') return undefined;
+  throw error;
+});
+
+test('the checked-in library snapshot is public-safe and names catalog families', { skip: snapshot ? false : 'no library snapshot yet' }, async () => {
+  assert.deepEqual(privacyProblems(snapshot), []);
+  const families = new Set(Object.values(await catalogPageFamilies()));
+  assert.deepEqual(Object.keys(snapshot.families).filter((family) => !families.has(family)), []);
+});
+
+test('library pages map to catalog families by record name', async () => {
+  const pageFamilies = await catalogPageFamilies();
+  assert.deepEqual([pageFamilies.TagGroup, pageFamilies.TextField, pageFamilies.Button], ['tag-group', 'text-field', 'button']);
+});
