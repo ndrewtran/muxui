@@ -42,6 +42,17 @@
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml"
   ],
+  "verifyFullInputs": [
+    ".github/",
+    ".gitignore",
+    ".gitattributes",
+    "LICENSE",
+    "catalog/",
+    "packages/catalog/",
+    "packages/tooling/",
+    "tests/",
+    "tooling/audits/repository-policy/"
+  ],
   "affectedPathOwners": {
     ".agents/": ["@muxui/repository-policy"],
     ".claude/": ["@muxui/repository-policy"],

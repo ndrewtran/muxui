@@ -1,7 +1,10 @@
 // Runs the tasks of ci-jobs.mjs, each in its own process group with a kill limit, for CI and for `pnpm verify`.
 //
 //   node run-ci.mjs --job <name>        one CI job's tasks in this checkout (CI)
-//   node run-ci.mjs                     the full local run (`pnpm verify`): every task, in one reused checkout
+//   node run-ci.mjs                     the local run (`pnpm verify`): the tasks HEAD's change since origin/main can
+//                                       affect (verify-selection.mjs), or every task on any doubt, in one reused checkout
+//   node run-ci.mjs --full              the local run with every task
+//   node run-ci.mjs --plan              what the local run would select for HEAD, with each task's rule; runs nothing
 //   node run-ci.mjs --only <a,b,...>    the named tasks in this checkout, for diagnosis; never records a pass
 //   node run-ci.mjs --list              every task with its group, job and limit
 //   node run-ci.mjs --setup             once per machine: the Playwright browsers and the consumer Node
@@ -18,6 +21,10 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { CONSUMER_NODE, INHERITED_MUXUI_ENV, LIMITS, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, localLimitMs, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
+import { loadPolicy } from './policy.mjs';
+import { readPublishSet } from './release-set.mjs';
+import { selectTasks } from './verify-selection.mjs';
+import { discoverWorkspacePackages } from './workspace-packages.mjs';
 
 const local = !process.env.CI;
 const HEARTBEAT_MS = 30_000;
@@ -455,12 +462,29 @@ export async function takeLock(dir, { pollMs = 5_000, signal } = {}) {
 }
 
 const ledgerFile = (dir) => join(dir, 'passed');
-/** Whether a full run has passed this tree. */
-export const treePassed = (dir, tree) => existsSync(ledgerFile(dir)) && readFileSync(ledgerFile(dir), 'utf8').split('\n').some((line) => line.split(' ')[0] === tree);
-export const recordPass = (dir, tree, ms) => appendFileSync(ledgerFile(dir), `${tree} ${new Date().toISOString()} ${Math.round(ms / 1000)}s\n`);
+/**
+ * The ledger's pass that lets a run of `tree` stop at once, 'full' or 'scoped', or null: a `--full` run (`full`)
+ * accepts only a full pass, any other run either. A line is `<tree> <time> <seconds>s <scope>`; a line written before
+ * the scope was recorded has three fields, and is full, since every run then was.
+ */
+export function passedScope(dir, tree, { full = false } = {}) {
+  if (!existsSync(ledgerFile(dir))) return null;
+  const scopes = readFileSync(ledgerFile(dir), 'utf8').split('\n').map((line) => line.split(' ')).filter((fields) => fields[0] === tree).map((fields) => fields[3] ?? 'full');
+  return scopes.includes('full') ? 'full' : !full && scopes.includes('scoped') ? 'scoped' : null;
+}
+export const recordPass = (dir, tree, ms, scope = 'full') => appendFileSync(ledgerFile(dir), `${tree} ${new Date().toISOString()} ${Math.round(ms / 1000)}s ${scope}\n`);
 
-/** The tree a commit's `Verified-tree` trailer names, or ''. */
-export const verifiedTrailer = (repo, rev = 'HEAD') => git(['log', '-1', '--format=%(trailers:key=Verified-tree,valueonly,separator=)', rev], { cwd: repo });
+/** A commit's `Verified-tree` trailer (the tree it proves), or another `Verified-` trailer by `key`; '' when absent. */
+export const verifiedTrailer = (repo, rev = 'HEAD', key = 'Verified-tree') => git(['log', '-1', `--format=%(trailers:key=${key},valueonly,separator=)`, rev], { cwd: repo });
+
+/**
+ * Whether `rev` already carries a proof of `tree` that says at least `scope`: a full proof covers a scoped pass, never
+ * the reverse. A proof from before the scope was recorded has no `Verified-scope` trailer and is full, like its pass.
+ */
+export function proofCovers(repo, rev, tree, scope) {
+  if (verifiedTrailer(repo, rev) !== tree) return false;
+  return scope === 'scoped' || (verifiedTrailer(repo, rev, 'Verified-scope') || 'full') === 'full';
+}
 
 // Present in the git directory while an operation that rewrites or joins history is stopped part way.
 const IN_PROGRESS = ['MERGE_HEAD', 'REBASE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'sequencer'];
@@ -468,9 +492,10 @@ const IN_PROGRESS = ['MERGE_HEAD', 'REBASE_HEAD', 'rebase-merge', 'rebase-apply'
 /**
  * Adds the empty proof commit on top of `tested` in `repo`, only while a branch's HEAD is still `tested` and no merge,
  * rebase, cherry-pick or revert is under way: same tree, staged work untouched, the repository's own configured
- * identity. Returns { commit } or { reason } saying why none was added.
+ * identity. Its trailers name the tree and the scope of the pass ('full' or 'scoped'). Returns { commit } or { reason }
+ * saying why none was added.
  */
-export function addProofCommit(repo, tested) {
+export function addProofCommit(repo, tested, scope = 'full') {
   if (git(['rev-parse', 'HEAD'], { cwd: repo }) !== tested) return { reason: 'HEAD moved during the run' };
   if (gitResult(['symbolic-ref', '-q', 'HEAD'], repo).status !== 0) return { reason: 'HEAD is detached, so no branch would keep it' };
   const gitDir = git(['rev-parse', '--absolute-git-dir'], { cwd: repo });
@@ -479,7 +504,8 @@ export function addProofCommit(repo, tested) {
   const tree = git(['rev-parse', `${tested}^{tree}`], { cwd: repo });
   const env = withoutGitRedirects();
   for (const name of Object.keys(env)) if (/^GIT_(AUTHOR|COMMITTER)_/u.test(name)) delete env[name];
-  const commit = git(['commit-tree', tree, '-p', tested, '-m', 'Verified locally', '-m', `Verified-tree: ${tree}`], { cwd: repo, env });
+  // Both trailers in one paragraph: git reads trailers from the last paragraph only.
+  const commit = git(['commit-tree', tree, '-p', tested, '-m', 'Verified locally', '-m', `Verified-tree: ${tree}\nVerified-scope: ${scope}`], { cwd: repo, env });
   git(['update-ref', '-m', 'verify: proof commit', 'HEAD', commit, tested], { cwd: repo });
   return { commit };
 }
@@ -567,6 +593,54 @@ async function prepareRunTree(caller, commit, logDir, signal) {
   return tree;
 }
 
+// ---------- the selection ----------
+
+/**
+ * What `commit` changes since origin/main as `[{ status, path }]`, from `git diff --name-status`, or null when there
+ * is no usable base: no fetched origin/main, or one `commit` does not contain. It compares commits, never the working
+ * tree, reads no variable such as MUXUI_BASE_REF, and fetches nothing.
+ */
+export function readChanges(repo, commit) {
+  const main = 'refs/remotes/origin/main';
+  if (gitResult(['rev-parse', '-q', '--verify', `${main}^{commit}`], repo).status !== 0) return null;
+  // An ancestor of the commit, so it is their merge-base.
+  if (gitResult(['merge-base', '--is-ancestor', main, commit], repo).status !== 0) return null;
+  // -z: `status NUL path NUL` pairs, with no quoting, so any file name survives.
+  const diff = gitResult(['diff', '--name-status', '--no-renames', '--no-color', '-z', main, commit], repo);
+  if (diff.status !== 0) throw new Error(`git diff ${main} ${commit} failed: ${diff.stderr.trim()}`);
+  const fields = diff.stdout.split('\0').slice(0, -1);
+  return Array.from({ length: fields.length / 2 }, (_, index) => ({ status: fields[2 * index], path: fields[2 * index + 1] }));
+}
+
+/** What the selector reads besides the tasks and the changes, from `root`: in a run, the tested commit's own files. */
+export async function selectionInputs(root) {
+  return { packages: await discoverWorkspacePackages(root), policy: await loadPolicy(root), publishSet: readPublishSet(root).packages.map((entry) => entry.name) };
+}
+
+/** "scoped: 169 of 553 tasks" or "full: 553 tasks". */
+export const scopeLine = (selection, total) => (selection.scope === 'scoped' ? `scoped: ${selection.tasks.length} of ${total} tasks` : `full: ${total} tasks`);
+
+/**
+ * The failed tasks of a full run that `selection` (the scoped one its change would have had) leaves out: each is
+ * evidence that a selection rule is wrong. Only tasks that ran count; the docs build is in the selection when a task
+ * it selects reads the build.
+ */
+export function selectionMisses(results, selection) {
+  if (selection?.scope !== 'scoped') return [];
+  const kept = new Set(selection.tasks.map((task) => task.name));
+  if (selection.tasks.some((task) => task.needs.includes('docs-dist'))) kept.add(docsBuildTask().name);
+  return results.filter((result) => !result.notRun && failedResult(result) && !kept.has(result.name)).map((result) => result.name);
+}
+
+/** Why parsed flags cannot run together, or undefined: `--full` and `--plan` are for the local run alone. */
+export function flagProblem(values) {
+  for (const flag of ['full', 'plan']) {
+    const other = values[flag] && ['only', 'job', 'list', 'setup'].find((name) => values[name] !== undefined);
+    if (other) return `--${flag} cannot be combined with --${other}`;
+  }
+  return undefined;
+}
+
 // ---------- modes ----------
 
 /** Pool size: half the cores, at most 9. */
@@ -624,11 +698,20 @@ async function runOnly(names, size, signal) {
   return passed;
 }
 
-async function runFull({ size, record, signal }) {
+/** Adds a proof commit for `scope` unless HEAD (`commit`) already carries one that covers it; says which. */
+export function proveScope(caller, commit, tree, scope) {
+  if (proofCovers(caller, commit, tree, scope)) return 'HEAD already carries its proof';
+  const proof = addProofCommit(caller, commit, scope);
+  return proof.commit ? `proof commit ${proof.commit} (${scope})` : `no proof commit: ${proof.reason}`;
+}
+
+/** The local run: the selected tasks (every task with `full`) against HEAD, in the run tree; records a pass. */
+async function runFull({ size, record, full, signal }) {
   const caller = repositoryRoot;
   // Read before the lock's wait, so a commit that lands meanwhile is not verified under this commit's job rules.
   const commit = git(['rev-parse', 'HEAD'], { cwd: caller });
   requireCommittedRunner(caller, commit);
+  const changes = readChanges(caller, commit);
   const pinned = readFileSync(join(caller, '.node-version'), 'utf8').trim();
   if (process.version !== `v${pinned}`) throw new Error(`this is Node ${process.version}, but the repository pins ${pinned}: run \`pnpm verify\` from the repository root`);
   const base = verifyDir(caller);
@@ -636,13 +719,13 @@ async function runFull({ size, record, signal }) {
   try {
     // From the commit, not HEAD again: HEAD may move between the two reads.
     const tree = git(['rev-parse', `${commit}^{tree}`], { cwd: caller });
-    if (treePassed(base, tree)) {
-      say(`tree ${tree} has already passed`);
-      // An amend, a reset or another branch with the same tree can leave HEAD without its proof.
-      if (record && verifiedTrailer(caller, commit) !== tree) {
-        const proof = addProofCommit(caller, commit);
-        console.log(proof.commit ? `proof commit ${proof.commit}` : `no proof commit: ${proof.reason}`);
-      }
+    // A scoped pass stays true of its tree whatever main does later: it is a statement about that tree's content.
+    const passedAs = passedScope(base, tree, { full });
+    if (passedAs) {
+      say(`tree ${tree} has already passed (${passedAs})`);
+      // An amend, a reset or another branch with the same tree can leave HEAD without its proof, or with a scoped one
+      // where a full pass is recorded.
+      if (record) console.log(proveScope(caller, commit, tree, passedAs));
       return true;
     }
     const logDir = runLogDir(base, commit.slice(0, 12));
@@ -652,19 +735,46 @@ async function runFull({ size, record, signal }) {
     const started = Date.now();
     const runTree = await prepareRunTree(caller, commit, logDir, signal);
     const before = treeStatus(runTree);
-    const results = await runLocally(discoverTasks(runTree), { root: runTree, logDir, size, signal });
+    const all = discoverTasks(runTree);
+    const inputs = await selectionInputs(runTree);
+    const selection = selectTasks({ tasks: all, changes, full, ...inputs });
+    say(scopeLine(selection, all.length));
+    say(selection.reason);
+    // The self-check: on --full, what a scoped run would have selected, so a failure it would have skipped is named.
+    let wouldSelect;
+    if (full) {
+      try { wouldSelect = selectTasks({ tasks: all, changes, ...inputs }); } catch (error) { say(`self-check skipped: ${error.message}`); }
+    }
+    const results = await runLocally(selection.tasks, { root: runTree, logDir, size, signal });
     const written = writtenFiles(runTree, before);
     const passed = summarize(results, { wallMs: Date.now() - started, problems: written.length > 0 ? [`the tasks changed the tree:\n${written.join('\n')}`] : [] });
+    if (wouldSelect?.scope === 'scoped') {
+      const misses = selectionMisses(results, wouldSelect);
+      console.log(`self-check: a scoped run would have selected ${wouldSelect.tasks.length} of ${all.length} tasks; ${misses.length} failure${misses.length === 1 ? '' : 's'} outside it`);
+      for (const name of misses) console.log(`selection miss: ${name}`);
+    }
+    console.log(selection.scope === 'scoped'
+      ? `ran ${scopeLine(selection, all.length)}; GitHub CI runs every task on the pull request`
+      : `ran ${scopeLine(selection, all.length)}`);
     if (!passed) { console.log('no pass recorded: not every task passed'); return false; }
     if (!record) { console.log('no pass recorded (--no-record)'); return true; }
     if (!lock.held()) { console.log('no pass recorded: the verify lock was taken from this run, so another run may have reset its tree'); return false; }
-    recordPass(base, tree, Date.now() - started);
-    const proof = addProofCommit(caller, commit);
-    console.log(`pass recorded for tree ${tree}; ${proof.commit ? `proof commit ${proof.commit}` : `no proof commit: ${proof.reason}`}`);
+    recordPass(base, tree, Date.now() - started, selection.scope);
+    console.log(`${selection.scope} pass recorded for tree ${tree}; ${proveScope(caller, commit, tree, selection.scope)}`);
     return true;
   } finally {
     lock.release();
   }
+}
+
+/** `--plan`: the selection for HEAD against origin/main in this checkout, with each task's rule. Runs and records nothing. */
+async function plan(full) {
+  const changes = readChanges(repositoryRoot, git(['rev-parse', 'HEAD'], { cwd: repositoryRoot }));
+  const all = discoverTasks();
+  const selection = selectTasks({ tasks: all, changes, full, ...await selectionInputs(repositoryRoot) });
+  console.log(scopeLine(selection, all.length));
+  console.log(selection.reason);
+  for (const task of selection.tasks) console.log(`${task.name}\t${selection.why.get(task.name)}`);
 }
 
 /** Once per machine: Playwright's headless shell, Firefox and WebKit at the pinned driver, and the consumer Node. */
@@ -707,8 +817,14 @@ if (import.meta.main) {
     options: {
       job: { type: 'string' }, only: { type: 'string' }, jobs: { type: 'string' },
       list: { type: 'boolean' }, setup: { type: 'boolean' }, 'no-record': { type: 'boolean' },
+      full: { type: 'boolean' }, plan: { type: 'boolean' },
     },
   });
+  const refused = flagProblem(values);
+  if (refused) {
+    console.error(refused);
+    process.exit(2);
+  }
   // An empty value must not fall through to the recorded full run.
   for (const name of ['job', 'only', 'jobs']) {
     if (values[name] !== undefined && values[name].trim() === '') {
@@ -742,11 +858,12 @@ if (import.meta.main) {
     const signal = interrupt.signal;
     if (values.list) list();
     else if (values.setup) await setup();
+    else if (values.plan) await plan(Boolean(values.full));
     else {
       if (local) say(`chromium: ${process.env.MUXUI_CHROME_EXECUTABLE ?? 'an installed Chrome'}`);
       if (values.job !== undefined) ok = await runJob(values.job, signal);
       else if (values.only !== undefined) ok = await runOnly(values.only.split(',').map((name) => name.trim()).filter(Boolean), size, signal);
-      else ok = await runFull({ size, record: !values['no-record'], signal });
+      else ok = await runFull({ size, record: !values['no-record'], full: Boolean(values.full), signal });
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

@@ -89,38 +89,68 @@ fails it. The job names other than `verified` and `generate` are `CI_JOBS` in
 `src/release-lineage.mjs`, which the release dry run requires (see below), and
 a test holds that list to the workflow.
 
-## The local full run
+## The local run
 
-`pnpm verify` (`src/run-ci.mjs`) runs every task `src/ci-jobs.mjs` finds: each
+`pnpm verify` (`src/run-ci.mjs`) runs the tasks `src/ci-jobs.mjs` finds: each
 test file in each browser engine it supports, each shard of a file that carries
 `// ci-shards: n`, and the named commands (type tests, the docs check, the
 builds, the Tailwind consumer, generation identity, the release pack with the
-Node 26 consumer). It tests the committed HEAD in one reused worktree under
+Node 26 consumer). It picks the tasks HEAD's change since the last fetched
+`origin/main` can affect (`src/verify-selection.mjs`), and runs every task on
+any doubt. It tests the committed HEAD in one reused worktree under
 `~/Library/Caches/muxui-verify`, behind a machine-wide lock; the lock, the
 ledger of passed trees and the run logs live in `muxui-verify` under the git
 common directory.
 
+The change is `git diff --name-status` from `origin/main` to HEAD; nothing is
+fetched, and uncommitted work is not part of it. A task belongs to the
+workspace package at its folder.
+
+| Runs | When |
+| --- | --- |
+| Every unit task that is not a job of its own or run alone, and generation identity | always |
+| A changed or added React test file's own tasks, in every engine and shard, or the command that covers it (`react types`) | that file changed |
+| The tasks of each changed package and of every package that depends on it; the Tailwind consumer for tokens and React; the Node 26 consumer for the publish set; with the docs, the docs check and every `ci-needs: docs-dist` reader | by package |
+| Every task | `--full`; no `origin/main`, or one HEAD does not contain; no change; a path in `globalTaskInputs` or `verifyFullInputs` (`repository-policy.json`); any `package.json` or `tsconfig*.json`; a deleted React test file; a path the package planner cannot place; a change that reaches `@muxui/react` (its source, its tokens, the schema) |
+
+- The run prints its scope (`scoped: <n> of <total> tasks` or
+  `full: <total> tasks`) and the reason before the first task, and the scope
+  again at the end. `--plan` prints the same for HEAD in the current checkout,
+  each task with the rule that kept it, and runs and records nothing.
+- A scoped run does not run what the change cannot affect, so it no longer
+  catches a `main` that is already red; the full run did. GitHub CI still runs
+  every task on every pull request.
+- A `--full` run also works out the scoped selection for the same change and
+  names each failed task it would have skipped as `selection miss: <task>`:
+  evidence that a rule is wrong.
 - Each task is its own process group with a limit of twice its CI limit, at
   most two minutes; at the limit the group is stopped and the task named. No
   task is retried.
 - The release pack and the syntax highlighter's time budget run alone before
-  the pool. A file that carries `// ci-needs: docs-dist` or
-  `// ci-needs: storybook` gets the one docs build or the one Storybook the
-  run starts.
-- A full pass appends the tree to the ledger and adds an empty
-  `Verified locally` commit with a `Verified-tree:` trailer, unless
-  `--no-record` is given or HEAD moved during the run.
+  the pool when selected. A selected file that carries
+  `// ci-needs: docs-dist` or `// ci-needs: storybook` gets the one docs build
+  or the one Storybook the run starts.
+- A pass appends `<tree> <time> <seconds>s <scope>` to the ledger, the scope
+  `full` or `scoped` (a line with no scope is from before scopes and is
+  full), and adds an empty `Verified locally` commit with the trailers
+  `Verified-tree: <tree>` and `Verified-scope: <scope>`, unless `--no-record`
+  is given, HEAD moved during the run, or HEAD already carries a proof that
+  covers the pass.
+- A tree that already passed returns at once: `--full` takes only a full pass,
+  any other run either. A full pass on a tree whose proof says `scoped` adds
+  a proof that says `full`.
 - `--only <task,...>` runs named tasks in the current checkout and never
   records; `--list` prints every task; `--jobs <n>` sets the pool size;
-  `--job <name>` runs one CI job's tasks (not used by CI yet).
+  `--job <name>` runs one CI job's tasks (not used by CI yet). `--full` and
+  `--plan` refuse `--only`, `--job`, `--list` and `--setup`.
 
 CI still runs the jobs above. The job matrices `ci-jobs.mjs` can print are not
 used by the workflow yet.
 
 ## The gate
 
-Every test passes on this machine before a pull request runs CI. Two checks
-read what a full `pnpm verify` pass leaves:
+Every task `pnpm verify` selects passes on this machine before a pull request
+runs CI. Two checks read what a pass leaves:
 
 - `tooling/git-hooks/pre-push` refuses to push a branch unless its tip's
   `Verified-tree` trailer names the tip's tree, that tree is in this clone's
@@ -140,6 +170,10 @@ read what a full `pnpm verify` pass leaves:
   are skipped and it passes. It is a signal: a red `check` blocks a merge only
   if `check` is made a required status in the repository's settings, which is
   the owner's to change.
+
+Both read only the tree, so a scoped pass satisfies them as a full one does.
+The scope is the ledger line's fourth field and the proof's `Verified-scope`
+trailer (`git log -1 --format='%(trailers:key=Verified-scope,valueonly)'`).
 
 The hook is installed as a copy. The root `prepare` script runs
 `tooling/git-hooks/install.sh` on every `pnpm install`, and `pnpm verify` runs
@@ -167,7 +201,8 @@ the gate turned off, or for `git push --no-verify`; CI then checks only the
 trailer. Neither check can stop commits or pull requests made in the web
 interface, a hand-typed trailer (the gate stops forgetting, not lying),
 `gh pr create` on a branch already pushed, `main` moving after the push,
-failures that happen only on Linux, or a flaky test that happened to pass.
+failures that happen only on Linux, a task a scoped run skipped, or a flaky
+test that happened to pass.
 
 When `pnpm verify` cannot pass because of a task the change does not touch,
 fix that task first in its own pull request, then merge `main` and run again.
