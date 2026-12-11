@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { anatomies } from '../src/anatomy/index.mjs';
-import { loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
-import { LIBRARY_EXCEPTIONS, exceptionProblems } from '../src/library-exceptions.mjs';
+import { loadAnatomySources, repositoryRoot, resolveAnatomy } from '../src/anatomy.mjs';
+import { RECORD_GROUPS } from '../src/library-exceptions/groups.mjs';
+import { LIBRARY_EXCEPTIONS, exceptionFileProblems, exceptionProblems } from '../src/library-exceptions/index.mjs';
 import { applyExceptions, compareStructure, reduceLibraryExport, structureFromSets, unidentifiedReferences } from '../src/library-snapshot.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy } from './support.mjs';
 
@@ -74,6 +75,25 @@ test('the comparison lists each structural difference, and exceptions excuse onl
     'exception 0 (Button colour): issue must be the follow-up GitHub issue number',
     'exception 1 (button modes): modes needs a set',
     'exception 1 (button modes): generator must pin the accepted value (null when absent)',
+  ]);
+});
+
+test('every catalog family is in one record group, and each group file holds only its families', async () => {
+  const families = (await readdir(new URL('catalog/components/', `file://${repositoryRoot}/`), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map(({ name }) => name).sort();
+  const grouped = Object.values(RECORD_GROUPS).flat();
+  assert.deepEqual([...grouped].sort(), families);
+  assert.equal(new Set(grouped).size, grouped.length);
+  assert.deepEqual(exceptionFileProblems(), []);
+  const exception = { family: 'card', field: 'set', library: 'Card', generator: null, reason: 'An example difference.', issue: 534 };
+  assert.deepEqual(exceptionFileProblems([
+    { group: 'scenarios', exceptions: Object.freeze([exception]) },
+    { group: 'fields', exceptions: Object.freeze([exception]) },
+    { group: 'widgets', exceptions: Object.freeze([]) },
+    { group: 'overlays', exceptions: [] },
+  ]), [
+    'fields.mjs: card set belongs to scenarios',
+    'widgets.mjs: not a record group (simple-controls, fields, composites, overlays, scenarios)',
+    'overlays.mjs: must default-export a frozen list',
   ]);
 });
 

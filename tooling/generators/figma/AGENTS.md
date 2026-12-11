@@ -11,7 +11,7 @@ anatomy records, the comparison with the library and the transport.
   scanned.
 - `test/parity.test.mjs` compares the generator's plan with the checked-in
   library snapshot, `test/fixtures/library-structure.json`. A difference
-  stands only through `src/library-exceptions.mjs` (family, field, set for
+  stands only through `src/library-exceptions/<group>.mjs` (family, field, set for
   the list fields, the exact `library` and `generator` values, reason,
   follow-up issue); that will be, once `PARITY_ENFORCED` is on, the only way
   Figma leads React.
