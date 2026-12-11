@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { CONSUMER_NODE, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
-import { addProofCommit, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir, takeLock, treePassed, verifiedTrailer } from '../src/run-ci.mjs';
+import { CONSUMER_NODE, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
+import { addProofCommit, clearStaleLock, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir, takeLock, treePassed, verifiedTrailer } from '../src/run-ci.mjs';
 
 const tasks = discoverTasks();
 const tracked = trackedFiles();
+// A lock test that would otherwise wait forever on a regression fails at this instead.
+const LOCK_TEST_MS = 15_000;
 
 /** A temporary folder that only this test removes. */
 function scratch(t) {
@@ -80,15 +82,15 @@ test('CI jobs: no empty group, unique names, matrices within GitHub’s cap', ()
   const names = ciJobNames(jobs);
   assert.equal(new Set(names).size, names.length);
   for (const [matrix, entries] of Object.entries(ciMatrices(jobs))) assert.ok(entries.length > 0 && entries.length <= MATRIX_CAP, `${matrix} has ${entries.length} jobs`);
+  assert.throws(() => ciMatrices(jobs.filter((job) => job.matrix !== 'built')), /CI_MATRIX_EMPTY: no jobs in built/u);
   // Every task is in one job, and a job holds at most two tasks per lane, one in a WebKit job (its container start
   // leaves about 66 s), or one task where Storybook starts per job.
   assert.equal(jobs.flatMap((job) => job.tasks).length, tasks.length);
   for (const job of jobs) {
     const webkit = job.engine === 'webkit';
     assert.ok(job.tasks.length <= (job.group === 'storybook served' || job.tasks[0].single ? 1 : (webkit ? 1 : 2) * job.lanes), job.name);
-    // Each task fits inside its job's deadline, which `run-ci --job` enforces. The Figma measurements are the exception:
-    // without MUXUI_CHROME_EXECUTABLE (in CI) they skip, and their own limit is for the local run.
-    for (const task of job.tasks) if (task.limitMs !== LIMITS.figmaMeasure) assert.ok(task.limitMs < job.deadlineMs, `${task.name} in ${job.name}`);
+    // Each task fits inside its job's deadline, which `run-ci --job` enforces.
+    for (const task of job.tasks) assert.ok(task.limitMs < job.deadlineMs, `${task.name} in ${job.name}`);
     if (webkit) assert.deepEqual([job.deadlineMs, ...new Set(job.tasks.map((task) => task.limitMs))], [LIMITS.webkitJobDeadline, LIMITS.webkitTask], job.name);
     else if (job.matrix === 'browser') assert.equal(job.deadlineMs, LIMITS.jobDeadline, job.name);
   }
@@ -107,9 +109,28 @@ test('`ci-jobs.mjs matrix` prints the lines ci.yml reads', () => {
   assert.equal(lines['consumer-node'], CONSUMER_NODE);
 });
 
-test('the Figma Chrome measurements have a limit of their own', () => {
-  const measure = tasks.find((task) => task.path === 'tooling/generators/figma/test/measure-browser.test.mjs');
-  assert.equal(measure.limitMs, LIMITS.figmaMeasure);
+test('a file with a limit of its own is a CI job of its own, stopped 5 s after that limit', () => {
+  const jobs = ciJobs(tasks);
+  const own = {
+    'apps/react-playground/test/browser.test.mjs': LIMITS.playgroundBrowser,
+    'packages/react/test/catalog-examples-types.test.mjs': LIMITS.catalogExamplesTypes,
+    'tooling/generators/figma/test/measure-browser.test.mjs': LIMITS.figmaMeasure,
+  };
+  for (const [path, limitMs] of Object.entries(own)) {
+    const task = tasks.find((entry) => entry.path === path);
+    const job = jobs.find((entry) => entry.tasks.includes(task));
+    assert.deepEqual([task.limitMs, job.name, job.tasks.length, job.lanes, job.deadlineMs, job.matrix], [limitMs, path, 1, 1, limitMs + 5_000, 'run'], path);
+  }
+  // Every other file task has the ordinary limit, or WebKit's.
+  for (const task of tasks.filter((entry) => entry.kind === 'file' && !Object.hasOwn(own, entry.path))) assert.ok([LIMITS.task, LIMITS.webkitTask].includes(task.limitMs), task.name);
+});
+
+test('local limits are twice CI’s, at most 120 s, and code-block-highlight runs alone locally', () => {
+  assert.deepEqual([35_000, 55_000, 60_000, 75_000, 120_000, 220_000, 300_000].map(localLimitMs), [70_000, 110_000, 120_000, 120_000, 120_000, 220_000, 300_000]);
+  assert.deepEqual(tasks.filter((task) => task.exclusive).map((task) => task.name).sort(), ['node-26-consumer', 'packages/react/test/code-block-highlight.test.mjs']);
+  // In CI it is an ordinary task in the react unit jobs.
+  const highlight = ciJobs(tasks).find((job) => job.tasks.some((task) => task.path === 'packages/react/test/code-block-highlight.test.mjs'));
+  assert.match(highlight.name, /^react unit \d+\/\d+$/u);
 });
 
 test('ci-jobs.mjs imports only node builtins and the browser file list', () => {
@@ -187,7 +208,7 @@ test('a task past its limit is stopped with its whole process group', async (t) 
   const pidFile = join(root, 'child.pid');
   // The test runner cannot interrupt a spawnSync, so only the group kill ends this one.
   write(root, 'stuck.test.mjs', `import { spawnSync } from 'node:child_process';\nimport test from 'node:test';\ntest('stuck', () => { spawnSync('bash', ['-c', 'echo $$ > ${pidFile}; exec sleep 60']); });\n`);
-  const result = await runTask({ name: 'stuck', kind: 'file', cwd: '.', file: 'stuck.test.mjs', needs: [], env: {}, limitMs: 3_000 }, { root, logFile: join(root, 'stuck.log') });
+  const result = await runTask({ name: 'stuck', kind: 'file', cwd: '.', file: 'stuck.test.mjs', needs: [], env: {}, limitMs: 1_500 }, { root, logFile: join(root, 'stuck.log') });
   assert.equal(result.timedOut, true);
   assert.ok(result.ms < 10_000, `stopped after ${result.ms} ms`);
   const pid = Number(readFileSync(pidFile, 'utf8'));
@@ -198,7 +219,7 @@ test('a task past its limit is stopped with its whole process group', async (t) 
 test('a hung test is named by node’s own timeout before the kill', async (t) => {
   const root = scratch(t);
   write(root, 'hung.test.mjs', "import test from 'node:test';\ntest('waits for a frame that never comes', () => new Promise(() => setInterval(() => {}, 1_000)));\n");
-  const result = await runTask({ name: 'hung', kind: 'file', cwd: '.', file: 'hung.test.mjs', needs: [], env: {}, limitMs: 8_000 }, { root, logFile: join(root, 'hung.log') });
+  const result = await runTask({ name: 'hung', kind: 'file', cwd: '.', file: 'hung.test.mjs', needs: [], env: {}, limitMs: 4_000 }, { root, logFile: join(root, 'hung.log') });
   const log = readFileSync(join(root, 'hung.log'), 'utf8');
   assert.equal(result.timedOut, true);
   assert.match(result.stoppedBy, /node's test timeout/u);
@@ -263,17 +284,22 @@ test('no proof commit on a detached HEAD or during a merge', (t) => {
   assert.equal(git(repo, 'rev-parse', 'HEAD'), head);
 });
 
-test('a full run refuses uncommitted runner code or Node pin', (t) => {
+test('a full run refuses runner code or a Node pin other than its commit’s', (t) => {
   const repo = repository(t, { '.node-version': '24.0.0\n', 'tooling/audits/repository-policy/src/run-ci.mjs': 'export {};\n', 'other.txt': 'x\n' });
-  requireCommittedRunner(repo);
+  const first = git(repo, 'rev-parse', 'HEAD');
+  requireCommittedRunner(repo, first);
   write(repo, 'other.txt', 'changed\n');
-  requireCommittedRunner(repo);
+  requireCommittedRunner(repo, first);
   write(repo, 'tooling/audits/repository-policy/src/new.mjs', 'export {};\n');
-  assert.throws(() => requireCommittedRunner(repo), /commit these changes first[\s\S]*new\.mjs/u);
+  assert.throws(() => requireCommittedRunner(repo, first), /commit these changes first[\s\S]*new\.mjs/u);
   git(repo, 'add', '.');
   git(repo, 'commit', '--quiet', '-m', 'runner');
+  const second = git(repo, 'rev-parse', 'HEAD');
+  requireCommittedRunner(repo, second);
+  // The loaded runner is the second commit's, so the first (read before a commit landed) is refused.
+  assert.throws(() => requireCommittedRunner(repo, first), /commit these changes first[\s\S]*new\.mjs/u);
   write(repo, '.node-version', '26.0.0\n');
-  assert.throws(() => requireCommittedRunner(repo), /\.node-version/u);
+  assert.throws(() => requireCommittedRunner(repo, second), /\.node-version/u);
 });
 
 test('the lock is taken atomically and a dead holder’s lock is cleared', async (t) => {
@@ -281,11 +307,11 @@ test('the lock is taken atomically and a dead holder’s lock is cleared', async
   mkdirSync(join(dir, 'lock'));
   // A process id that cannot be running.
   writeFileSync(join(dir, 'lock', 'owner'), '{"pid":2147483646,"started":"","token":"dead"}\n');
-  const first = await takeLock(dir, { pollMs: 10 });
+  const first = await takeLock(dir, { pollMs: 10, signal: AbortSignal.timeout(LOCK_TEST_MS) });
   assert.equal(JSON.parse(readFileSync(join(dir, 'lock', 'owner'), 'utf8')).pid, process.pid);
   assert.equal(first.held(), true);
   let second = false;
-  const waiting = takeLock(dir, { pollMs: 10 }).then((lock) => { second = true; lock.release(); });
+  const waiting = takeLock(dir, { pollMs: 10, signal: AbortSignal.timeout(LOCK_TEST_MS) }).then((lock) => { second = true; lock.release(); });
   await new Promise((resolveWait) => setTimeout(resolveWait, 50));
   assert.equal(second, false, 'a second run waits for a live holder');
   first.release();
@@ -299,14 +325,19 @@ test('a lock whose pid now names a later process is cleared', async (t) => {
   mkdirSync(join(dir, 'lock'));
   // This process is alive, but it did not start at that time, so the pid was reused.
   writeFileSync(join(dir, 'lock', 'owner'), `${JSON.stringify({ pid: process.pid, started: 'Thu Jan  1 00:00:00 1970', token: 'old' })}\n`);
-  const lock = await takeLock(dir, { pollMs: 10 });
+  const lock = await takeLock(dir, { pollMs: 10, signal: AbortSignal.timeout(LOCK_TEST_MS) });
   assert.equal(lock.held(), true);
   lock.release();
+  // A live holder whose start time could not be read is never taken for a reused pid.
+  mkdirSync(join(dir, 'lock'));
+  writeFileSync(join(dir, 'lock', 'owner'), `${JSON.stringify({ pid: process.pid, started: '', token: 'unread' })}\n`);
+  await assert.rejects(takeLock(dir, { pollMs: 10, signal: AbortSignal.timeout(300) }), /stopped while waiting/u);
+  assert.equal(JSON.parse(readFileSync(join(dir, 'lock', 'owner'), 'utf8')).token, 'unread');
 });
 
 test('a holder whose lock was taken from it knows', async (t) => {
   const dir = scratch(t);
-  const lock = await takeLock(dir, { pollMs: 10 });
+  const lock = await takeLock(dir, { pollMs: 10, signal: AbortSignal.timeout(LOCK_TEST_MS) });
   renameSync(join(dir, 'lock'), join(dir, 'gone'));
   mkdirSync(join(dir, 'lock'));
   writeFileSync(join(dir, 'lock', 'owner'), '{"pid":1,"token":"other"}\n');
@@ -316,7 +347,7 @@ test('a holder whose lock was taken from it knows', async (t) => {
   assert.ok(existsSync(join(dir, 'lock', 'owner')));
 });
 
-test('waiters clearing one stale lock at once hold it one at a time', async (t) => {
+test('waiters clearing one stale lock at once hold it one at a time', { timeout: LOCK_TEST_MS * 2 }, async (t) => {
   const dir = scratch(t);
   mkdirSync(join(dir, 'lock'));
   writeFileSync(join(dir, 'lock', 'owner'), '{"pid":2147483646,"started":"","token":"dead"}\n');
@@ -326,7 +357,7 @@ test('waiters clearing one stale lock at once hold it one at a time', async (t) 
     `import { appendFileSync } from 'node:fs';`,
     `import { takeLock } from ${JSON.stringify(pathToFileURL(join(repositoryRoot, 'tooling/audits/repository-policy/src/run-ci.mjs')).href)};`,
     'const [dir, log, name] = process.argv.slice(2);',
-    'const lock = await takeLock(dir, { pollMs: 5 });',
+    `const lock = await takeLock(dir, { pollMs: 5, signal: AbortSignal.timeout(${LOCK_TEST_MS}) });`,
     'appendFileSync(log, `enter ${name}\\n`);',
     'await new Promise((resolve) => setTimeout(resolve, 200));',
     'appendFileSync(log, `leave ${name}\\n`);',
@@ -346,6 +377,64 @@ test('waiters clearing one stale lock at once hold it one at a time', async (t) 
   assert.deepEqual(readdirSync(dir).filter((name) => name !== 'log'), []);
 });
 
+test('clearing a stale lock never removes a live lock that replaced it', (t) => {
+  const dir = scratch(t);
+  const lock = join(dir, 'lock');
+  mkdirSync(lock);
+  writeFileSync(join(lock, 'owner'), '{"pid":1,"started":"","token":"live"}\n');
+  // A waiter saw the dead holder "dead" before "live" took the lock.
+  assert.equal(clearStaleLock(lock, 'dead'), false);
+  assert.equal(JSON.parse(readFileSync(join(lock, 'owner'), 'utf8')).token, 'live');
+  assert.equal(clearStaleLock(lock, undefined), false);
+  assert.ok(existsSync(join(lock, 'owner')));
+  // Only the holder it saw is cleared, and the clearing mutex is left behind by neither call.
+  assert.equal(clearStaleLock(lock, 'live'), true);
+  assert.deepEqual(readdirSync(dir), []);
+});
+
+test('a live holder in another time zone keeps its lock', { timeout: LOCK_TEST_MS * 2 }, async (t) => {
+  const dir = scratch(t);
+  const script = join(scratch(t), 'holder.mjs');
+  writeFileSync(script, [
+    `import { takeLock } from ${JSON.stringify(pathToFileURL(join(repositoryRoot, 'tooling/audits/repository-policy/src/run-ci.mjs')).href)};`,
+    `await takeLock(process.argv[2], { pollMs: 5, signal: AbortSignal.timeout(${LOCK_TEST_MS}) });`,
+    'console.log("held");',
+    'setInterval(() => {}, 1_000);',
+  ].join('\n'));
+  // ps prints a start time in local time: the holder and the waiter read it under different TZ values.
+  const childEnv = (tz) => { const env = { ...process.env, TZ: tz }; delete env.NODE_TEST_CONTEXT; return env; };
+  const holder = spawn(process.execPath, [script, dir], { env: childEnv('Asia/Tokyo'), stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => holder.kill('SIGKILL'));
+  await new Promise((held, failed) => {
+    holder.stdout.on('data', (chunk) => { if (String(chunk).includes('held')) held(); });
+    holder.on('close', (code) => failed(new Error(`the holder exited with ${code}`)));
+  });
+  const waiter = join(scratch(t), 'waiter.mjs');
+  writeFileSync(waiter, [
+    `import { takeLock } from ${JSON.stringify(pathToFileURL(join(repositoryRoot, 'tooling/audits/repository-policy/src/run-ci.mjs')).href)};`,
+    'try { await takeLock(process.argv[2], { pollMs: 5, signal: AbortSignal.timeout(500) }); console.log("took"); }',
+    'catch (error) { console.log(error.message); }',
+  ].join('\n'));
+  const waited = spawnSync(process.execPath, [waiter, dir], { env: childEnv('UTC'), encoding: 'utf8' });
+  assert.match(waited.stdout, /stopped while waiting for the verify lock/u, waited.stdout + waited.stderr);
+  assert.equal(JSON.parse(readFileSync(join(dir, 'lock', 'owner'), 'utf8')).pid, holder.pid);
+});
+
+test('a task inherits no git redirect and no MUXUI_* variable but the Chromium build and consumer Node', async (t) => {
+  const root = scratch(t);
+  const inherited = {
+    GIT_DIR: '/elsewhere/.git', GIT_INDEX_FILE: '/elsewhere/.git/index', MUXUI_TEST_SHARD: '1/9', MUXUI_STORYBOOK_GENERATED_ROOT: '/elsewhere',
+    MUXUI_RELEASE_VERSIONS: 'x', MUXUI_CHROME_EXECUTABLE: '/chrome', MUXUI_CONSUMER_NODE_DIR: '/node',
+  };
+  const task = { name: 'env', kind: 'command', cwd: '.', command: 'env', needs: [], env: { MUXUI_BROWSER_ENGINES: 'webkit' }, limitMs: 10_000 };
+  const result = await withEnv(inherited, () => runTask(task, { root, logFile: join(root, 'env.log') }));
+  assert.equal(result.exitCode, 0);
+  const names = readFileSync(join(root, 'env.log'), 'utf8').split('\n').map((line) => line.split('=')[0]);
+  assert.deepEqual(names.filter((name) => name.startsWith('GIT_DIR') || name.startsWith('GIT_INDEX') || name.startsWith('MUXUI_')).sort(), [
+    'MUXUI_BROWSER_ENGINES', 'MUXUI_CHROME_EXECUTABLE', 'MUXUI_CONSUMER_NODE_DIR', 'MUXUI_PREREQUISITES_READY',
+  ]);
+});
+
 test('the run tree must be an absolute folder outside every worktree', (t) => {
   const caller = repository(t, { 'a.txt': 'a\n' });
   const commit = git(caller, 'rev-parse', 'HEAD');
@@ -353,6 +442,14 @@ test('the run tree must be an absolute folder outside every worktree', (t) => {
   // An empty HOME makes the default cache folder relative.
   assert.throws(() => withEnv({ HOME: '', XDG_CACHE_HOME: undefined }, () => runTreeDir(caller)), /not an absolute path/u);
   assert.throws(() => resetRunTree(caller, commit, { cacheRoot: join(caller, 'cache') }), /overlaps the worktree/u);
+  assert.equal(git(caller, 'worktree', 'list').split('\n').length, 1);
+  // A link on the way to the tree is refused before `worktree add` creates anything at its target.
+  const cacheRoot = scratch(t);
+  const target = scratch(t);
+  mkdirSync(dirname(dirname(runTreeDir(caller, cacheRoot))), { recursive: true });
+  symlinkSync(target, dirname(runTreeDir(caller, cacheRoot)));
+  assert.throws(() => resetRunTree(caller, commit, { cacheRoot }), /reached through a link/u);
+  assert.deepEqual(readdirSync(target), []);
   assert.equal(git(caller, 'worktree', 'list').split('\n').length, 1);
 });
 

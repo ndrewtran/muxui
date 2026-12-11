@@ -7,17 +7,17 @@
 //   node run-ci.mjs --setup             once per machine: the Playwright browsers and the consumer Node
 //
 // --jobs N sets the local pool size; --no-record skips the ledger and the proof commit.
-// No task is ever retried. Off CI every limit is multiplied by LOCAL_FACTOR, and Chromium is Playwright's headless
+// No task is ever retried. Off CI every limit is localLimitMs of its CI limit, and Chromium is Playwright's headless
 // shell (MUXUI_CHROME_EXECUTABLE) unless one is already set.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { CONSUMER_NODE, LIMITS, LOCAL_FACTOR, RUNNER_ONLY_ENV, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
+import { CONSUMER_NODE, INHERITED_MUXUI_ENV, LIMITS, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, localLimitMs, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
 
 const local = !process.env.CI;
 const HEARTBEAT_MS = 30_000;
@@ -28,7 +28,7 @@ const TEST_TIMEOUT_MARGIN_MS = 3_000;
 const stamp = () => new Date().toTimeString().slice(0, 8);
 const seconds = (ms) => `${(ms / 1000).toFixed(1)}s`;
 const say = (line) => console.log(`${stamp()} ${line}`);
-export const limitOf = (task) => Math.round(task.limitMs * (local ? LOCAL_FACTOR : 1));
+export const limitOf = (task) => (local ? localLimitMs(task.limitMs) : task.limitMs);
 const testTimeoutOf = (task) => Math.max(1_000, limitOf(task) - TEST_TIMEOUT_MARGIN_MS);
 /** Why `signal` stopped a task: the string it was aborted with, or the job deadline. */
 const reasonOf = (signal) => (typeof signal?.reason === 'string' ? signal.reason : 'job deadline reached');
@@ -81,12 +81,13 @@ function endGroup(child) {
 }
 
 /**
- * The environment every child starts from: no variable that redirects git, none that only the runner sets (so nothing
- * inherited narrows or redirects a task), and none of the runner's own `node --test` or package-script context.
+ * The environment every child starts from: no variable that redirects git, no MUXUI_* one but INHERITED_MUXUI_ENV (the
+ * runner sets the rest, so nothing inherited narrows or redirects a task), and none of the runner's own `node --test`
+ * or package-script context.
  */
 function baseEnv() {
   const env = withoutGitRedirects();
-  for (const name of RUNNER_ONLY_ENV) delete env[name];
+  for (const name of Object.keys(env)) if (name.startsWith('MUXUI_') && !INHERITED_MUXUI_ENV.includes(name)) delete env[name];
   // Set when the runner itself runs under `node --test`; a task's own `node --test` must report as a top-level run.
   delete env.NODE_TEST_CONTEXT;
   // What `pnpm verify` adds as a package script, so a task sees the same environment however the runner started.
@@ -188,14 +189,18 @@ async function startStorybook(root, logFile, signal) {
   live.add(child);
   child.stdout.pipe(log);
   child.stderr.pipe(log);
+  // A binary that cannot start emits 'error' (unhandled, it would crash the runner) and then 'close'.
+  let startError;
+  child.on('error', (error) => { startError = error; log.write(`\n[run-ci] could not start: ${error.message}\n`); });
   const stop = () => endGroup(child);
   const deadline = Date.now() + limitOf({ limitMs: LIMITS.storybookStart });
   while (Date.now() < deadline && !signal?.aborted) {
-    if (child.exitCode !== null) break;
+    if (child.exitCode !== null || startError) break;
     try { if ((await fetch(`${url}/index.json`)).ok) return { url, stop }; } catch { /* not up yet */ }
     await delay(250);
   }
   await stop();
+  if (startError) throw new Error(`Storybook could not start: ${startError.message}`);
   throw new Error(signal?.aborted ? `Storybook start stopped: ${reasonOf(signal)}` : `Storybook did not answer at ${url} within ${seconds(limitOf({ limitMs: LIMITS.storybookStart }))} (log: ${logFile})`);
 }
 
@@ -286,7 +291,7 @@ function summarize(results, { wallMs, problems = [] }) {
   const ran = results.filter((result) => !result.notRun);
   console.log('\nslowest:');
   for (const result of [...ran].sort((a, b) => b.ms - a.ms).slice(0, 10)) console.log(`  ${seconds(result.ms).padStart(7)}  ${result.name}`);
-  const target = Math.round(TARGET_MS * (local ? LOCAL_FACTOR : 1));
+  const target = local ? TARGET_MS.local : TARGET_MS.ci;
   const over = ran.filter((result) => result.ms > target).sort((a, b) => b.ms - a.ms);
   console.log(`\nover the ${seconds(target)} target (next to split): ${over.length}`);
   for (const result of over) console.log(`  ${seconds(result.ms).padStart(7)}  ${result.name}`);
@@ -347,21 +352,36 @@ function writtenFiles(root, before) {
   return treeStatus(root).split('\n').filter((line) => line && !seen.has(line));
 }
 
-/** A recorded pass must come from the committed runner: uncommitted job rules or Node pin would decide what it covers. */
-export function requireCommittedRunner(repo) {
-  const changed = git(['status', '--porcelain', '--untracked-files=all', '--', 'tooling/audits/repository-policy', '.node-version'], { cwd: repo });
-  if (changed) throw new Error(`commit these changes first: a verified pass must come from the committed runner and job list\n${changed}`);
+/**
+ * A recorded pass must come from the runner of the commit it verifies: uncommitted job rules or Node pin, or those of
+ * another commit, would decide what it covers. Compares the working tree (what this process loaded) with `commit`.
+ */
+export function requireCommittedRunner(repo, commit) {
+  const paths = ['--', 'tooling/audits/repository-policy', '.node-version'];
+  const untracked = git(['ls-files', '--others', '--exclude-standard', ...paths], { cwd: repo });
+  const changed = [git(['diff', '--name-status', commit, ...paths], { cwd: repo }), untracked && untracked.split('\n').map((path) => `?? ${path}`).join('\n')].filter(Boolean).join('\n');
+  if (changed) throw new Error(`commit these changes first: a verified pass must come from the runner and job list of the commit it verifies (${commit})\n${changed}`);
 }
 
 // ---------- lock, ledger and proof commit ----------
 
 let heldLock;
 const processAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } };
-/** A process's start time as ps prints it, or '' when there is no such process; with the pid it names one process. */
-const processStart = (pid) => spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } }).stdout?.trim() ?? '';
+/**
+ * A process's start time as ps prints it, or '' when ps cannot say; with the pid it names one process. ps prints local
+ * time, so it runs in UTC: two runs with different TZ values must read the same text.
+ */
+const processStart = (pid) => spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', TZ: 'UTC0' } }).stdout?.trim() ?? '';
 const readOwner = (lock) => { try { return JSON.parse(readFileSync(join(lock, 'owner'), 'utf8')); } catch { return undefined; } };
-// A reused pid runs a process that started later, so the start time tells a dead owner from a live one.
-const ownerAlive = (owner) => processAlive(owner.pid) && processStart(owner.pid) === owner.started;
+/**
+ * A reused pid runs a process that started later, so the start time tells a dead owner from a live one. A start time
+ * either side cannot read counts as alive: a live holder must never look reused.
+ */
+const ownerAlive = (owner) => {
+  if (!processAlive(owner.pid)) return false;
+  const now = processStart(owner.pid);
+  return !now || !owner.started || now === owner.started;
+};
 
 /** Moves `path` aside under a unique name and removes it there; a rename is atomic, a recursive removal is not. */
 function removeAside(path) {
@@ -376,7 +396,7 @@ function removeAside(path) {
  * still names that holder (`token`; undefined for a lock with no readable owner), so a waiter never removes a lock
  * another waiter took after it looked.
  */
-function clearStaleLock(lock, token) {
+export function clearStaleLock(lock, token) {
   const clearing = `${lock}.clearing`;
   try { mkdirSync(clearing); } catch (error) {
     if (error.code !== 'EEXIST') throw error;
@@ -480,6 +500,7 @@ export function runTreeDir(caller, cacheRoot = defaultCacheRoot()) {
 }
 
 const realOr = (path) => { try { return realpathSync(path); } catch { return path; } };
+const isLink = (path) => { try { return lstatSync(path).isSymbolicLink(); } catch { return false; } };
 const within = (path, folder) => path === folder || path.startsWith(`${folder}${sep}`);
 const worktreePaths = (caller) => git(['worktree', 'list', '--porcelain'], { cwd: caller }).split('\n')
   .filter((line) => line.startsWith('worktree ')).map((line) => realOr(line.slice('worktree '.length)));
@@ -506,6 +527,9 @@ export function resetRunTree(caller, commit, { cacheRoot } = {}) {
   for (const other of registered.filter((path) => path !== tree)) {
     if (within(tree, other) || within(other, tree)) throw new Error(`refusing a run tree at ${tree}: it overlaps the worktree ${other}`);
   }
+  // Checked before `worktree add`, which would otherwise create the checkout at a link's target before the refusal.
+  mkdirSync(dirname(tree), { recursive: true });
+  if (realpathSync(dirname(tree)) !== dirname(tree) || isLink(tree)) throw new Error(`refusing a run tree at ${tree}: it is reached through a link`);
   // A purged cache leaves the tree registered but missing; -f re-adds it at exactly that registered path.
   if (!existsSync(tree)) git(['worktree', 'add', ...(registered.includes(tree) ? ['-f'] : []), '--detach', tree, commit], { cwd: caller });
   assertRunTree(caller, tree);
@@ -529,7 +553,8 @@ async function prepareRunTree(caller, commit, logDir, signal) {
   const report = reporter();
   try {
     for (const step of steps) {
-      const task = { ...step, kind: 'command', cwd: '.', needs: [], env: {}, limitMs: SETUP_LIMIT_MS / (local ? LOCAL_FACTOR : 1) };
+      // Over 120 s, so localLimitMs keeps it as it is.
+      const task = { ...step, kind: 'command', cwd: '.', needs: [], env: {}, limitMs: SETUP_LIMIT_MS };
       report.onStart(task);
       const result = await runTask(task, { root: tree, logFile: join(logDir, `00-${step.name}.log`), signal });
       report.onEnd(task, result);
@@ -550,6 +575,13 @@ const defaultPool = () => Math.max(1, Math.min(9, Math.floor(availableParallelis
 const order = ['docs build', 'storybook', 'storybook served', 'browser firefox', 'browser webkit', 'browser chromium', 'browser chromium-only', 'browser scale', 'browser scale docs'];
 const weight = (task) => { const index = order.findIndex((group) => task.group === group || task.group.startsWith(`${group} `)); return index < 0 ? order.length + (task.single ? 0 : 1) : index; };
 const heaviestFirst = (tasks) => [...tasks].sort((a, b) => weight(a) - weight(b));
+
+/** The local order: each `exclusive` task alone first (a time budget or an import budget), then the pool. */
+async function runLocally(tasks, { root, logDir, size, signal }) {
+  const results = await runTasks(tasks.filter((task) => task.exclusive), { root, logDir, size: 1, signal });
+  results.push(...await runTasks(heaviestFirst(tasks.filter((task) => !task.exclusive)), { root, logDir, size, signal }));
+  return results;
+}
 
 const runLogDir = (base, label) => join(base, 'runs', `${new Date().toISOString().replace(/[:.]/gu, '-')}-${label.replace(/[^\w.-]+/gu, '_')}`);
 
@@ -578,14 +610,14 @@ async function runOnly(names, size, signal) {
   const all = discoverTasks();
   const unknown = names.filter((name) => !all.some((task) => task.name === name));
   if (unknown.length > 0) throw new Error(`no task named ${unknown.map((name) => JSON.stringify(name)).join(', ')}; see --list`);
-  const tasks = heaviestFirst(all.filter((task) => names.includes(task.name)));
+  const tasks = all.filter((task) => names.includes(task.name));
   const before = treeStatus(repositoryRoot);
   const started = Date.now();
   const logBase = join(tmpdir(), 'muxui-run-ci');
   const logDir = runLogDir(logBase, 'only');
   mkdirSync(logDir, { recursive: true });
   pruneRunLogs(logBase);
-  const results = await runTasks(tasks, { root: repositoryRoot, logDir, size, signal });
+  const results = await runLocally(tasks, { root: repositoryRoot, logDir, size, signal });
   const written = writtenFiles(repositoryRoot, before);
   const passed = summarize(results, { wallMs: Date.now() - started, problems: written.length > 0 ? [`the tasks changed the tree:\n${written.join('\n')}`] : [] });
   console.log('no pass recorded (--only)');
@@ -594,13 +626,14 @@ async function runOnly(names, size, signal) {
 
 async function runFull({ size, record, signal }) {
   const caller = repositoryRoot;
-  requireCommittedRunner(caller);
+  // Read before the lock's wait, so a commit that lands meanwhile is not verified under this commit's job rules.
+  const commit = git(['rev-parse', 'HEAD'], { cwd: caller });
+  requireCommittedRunner(caller, commit);
   const pinned = readFileSync(join(caller, '.node-version'), 'utf8').trim();
   if (process.version !== `v${pinned}`) throw new Error(`this is Node ${process.version}, but the repository pins ${pinned}: run \`pnpm verify\` from the repository root`);
   const base = verifyDir(caller);
   const lock = await takeLock(base, { signal });
   try {
-    const commit = git(['rev-parse', 'HEAD'], { cwd: caller });
     // From the commit, not HEAD again: HEAD may move between the two reads.
     const tree = git(['rev-parse', `${commit}^{tree}`], { cwd: caller });
     if (treePassed(base, tree)) {
@@ -619,11 +652,7 @@ async function runFull({ size, record, signal }) {
     const started = Date.now();
     const runTree = await prepareRunTree(caller, commit, logDir, signal);
     const before = treeStatus(runTree);
-    const tasks = discoverTasks(runTree);
-    // The release pack measures an import time against a budget, so it runs alone first.
-    const exclusive = tasks.filter((task) => task.exclusive);
-    const results = [...await runTasks(exclusive, { root: runTree, logDir, size: 1, signal })];
-    results.push(...await runTasks(heaviestFirst(tasks.filter((task) => !task.exclusive)), { root: runTree, logDir, size, signal }));
+    const results = await runLocally(discoverTasks(runTree), { root: runTree, logDir, size, signal });
     const written = writtenFiles(runTree, before);
     const passed = summarize(results, { wallMs: Date.now() - started, problems: written.length > 0 ? [`the tasks changed the tree:\n${written.join('\n')}`] : [] });
     if (!passed) { console.log('no pass recorded: not every task passed'); return false; }

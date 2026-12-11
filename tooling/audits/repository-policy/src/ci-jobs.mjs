@@ -17,13 +17,17 @@ import { browserTestFiles } from './browser-test-files.mjs';
 
 export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 
-/** Kill limits in CI, in milliseconds. Locally each is multiplied by LOCAL_FACTOR, so a local pass predicts CI. */
+/** Kill limits in CI, in milliseconds; localLimitMs gives the local ones. */
 export const LIMITS = Object.freeze({
   task: 35_000,
   // A command that is a CI job on its own (generation identity measures 40-67 s).
   single: 75_000,
   // The Figma Chrome measurements (about 75 s). They run only where MUXUI_CHROME_EXECUTABLE is given, today the local run.
   figmaMeasure: 120_000,
+  // Files CI has measured over the task limit: the playground browser file (36-40 s alone) and the catalog example
+  // types (60 s beside two other files).
+  playgroundBrowser: 60_000,
+  catalogExamplesTypes: 90_000,
   storybookStart: 35_000,
   docsBuild: 90_000,
   // The release pack and the Node 26 consumer, inside a 4-minute job (a named exception).
@@ -34,10 +38,15 @@ export const LIMITS = Object.freeze({
   webkitTask: 55_000,
   webkitJobDeadline: 60_000,
 });
-/** Mac time against CI time (Firefox ×0.81, WebKit ×0.78); recalibrate from data. */
-export const LOCAL_FACTOR = 0.8;
-/** The target a file is split to: 25 s in CI, 20 s locally. */
-export const TARGET_MS = 25_000;
+/**
+ * A limit on this machine: twice the CI limit, at most 120 s; a named exception above 120 s keeps its own value.
+ * Measured on 2026-12-11, CI ran single files 1.5-2.2 times slower than this machine idle, and this machine under
+ * other work ran 2-7 times slower than idle, so no local limit predicts CI. Locally a limit only guarantees an answer
+ * within two minutes; the summary's list of tasks over the target is what predicts CI.
+ */
+export const localLimitMs = (ciMs) => (ciMs > 120_000 ? ciMs : Math.min(2 * ciMs, 120_000));
+/** The time a file is split to: 25 s in CI, 20 s locally. */
+export const TARGET_MS = Object.freeze({ ci: 25_000, local: 20_000 });
 /** The newest Node the published packages claim, where the release consumer runs. */
 export const CONSUMER_NODE = '26.13.1';
 /** Tasks that run side by side in one CI job, per kind of group. Each lane holds at most 2 tasks, 1 in a WebKit job. */
@@ -49,15 +58,26 @@ export const MATRIX_CAP = 256;
 
 /** Tracked test files no task runs, with the reason. */
 export const SKIPPED_TEST_FILES = Object.freeze({});
-/** Test files with a limit of their own instead of LIMITS.task. */
-const FILE_LIMITS = Object.freeze({ 'tooling/generators/figma/test/measure-browser.test.mjs': LIMITS.figmaMeasure });
+/**
+ * Test files with a limit of their own instead of LIMITS.task. Each is a CI job of its own whose deadline is its limit
+ * plus 5 s, as a named command's is, so no job deadline cuts it short.
+ */
+const FILE_LIMITS = Object.freeze({
+  'apps/react-playground/test/browser.test.mjs': LIMITS.playgroundBrowser,
+  'packages/react/test/catalog-examples-types.test.mjs': LIMITS.catalogExamplesTypes,
+  'tooling/generators/figma/test/measure-browser.test.mjs': LIMITS.figmaMeasure,
+});
+/**
+ * Files a local run runs one at a time before the pool: code-block-highlight holds a time budget that failed once
+ * under load and passed alone. In CI each is an ordinary task.
+ */
+const LOCAL_EXCLUSIVE_FILES = new Set(['packages/react/test/code-block-highlight.test.mjs']);
 
-/** Environment that only the runner sets; an inherited value must never narrow a task or point it elsewhere. */
-export const RUNNER_ONLY_ENV = Object.freeze([
-  'MUXUI_TEST_SHARD', 'MUXUI_DOCS_DIST', 'MUXUI_STORYBOOK_URL', 'MUXUI_BROWSER_ENGINES',
-  'MUXUI_STORYBOOK_AUDIT_PROOF', 'MUXUI_STORYBOOK_FAMILIES', 'MUXUI_STORYBOOK_STORY_IDS', 'MUXUI_STORYBOOK_FAMILY_FILTER', 'MUXUI_STORYBOOK_FAMILY',
-  'MUXUI_STORYBOOK_UI_PROOF', 'MUXUI_STORYBOOK_A11Y_PORT', 'MUXUI_REPOSITORY_ROOT', 'MUXUI_TASK_REPOSITORY_ROOT',
-]);
+/**
+ * The only MUXUI_* variables a child inherits: the Chromium build and the consumer Node. Every other one is what the
+ * runner sets, so an inherited value can never narrow a task or point it (or Generate) at another folder.
+ */
+export const INHERITED_MUXUI_ENV = Object.freeze(['MUXUI_CHROME_EXECUTABLE', 'MUXUI_CONSUMER_NODE_DIR']);
 
 // Variables that point git at another repository, index or config. Git exports GIT_DIR (and GIT_INDEX_FILE) to hooks, so
 // a run started from a hook would otherwise read and reset the caller's repository instead of the one in its cwd.
@@ -111,7 +131,7 @@ export function readMarkers(source) {
 /**
  * Every task, sorted by name. A task is
  * { name, group, kind: 'file' | 'command' | 'build', cwd (repository-relative), file (relative to cwd) or command,
- *   engine?, shard?, env, needs, limitMs, mutex?, covers? }.
+ *   engine?, shard?, env, needs, limitMs, mutex?, covers?, single? (a CI job of its own), exclusive? (alone locally) }.
  */
 export function discoverTasks(root = repositoryRoot) {
   const tracked = trackedFiles(root);
@@ -144,7 +164,10 @@ export function discoverTasks(root = repositoryRoot) {
     try { markers = readMarkers(read(path)); } catch (error) { throw new Error(`${path}: ${error.message}`); }
     const needs = [...new Set([...markers.needs, ...(docsReaders.has(path) ? ['docs-dist'] : [])])].sort();
     const cwd = packageOf(path);
-    const base = { kind: 'file', cwd, file: posix.relative(cwd === '.' ? '' : cwd, path), path, needs, env: {}, limitMs: FILE_LIMITS[path] ?? LIMITS.task };
+    const base = {
+      kind: 'file', cwd, file: posix.relative(cwd === '.' ? '' : cwd, path), path, needs, env: {}, limitMs: FILE_LIMITS[path] ?? LIMITS.task,
+      ...(Object.hasOwn(FILE_LIMITS, path) ? { single: true } : {}), ...(LOCAL_EXCLUSIVE_FILES.has(path) ? { exclusive: true } : {}),
+    };
     const variants = [];
     if (path.startsWith('packages/react/test/browser/')) {
       if (crossEngine.has(path)) {
@@ -225,9 +248,9 @@ export function docsBuildTask() {
 /** The CI matrix a group's jobs belong to, its lanes, how many tasks one job holds, and when the job stops them. */
 function groupShape(group, tasks) {
   const first = tasks[0];
-  // A command that is a job on its own stops 5 s after its own limit.
-  if (first.single) return { matrix: first.matrix === undefined ? 'run' : first.matrix, lanes: 1, perJob: 1, deadlineMs: first.limitMs + 5_000 };
-  const matrix = first.matrix ?? (group.startsWith('browser ') ? 'browser' : 'run');
+  const matrix = first.matrix !== undefined ? first.matrix : group.startsWith('browser ') ? 'browser' : 'run';
+  // A task that is a job on its own stops 5 s after its own limit.
+  if (first.single) return { matrix, lanes: 1, perJob: 1, deadlineMs: first.limitMs + 5_000 };
   if (group.startsWith('storybook served')) return { matrix, lanes: LANES.storybook, perJob: 1, deadlineMs: LIMITS.jobDeadline };
   const lanes = group.startsWith('storybook') ? LANES.storybook : group.startsWith('browser ') ? LANES.browser : LANES.unit;
   if (first.engine === 'webkit') return { matrix, lanes, perJob: WEBKIT_TASKS_PER_LANE * lanes, deadlineMs: LIMITS.webkitJobDeadline };
@@ -239,19 +262,25 @@ const REQUIRED_GROUPS = ['browser chromium', 'browser firefox', 'browser webkit'
 
 /**
  * The CI jobs: { name, group, matrix ('browser' | 'run' | 'built' | null), lanes, deadlineMs, engine?, tasks }.
- * A group of n tasks becomes ceil(n / perJob) jobs, dealt round-robin over its sorted tasks.
+ * A `single` task is a job named after itself; any other group of n tasks becomes ceil(n / perJob) jobs, dealt
+ * round-robin over its sorted tasks.
  */
 export function ciJobs(tasks = discoverTasks()) {
   const groups = Map.groupBy(tasks, (task) => task.group);
   for (const group of REQUIRED_GROUPS) if (!groups.has(group)) throw new Error(`CI_GROUP_EMPTY: no tasks in ${group}`);
   const jobs = [];
   for (const [group, members] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const { matrix, lanes, perJob, deadlineMs } = groupShape(group, members);
-    const count = Math.ceil(members.length / perJob);
+    for (const task of members.filter((member) => member.single)) {
+      const { matrix, lanes, deadlineMs } = groupShape(group, [task]);
+      jobs.push({ name: task.name, group, matrix, lanes, deadlineMs, engine: task.engine, tasks: [task] });
+    }
+    const pooled = members.filter((member) => !member.single);
+    if (pooled.length === 0) continue;
+    const { matrix, lanes, perJob, deadlineMs } = groupShape(group, pooled);
+    const count = Math.ceil(pooled.length / perJob);
     for (let index = 0; index < count; index += 1) {
-      const own = members.filter((_, position) => position % count === index);
-      const name = members[0].single ? group : `${group} ${index + 1}/${count}`;
-      jobs.push({ name, group, matrix, lanes, deadlineMs, engine: own[0].engine, tasks: own });
+      const own = pooled.filter((_, position) => position % count === index);
+      jobs.push({ name: `${group} ${index + 1}/${count}`, group, matrix, lanes, deadlineMs, engine: own[0].engine, tasks: own });
     }
   }
   return jobs;
@@ -262,6 +291,8 @@ export function ciMatrices(jobs = ciJobs()) {
   const matrices = { browser: [], run: [], built: [] };
   for (const job of jobs) if (job.matrix) matrices[job.matrix].push(job.matrix === 'browser' ? { name: job.name, engine: job.engine } : { name: job.name });
   for (const [matrix, entries] of Object.entries(matrices)) {
+    // An empty matrix fails its workflow job instead of running nothing.
+    if (entries.length === 0) throw new Error(`CI_MATRIX_EMPTY: no jobs in ${matrix}`);
     if (entries.length > MATRIX_CAP) throw new Error(`CI_MATRIX_TOO_LARGE: ${matrix} has ${entries.length} jobs, over GitHub's ${MATRIX_CAP}`);
   }
   return matrices;
