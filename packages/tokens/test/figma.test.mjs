@@ -164,6 +164,12 @@ test('composed colours are an alias plus opacity over a plain opaque colour', ()
   }
 });
 
+test('a mixed colour held per preset keeps its unrounded channels, as CSS composes them', () => {
+  const { r } = byKey.get('theme-monochrome:derived/dark-color-neutral-5').values.Antique.raw;
+  // One byte of red would be 32 / 255 = 0.12549.
+  assert.equal(r, 0.126667);
+});
+
 test('Theme holds the ramp per preset and the other collections keep source aliases', () => {
   const brand = byKey.get('theme:color/brand-50');
   assert.deepEqual(brand.values.Base, { alias: 'primitives:color/bluegreen-50' });
