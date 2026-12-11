@@ -83,6 +83,30 @@ const fail = (code, message) => {
 export const variableNames = (exported) => Object.fromEntries(Object.entries(figmaTokenMap(exported)).map(([token, { collection, name }]) => [token, `${collection}/${name}`]));
 
 /**
+ * A set's component tag keys (`axis=value` segments, the same axes in every
+ * key) as `[[axis, values]...]` and one string of base-36 value indexes; a
+ * lone key without axes (`_`) as no axes and the key itself.
+ */
+function expectedKeys(setKey, keys) {
+  if (keys.length === 1 && !keys[0].includes('=')) return [[], keys[0]];
+  const axes = keys[0].split(',').map((segment) => [segment.slice(0, segment.indexOf('=')), []]);
+  const codes = keys.map((key) => {
+    const segments = key.split(',');
+    if (segments.length !== axes.length) fail('EXPECTED_KEYS', `${setKey} has keys with different axes`);
+    return segments.map((segment, index) => {
+      const [axis, values] = axes[index];
+      const split = segment.indexOf('=');
+      if (segment.slice(0, split) !== axis) fail('EXPECTED_KEYS', `${setKey} has keys with different axes`);
+      const value = segment.slice(split + 1);
+      if (!values.includes(value)) values.push(value);
+      if (values.length > 36) fail('EXPECTED_KEYS', `${setKey} axis ${axis} has more than 36 values`);
+      return values.indexOf(value).toString(36);
+    }).join('');
+  });
+  return [axes, codes.join('')];
+}
+
+/**
  * The spec in the applier's terms: tags from escaped keys, Figma names for
  * tokens and styles, resolved instance targets and slot content, sets in
  * dependency order, plus the orphan check's expected tags and the preview.
@@ -218,15 +242,11 @@ export function figmaPlan(spec, exported) {
       ...(set.properties ? { componentProperties: set.properties } : {}),
       variants: set.variants,
     })),
-    // Each set's component keys as dot-joined indexes into its `axis=value` segments.
+    // Each set's axes with their values, then every component key as one base-36 value index per axis, concatenated.
     expected: {
       glyphs: spec.glyphs.map(({ id }) => id.slice('glyph:'.length)),
       sets: ordered.map((set) => [set.key, set.standalone ? 1 : 0]),
-      variants: Object.fromEntries(ordered.map((set) => {
-        const keys = [...set.ids.values()].map(({ key }) => key);
-        const segments = [...new Set(keys.flatMap((key) => key.split(',')))];
-        return [set.key, [segments, keys.map((key) => key.split(',').map((segment) => segments.indexOf(segment)).join('.'))]];
-      })),
+      variants: Object.fromEntries(ordered.map((set) => [set.key, expectedKeys(set.key, [...set.ids.values()].map(({ key }) => key))])),
     },
     preview: {
       canvas: rewriteTokens('preview', 'fills', { token: PREVIEW.canvas }).token,
