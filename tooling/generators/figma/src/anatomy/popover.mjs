@@ -14,7 +14,8 @@ export default {
     properties: [{ name: 'Content', type: 'SLOT', part: 'content' }],
     parts: [
       { id: 'root', node: 'FRAME', selector: '.muxui-popover', bind: ['fill', 'overlay', 'stroke', 'radius', 'size', 'shadow'], modes: [{ collection: 'Colour', mode: (variant) => schemes[variant.axes.default] }] },
-      { id: 'content', parent: 'root', name: 'Content', node: 'FRAME', selector: '.muxui-popover', bind: [], layout: { direction: 'VERTICAL' } },
+      // The surface's padding: the root has no auto layout in the library, so its slot carries it.
+      { id: 'content', parent: 'root', name: 'Content', node: 'FRAME', selector: '.muxui-popover', bind: ['padding'], layout: { direction: 'VERTICAL' } },
       { id: 'paragraph', parent: 'content', name: 'p', node: 'FRAME', selector: '.muxui-popover > p', bind: [], layout: { direction: 'HORIZONTAL' } },
       { id: 'text', parent: 'paragraph', node: 'TEXT', selector: '.muxui-popover > p', bind: ['text'] },
     ],
