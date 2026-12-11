@@ -58,43 +58,93 @@ function publicSafe(value) {
 }
 
 /**
- * Text layers are named after their sample text, so a TEXT layer's own path
- * segment becomes `text[n]`: its index among the TEXT layers under the same
- * parent, in the order the entry first lists them (bindings first: they list
- * every bound layer in layer order). Same-named TEXT siblings cannot be told
- * apart by path and share an index.
- * @param {{ path: string[], node?: string }[]} layers every layer the entry lists, in order
+ * Layer paths are arrays of layer names (names may contain `/`). Text layers
+ * are named after their sample text, so a TEXT layer's own segment becomes
+ * `text[n]`: its position among the TEXT layers whose parent has the same
+ * path, in document order. The binding layers give that order: the export
+ * lists every TEXT layer outside nested instances there (each has a text
+ * style), in document order. Another list's TEXT layer is matched by path and
+ * occurrence: its k-th listing of a path is the k-th bound layer with that
+ * path, so a list that names only a later one of several same-named siblings
+ * numbers it as the first.
+ * @param {{ path: string[], node?: string }[]} bindingLayers
  */
-function textLayerNames(layers) {
-  const byParent = new Map();
-  for (const { path, node } of layers) {
+function textLayerPaths(bindingLayers) {
+  const indexes = new Map();
+  const counts = new Map();
+  for (const { path, node } of bindingLayers) {
     if (node !== 'TEXT') continue;
     const parent = JSON.stringify(path.slice(0, -1));
-    const names = byParent.get(parent) ?? byParent.set(parent, []).get(parent);
-    if (!names.includes(path.at(-1))) names.push(path.at(-1));
+    const index = counts.get(parent) ?? 0;
+    counts.set(parent, index + 1);
+    const key = JSON.stringify(path);
+    (indexes.get(key) ?? indexes.set(key, []).get(key)).push(index);
   }
-  return ({ path, node }) => {
-    if (node !== 'TEXT') return path.join('/');
-    const index = byParent.get(JSON.stringify(path.slice(0, -1))).indexOf(path.at(-1));
-    return [...path.slice(0, -1), `text[${index}]`].join('/');
+  /** One list's layer paths, TEXT segments numbered. */
+  return (layers) => {
+    const seen = new Map();
+    return layers.map(({ path, node }) => {
+      if (node !== 'TEXT') return [...path];
+      const key = JSON.stringify(path);
+      const occurrence = seen.get(key) ?? 0;
+      seen.set(key, occurrence + 1);
+      const index = indexes.get(key)?.[occurrence];
+      if (index === undefined) throw new Error(`TEXT layer ${occurrence + 1} at this path has no binding layer, so its position is unknown`);
+      return [...path.slice(0, -1), `text[${index}]`];
+    });
   };
+}
+
+/**
+ * Foundations helpers by name. Several share a full name, so a repeated name
+ * whose helpers differ numbers them by content (`<name> [2]`, as `setKey`
+ * numbers repeated sets); helpers with identical content share one name.
+ * Returns a component id's name and a name's helpers.
+ */
+function foundationsNames(entries) {
+  const byName = new Map();
+  for (const entry of entries.filter(({ page }) => page === FOUNDATIONS_PAGE)) (byName.get(entry.name) ?? byName.set(entry.name, []).get(entry.name)).push(entry);
+  const ids = new Map();
+  for (const [name, helpers] of byName) {
+    const content = (helper) => JSON.stringify(publicSafe({
+      layout: helper.layout,
+      bindings: helper.boundVariables ?? {},
+      modes: helper.explicitModes ?? [],
+      instances: (helper.instances ?? []).map((instance) => [instance.path, instance.component]),
+    }));
+    const distinct = [...new Set(helpers.map(content))].sort();
+    for (const helper of helpers) {
+      const occurrence = distinct.indexOf(content(helper)) + 1;
+      ids.set(helper.id, occurrence > 1 ? `${name} [${occurrence}]` : name);
+    }
+  }
+  return { ids, distinct: (name) => new Set(byName.get(name)?.map(({ id }) => ids.get(id))).size };
 }
 
 /**
  * Reduce a library structure export to the snapshot. `pageFamilies` maps a
  * family page's name to its catalog slug. Components on the Library,
  * Foundations and Lucide Icons pages are left out and referenced as
- * `foundations/<helper>` and `lucide/<icon>`; any other page throws.
+ * `foundations/<helper name>` (numbered when helpers share a name) and
+ * `lucide/<icon>`; any other page throws.
  */
 export function reduceLibraryExport(exports, pageFamilies) {
   const entries = (Array.isArray(exports) ? exports : [exports]).flatMap((document) => (Array.isArray(document) ? document : document.components));
-  // A component reference as `<family>/<set or component name>`, `foundations/<helper>` or `lucide/<icon>`.
-  const of = (reference) => {
+  const foundations = foundationsNames(entries);
+  /**
+   * A component reference as `<family>/<set or component name>`,
+   * `foundations/<helper name>` or `lucide/<icon>`. A Foundations reference
+   * needs the component id (`id`, from an instance) when helpers sharing its
+   * name differ; without one it is `foundations/<name> [?]`.
+   */
+  const of = (reference, id) => {
     if (!reference) return null;
     const name = reference.componentSet ?? reference.name;
-    // Helpers and icons are named `Icon / <helper>` and `Lucide/<icon>`; the family form allows no further slash.
     if (reference.page === LUCIDE_PAGE) return `lucide/${name.split('/').pop().trim()}`;
-    if (reference.page === FOUNDATIONS_PAGE) return `foundations/${name.split('/').pop().trim()}`;
+    if (reference.page === FOUNDATIONS_PAGE) {
+      if (foundations.ids.has(id)) return `foundations/${foundations.ids.get(id)}`;
+      return `foundations/${foundations.distinct(name) > 1 ? `${name} [?]` : name}`;
+    }
     return pageFamilies[reference.page] ? `${pageFamilies[reference.page]}/${name}` : null;
   };
   const families = {};
@@ -103,12 +153,9 @@ export function reduceLibraryExport(exports, pageFamilies) {
     const family = pageFamilies[entry.page];
     if (!family) throw new Error(`${entry.page}: no catalog family has this page's name`);
     const bindingLayers = entry.boundVariables?.layers ?? [];
-    const layerPath = textLayerNames([
-      ...bindingLayers,
-      ...entry.propertyReferences,
-      ...entry.explicitModes,
-      ...entry.componentProperties.flatMap(({ layers = [] }) => layers.map(({ path, field }) => ({ path, node: field === 'characters' ? 'TEXT' : undefined }))),
-    ]);
+    const layerPaths = textLayerPaths(bindingLayers);
+    // A swap's default is listed without an id: take it from the default variant's instance bound to the property, when that instance shows the default.
+    const swapped = (property) => entry.instances.find(({ boundTo, component }) => boundTo?.mainComponent === property.name && component?.name === property.default?.name)?.componentId;
     const componentProperties = entry.componentProperties.map((property) => {
       if (!PROPERTY_TYPES.has(property.type)) throw new Error(`${entry.name}: unknown component property type ${property.type}`);
       const preferred = (property.preferred ?? []).map(of).filter(Boolean);
@@ -117,7 +164,7 @@ export function reduceLibraryExport(exports, pageFamilies) {
         type: property.type,
         // TEXT defaults are sample text, and slot defaults are listed as instances.
         ...(property.type === 'BOOLEAN' ? { default: property.default } : {}),
-        ...(property.type === 'INSTANCE_SWAP' ? { default: of(property.default) } : {}),
+        ...(property.type === 'INSTANCE_SWAP' ? { default: of(property.default, swapped(property)) } : {}),
         ...(preferred.length ? { preferred: preferred.sort() } : {}),
       };
     });
@@ -128,20 +175,20 @@ export function reduceLibraryExport(exports, pageFamilies) {
       ...(entry.type === 'COMPONENT_SET' ? { variantCount: entry.variantCount } : {}),
       variantProperties: entry.variantProperties.map(({ name, values }) => ({ name, values: [...values] })),
       componentProperties,
-      instances: entry.instances.map((instance) => ({ path: layerPath(instance), of: of(instance.component), ...(instance.exposed ? { exposed: true } : {}) })).sort(byJson),
-      modes: entry.explicitModes.map((mode) => ({ path: layerPath(mode), collection: mode.collection, mode: mode.mode })).sort(byJson),
-      propertyReferences: entry.propertyReferences.map((layer) => ({
-        path: layerPath(layer),
+      instances: entry.instances.map((instance) => ({ path: [...instance.path], of: of(instance.component, instance.componentId), ...(instance.exposed ? { exposed: true } : {}) })).sort(byJson),
+      modes: zip(entry.explicitModes, layerPaths).map(([mode, path]) => ({ path, collection: mode.collection, mode: mode.mode })).sort(byJson),
+      propertyReferences: zip(entry.propertyReferences, layerPaths).map(([layer, path]) => ({
+        path,
         node: layer.node,
         references: Object.fromEntries(Object.entries(layer.references).map(([field, name]) => [field, propertyName(name)]).sort(byJson)),
       })).sort(byJson),
       // Modes set inside nested instances (`override` when they differ from the instanced component), and per collection the modes overridden there across every variant.
-      ...(entry.nestedExplicitModes?.length ? { nestedModes: entry.nestedExplicitModes.map((mode) => ({ path: layerPath(mode), collection: mode.collection, mode: mode.mode, override: mode.override })).sort(byJson) } : {}),
+      ...(entry.nestedExplicitModes?.length ? { nestedModes: zip(entry.nestedExplicitModes, layerPaths).map(([mode, path]) => ({ path, collection: mode.collection, mode: mode.mode, override: mode.override })).sort(byJson) } : {}),
       ...(entry.nestedModeOverrides ? { nestedModeOverrides: entry.nestedModeOverrides } : {}),
       ...(entry.explicitModeCollections ? { modeCollections: entry.explicitModeCollections } : {}),
       ...(entry.controlCollections?.length ? { controls: [...entry.controlCollections].sort() } : {}),
       layout: publicSafe(entry.layout),
-      bindings: publicSafe({ ...entry.boundVariables, ...(bindingLayers.length ? { layers: bindingLayers.map((layer) => ({ ...layer, path: layerPath(layer) })) } : {}) }),
+      bindings: publicSafe({ ...entry.boundVariables, ...(bindingLayers.length ? { layers: zip(bindingLayers, layerPaths).map(([layer, path]) => ({ ...layer, path })) } : {}) }),
     };
     (families[family] ??= []).push(set);
   }
@@ -165,6 +212,9 @@ function numberRepeatedNames(sets) {
 /** The name the comparison keys a set by. */
 export const setKey = ({ name, occurrence }) => (occurrence ? `${name} [${occurrence}]` : name);
 
+/** A list's items paired with their numbered layer paths. */
+const zip = (layers, layerPaths) => layerPaths(layers).map((path, index) => [layers[index], path]);
+
 const compareText = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 
 function byJson(left, right) {
@@ -176,8 +226,10 @@ function byJson(left, right) {
  * The generator's plan in snapshot shape, from resolved sets: names and
  * privacy, variant count and properties, component properties, and the
  * default variant's nested instances (slot default content included),
- * explicit modes and property references. TEXT layers are named `text[n]` by
- * their index among the parent's TEXT parts, as the snapshot names them.
+ * explicit modes and property references, with paths as arrays of layer
+ * names. TEXT layers are named `text[n]` as the snapshot names them: by
+ * position, in document order, among the present TEXT parts whose parent has
+ * the same path.
  * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedSets
  */
 export function structureFromSets(resolvedSets) {
@@ -186,22 +238,30 @@ export function structureFromSets(resolvedSets) {
     const variant = variants[0];
     const parts = new Map(anatomy.parts.map((part) => [part.id, part]));
     const present = anatomy.parts.filter((part) => partPresent(part, variant));
+    // Document order: depth first, siblings in record order, as the applier appends them.
+    const documentOrder = [];
+    const visit = (part) => {
+      if (present.includes(part)) documentOrder.push(part);
+      for (const child of anatomy.parts) if (child.parent === part.id) visit(child);
+    };
+    visit(anatomy.parts[0]);
+    const parentPath = (part) => JSON.stringify(pathOf(parts.get(part.parent)));
     const layerName = (part) => {
       if (part.node !== 'TEXT') return part.name ?? part.id;
-      return `text[${present.filter((other) => other.node === 'TEXT' && other.parent === part.parent).indexOf(part)}]`;
+      return `text[${documentOrder.filter((other) => other.node === 'TEXT' && parentPath(other) === parentPath(part)).indexOf(part)}]`;
     };
     // Layer path below the component root, by layer names.
-    const pathOf = (part) => {
+    function pathOf(part) {
       const names = [];
       for (let current = part; current?.parent !== undefined; current = parts.get(current.parent)) names.unshift(layerName(current));
-      return names.join('/');
-    };
+      return names;
+    }
     const instances = present.filter((part) => part.node === 'INSTANCE').map((part) => ({ path: pathOf(part), of: instanceOf(part, variant), ...(part.expose ? { exposed: true } : {}) }));
     const componentProperties = (anatomy.properties ?? []).map((property) => {
       if (property.type === 'SLOT' && property.default) {
         const slotPath = pathOf(parts.get(property.part));
         const instanceName = property.default.instanceOf.slice(property.default.instanceOf.indexOf('/') + 1);
-        for (let index = 0; index < property.default.count; index += 1) instances.push({ path: slotPath ? `${slotPath}/${instanceName}` : instanceName, of: property.default.instanceOf });
+        for (let index = 0; index < property.default.count; index += 1) instances.push({ path: [...slotPath, instanceName], of: property.default.instanceOf });
       }
       return {
         name: property.name,

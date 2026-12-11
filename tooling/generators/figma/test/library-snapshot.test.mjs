@@ -17,7 +17,7 @@ function privacyProblems(snapshot) {
   const visit = (value, at) => {
     if (Array.isArray(value)) return value.forEach((item, index) => visit(item, `${at}[${index}]`));
     if (value && typeof value === 'object') {
-      if (value.node === 'TEXT' && !/(?:^|\/)text\[\d+\]$/u.test(value.path)) problems.push(`${at}: TEXT layer path ${value.path}`);
+      if (value.node === 'TEXT' && !/^text\[\d+\]$/u.test(value.path?.at(-1))) problems.push(`${at}: TEXT layer path ${JSON.stringify(value.path)}`);
       return Object.entries(value).forEach(([field, item]) => {
         visit(field, `${at} key`);
         visit(item, `${at}.${field}`);
@@ -39,18 +39,29 @@ test('the library export reduces to names and structure', () => {
     { name: 'Label', type: 'TEXT' },
     { name: 'Show leading icon', type: 'BOOLEAN', default: false },
     { name: 'Leading content', type: 'SLOT', preferred: ['lucide/plus'] },
-    { name: 'Icon', type: 'INSTANCE_SWAP', default: 'foundations/muxui-button__icon', preferred: ['lucide/plus', 'lucide/x'] },
+    { name: 'Icon', type: 'INSTANCE_SWAP', default: 'foundations/Icon / muxui-button__icon [2]', preferred: ['lucide/plus', 'lucide/x'] },
+    { name: 'Busy icon', type: 'INSTANCE_SWAP', default: 'foundations/Icon / muxui-button__icon [?]' },
+    { name: 'Primary action', type: 'TEXT' },
+    { name: 'Secondary action', type: 'TEXT' },
   ]);
-  // Foundations helpers and Lucide icons are referenced by page and name, never by id.
-  assert.deepEqual(button.instances, [{ path: 'Icon / muxui-button__icon', of: 'foundations/muxui-button__icon' }, { path: 'Leading content/plus', of: 'lucide/plus' }]);
+  // Foundations helpers and Lucide icons are referenced by page and name, never by id. Helpers sharing a
+  // name are numbered by content (identical ones share a number); a swap default without a bound instance
+  // to name the helper is `[?]`. Paths are arrays, since layer names may contain `/`.
+  assert.deepEqual(button.instances, [
+    { path: ['Icon / muxui-button__icon'], of: 'foundations/Icon / muxui-button__icon [2]' },
+    { path: ['Leading content', 'plus'], of: 'lucide/plus' },
+  ]);
+  // Same-named TEXT siblings are numbered apart, by document order under their parent's path.
   assert.deepEqual(button.propertyReferences, [
-    { path: 'Icon / muxui-button__icon', node: 'INSTANCE', references: { mainComponent: 'Icon' } },
-    { path: 'Leading content', node: 'SLOT', references: { slotContentId: 'Leading content', visible: 'Show leading icon' } },
-    { path: 'text[0]', node: 'TEXT', references: { characters: 'Label' } },
+    { path: ['Icon / muxui-button__icon'], node: 'INSTANCE', references: { mainComponent: 'Icon' } },
+    { path: ['Leading content'], node: 'SLOT', references: { slotContentId: 'Leading content', visible: 'Show leading icon' } },
+    { path: ['Margin / Actions', 'text[0]'], node: 'TEXT', references: { characters: 'Primary action' } },
+    { path: ['Margin / Actions', 'text[1]'], node: 'TEXT', references: { characters: 'Secondary action' } },
+    { path: ['text[0]'], node: 'TEXT', references: { characters: 'Label' } },
   ]);
   assert.equal(button.variantCount, 3);
-  assert.deepEqual(button.modes, [{ path: 'Leading content', collection: 'Icon colour', mode: 'Primary' }]);
-  assert.deepEqual(button.nestedModes, [{ path: 'Leading content/plus/Vector', collection: 'Icon size', mode: 'Small', override: true }]);
+  assert.deepEqual(button.modes, [{ path: ['Leading content'], collection: 'Icon colour', mode: 'Primary' }]);
+  assert.deepEqual(button.nestedModes, [{ path: ['Leading content', 'plus', 'Vector'], collection: 'Icon size', mode: 'Small', override: true }]);
   assert.deepEqual(button.nestedModeOverrides, { 'Icon size': { modes: ['Small'], count: 2 } });
   assert.deepEqual(button.controls, ['Icon colour', 'Icon size']);
   assert.deepEqual(button.layout, { type: 'COMPONENT', direction: 'HORIZONTAL', gap: 8, padding: [0, 12, 0, 12], width: 80, height: 32 });
@@ -58,8 +69,11 @@ test('the library export reduces to names and structure', () => {
     fills: [{ type: 'SOLID', bound: 'Colour/action/background' }],
     itemSpacing: 'Size/layout/group-gap',
     layers: [
-      { path: 'text[0]', node: 'TEXT', fills: [{ type: 'SOLID', bound: 'Colour/content/default' }], textStyle: 'Strong/S' },
-      { path: 'text[1]', node: 'TEXT', fills: [{ type: 'SOLID', literal: '#000000' }] },
+      { path: ['text[0]'], node: 'TEXT', fills: [{ type: 'SOLID', bound: 'Colour/content/default' }], textStyle: 'Strong/S' },
+      { path: ['text[1]'], node: 'TEXT', fills: [{ type: 'SOLID', literal: '#000000' }] },
+      { path: ['Margin / Actions'], node: 'FRAME', itemSpacing: 'Size/layout/group-gap' },
+      { path: ['Margin / Actions', 'text[0]'], node: 'TEXT', textStyle: 'Label/S' },
+      { path: ['Margin / Actions', 'text[1]'], node: 'TEXT', textStyle: 'Strong/S' },
     ],
   });
   assert.equal('privateReason' in button || 'description' in button, false);
@@ -69,7 +83,7 @@ test('the library export reduces to names and structure', () => {
     ['Structural icon / close [2]', false, 'component'],
     ['Tabs', true, 'component'],
   ]);
-  assert.deepEqual(snapshot.families.tabs[3].instances, [{ path: 'Tabs/Tab', of: 'tabs/Tab', exposed: true }]);
+  assert.deepEqual(snapshot.families.tabs[3].instances, [{ path: ['Tabs', 'Tab'], of: 'tabs/Tab', exposed: true }]);
   // Per-page export files reduce to the same snapshot as one file.
   const [first, ...rest] = sample.components;
   assert.deepEqual(reduceLibraryExport([{ components: [first] }, { components: rest.toReversed() }], pages), snapshot);
@@ -81,12 +95,12 @@ test('the snapshot keeps no sample text, ids, keys or file key', () => {
   assert.deepEqual(privacyProblems(snapshot), []);
   const text = JSON.stringify(snapshot);
   const textLayerNames = sample.components.flatMap((entry) => [...entry.propertyReferences, ...(entry.boundVariables.layers ?? [])].filter(({ node }) => node === 'TEXT').map(({ path }) => path.at(-1)));
-  assert.deepEqual(textLayerNames.sort(), ['Card 4242 4242 4242 4242', 'Sample Person', 'Sample Person']);
+  assert.deepEqual([...new Set(textLayerNames)].sort(), ['Card 4242 4242 4242 4242', 'Sample Person', 'Sample action']);
   for (const leak of [...textLayerNames, sample.fileKey, sample.fileName, 'Sample description']) assert.ok(!text.includes(leak), leak);
   // The check itself catches a leaked text layer name and an id.
-  assert.deepEqual(privacyProblems({ layers: [{ path: 'Body/Sample Person', node: 'TEXT' }, { path: 'I10:2;3:4', node: 'FRAME' }], 'Label#1:50': {} }), [
-    'snapshot.layers[0]: TEXT layer path Body/Sample Person',
-    'snapshot.layers[1].path: node id in I10:2;3:4',
+  assert.deepEqual(privacyProblems({ layers: [{ path: ['Body', 'Sample Person'], node: 'TEXT' }, { path: ['I10:2;3:4'], node: 'FRAME' }], 'Label#1:50': {} }), [
+    'snapshot.layers[0]: TEXT layer path ["Body","Sample Person"]',
+    'snapshot.layers[1].path[0]: node id in I10:2;3:4',
     'snapshot key: node id in Label#1:50',
   ]);
 });
