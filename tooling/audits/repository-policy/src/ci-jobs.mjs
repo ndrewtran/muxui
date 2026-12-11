@@ -19,25 +19,16 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 
 /** Kill limits in CI, in milliseconds; localLimitMs gives the local ones. */
 export const LIMITS = Object.freeze({
-  task: 35_000,
-  // A command that is a CI job on its own (generation identity measures 40-67 s).
-  single: 75_000,
-  // The Figma Chrome measurements (64-76 s here). They run only where MUXUI_CHROME_EXECUTABLE is given, today the local
-  // run, where this doubles to the 120 s they need; CI gives no Chrome path, so the file skips there.
-  figmaMeasure: 60_000,
-  // Files CI has measured over the task limit: the playground browser file (36-46 s alone) and the catalog example
-  // types (60 s beside two other files). Each is a job of its own, so its limit plus setup must stay under two minutes.
-  playgroundBrowser: 60_000,
-  catalogExamplesTypes: 75_000,
+  // Every test file, WebKit's too, and every named command. On GitHub's runners a browser file takes a median 18 s, one
+  // in ten over 36 s and the slowest 45-60 s (twice this machine's times); generation identity measures 40-67 s.
+  task: 75_000,
   storybookStart: 35_000,
   docsBuild: 90_000,
-  // The release pack and the Node 26 consumer, inside a 4-minute job (a named exception).
+  // The release pack and the Node 26 consumer (a named exception).
   node26: 220_000,
-  // A job's runner stops its tasks here: 120 s less the p90 setup and post-steps.
-  jobDeadline: 80_000,
-  // WebKit jobs run in a container whose start takes 22-31 s of the two minutes, leaving about 66 s: one task per lane.
-  webkitTask: 55_000,
-  webkitJobDeadline: 60_000,
+  // A pooled job's runner stops its tasks here. Measured with 23 browser files a job, Firefox jobs took 7.2-8.7 minutes,
+  // Chromium 6.0-7.4 and WebKit 6.1-7.6, setup included; a job now holds 18, so 9 minutes leaves a slow runner room.
+  jobDeadline: 540_000,
 });
 /**
  * A limit on this machine: twice the CI limit, at most 120 s; a named exception above 120 s keeps its own value.
@@ -50,28 +41,41 @@ export const localLimitMs = (ciMs) => (ciMs > 120_000 ? ciMs : Math.min(2 * ciMs
 export const TARGET_MS = Object.freeze({ ci: 25_000, local: 20_000 });
 /** The newest Node the published packages claim, where the release consumer runs. */
 export const CONSUMER_NODE = '26.13.1';
-/** Tasks that run side by side in one CI job, per kind of group. Each lane holds at most 2 tasks, 1 in a WebKit job. */
-export const LANES = Object.freeze({ browser: 2, unit: 3, storybook: 1 });
-const TASKS_PER_LANE = 2;
-const WEBKIT_TASKS_PER_LANE = 1;
+/**
+ * Per kind of group: the tasks one CI job runs side by side (lanes) and the most tasks it holds. A browser job runs its
+ * files one at a time, so no file's time depends on another's. Measured with 23 browser files a job and 23 tasks a lane
+ * elsewhere, the slowest job took 8.7 minutes; Storybook served (14 a job) took 4.4 and 6.2, the unit jobs 1.7-2.8 and
+ * storybook 2.2. The unit and storybook sizes here give the job counts that run had.
+ */
+export const JOB_SHAPES = Object.freeze({
+  browser: { lanes: 1, perJob: 18 },
+  unit: { lanes: 3, perJob: 54 },
+  storybook: { lanes: 1, perJob: 18 },
+  storybookServed: { lanes: 1, perJob: 14 },
+});
 /** GitHub's cap on the jobs one matrix may expand to. */
 export const MATRIX_CAP = 256;
+/**
+ * A job's `timeout-minutes` in ci.yml: its deadline in whole minutes plus two for setup (about 19 s on the host, 46 s in
+ * the WebKit container) and the log upload.
+ */
+export const timeoutMinutes = (deadlineMs) => Math.ceil(deadlineMs / 60_000) + 2;
 
 /** Tracked test files no task runs, with the reason. */
 export const SKIPPED_TEST_FILES = Object.freeze({});
 /**
- * Test files with a limit of their own instead of LIMITS.task. Each is a CI job of its own whose deadline is its limit
- * plus 5 s, as a named command's is, so no job deadline cuts it short.
+ * Test files that are each a CI job of its own, stopped 5 s after their limit as a named command is: the playground
+ * browser file (36-46 s alone) and the catalog example types (60 s beside two other files).
  */
-const FILE_LIMITS = Object.freeze({
-  'apps/react-playground/test/browser.test.mjs': LIMITS.playgroundBrowser,
-  'packages/react/test/catalog-examples-types.test.mjs': LIMITS.catalogExamplesTypes,
-  'tooling/generators/figma/test/measure-browser.test.mjs': LIMITS.figmaMeasure,
-});
+const SINGLE_FILES = new Set([
+  'apps/react-playground/test/browser.test.mjs',
+  'packages/react/test/catalog-examples-types.test.mjs',
+]);
 /**
  * Files a local run runs one at a time before the pool. code-block-highlight holds a time budget that failed under
  * load and passed alone. The Figma Chrome measurements are the slowest file here (64-76 s alone) and reached the
- * two-minute limit inside the pool on a busy machine. In CI each is an ordinary task.
+ * two-minute limit inside the pool on a busy machine; they run only where MUXUI_CHROME_EXECUTABLE is given, so CI,
+ * which gives no Chrome path, skips them. In CI each is an ordinary task.
  */
 const LOCAL_EXCLUSIVE_FILES = new Set([
   'packages/react/test/code-block-highlight.test.mjs',
@@ -170,15 +174,13 @@ export function discoverTasks(root = repositoryRoot) {
     const needs = [...new Set([...markers.needs, ...(docsReaders.has(path) ? ['docs-dist'] : [])])].sort();
     const cwd = packageOf(path);
     const base = {
-      kind: 'file', cwd, file: posix.relative(cwd === '.' ? '' : cwd, path), path, needs, env: {}, limitMs: FILE_LIMITS[path] ?? LIMITS.task,
-      ...(Object.hasOwn(FILE_LIMITS, path) ? { single: true } : {}), ...(LOCAL_EXCLUSIVE_FILES.has(path) ? { exclusive: true } : {}),
+      kind: 'file', cwd, file: posix.relative(cwd === '.' ? '' : cwd, path), path, needs, env: {}, limitMs: LIMITS.task,
+      ...(SINGLE_FILES.has(path) ? { single: true } : {}), ...(LOCAL_EXCLUSIVE_FILES.has(path) ? { exclusive: true } : {}),
     };
     const variants = [];
     if (path.startsWith('packages/react/test/browser/')) {
       if (crossEngine.has(path)) {
-        for (const engine of ['chromium', 'firefox', 'webkit']) {
-          variants.push({ group: `browser ${engine}`, engine, env: { MUXUI_BROWSER_ENGINES: engine }, ...(engine === 'webkit' ? { limitMs: FILE_LIMITS[path] ?? LIMITS.webkitTask } : {}) });
-        }
+        for (const engine of ['chromium', 'firefox', 'webkit']) variants.push({ group: `browser ${engine}`, engine, env: { MUXUI_BROWSER_ENGINES: engine } });
       } else variants.push({ group: 'browser chromium-only', engine: 'chromium', env: { MUXUI_BROWSER_ENGINES: '' } });
     } else if (path.startsWith('apps/scale/test/browser/')) variants.push({ group: 'browser scale', engine: 'chromium' });
     else if (path.startsWith('apps/react-storybook/test/')) {
@@ -212,7 +214,7 @@ const unitArea = (path) => (path.startsWith('packages/react/') ? 'react' : path.
 
 /** The named commands. Each is a CI job of its own; `covers` lists the test files it runs. */
 function namedCommands(root, tracked, read) {
-  const command = (name, cwd, commandLine, extra = {}) => ({ name, group: name, kind: 'command', cwd, command: commandLine, needs: [], env: {}, limitMs: LIMITS.single, single: true, ...extra });
+  const command = (name, cwd, commandLine, extra = {}) => ({ name, group: name, kind: 'command', cwd, command: commandLine, needs: [], env: {}, limitMs: LIMITS.task, single: true, ...extra });
   // The docs check runs the test files its script passes to `node --test` (comment lines are not code).
   const docsCheck = 'apps/docs/scripts/check.mjs';
   const docsCode = read(docsCheck).split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
@@ -256,45 +258,43 @@ function groupShape(group, tasks) {
   const matrix = first.matrix !== undefined ? first.matrix : group.startsWith('browser ') ? 'browser' : 'run';
   // A task that is a job on its own stops 5 s after its own limit.
   if (first.single) return { matrix, lanes: 1, perJob: 1, deadlineMs: first.limitMs + 5_000 };
-  if (group.startsWith('storybook served')) return { matrix, lanes: LANES.storybook, perJob: 1, deadlineMs: LIMITS.jobDeadline };
-  const lanes = group.startsWith('storybook') ? LANES.storybook : group.startsWith('browser ') ? LANES.browser : LANES.unit;
-  if (first.engine === 'webkit') return { matrix, lanes, perJob: WEBKIT_TASKS_PER_LANE * lanes, deadlineMs: LIMITS.webkitJobDeadline };
-  return { matrix, lanes, perJob: TASKS_PER_LANE * lanes, deadlineMs: LIMITS.jobDeadline };
+  const shape = group.startsWith('storybook served') ? JOB_SHAPES.storybookServed : group.startsWith('storybook') ? JOB_SHAPES.storybook
+    : group.startsWith('browser ') ? JOB_SHAPES.browser : JOB_SHAPES.unit;
+  return { matrix, ...shape, deadlineMs: LIMITS.jobDeadline };
 }
 
 /** Groups that must never be empty: an empty list would make `node --test` run everything. */
 const REQUIRED_GROUPS = ['browser chromium', 'browser firefox', 'browser webkit', 'browser chromium-only', 'browser scale', 'react unit', 'packages unit', 'tooling unit', 'apps unit'];
 
 /**
- * The CI jobs: { name, group, matrix ('browser' | 'run' | 'built' | null), lanes, deadlineMs, engine?, tasks }.
- * A `single` task is a job named after itself; any other group of n tasks becomes ceil(n / perJob) jobs, dealt
- * round-robin over its sorted tasks.
+ * The CI jobs: { name, group, matrix ('browser' | 'run' | 'built' | null), lanes, deadlineMs, timeout (minutes),
+ * engine?, tasks }. A `single` task is a job named after itself; any other group of n tasks becomes ceil(n / perJob)
+ * jobs, dealt round-robin over its sorted tasks.
  */
 export function ciJobs(tasks = discoverTasks()) {
   const groups = Map.groupBy(tasks, (task) => task.group);
   for (const group of REQUIRED_GROUPS) if (!groups.has(group)) throw new Error(`CI_GROUP_EMPTY: no tasks in ${group}`);
   const jobs = [];
+  const job = (name, group, { matrix, lanes, deadlineMs }, own) => ({ name, group, matrix, lanes, deadlineMs, timeout: timeoutMinutes(deadlineMs), engine: own[0].engine, tasks: own });
   for (const [group, members] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    for (const task of members.filter((member) => member.single)) {
-      const { matrix, lanes, deadlineMs } = groupShape(group, [task]);
-      jobs.push({ name: task.name, group, matrix, lanes, deadlineMs, engine: task.engine, tasks: [task] });
-    }
+    for (const task of members.filter((member) => member.single)) jobs.push(job(task.name, group, groupShape(group, [task]), [task]));
     const pooled = members.filter((member) => !member.single);
     if (pooled.length === 0) continue;
-    const { matrix, lanes, perJob, deadlineMs } = groupShape(group, pooled);
-    const count = Math.ceil(pooled.length / perJob);
+    const shape = groupShape(group, pooled);
+    const count = Math.ceil(pooled.length / shape.perJob);
     for (let index = 0; index < count; index += 1) {
-      const own = pooled.filter((_, position) => position % count === index);
-      jobs.push({ name: `${group} ${index + 1}/${count}`, group, matrix, lanes, deadlineMs, engine: own[0].engine, tasks: own });
+      jobs.push(job(`${group} ${index + 1}/${count}`, group, shape, pooled.filter((_, position) => position % count === index)));
     }
   }
   return jobs;
 }
 
-/** The matrices ci.yml expands: each entry names a job; browser entries also carry the engine. */
+/** The matrices ci.yml expands: each entry names a job and its timeout in minutes; browser entries also the engine. */
 export function ciMatrices(jobs = ciJobs()) {
   const matrices = { browser: [], run: [], built: [] };
-  for (const job of jobs) if (job.matrix) matrices[job.matrix].push(job.matrix === 'browser' ? { name: job.name, engine: job.engine } : { name: job.name });
+  for (const job of jobs) {
+    if (job.matrix) matrices[job.matrix].push(job.matrix === 'browser' ? { name: job.name, engine: job.engine, timeout: job.timeout } : { name: job.name, timeout: job.timeout });
+  }
   for (const [matrix, entries] of Object.entries(matrices)) {
     // An empty matrix fails its workflow job instead of running nothing.
     if (entries.length === 0) throw new Error(`CI_MATRIX_EMPTY: no jobs in ${matrix}`);
