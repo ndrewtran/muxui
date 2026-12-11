@@ -1,5 +1,7 @@
-// The one way a unit test runs a child process: with a deadline, so a child that hangs fails with its command line
-// instead of holding the test run until something outside it is killed.
+// Every child process a unit test starts has a deadline, so a child that hangs fails with its command line instead of
+// holding the test run until something outside it is killed. `runChild` is the usual way; `runTsc` in
+// declaration-surface.mjs and the `git ls-files` calls in styling-reference and styling-tokens pass CHILD_TIMEOUT_MS
+// themselves.
 import { spawnSync } from 'node:child_process';
 
 /**

@@ -3,33 +3,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { typeScript7Tsc } from './support/declaration-surface.mjs';
-import { realInputs } from './support/reference-inputs.mjs';
-import { loadReference } from './support/reference-catalog.mjs';
-import { PROBE_HEADER, WITNESSES, buildProbe, runProbe } from './support/reference-probes.mjs';
-
-const { declarations, manifest } = realInputs();
-const { inventory, files } = loadReference();
+import { PROBE_HEADER, runProbe } from './support/reference-probes.mjs';
+import { declarations, manifest, testCompilerAgreement } from './support/reference-compiler.mjs';
 
 // ---- 5. the compiler ------------------------------------------------------------------------------
 
-const typedEntries = inventory.entries.filter(({ untyped }) => !untyped).map(({ key }) => key);
-
-const CONFIGURATIONS = [
-  ['TypeScript 7', typeScript7Tsc(), false],
-  ['TypeScript 7', typeScript7Tsc(), true],
-];
-
-let fullProbe;
-const probeOfEverything = () => (fullProbe ??= buildProbe({ files, entries: typedEntries }));
-
-for (const [compiler, tsc, exact] of CONFIGURATIONS) {
-  test(`the compiler agrees with the reference and with the hand-written witnesses: ${compiler}, exactOptionalPropertyTypes ${exact ? 'on' : 'off'}`, () => {
-    const probe = probeOfEverything();
-    assert.ok(probe.probes.length > 9000, `${probe.probes.length} probes`);
-    assert.equal(probe.probes.filter(({ id }) => id.startsWith('witness ')).length, WITNESSES.length + 1);
-    assert.deepEqual(runProbe({ probe, tsc, exactOptionalPropertyTypes: exact, declarations, manifest }), []);
-  });
-}
+testCompilerAgreement('TypeScript 7', typeScript7Tsc());
 
 // The probes' own vocabulary, read off known shapes (the shipped model has no readonly member to show it on).
 test('the probe vocabulary tells optional, required, never, readonly and an any apart', () => {

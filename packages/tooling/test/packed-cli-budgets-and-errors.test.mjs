@@ -111,7 +111,7 @@ test('invalid requests return structured errors with stable codes and a read-onl
   assert.deepEqual(responses[2], responses[1]);
 });
 
-// Last, because it edits the installed package.
+// This test and the next edit the installed package, so they run after every test that only reads it; each restores what it changed.
 test('an installed descriptor the resolver rejects makes get fail with MUXUI_CATALOG_INCOMPATIBLE', async () => {
   const descriptorPath = join(await realpath(join(tuple.root, 'node_modules/@muxui/react')), 'generated/renderer-descriptor.json');
   const files = [descriptorPath, `${descriptorPath}.provenance`];

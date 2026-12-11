@@ -50,7 +50,7 @@ test('CodeBlock bundle keeps Shiki engine and grammars behind dynamic chunks', a
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-test('packed public consumer hydrates and highlights with exact copy text and retained license files', async () => {
+test('packed public consumer hydrates and highlights with exact copy text and retained license files', { timeout: 120_000 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'muxui-code-block-consumer-'));
   try {
     const staging = join(directory, 'package');

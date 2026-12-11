@@ -76,8 +76,12 @@ rounded up to a whole minute, with a floor of 3 minutes. The sample is the last
 generated for itself and restored a pnpm store cache. The `generate` job takes
 the slowest time from a job's start to the end of its Generate step.
 `node-26-consumer` leaves out one run, whose branch had an extra eight-minute
-step the workflow does not have. These are interim limits: they fall to two
-minutes when the jobs are split.
+step the workflow does not have. The `storybook` job's limit is not from the
+sample: the Block page and typed reference audits moved into it from
+`storybook-a11y`, where they took about 200 s, so its 9 minutes is 1.25 times an
+estimated 6 to 7 (its own time in the sample, those audits, and the Storybook
+starts they add). These are interim limits: they fall to two minutes when the
+jobs are split.
 
 The aggregate `check` job passes only when `generate` and every other job
 passed; a failed, cancelled, or skipped job fails it. The job names other than
