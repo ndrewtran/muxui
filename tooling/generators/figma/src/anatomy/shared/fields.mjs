@@ -98,3 +98,29 @@ export function tagParts(parent, selector, { count = 2, prefix = 'tag', when, te
     ];
   }).flat();
 }
+
+/**
+ * An open field's popup: the surface (`popup`), its list as the "Options"
+ * slot (`list`), and `count` options (`option`, found with `:nth-child`),
+ * each a frame with its text. The popup renders in a portal, so every
+ * selector is scoped under `popup`; `when` gates all of them.
+ */
+export function popupParts({ parent, popup, list, option, count = 3, when }) {
+  const gate = when ? { when } : {};
+  const scoped = (selector) => `${popup} ${selector}`;
+  return [
+    { id: 'popup', parent, name: layerName(popup), node: 'FRAME', selector: popup, bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'size', 'shadow'], layout: { direction: 'VERTICAL' }, ...gate },
+    { id: 'options', parent: 'popup', name: 'Options', node: 'FRAME', selector: scoped(list), bind: ['gap', 'padding'], layout: { direction: 'VERTICAL' }, ...gate },
+    ...Array.from({ length: count }, (_, index) => {
+      const at = scoped(`${option}:nth-child(${index + 1})`);
+      const id = `option-${index + 1}`;
+      return [
+        { id, parent: 'options', name: layerName(option), node: 'FRAME', selector: at, bind: ['fill', 'overlay', 'radius', 'padding', 'gap', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER' }, ...gate },
+        { id: `${id}-text`, parent: id, node: 'TEXT', selector: at, bind: ['text'], ...gate },
+      ];
+    }).flat(),
+  ];
+}
+
+/** The options a list fixture shows. */
+export const OPTIONS = Object.freeze([{ id: 'one', label: 'Option 1' }, { id: 'two', label: 'Option 2' }, { id: 'three', label: 'Option 3' }]);
