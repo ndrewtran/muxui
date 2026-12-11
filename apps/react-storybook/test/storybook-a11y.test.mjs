@@ -1,9 +1,10 @@
 // ci-shards: 20
 // ci-needs: storybook
 // The family audit: every component family's Default, States and Browser proof stories are axe-clean in light and dark, with
-// the interaction, lifecycle, platform-mode and Button-matrix proofs their families carry. MUXUI_TEST_SHARD=i/n audits one share
+// the interaction, lifecycle, platform-mode and Button-matrix proofs their families carry, and each family's Anatomy story (its
+// Default when it has none) paints only canonical Mux tokens in light and dark. MUXUI_TEST_SHARD=i/n audits one share
 // of the sorted families (storybook-a11y-shards.test.mjs proves the shares cover each family once); unset, it audits them all.
-// Block pages and theme contrast are in storybook-pages-a11y.test.mjs, the typed reference in storybook-typed-reference-*.test.mjs.
+// Block pages are in storybook-pages-a11y.test.mjs, the typed reference in storybook-typed-reference-*.test.mjs.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import test from 'node:test';
@@ -19,38 +20,47 @@ import {
   storyTimeoutMs,
   workerCount,
 } from './helpers/storybook-audit.mjs';
+import { paintCoverageKey } from './helpers/page-visit.mjs';
 import { createAuditResources, openStorybook, throwIfAborted } from './helpers/storybook-server.mjs';
 import { assertShareNotEmpty, fileShard, shardOf } from './helpers/test-shard.mjs';
 import { findChrome } from '../../../tests/fixtures/chrome-path.mjs';
 
 /**
- * The Default, States and Browser proof stories in `stories`, after checking they give each of `families` one Default and one
- * Browser proof story, and a States story exactly when the manifest shows one, with none for any other family.
+ * The Default, States, Anatomy and Browser proof stories in `stories`, after checking they give each of `families` one Default
+ * and one Browser proof story, and a States and an Anatomy story exactly when the manifest shows one, with none for any other
+ * family. `colourPages` is each family's Anatomy story, or its Default when it has none.
  */
 function familyStories(stories, families, prefix = '') {
   const defaults = stories.filter((story) => story.name === 'Default');
   const states = stories.filter((story) => story.name === 'States');
+  const anatomies = stories.filter((story) => story.exportName === 'Anatomy');
   const browserProofs = stories.filter((story) => story.name?.toLowerCase() === 'browser proof');
   // A family shows a States story only when it has named states to show, so the generated manifest lists which do.
   // Default and Browser proof (hidden from the sidebar, still indexed) are proof for every family.
   const statesFamilies = new Set(manifest.pageIndex
     .filter(({ family, stories }) => families.has(family) && stories.some(({ exportName }) => exportName === 'States'))
     .map(({ family }) => family));
+  const anatomyFamilies = new Set(manifest.pageIndex
+    .filter(({ family, stories }) => families.has(family) && stories.some(({ exportName }) => exportName === 'Anatomy'))
+    .map(({ family }) => family));
   assert.equal(defaults.length, families.size, `${prefix}Storybook must expose one selected Default story for every family`);
   assert.equal(states.length, statesFamilies.size, `${prefix}Storybook must expose one selected States story for every family that shows one`);
+  assert.equal(anatomies.length, anatomyFamilies.size, `${prefix}Storybook must expose one selected Anatomy story for every family that shows one`);
   assert.equal(browserProofs.length, families.size, `${prefix}Storybook must expose one selected Browser proof story for every family`);
   assert.deepEqual(new Set(defaults.map(storyFamily)), families, `${prefix}Default stories must cover every selected family`);
   assert.deepEqual(new Set(states.map(storyFamily)), statesFamilies, `${prefix}States stories must cover every family that shows one`);
+  assert.deepEqual(new Set(anatomies.map(storyFamily)), anatomyFamilies, `${prefix}Anatomy stories must cover every family that shows one`);
   assert.deepEqual(new Set(browserProofs.map(storyFamily)), families, `${prefix}Browser proof stories must cover every selected family`);
   assert.ok(
     [...statesFamilies].every((family) => families.has(family)),
     `${prefix}every States story belongs to a family with a Default story`,
   );
-  return { defaults, states, browserProofs, statesFamilies };
+  const colourPages = defaults.map((story) => anatomies.find((anatomy) => storyFamily(anatomy) === storyFamily(story)) ?? story);
+  return { defaults, states, colourPages, browserProofs, statesFamilies };
 }
 
 // The whole audit takes about 4 minutes on CI; a shard's few families take seconds.
-test('all Mux UI React Storybook families are axe-clean in light and dark', {
+test('all Mux UI React Storybook families are axe-clean, and paint only Mux tokens on each Anatomy page, in light and dark', {
   timeout: process.env.MUXUI_TEST_SHARD ? 120_000 : 600_000,
 }, async (t) => {
   const resources = createAuditResources(t.signal);
@@ -103,7 +113,7 @@ test('all Mux UI React Storybook families are axe-clean in light and dark', {
     const allFamilies = new Set(manifest.families.map(({ family }) => family));
     const expectedFamilies = new Set(selectedFamilies ?? allFamilies);
     assert.ok(expectedFamilies.size > 0, 'the generated Storybook manifest must contain the current union');
-    const { defaults, states, browserProofs, statesFamilies } = familyStories(stories.filter(isSelected), expectedFamilies);
+    const { defaults, states, colourPages, browserProofs, statesFamilies } = familyStories(stories.filter(isSelected), expectedFamilies);
     // A shard sees only its own families, so each shard also checks the whole index: no story for a family outside the manifest.
     if (shard) familyStories(stories, allFamilies, 'whole index: ');
     const buttonStates = states.find((story) => storyFamily(story) === 'Button');
@@ -128,6 +138,7 @@ test('all Mux UI React Storybook families are axe-clean in light and dark', {
       baseUrl,
       defaults,
       states,
+      colourPages,
       browserProofs,
       linkIconComposition,
       buttonMatrix,
@@ -156,10 +167,16 @@ test('all Mux UI React Storybook families are axe-clean in light and dark', {
       ...(expectedFamilies.has('Dialog') ? [`${scheme}:dialog-state-dismissal`] : []),
       ...MODAL_STATE_FAMILIES.filter((family) => statesFamilies.has(family)).map((family) => `${scheme}:modal-controls-open:${family}`),
       ...[...defaults, ...states, ...(linkIconComposition ? [linkIconComposition] : [])].map((story) => `${scheme}:axe:${story.id}`),
+      ...colourPages.map((story) => paintCoverageKey(scheme, story.id)),
       ...browserProofs.map((story) => `${scheme}:browser-proof:${story.id}`),
     ])).sort();
     const actualCoverage = workerCoverage.flat().sort();
     assert.deepEqual(actualCoverage, expectedCoverage, 'a11y worker coverage must account for every family, scheme, and proof');
+    // One line per family names the colour page checked in each scheme, so the log shows the colour proof family by family.
+    for (const story of colourPages) {
+      const schemes = workerSchemes.flat().filter((scheme) => actualCoverage.includes(paintCoverageKey(scheme, story.id)));
+      console.log(`[storybook-a11y] colours: ${storyFamily(story)} ${story.name} (${schemes.join('+')})`);
+    }
 
     if (buttonStates || checkboxStates) {
       activeProof = 'platform-mode coverage';

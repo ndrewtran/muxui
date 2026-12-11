@@ -1,27 +1,15 @@
 import { createHash } from 'node:crypto';
-import { canonicalJson, validateContractDocument } from '@muxui/schema';
+import { canonicalJson } from '@muxui/schema';
 import { ASSISTIVE_TECHNOLOGY } from './assistive-technology.mjs';
 import { runtimeSourceFor } from './runtime-sources.mjs';
 
-// The R1.0 Stage 1 registry snapshot, a historical record of the upstream it
-// was taken from. It does not follow the live `react-aria-components` pin in
-// package.json, so a dependency upgrade does not change it.
+// The upstream the R1.0 family snapshot was taken from, which the R1.5 closure records. It does not follow the live
+// `react-aria-components` pin in package.json, so a dependency upgrade does not change it.
 const EXPECTED_UPSTREAM = Object.freeze({
-  package: 'react-aria-components',
   version: '1.20.0',
   commit: '5ecb3333001313e83898cd07644227897e3bae1f',
   tree: 'eb6f6e25b83b2095536c4ab7671a0d977726738c',
-  inputs: [
-    { path: 'packages/react-aria-components/package.json', blob: '34aff3e05c02dfed56cc4e416d893331d48d3cc3', bytes: 2770 },
-    { path: 'packages/react-aria-components/exports/index.ts', blob: 'e72133c7b1d1d0fe2d65031f100e3f92d61add9a', bytes: 20184 },
-  ],
 });
-
-const EXPECTED_CLASSIFICATION_SHA256 = 'sha256:1210b8d3cee9999407c4632672640b0905c5d9fa8d93904a9e80afd70f9166dc';
-const EXPECTED_NORMALIZED_EXPORTS_SHA256 = 'sha256:8f4e9dd637585ed98d529624f46960cee80041cd41bfef206e7745be351503d3';
-const EXPECTED_UPSTREAM_DISPOSITIONS = Object.freeze([
-  'candidate', 'delivered', 'defer', 'exclude', 'not-a-component',
-]);
 
 /**
  * Whether a binding's api lists an upstream prop name (`isDisabled`) where the Mux UI name belongs,
@@ -44,90 +32,12 @@ export function compatibilityUpstream({ pin, retained }) {
   };
 }
 
-function sha256(value) {
-  return `sha256:${createHash('sha256').update(value).digest('hex')}`;
-}
-
 function same(left, right) {
   return canonicalJson(left) === canonicalJson(right);
 }
 
-function projectHistoricalIdentity(value) {
-  const historicalMachine = ['core', 'ui'].join('-');
-  const historicalDisplay = ['Core', 'UI'].join(' ');
-  const historicalArtifact = ['core', ':'].join('');
-  const historicalPackage = `@${historicalMachine}/`;
-  const historicalDiagnostics = ['CORE', '_'].join('');
-  if (typeof value === 'string') {
-    return value
-      .replaceAll(historicalMachine, 'muxui')
-      .replaceAll(historicalDisplay, 'Mux UI')
-      .replaceAll(historicalArtifact, 'muxui:')
-      .replaceAll(historicalPackage, '@muxui/')
-      .replaceAll(historicalDiagnostics, 'MUXUI_');
-  }
-  if (Array.isArray(value)) return value.map(projectHistoricalIdentity);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
-      projectHistoricalIdentity(key), projectHistoricalIdentity(item),
-    ]));
-  }
-  return value;
-}
-
-function validateR10SourceContract(value) {
-  const historicalSchemaPrefix = `${['core', 'ui'].join('-')}-react-`;
-  const isHistorical = typeof value?.schema === 'string' && value.schema.startsWith(historicalSchemaPrefix);
-  validateContractDocument('react-r1.schema.json', isHistorical ? projectHistoricalIdentity(value) : value);
-}
-
 function fail(code) {
   throw new Error(code);
-}
-
-function snapshotTuples(items) {
-  return items.map(({ name, source, value }) => ({ name, source, value }));
-}
-
-function classificationTuples(items) {
-  return items.map(({ name, kind, disposition, tranche, reason }) => ({
-    name,
-    kind,
-    disposition,
-    tranche,
-    ...(reason === undefined ? {} : { reason }),
-  }));
-}
-
-/** Validate the pinned React Aria source inventory and its derived exports. */
-export function assertReactR10SourceContracts({ snapshot, upstreamExports, upstreamExportsBytes }) {
-  for (const value of [snapshot, upstreamExports]) validateR10SourceContract(value);
-  for (const value of [snapshot, upstreamExports]) {
-    if (!same({
-      package: value.package,
-      version: value.version,
-      commit: value.commit,
-      tree: value.tree,
-      inputs: value.inputs,
-    }, EXPECTED_UPSTREAM)) fail('MUXUI_REACT_UPSTREAM_IDENTITY_DRIFT');
-  }
-  if (upstreamExports.items.length !== 613) fail('MUXUI_REACT_UPSTREAM_EXPORT_COUNT_DRIFT');
-  if (!same(snapshotTuples(snapshot.items), upstreamExports.items)) fail('MUXUI_REACT_UPSTREAM_EXPORT_DERIVATION_DRIFT');
-  if (sha256(JSON.stringify(upstreamExports.items)) !== EXPECTED_NORMALIZED_EXPORTS_SHA256
-    || snapshot.exportTupleSha256 !== EXPECTED_NORMALIZED_EXPORTS_SHA256.slice(7)) {
-    fail('MUXUI_REACT_UPSTREAM_EXPORT_TUPLE_DRIFT');
-  }
-  if (snapshot.normalizedExports.path !== 'catalog/react-r1-0/upstream-exports.json'
-    || snapshot.normalizedExports.count !== upstreamExports.items.length
-    || snapshot.normalizedExports.sha256 !== sha256(upstreamExportsBytes)) {
-    fail('MUXUI_REACT_UPSTREAM_EXPORT_PAYLOAD_DRIFT');
-  }
-  const classificationSha256 = sha256(canonicalJson(classificationTuples(snapshot.items)));
-  if (classificationSha256 !== EXPECTED_CLASSIFICATION_SHA256 || snapshot.classificationSha256 !== EXPECTED_CLASSIFICATION_SHA256) {
-    fail('MUXUI_REACT_UPSTREAM_CLASSIFICATION_DRIFT');
-  }
-  if (!same(snapshot.dispositionGrammar, EXPECTED_UPSTREAM_DISPOSITIONS)) fail('MUXUI_REACT_UPSTREAM_DISPOSITION_GRAMMAR_DRIFT');
-  return { snapshot, upstreamExports };
 }
 
 const SUPPORT = 'unproved; every export is experimental';
@@ -150,6 +60,8 @@ function r15BindingId(slug) {
 export function assertReactR15GeneratedContracts({
   closure,
   snapshot,
+  snapshotBytes,
+  snapshotIdentity,
   componentArtifacts,
   descriptor,
   release,
@@ -173,14 +85,10 @@ export function assertReactR15GeneratedContracts({
     || closure.compatibility?.reactDom !== '>=19.2.0 <20'
     || closure.compatibility?.browserMatrix?.browser !== 'Google Chrome 151'
     || closure.compatibility?.browserMatrix?.axe !== '4.13.0'
-    || closure.compatibility?.browserMatrix?.source !== 'apps/react-playground/test/browser.test.mjs'
+    || closure.compatibility?.browserMatrix?.source !== 'apps/react-storybook/test/storybook-a11y.test.mjs'
     || !same(closure.compatibility?.browserMatrix?.profiles, [
-      'light/standard/full/comfortable/ltr',
-      'dark/standard/full/comfortable/ltr',
-      'light/more/full/comfortable/ltr',
       'light/standard/reduced/comfortable/ltr',
-      'light/standard/full/compact/ltr',
-      'light/standard/full/comfortable/rtl',
+      'dark/standard/reduced/comfortable/ltr',
     ])
     || closure.compatibility?.status !== 'representative-baseline'
     || closure.performance?.status !== 'representative-baseline'
@@ -191,6 +99,11 @@ export function assertReactR15GeneratedContracts({
     || closure.agentDiscovery?.claim !== 'no support or release gate'
     || !same(closure.exceptions, [])
     || !same(closure.advisories, [])) failR15('CLOSURE_SOURCE_INVALID');
+
+  // The family snapshot is the immutable file its .identity.json records, byte for byte.
+  if (!snapshotBytes || snapshotIdentity?.algorithm !== 'sha256'
+    || snapshotBytes.byteLength !== snapshotIdentity.byteLength
+    || `sha256:${createHash('sha256').update(snapshotBytes).digest('hex')}` !== snapshotIdentity.digest) failR15('SNAPSHOT_IDENTITY_INVALID');
 
   if (!Array.isArray(snapshot?.families) || snapshot.families.length !== 53
     || !Array.isArray(componentArtifacts) || componentArtifacts.length !== 53
@@ -282,6 +195,15 @@ export function assertReactR15GeneratedContracts({
     || new Set(currentContract.components.map(({ binding }) => binding)).size !== currentCount
     || currentContract.components?.filter(({ tranche }) => tranche !== 'R1.6').length !== 53) {
     failR15('PROJECTION_COUNTS_INVALID');
+  }
+  // The R1.6 components are exactly the supplemental mapping, none carries a donor, and the descriptor binds and exports
+  // exactly the contract's components.
+  const contractBindings = currentContract.components.map(({ binding }) => binding).sort();
+  if (!same(currentContract.components.filter(({ tranche }) => tranche === 'R1.6').map(({ slug }) => slug).sort(), supplementalComponents.map(({ slug }) => slug).sort())
+    || currentContract.components.some((component) => 'donor' in component)
+    || !same(descriptor.bindings.map(({ binding }) => binding).sort(), contractBindings)
+    || !same(descriptor.exports.map(({ binding }) => binding).sort(), contractBindings)) {
+    failR15('PROJECTION_MEMBERS_INVALID');
   }
 
   for (const source of familySources) {

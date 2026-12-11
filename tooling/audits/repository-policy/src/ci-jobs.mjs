@@ -20,8 +20,8 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 /** Kill limits in CI, in milliseconds; localLimitMs gives the local ones. */
 export const LIMITS = Object.freeze({
   // Every test file, WebKit's too, and every named command. On GitHub's runners a browser file takes a median 18 s and
-  // one in ten over 36 s; in the first run of these jobs the slowest file took 53.7 s, and generation identity has
-  // measured 40-67 s. A false stop costs a whole CI round, so the limit sits above them.
+  // one in ten over 36 s; in the first run of these jobs the slowest file took 53.7 s. A false stop costs a whole CI
+  // round, so the limit sits above them.
   task: 90_000,
   storybookStart: 35_000,
   docsBuild: 90_000,
@@ -70,12 +70,10 @@ export const timeoutMinutes = (deadlineMs) => Math.ceil(deadlineMs / 60_000) + 3
 /** Tracked test files no task runs, with the reason. */
 export const SKIPPED_TEST_FILES = Object.freeze({});
 /**
- * Test files that are each a CI job of its own, stopped 5 s after their limit as a named command is. Pooled, each would
- * share a three-lane unit job and slow with its neighbours: the playground browser file starts its own Vite server and
- * measured 36-46 s alone, and the catalog example types measured 60 s beside two other files.
+ * Test files that are each a CI job of its own, stopped 5 s after their limit as a named command is. Pooled, the catalog
+ * example types would share a three-lane unit job and slow with its neighbours: they measured 60 s beside two other files.
  */
 const SINGLE_FILES = new Set([
-  'apps/react-playground/test/browser.test.mjs',
   'packages/react/test/catalog-examples-types.test.mjs',
 ]);
 /**
@@ -235,9 +233,6 @@ function namedCommands(root, tracked, read) {
     // Astro type check, the docs tests and the contracts of the shared docs build (its `ci-needs` marker), passed as MUXUI_DOCS_DIST.
     command('docs check', 'apps/docs', 'node scripts/check.mjs', { covers: docsTests, needs: readMarkers(read(docsCheck)).needs }),
     command('scale build', 'apps/scale', 'out=$(mktemp -d) && { vite build --logLevel warn --outDir "$out" --emptyOutDir; status=$?; rm -rf "$out"; exit $status; }'),
-    command('playground build', 'apps/react-playground', 'node scripts/build.mjs'),
-    command('tailwind consumer', '.', 'pnpm --dir tests/fixtures/tailwind-consumer install --ignore-workspace --frozen-lockfile && pnpm --dir tests/fixtures/tailwind-consumer run check'),
-    command('generation identity', '.', 'node tooling/audits/repository-policy/src/generation-identity.mjs'),
     // Packs the release candidate as the release does (with its import budget, so it runs alone locally), then installs
     // and runs it on the newest claimed Node, found in MUXUI_CONSUMER_NODE_DIR. The candidate folder is removed after.
     command('node-26-consumer', '.', [

@@ -8,9 +8,9 @@ site and Storybook. Product facts are in `ARCHITECTURE.md`.
 
 - `catalog/`: canonical records (components, patterns, guides, tokens).
 - `packages/`: `react`, `schema`, `catalog`, `tooling` (published) and `tokens`.
-- `apps/`: docs site, Storybook, Scale theme editor, playground. Projections only.
+- `apps/`: docs site, Storybook, Scale theme editor. Projections only.
 - `tooling/`: repository policy, release scripts, the Figma generator.
-- `tests/fixtures/`: shared test fixtures and the Tailwind consumer.
+- `tests/fixtures/`: shared test fixtures.
 
 Read the nearest local `AGENTS.md` when one exists.
 
@@ -43,7 +43,8 @@ Read the nearest local `AGENTS.md` when one exists.
   the edit loop. Narrow it with `--package <name|path>`, `--component
   <family-or-slug>` or `--files <path[,path]>`; `--dry-run` prints the plan.
 - `pnpm --filter <package> check`: one package's complete check.
-- `pnpm generate` and `pnpm generate:check` (repeated generation is a no-op).
+- `pnpm generate`: repeated generation is a no-op; CI fails when generation
+  changes a tracked file or leaves an untracked one.
 - `pnpm check:all`: the full graph. Use it for workspace configuration,
   dependency or release changes.
 - `pnpm release:prepare`: release preparation; never publishes.

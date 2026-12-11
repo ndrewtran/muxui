@@ -22,6 +22,7 @@ import type {
 } from 'react-aria-components';
 import { overlayGeometry, normalizeBoolean } from './overlay-positioning.mjs';
 import { createFocusManager } from 'react-aria/private/focus/FocusScope';
+import { usePress } from 'react-aria/usePress';
 import { PopoverMotion } from './popover-motion.mjs';
 import type { ButtonActivationEvent } from './button.ts';
 import { classNames, accessibleName, withHostAttributes } from './control-utils.ts';
@@ -254,6 +255,13 @@ function MenuSubmenu({ children, delay = 200 }: MenuSubmenuProps): ReactElement 
   return React.createElement(AriaSubmenuTrigger, { delay, children: pair });
 }
 
+// React Aria's MenuTrigger wraps Menu.Root's children in a PressResponder, which warns in development when nothing pressable registers
+// with it. A Menu.Root opened against an anchorRef has no Menu.Trigger, so this registers instead; its press props go nowhere.
+function RegisterMenuPressResponder() {
+  usePress({});
+  return null;
+}
+
 export const Menu: MenuComponent = /*#__PURE__*/ (() => {
   const Menu = React.forwardRef<HTMLDivElement, MenuProps>(function Menu(props, ref) {
     accessibleName({ ariaLabel: props['aria-label'], ariaLabelledby: props['aria-labelledby'] }, 'Menu');
@@ -275,7 +283,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       React.createElement(AriaMenuTrigger, {
         isOpen: currentOpen,
         onOpenChange: setOpen,
-        children: React.createElement('div', { ...props, ref, className: classNames('muxui-menu__root', className), 'data-muxui-state-open': currentOpen || undefined, 'data-muxui-state-disabled': disabled ? disabled : undefined }, children),
+        children: React.createElement('div', { ...props, ref, className: classNames('muxui-menu__root', className), 'data-muxui-state-open': currentOpen || undefined, 'data-muxui-state-disabled': disabled ? disabled : undefined }, React.createElement(RegisterMenuPressResponder), children),
       }));
   });
 

@@ -21,8 +21,8 @@ name: npm publish
 #   commit, rehearses `npm publish --dry-run` for every tarball in publish
 #   order, verifies the set against its portfolio release manifest, and uploads
 #   the tarballs and the manifest. When main's push CI already passed every
-#   ci.yml job for this exact commit, it runs only `generate:check` and
-#   `release-prepare.mjs`; otherwise it runs the full `pnpm release:prepare`.
+#   ci.yml job for this exact commit, it runs only Generate, a clean-tree check
+#   and `release-prepare.mjs`; otherwise it runs the full `pnpm release:prepare`.
 #   No environment or secret. tarball-sha512 may be empty here; when given it
 #   must be exactly the sha512 integrity of each tarball (the summary lists them).
 # - mode=publish (main only): `prepare` promotes the dry run named by
@@ -206,7 +206,7 @@ jobs:
         if: inputs.mode == 'dry-run'
         run: pnpm install --frozen-lockfile
 
-      # Main's push CI runs every fixed ci.yml job, so a run for this exact
+      # Main's push CI runs every job ci-jobs.mjs lists, so a run for this exact
       # commit in which each one passed already proved what release:prepare would
       # rerun. Anything else, including an unreadable run, is the full path.
       - name: Find main CI proof
@@ -226,7 +226,14 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$MAIN_CI_MODE" = reuse ]; then
-            { pnpm generate && pnpm generate:check && node tooling/audits/repository-policy/src/release-prepare.mjs; } 2>&1 | tee "$RUNNER_TEMP/release-prepare.log"
+            {
+              pnpm generate
+              # As in ci.yml: generation reproduces every tracked file and adds nothing untracked.
+              git diff --exit-code
+              status=$(git status --porcelain --untracked-files=all)
+              [ -z "$status" ] || { echo "$status"; exit 1; }
+              node tooling/audits/repository-policy/src/release-prepare.mjs
+            } 2>&1 | tee "$RUNNER_TEMP/release-prepare.log"
           else
             pnpm release:prepare 2>&1 | tee "$RUNNER_TEMP/release-prepare.log"
           fi

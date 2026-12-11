@@ -5,9 +5,6 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import * as M from '../../generated/index.mjs';
 import { MUXUI_THEME_ACTION_BACKGROUNDS } from '../../generated/themes.mjs';
-import { compileTokenGraph } from '@muxui/tokens';
-import { compileScalePresetTheme } from '@muxui/tokens/authoring';
-import source from '../../../../catalog/tokens/default-theme.json' with { type: 'json' };
 import { contrastRatio } from '../support/contrast.mjs';
 import { packageRoot } from './harness.mjs';
 
@@ -76,8 +73,8 @@ export const valueFamilies = {
 // The value families named only for assistive technology, with no visible label.
 export const unlabelled = new Set(['sidebar', 'prompt-composer']);
 
-// Disabled placeholders are exempt from the contrast rule and keep the colour they had before it: the role each family drew a
-// disabled placeholder in, per scheme. The disabled treatment's opacity is declared elsewhere and comes on top of that colour.
+// The same families disabled. Their placeholders are exempt from the contrast rule; the disabled treatment's opacity comes on
+// top of their colour.
 export const disabledFamilies = {
   'text-field': h(M.TextField, { label: 'Name', placeholder: 'Ada Lovelace', disabled: true }),
   'text-area': h(M.TextArea.Root, { disabled: true }, h(M.TextArea.Label, null, 'Notes'), h(M.TextArea.TextArea, { rows: 3, placeholder: 'Write a note' })),
@@ -99,34 +96,6 @@ export const disabledFamilies = {
   // The Sidebar's search is disabled only by a disabled fieldset around it.
   sidebar: h('fieldset', { disabled: true, style: { width: '16rem' } }, h(M.Sidebar.Root, { 'aria-label': 'Workspace' }, h(M.Sidebar.Header, null, h(M.Sidebar.Search)))),
 };
-const neutral50 = 'semantic.color.neutral-50';
-const fixed60 = 'semantic.color.neutral-default-60';
-const disabledRoles = {
-  'number-field': { light: 'semantic.content.muted', dark: fixed60 },
-  'color-field': { light: fixed60, dark: fixed60 },
-  'multi-select': { light: 'semantic.color.neutral-60', dark: 'semantic.color.neutral-60' },
-  sidebar: { light: 'semantic.color.neutral-70', dark: 'semantic.color.neutral-40' },
-  ...Object.fromEntries(['date-field', 'time-field', 'date-picker', 'date-range-picker'].map((family) => [family, { light: fixed60, dark: fixed60 }])),
-};
-const disabledRole = (family, scheme) => disabledRoles[family]?.[scheme] ?? neutral50;
-/**
- * The colour a disabled placeholder must paint, compiled from the token source rather than read from the page: the family's role
- * in `scheme`, from `preset` (an ID such as `standard-lagoon`) or, without one, from the default theme.
- */
-const compiledTokens = new Map();
-export function disabledColour(family, scheme, preset) {
-  const key = `${preset} ${scheme}`;
-  if (!compiledTokens.has(key)) {
-    const [collection, ...name] = preset?.split('-') ?? [];
-    compiledTokens.set(key, preset
-      ? compileScalePresetTheme({ source, collection, presetId: name.join('-'), modes: { colorScheme: scheme, contrast: 'standard' } }).compiled.tokens
-      : compileTokenGraph(source, { modes: { colorScheme: scheme } }).tokens);
-  }
-  const hex = compiledTokens.get(key)[disabledRole(family, scheme)].value;
-  const [r, g, b] = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
-  return { r, g, b };
-}
-
 const [stylesheet, themes] = await Promise.all(['styles', 'themes'].map((name) => readFile(resolve(packageRoot, `generated/${name}.css`), 'utf8')));
 /** Each family's server markup in a wrapper that names it, `prefix|family` when a prefix names its scope. */
 const markup = (set, prefix = '') => Object.entries(set).map(([family, element]) => `<div data-family="${prefix}${family}" style="padding:8px">${renderToString(element)}</div>`).join('');

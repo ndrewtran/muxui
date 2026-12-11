@@ -16,9 +16,8 @@
     "generate": "node tooling/audits/repository-policy/src/run-workspace-task.mjs generate",
     "scale": "pnpm --filter @muxui/scale run dev",
     "storybook": "pnpm --filter @muxui/react-storybook run storybook",
-    "generate:check": "node tooling/audits/repository-policy/src/generation-identity.mjs",
     "verify": "node tooling/audits/repository-policy/src/run-ci.mjs",
-    "release:prepare": "MUXUI_STORYBOOK_UI_PROOF=skip pnpm check:all && pnpm generate:check && node tooling/audits/repository-policy/src/release-prepare.mjs"
+    "release:prepare": "MUXUI_STORYBOOK_UI_PROOF=skip pnpm check:all && node tooling/audits/repository-policy/src/release-prepare.mjs"
   },
   "devDependencies": {
     "@muxui/catalog": "workspace:*"

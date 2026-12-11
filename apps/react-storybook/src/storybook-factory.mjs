@@ -2138,8 +2138,10 @@ function ControlledHarness({ record, args, setProps = new Set(), updateArgs }) {
       return next.length > 0 ? { ...previous, ...Object.fromEntries(next) } : previous;
     });
   }, [args]);
-  const eventArgs = { ...values };
+  // Only the controlled values are the harness's own; every other prop follows the args, so Controls reach the canvas.
+  const eventArgs = controlledStoryArgsForBinding(record.binding, record.family, args);
   for (const { controlled } of controlledPairs) {
+    eventArgs[controlled] = values[controlled];
     const channel = eventForControlledProp(controlled, record.family);
     const prop = eventCallbackPropForChannel(channel);
     const supplied = args[prop];
