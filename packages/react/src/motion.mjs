@@ -1,3 +1,4 @@
+import { releaseElement } from 'motion/react';
 import { collectAncestors, observeAncestorAttributes } from './motion-geometry.mjs';
 
 // An overlay portals out of its trigger's scope, so every overlay reflects its result onto this marker, and whatever
@@ -128,6 +129,14 @@ export function resolvedMotionSpring(node, triggerNode, durationRole = 'interact
     bounce: spring.bounce,
     opacity: { type: 'tween', duration: transition.duration, ease: transition.ease },
   };
+}
+
+// Stops an element's Motion animation and releases the element. Motion 15 still writes a stopped animation's value on
+// the element's next frame, over any style written meanwhile, and starts the element's next animation from that value;
+// releasing drops both. Re-check this behaviour on the next Motion upgrade.
+export function stopAndRelease(controls, element) {
+  controls?.stop();
+  if (element) releaseElement(element);
 }
 
 // Jumps an animation to its end, as reduced motion wants. React Aria waits for an exiting overlay's animations to

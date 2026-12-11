@@ -1,8 +1,8 @@
 import React from 'react';
-import { animate, releaseElement } from 'motion/react';
+import { animate } from 'motion/react';
 import { PopoverContext } from 'react-aria-components';
 import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
-import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const MENU_ITEM_SELECTOR = '.muxui-menu__item';
@@ -69,13 +69,9 @@ function observeMenuFocus(root, triggerNode) {
   const observedItems = new Set();
   const view = root.ownerDocument.defaultView;
 
-  // Motion writes a stopped animation's value on its next frame, over the
-  // indicator's own writes, and starts the next animation from it. Releasing
-  // the indicator drops both.
   const stop = () => {
-    controls?.stop();
+    stopAndRelease(controls, indicator);
     controls = null;
-    releaseElement(indicator);
   };
 
   const settle = (target) => {

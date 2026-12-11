@@ -1,7 +1,7 @@
 import React from 'react';
-import { animate, releaseElement } from 'motion/react';
+import { animate } from 'motion/react';
 import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
-import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const ROW_SELECTOR = '.muxui-tree__item[role="row"]';
@@ -140,18 +140,14 @@ function observeTreeMotion(root) {
   let observedRows = new Set();
   let entries = new Map();
 
-  // Motion writes a stopped animation's value on its next frame, over the styles
-  // settled here, and starts the next animation from it. Releasing drops both.
   const stopHover = () => {
-    hoverControls?.stop();
+    stopAndRelease(hoverControls, hover);
     hoverControls = null;
-    releaseElement(hover);
   };
 
   const stopReveal = (key) => {
     const reveal = activeReveal.get(key);
-    reveal?.controls?.stop();
-    if (reveal) releaseElement(reveal.row);
+    if (reveal) stopAndRelease(reveal.controls, reveal.row);
     if (reveal?.row.isConnected) clearRowReveal(reveal.row);
     activeReveal.delete(key);
   };

@@ -3,6 +3,9 @@
 // declaration names it. Remove this file when the module moves to TypeScript.
 import type { Easing } from 'motion/react';
 
+/** Stops a Motion animation and releases its element, so Motion 15's next-frame write of the stopped value lands nowhere. */
+export declare function stopAndRelease(controls: { stop(): void } | null | undefined, element: Element | null | undefined): void;
+
 /** Jumps an animation to its end: finished when it has a finite end, cancelled otherwise. */
 export declare function endAnimation(animation: Animation): void;
 
