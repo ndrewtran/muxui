@@ -29,7 +29,16 @@ test('the records apply in the fake Figma without errors and rerun unchanged', a
   const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
   assert.deepEqual(page.children.filter(({ name }) => !name.startsWith('.Generated/')).map(({ name }) => name), []);
   const sets = page.children.filter(({ type }) => type === 'COMPONENT_SET');
-  assert.deepEqual(sets.map(({ name, children }) => [name, children.length]), spec.families.map(({ name, variants }) => [`.Generated/${name}`, variants.length]));
+  // Every set is built once; the applier builds the sets a set instances first (Button before Banner), so not in spec order.
+  const byName = (rows) => [...rows].sort(([left], [right]) => (left < right ? -1 : 1));
+  assert.deepEqual(byName(sets.map(({ name, children }) => [name, children.length])), byName(spec.families.map(({ name, variants }) => [`.Generated/${name}`, variants.length])));
+  const position = new Map(sets.map((set, index) => [set, index]));
+  const dependencies = sets.flatMap((set, index) => set.findAll(({ type }) => type === 'INSTANCE')
+    .map((instance) => instance.mainComponent.parent)
+    .filter((target) => position.has(target) && target !== set)
+    .map((target) => [set.name, target.name, position.get(target) < index]));
+  assert.ok(dependencies.length > 0);
+  assert.deepEqual(dependencies.filter(([, , before]) => !before), []);
   const writes = state.writes;
   const second = await applyAll(figma, plan);
   assert.deepEqual([second.created, second.updated, second.errors, second.orphans, state.writes], [0, 0, [], [], writes]);
