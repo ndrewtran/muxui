@@ -8,7 +8,7 @@ import { Fragment, Slice } from '@tiptap/pm/model';
 import type { Mark, Node as ProseMirrorNode, ResolvedPos, Schema } from '@tiptap/pm/model';
 import { AllSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorState, SelectionBookmark, Transaction } from '@tiptap/pm/state';
-import { AddMarkStep } from '@tiptap/pm/transform';
+import { Step } from '@tiptap/pm/transform';
 import type { Mappable } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { EditorView } from '@tiptap/pm/view';
@@ -1524,9 +1524,10 @@ function pastedAddresses() {
 }
 
 /**
- * Holds each link a transaction adds, as autolink and a paste rule do, to the address rule: it takes the normalized form
- * every other path gives it, or is removed where the rule refuses it. A link that kept the address as typed would split
- * where a drop brings back part of it, since the drop's part is normalized and the rest is not.
+ * Holds each link a transaction leaves in what it changes, as autolink and a paste rule add them, to the address rule: it
+ * takes the normalized form every other path gives it, or is removed where the rule refuses it. A link that kept the
+ * address as typed would split where a drop brings back part of it, since the drop's part is normalized and the rest is not.
+ * It reads the document the transactions leave, so an undo that takes a link away is not given one back.
  */
 function addedAddresses() {
   return Extension.create({
@@ -1540,21 +1541,31 @@ function addedAddresses() {
           const transform = combineTransactionSteps(previous.doc, [...transactions]);
           const { tr } = state;
           transform.steps.forEach((step, index) => {
-            if (!(step instanceof AddMarkStep) || step.mark.type !== link) return;
-            const href = normalizeAddress(step.mark.attrs.href, 'link');
-            if (href === step.mark.attrs.href) return;
-            const mapping = transform.mapping.slice(index + 1);
-            const from = mapping.map(step.from, 1);
-            const to = mapping.map(step.to, -1);
-            if (from >= to) return;
-            if (href === null) tr.removeMark(from, to, step.mark);
-            else tr.addMark(from, to, link.create({ ...step.mark.attrs, href }));
+            const mapping = transform.mapping.slice(index);
+            for (const [from, to] of stepRanges(step)) {
+              state.doc.nodesBetween(mapping.map(from, -1), mapping.map(to, 1), (node, pos) => {
+                const mark = link.isInSet(node.marks);
+                const href = mark ? normalizeAddress(mark.attrs.href, 'link') : undefined;
+                if (!mark || href === mark.attrs.href) return;
+                if (href === null) tr.removeMark(pos, pos + node.nodeSize, mark);
+                else tr.addMark(pos, pos + node.nodeSize, link.create({ ...mark.attrs, href }));
+              });
+            }
           });
           return tr.steps.length > 0 ? tr : null;
         },
       })];
     },
   });
+}
+
+/**
+ * The ranges a step changes, in the document before it: a step that replaces content or changes marks names its range,
+ * and a set of mark steps, as undo and redo make, holds several.
+ */
+function stepRanges(step: Step): Array<readonly [number, number]> {
+  if ('steps' in step && Array.isArray(step.steps)) return step.steps.filter((inner) => inner instanceof Step).flatMap(stepRanges);
+  return 'from' in step && 'to' in step && typeof step.from === 'number' && typeof step.to === 'number' ? [[step.from, step.to]] : [];
 }
 
 /**

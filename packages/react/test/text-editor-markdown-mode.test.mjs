@@ -3,7 +3,7 @@ import test from 'node:test';
 import React, { act } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { undoDepth } from '@tiptap/pm/history';
+import { closeHistory, undoDepth } from '@tiptap/pm/history';
 import { JSDOM } from 'jsdom';
 import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normalizeTextEditorUrl } from '../src/text-editor/index.ts';
 import { fromMarkdown, toMarkdown } from '../src/text-editor/text-editor-markdown.ts';
@@ -699,6 +699,39 @@ test('letters dragged inside a typed autolink stay in one link, in both presets'
     } finally {
       await e.close();
     }
+  }
+});
+
+test('undo takes back a typed autolink with the space that made it, and redo brings it back normalized, in both presets', async () => {
+  for (const preset of ['rich', 'markdown']) {
+    const e = await mount({ preset });
+    try {
+      await e.clear();
+      await e.type('https://example.org');
+      await act(async () => { e.editor.view.dispatch(closeHistory(e.editor.state.tr)); });
+      await e.type(' ');
+      const links = () => [...e.pm.querySelectorAll('a')].map((element) => element.getAttribute('href'));
+      assert.deepEqual(links(), ['https://example.org/'], preset);
+      await e.undo();
+      assert.deepEqual([e.pm.textContent, links()], ['https://example.org', []], `${preset}: undo`);
+      await e.redo();
+      assert.deepEqual([e.pm.textContent, links()], ['https://example.org ', ['https://example.org/']], `${preset}: redo`);
+    } finally {
+      await e.close();
+    }
+  }
+});
+
+test('an address pasted over selected text in the rich preset links it with the normalized address', async () => {
+  const e = await mount({});
+  try {
+    await e.clear();
+    await e.type('site');
+    await act(async () => { e.editor.commands.selectAll(); });
+    await e.paste({ 'text/plain': 'HTTPS://Example.org' });
+    assert.deepEqual([...e.pm.querySelectorAll('a')].map((element) => [element.textContent, element.getAttribute('href')]), [['site', 'https://example.org/']]);
+  } finally {
+    await e.close();
   }
 });
 
