@@ -883,9 +883,9 @@ function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
 
 function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
   useOpenerFocusFallback();
-  // Only a non-modal surface takes the stop: a modal one already takes focus when it opens. A surface that loses the
-  // stop while focused keeps focus, since only the tab index changes.
-  const tabStop = useScrollTabStop(surfaceRef, !modal && open);
+  // A modal surface takes the stop too: it takes focus when it opens, but axe and Shift+Tab need it in the Tab order. A
+  // surface that loses the stop while focused keeps focus, since only the tab index changes.
+  const tabStop = useScrollTabStop(surfaceRef, open);
   React.useEffect(() => {
     const surface = surfaceRef.current;
     if (modal && surface && !surface.contains(surface.ownerDocument.activeElement)) {

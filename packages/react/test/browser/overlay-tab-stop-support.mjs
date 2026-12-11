@@ -42,6 +42,54 @@ export async function reopen(page) {
   await awaitFontsAndFrames(page);
 }
 
+/** The surface's tab index, focus, overflow, outline and text colour, and the system Highlight, read in one pass. */
+export function readSurface(page) {
+  return page.evaluate(() => {
+    const surface = document.querySelector('.muxui-popover');
+    const style = getComputedStyle(surface);
+    const probe = surface.parentElement.appendChild(document.createElement('span'));
+    probe.style.color = 'Highlight';
+    const highlight = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      tabIndex: surface.getAttribute('tabindex'),
+      focused: document.activeElement === surface,
+      focusVisible: surface.matches(':focus-visible'),
+      overflows: surface.scrollHeight - surface.clientHeight > 1,
+      outline: { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset, color: style.outlineColor },
+      text: style.color,
+      highlight,
+    };
+  });
+}
+
+/**
+ * The ring and the surface below it as painted: the page's, the surface's and the outline's colours composited through a
+ * canvas over white, so every engine resolves colour functions alike. Also the outline style and the positioner's scheme.
+ */
+export function readRingPaint(page) {
+  return page.evaluate(() => {
+    const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const paint = (layers) => {
+      for (const color of ['white', ...layers]) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+      return { r, g, b };
+    };
+    const surface = document.querySelector('.muxui-popover');
+    const style = getComputedStyle(surface);
+    const ground = [getComputedStyle(document.body).backgroundColor, style.backgroundColor];
+    return {
+      style: style.outlineStyle,
+      scheme: surface.parentElement.getAttribute('data-muxui-color-scheme'),
+      ring: paint([...ground, style.outlineColor]),
+      surface: paint(ground),
+    };
+  });
+}
+
 export const waitForTabIndex = (page, value) => page.waitForFunction((expected) => document.querySelector('.muxui-popover')?.getAttribute('tabindex') === expected, value, WAIT);
 
 /** Presses Tab, at most three times, until the surface has focus, with the Popover still open. */

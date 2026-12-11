@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { contrastRatio } from '../support/contrast.mjs';
 import { browserEngines, launchBrowser, startServer } from './harness.mjs';
-import { ENTRY, WAIT, documentHtml, openPopover as openPopoverAt, readKeys, recordKeys, reopen, tabToSurface, trackSurfaceScrolling, waitForScrollSettled, waitForSurfaceAt, waitForTabIndex } from './overlay-tab-stop-support.mjs';
+import { ENTRY, WAIT, documentHtml, openPopover as openPopoverAt, readKeys, readRingPaint, readSurface, recordKeys, tabToSurface, trackSurfaceScrolling, waitForScrollSettled, waitForSurfaceAt, waitForTabIndex } from './overlay-tab-stop-support.mjs';
 
 // A non-modal Popover whose content scrolls and holds nothing Tab can reach is itself a Tab stop with an inset focus
 // ring in its own text colour, so the keyboard can reach it and scroll it; it stops being one when the content fits or
-// gains a control Tab reaches. A modal Popover is left as it was. Runs in every engine named by MUXUI_BROWSER_ENGINES
-// (see harness.mjs).
+// gains a control Tab reaches. popover-modal-tab-stop.test.mjs covers a modal Popover. Runs in every engine named by
+// MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 let server;
 before(async () => {
@@ -18,54 +18,6 @@ after(async () => {
 });
 
 const openPopover = (page, query, pageScroll) => openPopoverAt(page, server.url, query, pageScroll);
-
-/** The surface's tab index, focus, overflow, outline and text colour, and the system Highlight, read in one pass. */
-function readSurface(page) {
-  return page.evaluate(() => {
-    const surface = document.querySelector('.muxui-popover');
-    const style = getComputedStyle(surface);
-    const probe = surface.parentElement.appendChild(document.createElement('span'));
-    probe.style.color = 'Highlight';
-    const highlight = getComputedStyle(probe).color;
-    probe.remove();
-    return {
-      tabIndex: surface.getAttribute('tabindex'),
-      focused: document.activeElement === surface,
-      focusVisible: surface.matches(':focus-visible'),
-      overflows: surface.scrollHeight - surface.clientHeight > 1,
-      outline: { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset, color: style.outlineColor },
-      text: style.color,
-      highlight,
-    };
-  });
-}
-
-/**
- * The ring and the surface below it as painted: the page's, the surface's and the outline's colours composited through a
- * canvas over white, so every engine resolves colour functions alike. Also the outline style and the positioner's scheme.
- */
-function readRingPaint(page) {
-  return page.evaluate(() => {
-    const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
-    const paint = (layers) => {
-      for (const color of ['white', ...layers]) {
-        context.fillStyle = color;
-        context.fillRect(0, 0, 1, 1);
-      }
-      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-      return { r, g, b };
-    };
-    const surface = document.querySelector('.muxui-popover');
-    const style = getComputedStyle(surface);
-    const ground = [getComputedStyle(document.body).backgroundColor, style.backgroundColor];
-    return {
-      style: style.outlineStyle,
-      scheme: surface.parentElement.getAttribute('data-muxui-color-scheme'),
-      ring: paint([...ground, style.outlineColor]),
-      surface: paint(ground),
-    };
-  });
-}
 
 /**
  * Dispatches an untrusted keydown for each of `keys` (Playwright's form) on the surface. Such an event has no default
@@ -129,18 +81,6 @@ for (const engine of browserEngines()) {
 
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.querySelector('.muxui-popover') && document.activeElement?.id === 'trigger', undefined, WAIT);
-
-      await reopen(page);
-      await waitForTabIndex(page, '0');
-      await page.evaluate(() => window.setModal(true));
-      await waitForTabIndex(page, '-1');
-    }));
-
-    await t.test('a modal Popover keeps its surface out of the Tab order and shows no ring on its mount focus', () => withPage(async (page) => {
-      await openPopover(page, 'modal=true');
-      const surface = await readSurface(page);
-      assert.deepEqual({ tabIndex: surface.tabIndex, focused: surface.focused, overflows: surface.overflows, outline: surface.outline.style },
-        { tabIndex: '-1', focused: true, overflows: true, outline: 'none' });
     }));
   });
 

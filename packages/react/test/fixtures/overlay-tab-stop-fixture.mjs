@@ -15,14 +15,12 @@ function paragraphs(count) {
  * A Popover named Details whose content is `text` (30 paragraphs), `text-short` (8, which fit a tall window), or the
  * tall text plus one link (`link`), a textarea (`textarea`), a disabled button and a span with tabIndex -1
  * (`disabled`), a button that counts its presses in window.presses (`button`), a scrolling region with its own Tab stop
- * (`inner`), or a line too wide for the surface and one that scrolls sideways in `dir`, on a page as wide (`wide`), with an optional `colorScheme`. Fixed
- * #before and #after buttons sit either side of the trigger, in view, with tabindex 0 so WebKit's default Tab reaches
- * them; the page below is taller than the window. window.setModal(boolean) changes the Popover's mode while it is open.
+ * (`inner`), or a line too wide for the surface and one that scrolls sideways in `dir`, on a page as wide (`wide`),
+ * with an optional `colorScheme`. Fixed #before and #after buttons sit either side of the trigger, in view, with
+ * tabindex 0 so WebKit's default Tab reaches them; the page below is taller than the window.
  */
-export function OverlayTabStopFixture({ content = 'text', modal: initialModal = false, colorScheme, dir }) {
-  const [modal, setModal] = React.useState(initialModal);
+export function OverlayTabStopFixture({ content = 'text', modal = false, colorScheme, dir }) {
   React.useEffect(() => {
-    window.setModal = setModal;
     document.documentElement.dataset.ready = 'true';
   }, []);
   const body = content === 'text-short' ? paragraphs(8) : [
