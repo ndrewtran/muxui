@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
-import { DEFAULT_SETTINGS, STANDARD_PRESETS, MONO_PRESETS, createScaleDocument, validateScaleDocument } from '../../src/theme-contract.mjs';
+import { DEFAULT_SETTINGS, STANDARD_PRESETS, MONO_PRESETS, createScaleDocument, presetSettings, validateScaleDocument } from '../../src/theme-contract.mjs';
 import { createScaleThemeMiddleware } from '../../src/theme-server.mjs';
 import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { deadline, stepWithin } from './deadlines.mjs';
@@ -495,6 +495,14 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     await circularTab.getByRole('status').filter({ hasText: `Saved settings rejected: ${cycle}` }).waitFor();
     assert.deepEqual(circularErrors, []);
     await circular.close();
+    // The caption names a preset from the document's own family: a Monochrome theme that still names the Standard
+    // terracotta preset is Custom, and no Monochrome preset is marked current.
+    const stale = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const staleTab = await stale.newPage();
+    await ready(staleTab, `${url}/#${encodeURIComponent(JSON.stringify({ ...DEFAULT_SETTINGS, ...presetSettings('mono', 'sienna'), presetId: 'terracotta' }))}`);
+    assert.equal(await staleTab.locator('.preview-caption').textContent(), 'Custom / Light');
+    assert.equal(await staleTab.getByRole('button', { name: 'Monochrome themes', exact: true }).textContent(), 'Monochrome⌄');
+    await stale.close();
     // FileTrigger resets its picker before each press, so the same file can be imported again.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await page.getByRole('button', { name: 'Copy CSS', exact: true }).click();
