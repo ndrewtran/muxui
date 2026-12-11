@@ -458,12 +458,14 @@
   box-shadow: var(--muxui-popup-shadow);
 }
 
-/* A non-modal surface can take focus as a Tab stop when its text scrolls. The ring sits inside it, as on other
-   scrollers that take a stop, so containerPadding cannot clip it. It is the surface's text colour, which reads on the
-   inverted strong surface, where the focus-ring token does not, and on a scheme-scoped one alike; 4px in, a strip of
-   surface stays on both sides of it, off the border and the page. It is keyed to the mode, not the tab index, so a
-   focused surface whose stop drops keeps its ring. A modal surface's mount focus stays ringless. */
-.muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible {
+/* A surface can take focus as a Tab stop when its text scrolls. The ring sits inside it, as on other scrollers that
+   take a stop, so containerPadding cannot clip it. It is the surface's text colour, which reads on the inverted strong
+   surface, where the focus-ring token does not, and on a scheme-scoped one alike; 4px in, a strip of surface stays on
+   both sides of it, off the border and the page. A non-modal surface's ring is keyed to the mode, not the tab index, so
+   a focused surface whose stop drops keeps its ring. A modal surface takes focus when it opens, so its ring is keyed
+   to the stop: the mount focus of one whose content Tab can reach stays ringless. */
+.muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible,
+.muxui-popover__positioner[data-muxui-modal='true'] > .muxui-popover[tabindex='0']:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -4px;
 }
@@ -519,6 +521,13 @@
 .muxui-preview-trigger:focus-visible {
   outline: 2px solid var(--muxui-semantic-focus-ring);
   outline-offset: 2px;
+}
+
+/* The content is the card's Tab stop when its text scrolls, and the card draws the ring for it: a Popover's inset ring
+   in the text colour, which stays put as the content scrolls. */
+.muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
 
 /* MuxUI component source: toast.css */
@@ -906,7 +915,8 @@
     outline-offset: 2px;
   }
 
-  .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible {
+  .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible,
+  .muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible) {
     outline-color: Highlight;
   }
 

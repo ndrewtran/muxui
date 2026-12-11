@@ -762,7 +762,8 @@ interface PopoverSurfaceProps {
 function revealFocusInScrollPadding(event: FocusEvent<HTMLElement>) {
   const scroller = event.currentTarget.closest<HTMLElement>('.muxui-popover, .muxui-preview-trigger');
   const target = event.target;
-  if (!scroller || target === scroller || !scroller.contains(target)) return;
+  // A preview card's content, its Tab stop, is taller than the card; scrolling it into view would scroll the page.
+  if (!scroller || target === scroller || target === event.currentTarget || !scroller.contains(target)) return;
   const style = getComputedStyle(scroller);
   const top = scroller.getBoundingClientRect().top + scroller.clientTop;
   const rect = target.getBoundingClientRect();
@@ -785,72 +786,154 @@ function hasTabbable(element: HTMLElement) {
 const TABBABLE_ATTRIBUTES = ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable', 'class', 'style', 'open', 'type', 'controls'];
 
 /**
- * Gives a scrolling overlay surface a tab stop while its content overflows and holds nothing Tab can reach (#572), so
- * the keyboard can reach and scroll it. The surface's height is min(content, the cap React Aria sets), so a change that
- * crosses the overflow threshold resizes the surface itself and one ResizeObserver on it is enough. Its first report
- * also corrects a first measure taken before React Aria clamps the positioner.
+ * Whether a scrolling overlay surface needs a tab stop: while it overflows and its content holds nothing Tab can reach
+ * (#572), so the keyboard can reach and scroll it. The stop goes on the surface itself or, in a preview card, on the
+ * content inside it, which is what `contentRef` names and what is searched. The surface's height is min(content, the
+ * cap React Aria sets), so a change that crosses the overflow threshold resizes the surface itself and one
+ * ResizeObserver on it is enough. Its first report also corrects a first measure taken before React Aria clamps it.
  * Only vertical overflow counts: content that overflows only sideways does not create a stop.
  * A surface given a fixed height is measured the same way, but its box no longer resizes as content crosses the
  * threshold, so text edited inside an existing node (not observed) updates the stop only at the next resize or
  * observed mutation.
  */
-function useScrollTabStop(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+function useScrollTabStop(surfaceRef: RefObject<HTMLElement | null>, contentRef: RefObject<HTMLElement | null>, enabled: boolean) {
   const [tabStop, setTabStop] = React.useState(false);
   React.useEffect(() => {
-    const element = ref.current;
-    if (!enabled || !element) return undefined;
+    const surface = surfaceRef.current;
+    const content = contentRef.current;
+    if (!enabled || !surface || !content) return undefined;
     // One pixel of slack keeps rounding from adding a stop.
-    const update = () => setTabStop(element.scrollHeight - element.clientHeight > 1 && !hasTabbable(element));
+    const update = () => setTabStop(surface.scrollHeight - surface.clientHeight > 1 && !hasTabbable(content));
     update();
     const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    resizeObserver?.observe(element);
+    resizeObserver?.observe(surface);
     const mutationObserver = new MutationObserver(update);
-    mutationObserver.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: TABBABLE_ATTRIBUTES });
+    mutationObserver.observe(content, { subtree: true, childList: true, attributes: true, attributeFilter: TABBABLE_ATTRIBUTES });
     return () => {
       resizeObserver?.disconnect();
       mutationObserver.disconnect();
       setTabStop(false);
     };
-  }, [ref, enabled]);
+  }, [surfaceRef, contentRef, enabled]);
   return enabled && tabStop;
 }
 
-// Which way each key scrolls a focused scroller, and the one modifier (or none, '') it still scrolls with: Cmd or Option
-// with an arrow on macOS (to an end, by a page), Ctrl with Home or End elsewhere. Any other combination, such as
-// Alt+Left (history), Alt+Home (home page) or Ctrl+Page Down (next tab), is not a scroll key. Space scrolls down, and
-// up with Shift; Shift is ignored on the other keys.
+// Which way each key scrolls a focused scroller, along which axis, and the one modifier (or none, '') it still scrolls
+// with: Cmd or Option with Up or Down on macOS (to an end, by a page), Ctrl with Home or End elsewhere. Any other
+// combination, such as Alt+Left (history), Alt+Home (home page) or Ctrl+Page Down (next tab), is not a scroll key.
+// Space scrolls down, and up with Shift; Shift with any other key extends a selection, and passes. Left and Right are
+// physical directions.
 const SCROLL_KEYS = new Map([
-  ['ArrowDown', { direction: 1, modifiers: ['', 'Alt', 'Meta'] }],
-  ['ArrowUp', { direction: -1, modifiers: ['', 'Alt', 'Meta'] }],
-  ['End', { direction: 1, modifiers: ['', 'Control'] }],
-  ['Home', { direction: -1, modifiers: ['', 'Control'] }],
-  ['PageDown', { direction: 1, modifiers: [''] }],
-  ['PageUp', { direction: -1, modifiers: [''] }],
-  [' ', { direction: 1, modifiers: [''] }],
+  ['ArrowDown', { vertical: true, direction: 1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['ArrowUp', { vertical: true, direction: -1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['ArrowRight', { vertical: false, direction: 1, modifiers: [''] }],
+  ['ArrowLeft', { vertical: false, direction: -1, modifiers: [''] }],
+  ['End', { vertical: true, direction: 1, modifiers: ['', 'Control'] }],
+  ['Home', { vertical: true, direction: -1, modifiers: ['', 'Control'] }],
+  ['PageDown', { vertical: true, direction: 1, modifiers: [''] }],
+  ['PageUp', { vertical: true, direction: -1, modifiers: [''] }],
+  [' ', { vertical: true, direction: 1, modifiers: [''] }],
 ]);
 
-/** Firefox passes a scroll key pressed on a focused scroller at either end to the page despite overscroll containment,
- * and React Aria closes a non-modal Popover when the page scrolls, so such a key on the surface itself is cancelled. */
+/** How far `element` scrolls along an axis: its range, and where it is in it, from 0 at the top or left. */
+function scrollPosition(element: Element, vertical: boolean) {
+  const style = getComputedStyle(element);
+  const flex = /flex/u.test(style.display);
+  // Where the scroll origin is at the bottom or right, the offset runs from 0 there down to minus the range: a
+  // column-reverse flex column, and sideways right to left or in a row-reverse flex row, but not both.
+  const range = vertical ? element.scrollHeight - element.clientHeight : element.scrollWidth - element.clientWidth;
+  const offset = vertical ? element.scrollTop : element.scrollLeft;
+  const reversed = vertical ? flex && style.flexDirection === 'column-reverse' : (style.direction === 'rtl') !== (flex && style.flexDirection === 'row-reverse');
+  return { range, at: reversed ? range + offset : offset };
+}
+
+// The element an event went down on, inside any open shadow root.
+const composedTarget = (event: Event) => event.composedPath()[0];
+
+/**
+ * Whether a scroller on the event's path from its target up to `surface`, the surface included, can move `direction`
+ * along an axis. The composed path passes through open shadow roots, and through a shadow tree's scroller around the
+ * slot that shows a light-tree target.
+ */
+function canScrollBetween(event: Event, surface: Element, vertical: boolean, direction: number) {
+  for (const node of event.composedPath()) {
+    if (node instanceof Element && canScroll(node, vertical, direction)) return true;
+    if (node === surface) return false;
+  }
+  return false;
+}
+
+/** Whether `element` scrolls along an axis and has room to move `direction` (1 down or right, -1 up or left). */
+function canScroll(element: Element, vertical: boolean, direction: number) {
+  const style = getComputedStyle(element);
+  if (!/auto|scroll/u.test(vertical ? style.overflowY : style.overflowX)) return false;
+  const { range, at } = scrollPosition(element, vertical);
+  // One pixel of slack, as the Tab stop measure; at a fractional zoom a scroller can rest short of the rounded range at
+  // its end, so the last 2px count as the end.
+  return range > 1 && (direction < 0 ? at > 2 : at < range - 2);
+}
+
+/** Whether the focused element uses `key` itself: any key in a field, Space on a native control it presses. */
+function keyUsedByTarget(target: Element, key: string) {
+  if (target instanceof HTMLElement && target.isContentEditable) return true;
+  if (target.matches('input[type=checkbox], input[type=button], input[type=submit], input[type=reset], input[type=image]')) return key === ' ';
+  if (target.matches('input, textarea, select, audio[controls], video[controls]')) return true;
+  return key === ' ' && target.matches('button, summary');
+}
+
+/**
+ * Firefox and WebKit pass a scroll key at either end of a scroller to the page despite overscroll containment, and React
+ * Aria closes a non-modal Popover when the page scrolls, so a key that would carry past the end of a scrolling Popover
+ * or preview is cancelled, whether the surface or something inside it has focus. A key passes when the focused element
+ * uses it, a handler already took it, or a scroller between the focus and the surface can still move that way. Keys from
+ * a nested overlay in another portal reach this handler through React but are not inside the surface, and pass.
+ */
 function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
-  const surface = event.currentTarget;
+  const surface = event.currentTarget.closest('.muxui-popover, .muxui-preview-trigger');
+  // React retargets a key from inside a shadow root to its host, so the field the key went down on is read from the path.
+  const target = composedTarget(event.nativeEvent);
   const scrollKey = SCROLL_KEYS.get(event.key);
   // Two or more held modifiers concatenate to a name no key lists.
   const modifier = `${event.ctrlKey ? 'Control' : ''}${event.altKey ? 'Alt' : ''}${event.metaKey ? 'Meta' : ''}`;
-  if (event.target !== surface || !scrollKey?.modifiers.includes(modifier)) return;
+  if (!surface || !(event.target instanceof Element) || !(target instanceof Element) || !surface.contains(event.target) || event.defaultPrevented || !scrollKey?.modifiers.includes(modifier)) return;
+  if ((event.shiftKey && event.key !== ' ') || keyUsedByTarget(target, event.key)) return;
+  const { vertical } = scrollKey;
   const direction = event.key === ' ' && event.shiftKey ? -1 : scrollKey.direction;
-  const range = surface.scrollHeight - surface.clientHeight;
-  // The same pixel of slack as the Tab stop measure: content that fits is left alone, as the page's own to scroll.
-  if (range <= 1) return;
-  // At a fractional zoom the surface can rest short of the rounded range at its end, so the last 2px count as the end
-  // and a key pressed there does nothing rather than reach the page.
-  if (direction < 0 ? surface.scrollTop <= 2 : surface.scrollTop >= range - 2) event.preventDefault();
+  // Content that fits is left alone, as the page's own to scroll.
+  if (scrollPosition(surface, vertical).range <= 1 || canScrollBetween(event.nativeEvent, surface, vertical, direction)) return;
+  event.preventDefault();
+}
+
+/**
+ * Firefox passes a wheel gesture that starts at the end of a scroller to the page despite overscroll containment, which
+ * closes a non-modal Popover as a scroll key does, so a wheel that nothing from its target to the surface can take is
+ * cancelled. Each axis the gesture moves along counts, as a trackpad swipe drifts: it passes if something can take it
+ * along any of them, and is cancelled only if the surface overflows along one of them. A Shift wheel with no sideways
+ * delta moves sideways. A zoom gesture (Ctrl or Cmd, or a trackpad pinch) is left to the page.
+ */
+function containWheel(event: WheelEvent) {
+  const surface = event.currentTarget;
+  if (event.ctrlKey || event.metaKey || event.defaultPrevented || !(surface instanceof Element) || !(event.target instanceof Element) || !surface.contains(event.target)) return;
+  const shifted = event.shiftKey && event.deltaX === 0;
+  const deltaX = shifted ? event.deltaY : event.deltaX;
+  const deltaY = shifted ? 0 : event.deltaY;
+  const moved = ([[true, deltaY], [false, deltaX]] as const).filter(([, delta]) => delta !== 0);
+  if (moved.some(([vertical, delta]) => canScrollBetween(event, surface, vertical, Math.sign(delta)))) return;
+  if (moved.some(([vertical]) => scrollPosition(surface, vertical).range > 1)) event.preventDefault();
 }
 
 function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
   useOpenerFocusFallback();
-  // Only a non-modal surface takes the stop: a modal one already takes focus when it opens. A surface that loses the
-  // stop while focused keeps focus, since only the tab index changes.
-  const tabStop = useScrollTabStop(surfaceRef, !modal && open);
+  // A modal surface takes the stop too: it takes focus when it opens, but axe and Shift+Tab need it in the Tab order. A
+  // surface that loses the stop while focused keeps focus, since only the tab index changes.
+  const tabStop = useScrollTabStop(surfaceRef, surfaceRef, open);
+  // React's wheel listener is passive, so the wheel guard is a native one.
+  React.useEffect(() => {
+    const surface = surfaceRef.current;
+    if (modal || !surface) return undefined;
+    surface.addEventListener('wheel', containWheel, { passive: false });
+    return () => surface.removeEventListener('wheel', containWheel);
+  }, [modal, surfaceRef]);
   React.useEffect(() => {
     const surface = surfaceRef.current;
     if (modal && surface && !surface.contains(surface.ownerDocument.activeElement)) {
@@ -859,7 +942,7 @@ function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCaptur
   }, [modal, surfaceRef]);
   // A stable scope releases containment without resetting consumer content.
   // The enclosing RAC Popover remains the focus-restoration owner.
-  // A modal Popover needs no scroll key handling: React Aria locks the page's scroll while it is open.
+  // A modal Popover needs no scroll key containment: React Aria locks the page's scroll while it is open.
   return React.createElement(FocusScope, {
     contain: modal,
     children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: tabStop ? 0 : -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding, onKeyDown: modal ? undefined : containScrollKeys }, children),
@@ -1009,13 +1092,20 @@ export const Popover: ForwardRefExoticComponent<PopoverProps & RefAttributes<HTM
   const triggerState = useDialogTriggerState({ open, defaultOpen, dismissable, onOpenChange });
   // Focus stays on the trigger of a non-modal popover, outside RAC's Escape handling.
   const dismissNonModal = triggerState.isOpen && !normalizedModal && dismissable ? triggerState.close : undefined;
-  const onTriggerKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !dismissNonModal) return;
+  // React Aria stops every key on a control whose keydown handler runs unless the handler passes it on, so a key this
+  // handler leaves alone goes on to the overlays and controls around the trigger, as it would with no handler. A
+  // trigger with its own handler leaves that choice to it.
+  const ownKeyDown = trigger.props.onKeyDown;
+  const onTriggerKeyDown = (event: KeyboardEvent & { continuePropagation?: () => void }) => {
+    if (event.key !== 'Escape' || !dismissNonModal) {
+      if (!ownKeyDown) event.continuePropagation?.();
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     dismissNonModal();
   };
-  const dismissibleTrigger = React.cloneElement(trigger, { onKeyDown: composeEventHandlers(trigger.props.onKeyDown, onTriggerKeyDown) });
+  const dismissibleTrigger = React.cloneElement(trigger, { onKeyDown: composeEventHandlers(ownKeyDown, onTriggerKeyDown) });
   const content = React.createElement(PopupContent, { ...props, ref, geometry, className, dismissable, anchorRef, modal: normalizedModal, colorScheme, onDismissOutside: dismissNonModal, explicitClose: triggerState.close }, children);
   return React.createElement(AriaDialogTrigger, { isOpen: triggerState.isOpen, onOpenChange: triggerState.onOpenChange, children: CHILDREN_FOLLOW }, pressableTrigger(dismissibleTrigger, false, 'muxui-popover__trigger'), content);
 });
@@ -1029,8 +1119,11 @@ function useDisabledTimedOverlay({ disabled, open, defaultOpen, onOpenChange }: 
   // Initial disabled state masks the trigger without representing a transition.
   const previousDisabledRef = React.useRef(disabled);
   const suppressStaleOpenRef = React.useRef(false);
-  disabledRef.current = disabled;
-  if (controlled) openRef.current = open === true;
+  // Written once React commits, so a render it throws away, such as a suspended transition, changes nothing.
+  useIsomorphicLayoutEffect(() => {
+    disabledRef.current = disabled;
+    if (controlled) openRef.current = open === true;
+  });
 
   const markPending = React.useCallback(() => {
     if (!disabledRef.current) {
@@ -1196,27 +1289,31 @@ const PreviewAncestorsContext = /*#__PURE__*/ React.createContext<readonly Previ
  *
  * Overlays opened from the preview (a Menu, a Select, a nested Popover or PreviewTrigger) render in their own portals,
  * so to React Aria focus or the pointer on them is outside the preview. A close waits while focus is in such an
- * overlay or a nested preview is open; once neither holds, the close goes ahead after `closeDelay` unless focus or the
- * pointer is back on the preview or its trigger.
+ * overlay, a mouse or pen rests on one, or a nested preview is open; once none holds, the close goes ahead after
+ * `closeDelay` unless the pointer is back on the preview or its trigger, or keyboard focus is.
  */
 function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disabled }: { isOpen: boolean; onOpenChange: (open: boolean) => void; delay: number; closeDelay: number; disabled: boolean }) {
   const ancestors = React.useContext(PreviewAncestorsContext);
-  // The rendered open state, and an answer reported this tick that React has not rendered yet.
+  // The committed open state, an answer reported this tick that React has not rendered yet, and the last answer reported
+  // since the preview last closed, which a consumer may apply later than this tick.
   const openRef = React.useRef(isOpen);
-  openRef.current = isOpen;
   const reportedRef = React.useRef<boolean | undefined>(undefined);
+  const lastReportedRef = React.useRef<boolean | undefined>(undefined);
   const onOpenChangeRef = React.useRef(onOpenChange);
-  onOpenChangeRef.current = onOpenChange;
   const delaysRef = React.useRef({ delay, closeDelay });
-  delaysRef.current = { delay, closeDelay };
   const disabledRef = React.useRef(disabled);
-  disabledRef.current = disabled;
   const triggerRef = React.useRef<HTMLElement>(null);
   const popoverRef = React.useRef<HTMLElement>(null);
   const openTimer = React.useRef<Timer | undefined>(undefined);
   const closeTimer = React.useRef<Timer | undefined>(undefined);
   // The element in an overlay opened from the preview that has focus, and whether a close came while something held it.
   const nestedFocusRef = React.useRef<Element | null>(null);
+  // The element in such an overlay that a mouse or pen is over, the id of that pointer, and the pointerover React last
+  // passed through the content: one that reaches the document without passing through it went to an element outside
+  // the preview's tree.
+  const nestedPointerRef = React.useRef<Element | null>(null);
+  const nestedPointerIdRef = React.useRef<number | undefined>(undefined);
+  const pointerOverRef = React.useRef<Event | null>(null);
   const heldRef = React.useRef(false);
   // The open state a warm swap moves this preview to, whose enter or exit transition runs instantly. It applies only
   // while that state is rendered: a later close or open by another route (disabled, a controlled open) animates.
@@ -1232,10 +1329,12 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       if (timer.current !== undefined) clearTimeout(timer.current);
       timer.current = undefined;
     };
-    // Reports only a change from what is rendered, or reported this tick, so a consumer never hears the same value twice.
-    const report = (next: boolean) => {
-      if (disposed || (reportedRef.current ?? openRef.current) === next) return;
+    // Reports only a change from what is rendered, or reported this tick, so a consumer never hears the same value twice;
+    // `pending` reports a close to a consumer told to open that has not rendered it yet.
+    const report = (next: boolean, pending = false) => {
+      if (disposed || (!pending && (reportedRef.current ?? openRef.current) === next)) return;
       reportedRef.current = next;
+      lastReportedRef.current = next;
       queueMicrotask(() => {
         reportedRef.current = undefined;
         // A declined open warmed the previews for nothing; the cooldown keeps them warm only while one is open.
@@ -1261,8 +1360,18 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       const node = nestedFocusRef.current;
       return Boolean(node?.isConnected && node.ownerDocument.activeElement === node);
     };
-    const held = () => nestedFocus() || previewRegistry.entries.some((other) => other.open && other.ancestors.includes(entry));
-    const engaged = () => [triggerRef.current, popoverRef.current].some((node) => node && (node.contains(node.ownerDocument.activeElement) || node.matches(':hover')));
+    // A node that has left the DOM holds nothing. Once the overlay under a resting pointer is removed, the browser sends
+    // it a pointerover for what is under it now (observed in all three engines), which lets a held close go ahead.
+    const nestedPointer = () => Boolean(nestedPointerRef.current?.isConnected);
+    // A consumer told to open in an earlier tick that has not rendered it may still apply it, so a close is reported to
+    // it too.
+    const openPending = () => !openRef.current && reportedRef.current === undefined && lastReportedRef.current === true;
+    // Another pointer than the one resting on a nested overlay says nothing about where that one is.
+    const otherPointer = (event: { pointerId: number }) => nestedPointer() && event.pointerId !== nestedPointerIdRef.current;
+    const held = () => nestedFocus() || nestedPointer() || previewRegistry.entries.some((other) => other.open && other.ancestors.includes(entry));
+    // As usePreviewTrigger's own close check: focus keeps the preview open only while it is visible, which is while the
+    // last interaction was not a pointer's.
+    const engaged = () => [triggerRef.current, popoverRef.current].some((node) => node && ((getInteractionModality() !== 'pointer' && node.contains(node.ownerDocument.activeElement)) || node.matches(':hover')));
     const show = (skipAnimation: boolean) => {
       clear(openTimer);
       clear(closeTimer);
@@ -1288,13 +1397,15 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       // A close asked while something held the preview; usePreviewTrigger keeps an engaged preview open, so this does too.
       if (released && engaged()) return;
       setInstantFor(undefined);
-      report(false);
+      report(false, openPending());
     };
     // While disabled, open and close requests do nothing, so hovering or focusing the trigger closes no other preview
     // and starts or extends no cooldown. React Aria's hook is not disabled with the preview, as that would block the
     // trigger's own press.
     const open = (immediate?: boolean) => {
       if (disabledRef.current) return;
+      // A new request supersedes a close reported to a consumer that never applied the open before it.
+      if (!openRef.current) lastReportedRef.current = undefined;
       const { delay } = delaysRef.current;
       const warm = previewRegistry.warm;
       // As React Aria does, a preview starting to open closes the unrelated ones at once, before its delay.
@@ -1308,12 +1419,18 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     const close = (immediate?: boolean) => {
       if (disabledRef.current) return;
       clear(openTimer);
+      // A new request, such as Escape, is not the resumption of a held one, so engaged focus does not keep it open.
+      heldRef.current = false;
       coolPreviews(Math.max(PREVIEW_COOLDOWN, delaysRef.current.closeDelay));
       // A cancelled open leaves the registry.
       if (!openRef.current && reportedRef.current !== true) leave();
       if (immediate) hide();
       // A timer even for a closeDelay of 0, so focus that is moving into a nested overlay lands before the check.
       else if (closeTimer.current === undefined) closeTimer.current = setTimeout(hide, delaysRef.current.closeDelay);
+    };
+    // Something that held a close let go: the close goes ahead after closeDelay, counted from now, if nothing else holds.
+    const resume = () => {
+      if (heldRef.current && !disposed && closeTimer.current === undefined && !held()) closeTimer.current = setTimeout(hide, delaysRef.current.closeDelay);
     };
     const entry: PreviewEntry = {
       ancestors,
@@ -1325,19 +1442,43 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         clear(openTimer);
         clear(closeTimer);
         heldRef.current = false;
-        leave();
+        // An open preview leaves once its close is committed, not when it is asked: a controlled one that declines stays
+        // in the group, so the next preview to open asks it again.
+        if (!openRef.current && reportedRef.current !== true) leave();
         setInstantFor(false);
-        report(false);
+        report(false, openPending());
       },
-      release() {
-        if (heldRef.current && !disposed) close();
-      },
+      release: resume,
     };
     return {
       entry,
       open,
       close,
       leave,
+      // A committed open by any route, its props included, joins the group as an open by interaction does: it closes
+      // the unrelated previews and warms the group. An open committed after a close was reported is on its way out, and
+      // closes nothing, but joins the group so that the next preview to open closes it, as a consumer may have applied
+      // that close before the late open.
+      opened() {
+        if (lastReportedRef.current === false) {
+          if (!previewRegistry.entries.includes(entry)) previewRegistry.entries.push(entry);
+          return;
+        }
+        if (!previewRegistry.entries.includes(entry)) register();
+        previewRegistry.warm = true;
+        if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
+        previewRegistry.cooldown = undefined;
+      },
+      // A committed close, by any route, drops a pending close, which would otherwise close a reopened preview, and the
+      // hold, and leaves the registry.
+      closed() {
+        clear(closeTimer);
+        nestedFocusRef.current = null;
+        nestedPointerRef.current = null;
+        heldRef.current = false;
+        lastReportedRef.current = undefined;
+        leave();
+      },
       // Becoming disabled drops a pending open or close, which no later request can cancel, and leaves the registry.
       cancel() {
         clear(openTimer);
@@ -1354,6 +1495,30 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         clear(closeTimer);
         leave();
       },
+      // React pointer events bubble through portals too. A touch leaves no hover behind, so it never holds the preview.
+      onPointerOver(event: PointerEvent<HTMLElement>) {
+        const target = event.target;
+        if (otherPointer(event)) return;
+        pointerOverRef.current = event.nativeEvent;
+        nestedPointerRef.current = event.pointerType !== 'touch' && target instanceof Element && !event.currentTarget.contains(target) ? target : null;
+        nestedPointerIdRef.current = event.pointerId;
+      },
+      // Every pointerover in the document, after React has handled it: the pointer is over a nested overlay only if
+      // the content saw the event, and a held close goes ahead once it is not.
+      pointerMoved(event: globalThis.PointerEvent) {
+        if (otherPointer(event)) return;
+        if (pointerOverRef.current !== event) nestedPointerRef.current = null;
+        resume();
+      },
+      // A pointerout to nothing: the pointer left the window, or a pen left its range, so it rests on nothing. Moving into
+      // a frame, embed or object sends one too, though the pointer still rests on the page.
+      pointerOut(event: globalThis.PointerEvent) {
+        if (event.relatedTarget !== null || event.pointerId !== nestedPointerIdRef.current) return;
+        const target = event.target instanceof Node ? event.target.ownerDocument?.elementFromPoint(event.clientX, event.clientY) : null;
+        if (target?.matches('iframe, embed, object')) return;
+        nestedPointerRef.current = null;
+        resume();
+      },
       // React focus events bubble through portals, so the content sees focus move into and out of its nested overlays.
       onFocus(event: FocusEvent<HTMLElement>) {
         nestedFocusRef.current = event.currentTarget.contains(event.target) ? null : event.target;
@@ -1361,11 +1526,21 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       onBlur(event: FocusEvent<HTMLElement>) {
         if (event.currentTarget.contains(event.target)) return;
         nestedFocusRef.current = null;
-        if (heldRef.current) close();
+        resume();
       },
     };
   });
-  state.entry.open = isOpen;
+  // Written once React commits, so a render it throws away, such as a suspended transition, changes nothing.
+  useIsomorphicLayoutEffect(() => {
+    openRef.current = isOpen;
+    onOpenChangeRef.current = onOpenChange;
+    delaysRef.current = { delay, closeDelay };
+    disabledRef.current = disabled;
+    state.entry.open = isOpen;
+  });
+  useIsomorphicLayoutEffect(() => {
+    if (isOpen) state.opened();
+  }, [isOpen, state]);
 
   // Unmounting leaves the registry, so a later preview never reaches this one's onOpenChange. The effect mounts again
   // under StrictMode, which re-arms the entry.
@@ -1373,12 +1548,20 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     state.mount();
     return state.unmount;
   }, [state]);
-  // A preview that closed, by any route, leaves the registry.
+  // While the preview is open, every pointerover in the document tells it whether the pointer is on a nested overlay.
+  // React's listener sits on the root or the portal's container, below the document, so it runs first.
   React.useEffect(() => {
-    if (isOpen) return;
-    nestedFocusRef.current = null;
-    heldRef.current = false;
-    state.leave();
+    const ownerDocument = triggerRef.current?.ownerDocument;
+    if (!isOpen || !ownerDocument) return undefined;
+    ownerDocument.addEventListener('pointerover', state.pointerMoved);
+    ownerDocument.addEventListener('pointerout', state.pointerOut);
+    return () => {
+      ownerDocument.removeEventListener('pointerover', state.pointerMoved);
+      ownerDocument.removeEventListener('pointerout', state.pointerOut);
+    };
+  }, [isOpen, state]);
+  React.useEffect(() => {
+    if (!isOpen) state.closed();
   }, [isOpen, state]);
   React.useEffect(() => {
     if (disabled) state.cancel();
@@ -1457,13 +1640,39 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
       setPoint: () => {},
     };
     const popoverContext = { trigger: 'PreviewTrigger', triggerRef: preview.triggerRef, ref: preview.popoverRef, isNonModal: true, ...popoverProps };
+    // React Aria writes tabIndex -1 on the card and its Tab from the trigger looks only inside it, so a card whose text
+    // scrolls puts its Tab stop on the content. The card draws the ring, as the content scrolls with the text.
+    const contentRef = React.useRef<HTMLDivElement>(null);
+    const tabStop = useScrollTabStop(preview.popoverRef, contentRef, adapter.isOpen && popover !== null);
+    // Tab from the trigger moves into the card as React Aria's does, but without scrolling: WebKit lines up the top of
+    // focused content taller than the viewport with the viewport's, scrolling the page, which closes the card.
+    const onTriggerKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'Tab' && !event.shiftKey && tabStop && contentRef.current) {
+        event.preventDefault();
+        contentRef.current.focus({ preventScroll: true });
+        return;
+      }
+      triggerProps.onKeyDown?.(event);
+    };
+    // A stop that has focus when the content gains a control keeps tabIndex -1 until it blurs: without one, the browser
+    // would drop focus to the page, which closes the card.
+    const [stopFocused, setStopFocused] = React.useState(false);
+    // Not every engine sends a blur when the card is removed with its stop focused.
+    React.useEffect(() => {
+      if (!adapter.isOpen) setStopFocused(false);
+    }, [adapter.isOpen]);
     const onContentFocus = (event: FocusEvent<HTMLElement>) => {
+      if (event.target === event.currentTarget) setStopFocused(true);
       preview.onFocus(event);
       revealFocusInScrollPadding(event);
     };
+    const onContentBlur = (event: FocusEvent<HTMLElement>) => {
+      if (event.target === event.currentTarget) setStopFocused(false);
+      preview.onBlur(event);
+    };
     return React.createElement(AriaOverlayTriggerStateContext.Provider, { value: overlayState },
       React.createElement(AriaPopoverContext.Provider, { value: popoverContext },
-        React.createElement(FocusableProvider, { ...triggerProps, ref: preview.triggerRef }, pressableTrigger(normalizedTrigger)),
+        React.createElement(FocusableProvider, { ...triggerProps, onKeyDown: onTriggerKeyDown, ref: preview.triggerRef }, pressableTrigger(normalizedTrigger)),
         React.createElement(AriaPopover, {
           ...props,
           ref: setPopoverRef,
@@ -1480,7 +1689,7 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
           // focus stays on the trigger until Tab moves into the preview.
           'aria-label': ariaLabel,
           'aria-labelledby': ariaLabelledby,
-        }, React.createElement('div', { className: 'muxui-preview-trigger__content', onFocus: onContentFocus, onBlur: preview.onBlur },
+        }, React.createElement('div', { ref: contentRef, className: 'muxui-preview-trigger__content', ...(tabStop ? { tabIndex: 0, role: 'document' } : stopFocused && { tabIndex: -1 }), onFocus: onContentFocus, onBlur: onContentBlur, onPointerOver: preview.onPointerOver, onKeyDown: containScrollKeys },
           React.createElement(PreviewAncestorsContext.Provider, { value: preview.nestedAncestors }, children)))));
   });
   component.displayName = 'PreviewTrigger';
