@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { reactCompatibility } from '../generated/index.mjs';
 import { carriesUpstreamPropName, compatibilityUpstream } from '../src/r1-contracts.mjs';
+import { runChild } from './support/child-process.mjs';
 import { generatedDeclarations } from './support/declarations.mjs';
 import { exactLockedProblems, readLockfile } from './support/locked-dependencies.mjs';
 
@@ -52,7 +52,7 @@ test('a binding may not list an upstream is* prop name in its root block or in a
 });
 
 test('direct publication fails closed while the package is private', () => {
-  const result = spawnSync(process.execPath, ['src/publish-guard.mjs'], {
+  const result = runChild(process.execPath, ['src/publish-guard.mjs'], {
     cwd: packageRoot,
     encoding: 'utf8',
   });

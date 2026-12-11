@@ -10,6 +10,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { compilePureTokenGraph, cssDeclaration, cssName, cssValue } from '@muxui/tokens/core';
 import { renderCatalogExamples } from './support/catalog-example-renders.mjs';
+import { CHILD_TIMEOUT_MS } from './support/child-process.mjs';
 import { importantCategory, importantDeclarations } from './support/important-declarations.mjs';
 import {
   describeElements, interactionStates, matchComplex, parseObservation, parseSelectorList, readCascadeText, readMotionInputs, readStyleRules, readStylingFacts, selectObserved, stylingFor,
@@ -853,7 +854,7 @@ test('!important counts are classified by selector and at-rule chain, per family
 // ---------------------------------------------------------------------------------------------------------------------------
 
 test('sources are tracked files: the part map, this module, the authored sheets that style the family\'s hooks, the token record and the README', () => {
-  const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { cwd: repositoryRoot, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean));
+  const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { cwd: repositoryRoot, encoding: 'utf8', maxBuffer: 1 << 28, timeout: CHILD_TIMEOUT_MS }).split('\0').filter(Boolean));
   for (const slug of slugs) {
     const { sources } = all.get(slug);
     assert.deepEqual([sources[0], sources[1], sources.at(-3), sources.at(-2)], ['packages/react/test/support/styling-parts.ts', 'packages/react/test/support/styling-reference.mjs', 'catalog/tokens/default-theme.json', 'packages/react/README.md']);

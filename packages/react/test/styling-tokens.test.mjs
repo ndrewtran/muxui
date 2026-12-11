@@ -6,6 +6,7 @@ import test from 'node:test';
 import React from 'react';
 import * as RAC from 'react-aria-components';
 import { compilePureTokenGraph, cssDeclaration } from '@muxui/tokens/core';
+import { CHILD_TIMEOUT_MS } from './support/child-process.mjs';
 import { classGrammar, cssClassNames, emittedFindings, vocabularyFindings } from './support/class-vocabulary.mjs';
 import { classTokens, hasClassToken } from './support/class-tokens.mjs';
 import { topLevelConstructs } from './support/scan-surface.mjs';
@@ -600,7 +601,7 @@ test('no family renders a React Aria state attribute and each renders the states
 // fails here unless the name is another product's, listed with whose.
 test('no catalog, app, React source or README file names an attribute under its name before the rename, except where the name is not Mux\'s', async () => {
   const repositoryRoot = resolve(packageRoot, '../..');
-  const files = execFileSync('git', ['ls-files', '-z', '--', 'catalog', 'apps', 'packages/react/src', ':(glob)**/README.md'], { cwd: repositoryRoot, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean)
+  const files = execFileSync('git', ['ls-files', '-z', '--', 'catalog', 'apps', 'packages/react/src', ':(glob)**/README.md'], { cwd: repositoryRoot, encoding: 'utf8', maxBuffer: 1 << 28, timeout: CHILD_TIMEOUT_MS }).split('\0').filter(Boolean)
     .filter((file) => !/\.(?:png|jpe?g|gif|webp|avif|woff2?|ico|pdf|zip|gz|lock)$/u.test(file));
   const forbidden = [...reactAriaNames, ...Object.keys(renamedPropAttributes)];
   const foreignFor = (file) => foreignAttributes.filter(({ path }) => file === path || (path.endsWith('/') && file.startsWith(path)));
