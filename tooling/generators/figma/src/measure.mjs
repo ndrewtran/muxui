@@ -476,6 +476,8 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
   for (const mode of modes) {
     await cdp.send('DOM.setAttributeValue', { nodeId: html, name: 'data-muxui-color-scheme', value: mode.colorScheme });
     await cdp.send('DOM.setAttributeValue', { nodeId: html, name: 'data-muxui-density', value: mode.density });
+    // A mode switch starts the CSS transitions on colours it changes; measure their end values.
+    await cdp.send('Runtime.evaluate', { expression: `(${settleInPage})({ rounds: 20, milliseconds: 5000 })`, awaitPromise: true });
     for (const [index, variant] of variants.entries()) {
       // A portal set's page renders one variant, whose parts may sit anywhere in the document.
       const wrapper = anatomy.portal ? root.nodeId : await query(root.nodeId, `[data-fixture="${variant.key}"]`);
@@ -617,20 +619,23 @@ const PARALLEL_PAGES = Math.max(1, Math.min(4, Math.floor(availableParallelism()
  * @param {import('playwright-core').Page} page
  */
 export async function settleAnimations(page, { rounds = 20, milliseconds = 5000 } = {}) {
-  return page.evaluate(async ({ rounds, milliseconds }) => {
-    const deadline = performance.now() + milliseconds;
-    const running = () => document.getAnimations().filter((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
-    for (let round = 0; round < rounds && performance.now() < deadline; round += 1) {
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      const finite = running();
-      if (finite.length === 0) return undefined;
-      const timeout = new Promise((done) => setTimeout(done, Math.max(0, deadline - performance.now())));
-      await Promise.race([Promise.all(finite.map((animation) => animation.finished.catch(() => undefined))), timeout]);
-    }
-    const [stuck] = running();
-    if (!stuck) return undefined;
-    return { name: stuck.animationName || stuck.transitionProperty || stuck.id || 'unnamed', target: stuck.effect?.target?.getAttribute('class') || '(none)' };
-  }, { rounds, milliseconds });
+  return page.evaluate(settleInPage, { rounds, milliseconds });
+}
+
+/** `settleAnimations`' body, run in the page (also through CDP after a mode switch). */
+async function settleInPage({ rounds, milliseconds }) {
+  const deadline = performance.now() + milliseconds;
+  const running = () => document.getAnimations().filter((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
+  for (let round = 0; round < rounds && performance.now() < deadline; round += 1) {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const finite = running();
+    if (finite.length === 0) return undefined;
+    const timeout = new Promise((done) => setTimeout(done, Math.max(0, deadline - performance.now())));
+    await Promise.race([Promise.all(finite.map((animation) => animation.finished.catch(() => undefined))), timeout]);
+  }
+  const [stuck] = running();
+  if (!stuck) return undefined;
+  return { name: stuck.animationName || stuck.transitionProperty || stuck.id || 'unnamed', target: stuck.effect?.target?.getAttribute('class') || '(none)' };
 }
 
 /** The fixtures whose root selector matches nothing, in the page: in the fixture, or anywhere for a portal set. */
