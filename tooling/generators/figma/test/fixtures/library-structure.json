@@ -7,6 +7,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 22,
+        "defaultVariant": "Status=failed, View=expanded, State=idle",
         "variantProperties": [
           {
             "name": "Status",
@@ -519,6 +520,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 3,
+        "defaultVariant": "State=default",
         "variantProperties": [
           {
             "name": "State",
@@ -878,6 +880,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 27,
+        "defaultVariant": "Size=md, State=default",
         "variantProperties": [
           {
             "name": "Size",
@@ -1140,6 +1143,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 6,
+        "defaultVariant": "Size=md, Content=initials",
         "variantProperties": [
           {
             "name": "Size",
@@ -1264,6 +1268,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 10,
+        "defaultVariant": "Tone=neutral, Variant=soft",
         "variantProperties": [
           {
             "name": "Tone",
@@ -1423,6 +1428,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 31,
+        "defaultVariant": "Tone=neutral, Emphasis=subtle, Align=start, State=idle, Placement=page",
         "variantProperties": [
           {
             "name": "Tone",
@@ -1986,6 +1992,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 5,
+        "defaultVariant": "State=default",
         "variantProperties": [
           {
             "name": "State",
@@ -2204,6 +2211,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 273,
+        "defaultVariant": "Kind=primary, Size=md, State=idle",
         "variantProperties": [
           {
             "name": "Kind",
@@ -2500,6 +2508,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 8,
+        "defaultVariant": "Orientation=horizontal, Attached=false, State=idle",
         "variantProperties": [
           {
             "name": "Orientation",
@@ -2747,6 +2756,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 10,
+        "defaultVariant": "State=empty",
         "variantProperties": [
           {
             "name": "State",
@@ -5162,6 +5172,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 90,
+        "defaultVariant": "Composition=static, Variant=outlined, Padding=md, State=idle",
         "variantProperties": [
           {
             "name": "Composition",
@@ -5479,6 +5490,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 54,
+        "defaultVariant": "Size=md, Value=unchecked, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -5615,6 +5627,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 54,
+        "defaultVariant": "Size=md, Value=unchecked, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -5813,6 +5826,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 108,
+        "defaultVariant": "Size=md, Orientation=vertical, Value=none, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -6091,6 +6105,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 28,
+        "defaultVariant": "Mode=code, Wrap=false, LineNumbers=true, Copyable=true, State=idle",
         "variantProperties": [
           {
             "name": "Mode",
@@ -7027,6 +7042,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 3,
+        "defaultVariant": "State=default",
         "variantProperties": [
           {
             "name": "State",
@@ -7238,6 +7254,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 21,
+        "defaultVariant": "Size=md, State=empty",
         "variantProperties": [
           {
             "name": "Size",
@@ -7454,6 +7471,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 12,
+        "defaultVariant": "Mode=system, State=default",
         "variantProperties": [
           {
             "name": "Mode",
@@ -7990,6 +8008,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 36,
+        "defaultVariant": "Mode=light, State=default, Size=md, Appearance=animated",
         "variantProperties": [
           {
             "name": "Mode",
@@ -8192,6 +8211,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 3,
+        "defaultVariant": "State=default",
         "variantProperties": [
           {
             "name": "State",
@@ -8482,6 +8502,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 72,
+        "defaultVariant": "Channel=red, ColorSpace=rgb, Orientation=horizontal, State=default",
         "variantProperties": [
           {
             "name": "Channel",
@@ -8747,6 +8768,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 6,
+        "defaultVariant": "Shape=square, Appearance=single",
         "variantProperties": [
           {
             "name": "Shape",
@@ -8808,6 +8830,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 5,
+        "defaultVariant": "State=empty",
         "variantProperties": [
           {
             "name": "State",
@@ -9133,6 +9156,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 3,
+        "defaultVariant": "State=default",
         "variantProperties": [
           {
             "name": "State",
@@ -9305,6 +9329,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 36,
+        "defaultVariant": "Size=md, State=default",
         "variantProperties": [
           {
             "name": "Size",
@@ -9631,6 +9656,7 @@
         "private": true,
         "kind": "set",
         "variantCount": 72,
+        "defaultVariant": "Size=md, Translucent=false, Search=inline, State=default",
         "variantProperties": [
           {
             "name": "Size",
@@ -10618,6 +10644,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 8,
+        "defaultVariant": "State=selected",
         "variantProperties": [
           {
             "name": "State",
@@ -12022,6 +12049,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 21,
+        "defaultVariant": "Size=md, State=empty",
         "variantProperties": [
           {
             "name": "Size",
@@ -12415,6 +12443,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 33,
+        "defaultVariant": "Size=md, State=empty",
         "variantProperties": [
           {
             "name": "Size",
@@ -12904,6 +12933,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 33,
+        "defaultVariant": "Size=md, State=empty",
         "variantProperties": [
           {
             "name": "Size",
@@ -13611,6 +13641,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 4,
+        "defaultVariant": "Presentation=center, Dismissable=true",
         "variantProperties": [
           {
             "name": "Presentation",
@@ -14041,6 +14072,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 8,
+        "defaultVariant": "Expanded=false, State=default",
         "variantProperties": [
           {
             "name": "Expanded",
@@ -14179,6 +14211,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 7,
+        "defaultVariant": "Expansion=none, State=default",
         "variantProperties": [
           {
             "name": "Expansion",
@@ -14419,6 +14452,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 4,
+        "defaultVariant": "State=idle",
         "variantProperties": [
           {
             "name": "State",
@@ -14532,6 +14566,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 5,
+        "defaultVariant": "State=idle",
         "variantProperties": [
           {
             "name": "State",
@@ -14663,6 +14698,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 4,
+        "defaultVariant": "State=idle",
         "variantProperties": [
           {
             "name": "State",
@@ -14910,6 +14946,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 28,
+        "defaultVariant": "Layout=stack-vertical, State=idle",
         "variantProperties": [
           {
             "name": "Layout",
@@ -15216,6 +15253,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 1,
+        "defaultVariant": "Default=Default",
         "variantProperties": [
           {
             "name": "Default",
@@ -15477,6 +15515,7 @@
         "private": true,
         "kind": "set",
         "variantCount": 16,
+        "defaultVariant": "Variant=inverse, Layout=desktop, State=default",
         "variantProperties": [
           {
             "name": "Variant",
@@ -16075,6 +16114,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 210,
+        "defaultVariant": "Kind=ghost, Size=md, State=idle",
         "variantProperties": [
           {
             "name": "Kind",
@@ -16240,6 +16280,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 21,
+        "defaultVariant": "Radius=none, Fit=cover, Source=primary",
         "variantProperties": [
           {
             "name": "Radius",
@@ -16307,6 +16348,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 36,
+        "defaultVariant": "Size=md, Content=empty, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -16561,6 +16603,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 51,
+        "defaultVariant": "Size=md, Placement=inline, State=empty",
         "variantProperties": [
           {
             "name": "Size",
@@ -16829,6 +16872,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 6,
+        "defaultVariant": "Position=first, Loop=false",
         "variantProperties": [
           {
             "name": "Position",
@@ -17224,6 +17268,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 10,
+        "defaultVariant": "Current=false, State=idle",
         "variantProperties": [
           {
             "name": "Current",
@@ -17327,6 +17372,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 28,
+        "defaultVariant": "Layout=stack-vertical, State=idle",
         "variantProperties": [
           {
             "name": "Layout",
@@ -17575,6 +17621,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 2,
+        "defaultVariant": "State=content",
         "variantProperties": [
           {
             "name": "State",
@@ -17937,6 +17984,7 @@
         "private": true,
         "kind": "set",
         "variantCount": 9,
+        "defaultVariant": "Composition=standalone, State=default",
         "variantProperties": [
           {
             "name": "Composition",
@@ -18138,6 +18186,7 @@
         "private": true,
         "kind": "set",
         "variantCount": 12,
+        "defaultVariant": "Indicator=none, State=default",
         "variantProperties": [
           {
             "name": "Indicator",
@@ -18247,6 +18296,7 @@
         "private": true,
         "kind": "set",
         "variantCount": 30,
+        "defaultVariant": "Sender=assistant, Sources=collapsed, State=idle",
         "variantProperties": [
           {
             "name": "Sender",
@@ -18726,6 +18776,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 4,
+        "defaultVariant": "Reading=0",
         "variantProperties": [
           {
             "name": "Reading",
@@ -18895,6 +18946,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 39,
+        "defaultVariant": "Size=md, State=default, Search=true, Footer=true",
         "variantProperties": [
           {
             "name": "Size",
@@ -19225,6 +19277,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 66,
+        "defaultVariant": "Size=md, Format=decimal, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -19639,6 +19692,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 21,
+        "defaultVariant": "Size=md, State=empty",
         "variantProperties": [
           {
             "name": "Size",
@@ -19941,6 +19995,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 3,
+        "defaultVariant": "Default=Default",
         "variantProperties": [
           {
             "name": "Default",
@@ -20046,6 +20101,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 1,
+        "defaultVariant": "Default=Default",
         "variantProperties": [
           {
             "name": "Default",
@@ -20160,6 +20216,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 4,
+        "defaultVariant": "State=indeterminate",
         "variantProperties": [
           {
             "name": "State",
@@ -20362,6 +20419,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 12,
+        "defaultVariant": "Size=md, State=indeterminate",
         "variantProperties": [
           {
             "name": "Size",
@@ -20489,6 +20547,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 11,
+        "defaultVariant": "State=empty",
         "variantProperties": [
           {
             "name": "State",
@@ -20915,6 +20974,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 36,
+        "defaultVariant": "Size=md, Selected=false, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -21111,6 +21171,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 72,
+        "defaultVariant": "Size=md, Orientation=vertical, Value=none, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -21397,6 +21458,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 9,
+        "defaultVariant": "State=empty",
         "variantProperties": [
           {
             "name": "State",
@@ -23861,6 +23923,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 8,
+        "defaultVariant": "Orientation=horizontal, State=idle",
         "variantProperties": [
           {
             "name": "Orientation",
@@ -24007,6 +24070,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 45,
+        "defaultVariant": "Size=md, Content=empty, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -24272,6 +24336,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 33,
+        "defaultVariant": "Size=md, State=default",
         "variantProperties": [
           {
             "name": "Size",
@@ -24556,6 +24621,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 30,
+        "defaultVariant": "Size=md, NativeSize=browser-default, Multiple=false, State=default",
         "variantProperties": [
           {
             "name": "Size",
@@ -24841,6 +24907,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 2,
+        "defaultVariant": "Orientation=horizontal",
         "variantProperties": [
           {
             "name": "Orientation",
@@ -24884,6 +24951,7 @@
         "private": true,
         "kind": "set",
         "variantCount": 26,
+        "defaultVariant": "Density=default, Layout=expanded, State=default",
         "variantProperties": [
           {
             "name": "Density",
@@ -26684,6 +26752,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 6,
+        "defaultVariant": "Part=composition, Size=default",
         "variantProperties": [
           {
             "name": "Part",
@@ -26847,6 +26916,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 24,
+        "defaultVariant": "Orientation=horizontal, Value=0, State=idle",
         "variantProperties": [
           {
             "name": "Orientation",
@@ -27093,6 +27163,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 42,
+        "defaultVariant": "Size=md, Selected=false, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -27312,6 +27383,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 42,
+        "defaultVariant": "Size=md, Checked=false, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -27529,6 +27601,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 48,
+        "defaultVariant": "Sort=unsorted, Selection=none, State=idle",
         "variantProperties": [
           {
             "name": "Sort",
@@ -28013,6 +28086,7 @@
         "private": true,
         "kind": "set",
         "variantCount": 12,
+        "defaultVariant": "Orientation=horizontal, Size=sm, Edge=before",
         "variantProperties": [
           {
             "name": "Orientation",
@@ -28087,6 +28161,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 180,
+        "defaultVariant": "Appearance=underline, Orientation=horizontal, Size=sm, State=default, Selected=false",
         "variantProperties": [
           {
             "name": "Appearance",
@@ -28216,6 +28291,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 24,
+        "defaultVariant": "Kind=underline, Orientation=horizontal, Size=md",
         "variantProperties": [
           {
             "name": "Kind",
@@ -28535,6 +28611,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 792,
+        "defaultVariant": "Kind=soft, Colour=neutral, State=idle",
         "variantProperties": [
           {
             "name": "Kind",
@@ -28740,6 +28817,7 @@
         "private": true,
         "kind": "set",
         "variantCount": 3,
+        "defaultVariant": "State=idle",
         "variantProperties": [
           {
             "name": "State",
@@ -29008,6 +29086,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 33,
+        "defaultVariant": "Size=md, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -29296,6 +29375,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 52,
+        "defaultVariant": "Role=body, Size=md, Color=default, Overflow=wrap",
         "variantProperties": [
           {
             "name": "Role",
@@ -29412,6 +29492,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 36,
+        "defaultVariant": "Size=md, Content=empty, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -29773,6 +29854,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 43,
+        "defaultVariant": "Toolbar=simple, State=empty",
         "variantProperties": [
           {
             "name": "Toolbar",
@@ -30467,6 +30549,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 54,
+        "defaultVariant": "Size=md, Content=empty, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -30726,6 +30809,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 22,
+        "defaultVariant": "State=empty, Selected theme=none, Random=true",
         "variantProperties": [
           {
             "name": "State",
@@ -31986,6 +32070,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 21,
+        "defaultVariant": "Size=md, State=empty",
         "variantProperties": [
           {
             "name": "Size",
@@ -32331,6 +32416,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 16,
+        "defaultVariant": "Variant=neutral, State=visible",
         "variantProperties": [
           {
             "name": "Variant",
@@ -32703,6 +32789,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 60,
+        "defaultVariant": "Kind=default, Size=md, Selected=false, State=idle",
         "variantProperties": [
           {
             "name": "Kind",
@@ -32841,6 +32928,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 90,
+        "defaultVariant": "Size=md, Orientation=horizontal, Selection=single-empty, State=idle",
         "variantProperties": [
           {
             "name": "Size",
@@ -33022,6 +33110,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 5,
+        "defaultVariant": "State=empty",
         "variantProperties": [
           {
             "name": "State",
@@ -33205,6 +33294,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 16,
+        "defaultVariant": "Variant=contained, Orientation=horizontal, State=default",
         "variantProperties": [
           {
             "name": "Variant",
@@ -33435,6 +33525,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 1,
+        "defaultVariant": "Default=Default",
         "variantProperties": [
           {
             "name": "Default",
@@ -33520,6 +33611,7 @@
         "private": false,
         "kind": "set",
         "variantCount": 18,
+        "defaultVariant": "Expansion=collapsed, State=idle",
         "variantProperties": [
           {
             "name": "Expansion",
@@ -33717,6 +33809,7 @@
         "private": true,
         "kind": "set",
         "variantCount": 9,
+        "defaultVariant": "State=idle",
         "variantProperties": [
           {
             "name": "State",

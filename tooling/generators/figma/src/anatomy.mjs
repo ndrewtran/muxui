@@ -100,11 +100,14 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 /**
  * @typedef {string
  *   | { prop: string, name?: string, values?: string[], default?: string }
- *   | { name: string, values: Record<string, Record<string, unknown>> }} AxisSpec
+ *   | { name: string, values: Record<string, Record<string, unknown>>, default?: string }} AxisSpec
  *   A catalog prop (its name capitalised unless `name` is given; `values`
- *   picks and orders a subset, the first being the default; `default` names
- *   the leading value of a prop the catalog states no default for), or a
- *   record axis mapping each value to fixture props.
+ *   picks and orders a subset; `default` names the default variant's value,
+ *   which without `values` leads and must be given when the catalog states
+ *   no default), or a record axis mapping each value to fixture props. With
+ *   `values`, the default is `default`, else the catalog default when listed,
+ *   else the first value: the library lists Size as sm, md, lg with md as the
+ *   default variant's.
  */
 /**
  * @typedef {{
@@ -287,12 +290,13 @@ function validateComponent(component, fail) {
       if (axis.values !== undefined && (!Array.isArray(axis.values) || axis.values.length === 0 || axis.values.some((value) => typeof value !== 'string') || new Set(axis.values).size !== axis.values.length)) {
         fail(`${at}.values`, 'must list distinct string values');
       }
-      if (axis.default !== undefined && (typeof axis.default !== 'string' || axis.values !== undefined)) fail(`${at}.default`, 'must be a string, and not given with values (the first value leads)');
+      if (axis.default !== undefined && (typeof axis.default !== 'string' || (axis.values !== undefined && !axis.values.includes(axis.default)))) fail(`${at}.default`, 'must be a string, and one of values when both are given');
       return claim(axis.name ?? axis.prop[0].toUpperCase() + axis.prop.slice(1), at);
     }
     if (!isObject(axis.values) || Object.keys(axis.values).length < 2 || Object.values(axis.values).some((props) => !isObject(props))) {
       fail(`${at}.values`, 'a record axis must map at least two values to fixture props');
     }
+    if (axis.default !== undefined && !Object.hasOwn(axis.values, axis.default)) fail(`${at}.default`, 'must be one of the record axis values');
     return claim(axis.name, at);
   });
   validateStates(component, fail);
@@ -485,7 +489,8 @@ function unionValues(source, type, seen) {
  * web.react prop of the family's catalog record: its listed `values`, or the
  * default first and then the remaining finite values in declaration order. A
  * record axis keeps its own values. Each axis has a `key` (prop, or lower-case
- * name), a Figma `name` and its `values`; a record axis also maps values to `props`.
+ * name), a Figma `name`, its `values` and the `default` variant's value; a
+ * record axis also maps values to `props`.
  * @param {string} family
  * @param {Component} component
  * @param {{ catalogRecord: any, reactTypes: string }} sources
@@ -497,7 +502,7 @@ export function resolveAxes(family, component, { catalogRecord, reactTypes }) {
   if (!api) throw new AnatomyError(family, 'family', 'catalog record has no web.react binding');
   const axes = component.axes.map((spec) => {
     if (typeof spec !== 'string' && spec.prop === undefined) {
-      return { key: axisKey(spec.name), name: spec.name, values: Object.keys(spec.values), props: spec.values };
+      return { key: axisKey(spec.name), name: spec.name, values: Object.keys(spec.values), default: spec.default ?? Object.keys(spec.values)[0], props: spec.values };
     }
     const { prop, name, values: listed, default: named } = typeof spec === 'string' ? { prop: spec } : spec;
     if (!api.props.includes(prop)) fail(`axes.${prop}`, `is not a web.react prop in the catalog record (${api.props.join(', ')})`);
@@ -510,14 +515,15 @@ export function resolveAxes(family, component, { catalogRecord, reactTypes }) {
     if (listed) {
       const unknown = listed.filter((value) => !values.includes(value));
       if (unknown.length) fail(`axes.${prop}.values`, `${unknown.join(', ')} is not a React value (${values.join(', ')})`);
-      return { key: prop, prop, name: figmaName, values: listed };
+      const catalogListed = listed.includes(api.defaults?.[prop]) ? api.defaults[prop] : undefined;
+      return { key: prop, prop, name: figmaName, values: listed, default: named ?? catalogListed ?? listed[0] };
     }
     const catalogDefault = api.defaults?.[prop];
     if (catalogDefault !== undefined && named !== undefined) fail(`axes.${prop}.default`, 'restates a default the catalog record states');
     const fallback = catalogDefault ?? named;
     if (typeof fallback !== 'string') fail(`axes.${prop}`, 'has no string default in the catalog record or the anatomy');
     if (!values.includes(fallback)) fail(`axes.${prop}`, `${catalogDefault === undefined ? 'anatomy' : 'catalog'} default ${fallback} is not a React value (${values.join(', ')})`);
-    return { key: prop, prop, name: figmaName, values: [fallback, ...values.filter((value) => value !== fallback)] };
+    return { key: prop, prop, name: figmaName, values: [fallback, ...values.filter((value) => value !== fallback)], default: fallback };
   });
   const keys = axes.map(({ key }) => key);
   const repeated = keys.find((key, index) => keys.indexOf(key) !== index);
@@ -561,7 +567,8 @@ function setKey(family, component, catalogRecord) {
  * Validate an anatomy record against its catalog record and React types, then
  * expand each component's variants in axis order, then state. Returns one
  * resolved set per component: `key` identifies it in the spec and in
- * measurements, `anatomy` is the component record.
+ * measurements, `anatomy` is the component record, and `defaultVariant` is
+ * the variant Figma shows for an instance.
  * @param {Anatomy} anatomy
  * @param {{ catalogRecord: any, reactTypes: string }} sources
  */
@@ -600,6 +607,9 @@ export function resolveAnatomy(anatomy, sources) {
       }
     }
     if (variants.length === 0) fail('exclude', 'excludes every variant');
+    // Figma's default variant: every axis at its default, in the rest state.
+    const defaultVariant = variants.find((variant) => axes.every((axis) => variant.axes[axis.key] === axis.default) && variant.state === (states.length ? states[0].name : undefined));
+    if (!defaultVariant) fail('exclude', 'excludes the default variant (every axis at its default, in the rest state)');
     for (const key of component.preview ?? []) {
       if (!variants.some((variant) => variant.key === key)) fail('preview', `${key} is not a variant key`);
     }
@@ -644,6 +654,7 @@ export function resolveAnatomy(anatomy, sources) {
       axes,
       states: states.map(({ name }) => name),
       variants,
+      defaultVariant,
     };
   });
 }

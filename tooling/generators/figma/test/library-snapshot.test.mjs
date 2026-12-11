@@ -16,7 +16,7 @@ const bindingFields = [
 ];
 const KEYS = {
   snapshot: ['format', 'families'],
-  set: ['name', 'occurrence', 'private', 'kind', 'variantCount', 'variantProperties', 'componentProperties', 'instances', 'modes', 'propertyReferences', 'nestedModes', 'nestedModeOverrides', 'modeCollections', 'controls', 'layout', 'bindings'],
+  set: ['name', 'occurrence', 'private', 'kind', 'variantCount', 'defaultVariant', 'variantProperties', 'componentProperties', 'instances', 'modes', 'propertyReferences', 'nestedModes', 'nestedModeOverrides', 'modeCollections', 'controls', 'layout', 'bindings'],
   variantProperties: ['name', 'values'],
   componentProperties: ['name', 'type', 'default', 'preferred'],
   instances: ['path', 'of', 'exposed'],

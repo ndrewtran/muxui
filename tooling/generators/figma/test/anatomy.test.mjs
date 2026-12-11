@@ -116,11 +116,13 @@ test('axes come from the catalog record and its derived API or React types, name
   const component = syntheticAnatomy().components[0];
   const axes = (axisSpecs, record = catalogRecord, types = reactTypes) => resolveAxes('button', { ...component, axes: axisSpecs }, { catalogRecord: record, reactTypes: types });
   const axisError = (axisSpecs, pattern, record, types) => assert.throws(() => axes(axisSpecs, record, types), isAnatomyError(pattern));
-  assert.deepEqual(axes(['variant']), [{ key: 'variant', prop: 'variant', name: 'Variant', values: ['primary', 'ghost'] }]);
-  // A Figma name and a value subset in the record's order; the first value leads.
-  assert.deepEqual(axes([{ prop: 'variant', name: 'Kind', values: ['ghost'] }]), [{ key: 'variant', prop: 'variant', name: 'Kind', values: ['ghost'] }]);
-  // A record axis maps its values to fixture props and is keyed by its lower-case name.
-  assert.deepEqual(axes([{ name: 'Show label', values: { false: {}, true: { label: 'Label' } } }]), [{ key: 'show-label', name: 'Show label', values: ['false', 'true'], props: { false: {}, true: { label: 'Label' } } }]);
+  assert.deepEqual(axes(['variant']), [{ key: 'variant', prop: 'variant', name: 'Variant', values: ['primary', 'ghost'], default: 'primary' }]);
+  // A Figma name and a value subset in the record's order; the catalog default stays the default when listed, else the first value.
+  assert.deepEqual(axes([{ prop: 'variant', name: 'Kind', values: ['ghost', 'primary'] }]), [{ key: 'variant', prop: 'variant', name: 'Kind', values: ['ghost', 'primary'], default: 'primary' }]);
+  assert.deepEqual(axes([{ prop: 'variant', name: 'Kind', values: ['ghost'] }])[0].default, 'ghost');
+  // A record axis maps its values to fixture props and is keyed by its lower-case name; `default` names another default.
+  assert.deepEqual(axes([{ name: 'Show label', values: { false: {}, true: { label: 'Label' } } }]), [{ key: 'show-label', name: 'Show label', values: ['false', 'true'], default: 'false', props: { false: {}, true: { label: 'Label' } } }]);
+  assert.equal(axes([{ name: 'Show label', values: { false: {}, true: { label: 'Label' } }, default: 'true' }])[0].default, 'true');
   axisError(['size'], /button\.Button\.axes\.size: is not a web\.react prop in the catalog record/u);
   axisError([{ prop: 'variant', values: ['primary', 'danger'] }], /button\.Button\.axes\.variant\.values: danger is not a React value/u);
   axisError(['variant', { name: 'Variant', values: { a: {}, b: {} } }], /button\.Button\.axes: two axes share the key variant/u);
@@ -151,7 +153,12 @@ test('an axis the catalog states no default for leads with the record\'s default
   error('variant', /button\.Button\.axes\.variant: has no string default in the catalog record or the anatomy/u);
   error({ prop: 'variant', default: 'danger' }, /button\.Button\.axes\.variant: anatomy default danger is not a React value/u);
   error({ prop: 'variant', default: 'ghost' }, /button\.Button\.axes\.variant\.default: restates a default the catalog record states/u, catalogRecord);
-  rejects(withComponent(() => ({ axes: [{ prop: 'variant', default: 'ghost', values: ['ghost'] }] })), /axes\[0\]\.default: must be a string, and not given with values/u);
+  rejects(withComponent(() => ({ axes: [{ prop: 'variant', default: 'danger', values: ['ghost'] }] })), /axes\[0\]\.default: must be a string, and one of values when both are given/u);
+  rejects(withComponent(() => ({ axes: [{ name: 'Selected', values: { false: {}, true: {} }, default: 'maybe' }] })), /axes\[0\]\.default: must be one of the record axis values/u);
+  // The set's default variant has every axis at its default, in the rest state; an exclude may not remove it.
+  const set = resolveOne(withComponent(() => ({ axes: [{ prop: 'variant', values: ['ghost', 'primary'] }], preview: [] })));
+  assert.equal(set.defaultVariant.key, 'variant=primary,state=rest');
+  assert.throws(() => resolveOne(withComponent(() => ({ exclude: (variant) => variant.axes.variant === 'primary', preview: [] }))), isAnatomyError(/button\.Button\.exclude: excludes the default variant/u));
 });
 
 test('instance parts name a record\'s component or a Lucide icon, and glyph names follow the icon', () => {

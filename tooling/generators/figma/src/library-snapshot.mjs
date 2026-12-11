@@ -223,7 +223,7 @@ export function reduceLibraryExport(exports, pageFamilies) {
       name: entry.name,
       private: entry.private,
       kind: entry.type === 'COMPONENT' ? 'component' : 'set',
-      ...(entry.type === 'COMPONENT_SET' ? { variantCount: entry.variantCount } : {}),
+      ...(entry.type === 'COMPONENT_SET' ? { variantCount: entry.variantCount, defaultVariant: defaultVariantName(entry) } : {}),
       variantProperties: entry.variantProperties.map(({ name, values }) => ({ name, values: [...values] })),
       componentProperties,
       instances: numberRepeatedPaths(entry.instances.map((instance) => ({ path: [...instance.path], of: of(instance.component, instance.componentId), ...(instance.exposed ? { exposed: true } : {}) }))).sort(byJson),
@@ -244,6 +244,14 @@ export function reduceLibraryExport(exports, pageFamilies) {
     (families[family] ??= []).push(set);
   }
   return { format: SNAPSHOT_FORMAT, families: Object.fromEntries(Object.entries(families).sort(([left], [right]) => compareText(left, right)).map(([family, sets]) => [family, numberRepeatedNames(sets)])) };
+}
+
+/** A set's default variant by name (`Size=md, State=idle`), from each variant property's default. */
+function defaultVariantName({ name: setName, variantProperties }) {
+  return variantProperties.map(({ name: property, default: value }) => {
+    if (typeof value !== 'string') throw new Error(`${setName}: variant property ${property} has no default`);
+    return `${property}=${value}`;
+  }).join(', ');
 }
 
 /**
@@ -296,8 +304,8 @@ function byJson(left, right) {
 
 /**
  * The generator's plan in snapshot shape, from resolved sets: names and
- * privacy, variant count and properties, component properties, and the
- * default variant's nested instances (slot default content included),
+ * privacy, variant count, default variant and properties, component
+ * properties, and the default variant's nested instances (slot default content included),
  * explicit modes and property references, with paths as arrays of layer
  * names. TEXT layers are named `text[n]` as the snapshot names them: by
  * position, in document order, among the present TEXT parts whose parent has
@@ -307,8 +315,7 @@ function byJson(left, right) {
  */
 export function structureFromSets(resolvedSets) {
   const families = {};
-  for (const { family, name, private: isPrivate, anatomy, axes, states, variants } of resolvedSets) {
-    const variant = variants[0];
+  for (const { family, name, private: isPrivate, anatomy, axes, states, variants, defaultVariant: variant } of resolvedSets) {
     const parts = new Map(anatomy.parts.map((part) => [part.id, part]));
     const present = anatomy.parts.filter((part) => partPresent(part, variant));
     // Document order: depth first, siblings in record order, as the applier appends them.
@@ -355,7 +362,7 @@ export function structureFromSets(resolvedSets) {
       name,
       private: isPrivate,
       kind,
-      ...(kind === 'set' ? { variantCount: variants.length } : {}),
+      ...(kind === 'set' ? { variantCount: variants.length, defaultVariant: variant.name } : {}),
       variantProperties,
       componentProperties,
       instances: numberRepeatedPaths(instances).sort(byJson),
@@ -383,7 +390,7 @@ export function structureFromSets(resolvedSets) {
 /**
  * Structure differences between the generator's plan and the library
  * snapshot, per family: a set on one side only (`set`), and per set
- * `private`, `kind`, `variantCount`, `variantProperty:<name>`,
+ * `private`, `kind`, `variantCount`, `defaultVariant`, `variantProperty:<name>`,
  * `variantProperties.order`, `componentProperty:<name>`, `instances`, `modes`
  * and `propertyReferences`. Sets are keyed by `setKey`, so repeated names stay
  * apart. `library` and
@@ -403,7 +410,7 @@ export function compareStructure(plan, snapshot, { families = Object.keys(plan.f
         add(family, name, 'set', want && name, have && name);
         continue;
       }
-      for (const field of ['private', 'kind', 'variantCount', 'instances', 'modes', 'propertyReferences']) if (differ(want[field], have[field])) add(family, name, field, want[field], have[field]);
+      for (const field of ['private', 'kind', 'variantCount', 'defaultVariant', 'instances', 'modes', 'propertyReferences']) if (differ(want[field], have[field])) add(family, name, field, want[field], have[field]);
       const byName = (list) => new Map(list.map((item) => [item.name, item]));
       const [wantVariants, haveVariants] = [byName(want.variantProperties), byName(have.variantProperties)];
       for (const property of new Set([...wantVariants.keys(), ...haveVariants.keys()])) {
