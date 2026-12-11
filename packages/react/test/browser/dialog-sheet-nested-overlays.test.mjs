@@ -33,7 +33,7 @@ for (const engine of browserEngines()) {
 
       await t.test('a Popover opened while the sheet slides in follows its trigger to rest', () => withPage({}, async (page) => {
         const below = await duringEntry(page, 'nested');
-        assert.ok(below > 40, `the Popover opened while the sheet was still sliding: ${below}`);
+        assert.ok(below > 100, `the Popover opened while the sheet was still well short of rest, far more than the 24 pixels the follow check allows: ${below}`);
         await page.locator('.muxui-popover').waitFor();
         await waitForRest(page);
         await awaitFontsAndFrames(page);
@@ -64,7 +64,7 @@ for (const engine of browserEngines()) {
         assert.deepEqual(await resizes(), { window: 0, viewport: 0 }, 'a sheet with nothing open inside it');
         await waitForFocus(page, 'trigger');
         const below = await duringEntry(page, 'nested');
-        assert.ok(below > 40, `the Popover opened while the sheet was still sliding: ${below}`);
+        assert.ok(below > 100, `the Popover opened while the sheet was still well short of rest, far more than the 24 pixels the follow check allows: ${below}`);
         await page.locator('.muxui-popover').waitFor();
         await waitForRest(page);
         await awaitFontsAndFrames(page);

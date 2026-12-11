@@ -43,12 +43,17 @@ const page = (fixture) => pageShell({
 });
 
 // The parts that morph: the disc grows, the mask's circle slides in to bite the crescent, and the rays turn and fade.
-async function glyph(page) {
-  return page.locator('.muxui-color-mode-toggle').evaluate((node) => {
+// Given `leaving`, a disc transform, it waits frame by frame until the disc has left it and returns that same frame's reading,
+// so a slow machine that paints the first moving frame late cannot be read as a disc that never moves.
+async function glyph(page, leaving) {
+  const reading = await page.waitForFunction((leaving) => {
+    const node = document.querySelector('.muxui-color-mode-toggle');
     const style = (part) => getComputedStyle(node.querySelector(`.muxui-color-mode-toggle__${part}`));
-    return { disc: style('disc').transform, bite: style('bite').transform, rays: `${style('rays').transform} ${style('rays').opacity}`, duration: style('disc').transitionDuration.split(', ')[0],
+    const read = { disc: style('disc').transform, bite: style('bite').transform, rays: `${style('rays').transform} ${style('rays').opacity}`, duration: style('disc').transitionDuration.split(', ')[0],
       animations: node.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length };
-  });
+    return (leaving === undefined || read.disc !== leaving) && read;
+  }, leaving, { timeout: 5_000 });
+  return reading.jsonValue();
 }
 
 async function settled(page) {
@@ -101,9 +106,9 @@ test('ColorModeToggle preserves full glyph motion and snaps system, self and anc
     const light = await glyph(tab);
     assert.equal(light.duration, '0.4s');
     await toggle.press('Space');
-    await nextFrame(tab);
-    const moving = await glyph(tab);
-    assert.notEqual(moving.disc, light.disc);
+    // A disc that never moves times out here and falls back to a plain reading, which the next line rejects.
+    const moving = await glyph(tab, light.disc).catch(() => glyph(tab));
+    assert.notEqual(moving.disc, light.disc, 'the disc leaves the sun');
     assert.ok(moving.animations > 0, 'the native glyph transition runs');
     await settled(tab);
     const dark = await glyph(tab);
