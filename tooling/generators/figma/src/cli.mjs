@@ -14,20 +14,41 @@
  *   pnpm --filter @muxui/figma figma:components report
  *   pnpm --filter @muxui/figma figma:components plan
  *   pnpm --filter @muxui/figma figma:components batch <n|all> [--out <folder>]
+ *   pnpm --filter @muxui/figma figma:components parity [<family>...]
+ *
+ * `parity` prints, one per line, every structure and value difference with
+ * the library snapshot that no exception excuses, in the exceptions files'
+ * shape (fill in the reason), then the sets whose default variant could not
+ * be measured. It needs no sandbox key.
  *
  * Requires `pnpm generate --package @muxui/react` and Chrome (or
  * MUXUI_CHROME_EXECUTABLE), as the React browser tests do.
  */
+import { readFile } from 'node:fs/promises';
 import { anatomies } from './anatomy/index.mjs';
 import { loadAnatomySources, resolveAnatomy } from './anatomy.mjs';
 import { assertModeConsistency, auditSummary } from './audit.mjs';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { planComponentBatches, writeBatchScripts } from './batches.mjs';
+import { LIBRARY_EXCEPTIONS } from './library-exceptions/index.mjs';
+import { applyExceptions, compareStructure, structureFromSets } from './library-snapshot.mjs';
+import { compareValues, defaultVariantValues } from './library-values.mjs';
 import { loadTokenSource, measureFamilies } from './measure.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
 
-const usage = 'usage: figma:components report | plan | batch <n|all> [--out <folder>]';
+const usage = 'usage: figma:components report | plan | batch <n|all> [--out <folder>] | parity [<family>...]';
 const [command = 'report', argument, flag, out] = process.argv.slice(2);
+if (command === 'parity') {
+  const families = process.argv.slice(3);
+  const resolvedSets = [];
+  for (const anatomy of anatomies.filter(({ family }) => !families.length || families.includes(family))) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
+  const snapshot = JSON.parse(await readFile(new URL('../test/fixtures/library-structure.json', import.meta.url), 'utf8'));
+  const { plan, failures } = await defaultVariantValues(resolvedSets);
+  const differences = [...compareStructure(structureFromSets(resolvedSets), snapshot), ...compareValues(plan, snapshot)];
+  for (const difference of applyExceptions(differences, LIBRARY_EXCEPTIONS).remaining) console.log(`${JSON.stringify({ ...difference, reason: '', issue: 534 })},`);
+  for (const [family, errors] of Object.entries(failures)) console.error(`${family} cannot be measured:\n  ${errors.join('\n  ')}`);
+  process.exit(Object.keys(failures).length ? 1 : 0);
+}
 if (!['report', 'plan', 'batch'].includes(command) || (flag !== undefined && (flag !== '--out' || !out))) {
   console.error(usage);
   process.exit(2);

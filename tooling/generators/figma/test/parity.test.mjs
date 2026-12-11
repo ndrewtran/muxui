@@ -210,7 +210,7 @@ test('value parity compares the default variant\'s root layout and each own laye
     measurements: [{ family: 'button', variants: [{ key, parts: { root: { rect: { [DEFAULT_MODE]: { width: 300, height: 40.4 } } } } }] }],
     exported,
   });
-  assert.deepEqual(plan.families.button[0].layout, { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320, height: 40.4, rendered: { width: false, height: true } });
+  assert.deepEqual(plan.families.button[0].layout, { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320, height: 40.4, rendered: { width: false } });
   assert.deepEqual(Object.keys(plan.families.button[0].bindings), ['', 'item > text[0]', 'item > text[1]']);
   const paint = (bound) => ({ type: 'SOLID', bound });
   const snapshot = { families: { button: [{
@@ -224,10 +224,12 @@ test('value parity compares the default variant\'s root layout and each own laye
       ],
     },
   }] } };
-  // A rendered height is compared with a hugging library height, never with a fixed one.
+  // A rendered width is compared with a hugging library width, never with a fixed one; a height always is.
   const fixed = structuredClone(snapshot);
-  fixed.families.button[0].layout.sizing = ['FIXED', 'FIXED'];
-  assert.deepEqual(compareValues(plan, fixed).filter(({ field }) => field.startsWith('layout.')).map(({ field }) => field), ['layout.sizing']);
+  Object.assign(fixed.families.button[0].layout, { sizing: ['FIXED', 'FIXED'], width: 100 });
+  plan.families.button[0].layout.rendered.width = true;
+  assert.deepEqual(compareValues(plan, fixed).filter(({ field }) => field.startsWith('layout.')).map(({ field }) => field), ['layout.sizing', 'layout.height']);
+  plan.families.button[0].layout.rendered.width = false;
   assert.deepEqual(compareValues(plan, snapshot).map(({ field, library, generator }) => [field, library, generator]), [
     ['layout.height', 42, 40],
     ['bindings:item > text[0]', { fills: ['Colour/content/default'], textStyle: 'Text/S' }, { fills: ['Colour/component/button/background'], textStyle: 'Text/S' }],

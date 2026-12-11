@@ -12,8 +12,11 @@
  * sizes and text. Layers inside instances, the instances themselves and
  * effects are not compared.
  */
-import { DEFAULT_MODE } from './measure.mjs';
+import { compileFigmaExport } from '@muxui/tokens/figma';
+import { partPresent } from './anatomy.mjs';
 import { variableNames } from './batches.mjs';
+import { DEFAULT_MODE, loadTokenSource, measureFamilies } from './measure.mjs';
+import { compileComponentSpec } from './spec.mjs';
 
 const SIDES = ['top', 'right', 'bottom', 'left'];
 const CORNERS = [['topLeft', 'topLeftRadius'], ['topRight', 'topRightRadius'], ['bottomRight', 'bottomRightRadius'], ['bottomLeft', 'bottomLeftRadius']];
@@ -131,8 +134,8 @@ export function valuesFromSpec({ resolvedSets, spec, measurements, exported }) {
       sizing: [fixed('width') ? 'FIXED' : 'HUG', fixed('height') ? 'FIXED' : 'HUG'],
       width: round(number(node.width) ?? rect?.width),
       height: round(number(node.height) ?? rect?.height),
-      // Sizes taken from the rendered fixture depend on its sample text.
-      rendered: { width: node.width === undefined, height: node.height === undefined },
+      // A width taken from the rendered fixture depends on the length of its sample text.
+      rendered: { width: node.width === undefined },
     };
     const bindings = Object.fromEntries(layerBindings(node, context).filter(({ bindings }) => bindings).map(({ path, bindings }) => [path.join(' > '), bindings]));
     (families[resolved.family] ??= []).push({ name: resolved.name, layout, bindings });
@@ -152,9 +155,9 @@ function librarySet(set) {
 /**
  * Value differences per set present on both sides: `layout.direction`,
  * `layout.gap`, `layout.padding`, `layout.sizing`, `layout.width` and
- * `layout.height` (sizes within 1 px, reported to the whole pixel; a size
+ * `layout.height` (sizes within 1 px, reported to the whole pixel; a width
  * the generator takes from the rendered sample text is compared only with a
- * library size that hugs too), then
+ * library width that hugs too), then
  * `bindings` for the root layer and `bindings:<path>` for each other layer,
  * with each side's value (null when absent). Sets only one side has are
  * structure differences, left out here.
@@ -177,7 +180,7 @@ export function compareValues(plan, snapshot, { families = Object.keys(plan.fami
       if (padding[0].length !== padding[1].length || padding[0].some((value, index) => !near(value, padding[1][index], 0.01))) add('layout.padding', wantLayout.padding, haveLayout.padding);
       if (JSON.stringify(wantLayout.sizing ?? null) !== JSON.stringify(haveLayout.sizing ?? null)) add('layout.sizing', wantLayout.sizing, haveLayout.sizing);
       for (const [axis, field] of ['width', 'height'].entries()) {
-        // A size the library fixes by hand and the generator only renders from sample text is not compared: sizing differs, or the frame has no auto layout.
+        // A width the library fixes by hand and the generator renders from sample text is not compared: sizing differs, or the frame has no auto layout.
         if (haveLayout.rendered?.[field] && wantLayout.sizing?.[axis] === 'FIXED') continue;
         if (!near(wantLayout[field], haveLayout[field], 1)) add(`layout.${field}`, wantLayout[field] === undefined ? null : Math.round(wantLayout[field]), haveLayout[field] === undefined ? null : Math.round(haveLayout[field]));
       }
@@ -188,4 +191,35 @@ export function compareValues(plan, snapshot, { families = Object.keys(plan.fami
     }
   }
   return differences;
+}
+
+/**
+ * Measure each resolved set's default variant alone, in Figma's default
+ * modes (whether other modes agree is the mode audit's question), and
+ * describe it as `valuesFromSpec` does. A set that cannot be measured or
+ * compiled is listed under its family in `failures` instead.
+ * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedSets
+ */
+export async function defaultVariantValues(resolvedSets) {
+  const sets = resolvedSets.map((resolved) => {
+    const variant = resolved.defaultVariant;
+    // A TEXT property whose part the default variant does not draw has no measured default text here.
+    const properties = (resolved.anatomy.properties ?? []).filter(({ type, part }) => type !== 'TEXT' || partPresent(resolved.anatomy.parts.find(({ id }) => id === part), variant));
+    return { ...resolved, anatomy: { ...resolved.anatomy, properties, preview: [] }, variants: [variant] };
+  });
+  const measurements = await measureFamilies(sets, { isolate: true, modes: [DEFAULT_MODE] });
+  const { source } = await loadTokenSource();
+  const exported = compileFigmaExport({ source });
+  const failures = {};
+  const plan = { families: {} };
+  for (const [index, set] of sets.entries()) {
+    try {
+      if (measurements[index].error) throw new Error(measurements[index].error);
+      const spec = compileComponentSpec({ resolvedSets: [set], measurements: [measurements[index]], source, exported });
+      for (const [family, values] of Object.entries(valuesFromSpec({ resolvedSets: [set], spec, measurements: [measurements[index]], exported }).families)) (plan.families[family] ??= []).push(...values);
+    } catch (error) {
+      (failures[set.family] ??= []).push(`${set.key}: ${error.message}`);
+    }
+  }
+  return { plan, failures };
 }
