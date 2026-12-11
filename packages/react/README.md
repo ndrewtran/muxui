@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:fcb5c7d928db036ea5530bf857c06226ee6091c868eb6cb96fcb639a5ae7399d -->
+<!-- @generated-content-sha256: sha256:673cb1412dddfab9b4925fbb445400d0aeed95bffb849688af243e8386c61680 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -474,7 +474,10 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - anchorRef positions the Popover against another DOM element, while the trigger still opens it and keeps its accessibility relationships.
 - The Popover's height is held within the visible viewport, less containerPadding and offset, on whichever side it opens, a flipped side included, and the limit follows the visible viewport as it shrinks or grows, keeping a focused control where it was in the Popover.
 - Content taller than that scrolls inside the muxui-popover surface, whose padding scrolls with it so the focus ring of a control at any edge is not clipped.
+- In non-modal mode, a surface whose content scrolls and holds no control that Tab can reach is itself a Tab stop.
+- It stops being one when the content fits or gains such a control.
 - Scrolling past the end of a tall Popover does not scroll the page behind it.
+- Neither does a scroll key pressed on the focused surface at either end: Arrow Up or Down, alone or with Cmd or Option; Page Up or Down; Home or End, alone or with Ctrl; or Space, alone or with Shift.
 - Focus that moves to a control below the fold, by Tab or programmatically, scrolls it into view with room for its focus ring.
 - A Popover whose content fits keeps its size and does not scroll.
 - With modal set to false, the Popover is non-blocking: it has no focus containment, outside-content exclusion, or scroll locking.

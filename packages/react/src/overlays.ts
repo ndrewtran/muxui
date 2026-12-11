@@ -23,7 +23,7 @@ import type { DropEvent } from 'react-aria/useDrop';
 import { FocusableProvider } from 'react-aria/private/interactions/useFocusable';
 // The modality useToastRegion uses; React Aria exports it only from this subpath.
 import { getInteractionModality } from 'react-aria/private/interactions/useFocusVisible';
-import { isFocusable } from 'react-aria/private/utils/isFocusable';
+import { isFocusable, isTabbable } from 'react-aria/private/utils/isFocusable';
 import { runAfterTransition } from 'react-aria/private/utils/runAfterTransition';
 import { Button as MuxUIButton } from './button.ts';
 import { overlayGeometry, normalizeBoolean, normalizeNonNegativeFinite } from './overlay-positioning.mjs';
@@ -742,6 +742,8 @@ function useColorScope(source: () => Element | null, read: (node: Element) => Co
 
 interface PopoverSurfaceProps {
   modal: boolean;
+  /** Whether the Popover is requested open; false while it stays mounted for its exit animation. */
+  open: boolean;
   surfaceRef: RefObject<HTMLElement | null>;
   children?: ReactNode;
   onPointerDownCapture: () => void;
@@ -770,8 +772,85 @@ function revealFocusInScrollPadding(event: FocusEvent<HTMLElement>) {
   if (above || below) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-function PopoverSurface({ modal, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
+/** Whether Tab can reach anything inside `element`. isTabbable counts a control in a disabled fieldset, which Tab skips. */
+function hasTabbable(element: HTMLElement) {
+  for (const node of element.querySelectorAll('*')) {
+    if (isTabbable(node) && !node.matches(':disabled')) return true;
+  }
+  return false;
+}
+
+// Attributes that can change whether a descendant is tabbable; the filter keeps React Aria's data-* churn out.
+// `type` covers an input changing to or from hidden, `controls` a media element gaining or losing its controls.
+const TABBABLE_ATTRIBUTES = ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable', 'class', 'style', 'open', 'type', 'controls'];
+
+/**
+ * Gives a scrolling overlay surface a tab stop while its content overflows and holds nothing Tab can reach (#572), so
+ * the keyboard can reach and scroll it. The surface's height is min(content, the cap React Aria sets), so a change that
+ * crosses the overflow threshold resizes the surface itself and one ResizeObserver on it is enough. Its first report
+ * also corrects a first measure taken before React Aria clamps the positioner.
+ * Only vertical overflow counts: content that overflows only sideways does not create a stop.
+ * A surface given a fixed height is measured the same way, but its box no longer resizes as content crosses the
+ * threshold, so text edited inside an existing node (not observed) updates the stop only at the next resize or
+ * observed mutation.
+ */
+function useScrollTabStop(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [tabStop, setTabStop] = React.useState(false);
+  React.useEffect(() => {
+    const element = ref.current;
+    if (!enabled || !element) return undefined;
+    // One pixel of slack keeps rounding from adding a stop.
+    const update = () => setTabStop(element.scrollHeight - element.clientHeight > 1 && !hasTabbable(element));
+    update();
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    resizeObserver?.observe(element);
+    const mutationObserver = new MutationObserver(update);
+    mutationObserver.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: TABBABLE_ATTRIBUTES });
+    return () => {
+      resizeObserver?.disconnect();
+      mutationObserver.disconnect();
+      setTabStop(false);
+    };
+  }, [ref, enabled]);
+  return enabled && tabStop;
+}
+
+// Which way each key scrolls a focused scroller, and the one modifier (or none, '') it still scrolls with: Cmd or Option
+// with an arrow on macOS (to an end, by a page), Ctrl with Home or End elsewhere. Any other combination, such as
+// Alt+Left (history), Alt+Home (home page) or Ctrl+Page Down (next tab), is not a scroll key. Space scrolls down, and
+// up with Shift; Shift is ignored on the other keys.
+const SCROLL_KEYS = new Map([
+  ['ArrowDown', { direction: 1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['ArrowUp', { direction: -1, modifiers: ['', 'Alt', 'Meta'] }],
+  ['End', { direction: 1, modifiers: ['', 'Control'] }],
+  ['Home', { direction: -1, modifiers: ['', 'Control'] }],
+  ['PageDown', { direction: 1, modifiers: [''] }],
+  ['PageUp', { direction: -1, modifiers: [''] }],
+  [' ', { direction: 1, modifiers: [''] }],
+]);
+
+/** Firefox passes a scroll key pressed on a focused scroller at either end to the page despite overscroll containment,
+ * and React Aria closes a non-modal Popover when the page scrolls, so such a key on the surface itself is cancelled. */
+function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
+  const surface = event.currentTarget;
+  const scrollKey = SCROLL_KEYS.get(event.key);
+  // Two or more held modifiers concatenate to a name no key lists.
+  const modifier = `${event.ctrlKey ? 'Control' : ''}${event.altKey ? 'Alt' : ''}${event.metaKey ? 'Meta' : ''}`;
+  if (event.target !== surface || !scrollKey?.modifiers.includes(modifier)) return;
+  const direction = event.key === ' ' && event.shiftKey ? -1 : scrollKey.direction;
+  const range = surface.scrollHeight - surface.clientHeight;
+  // The same pixel of slack as the Tab stop measure: content that fits is left alone, as the page's own to scroll.
+  if (range <= 1) return;
+  // At a fractional zoom the surface can rest short of the rounded range at its end, so the last 2px count as the end
+  // and a key pressed there does nothing rather than reach the page.
+  if (direction < 0 ? surface.scrollTop <= 2 : surface.scrollTop >= range - 2) event.preventDefault();
+}
+
+function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
   useOpenerFocusFallback();
+  // Only a non-modal surface takes the stop: a modal one already takes focus when it opens. A surface that loses the
+  // stop while focused keeps focus, since only the tab index changes.
+  const tabStop = useScrollTabStop(surfaceRef, !modal && open);
   React.useEffect(() => {
     const surface = surfaceRef.current;
     if (modal && surface && !surface.contains(surface.ownerDocument.activeElement)) {
@@ -780,9 +859,10 @@ function PopoverSurface({ modal, surfaceRef, children, onPointerDownCapture, ...
   }, [modal, surfaceRef]);
   // A stable scope releases containment without resetting consumer content.
   // The enclosing RAC Popover remains the focus-restoration owner.
+  // A modal Popover needs no scroll key handling: React Aria locks the page's scroll while it is open.
   return React.createElement(FocusScope, {
     contain: modal,
-    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding }, children),
+    children: React.createElement('section', { ...props, ref: surfaceRef, role: 'dialog', tabIndex: tabStop ? 0 : -1, onPointerDownCapture, onFocus: revealFocusInScrollPadding, onKeyDown: modal ? undefined : containScrollKeys }, children),
   });
 }
 
@@ -854,6 +934,7 @@ const PopupContent = /*#__PURE__*/ React.forwardRef<HTMLElement, PopupContentPro
     shouldCloseOnInteractOutside: dismissable ? undefined : () => false,
   }, React.createElement(PopoverSurface, {
     modal,
+    open,
     surfaceRef,
     // Capture phase: RAC's usePress stops pointerdown propagation.
     onPointerDownCapture: () => {
