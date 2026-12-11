@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { repositoryRoot, withoutGitRedirects } from '../src/ci-jobs.mjs';
-import { addProofCommit, recordPass } from '../src/run-ci.mjs';
+import { RUN_TREE_STEPS, addProofCommit, recordPass } from '../src/run-ci.mjs';
 
 const sources = join(repositoryRoot, 'tooling/git-hooks');
 const prepare = JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')).scripts.prepare;
@@ -250,6 +250,26 @@ test('a push to another named remote or to a URL is checked like any other', (t)
   });
 });
 
+test('a local ref typed with spaces is read from the right, so its push is checked', (t) => {
+  const box = fixture(t);
+  box.git(box.work, 'switch', '--quiet', '-c', 'feature');
+  commit(box, box.work, 'change');
+  const proof = verify(box, box.work);
+  const unverified = commit(box, box.work, 'one  two   three');
+  const elsewhere = 'check out a branch, run pnpm verify there and push the commit it adds';
+  const refused = (branch, remote = '') => ({ status: 1, said: `pre-push: ${branch} has no Verified-tree trailer for its tip's tree; ${elsewhere}${see}`, remote });
+  // In a new repository every reflog entry is younger than a minute, so git takes the oldest: the unverified base.
+  assert.deepEqual(push(box, box.work, 'HEAD@{1 minute ago}:refs/heads/x'), refused('x'));
+  // A message search, its text holding several spaces, through git.
+  assert.deepEqual(push(box, box.work, 'feature^{/one  two   three}:refs/heads/y'), refused('y'));
+  assert.deepEqual(push(box, box.work, 'feature^{/Verified locally}:refs/heads/z'), { status: 0, said: '', remote: proof });
+  // The same expression on a verified tip, as git hands it to the hook.
+  const zero = '0'.repeat(40);
+  const hook = (oid) => box.run(box.work, 'sh', [box.hook, 'origin', box.origin], { input: `HEAD@{1 minute ago} ${oid} refs/heads/x ${zero}\n` });
+  assert.deepEqual([hook(proof).status, hook(proof).stderr], [0, '']);
+  assert.deepEqual([hook(unverified).status, hook(unverified).stderr], [1, `${refused('x').said}\n`]);
+});
+
 test('a delete and a tag pass without a proof', (t) => {
   const box = fixture(t);
   const tip = commit(box, box.work, 'unverified');
@@ -294,16 +314,16 @@ test('the installer copies the hook into the shared hooks folder, from any workt
   // No temporary file is left beside it.
   assert.deepEqual(readdirSync(hooksDir(box, repo)).sort(), [...samples, 'pre-push'].sort());
 
-  // `pnpm verify` installs in its run tree, a linked worktree: the copy there replaces this one.
+  // An install in a linked worktree replaces this copy with one of the same version.
   box.git(repo, 'config', 'user.name', 'Repository Owner');
   box.git(repo, 'config', 'user.email', 'owner@example.com');
   box.git(repo, 'commit', '--quiet', '--allow-empty', '-m', 'base');
   const linked = join(box.dir, 'linked');
   box.git(repo, 'worktree', 'add', '--quiet', '--detach', linked);
   addSources(linked);
-  appendFileSync(join(linked, 'tooling/git-hooks/pre-push'), '# a newer hook\n');
+  appendFileSync(join(linked, 'tooling/git-hooks/pre-push'), '# an edit\n');
   assert.deepEqual(runPrepare(box, linked), { status: 0, output: '' });
-  assert.equal(readFileSync(installed, 'utf8'), `${hookSource}# a newer hook\n`);
+  assert.equal(readFileSync(installed, 'utf8'), `${hookSource}# an edit\n`);
   assert.ok(!existsSync(join(box.git(linked, 'rev-parse', '--absolute-git-dir'), 'hooks')));
 
   // A GIT_DIR exported by a calling hook does not redirect it to another repository.
@@ -312,6 +332,46 @@ test('the installer copies the hook into the shared hooks folder, from any workt
   box.git(other, 'init', '--quiet');
   assert.equal(runPrepare(box, repo, { env: { GIT_DIR: join(other, '.git') } }).status, 0);
   assert.ok(!existsSync(join(other, '.git/hooks/pre-push')));
+});
+
+test('the install of a pnpm verify run leaves the hooks folder untouched', (t) => {
+  const box = scratch(t);
+  const repo = join(box.dir, 'repo');
+  mkdirSync(repo);
+  box.git(repo, 'init', '--quiet');
+  addSources(repo);
+  const hooks = hooksDir(box, repo);
+  const before = readdirSync(hooks).sort();
+  // The environment the runner gives its install step.
+  const { env } = RUN_TREE_STEPS.find(({ name }) => name === 'install');
+  const skipped = runPrepare(box, repo, { env });
+  assert.equal(skipped.status, 0);
+  // One line, so a developer whose own shell carries the variable can see why no hook was installed.
+  assert.match(skipped.output, /MUXUI_SKIP_HOOK_INSTALL is set, so the pre-push hook is not installed/u);
+  assert.deepEqual(readdirSync(hooks).sort(), before);
+});
+
+test('the installer never replaces a hook of a higher version; a hook with no version line is version 1', (t) => {
+  const box = scratch(t);
+  const repo = join(box.dir, 'repo');
+  mkdirSync(repo);
+  box.git(repo, 'init', '--quiet');
+  addSources(repo);
+  const installed = join(hooksDir(box, repo), 'pre-push');
+  const source = join(repo, 'tooling/git-hooks/pre-push');
+  const [version] = hookSource.match(/^# muxui-gate-version: \d+$/mu) ?? [];
+  assert.equal(version, '# muxui-gate-version: 2');
+  const older = hookSource.replace(`${version}\n`, '');
+  // An older source, as on a branch from before the version line, leaves the newer installed hook as it is.
+  assert.deepEqual(runPrepare(box, repo), { status: 0, output: '' });
+  writeFileSync(source, older);
+  assert.deepEqual(runPrepare(box, repo), { status: 0, output: `muxui gate: ${installed} is version 2, newer than this checkout's 1, so it is left as it is\n` });
+  assert.equal(readFileSync(installed, 'utf8'), hookSource);
+  // A newer source replaces an older installed hook.
+  writeFileSync(installed, older);
+  writeFileSync(source, hookSource);
+  assert.deepEqual(runPrepare(box, repo), { status: 0, output: '' });
+  assert.equal(readFileSync(installed, 'utf8'), hookSource);
 });
 
 test('the installer leaves another pre-push hook, a hooks path and a gate turned off alone', (t) => {

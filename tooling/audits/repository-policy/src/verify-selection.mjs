@@ -1,6 +1,7 @@
 // Which tasks `pnpm verify` runs for a change. Cheap tasks always run; dear tasks run when their owner package, or a
 // package that depends on it, changed; anything in doubt runs every task on Chromium only. Every task on every engine
-// (full) needs `--full`, a changed toolchain input or no base. A pure function: the caller reads git.
+// (full) needs `--full`, no base, or a changed toolchain input or engine input (everyEngineReason). Pure functions: the
+// caller reads git.
 import { changedPackageSelection, dependentClosure } from './scoped-verification.mjs';
 
 const REACT = '@muxui/react';
@@ -41,6 +42,24 @@ const isWideInput = (path, policy) => {
 };
 
 /**
+ * Why a run of `changes` needs every task on every engine, or null when it does not: `full` (`--full`), no base
+ * (`changes` null), a changed toolchain input (`globalTaskInputs`), or a changed file that decides how the engines or the
+ * run itself behave (`verifyEveryEngineInputs`). The selector and the runner's "already passed" shortcut both ask it.
+ */
+export function everyEngineReason({ changes, policy, full = false }) {
+  if (full) return 'a full run was asked for';
+  if (changes === null) return 'no base to compare with: no origin/main, or no common ancestor with it';
+  const matching = (key) => changes.filter(({ path }) => listed(path, policy[key] ?? [])).map(({ path }) => path);
+  const toolchain = matching('globalTaskInputs');
+  const engines = matching('verifyEveryEngineInputs').filter((path) => !toolchain.includes(path));
+  const parts = [
+    toolchain.length > 0 ? `toolchain inputs changed: ${toolchain.join(', ')}` : '',
+    engines.length > 0 ? `engine and runner inputs changed: ${engines.join(', ')}` : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join('; ') : null;
+}
+
+/**
  * selectTasks({ tasks, changes, packages, policy, publishSet, full })
  *   -> { scope: 'full' | 'scoped', reason, tasks, why: Map<task name, rule> }
  * `changes` is `[{ status, path }]` from `git diff --name-status --no-renames`, or null when there is no usable base.
@@ -59,11 +78,9 @@ export function selectTasks({ tasks, changes, packages, policy, publishSet, full
     return result('full', reason);
   };
 
-  // Only these can change an engine or a runner, so only these run Firefox and WebKit locally.
-  if (full) return everything('a full run was asked for');
-  if (changes === null) return everything('no base to compare with: no origin/main, or no common ancestor with it');
-  const toolchain = changes.filter(({ path }) => listed(path, policy.globalTaskInputs ?? [])).map(({ path }) => path);
-  if (toolchain.length > 0) return everything(`toolchain inputs changed: ${toolchain.join(', ')}`);
+  // Only these run Firefox and WebKit locally for every task.
+  const everyEngine = everyEngineReason({ changes, policy, full });
+  if (everyEngine !== null) return everything(everyEngine);
 
   // A changed (added or modified) React test file that is a task runs its own tasks on every engine and shard.
   const ownTasks = (path) => tasks.filter((task) => task.path === path || task.covers?.includes(path));

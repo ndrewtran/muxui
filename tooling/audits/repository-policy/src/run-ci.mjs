@@ -2,8 +2,8 @@
 //
 //   node run-ci.mjs --job <name>        one CI job's tasks in this checkout (CI)
 //   node run-ci.mjs                     the local run (`pnpm verify`): the tasks HEAD's change since it left origin/main
-//                                       can affect (verify-selection.mjs), or every task on Chromium only on any doubt,
-//                                       in one reused checkout
+//                                       can affect (verify-selection.mjs), every task on Chromium only on any doubt, or
+//                                       every task on every engine when the change needs it, in one reused checkout
 //   node run-ci.mjs --full              the local run with every task on every engine
 //   node run-ci.mjs --plan              what the local run would select for HEAD, with each task's rule; runs nothing
 //   node run-ci.mjs --only <a,b,...>    the named tasks in this checkout, for diagnosis; never records a pass
@@ -25,7 +25,7 @@ import { parseArgs } from 'node:util';
 import { CONSUMER_NODE, INHERITED_MUXUI_ENV, LIMITS, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, localLimitMs, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
 import { loadPolicy } from './policy.mjs';
 import { readPublishSet } from './release-set.mjs';
-import { isChromiumOnly, leftToCi, selectTasks } from './verify-selection.mjs';
+import { everyEngineReason, isChromiumOnly, leftToCi, selectTasks } from './verify-selection.mjs';
 import { discoverWorkspacePackages } from './workspace-packages.mjs';
 
 const local = !process.env.CI;
@@ -469,9 +469,10 @@ export async function takeLock(dir, { pollMs = 5_000, signal } = {}) {
 
 const ledgerFile = (dir) => join(dir, 'passed');
 /**
- * The ledger's pass that lets a run of `tree` stop at once, 'full' or 'scoped', or null: a `--full` run (`full`)
- * accepts only a full pass, any other run either. A line is `<tree> <time> <seconds>s <scope>`; a line written before
- * the scope was recorded has three fields, and is full, since every run then was.
+ * The ledger's pass that lets a run of `tree` stop at once, 'full' or 'scoped', or null: a run that needs every engine
+ * (`full`: `--full`, or needsEveryEngine) accepts only a full pass, any other run either. A line is
+ * `<tree> <time> <seconds>s <scope>`; a line written before the scope was recorded has three fields, and is full, since
+ * every run then was.
  */
 export function passedScope(dir, tree, { full = false } = {}) {
   if (!existsSync(ledgerFile(dir))) return null;
@@ -574,19 +575,24 @@ export function resetRunTree(caller, commit, { cacheRoot } = {}) {
   return tree;
 }
 
+/**
+ * What the run tree gets before its tasks. The install's `prepare` script would copy the tested commit's pre-push hook
+ * into the clone's shared hooks folder; MUXUI_SKIP_HOOK_INSTALL makes tooling/git-hooks/install.sh exit at once.
+ */
+export const RUN_TREE_STEPS = Object.freeze([
+  { name: 'install', command: 'pnpm install --frozen-lockfile --prefer-offline', env: { MUXUI_SKIP_HOOK_INSTALL: '1' } },
+  { name: 'generate', command: 'pnpm --recursive --sort --workspace-concurrency=1 --if-present run generate', env: {} },
+]);
+
 /** Resets the run tree to `commit`, installs and generates. Returns the tree; throws with the step that failed. */
 async function prepareRunTree(caller, commit, logDir, signal) {
   const tree = resetRunTree(caller, commit);
   mkdirSync(logDir, { recursive: true });
-  const steps = [
-    { name: 'install', command: 'pnpm install --frozen-lockfile --prefer-offline' },
-    { name: 'generate', command: 'pnpm --recursive --sort --workspace-concurrency=1 --if-present run generate' },
-  ];
   const report = reporter();
   try {
-    for (const step of steps) {
+    for (const step of RUN_TREE_STEPS) {
       // Over 120 s, so localLimitMs keeps it as it is.
-      const task = { ...step, kind: 'command', cwd: '.', needs: [], env: {}, limitMs: SETUP_LIMIT_MS };
+      const task = { ...step, kind: 'command', cwd: '.', needs: [], limitMs: SETUP_LIMIT_MS };
       report.onStart(task);
       const result = await runTask(task, { root: tree, logFile: join(logDir, `00-${step.name}.log`), signal });
       report.onEnd(task, result);
@@ -627,10 +633,22 @@ export async function selectionInputs(root) {
   return { packages: await discoverWorkspacePackages(root), policy: await loadPolicy(root), publishSet: readPublishSet(root).packages.map((entry) => entry.name) };
 }
 
+/**
+ * Whether a run of `commit` with `changes` (readChanges) needs every task on every engine, by the selector's own rule
+ * and the policy file as committed at `commit`, the one its run tree's selector reads; never the working tree's.
+ */
+export function needsEveryEngine(repo, commit, changes, full = false) {
+  const policy = JSON.parse(git(['show', `${commit}:tooling/audits/repository-policy/repository-policy.json`], { cwd: repo }));
+  return everyEngineReason({ changes, policy, full }) !== null;
+}
+
 /** Which of the three a selection of `tasks` is, in plain words, with its count; the ledger keeps `full` or `scoped`. */
 export function scopeLine(selection, tasks) {
   if (selection.scope === 'full') return `every task on every engine (full): ${tasks.length} tasks`;
-  const kind = isChromiumOnly(selection, tasks) ? 'every task on Chromium only' : 'the tasks the change can affect';
+  // A Chromium-only run still holds a changed React test file's own Firefox and WebKit tasks.
+  const others = selection.tasks.filter(leftToCi).length;
+  const kind = !isChromiumOnly(selection, tasks) ? 'the tasks the change can affect'
+    : others > 0 ? `every task on Chromium only, plus ${others} on Firefox and WebKit` : 'every task on Chromium only';
   return `${kind} (scoped): ${selection.tasks.length} of ${tasks.length} tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request`;
 }
 
@@ -730,6 +748,9 @@ async function runFull({ size, record, full, signal }) {
   const commit = git(['rev-parse', 'HEAD'], { cwd: caller });
   requireCommittedRunner(caller, commit);
   const changes = readChanges(caller, commit);
+  // A scoped pass of this tree, recorded for another change that reached it, never stands in for a change that needs
+  // every engine.
+  const everyEngine = needsEveryEngine(caller, commit, changes, full);
   const pinned = readFileSync(join(caller, '.node-version'), 'utf8').trim();
   if (process.version !== `v${pinned}`) throw new Error(`this is Node ${process.version}, but the repository pins ${pinned}: run \`pnpm verify\` from the repository root`);
   const base = verifyDir(caller);
@@ -737,9 +758,9 @@ async function runFull({ size, record, full, signal }) {
   try {
     // From the commit, not HEAD again: HEAD may move between the two reads.
     const tree = git(['rev-parse', `${commit}^{tree}`], { cwd: caller });
-    // A pass is kept for its tree whatever main does later. A scoped pass says the tasks its change since it left main
-    // could affect passed (or every task on Chromium only), with that main assumed green; a later main is not checked.
-    const passedAs = passedScope(base, tree, { full });
+    // A pass is kept for its tree whatever main does later. A scoped pass says the tasks its change since its merge-base
+    // with origin/main could affect passed (or every task on Chromium only), with that merge-base assumed green.
+    const passedAs = passedScope(base, tree, { full: everyEngine });
     if (passedAs) {
       say(`tree ${tree} has already passed (${passedAs})`);
       // An amend, a reset or another branch with the same tree can leave HEAD without its proof, or with a scoped one
@@ -770,7 +791,7 @@ async function runFull({ size, record, full, signal }) {
     if (wouldSelect?.scope === 'scoped') {
       const { misses, unlooked } = selectionMisses(results, wouldSelect, all);
       const failures = misses.length + unlooked.length;
-      console.log(`self-check: a run without --full would have run ${scopeLine(wouldSelect, all)}; ${failures} failure${failures === 1 ? '' : 's'} outside it`);
+      console.log(`self-check: ${failures} failure${failures === 1 ? '' : 's'} outside what a run without --full would have run, ${scopeLine(wouldSelect, all)}`);
       if (misses.length > 0) console.log('a possible selection miss can also be a red main, a flaky timeout or an interrupt; a task that did not run is not listed');
       for (const name of misses) console.log(`possible selection miss: ${name}`);
       // Firefox and WebKit tasks the Chromium-only rule leaves to GitHub CI: not a miss, but counted.

@@ -30,11 +30,13 @@ Read the nearest local `AGENTS.md` when one exists.
 
 - `pnpm verify`: in a separate worktree, the test tasks the committed HEAD's
   change since it left `origin/main` can affect; every task on Chromium only
-  on any doubt (GitHub CI runs Firefox and WebKit); and every task on every
-  engine for `--full`, a toolchain change (`globalTaskInputs`) or no common
-  base. A pass records the tree and its scope and adds an empty
-  `Verified locally` commit; one run at a time per machine, and a tree that
-  already passed returns at once. `--plan` prints the selection without
+  on any doubt (GitHub CI runs Firefox and WebKit), though a changed React
+  test file still runs its own tasks on every engine; and every task on every
+  engine for `--full`, no common base, a toolchain change
+  (`globalTaskInputs`) or a change to the engine and runner files
+  (`verifyEveryEngineInputs`). A pass records the tree and its scope and adds
+  an empty `Verified locally` commit; one run at a time per machine, and a
+  tree that already passed returns at once. `--plan` prints the selection without
   running it, `--only <task>` runs named tasks in this checkout without
   recording a pass, and `--list` prints every task.
 - `pnpm check`: changed packages plus dependents, with scoped generation, for
@@ -52,14 +54,15 @@ Read the nearest local `AGENTS.md` when one exists.
   the session that pushes commits, runs `pnpm verify` and pushes the commit
   it adds; every selected task passes in that one run, and none is retried.
   Merging `origin/main` first is not required. GitHub CI runs every task on
-  the pull request. What runs everything is the table in
+  the pull request. Which change runs which tasks is the table in
   `tooling/audits/repository-policy/README.md`, "The local run". Run
   `pnpm verify --full` for a change whose reach you doubt, or to reproduce a
   CI failure locally.
-- A pass adds a `Verified locally` commit; the pre-push hook (copied into
-  the clone's hooks folder at `pnpm install`) refuses a tip without it, and
-  CI's first job fails a pull request head without it. Any new commit, a
-  merge of main included, needs a new run.
+- A pass adds a `Verified locally` commit and a line in this clone's ledger;
+  the pre-push hook (copied into the clone's hooks folder at `pnpm install`)
+  refuses a tip without both, and CI's first job fails a pull request head
+  without the commit. Any new commit, a merge of main included, needs a new
+  run.
 - When `pnpm verify` cannot pass, fix the failing task first in its own pull
   request. `git push --no-verify` only backs up a branch with no PR.
   `git config muxui.gate off` turns the gate off for a clone; see

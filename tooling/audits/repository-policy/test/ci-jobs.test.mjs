@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { CONSUMER_NODE, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
 import {
-  addProofCommit, clearStaleLock, flagProblem, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
+  addProofCommit, clearStaleLock, flagProblem, needsEveryEngine, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
   scopeLine, selectionInputs, selectionMisses, takeLock, verifiedTrailer,
 } from '../src/run-ci.mjs';
 
@@ -336,6 +336,39 @@ test('the ledger keeps the scope: a --full run accepts only a full pass, and a l
   assert.equal(passedScope(dir, 'tree'), null);
 });
 
+test('a scoped pass of a tree does not satisfy another change to that tree that needs every engine', (t) => {
+  const policyPath = 'tooling/audits/repository-policy/repository-policy.json';
+  const committedPolicy = JSON.stringify({ globalTaskInputs: ['pnpm-lock.yaml'], verifyEveryEngineInputs: ['harness.mjs'] });
+  const repo = repository(t, { 'pnpm-lock.yaml': 'v1\n', [policyPath]: committedPolicy });
+  const dir = scratch(t);
+  const old = git(repo, 'rev-parse', 'HEAD');
+  // main bumps the lockfile; a pass at main's own HEAD has no change, so it is scoped.
+  write(repo, 'pnpm-lock.yaml', 'v2\n');
+  git(repo, 'commit', '--quiet', '-am', 'bump');
+  const main = git(repo, 'rev-parse', 'HEAD');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', main);
+  const tree = git(repo, 'rev-parse', 'HEAD^{tree}');
+  assert.equal(needsEveryEngine(repo, main, readChanges(repo, main)), false);
+  recordPass(dir, tree, 1_000, 'scoped');
+  // A branch from the older main makes the same bump: the same tree, but its change holds the lockfile.
+  git(repo, 'checkout', '--quiet', '-b', 'feature', old);
+  write(repo, 'pnpm-lock.yaml', 'v2\n');
+  git(repo, 'commit', '--quiet', '-am', 'same bump');
+  const feature = git(repo, 'rev-parse', 'HEAD');
+  assert.equal(git(repo, 'rev-parse', 'HEAD^{tree}'), tree);
+  assert.deepEqual(readChanges(repo, feature), [{ status: 'M', path: 'pnpm-lock.yaml' }]);
+  // An uncommitted policy edit does not count: the committed one decides.
+  write(repo, policyPath, JSON.stringify({ globalTaskInputs: [] }));
+  assert.equal(needsEveryEngine(repo, feature, readChanges(repo, feature)), true);
+  assert.equal(passedScope(dir, tree, { full: needsEveryEngine(repo, feature, readChanges(repo, feature)) }), null);
+  assert.equal(passedScope(dir, tree, { full: needsEveryEngine(repo, main, readChanges(repo, main)) }), 'scoped');
+  // No base, or --full, needs every engine too.
+  assert.equal(needsEveryEngine(repo, main, null), true);
+  assert.equal(needsEveryEngine(repo, main, [], true), true);
+  recordPass(dir, tree, 1_000, 'full');
+  assert.equal(passedScope(dir, tree, { full: needsEveryEngine(repo, feature, readChanges(repo, feature)) }), 'full');
+});
+
 test('a scoped proof gets a full one on top when a full pass lands; a proof with no scope is full', (t) => {
   const repo = repository(t, { 'a.txt': 'a\n' });
   const tree = git(repo, 'rev-parse', 'HEAD^{tree}');
@@ -416,9 +449,11 @@ test('the self-check names failed tasks a scoped selection leaves out, apart fro
   // A full selection, or none, has nothing to compare.
   const none = { misses: [], unlooked: [] };
   assert.deepEqual([selectionMisses(results, { ...scoped, scope: 'full' }, all), selectionMisses(results, undefined, all)], [none, none]);
-  assert.deepEqual([scopeLine(scoped, all), scopeLine(chromium, all), scopeLine({ ...scoped, scope: 'full' }, all)], [
+  // A Chromium-only run that also holds a changed React test file's own WebKit task says so.
+  assert.deepEqual([scopeLine(scoped, all), scopeLine(chromium, all), scopeLine({ scope: 'scoped', tasks: all }, all), scopeLine({ ...scoped, scope: 'full' }, all)], [
     'the tasks the change can affect (scoped): 1 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
     'every task on Chromium only (scoped): 5 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
+    'every task on Chromium only, plus 1 on Firefox and WebKit (scoped): 6 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
     'every task on every engine (full): 6 tasks',
   ]);
 });

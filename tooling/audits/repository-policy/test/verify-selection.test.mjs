@@ -4,7 +4,7 @@ import { posix } from 'node:path';
 import test from 'node:test';
 import { discoverTasks, repositoryRoot, trackedFiles } from '../src/ci-jobs.mjs';
 import { loadPolicy } from '../src/policy.mjs';
-import { isAlwaysRun, isChromiumOnly, leftToCi, selectTasks, taskOwners } from '../src/verify-selection.mjs';
+import { everyEngineReason, isAlwaysRun, isChromiumOnly, leftToCi, selectTasks, taskOwners } from '../src/verify-selection.mjs';
 import { discoverWorkspacePackages } from '../src/workspace-packages.mjs';
 
 const names = (tasks) => tasks.map(({ name }) => name).sort();
@@ -24,6 +24,7 @@ const fakePackages = [
 ];
 const fakePolicy = {
   globalTaskInputs: ['.node-version', 'package.json', 'pnpm-lock.yaml'],
+  verifyEveryEngineInputs: ['packages/react/test/browser/harness.mjs', 'tooling/audits/repository-policy/src/run-ci.mjs'],
   verifyEveryTaskInputs: ['catalog/', 'tests/'],
   verifyLoosePaths: ['AGENTS.md', 'tooling/git-hooks/'],
   affectedPathOwners: { 'AGENTS.md': ['@muxui/repository-policy'], 'packages/': ['@muxui/repository-policy'], 'tooling/': ['@muxui/repository-policy'] },
@@ -71,16 +72,24 @@ const assertChromium = (result, reason, extra = []) => {
   assert.ok(isChromiumOnly(result, fakeTasks));
 };
 
-test('only a full request, no base or a toolchain input runs every task on every engine', () => {
+test('only a full request, no base, a toolchain input or an engine input runs every task on every engine', () => {
   assertFull(fake(modified('AGENTS.md'), { full: true }), /asked for/u);
   assertFull(fake(null), /no base/u);
   for (const path of ['pnpm-lock.yaml', '.node-version', 'package.json']) {
     assertFull(fake(modified('AGENTS.md', 'packages/react/src/a.mjs', path)), new RegExp(`toolchain inputs changed: ${path.replaceAll('.', '\\.')}$`, 'u'));
   }
+  for (const path of fakePolicy.verifyEveryEngineInputs) {
+    assertFull(fake(modified('AGENTS.md', path)), new RegExp(`^engine and runner inputs changed: ${path.replaceAll('.', '\\.')}$`, 'u'));
+  }
+  assertFull(fake(modified('pnpm-lock.yaml', 'packages/react/test/browser/harness.mjs')), /^toolchain inputs changed: pnpm-lock\.yaml; engine and runner inputs changed: packages\/react\/test\/browser\/harness\.mjs$/u);
   assert.ok(!isChromiumOnly(fake(null), fakeTasks));
+  // The rule the runner's "already passed" shortcut asks too.
+  assert.equal(everyEngineReason({ changes: modified('AGENTS.md', 'packages/react/src/a.mjs'), policy: fakePolicy }), null);
+  assert.equal(everyEngineReason({ changes: [], policy: fakePolicy }), null);
+  assert.match(everyEngineReason({ changes: [], policy: fakePolicy, full: true }), /asked for/u);
 });
 
-test('no change, the other full-run inputs, and manifests or TypeScript configs at any depth run every task on Chromium only', () => {
+test('no change, the inputs that reach every task, and manifests or TypeScript configs at any depth run every task on Chromium only', () => {
   assertChromium(fake([]), /no changed files/u);
   for (const path of ['catalog/guides/a.md', 'tests/fixtures/x.mjs', 'apps/docs/package.json', 'packages/react/test/tsconfig.json', 'apps/scale/tsconfig.app.json']) {
     assertChromium(fake(modified('AGENTS.md', path)), new RegExp(`inputs that reach every task changed: ${path.replaceAll('.', '\\.')}$`, 'u'));
@@ -116,8 +125,8 @@ test('a React test file neither added nor modified runs every task on Chromium o
   assertChromium(fake([{ status: 'D', path: 'packages/react/test/browser/gone.test.mjs' }]), /@muxui\/react or upstream of it/u);
 });
 
-test('a React test file that is no task (a fixture, the harness, support) runs every task on Chromium only through React', () => {
-  for (const path of ['packages/react/test/fixtures/x.json', 'packages/react/test/browser/harness.mjs', 'packages/react/test/support/x.mjs']) {
+test('a React test file that is no task (a fixture, a probe, support) runs every task on Chromium only through React', () => {
+  for (const path of ['packages/react/test/fixtures/x.json', 'packages/react/test/browser/grid-list-probes.mjs', 'packages/react/test/support/x.mjs']) {
     assertChromium(fake(modified(path)), /@muxui\/react or upstream of it/u);
   }
 });
@@ -252,6 +261,22 @@ test('real: each toolchain input runs every task on every engine', () => {
   }
 });
 
+test('real: each engine and runner input runs every task on every engine, and each is a tracked file', () => {
+  // Listed here, not read from the policy, so dropping an entry there fails.
+  const inputs = [
+    'packages/react/test/browser/harness.mjs', 'tooling/audits/repository-policy/src/browser-test-files.mjs',
+    'tooling/audits/repository-policy/src/ci-jobs.mjs', 'tooling/audits/repository-policy/src/run-ci.mjs', 'tooling/audits/repository-policy/src/verify-selection.mjs',
+  ];
+  assert.deepEqual([...policy.verifyEveryEngineInputs].sort(), [...inputs].sort());
+  for (const path of inputs) {
+    assert.ok(tracked.includes(path), path);
+    const result = real(modified(path));
+    assert.equal(result.scope, 'full', path);
+    assert.match(result.reason, /^engine and runner inputs changed/u, path);
+    assert.equal(result.tasks.length, tasks.length, path);
+  }
+});
+
 test('real: a React browser test file alone adds only its own tasks', () => {
   const { path } = tasks.find((task) => task.engine === 'webkit' && task.path.startsWith('packages/react/test/browser/'));
   const result = real(modified(path));
@@ -287,10 +312,10 @@ test('real: the change that broke a pattern test runs it on Chromium; its test-o
   assert.deepEqual(names(fix.tasks), expect((task) => patternTasks.includes(task)));
 });
 
-test('real: a tracked path under each other full-run input runs every task on Chromium only', () => {
+test('real: a tracked path under each input that reaches every task runs every task on Chromium only', () => {
   // Listed here, not read from the policy, so dropping an entry there fails.
   for (const entry of ['.github/', '.gitignore', '.gitattributes', 'LICENSE', 'catalog/', 'packages/catalog/', 'packages/tooling/', 'tests/', 'tooling/audits/repository-policy/']) {
-    const path = tracked.find((item) => (entry.endsWith('/') ? item.startsWith(entry) : item === entry));
+    const path = tracked.find((item) => (entry.endsWith('/') ? item.startsWith(entry) : item === entry) && !policy.verifyEveryEngineInputs.includes(item));
     assert.ok(path, entry);
     const result = real(modified(path));
     assertRealChromium(result, path);
@@ -308,7 +333,7 @@ test('real: a path outside every package that is not placed runs every task on C
 });
 
 test('real: every tracked path is placed, and every verifyLoosePaths entry still matches a tracked path', () => {
-  // Placed: a full-run input, inside a workspace package, a declared consumer path or in verifyLoosePaths. A new loose
+  // Placed: an input that reaches every task, inside a workspace package, a declared consumer path or in verifyLoosePaths. A new loose
   // file fails here until it is placed; misses a path that is placed wrongly (a verifyLoosePaths file a dear task reads).
   assert.deepEqual(tracked.filter((path) => /: paths outside every package/u.test(real(modified(path)).reason)), []);
   const loose = tracked.filter((path) => !packages.some((item) => path.startsWith(`${item.path}/`)));
