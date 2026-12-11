@@ -20,7 +20,7 @@ const SCALE_KEYS = ['mode', 'presetId', 'namedColor', 'neutralColor', 'whiteAnch
 const HEX = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu;
 const OPAQUE_HEX = /^#[0-9a-f]{6}$/iu;
 const SCALE_OVERRIDE_ID = /^(?:reference\.color\.(?:brand|neutral)-\d+|reference\.dimension\.radius-(?:xs|s|m|l|xl|2xl)|semantic\.color\.(?:color|neutral)-\d+-fg)$/u;
-const RADIUS_FACTORS = Object.freeze({ xs: 4, s: 6, m: 8, l: 12, xl: 16, '2xl': 24 });
+const RADIUS_FACTORS = Object.freeze({ xs: 4, m: 8, l: 12, xl: 16, '2xl': 24 });
 const CONTRAST_PIVOTS = Object.freeze([5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
 const CONTRAST_ALGORITHMS = Object.freeze(['wcag2-endpoint-v1', 'apca-endpoint-v1']);
 // A foreground is safe at WCAG 4.5:1 or APCA |Lc| 60.

@@ -554,7 +554,7 @@ function SpacingPage({ data }: { data: FoundationData }) {
 
 const SHAPE_FAMILY_DEFINITIONS: readonly FoundationFamilyDefinition[] = [
 	{ id: 'reference-radii', title: 'Reference radius scale', description: 'Raw corner radii share one equal-size specimen and one zero-based scale.', select: (token) => token.id.startsWith('reference.dimension.radius-'), sort: numericTokenOrder, isScale: true },
-	{ id: 'semantic-radii', title: 'Semantic radius scale', description: 'Generic semantic radius levels follow the reference xs and s scale while remaining theme-overridable roles.', select: tokenIds(['semantic.shape.radius-xs', 'semantic.shape.radius-s']), sort: numericTokenOrder, isScale: true },
+	{ id: 'semantic-radii', title: 'Semantic radius scale', description: 'Generic semantic radius levels follow the reference xs and m steps while remaining theme-overridable roles.', select: tokenIds(['semantic.shape.radius-xs', 'semantic.shape.radius-s']), sort: numericTokenOrder, isScale: true },
 	{ id: 'semantic-shape-roles', title: 'Semantic shape roles', description: 'Purpose-specific corner roles stay independent without implying a universal semantic order.', select: (token) => (token.id.startsWith('semantic.shape.') && !['semantic.shape.radius-xs', 'semantic.shape.radius-s'].includes(token.id)) || token.id === 'semantic.control.radius', isScale: false },
 ];
 

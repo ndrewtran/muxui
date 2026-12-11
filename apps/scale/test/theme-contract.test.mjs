@@ -65,7 +65,7 @@ test('Scale starts at the canonical radius default and preserves explicit curvat
   assert.equal(DEFAULT_SETTINGS.curvature, 0.5);
   const fresh = createScaleDocument(DEFAULT_SETTINGS, { slug: 'fresh-default' });
   assert.equal(fresh.scale.curvature, 0.5);
-  for (const [name, px] of [['xs', 4], ['s', 6], ['m', 8], ['l', 12], ['xl', 16], ['2xl', 24]]) {
+  for (const [name, px] of [['xs', 4], ['m', 8], ['l', 12], ['xl', 16], ['2xl', 24]]) {
     assert.equal(fresh.overrides[`reference.dimension.radius-${name}`].value, px);
   }
 

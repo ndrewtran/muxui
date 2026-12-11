@@ -493,7 +493,6 @@
         },
         "multipliers": {
           "xs": 4,
-          "s": 6,
           "m": 8,
           "l": 12,
           "xl": 16,
@@ -1151,7 +1150,7 @@
       "unit": "px",
       "meaning": "Corner radius for header navigation buttons and mobile triggers.",
       "overridePolicy": "theme",
-      "value": 6
+      "value": 8
     },
     "semantic.typography.badge-size": {
       "layer": "semantic",
@@ -1258,7 +1257,7 @@
       "unit": "px",
       "meaning": "Corner radius for navigation search surfaces.",
       "overridePolicy": "theme",
-      "value": 10
+      "value": 12
     },
     "semantic.shape.feature-card-radius": {
       "layer": "semantic",
@@ -2118,7 +2117,7 @@
       "unit": "px",
       "meaning": "Small corner radius for utility surfaces.",
       "overridePolicy": "theme",
-      "alias": "reference.dimension.radius-s"
+      "alias": "reference.dimension.radius-m"
     },
     "semantic.shape.container-radius": {
       "layer": "semantic",
@@ -2142,7 +2141,7 @@
       "unit": "px",
       "meaning": "Corner radius for selectable options and rows.",
       "overridePolicy": "theme",
-      "alias": "reference.dimension.radius-s"
+      "alias": "reference.dimension.radius-m"
     },
     "semantic.shape.pill-radius": {
       "layer": "semantic",
@@ -7460,18 +7459,6 @@
       "meaning": "none corner-radius reference dimension.",
       "overridePolicy": "fixed",
       "value": 0
-    },
-    "reference.dimension.radius-s": {
-      "layer": "reference",
-      "type": "dimension",
-      "unit": "px",
-      "meaning": "Mux-owned default s corner-radius reference dimension.",
-      "overridePolicy": "fixed",
-      "value": 6,
-      "relative": {
-        "value": 0.375,
-        "unit": "rem"
-      }
     },
     "reference.dimension.radius-xl": {
       "layer": "reference",

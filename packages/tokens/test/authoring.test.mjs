@@ -432,7 +432,6 @@ test('authoring defaults curvature from the canonical Scale metadata', () => {
   assert.equal(generated.radius.curvature, 0.5);
   for (const [name, sourcePx, sourceRem, generatedPx, generatedRem] of [
     ['xs', 4, 0.25, 4, 0.25],
-    ['s', 6, 0.375, 6, 0.375],
     ['m', 8, 0.5, 8, 0.5],
     ['l', 12, 0.75, 12, 0.75],
     ['xl', 16, 1, 16, 1],
@@ -451,9 +450,9 @@ test('semantic radius aliases track nondefault Scale curvature', () => {
   const document = documentFor(generated.assignments, scale);
   const { tokens } = compileThemeAuthoringDocument(document, { source });
   assert.equal(tokens['semantic.shape.radius-xs'].value, 10);
-  assert.equal(tokens['semantic.shape.radius-s'].value, 15);
+  assert.equal(tokens['semantic.shape.radius-s'].value, 20);
   assert.equal(tokens['semantic.shape.radius-xs'].value, tokens['reference.dimension.radius-xs'].value);
-  assert.equal(tokens['semantic.shape.radius-s'].value, tokens['reference.dimension.radius-s'].value);
+  assert.equal(tokens['semantic.shape.radius-s'].value, tokens['reference.dimension.radius-m'].value);
 });
 
 test('authoring validation rejects unsafe string overrides', () => {
