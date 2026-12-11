@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { renderToString } from 'react-dom/server';
 import { fixture } from '../fixtures/calendar-height-motion-browser-entry.mjs';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, launchBrowser, pageShell, startServer, withDeadline } from './harness.mjs';
 
 // The calendar height page and readers that the calendar-height-motion-*.test.mjs files share, and the check each runs for
 // its kinds of calendar.
@@ -24,16 +24,16 @@ function geometry(page) {
 }
 
 async function settled(page, previous) {
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await withDeadline(page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))), 5000, 'two frames after the calendar changed');
   if (previous) {
-    const samples = await page.locator('.muxui-calendar__grid').evaluate(async (grid) => {
+    const samples = await withDeadline(page.locator('.muxui-calendar__grid').evaluate(async (grid) => {
       const samples = [];
       while (grid.parentElement.style.height) {
         samples.push(grid.parentElement.getBoundingClientRect().height);
         await new Promise(requestAnimationFrame);
       }
       return samples;
-    });
+    }), 10_000, "the calendar's height spring settling");
     const target = (await geometry(page)).grid;
     assert.ok(samples.every((height) => height >= Math.min(previous.body, target) - 0.5 && height <= Math.max(previous.body, target) + 0.5), 'spring settles without height overshoot');
   }

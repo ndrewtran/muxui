@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import React, { act } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
@@ -142,5 +143,28 @@ test('Banner hydrates its server markup without a mismatch and forwards its ref'
     await act(async () => root?.unmount());
     console.error = original;
     restore();
+  }
+});
+
+test('each inline Banner tone draws its own edge token, that tone\'s icon colour at 20% over transparent', async () => {
+  const styles = await readFile(new URL('../src/supplemental/banner.css', import.meta.url), 'utf8');
+  const { tokens } = JSON.parse(await readFile(new URL('../../../catalog/tokens/default-theme.json', import.meta.url), 'utf8'));
+  const cssVar = (id) => `var(--muxui-${id.replaceAll('.', '-')})`;
+  // The declarations of the rule whose selector is exactly `selector`.
+  const rule = (selector) => {
+    const body = styles.match(new RegExp(`(?:^|\\n)${selector.replace(/[.[\]]/gu, '\\$&')}\\s*\\{([^}]*)\\}`, 'u'))?.[1];
+    assert.ok(body, `banner.css has a ${selector} rule`);
+    return Object.fromEntries([...body.matchAll(/([\w-]+):\s*([^;]+);/gu)].map(([, name, value]) => [name, value.trim()]));
+  };
+  assert.equal(rule(".muxui-banner[data-muxui-placement='inline']").border, '1px solid var(--muxui-banner-edge)');
+  const base = rule('.muxui-banner');
+  for (const tone of ['neutral', 'brand', 'success', 'warning', 'danger']) {
+    const own = tone === 'neutral' ? base : { ...base, ...rule(`.muxui-banner[data-muxui-tone='${tone}']`) };
+    const edge = `component.banner.${tone}-edge`;
+    assert.equal(own['--muxui-banner-edge'], cssVar(edge), `${tone} reads its own edge`);
+    const { mix } = tokens[edge] ?? {};
+    assert.ok(mix, `${edge} is a mix`);
+    assert.equal(cssVar(mix.token), own['--muxui-banner-icon'], `${edge} mixes the ${tone} icon colour`);
+    assert.deepEqual([mix.space, mix.color, mix.weight], ['srgb', '#00000000', 0.2], `${edge} is that colour at 20% over transparent`);
   }
 });

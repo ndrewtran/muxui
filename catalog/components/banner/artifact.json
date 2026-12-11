@@ -68,6 +68,26 @@
         "source": "muxui:token:default-theme",
         "requirements": [
           {
+            "token": "component.banner.brand-edge",
+            "requirement": "required"
+          },
+          {
+            "token": "component.banner.danger-edge",
+            "requirement": "required"
+          },
+          {
+            "token": "component.banner.neutral-edge",
+            "requirement": "required"
+          },
+          {
+            "token": "component.banner.success-edge",
+            "requirement": "required"
+          },
+          {
+            "token": "component.banner.warning-edge",
+            "requirement": "required"
+          },
+          {
             "token": "component.taggroup.brand-foreground",
             "requirement": "required"
           },

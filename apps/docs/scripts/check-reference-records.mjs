@@ -128,7 +128,7 @@ const ref = (record, part, expected) => expect(record, part?.ref === expected, `
 	const { root } = page('command-palette');
 	const behavior = elements(root).find((node) => attributeValue(node, 'data-fact') === 'binding.behavior');
 	const items = behavior === undefined ? [] : elements(behavior).filter((node) => node.tagName === 'li').map((node) => text(node));
-	const sentence = 'Trigger, Backdrop, Close, Input, ListBox, and Item throw outside Root, because they read its context; Root renders without any of them.';
+	const sentence = 'Trigger, Backdrop, Popup, Close, Input, ListBox, and Item throw outside Root, because they read its context; Root renders without any of them.';
 	expect(record, items.includes(sentence), `CommandPalette behavior must say "${sentence}".`);
 }
 
