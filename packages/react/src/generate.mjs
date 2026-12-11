@@ -780,7 +780,7 @@ const r15ClosureRecord = {
   compatibility: r15ClosureSource.compatibility,
   performance: r15ClosureSource.performance,
 };
-const supplementalStylesSource = await readFile(resolve(packageRoot, 'src/supplemental/styles.css'), 'utf8').catch(() => '');
+const supplementalStylesSource = await readFile(resolve(packageRoot, 'src/supplemental/styles.css'), 'utf8');
 const currentMappedRecords = (await Promise.all(r16SupplementalComponents.map(async (entry) => {
   const style = await readFile(resolve(repositoryRoot, entry.styleSource), 'utf8');
   const artifact = allCatalogArtifactsBySlug.get(entry.slug);
