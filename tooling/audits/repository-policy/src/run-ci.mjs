@@ -11,8 +11,8 @@
 //   node run-ci.mjs --setup             once per machine: the Playwright browsers and the consumer Node
 //
 // --jobs N sets the local pool size; --no-record skips the ledger and the proof commit.
-// No task is ever retried. Off CI every limit is localLimitMs of its CI limit, and Chromium is Playwright's headless
-// shell (MUXUI_CHROME_EXECUTABLE) unless one is already set.
+// No task is ever retried. Off CI every limit is localLimitMs of its CI limit. Chromium (MUXUI_CHROME_EXECUTABLE), unless
+// one is already set, is Playwright's headless shell off CI and the runner's Chrome on CI.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -22,6 +22,7 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { finished } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { findChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { CONSUMER_NODE, INHERITED_MUXUI_ENV, LIMITS, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, localLimitMs, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
 import { loadPolicy } from './policy.mjs';
 import { readPublishSet } from './release-set.mjs';
@@ -901,7 +902,8 @@ if (import.meta.main) {
   });
   // Only a CI job is handed a docs build (the downloaded one); every other run builds its own from the tree it tests.
   if (values.job === undefined) delete process.env.MUXUI_DOCS_DIST;
-  if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= newestHeadlessShell() ?? '';
+  // Every browser test finds the same Chrome itself; the Figma measurement tests run only when it is named.
+  process.env.MUXUI_CHROME_EXECUTABLE ||= (local ? newestHeadlessShell() : findChrome()) ?? '';
   if (!process.env.MUXUI_CHROME_EXECUTABLE) delete process.env.MUXUI_CHROME_EXECUTABLE;
   const size = values.jobs !== undefined ? Number(values.jobs) : defaultPool();
   let ok = true;

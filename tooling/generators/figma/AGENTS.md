@@ -55,7 +55,8 @@ anatomy records, the comparison with the library and the transport.
   `PARITY_ENFORCED` in `test/parity.test.mjs` does the same for differences
   in families that have a record. Flip each when the records are complete.
 - `pnpm check --package @muxui/figma` runs the tests; the Chrome measurement
-  tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
+  tests need `MUXUI_CHROME_EXECUTABLE`, which `pnpm verify` and CI's runner
+  set (the runner's Chrome in CI). The CLI (`figma:components report |
   plan | batch <n|all> [--out <folder>]`) never writes to Figma; `batch`
   writes scripts to a temporary folder and prints it. Writing any Figma file needs
   Andrew's yes for that file.
