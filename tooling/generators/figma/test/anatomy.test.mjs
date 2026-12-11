@@ -172,12 +172,12 @@ for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, aw
 
 test('every record validates against the canonical catalog and generated React types', () => {
   assert.deepEqual(Object.fromEntries(resolvedSets.map(({ key, axes, states, variants }) => [key, [axes.map(({ name }) => name).join('/'), states.length, variants.length]])), {
-    button: ['Variant/Size', 5, 105],
+    button: ['Kind/Size', 7, 147],
     checkbox: ['Size/Value', 6, 54],
-    switch: ['Size/Selected', 6, 36],
+    switch: ['Size/Selected', 7, 42],
     tabs: ['Variant/Size', 5, 60],
     'tag-group': ['Removable', 5, 10],
-    'text-field': ['Size', 5, 15],
+    'text-field': ['Size', 6, 18],
   });
   assert.deepEqual(unknownInstanceTargets(resolvedSets), []);
   // TagGroup previews the story's default, a tag without the remove action.
@@ -197,7 +197,9 @@ test('every catalog family has an anatomy record, and every record file names a 
 });
 
 /*
- * The port to spec format v2 kept the six v1 records' output. The fixture was
+ * The port to spec format v2 kept the v1 records' output; Button, Checkbox,
+ * Switch and TextField have since been reshaped toward the library, and the
+ * check stands for the records not yet reshaped (delete it with them). The fixture was
  * recorded with the v1 model before the port: per variant, a digest of the
  * compiled spec variant (from a seeded measurement) and of what measurement
  * does (fixture props, state target, forced pseudo-classes and attributes,
@@ -205,8 +207,9 @@ test('every catalog family has an anatomy record, and every record file names a 
  * and glyph). V2 output is put back into v1 names before hashing; the only
  * renames are the generator's interaction `hovered`, which v1 called `hover`.
  */
-test('the six records ported to v2 plan exactly what v1 planned', async () => {
+test('the records not yet reshaped plan exactly what v1 planned', async () => {
   const recorded = JSON.parse(await readFile(new URL('fixtures/anatomy-v1-plan.json', import.meta.url), 'utf8'));
+  const unchanged = resolvedSets.filter(({ key }) => Object.hasOwn(recorded.sets, key));
   const toV1 = (value) => {
     if (typeof value === 'string') return value.replace(/(^|[,/])state=hovered(?=,|$)/gu, '$1state=hover').replace(/(^|, )State=hovered(?=,|$)/gu, '$1State=hover');
     if (Array.isArray(value)) return value.map(toV1);
@@ -217,13 +220,13 @@ test('the six records ported to v2 plan exactly what v1 planned', async () => {
   const digest = (value) => createHash('sha256').update(canonicalJson(value)).digest('hex').slice(0, 16);
   const { source } = await loadTokenSource();
   const ids = exportedTokenIds(compileFigmaExport({ source }));
-  const measurements = resolvedSets.map(({ key, anatomy, variants }) => seededMeasurement({
+  const measurements = unchanged.map(({ key, anatomy, variants }) => seededMeasurement({
     family: key,
     variants,
     seed: (variant) => toV1(variant.key),
     parts: anatomy.parts.map((part) => ({ part, longhands: partLonghands(part), present: (variant) => partPresent(part, variant), text: part.node === 'TEXT', glyph: (variant) => glyphName(part, variant) })),
   }, ids));
-  const spec = compileComponentSpec({ resolvedSets, measurements, source });
+  const spec = compileComponentSpec({ resolvedSets: unchanged, measurements, source });
   assert.deepEqual(spec.glyphs.map(({ id }) => id), recorded.glyphs);
   const plan = ({ anatomy }, variant) => ({
     fixture: variant.props,
@@ -235,7 +238,7 @@ test('the six records ported to v2 plan exactly what v1 planned', async () => {
       measureFrom: part.measureFrom?.(variant) ?? {}, glyph: glyphName(part, variant) ?? null,
     })),
   });
-  const actual = Object.fromEntries(resolvedSets.map((resolved, index) => {
+  const actual = Object.fromEntries(unchanged.map((resolved, index) => {
     const set = spec.families[index];
     return [set.family, {
       id: set.id,

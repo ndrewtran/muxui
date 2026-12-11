@@ -6,16 +6,16 @@ export default {
   components: [{
     name: 'Checkbox',
     component: 'Checkbox',
-    // A Checkbox takes its size from an enclosing CheckboxGroup when it sets none, so the catalog states no default; a Checkbox on its own is md.
     axes: [
-      { prop: 'size', default: 'md' },
+      { prop: 'size', values: ['sm', 'md', 'lg'] },
       { name: 'Value', values: { unchecked: {}, checked: { defaultChecked: true }, indeterminate: { indeterminate: true } } },
     ],
-    rest: 'rest',
-    states: ['rest', 'hovered', 'pressed', 'focus-visible', 'disabled', 'invalid'],
+    rest: 'idle',
+    states: ['idle', 'hovered', 'focus-visible', 'disabled', 'invalid', ['invalid', 'hovered']],
     semantics: { disabled: { disabled: true }, invalid: { invalid: true } },
     stateTarget: '.muxui-checkbox',
     fixture: { children: 'Label' },
+    properties: [{ name: 'Label', type: 'TEXT', part: 'label' }],
     parts: [
       { id: 'root', node: 'FRAME', selector: partSelector('checkbox', 'root'), bind: ['gap', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER' } },
       {
@@ -38,19 +38,19 @@ export default {
       { id: 'label', parent: 'root', node: 'TEXT', selector: partSelector('checkbox', 'label'), bind: ['text'] },
     ],
     preview: [
-      'size=md,value=unchecked,state=rest',
+      'size=md,value=unchecked,state=idle',
       'size=md,value=unchecked,state=hovered',
       'size=md,value=unchecked,state=focus-visible',
-      'size=md,value=checked,state=rest',
+      'size=md,value=checked,state=idle',
       'size=md,value=checked,state=hovered',
-      'size=md,value=indeterminate,state=rest',
+      'size=md,value=indeterminate,state=idle',
       'size=md,value=unchecked,state=disabled',
       'size=md,value=checked,state=disabled',
       'size=md,value=unchecked,state=invalid',
     ],
     notes: [
       'The unchecked glyph is CSS-hidden, so unchecked variants omit the icon instance.',
-      'Invalid is modelled as a state at rest; its edge also wins under hover in CSS.',
+      'Invalid is a state at rest and, compounded, under hover.',
     ],
   }],
 };
