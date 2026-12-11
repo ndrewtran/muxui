@@ -6,8 +6,8 @@ const THEMES = [STANDARD[0], 'none', 'random', ...PRESETS.slice(1)];
 const presets = '.muxui-theme-picker > .muxui-theme-picker__presets';
 const random = '.muxui-theme-picker > .muxui-theme-picker__random';
 const option = (index) => `${presets} > .muxui-theme-picker__option:nth-child(${index})`;
-const SWATCH_BIND = ['fill', 'overlay', 'stroke', 'radius', 'size', 'shadow'];
-const OPTION_BIND = ['fill', 'overlay', 'radius', 'padding', 'gap', 'shadow'];
+const SWATCH_BIND = ['fill', 'stroke', 'radius', 'size'];
+const OPTION_BIND = ['fill', 'radius', 'padding', 'gap'];
 
 /** One option: its frame, its round swatch and its name. */
 function optionParts(id, parent, at, { swatchChildren = [] } = {}) {
