@@ -16,7 +16,7 @@ import { FIGMA_STAND_INS, compileFigmaExport } from '@muxui/tokens/figma';
 import { TRANSFORM_LONGHANDS, glyphName, partLonghands, partPresent, repositoryRoot, selectorFor } from './anatomy.mjs';
 import { comparable } from './audit.mjs';
 import { LONGHAND_SOURCES, resolveProperty } from './css.mjs';
-import { STYLESHEET_PATH, launchBrowser, pageShell, startServer } from './render.mjs';
+import { FIXTURE_ENTRIES, STYLESHEET_PATH, launchBrowser, pageShell, startServer } from './render.mjs';
 
 /** Measured modes: Figma's Light/Dark color modes by Comfortable/Compact density modes. */
 export const MODES = Object.freeze([
@@ -159,9 +159,11 @@ export function unifyModes(measurements, { source, exported = undefined }) {
 }
 
 // Fixture props are JSON: '$noop' is a no-op function and an object with `$h` an element (see anatomy.mjs).
+// Export paths name the exports of every fixture entry (render.mjs).
 const entryModule = (fixtures) => `import React from 'react';
 import { createRoot } from 'react-dom/client';
-import * as Mux from '@muxui/react';
+${FIXTURE_ENTRIES.map((entry, index) => `import * as Entry${index} from '${entry}';`).join('\n')}
+const Mux = { ${FIXTURE_ENTRIES.map((_, index) => `...Entry${index}`).join(', ')} };
 const fixtures = ${JSON.stringify(fixtures)};
 const h = React.createElement;
 const noop = () => {};
