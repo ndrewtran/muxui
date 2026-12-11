@@ -68,7 +68,7 @@ export default {
     notes: [
       'The fixture is HeaderNav.Root with a logo, three links (the first current), and a primary Sign in Button in the Primary icon colour mode; mobile replaces the links and actions with the drawer trigger.',
       'Hover and focus land on the second link; current moves the current page to it.',
-      'The drawer opens only from its trigger, which no prop sets, so open and the close button states draw it closed; the library\'s close icon is a Foundations helper.',
+      'The drawer opens only from its trigger, which no prop sets, so open draws it closed, and close-hovered and close-focus-visible hover and focus the drawer trigger, since the close button is inside the closed drawer. The library\'s close icon is a Foundations helper.',
       'The header fills its container; the component takes the library\'s 960px preview width.',
     ],
   }],
