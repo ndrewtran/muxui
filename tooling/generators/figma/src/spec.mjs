@@ -19,6 +19,7 @@ import { compileFigmaExport } from '@muxui/tokens/figma';
 import { glyphName, instanceOf, instanceValues, partModes, partPresent, selectorFor } from './anatomy.mjs';
 import { DEFAULT_MODE } from './measure.mjs';
 import { comparable, RELATIVE_LENGTH } from './audit.mjs';
+import { transformScaleRotation } from './css.mjs';
 
 const SPEC_FORMAT = 'muxui-figma-components-v2';
 const ROOT_FONT_SIZE_PX = 16;
@@ -466,6 +467,26 @@ function compileSet(resolved, measured, tokens) {
             resolvedSize.value = round(resolvedSize.value + added);
           }
           if (resolvedSize && !('value' in resolvedSize && resolvedSize.value === 0)) node[field] = resolvedSize;
+        }
+      }
+      if (has('transform')) {
+        // A CSS transform paints the part scaled and rotated around its origin
+        // without moving layout: Figma draws the scaled size and a node
+        // rotation (counter-clockwise, where CSS turns clockwise). Translation
+        // stays with layout.
+        const computed = (longhand) => value(id, longhand).computed ?? 'none';
+        const { scaleX, scaleY, rotation } = transformScaleRotation({ transform: computed('transform'), scale: computed('scale'), rotate: computed('rotate') });
+        const origin = computed('transform-origin');
+        const box = partRecord.box[DEFAULT_MODE];
+        for (const [field, size, factor] of [['width', box.width, scaleX], ['height', box.height, scaleY]]) {
+          if (factor === 1) continue;
+          if (node[field]?.token) throw new Error(`MUXUI_FIGMA_COMPONENTS_TRANSFORM: ${key} ${variant.key} ${id} scales a ${field} bound to ${node[field].token}`);
+          node[field] = { value: round(size * factor) };
+          note(id, field, 'derived', `CSS scales the part by ${factor} around ${origin}; Figma draws the scaled size.`, `${round(size)}px x ${factor}`);
+        }
+        if (rotation) {
+          node.rotation = -rotation;
+          note(id, 'rotation', 'derived', `CSS rotates the part ${rotation}deg around ${origin}; Figma rotates the node.`, `${-rotation}`);
         }
       }
       let rings;

@@ -10,6 +10,7 @@ export default {
     rest: 'idle',
     states: ['idle', 'hovered', 'focus-visible', 'disabled', 'invalid', ['invalid', 'hovered'], 'pressed'],
     semantics: { disabled: { disabled: true }, invalid: { invalid: true } },
+    partEffects: { pressed: [{ part: 'thumb', attributes: ['data-muxui-motion-pressed'] }] },
     stateTarget: '.muxui-switch',
     fixture: { label: 'Label' },
     properties: [{ name: 'Label', type: 'TEXT', part: 'label' }],
@@ -40,7 +41,7 @@ export default {
           paddingFrom: { part: 'thumb', longhand: 'left' },
         },
       },
-      { id: 'thumb', parent: 'track', node: 'FRAME', selector: partSelector('switch', 'indicator'), bind: ['fill', 'radius', 'size', 'shadow', 'inset'] },
+      { id: 'thumb', parent: 'track', node: 'FRAME', selector: partSelector('switch', 'indicator'), bind: ['fill', 'radius', 'size', 'shadow', 'inset', 'transform'] },
       { id: 'label', parent: 'root', node: 'TEXT', selector: partSelector('switch', 'label'), bind: ['text'] },
     ],
     preview: [
@@ -56,6 +57,7 @@ export default {
     notes: [
       'The track is the ::before pseudo-element; it becomes a real frame holding the thumb.',
       'The thumb travels by transform in CSS; Figma aligns it to the start (false) or end (true) of the track.',
+      'Pressed squashes the thumb by scale around its centre; Figma draws the scaled size.',
       'Track and thumb sizes are component-local CSS literals, not tokens.',
       'The library also has Description and Error texts and a Show description boolean; they wait for those parts.',
     ],

@@ -79,6 +79,11 @@ export const LONGHAND_SOURCES = (() => {
     'letter-spacing': ['letter-spacing'],
     left: ['left', 'inset-inline-start', 'inset-inline', 'inset'],
     top: ['top', 'inset-block-start', 'inset-block', 'inset'],
+    transform: ['transform'],
+    scale: ['scale'],
+    translate: ['translate'],
+    rotate: ['rotate'],
+    'transform-origin': ['transform-origin'],
   };
   for (const side of SIDES) {
     const logical = LOGICAL_SIDE[side];
@@ -384,4 +389,45 @@ export function resolveProperty(context, longhand, tokens) {
   const terminal = longhand === 'box-shadow' ? shadowValue : plainValue;
   const resolved = resolveText(found.value, context, found.index, tokens, via, terminal);
   return { ...resolved, rule: found.rule, ...(via.length ? { via } : {}) };
+}
+
+const ANGLE_DEGREES = Object.freeze({ deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 });
+const precise = (value) => Number(value.toFixed(6));
+
+/**
+ * The scale and clockwise rotation in degrees that computed `transform`,
+ * `scale` and `rotate` values draw, for the spec to turn into a size and a
+ * node rotation. Translation is left to layout. A skew, or a rotation about an
+ * axis other than z, has no Figma form and fails.
+ * @param {{ transform?: string, scale?: string, rotate?: string }} computed
+ * @returns {{ scaleX: number, scaleY: number, rotation: number }}
+ */
+export function transformScaleRotation({ transform = 'none', scale = 'none', rotate = 'none' }) {
+  let scaleX = 1;
+  let scaleY = 1;
+  let rotation = 0;
+  const matrix = /^matrix(3d)?\(([^)]*)\)$/u.exec(transform.trim());
+  if (matrix) {
+    const values = matrix[2].split(',').map(Number);
+    const [a, b, c, d] = matrix[1] ? [values[0], values[1], values[4], values[5]] : values;
+    if (Math.abs(a * c + b * d) > 1e-6) throw new Error(`MUXUI_FIGMA_COMPONENTS_TRANSFORM: ${transform} skews, which Figma cannot draw`);
+    scaleX = Math.hypot(a, b);
+    scaleY = (a * d - b * c) / scaleX;
+    rotation = (Math.atan2(b, a) * 180) / Math.PI;
+  } else if (transform.trim() !== 'none') {
+    throw new Error(`MUXUI_FIGMA_COMPONENTS_TRANSFORM: ${transform} is not a computed transform`);
+  }
+  if (scale.trim() !== 'none') {
+    const [x, y = x] = scale.trim().split(/\s+/u).map(Number);
+    scaleX *= x;
+    scaleY *= y;
+  }
+  if (rotate.trim() !== 'none') {
+    const parts = rotate.trim().split(/\s+/u);
+    const angle = /^(-?\d*\.?\d+)(deg|grad|rad|turn)$/u.exec(parts.at(-1));
+    const axis = parts.slice(0, -1).join(' ');
+    if (!angle || !['', 'z', '0 0 1'].includes(axis)) throw new Error(`MUXUI_FIGMA_COMPONENTS_TRANSFORM: rotate ${rotate} is not a rotation about z`);
+    rotation += Number(angle[1]) * ANGLE_DEGREES[angle[2]];
+  }
+  return { scaleX: precise(scaleX), scaleY: precise(scaleY), rotation: precise(rotation) };
 }

@@ -15,7 +15,7 @@ import { parseAst } from 'vite';
 export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 
 /** @typedef {'FRAME' | 'TEXT' | 'INSTANCE'} NodeKind */
-/** @typedef {'fill' | 'overlay' | 'stroke' | 'radius' | 'padding' | 'gap' | 'size' | 'shadow' | 'text' | 'inset'} BindGroup */
+/** @typedef {'fill' | 'overlay' | 'stroke' | 'radius' | 'padding' | 'gap' | 'size' | 'shadow' | 'text' | 'inset' | 'transform'} BindGroup */
 /** @typedef {'hovered' | 'pressed' | 'focus-visible' | 'focused'} Interaction */
 /**
  * @typedef {string | string[]} StateSpec
@@ -139,7 +139,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 /** @typedef {{ family: string, components: Component[] }} Anatomy */
 
 const NODE_KINDS = Object.freeze(['FRAME', 'TEXT', 'INSTANCE']);
-const BIND_GROUPS = Object.freeze(['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size', 'shadow', 'text', 'inset']);
+const BIND_GROUPS = Object.freeze(['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size', 'shadow', 'text', 'inset', 'transform']);
 const PROPERTY_TYPES = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
 /** The interactions the generator owns: forced pseudo-classes and React Aria data attributes on the state target. */
@@ -165,6 +165,7 @@ const BIND_LONGHANDS = Object.freeze({
   shadow: ['box-shadow'],
   text: ['color', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing'],
   inset: ['left', 'top'],
+  transform: ['transform', 'scale', 'translate', 'rotate', 'transform-origin'],
 });
 
 // WAI-ARIA 1.2 roles. A Figma property named exactly like one was copied from the DOM.
