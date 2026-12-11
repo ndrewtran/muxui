@@ -212,16 +212,26 @@ export function contrastOf({ selector, color, behind = selector }) {
   return (high + 0.05) / (low + 0.05);
 }
 
-/** Samples Root's width on every frame while `act` runs; runs in the page. */
+/**
+ * Clicks `selector` to fold or unfold Root and returns Root's width before, through and after the fold. Root's own
+ * transitions are held and stepped through their time instead of sampled on real frames, so a slow machine reads the
+ * same widths; with no transition, only the widths before and after. Runs in the page.
+ */
 export async function sampleWidths(selector) {
   const root = document.querySelector('aside');
-  const widths = [];
-  let running = true;
-  const frame = () => { widths.push(root.getBoundingClientRect().width); if (running) requestAnimationFrame(frame); };
-  requestAnimationFrame(frame);
+  const folded = root.hasAttribute('data-muxui-collapsed');
+  const widths = [root.getBoundingClientRect().width];
   document.querySelector(selector).click();
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  running = false;
+  while (root.hasAttribute('data-muxui-collapsed') === folded) await new Promise((resolve) => requestAnimationFrame(resolve));
+  // Reading the animations flushes style, which starts the transition from the width read above.
+  const animations = root.getAnimations();
+  for (const animation of animations) animation.pause();
+  for (let step = 0; animations.length > 0 && step <= 10; step += 1) {
+    for (const animation of animations) animation.currentTime = (step / 10) * animation.effect.getComputedTiming().endTime;
+    widths.push(root.getBoundingClientRect().width);
+  }
+  for (const animation of animations) animation.finish();
+  widths.push(root.getBoundingClientRect().width);
   return widths;
 }
 

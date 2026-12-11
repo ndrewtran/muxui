@@ -18,6 +18,7 @@ import { appendFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, re
 import { createServer } from 'node:net';
 import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { finished } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { CONSUMER_NODE, INHERITED_MUXUI_ENV, LIMITS, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, localLimitMs, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
@@ -128,6 +129,8 @@ function taskArgv(task) {
 export function runTask(task, { root, logFile, shared = {}, signal }) {
   return new Promise((done) => {
     const log = createWriteStream(logFile);
+    // A log that cannot be written must not crash the runner; the result is still reported once the stream ends.
+    log.on('error', () => {});
     const started = Date.now();
     let lastOutput = started;
     let maxSilenceMs = 0;
@@ -163,10 +166,12 @@ export function runTask(task, { root, logFile, shared = {}, signal }) {
       live.delete(child);
       const ms = Date.now() - started;
       maxSilenceMs = Math.max(maxSilenceMs, Date.now() - lastOutput);
-      log.end();
       // A file that fails once node's own test timeout has passed most likely hit it: still a timeout, named in its log.
       const atTestTimeout = !stopped && task.kind === 'file' && exitCode !== 0 && ms >= testTimeoutOf(task);
-      done({ name: task.name, exitCode, ms, maxSilenceMs, timedOut: Boolean(stopped) || atTestTimeout, stoppedBy: stopped ?? (atTestTimeout ? `node's test timeout of ${seconds(testTimeoutOf(task))}` : undefined), logFile });
+      const result = { name: task.name, exitCode, ms, maxSilenceMs, timedOut: Boolean(stopped) || atTestTimeout, stoppedBy: stopped ?? (atTestTimeout ? `node's test timeout of ${seconds(testTimeoutOf(task))}` : undefined), logFile };
+      // Reported once the log is fully written (or has failed), so a reader of the log sees all of it.
+      log.end();
+      finished(log, () => done(result));
     });
   });
 }
