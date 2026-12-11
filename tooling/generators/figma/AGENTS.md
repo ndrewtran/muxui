@@ -11,12 +11,38 @@ anatomy records, the comparison with the library and the transport.
   scanned.
 - `test/parity.test.mjs` compares the generator's plan with the checked-in
   library snapshot, `test/fixtures/library-structure.json`. A difference
-  stands only through `src/library-exceptions.mjs` (family, field, optional
-  set, reason, follow-up issue); that is the only way Figma leads React.
-- The snapshot is reduced from the library structure export by
-  `node src/library-snapshot.mjs <export.json>...`. It is public: no node ids,
-  file key or sample text. The Figma sync job refreshes it after every library
-  write, and its diff is reviewed in that pull request.
+  stands only through `src/library-exceptions.mjs` (family, field, set for
+  the list fields, the exact `library` and `generator` values, reason,
+  follow-up issue); that will be, once `PARITY_ENFORCED` is on, the only way
+  Figma leads React.
+- The snapshot is public: no node ids, file key or sample text. The reducer
+  copies layout, bindings and mode summaries from explicit field lists and
+  throws on any other field; add a field only if it carries no text, id or
+  key. `test/library-snapshot.test.mjs` checks every key by position and
+  every string for ids, keys, links, addresses, card numbers and sample text.
+  `layout` and `bindings` are not compared yet: they are kept for value
+  parity, which a later change adds.
+- Repeated set names are numbered by page order (`<name> [2]`). Foundations
+  helpers sharing a name add their size and their position among namesakes
+  (`Icon / muxui-icon@24 [3]`). A swap default the export cannot tie to one
+  helper is `<name> [?]`; the reducer lists those and the parity test reports
+  them until a refresh resolves them.
+- Refreshing the snapshot reads the library and never writes to it. The
+  scripts in `export/` refuse any file but the one named by
+  `MUXUI_FIGMA_LIBRARY_FILE_KEY` and any output path inside the repository;
+  never write the key here. With a folder outside the repository as `$OUT`:
+  1. `node export/receive.mjs "$OUT"` (port 9231).
+  2. In the library, run `export/extract.js`, then `export/nested-modes.js`,
+     through the Desktop Bridge plugin as async function bodies of `figma`
+     and `args`, with `args` `{ base: 'http://localhost:9231/', fileKey }`.
+     Re-run `extract.js` with the finished pages in `skip` until every page
+     is saved.
+  3. `node export/merge.mjs "$OUT/pages" "$OUT/library-structure.json"`.
+  4. `node src/library-snapshot.mjs "$OUT/library-structure.json" >
+     "$OUT/snapshot.json"`, then move it to
+     `test/fixtures/library-structure.json`. The Figma sync job does this
+     after every library write, and its diff is reviewed in that pull
+     request.
 - The applier is assembled per job from `src/applier-*.mjs` by
   `src/applier.mjs`, minified and embedded in batch scripts: keep each module
   in conservative syntax. It writes only `.Generated/` names on its tagged

@@ -79,7 +79,7 @@ client-boundary integration are not supported.
 | Command grammar and availability | `packages/tooling/command-registry.json` |
 | Block categories | `catalog/patterns/categories.json` |
 | Theme editing | `apps/scale`, a private editor over `catalog/tokens/`; owns no token fact |
-| Figma | The library is built by `@muxui/figma` from React, catalog records and `@muxui/tokens`; a structure parity test compares its plan with the checked-in library snapshot. Figma may lead React only through the generator's exceptions list |
+| Figma | The library follows React, catalog records and `@muxui/tokens`. `@muxui/figma` plans it, and writes only to a sandbox file until an adopt mode is approved. A structure parity test reports differences between that plan and the checked-in library snapshot; once enforced, Figma may lead React only through the generator's exceptions list |
 
 A guide states no prop, variant, default, event or import path unless a check
 compares it with the API block; otherwise it links to the generated reference.
