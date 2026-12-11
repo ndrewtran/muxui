@@ -18,6 +18,7 @@ test('client effects discard stale source, language, mode, and unmount completio
     const { restore } = createDom();
     const root = createRoot(document.querySelector('#root'));
     const render = async (props) => act(async () => root.render(React.createElement(CodeBlock, props)));
+    const state = () => document.querySelector('.muxui-code-block').dataset.muxuiHighlight;
     const resolve = async (index) => act(async () => highlightCalls[index].resolve(highlightCalls[index].sources.map((source) => source.split('\\n').map((text) => [{ text, role: 'link' }]))));
     try {
       await render({source: 'first', language: 'typescript'});
@@ -25,8 +26,10 @@ test('client effects discard stale source, language, mode, and unmount completio
       await resolve(0);
       assert.equal(document.querySelector('code').textContent, 'second');
       assert.equal(document.querySelector('.muxui-code-block__token-link'), null);
+      assert.equal(state(), 'pending', 'a result for earlier input does not settle the current one');
       await resolve(1);
       assert.equal(document.querySelector('.muxui-code-block__token-link').textContent, 'second');
+      assert.equal(state(), 'highlighted');
       await render({source: 'second', language: 'python'});
       assert.equal(document.querySelector('.muxui-code-block__token-link'), null);
       await render({mode: 'diff', before: 'before', after: 'after', language: 'python'});
@@ -38,6 +41,7 @@ test('client effects discard stale source, language, mode, and unmount completio
       await act(async () => highlightCalls[4].resolve(null));
       assert.equal(document.querySelector('code').textContent, 'failure');
       assert.equal(document.querySelector('.muxui-code-block__token-link'), null);
+      assert.equal(state(), 'plain');
       await render({source: 'unmounted', language: 'python'});
       await act(async () => root.unmount());
       await resolve(5);
