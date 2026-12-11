@@ -11,6 +11,7 @@ import { fromMarkdown, toMarkdown } from '../src/text-editor/text-editor-markdow
 import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normalizeTextEditorUrl } from '../src/text-editor/index.ts';
 import { installDom } from './support/dom.mjs';
 import { assertLinearWork } from './support/linear-work.mjs';
+import { closerUnit, documentInputs, markdownInputs, mixedUnit, tableRows } from './support/markdown-inputs.mjs';
 
 // Document builders, in the shape the editor reports: marks in its schema order (link, bold, italic, strike).
 const doc = (...content) => ({ type: 'doc', content });
@@ -627,80 +628,38 @@ function timed(context, label, run) {
 }
 
 test('Markdown, ordinary or pathological, converts with work linear in its length', async (context) => {
-  // Whole units, an even number for each 2,000 characters asked, so the counted inputs hold exactly one, two and four
-  // times as many and delimiters pair up alike in each: work linear in the units then counts as exactly linear.
-  const fill = (unit) => (size) => unit.repeat(2 * Math.ceil(1_000 / unit.length) * (size / 2_000));
-  const cases = {
-    prose: fill('Some *emphasis*, **strong**, ~~struck~~, `code` and [a link](https://example.com/).\n\n- item\n  1. nested\n\n> a quote\n\n```js\nconst x = 1;\n```\n\n'),
-    stars: fill('*a'), underscores: fill('_a'), tildes: fill('~~a'), ticks: fill('`a'), links: fill('[a]('), images: fill('!['), brackets: fill('['),
-    closers: fill(']'), tags: fill('<a b="'), comments: fill('<!--'), declarations: fill('<!a'), instructions: fill('<?'), entities: fill('&amp;'),
-    // The same after text, where they read inline and a search for their end could start again at each.
-    inlineComments: fill('a<!--'), inlineDeclarations: fill('a<!a'), inlineInstructions: fill('a<?'),
-    escapes: fill('\\*'), spaces: (size) => `a${' '.repeat(size)}b`, tabs: (size) => `a${'\t'.repeat(size)}b`,
-    mailto: (size) => `[x](mailto:${':'.repeat(size)})`, lines: fill('a\n'), breaks: fill('a  \n'), pipes: fill('| a '), quotes: fill('> '),
-    dashes: fill('- '), hashes: fill('#'), headings: fill('# a #\n'), fences: fill('```\n'),
-    // The patterns with neighbouring quantifiers over one class: an email autolink's labels, a tag's spaces and attributes,
-    // and an HTML block's first line, each with no end.
-    labels: (size) => `<a@${'b.'.repeat(size / 2)}!`, tagSpaces: (size) => `<a${' '.repeat(size)}x`, attributes: (size) => `<a${' b'.repeat(size / 2)}`,
-    block: (size) => `<a${' b'.repeat(size / 2)} x`,
-  };
-  // The same patterns on writing: a line start that almost reads as a rule or an underline, link text that almost reads as
-  // an email address, and a heading that almost ends in a closing sequence.
-  const documents = {
-    rule: (size) => doc(p(t(`${'- '.repeat(size / 2)}x`))), underline: (size) => doc(p(t(`${'='.repeat(size)} x`))),
-    email: (size) => doc(p(t(`a@${'b.'.repeat(size / 2)}!`, link('mailto:a@example.com')))), closing: (size) => doc(h(1, t(`a ${'#'.repeat(size)}x`))),
-  };
   // A quadratic step, a search over the rest of the text from every position or a pattern that tries every split of a
   // run, adds four times as much work from 4,000 to 8,000 characters as from 2,000 to 4,000.
   await Promise.all([
-    ...Object.entries(cases).map(([name, make]) => assertLinearWork(name, CONVERTERS, (size) => [['fromMarkdown', make(size)], ['toMarkdown']], 2_000, { log: (line) => context.diagnostic(line) })),
-    ...Object.entries(documents).map(([name, make]) => assertLinearWork(name, CONVERTERS, (size) => [['toMarkdown', make(size)]], 2_000, { log: (line) => context.diagnostic(line) })),
+    ...Object.entries(markdownInputs).map(([name, make]) => assertLinearWork(name, CONVERTERS, (size) => [['fromMarkdown', make(size)], ['toMarkdown']], 2_000, { log: (line) => context.diagnostic(line) })),
+    ...Object.entries(documentInputs).map(([name, make]) => assertLinearWork(name, CONVERTERS, (size) => [['toMarkdown', make(size)]], 2_000, { log: (line) => context.diagnostic(line) })),
   ]);
-  // At 100 kB, each converts and reads back as it should.
-  for (const size of [100_000]) {
-    for (const [name, make] of Object.entries(cases)) {
-      const value = timed(context, `${name} at ${size} characters`, () => fromMarkdown(make(size)));
-      assert.deepEqual(fromMarkdown(toMarkdown(value)), value, name);
-    }
-    for (const [name, make] of Object.entries(documents)) {
-      const value = make(size);
-      assert.deepEqual(fromMarkdown(timed(context, `${name} at ${size} characters`, () => toMarkdown(value))), settle(value), name);
-    }
+  // At 100 kB, each converts and reads back as it should; `text-editor-markdown-megabyte.test.mjs` does so at a megabyte.
+  for (const [name, make] of Object.entries(markdownInputs)) {
+    const value = timed(context, `${name} at 100 kB`, () => fromMarkdown(make(100_000)));
+    assert.deepEqual(fromMarkdown(toMarkdown(value)), value, name);
+  }
+  for (const [name, make] of Object.entries(documentInputs)) {
+    const value = make(100_000);
+    assert.deepEqual(fromMarkdown(timed(context, `${name} at 100 kB`, () => toMarkdown(value))), settle(value), name);
   }
 });
 
 test('emphasis whose closers find no opener reads with linear work, also where a match takes away the delimiter a search stopped at', async (context) => {
-  // Each word leaves an opening `_` that nothing closes, and its first `**` finds no opener, so the next `**` searches only
-  // down to the delimiter below it. The word's closing `_` then matches, which takes that delimiter out of the list; a
-  // search that stopped only on meeting it went back to the start of the paragraph every time.
-  const unit = '_~~def~~_bc_bc**~~bc~~**_ ';
-  // A closer of one kind passes the openers of another that nothing closes; without a floor below which it does not
-  // search again, each closer went back over all of them.
-  const mixed = '*a_ ';
-  await Promise.all([unit, mixed].map((word) => assertLinearWork(JSON.stringify(word), CONVERTERS, (size) => [['fromMarkdown', word.repeat(Math.ceil(size / word.length))]], 2_000, { log: (line) => context.diagnostic(line) })));
-  for (const size of [100_000]) {
-    const count = Math.ceil(size / unit.length);
-    const value = timed(context, `closers at ${size} characters`, () => fromMarkdown(unit.repeat(count)));
-    assert.equal(value.content[0].content.filter((node) => node.marks?.some((mark) => mark.type === 'strike')).length, 2 * count);
-    const read = timed(context, `mixed at ${size} characters`, () => fromMarkdown(mixed.repeat(size / mixed.length)));
-    assert.deepEqual(fromMarkdown(toMarkdown(read)), read);
-  }
+  await Promise.all([closerUnit, mixedUnit].map((word) => assertLinearWork(JSON.stringify(word), CONVERTERS, (size) => [['fromMarkdown', word.repeat(Math.ceil(size / word.length))]], 2_000, { log: (line) => context.diagnostic(line) })));
+  const count = Math.ceil(100_000 / closerUnit.length);
+  const value = timed(context, 'closers at 100 kB', () => fromMarkdown(closerUnit.repeat(count)));
+  assert.equal(value.content[0].content.filter((node) => node.marks?.some((mark) => mark.type === 'strike')).length, 2 * count);
+  const read = timed(context, 'mixed at 100 kB', () => fromMarkdown(mixedUnit.repeat(100_000 / mixedUnit.length)));
+  assert.deepEqual(fromMarkdown(toMarkdown(read)), read);
 });
 
 test('a malformed table delimiter row reads with linear work', async (context) => {
-  // Second lines of a one-line paragraph with a pipe, each almost a delimiter row: spaces or tabs before a stray character,
-  // many cells, one long cell.
-  const rows = {
-    spaces: (size) => `|-${' '.repeat(size)}x`, tabs: (size) => `|-${'\t'.repeat(size)}x`, cells: (size) => `${'| - '.repeat(size / 4)}x`,
-    aligned: (size) => `${'|:-: '.repeat(size / 5)}x`, dashes: (size) => `|${'-'.repeat(size)}x`,
-  };
   // A pattern that tries every split of the spaces took seconds at 100 kB and minutes at a megabyte.
-  await Promise.all(Object.entries(rows).map(([name, row]) => assertLinearWork(name, CONVERTERS, (size) => [['fromMarkdown', `a|b\n${row(size)}`]], 2_000, { log: (line) => context.diagnostic(line) })));
-  for (const size of [100_000]) {
-    for (const [name, row] of Object.entries(rows)) {
-      const value = timed(context, `${name} at ${size} characters`, () => fromMarkdown(`a|b\n${row(size)}`));
-      assert.deepEqual(fromMarkdown(toMarkdown(value)), value, name);
-    }
+  await Promise.all(Object.entries(tableRows).map(([name, row]) => assertLinearWork(name, CONVERTERS, (size) => [['fromMarkdown', `a|b\n${row(size)}`]], 2_000, { log: (line) => context.diagnostic(line) })));
+  for (const [name, row] of Object.entries(tableRows)) {
+    const value = timed(context, `${name} at 100 kB`, () => fromMarkdown(`a|b\n${row(100_000)}`));
+    assert.deepEqual(fromMarkdown(toMarkdown(value)), value, name);
   }
   // A delimiter row of as many cells as the line above still makes a table, kept as its literal lines.
   assert.deepEqual(fromMarkdown('| a | b |\n| :- | -: |'), doc(p(t('| a | b |'), br, t('| :- | -: |'))));
@@ -722,12 +681,10 @@ test('a paragraph in which every word must drop a mark writes with linear work',
   // Every word is tried whole, then alone in each style, reopening too, with strike placed both ways, then with its marks
   // dropped: more work than a word that writes at once, but no more for a longer paragraph.
   await Promise.all(Object.entries(words).map(([name, [word]]) => assertLinearWork(name, CONVERTERS, (size) => [['toMarkdown', paragraph(word, size)]], 500, { log: (line) => context.diagnostic(line) })));
-  for (const size of [100_000]) {
-    for (const [name, [word, start]] of Object.entries(words)) {
-      const value = paragraph(word, size);
-      const markdown = timed(context, `${name} at ${size} characters`, () => toMarkdown(value));
-      assert.ok(markdown.startsWith(start), markdown.slice(0, 60));
-    }
+  for (const [name, [word, start]] of Object.entries(words)) {
+    const value = paragraph(word, 100_000);
+    const markdown = timed(context, `${name} at 100 kB`, () => toMarkdown(value));
+    assert.ok(markdown.startsWith(start), markdown.slice(0, 60));
   }
 });
 
