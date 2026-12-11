@@ -377,6 +377,13 @@ test('strike opens inside bold or italic where Mux UI\'s Markdown would misread 
     // Elsewhere strike opens first, where outside it the renderer would leave `**~~` literal.
     ['__a__~~***b*c**~~', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', bold, strike)))],
     ['**~~*a*~~[b](https://example.org/)*c***', doc(p(t('a', bold, italic, strike), t('b', link(href), bold), t('c', bold, italic)))],
+    // With italic outside, strike opens first even where bold opens with them and again at their end: the renderer leaves
+    // `*~~` literal before a link there.
+    ['~~***a**b[c](https://example.org/)**d***~~', doc(p(t('a', bold, italic, strike), t('b', italic, strike), t('c', link(href), italic, strike), t('d', bold, italic, strike)))],
+    // Where the usual placement does not read back, strike goes the other way before any mark is dropped: here outside
+    // the italic that `***` would otherwise keep in one run, in a link too.
+    ['*~~**a**~~,**~~c~~***__d__', doc(p(t('a', bold, italic, strike), t(',', italic), t('c', bold, italic, strike), t('d', bold)))],
+    ['[*~~**a**~~,**~~c~~***__d__](https://example.org/)', doc(p(t('a', link(href), bold, italic, strike), t(',', link(href), italic), t('c', link(href), bold, italic, strike), t('d', link(href), bold)))],
   ];
   for (const [markdown, value] of cases) {
     roundTrip(markdown, value);

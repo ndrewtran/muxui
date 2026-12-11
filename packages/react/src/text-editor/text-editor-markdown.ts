@@ -40,7 +40,7 @@
  *   touches from outside, gives up that space or punctuation, as Markdown cannot open or close it there. Where a
  *   paragraph still would not read back as written, each stretch between the spaces of its plain text that would not
  *   is written with the marks that go on past others closed and opened again around them, or inside a link they go on
- *   around, and failing that drops its italic, then strike, then bold, until it does, so the rest of the paragraph keeps
+ *   around, or with strike placed the other way, and failing that drops its italic, then strike, then bold, until it does, so the rest of the paragraph keeps
  *   its formatting. So italic and strike that start together right after a letter lose the italic, inside a link as
  *   outside one, as when `[&#97;~~*b*~~](…)` reads its character reference as a letter.
  */
@@ -813,8 +813,10 @@ function canonicalRuns(input: readonly Run[], heading: boolean): Run[] {
 // Writing inline content
 
 type Style = { readonly bold: string; readonly italic: string; readonly strike: string; readonly alternate: boolean; readonly reopen: boolean; readonly apart: boolean };
-// `reopens` notes a boundary where a reopening style would differ, so that one is tried only where it can differ.
-type WriteState = { readonly out: string[]; lineStart: boolean; readonly style: Style; reopens: boolean };
+// `reopens` notes a boundary where a reopening style would differ, so that one is tried only where it can differ, and
+// `ties` one where strike opens and closes with another mark, so that `flip`, which places strike the other way there,
+// is tried only where it can differ.
+type WriteState = { readonly out: string[]; lineStart: boolean; readonly style: Style; readonly flip: boolean; reopens: boolean; ties: boolean };
 // `**` and `*` by default; `__` or `_` where a delimiter would otherwise fuse with a closing one beside it. An underscore
 // cannot open or close inside a word, so the fourth style keeps the asterisks side by side, which CommonMark can still
 // part, as in `**b***c*`. Each is tried again reopening: where several delimiters would open after a letter or close
@@ -913,8 +915,9 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
   // and end together, strike opens first, so bold and italic keep their delimiters in one run inside it, `~~***b*c**~~`
   // rather than `**~~*b*c~~**`, which one widely used renderer (marked) leaves literal. Strike opens inside the other mark
   // where that renderer misreads the strike-first form instead: after italic of the same delimiter character, which keeps
-  // `***~~` in one run, and around the third mark where it opens with them and is open again at their end, as in
-  // `**~~*b*c*d*~~**`. Each choice is checked against the renderer in the tests.
+  // `***~~` in one run, and inside bold where italic opens with them and is open again at their end, as in
+  // `**~~*b*c*d*~~**`. Each choice is checked against the renderer in the tests. `flip` swaps every choice, for a word
+  // that reads back only with strike the other way.
   const order = (index: number, open: readonly number[]) => {
     const opening = plans.map((_, plan) => plan).filter((plan) => ends[plan][index] >= 0 && !open.includes(plan));
     // Plans are in mark order, so strike sorts last of the marks that end with it.
@@ -924,14 +927,15 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
     let first = at;
     while (first > 0 && ends[opening[first - 1]][index] === end) first -= 1;
     if (first === at) return opening;
-    const other = opening[first];
+    state.ties = true;
     const character = (plan: number) => state.style[plans[plan].mark].charAt(0);
-    const third = plans.findIndex(({ mark }) => mark !== 'strike' && mark !== plans[other].mark);
+    const other = opening[first];
+    const italic = plans.findIndex(({ mark }) => mark === 'italic');
     const inside = at - first === 1 && (
       (first > 0 && plans[opening[first - 1]].mark === 'italic' && character(opening[first - 1]) === character(other))
-      || (third >= 0 && !open.includes(third) && ends[third][index] >= 0 && ends[third][index] < end && ends[third][end] >= 0)
+      || (plans[other].mark === 'bold' && italic >= 0 && !open.includes(italic) && ends[italic][index] >= 0 && ends[italic][index] < end && ends[italic][end] >= 0)
     );
-    if (!inside) opening.splice(first, 0, ...opening.splice(at, 1));
+    if (inside === state.flip) opening.splice(first, 0, ...opening.splice(at, 1));
     return opening;
   };
   // Between two letters, delimiters flank only where a closing one comes first and an opening one last. True where with
@@ -1012,7 +1016,8 @@ function readsAs(markdown: string, runs: readonly Run[], heading: boolean): bool
 
 /**
  * The runs as Markdown in each delimiter style, then in each again reopening, then reopening with links apart where a
- * link holds a mark, then with italic, strike and bold dropped in turn from `drops`, until one reads back as written,
+ * link holds a mark, all of them again with strike placed the other way where it opens and closes with another mark,
+ * then with italic, strike and bold dropped in turn from `drops`, until one reads back as written,
  * and the runs it holds; links and code always hold, so the last attempt, with no emphasis left, is the fallback.
  */
 function writeRuns(runs: readonly Run[], heading: boolean, lineStart: boolean, drops: readonly (readonly EmphasisMark[])[]): { markdown: string; written: readonly Run[] } {
@@ -1021,17 +1026,24 @@ function writeRuns(runs: readonly Run[], heading: boolean, lineStart: boolean, d
     const target = drop.length === 0 ? runs : merge(runs.map((run): Run => (run.kind === 'text'
       ? { ...run, bold: run.bold && !drop.includes('bold'), italic: run.italic && !drop.includes('italic'), strike: run.strike && !drop.includes('strike') }
       : run)));
-    // Each style that reopens follows the others, tried where its own style met a boundary at which it writes otherwise.
-    const reopening: Style[] = [];
     const apart = drop.length === 0 && target.some((run) => run.kind === 'text' && run.link !== null && (run.bold || run.italic || run.strike));
-    for (const style of drop.length === 0 ? [...STYLES, ...REOPENING, ...(apart ? APART : [])] : STYLES.slice(0, 1)) {
-      if (style.reopen && !style.apart && !reopening.includes(style)) continue;
-      const state: WriteState = { out: [], lineStart, style, reopens: false };
-      writeUnits(target, topUnits(target), EMPHASIS, ['', ''], state);
-      const markdown = state.out.join('');
-      fallback = { markdown, written: target };
-      if (readsAs(markdown, target, heading)) return fallback;
-      if (state.reopens && !style.reopen) reopening.push(REOPENING[STYLES.indexOf(style)]);
+    const styles = drop.length === 0 ? [...STYLES, ...REOPENING, ...(apart ? APART : [])] : STYLES.slice(0, 1);
+    // Every style again with strike placed the other way, where some style placed it.
+    let ties = false;
+    for (const flip of [false, true]) {
+      if (flip && !ties) break;
+      // Each style that reopens follows the others, tried where its own style met a boundary at which it writes otherwise.
+      const reopening: Style[] = [];
+      for (const style of styles) {
+        if (style.reopen && !style.apart && !reopening.includes(style)) continue;
+        const state: WriteState = { out: [], lineStart, style, flip, reopens: false, ties: false };
+        writeUnits(target, topUnits(target), EMPHASIS, ['', ''], state);
+        const markdown = state.out.join('');
+        fallback = { markdown, written: target };
+        if (readsAs(markdown, target, heading)) return fallback;
+        if (state.reopens && !style.reopen) reopening.push(REOPENING[STYLES.indexOf(style)]);
+        ties ||= state.ties;
+      }
     }
   }
   return fallback;
@@ -1081,7 +1093,7 @@ function writeInline(runs: readonly Run[], heading: boolean): string {
   const parts = stretches(runs);
   if (parts.length === 1) return writeRuns(runs, heading, !heading, DROPS).markdown;
   for (const style of STYLES.filter(({ alternate }) => alternate)) {
-    const state: WriteState = { out: [], lineStart: !heading, style, reopens: false };
+    const state: WriteState = { out: [], lineStart: !heading, style, flip: false, reopens: false, ties: false };
     writeUnits(runs, topUnits(runs), EMPHASIS, ['', ''], state);
     const markdown = state.out.join('');
     if (readsAs(markdown, runs, heading)) return markdown;
