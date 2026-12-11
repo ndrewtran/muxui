@@ -141,6 +141,7 @@ for (const engine of browserEngines()) {
         try {
           const pressed = [['Choose images', 'Enter'], ['Browse', 'Space'], ['Div trigger', 'Enter'], ['Nested images', 'Space']];
           for (const [index, [name, key]] of pressed.entries()) {
+            const clicks = await page.evaluate(() => window.inputClicks);
             await byText(name).focus();
             const chooser = page.waitForEvent('filechooser').catch((error) => {
               throw new Error(`${name} (${key}) opened no file chooser`, { cause: error });
@@ -149,6 +150,9 @@ for (const engine of browserEngines()) {
             await (await chooser).setFiles(file);
             // The page has recorded this selection before the next trigger is pressed.
             await page.waitForFunction((count) => window.selections.length === count, index + 1);
+            // One press clicks the hidden input once. A second click was seen on Space under React Aria 3.51, most likely
+            // its usePress taking the click a native button fires on Space's key up for a second press, which 3.54 skips.
+            assert.equal(await page.evaluate(() => window.inputClicks) - clicks, 1, `${name} (${key}) clicks the hidden input once`);
           }
         } finally {
           releaseChooser();
