@@ -42,7 +42,8 @@ function tokenContext(source, exported) {
     exportDigest: exported.provenance.exportDigest,
     // Bindable variables: tokens by ID, stand-ins by key.
     variableTypes: new Map(exported.variables.filter(({ tokenId, key }) => tokenId || standIns.has(key)).map(({ tokenId, key, type }) => [tokenId ?? key, type])),
-    effectStyles: new Set(exported.effectStyles.map(({ tokenId }) => tokenId)),
+    // Effect style token ID to its effects, in the export's (CSS) layer order.
+    effectStyles: new Map(exported.effectStyles.map(({ tokenId, effects }) => [tokenId, effects])),
     textStyles: exported.textStyles.map(({ id, bindings }) => ({ id, bindings })),
     graph,
   };
@@ -202,9 +203,14 @@ function compileSet(resolved, measured, tokens) {
       }
       if (measuredValue.kind === 'shadow') {
         const painted = measuredValue.layers.filter((layer) => !isTransparent(layer.color));
-        return painted.map((layer, index) => {
-          const [x = 0, y = 0, blur = 0, spread = 0] = layer.lengths.map((length) => lengthPx(length) ?? 0);
+        return painted.flatMap((layer, index) => {
           const field = `effects[${index}]`;
+          // A whole effect token beside other layers: a node takes one effect style, so its layers are copied.
+          if (!layer.lengths.length && layer.color.kind === 'token' && tokens.effectStyles.has(layer.color.token)) {
+            note(part, field, 'lossy', 'CSS adds this effect token to other shadow layers; a Figma node takes one effect style, so the style\'s layers are copied as literal effects.', layer.color.token);
+            return tokens.effectStyles.get(layer.color.token).map(({ type, offset, radius, spread, color }) => ({ type, x: offset.x, y: offset.y, blur: radius, spread, color: { color } }));
+          }
+          const [x = 0, y = 0, blur = 0, spread = 0] = layer.lengths.map((length) => lengthPx(length) ?? 0);
           let color;
           if (layer.color.kind === 'token') color = variable(part, field, layer.color.token, 'COLOR');
           else if (layer.color.kind === 'mix') {
@@ -216,7 +222,7 @@ function compileSet(resolved, measured, tokens) {
             color = { color: parseRgba(layer.color.value) ?? { r: 0, g: 0, b: 0, a: 1 } };
           }
           if (layer.lengths.some((length) => lengthPx(length) !== 0)) note(part, `${field}.geometry`, 'literal', 'CSS declares literal shadow offsets, blur, and spread.', layer.lengths.join(' '));
-          return { type: layer.inset ? 'INNER_SHADOW' : 'DROP_SHADOW', x, y, blur, spread, color };
+          return [{ type: layer.inset ? 'INNER_SHADOW' : 'DROP_SHADOW', x, y, blur, spread, color }];
         }).reverse();
       }
       return undefined;

@@ -223,3 +223,16 @@ test('mode unification leaves a measurement alone unless one binding can stand f
   const one = unifyModes([{ family: 'synthetic', modes: [modes[0]], variants: [] }], { source, exported });
   assert.deepEqual(one.measurements[0], { family: 'synthetic', modes: [modes[0]], variants: [] });
 });
+
+test('an effect token beside other shadow layers becomes the effect style\'s layers, copied', () => {
+  // Card's selected elevated surface: `var(--elevation-overlay), inset 0 0 0 2px var(--color-60)`.
+  const selected = syntheticMeasurement(resolved, (variant, part, longhand) => (variant.key === 'variant=primary,state=rest' && part === 'root' && longhand === 'box-shadow'
+    ? { kind: 'shadow', rule: '.muxui-card--elevated', layers: [{ inset: false, lengths: [], color: { kind: 'token', token: 'semantic.elevation.overlay' } }, { inset: true, lengths: ['0', '0', '0', '2px'], color: { kind: 'token', token: 'semantic.color.color-60' } }] } : undefined));
+  const spec = compileComponentSpec({ resolvedSets: [resolved], measurements: [selected], source, exported });
+  const { effects } = spec.families[0].variants.find(({ key }) => key === 'variant=primary,state=rest').node;
+  const style = exported.effectStyles.find(({ tokenId }) => tokenId === 'semantic.elevation.overlay').effects;
+  // Figma order, CSS's reversed: the ring first, then the style's layers, the one CSS draws on top last.
+  assert.deepEqual(effects[0], { type: 'INNER_SHADOW', x: 0, y: 0, blur: 0, spread: 2, color: { token: 'semantic.color.color-60' } });
+  assert.deepEqual(effects.slice(1), [...style].reverse().map(({ type, offset, radius, spread, color }) => ({ type, x: offset.x, y: offset.y, blur: radius, spread, color: { color } })));
+  assert.ok(spec.coverage.button.exceptions.some(({ part, field, status, value }) => `${part} ${field} ${status} ${value}` === 'root effects[0] lossy semantic.elevation.overlay'));
+});
