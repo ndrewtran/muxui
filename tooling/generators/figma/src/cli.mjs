@@ -1,8 +1,9 @@
 /*
  * Figma component export CLI. Measures every recorded family in headless
- * Chrome, runs the mode-consistency audit, compiles the component spec, and
- * prints the coverage report or the batch plan, or writes applier scripts.
- * Nothing touches Figma.
+ * Chrome, compiles the component spec (which fails on a property that
+ * differs by mode where no one variable and no library exception carries
+ * it), and prints the coverage report or the batch plan, or writes applier
+ * scripts. Nothing touches Figma.
  *
  * `plan` and `batch` build scripts, which run only in one sandbox file: they
  * need its key in MUXUI_FIGMA_SANDBOX_FILE_KEY (never committed; the library
@@ -29,7 +30,7 @@
  */
 import { anatomies } from './anatomy/index.mjs';
 import { loadAnatomySources, resolveAnatomy } from './anatomy.mjs';
-import { assertModeConsistency, auditSummary } from './audit.mjs';
+import { auditSummary } from './audit.mjs';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { planComponentBatches, writeBatchScripts } from './batches.mjs';
 import { LIBRARY_EXCEPTIONS, PIN_ISSUE, isValueField } from './library-exceptions/index.mjs';
@@ -68,15 +69,15 @@ if (command !== 'report' && !/^[A-Za-z0-9]{8,64}$/u.test(fileKey ?? '')) {
 const resolvedSets = [];
 for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
 const measurements = await measureFamilies(resolvedSets);
+const { source } = await loadTokenSource();
+const exported = compileFigmaExport({ source });
+let spec;
 try {
-  assertModeConsistency(measurements);
+  spec = compileComponentSpec({ resolvedSets, measurements, source, exported });
 } catch (error) {
   console.error(error.message);
   process.exit(1);
 }
-const { source } = await loadTokenSource();
-const exported = compileFigmaExport({ source });
-const spec = compileComponentSpec({ resolvedSets, measurements, source, exported });
 const unbound = bindingCoverageErrors(spec);
 if (unbound.length) {
   console.error(`MUXUI_FIGMA_BINDING_COVERAGE: ${unbound.length} painted fields are unbound\n${JSON.stringify(unbound, null, 2)}`);

@@ -236,3 +236,19 @@ test('an effect token beside other shadow layers becomes the effect style\'s lay
   assert.deepEqual(effects.slice(1), [...style].reverse().map(({ type, offset, radius, spread, color }) => ({ type, x: offset.x, y: offset.y, blur: radius, spread, color: { color } })));
   assert.ok(spec.coverage.button.exceptions.some(({ part, field, status, value }) => `${part} ${field} ${status} ${value}` === 'root effects[0] lossy semantic.elevation.overlay'));
 });
+
+test('a pinned modeConsistency exception lets a refused property bind its default mode\'s token; an unpinned one still fails', () => {
+  // ListBox's selected, focused item: no variable has neutral-90 in light and neutral-default-94 in dark.
+  const refused = syntheticMeasurement(resolved, (variant, part, longhand, mode) => (variant.key === 'variant=primary,state=rest' && part === 'root' && longhand === 'background-color'
+    ? { kind: 'token', token: mode.startsWith('dark') ? 'semantic.color.neutral-default-94' : 'semantic.color.neutral-90', rule: mode } : undefined));
+  const generator = Object.fromEntries(MODES.map(({ key, colorScheme }) => [key, colorScheme === 'dark' ? 'semantic.color.neutral-default-94' : 'semantic.color.neutral-90']));
+  const pin = { family: resolved.family, set: resolved.name, field: 'modeConsistency:root.background-color', library: null, generator, reason: 'No library variable has these colours per mode.', issue: 534 };
+  const compiled = (exceptions) => compileComponentSpec({ resolvedSets: [resolved], measurements: [refused], source, exported, exceptions });
+  const spec = compiled([pin]);
+  assert.deepEqual(spec.families[0].variants.find(({ key }) => key === 'variant=primary,state=rest').node.fills, [{ token: 'semantic.color.neutral-90' }]);
+  assert.ok(spec.coverage.button.exceptions.some(({ part, field, status, value, reason }) => `${part} ${field} ${status} ${value}` === 'root background-color lossy semantic.color.neutral-90' && reason.includes('modeConsistency:root.background-color')));
+  assert.throws(() => compiled([]), /MUXUI_FIGMA_MODE_INCONSISTENT: 1 part properties cannot bind one variable/u);
+  // A pin of other values, or of another set, does not govern it.
+  assert.throws(() => compiled([{ ...pin, generator: { ...generator, 'dark+compact': 'semantic.color.neutral-90' } }]), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
+  assert.throws(() => compiled([{ ...pin, set: 'Other' }]), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
+});

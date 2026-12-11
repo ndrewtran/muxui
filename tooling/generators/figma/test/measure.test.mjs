@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertModeConsistency, modeInconsistencies } from '../src/audit.mjs';
+import { modeInconsistencies } from '../src/audit.mjs';
 import { resolveProperty, transformScaleRotation } from '../src/css.mjs';
 import { MODES, hasMotionStates, layerOrders, sampleVariants, styleContext } from '../src/measure.mjs';
 import { tokens } from './support.mjs';
@@ -175,7 +175,6 @@ test('a dark @scope override of a token custom property fails the mode audit', (
   const measurements = [{ family: 'synthetic', modes: MODES.map(({ key }) => key), variants: [{ key: 'state=rest', parts: { root: { properties: { 'background-color': byMode } } } }] }];
   const [finding] = modeInconsistencies(measurements);
   assert.match(finding.modes['dark+comfortable'], /^semantic\.surface\.strong by \.muxui-x .* via --muxui-semantic-surface-raised from @scope \(\.muxui-x\) :scope /u);
-  assert.throws(() => assertModeConsistency(measurements), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
 });
 
 test('a transform resolves through its custom properties, and a state rule changes them', () => {

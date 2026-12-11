@@ -18,7 +18,8 @@ import { compileTokenGraph } from '@muxui/tokens';
 import { FIGMA_STAND_IN_KEYS, compileFigmaExport } from '@muxui/tokens/figma';
 import { glyphName, instanceOf, instanceValues, partModes, partPresent, propertyParts, selectorFor } from './anatomy.mjs';
 import { DEFAULT_MODE, unifyModes } from './measure.mjs';
-import { comparable, RELATIVE_LENGTH } from './audit.mjs';
+import { comparable, pinnedValue, RELATIVE_LENGTH } from './audit.mjs';
+import { LIBRARY_EXCEPTIONS } from './library-exceptions/index.mjs';
 import { transformScaleRotation } from './css.mjs';
 
 const SPEC_FORMAT = 'muxui-figma-components-v2';
@@ -121,12 +122,17 @@ function compileSet(resolved, measured, tokens) {
           throw new Error(`MUXUI_FIGMA_MODE_INCONSISTENT: ${key} ${variant.key} ${partId} ${longhand}; run unifyModes first`);
         }
       }
-      if (measuredValue.modeTokens && !unified.has(`${partId} ${longhand}`)) {
+      if ((measuredValue.modeTokens || measuredValue.pinned) && !unified.has(`${partId} ${longhand}`)) {
         unified.add(`${partId} ${longhand}`);
-        const tokensByMode = Object.entries(measuredValue.modeTokens).map(([mode, token]) => `${mode} ${token}`).join(', ');
-        note(partId, longhand, 'derived', `CSS uses a different token per mode (${tokensByMode}); one variable carries them all.`, measuredValue.token);
+        if (measuredValue.pinned) {
+          note(partId, longhand, 'lossy', `The modes resolve differently and no one variable carries them; the library exception ${measuredValue.pinned} accepts the default mode's value in every mode.`, measuredValue.token ?? measuredValue.value);
+        } else {
+          const tokensByMode = Object.entries(measuredValue.modeTokens).map(([mode, token]) => `${mode} ${token}`).join(', ');
+          note(partId, longhand, 'derived', `CSS uses a different token per mode (${tokensByMode}); one variable carries them all.`, measuredValue.token);
+        }
       }
-      return measuredValue;
+      const { pinned, ...unpinned } = measuredValue;
+      return unpinned;
     };
 
     // Numeric field: a FLOAT variable, a fixed literal, or nothing (hug/auto).
@@ -616,16 +622,57 @@ function summarizeCoverage(entries) {
 }
 
 /**
+ * The `unifyModes` refusals a library exception pins: its family and set are
+ * the refused set's, its field `modeConsistency:<part>.<property>`, and its
+ * `generator` the per-mode values as value parity reports them (whatever the
+ * variant). A pinned property takes its default mode's value in every mode,
+ * marked `pinned` with the field; the other refusals are returned.
+ */
+function applyModePins(measurements, refusals, resolvedSets, exceptions) {
+  const sets = new Map(resolvedSets.map((resolved) => [resolved.key, resolved]));
+  const pinned = new Map();
+  const unpinned = refusals.filter(({ family: setKey, variant, part, property }) => {
+    const resolved = sets.get(setKey);
+    const measurement = measurements.find(({ family }) => family === setKey);
+    const byMode = measurement.variants.find(({ key }) => key === variant).parts[part].properties[property];
+    const field = `modeConsistency:${part}.${property}`;
+    const generator = JSON.stringify(Object.fromEntries(measurement.modes.map((mode) => [mode, pinnedValue(byMode[mode])])));
+    const pin = resolved && exceptions.some((exception) => exception.family === resolved.family && exception.set === resolved.name && exception.field === field
+      && (exception.library ?? null) === null && JSON.stringify(exception.generator ?? null) === generator);
+    if (pin) pinned.set(JSON.stringify([setKey, variant, part, property]), field);
+    return !pin;
+  });
+  if (!pinned.size) return { measurements, unpinned };
+  return {
+    unpinned,
+    measurements: measurements.map((measurement) => (measurement.error ? measurement : {
+      ...measurement,
+      variants: measurement.variants.map((variant) => ({
+        ...variant,
+        parts: Object.fromEntries(Object.entries(variant.parts).map(([part, record]) => [part, {
+          ...record,
+          properties: Object.fromEntries(Object.entries(record.properties).map(([property, byMode]) => {
+            const field = pinned.get(JSON.stringify([measurement.family, variant.key, part, property]));
+            return [property, field ? Object.fromEntries(measurement.modes.map((mode) => [mode, { ...byMode[DEFAULT_MODE], pinned: field }])) : byMode];
+          })),
+        }])),
+      })),
+    })),
+  };
+}
+
+/**
  * Compile the component spec for resolved sets and their measurements, which
  * are keyed by set key in their `family` field. `exported`, the source's
  * token export, saves compiling it again when the caller has it.
  * Throws when a set's measurements are missing, a binding has the wrong type,
  * or a property differs by mode in a way no one variable can carry
- * (`unifyModes`).
+ * (`unifyModes`) and no `modeConsistency` library exception pins.
  */
-export function compileComponentSpec({ resolvedSets, measurements, source, exported = compileFigmaExport({ source }) }) {
+export function compileComponentSpec({ resolvedSets, measurements, source, exported = compileFigmaExport({ source }), exceptions = LIBRARY_EXCEPTIONS }) {
   const tokens = tokenContext(source, exported);
-  const { measurements: unified, refusals } = unifyModes(measurements, { source, exported });
+  const unifiedModes = unifyModes(measurements, { source, exported });
+  const { measurements: unified, unpinned: refusals } = applyModePins(unifiedModes.measurements, unifiedModes.refusals, resolvedSets, exceptions);
   if (refusals.length) {
     const lines = refusals.slice(0, 20).map(({ family, variant, part, property, modes, reason }) => [
       `${family} ${part} ${property} (${variant}): ${reason}`,
