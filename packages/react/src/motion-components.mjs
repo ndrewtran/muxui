@@ -1,5 +1,5 @@
 import React from 'react';
-import { animate } from 'motion/react';
+import { animate, releaseElement } from 'motion/react';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -463,10 +463,12 @@ export function MotionHeight({ children, isOpen, triggerRef, hostRef, className,
       if (nextReduced) {
         const contentControls = contentControlsRef.current;
         contentControlsRef.current = null;
-        if (grouped) contentControls?.cancel();
-        else contentControls?.stop();
+        contentControls?.stop();
         const content = contentRef.current;
         if (content) {
+          // Motion writes a stopped animation's value on its next frame, over
+          // these writes. Releasing the content drops that write.
+          releaseElement(content);
           if (grouped) content.style.opacity = isOpenRef.current ? '1' : '0';
           else content.style.removeProperty('opacity');
           content.style.removeProperty('transform');
@@ -528,6 +530,7 @@ export function MotionHeight({ children, isOpen, triggerRef, hostRef, className,
       active = false;
       if (contentControlsRef.current === controls) {
         controls.stop();
+        releaseElement(content);
         contentControlsRef.current = null;
       }
     };

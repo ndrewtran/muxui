@@ -1,5 +1,5 @@
 import React from 'react';
-import { animate } from 'motion/react';
+import { animate, releaseElement } from 'motion/react';
 import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
@@ -76,9 +76,12 @@ function observeGridListHover(root) {
   let reduced = false;
   const observedRows = new Set();
 
+  // Motion writes a stopped animation's value on its next frame, over the layer's
+  // own writes, and starts the next animation from it. Releasing drops both.
   const stop = () => {
     controls?.stop();
     controls = null;
+    releaseElement(layer);
   };
 
   const hide = () => {

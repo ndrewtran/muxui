@@ -1,5 +1,5 @@
 import React from 'react';
-import { animate } from 'motion/react';
+import { animate, releaseElement } from 'motion/react';
 import { OverlayTriggerStateContext, PopoverContext } from 'react-aria-components';
 import { AriaPopover } from './substrate.ts';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
@@ -130,6 +130,9 @@ export function DatePopoverMotion({ children, placement, triggerRef: requestedTr
     return () => {
       active = false;
       settle(controls);
+      // Motion writes a stopped animation's value on its next frame, over the
+      // next run's writes. Releasing the node drops that write.
+      releaseElement(node);
       if (phaseRef.current === (isOpen ? 'entry' : 'exit')) phaseRef.current = null;
     };
   }, [finishExit, isOpen, node, settle, triggerRef]);

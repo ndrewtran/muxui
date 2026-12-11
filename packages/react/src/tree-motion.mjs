@@ -1,5 +1,5 @@
 import React from 'react';
-import { animate } from 'motion/react';
+import { animate, releaseElement } from 'motion/react';
 import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
 
@@ -140,14 +140,18 @@ function observeTreeMotion(root) {
   let observedRows = new Set();
   let entries = new Map();
 
+  // Motion writes a stopped animation's value on its next frame, over the styles
+  // settled here, and starts the next animation from it. Releasing drops both.
   const stopHover = () => {
     hoverControls?.stop();
     hoverControls = null;
+    releaseElement(hover);
   };
 
   const stopReveal = (key) => {
     const reveal = activeReveal.get(key);
     reveal?.controls?.stop();
+    if (reveal) releaseElement(reveal.row);
     if (reveal?.row.isConnected) clearRowReveal(reveal.row);
     activeReveal.delete(key);
   };
@@ -315,7 +319,7 @@ function observeTreeMotion(root) {
   };
 
   const settleAll = () => {
-    stopHover();
+    settleHover(hoverTarget);
     for (const [key] of activeReveal) stopReveal(key);
     for (const run of [...exitRuns.values()]) stopExit(run);
     for (const row of treeRows(root)) clearRowReveal(row);

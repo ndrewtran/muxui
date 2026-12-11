@@ -1,5 +1,5 @@
 import React from 'react';
-import { animate } from 'motion/react';
+import { animate, releaseElement } from 'motion/react';
 import { PopoverContext, RangeCalendarStateContext } from 'react-aria-components';
 import { sameGeometry } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
@@ -149,28 +149,16 @@ export function RangeSelectionMotion({ children }) {
     const clearPointerMode = () => root.removeAttribute(pointerModeAttribute);
     const triggerNode = triggerRef?.current ?? null;
     const exitingKeys = new Set();
-    const settleFrames = new Map();
 
+    // Motion writes a stopped animation's value on its next frame, over the
+    // band's settled geometry, and starts the next animation from it.
+    // Releasing the band drops both.
     const stopControls = (key) => {
       const controls = controlsRef.current.get(key);
       controlsRef.current.delete(key);
       controls?.stop();
-      const frameId = settleFrames.get(key);
-      if (frameId !== undefined) window.cancelAnimationFrame(frameId);
-      settleFrames.delete(key);
-    };
-
-    const settleGeometry = (key, band, target) => {
-      setGeometry(band, target);
-      const previousFrame = settleFrames.get(key);
-      if (previousFrame !== undefined) window.cancelAnimationFrame(previousFrame);
-      const frameId = window.requestAnimationFrame(() => {
-        settleFrames.delete(key);
-        if (active && bandsRef.current.get(key) === band && sameGeometry(targetsRef.current.get(key), target) && !controlsRef.current.has(key)) {
-          setGeometry(band, target);
-        }
-      });
-      settleFrames.set(key, frameId);
+      const band = bandsRef.current.get(key);
+      if (band) releaseElement(band);
     };
 
     const removeBand = (key, immediate = false) => {
@@ -210,7 +198,7 @@ export function RangeSelectionMotion({ children }) {
       for (const [key, band] of bandsRef.current) {
         stopControls(key);
         const target = targetsRef.current.get(key);
-        if (target) settleGeometry(key, band, target);
+        if (target) setGeometry(band, target);
       }
       exitingKeys.clear();
     };
@@ -245,25 +233,25 @@ export function RangeSelectionMotion({ children }) {
         if (returningFromExit) {
           stopControls(target.key);
           exitingKeys.delete(target.key);
-          settleGeometry(target.key, band, target);
+          setGeometry(band, target);
           continue;
         }
         if (!previous || sameGeometry(previous, target)) {
           if (reducedRef.current) {
             stopControls(target.key);
-            settleGeometry(target.key, band, target);
+            setGeometry(band, target);
           }
           continue;
         }
         if (reducedRef.current) {
           stopControls(target.key);
-          settleGeometry(target.key, band, target);
+          setGeometry(band, target);
           continue;
         }
         stopControls(target.key);
         const transition = resolvedMotionSpring(band, triggerNode, 'state', 'interaction');
         if (!transition) {
-          settleGeometry(target.key, band, target);
+          setGeometry(band, target);
           continue;
         }
         const controls = animate(band, {
@@ -319,8 +307,6 @@ export function RangeSelectionMotion({ children }) {
       disconnectReduced();
       for (const controls of controlsRef.current.values()) controls.stop();
       controlsRef.current.clear();
-      for (const frameId of settleFrames.values()) window.cancelAnimationFrame(frameId);
-      settleFrames.clear();
       exitingKeys.clear();
       for (const band of bandsRef.current.values()) band.remove();
       bandsRef.current.clear();

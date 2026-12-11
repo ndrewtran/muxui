@@ -1,6 +1,6 @@
 import React from 'react';
 import type { HTMLAttributes, Ref } from 'react';
-import { animate } from 'motion/react';
+import { animate, releaseElement } from 'motion/react';
 import { attachRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
@@ -61,7 +61,8 @@ export function SwitchMotionIndicator({ isSelected, isPressed, isDisabled, isRea
       if (!nextReduced) return;
       const controls = controlsRef.current;
       controlsRef.current = null;
-      controls?.cancel();
+      controls?.stop();
+      releaseElement(node);
       node.style.removeProperty('transform');
       settledTransformRef.current = readTransform(node);
     });
@@ -86,6 +87,10 @@ export function SwitchMotionIndicator({ isSelected, isPressed, isDisabled, isRea
     const interruptedTransform = controls ? readTransform(node) : settledTransformRef.current;
     controlsRef.current = null;
     controls?.stop();
+    // Motion writes a stopped animation's value on its next frame, over the
+    // removal below, including one the previous run's cleanup stopped.
+    // Releasing the indicator drops that write.
+    releaseElement(node);
     node.style.removeProperty('transform');
 
     if (reduced || blocked) {

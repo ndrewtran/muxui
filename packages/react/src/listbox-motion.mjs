@@ -1,5 +1,5 @@
 import React from 'react';
-import { animate } from 'motion/react';
+import { animate, releaseElement } from 'motion/react';
 import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
@@ -64,17 +64,17 @@ function observeListBoxSelection(root, selectionMode) {
   let reduced = false;
   const observedOptions = new Set();
 
+  // Motion writes a stopped animation's value on its next frame, over the
+  // indicator's own writes, and starts the next animation from it. Releasing
+  // the indicator drops both.
   const stop = () => {
     controls?.stop();
     controls = null;
+    releaseElement(indicator);
   };
 
-  // Motion renders a stopped animation's value on its next frame, over any
-  // inline write. Finishing it instead lands on the identity transform, which
-  // with the destination's box is where settling puts the indicator.
   const settle = (target) => {
-    controls?.complete();
-    controls = null;
+    stop();
     if (target) {
       setDestination(indicator, target);
       currentTarget = target;
