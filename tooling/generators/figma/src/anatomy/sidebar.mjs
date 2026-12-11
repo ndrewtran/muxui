@@ -135,6 +135,7 @@ export default {
       classFrame('section-link', 'section-row', '.muxui-sidebar__section-items .muxui-sidebar__nav-row > .muxui-sidebar__nav-link', { bind: navLinkBind, align: 'CENTER' }),
       ...classText('section-link-label', 'section-link', '.muxui-sidebar__section-items .muxui-sidebar__nav-row .muxui-sidebar__nav-label'),
       classFrame('section-action', 'section-row', '.muxui-sidebar__section-items .muxui-sidebar__nav-action', { align: 'CENTER' }),
+      { id: 'section-action-button', parent: 'section-action', name: 'muxui-button', node: 'INSTANCE', of: 'icon-button/IconButton', selector: '.muxui-sidebar__section-items .muxui-sidebar__nav-action > .muxui-button', bind: [] },
       { ...classFrame('footer', 'root', '.muxui-sidebar__footer', { bind: ['fill', 'padding', 'gap'], direction: 'VERTICAL' }), name: 'Footer' },
       classFrame('footer-list', 'footer', '.muxui-sidebar__footer .muxui-sidebar__nav-list', { bind: ['padding', 'gap'], direction: 'VERTICAL' }),
       classFrame('footer-item', 'footer-list', '.muxui-sidebar__footer .muxui-sidebar__nav-item', { direction: 'VERTICAL' }),

@@ -62,7 +62,7 @@ export default {
     // An empty document is the library's rest state; idle holds text.
     rest: 'empty',
     states: [
-      'empty', 'idle', 'focus-visible', 'disabled', 'read-only', 'invalid', 'required', 'limited', 'text-color-open', 'bubble-menu',
+      'idle', 'empty', 'focus-visible', 'disabled', 'read-only', 'invalid', 'required', 'limited', 'text-color-open', 'bubble-menu',
       'selection-idle', 'selection-instruction', 'selection-expanded', 'selection-pending', 'selection-error', 'selection-review',
       'text-color-custom-focused', 'text-color-custom-value',
     ],
