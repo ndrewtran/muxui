@@ -103,7 +103,7 @@ export function withoutGitRedirects(env = process.env) {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !GIT_REDIRECT.test(name)));
 }
 // The full Storybook audit, as CI's storybook jobs run it.
-const storybookEnv = { MUXUI_STORYBOOK_AUDIT_EVENT: 'check:all', MUXUI_STORYBOOK_AUDIT_FORCE: '1', MUXUI_STORYBOOK_A11Y_WORKERS: '2', MUXUI_STORYBOOK_COLORS_WORKERS: '2' };
+const storybookEnv = { MUXUI_STORYBOOK_AUDIT_EVENT: 'check:all', MUXUI_STORYBOOK_AUDIT_FORCE: '1', MUXUI_STORYBOOK_A11Y_WORKERS: '2' };
 
 const isTestFile = (path) => /\.test\.[cm]?[jt]sx?$/u.test(path);
 
