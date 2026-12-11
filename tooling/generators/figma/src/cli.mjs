@@ -1,16 +1,19 @@
 /*
  * Figma component export CLI. Measures every recorded family in headless
  * Chrome, runs the mode-consistency audit, compiles the component spec, and
- * prints the coverage report, the batch plan, or one ready-to-run applier
- * script. Nothing is written to disk and nothing touches Figma.
+ * prints the coverage report or the batch plan, or writes applier scripts.
+ * Nothing touches Figma.
  *
  * `plan` and `batch` build scripts, which run only in one sandbox file: they
  * need its key in MUXUI_FIGMA_SANDBOX_FILE_KEY (never committed; the library
- * file's key must never be used or written in this repository).
+ * file's key must never be used or written in this repository). `batch`
+ * writes `muxui-figma-batch-<n>.js` for batch n, or for every batch, into a
+ * new temporary folder or the `--out` folder, which must be outside the
+ * repository, and prints the folder.
  *
  *   pnpm --filter @muxui/figma figma:components report
  *   pnpm --filter @muxui/figma figma:components plan
- *   pnpm --filter @muxui/figma figma:components batch <n>
+ *   pnpm --filter @muxui/figma figma:components batch <n|all> [--out <folder>]
  *
  * Requires `pnpm generate --package @muxui/react` and Chrome (or
  * MUXUI_CHROME_EXECUTABLE), as the React browser tests do.
@@ -19,13 +22,13 @@ import { anatomies } from './anatomy/index.mjs';
 import { loadAnatomySources, resolveAnatomy } from './anatomy.mjs';
 import { assertModeConsistency, auditSummary } from './audit.mjs';
 import { compileFigmaExport } from '@muxui/tokens/figma';
-import { planComponentBatches } from './batches.mjs';
+import { planComponentBatches, writeBatchScripts } from './batches.mjs';
 import { loadTokenSource, measureFamilies } from './measure.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
 
-const usage = 'usage: figma:components report | plan | batch <n>';
-const [command = 'report', argument] = process.argv.slice(2);
-if (!['report', 'plan', 'batch'].includes(command)) {
+const usage = 'usage: figma:components report | plan | batch <n|all> [--out <folder>]';
+const [command = 'report', argument, flag, out] = process.argv.slice(2);
+if (!['report', 'plan', 'batch'].includes(command) || (flag !== undefined && (flag !== '--out' || !out))) {
   console.error(usage);
   process.exit(2);
 }
@@ -60,11 +63,11 @@ if (command === 'report') {
   if (command === 'plan') {
     console.log(JSON.stringify({ provenance: spec.provenance, batches: batches.map(({ script, ...batch }) => batch) }, null, 2));
   } else {
-    const selected = batches[Number(argument) - 1];
-    if (!selected) {
-      console.error(`batch must be 1..${batches.length}\n${usage}`);
+    const selected = argument === 'all' ? batches : batches.filter(({ batch }) => String(batch) === argument);
+    if (!selected.length) {
+      console.error(`batch must be 1..${batches.length} or all\n${usage}`);
       process.exit(2);
     }
-    process.stdout.write(selected.script);
+    console.log(await writeBatchScripts(selected, { out }));
   }
 }

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveAnatomy } from '../src/anatomy.mjs';
 import { canonicalJson } from '@muxui/schema';
-import { internSubtrees, planComponentBatches } from '../src/batches.mjs';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { internSubtrees, planComponentBatches, writeBatchScripts } from '../src/batches.mjs';
 import { loadTokenSource } from '../src/measure.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
 import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, tokenExport } from './fake-figma.mjs';
@@ -120,6 +123,37 @@ test('every script refuses any file but the sandbox it was built for, and no key
   // The guards are the first statements, before the payload or any Figma call.
   assert.ok(planFor(spec).every(({ script }) => script.split('\n')[1].startsWith(`if (figma.fileKey !== "${SANDBOX_FILE_KEY}") throw`)));
   assert.ok(planFor(spec).every(({ script }) => script.split('\n')[2].startsWith(`if (figma.root.getSharedPluginData('muxui', 'sandbox') !== '1') throw`)));
+});
+
+test('scripts are written to a temporary folder or a named one outside the repository, never inside it', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'muxui-figma-test-'));
+  try {
+    const plan = planFor(spec).slice(0, 2);
+    const repository = join(scratch, 'repository');
+    const temporary = await writeBatchScripts(plan, { repository });
+    try {
+      assert.ok(temporary.startsWith(join(tmpdir(), 'muxui-figma-batches-')));
+      assert.deepEqual(await readdir(temporary), ['muxui-figma-batch-1.js', 'muxui-figma-batch-2.js']);
+      assert.equal(await readFile(join(temporary, 'muxui-figma-batch-2.js'), 'utf8'), plan[1].script);
+    } finally {
+      await rm(temporary, { recursive: true });
+    }
+    const named = join(scratch, 'scripts');
+    assert.equal(await writeBatchScripts(plan, { repository, out: named }), named);
+    assert.deepEqual(await readdir(named), ['muxui-figma-batch-1.js', 'muxui-figma-batch-2.js']);
+
+    // Inside the repository, directly or through a link, nothing is made.
+    await mkdir(repository);
+    await symlink(repository, join(scratch, 'link'));
+    for (const out of [repository, join(repository, 'new', 'folder'), join(scratch, 'link', 'new')]) {
+      await assert.rejects(() => writeBatchScripts(plan, { repository, out }), /MUXUI_FIGMA_COMPONENTS_SCRIPT_FOLDER/u);
+    }
+    assert.deepEqual(await readdir(repository), []);
+    // The default repository is this one.
+    await assert.rejects(() => writeBatchScripts(plan, { out: join(import.meta.dirname, 'never') }), /MUXUI_FIGMA_COMPONENTS_SCRIPT_FOLDER/u);
+  } finally {
+    await rm(scratch, { recursive: true });
+  }
 });
 
 const LOCK = ['muxui', 'lock'];

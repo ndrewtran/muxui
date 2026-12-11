@@ -10,6 +10,10 @@
  * unless `figma.fileKey` is the sandbox file's key and the file carries the
  * sandbox marker (`muxui` / `sandbox` = `1` on `figma.root`).
  */
+import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { figmaTokenMap } from '@muxui/tokens/figma';
 import { applierCode } from './applier.mjs';
 
@@ -325,4 +329,33 @@ export function planComponentBatches(spec, { exported, fileKey, budgetBytes = CO
       script,
     };
   });
+}
+
+const REPOSITORY = fileURLToPath(new URL('../../../../', import.meta.url));
+
+// The real path of `path`, resolving links in the part of it that exists.
+async function realPathOf(path) {
+  try {
+    return await realpath(path);
+  } catch {
+    return join(await realPathOf(dirname(path)), basename(path));
+  }
+}
+
+/**
+ * Write each batch's script as `muxui-figma-batch-<n>.js` into `out`, or into
+ * a new temporary folder, and return the folder. Scripts carry the sandbox
+ * key, so a folder inside the repository is refused before anything is made.
+ * @param {ReturnType<typeof planComponentBatches>} batches
+ * @param {{ out?: string, repository?: string }} [options]
+ */
+export async function writeBatchScripts(batches, { out, repository = REPOSITORY } = {}) {
+  if (out) {
+    const inside = relative(await realPathOf(resolve(repository)), await realPathOf(resolve(out)));
+    if (inside === '' || !(inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside))) fail('SCRIPT_FOLDER', `${out} is inside the repository; name a folder outside it`);
+  }
+  const folder = out ? resolve(out) : await mkdtemp(join(tmpdir(), 'muxui-figma-batches-'));
+  await mkdir(folder, { recursive: true });
+  for (const { batch, script } of batches) await writeFile(join(folder, `muxui-figma-batch-${batch}.js`), script);
+  return folder;
 }
