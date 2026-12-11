@@ -1,9 +1,8 @@
-import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { canonicalJson } from '@muxui/schema';
 import { writeProjection } from './packed-tuple.mjs';
+import { runStep } from './run-step.mjs';
 
 export async function writeJson(path, value) {
   await writeFile(path, `${canonicalJson(value)}\n`);
@@ -146,10 +145,6 @@ export async function createRendererProject(fixtureRoot, { bundle, writeBundle, 
     },
   };
   await project.write();
-  const install = spawnSync('pnpm', ['install', '--offline', '--ignore-scripts'], {
-    cwd: fixtureRoot,
-    encoding: 'utf8',
-  });
-  assert.equal(install.status, 0, install.stderr);
+  runStep('pnpm', ['install', '--offline', '--ignore-scripts'], { cwd: fixtureRoot });
   return project;
 }

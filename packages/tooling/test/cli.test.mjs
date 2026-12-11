@@ -36,6 +36,7 @@ import {
 } from '../src/index.mjs';
 import { buildCommandProjections } from '../src/registry.mjs';
 import { resolvePnpmProjectCatalog } from '../src/pnpm-adapter.mjs';
+import { STEP_TIMEOUT_MS } from './support/run-step.mjs';
 
 const details = ['brief', 'compact', 'full'];
 const commandCases = {
@@ -57,7 +58,7 @@ function processJsonResult(args) {
     fileURLToPath(new URL('../bin/muxui.mjs', import.meta.url)),
     ...args,
     '--json',
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8', timeout: STEP_TIMEOUT_MS });
   assert.equal(result.status, 0);
   assert.equal(result.stderr, '');
   return JSON.parse(result.stdout);
@@ -404,7 +405,7 @@ test('E-G0.3-05 process boundary keeps JSON singular and diagnostics off stderr'
     'get',
     'muxui:component:missing',
     '--json',
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8', timeout: STEP_TIMEOUT_MS });
   assert.equal(result.status, 4);
   assert.equal(result.stderr, '');
   assert.equal(JSON.parse(result.stdout).error.code, 'MUXUI_ARTIFACT_NOT_FOUND');

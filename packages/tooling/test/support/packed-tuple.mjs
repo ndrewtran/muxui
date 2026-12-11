@@ -1,11 +1,11 @@
-import assert from 'node:assert/strict';
-import { execFile, spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { canonicalJson } from '@muxui/schema';
+import { runStep, STEP_TIMEOUT_MS } from './run-step.mjs';
 
 const run = promisify(execFile);
 const repositoryRoot = resolve(import.meta.dirname, '../../../..');
@@ -15,12 +15,11 @@ export const PACKED_SLUGS = ['schema', 'catalog', 'tooling', 'react'];
 
 /** `pnpm pack` of one workspace package into `destination`, without lifecycle scripts; returns the tarball path. */
 export function packWorkspacePackage(slug, destination) {
-  const packed = spawnSync('pnpm', [
+  const packed = runStep('pnpm', [
     '--config.ignore-scripts=true', '--config.engine-strict=false',
     'pack', '--json', '--pack-destination', destination,
-  ], { cwd: join(repositoryRoot, 'packages', slug), encoding: 'utf8' });
-  assert.equal(packed.status, 0, packed.stderr);
-  return JSON.parse(packed.stdout).filename;
+  ], { cwd: join(repositoryRoot, 'packages', slug), captureStdout: true });
+  return JSON.parse(packed).filename;
 }
 
 function sha256(value) {
@@ -68,10 +67,7 @@ export async function installPackedTuple() {
       devDependencies: { '@muxui/tooling': versions['@muxui/tooling'] },
       pnpm: { overrides },
     }, null, 2)}\n`);
-    const install = spawnSync('pnpm', [
-      'install', '--prefer-offline', '--no-frozen-lockfile', '--ignore-scripts',
-    ], { cwd: root, encoding: 'utf8' });
-    assert.equal(install.status, 0, install.stderr || install.stdout);
+    runStep('pnpm', ['install', '--prefer-offline', '--no-frozen-lockfile', '--ignore-scripts'], { cwd: root });
   } catch (error) {
     await Promise.all([tarballs, root].map((path) => rm(path, { recursive: true, force: true })));
     throw error;
@@ -84,7 +80,7 @@ export async function installPackedTuple() {
     /** Runs the installed `muxui` bin from the consumer; resolves with the exit status and both streams. */
     async muxui(args) {
       try {
-        const { stdout, stderr } = await run(join(root, 'node_modules/.bin/muxui'), args, { cwd: root, maxBuffer: 1 << 26 });
+        const { stdout, stderr } = await run(join(root, 'node_modules/.bin/muxui'), args, { cwd: root, maxBuffer: 1 << 26, timeout: STEP_TIMEOUT_MS });
         return { status: 0, stdout, stderr };
       } catch (error) {
         if (typeof error.code !== 'number') throw error;
@@ -99,7 +95,7 @@ export async function installPackedTuple() {
       const pending = run(process.execPath, [
         '--input-type=module', '-e',
         `import { readFileSync } from 'node:fs';\nconst input = JSON.parse(readFileSync(0, 'utf8'));\n${script}`,
-      ], { cwd: root, maxBuffer: 1 << 26 });
+      ], { cwd: root, maxBuffer: 1 << 26, timeout: STEP_TIMEOUT_MS });
       pending.child.stdin.end(JSON.stringify(input));
       const { stdout } = await pending;
       return JSON.parse(stdout.trim().split('\n').at(-1));
