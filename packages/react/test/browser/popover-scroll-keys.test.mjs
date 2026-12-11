@@ -31,13 +31,26 @@ async function scrollTo(page, selector, top) {
   }, [selector, top], WAIT);
 }
 
-/** Marks a scroll running in the surface or anything in it, from each scroll event until scrollend, as window.surfaceScrolling. */
+/**
+ * Marks a scroll running in the surface or anything in it, from each scroll event that moves its target until scrollend,
+ * as window.surfaceScrolling. Linux Chromium can fire one more scroll event after scrollend at the offset scrollend
+ * reported (observed on an inner scroller after a key scroll), so a scroll event that has not moved its target is ignored.
+ */
 function trackScrolling(page) {
   return page.evaluate(() => {
     const surface = document.querySelector('.muxui-popover');
+    const offsets = new WeakMap();
+    const moved = (target) => {
+      const last = offsets.get(target);
+      offsets.set(target, { left: target.scrollLeft, top: target.scrollTop });
+      return last?.left !== target.scrollLeft || last?.top !== target.scrollTop;
+    };
     window.surfaceScrolling = false;
-    surface.addEventListener('scroll', () => { window.surfaceScrolling = true; }, true);
-    surface.addEventListener('scrollend', () => { window.surfaceScrolling = false; }, true);
+    surface.addEventListener('scroll', (event) => { if (moved(event.target)) window.surfaceScrolling = true; }, true);
+    surface.addEventListener('scrollend', (event) => {
+      moved(event.target);
+      window.surfaceScrolling = false;
+    }, true);
   });
 }
 
