@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:58dd50ad8055d7bf85cb8227af6d6b8c22a8b8d1d3c045475cdb0d8c85fc2e9b -->
+<!-- @generated-content-sha256: sha256:77b40d63cbc38ec7712fed604fcf659b8919c986419d56eba1beba7bf5728029 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -493,6 +493,7 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - A trigger node replaced while the Popover is open is picked up on the Popover's next render or the next time it opens. A trigger node moved under other ancestors while the Popover is open is not watched there until it reopens.
 - With colorScheme unset, the Popover adds none of these attributes, renders no extra element, and looks and behaves as before.
 - A dismissable non-modal Popover also closes on an outside press, and on Escape while focus is on the trigger.
+- A key pressed on the trigger that the Popover does not use goes on to the elements around the trigger, so Escape on the trigger of a closed Popover reaches an overlay that holds it.
 - With dismissable set to false, Escape, an outside press, and the trigger do not close the Popover, in modal and non-modal mode.
 - A button with slot="close" in the content still closes it.
 - Pressing a close-slot button closes an uncontrolled Popover and calls onOpenChange(false).

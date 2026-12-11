@@ -22,7 +22,7 @@ import type { DropEvent } from 'react-aria/useDrop';
 // React Aria's PreviewTrigger passes trigger props through this provider; it is exported only from this subpath.
 import { FocusableProvider } from 'react-aria/private/interactions/useFocusable';
 // The modality useToastRegion uses; React Aria exports it only from this subpath.
-import { getInteractionModality } from 'react-aria/private/interactions/useFocusVisible';
+import { getInteractionModality, isFocusVisible } from 'react-aria/private/interactions/useFocusVisible';
 import { isFocusable, isTabbable } from 'react-aria/private/utils/isFocusable';
 import { runAfterTransition } from 'react-aria/private/utils/runAfterTransition';
 import { Button as MuxUIButton } from './button.ts';
@@ -1073,8 +1073,13 @@ export const Popover: ForwardRefExoticComponent<PopoverProps & RefAttributes<HTM
   const triggerState = useDialogTriggerState({ open, defaultOpen, dismissable, onOpenChange });
   // Focus stays on the trigger of a non-modal popover, outside RAC's Escape handling.
   const dismissNonModal = triggerState.isOpen && !normalizedModal && dismissable ? triggerState.close : undefined;
-  const onTriggerKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !dismissNonModal) return;
+  // React Aria stops every key on a control whose keydown handler runs unless the handler passes it on, so a key this
+  // handler leaves alone goes on to the overlays and controls around the trigger, as it would with no handler.
+  const onTriggerKeyDown = (event: KeyboardEvent & { continuePropagation?: () => void }) => {
+    if (event.key !== 'Escape' || !dismissNonModal) {
+      event.continuePropagation?.();
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     dismissNonModal();
@@ -1263,8 +1268,8 @@ const PreviewAncestorsContext = /*#__PURE__*/ React.createContext<readonly Previ
  *
  * Overlays opened from the preview (a Menu, a Select, a nested Popover or PreviewTrigger) render in their own portals,
  * so to React Aria focus or the pointer on them is outside the preview. A close waits while focus is in such an
- * overlay or a nested preview is open; once neither holds, the close goes ahead after `closeDelay` unless focus or the
- * pointer is back on the preview or its trigger.
+ * overlay, a mouse or pen rests on one, or a nested preview is open; once none holds, the close goes ahead after
+ * `closeDelay` unless the pointer is back on the preview or its trigger, or keyboard focus is.
  */
 function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disabled }: { isOpen: boolean; onOpenChange: (open: boolean) => void; delay: number; closeDelay: number; disabled: boolean }) {
   const ancestors = React.useContext(PreviewAncestorsContext);
@@ -1280,6 +1285,10 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
   const closeTimer = React.useRef<Timer | undefined>(undefined);
   // The element in an overlay opened from the preview that has focus, and whether a close came while something held it.
   const nestedFocusRef = React.useRef<Element | null>(null);
+  // The element in such an overlay that a mouse or pen is over, and the pointerover React last passed through the
+  // content: one that reaches the document without passing through it went to an element outside the preview's tree.
+  const nestedPointerRef = React.useRef<Element | null>(null);
+  const pointerOverRef = React.useRef<Event | null>(null);
   const heldRef = React.useRef(false);
   // The open state a warm swap moves this preview to, whose enter or exit transition runs instantly. It applies only
   // while that state is rendered: a later close or open by another route (disabled, a controlled open) animates.
@@ -1324,8 +1333,11 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       const node = nestedFocusRef.current;
       return Boolean(node?.isConnected && node.ownerDocument.activeElement === node);
     };
-    const held = () => nestedFocus() || previewRegistry.entries.some((other) => other.open && other.ancestors.includes(entry));
-    const engaged = () => [triggerRef.current, popoverRef.current].some((node) => node && (node.contains(node.ownerDocument.activeElement) || node.matches(':hover')));
+    // Removing the overlay under a resting pointer sends no pointer event, so a node that has left the DOM holds nothing.
+    const nestedPointer = () => Boolean(nestedPointerRef.current?.isConnected);
+    const held = () => nestedFocus() || nestedPointer() || previewRegistry.entries.some((other) => other.open && other.ancestors.includes(entry));
+    // As usePreviewTrigger's own close check: focus keeps the preview open only while it is visible.
+    const engaged = () => [triggerRef.current, popoverRef.current].some((node) => node && ((isFocusVisible() && node.contains(node.ownerDocument.activeElement)) || node.matches(':hover')));
     const show = (skipAnimation: boolean) => {
       clear(openTimer);
       clear(closeTimer);
@@ -1371,12 +1383,18 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     const close = (immediate?: boolean) => {
       if (disabledRef.current) return;
       clear(openTimer);
+      // A new request, such as Escape, is not the resumption of a held one, so engaged focus does not keep it open.
+      heldRef.current = false;
       coolPreviews(Math.max(PREVIEW_COOLDOWN, delaysRef.current.closeDelay));
       // A cancelled open leaves the registry.
       if (!openRef.current && reportedRef.current !== true) leave();
       if (immediate) hide();
       // A timer even for a closeDelay of 0, so focus that is moving into a nested overlay lands before the check.
       else if (closeTimer.current === undefined) closeTimer.current = setTimeout(hide, delaysRef.current.closeDelay);
+    };
+    // Something that held a close let go: the close goes ahead after closeDelay, counted from now, if nothing else holds.
+    const resume = () => {
+      if (heldRef.current && !disposed && closeTimer.current === undefined && !held()) closeTimer.current = setTimeout(hide, delaysRef.current.closeDelay);
     };
     const entry: PreviewEntry = {
       ancestors,
@@ -1394,9 +1412,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         setInstantFor(false);
         report(false);
       },
-      release() {
-        if (heldRef.current && !disposed) close();
-      },
+      release: resume,
     };
     return {
       entry,
@@ -1427,6 +1443,18 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         clear(closeTimer);
         leave();
       },
+      // React pointer events bubble through portals too. A touch leaves no hover behind, so it never holds the preview.
+      onPointerOver(event: PointerEvent<HTMLElement>) {
+        const target = event.target;
+        pointerOverRef.current = event.nativeEvent;
+        nestedPointerRef.current = event.pointerType !== 'touch' && target instanceof Element && !event.currentTarget.contains(target) ? target : null;
+      },
+      // Every pointerover in the document, after React has handled it: the pointer is over a nested overlay only if
+      // the content saw the event, and a held close goes ahead once it is not.
+      pointerMoved(event: Event) {
+        if (pointerOverRef.current !== event) nestedPointerRef.current = null;
+        resume();
+      },
       // React focus events bubble through portals, so the content sees focus move into and out of its nested overlays.
       onFocus(event: FocusEvent<HTMLElement>) {
         nestedFocusRef.current = event.currentTarget.contains(event.target) ? null : event.target;
@@ -1434,7 +1462,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       onBlur(event: FocusEvent<HTMLElement>) {
         if (event.currentTarget.contains(event.target)) return;
         nestedFocusRef.current = null;
-        if (heldRef.current) close();
+        resume();
       },
     };
   });
@@ -1456,10 +1484,19 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     state.mount();
     return state.unmount;
   }, [state]);
+  // While the preview is open, every pointerover in the document tells it whether the pointer is on a nested overlay.
+  // React's listener sits on the root or the portal's container, below the document, so it runs first.
+  React.useEffect(() => {
+    const ownerDocument = triggerRef.current?.ownerDocument;
+    if (!isOpen || !ownerDocument) return undefined;
+    ownerDocument.addEventListener('pointerover', state.pointerMoved);
+    return () => ownerDocument.removeEventListener('pointerover', state.pointerMoved);
+  }, [isOpen, state]);
   // A preview that closed, by any route, leaves the registry.
   React.useEffect(() => {
     if (isOpen) return;
     nestedFocusRef.current = null;
+    nestedPointerRef.current = null;
     heldRef.current = false;
     state.leave();
   }, [isOpen, state]);
@@ -1577,7 +1614,7 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
           // focus stays on the trigger until Tab moves into the preview.
           'aria-label': ariaLabel,
           'aria-labelledby': ariaLabelledby,
-        }, React.createElement('div', { ref: contentRef, className: 'muxui-preview-trigger__content', ...(tabStop && { tabIndex: 0, role: 'document' }), onFocus: onContentFocus, onBlur: preview.onBlur, onKeyDown: containScrollKeys },
+        }, React.createElement('div', { ref: contentRef, className: 'muxui-preview-trigger__content', ...(tabStop && { tabIndex: 0, role: 'document' }), onFocus: onContentFocus, onBlur: preview.onBlur, onPointerOver: preview.onPointerOver, onKeyDown: containScrollKeys },
           React.createElement(PreviewAncestorsContext.Provider, { value: preview.nestedAncestors }, children)))));
   });
   component.displayName = 'PreviewTrigger';
