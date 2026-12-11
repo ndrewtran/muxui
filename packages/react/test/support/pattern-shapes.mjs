@@ -114,11 +114,15 @@ function edge(items, from, step) {
   return union(sets);
 }
 const unbounded = (node) => node.type === 'quantifier' && node.max === Infinity;
-function* walk(items, depth = 0) {
-  for (let index = 0; index < items.length; index += 1) {
-    yield { items, index, node: items[index], depth };
-    const node = items[index].type === 'quantifier' ? items[index].node : items[index];
-    if (node.type === 'group') for (const alt of node.alts) yield* walk(alt, depth + 1);
+/** `items` with each group of one alternative read as its items, so `(#+)` is the repeat it holds beside its neighbours. */
+const flat = (items) => items.flatMap((node) => (node.type === 'group' && !node.lookaround && node.alts.length === 1 ? flat(node.alts[0]) : [node]));
+/** Every item at every depth, each with the sequence it is in, read through groups of one alternative. */
+function* walk(items) {
+  const sequence = flat(items);
+  for (let index = 0; index < sequence.length; index += 1) {
+    yield { items: sequence, index, node: sequence[index] };
+    const node = sequence[index].type === 'quantifier' ? sequence[index].node : sequence[index];
+    if (node.type === 'group') for (const alt of node.alts) yield* walk(alt);
   }
 }
 
@@ -150,8 +154,7 @@ export function backtrackingShapes(pattern) {
   const anchored = pattern.sticky || tree.every((alt) => alt[0]?.type === 'anchor' && alt[0].text === '^');
   if (!anchored) {
     for (const alt of tree) {
-      // A group of one alternative reads as its items, so `(#+)` is the repeat it holds.
-      const items = alt.flatMap((node) => (node.type === 'group' && !node.lookaround && node.alts.length === 1 ? node.alts[0] : [node]));
+      const items = flat(alt);
       items.forEach((node, index) => {
         // Only optional items after it cannot fail; `$` and a lookaround can.
         if (!unbounded(node) || items.slice(index + 1).every((after) => after.type === 'quantifier' && after.min === 0)) return;
