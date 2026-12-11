@@ -12,9 +12,11 @@ const presets = [
   ...source.theme.scale.standardPresets.map(({ id }) => ['standard', id]),
   ...source.theme.scale.monochromePresets.map(({ id }) => ['monochrome', id]),
 ];
+// Each theme compiles once per scheme for the whole file; compiled tokens are frozen, so tests share them.
+const once = (compile) => { const compiled = new Map(); return (colorScheme) => { if (!compiled.has(colorScheme)) compiled.set(colorScheme, compile(colorScheme)); return compiled.get(colorScheme); }; };
 const themes = [
-  ['default', (colorScheme) => compilePureTokenGraph(source, { modes: { colorScheme } }).tokens],
-  ...presets.map(([collection, presetId]) => [`${collection}-${presetId}`, (colorScheme) => compileScalePresetTheme({ source, collection, presetId, modes: { colorScheme } }).compiled.tokens]),
+  ['default', once((colorScheme) => compilePureTokenGraph(source, { modes: { colorScheme } }).tokens)],
+  ...presets.map(([collection, presetId]) => [`${collection}-${presetId}`, once((colorScheme) => compileScalePresetTheme({ source, collection, presetId, modes: { colorScheme } }).compiled.tokens)]),
 ];
 
 // A colour composited over an opaque one, both as composedChannels gives them.
@@ -86,11 +88,12 @@ test('every track is a tint at or above its former contrast and near its colour,
         if (drift !== 0) failures.push(`${id} ${colorScheme}: a solid track ${drift} off its former colour`);
         continue;
       }
-      // The floor holds as the track is painted: the exact composite rounded to bytes, and the native hex, whose alpha is
-      // a byte too, composited and rounded.
+      // The floor holds for the exact composite and as the track is painted: that composite rounded to bytes, and the
+      // native hex, whose alpha is a byte too, composited and rounded.
       const floor = contrastOf(channels(former), page);
       const nativeAlpha = Number.parseInt(tokens['semantic.surface.track'].value.slice(7, 9), 16) / 255;
       const painted = {
+        exact: onPage(tokens, 'semantic.surface.track'),
         web: onPage(tokens, 'semantic.surface.track').map(Math.round),
         native: over([...track.slice(0, 3), nativeAlpha], page).map(Math.round),
       };

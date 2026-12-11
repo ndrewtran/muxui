@@ -449,10 +449,11 @@ function channelContrast(left, right) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-// The lowest contrast against the ground that a tint at `weight` over it paints: the composite rounded to bytes, and the
-// composite of a hex that carries the weight as its alpha byte (a layer's native value), rounded too.
+// The lowest contrast against the ground of a tint at `weight` over it: the exact composite, that composite rounded to
+// bytes as it is painted, and the composite of a hex that carries the weight as its alpha byte (a layer's native value).
 function paintedContrast(tint, ground, weight) {
-  return Math.min(...[weight, Math.round(weight * 255) / 255].map((alpha) => channelContrast([0, 1, 2].map((index) => Math.round(tint[index] * alpha + ground[index] * (1 - alpha))), ground)));
+  const composite = (alpha) => [0, 1, 2].map((index) => tint[index] * alpha + ground[index] * (1 - alpha));
+  return Math.min(...[composite(weight), composite(weight).map(Math.round), composite(Math.round(weight * 255) / 255).map(Math.round)].map((color) => channelContrast(color, ground)));
 }
 
 /**
@@ -463,8 +464,8 @@ function paintedContrast(tint, ground, weight) {
  * tint over an opaque ground is a candidate, so the mix is always opaque; the
  * same tint at the same weight over transparent composites to the same colour
  * on the ground. With `minContrast`, only a mix with at least that WCAG contrast
- * against the ground as it is painted, rounded to bytes and with the weight as an
- * alpha byte, is a candidate. Returns null when no tint qualifies.
+ * against the ground, exactly and as it is painted (rounded to bytes, and with
+ * the weight as an alpha byte), is a candidate. Returns null when no tint qualifies.
  *
  * @param {{ ground: number[], solid: string, tints: Record<string, number[]>, maxWeight?: number, minContrast?: number }} colors ground and tints as `composedChannels` gives them; the solid an opaque hex; tints keyed by token id
  */
