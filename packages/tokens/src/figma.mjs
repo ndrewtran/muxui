@@ -376,7 +376,7 @@ export function compileFigmaExport({ source }) {
   // Tokens whose modes the library cannot select (contrast, direction, and
   // any axis outside the variable's collection) export the default value.
   // Each axis is checked with the others at their defaults.
-  const signature = (token) => JSON.stringify([token.value, token.relative ?? null, token.mix ?? null]);
+  const signature = (token) => JSON.stringify([token.value, token.relative ?? null, token.mix ?? null, token.effect ?? null]);
   for (const id of tokenIds) {
     const token = baseGraph.tokens[id];
     const collection = token.type === 'effect' ? null : variables.get(keyOf.get(id)).collection;
@@ -428,7 +428,7 @@ export function compileFigmaExport({ source }) {
     const mono = variables.get(`theme-monochrome:${variable.name}`);
     for (const context of presetContexts) {
       const value = context.tokens[id].value;
-      const other = presetContexts.find((candidate) => candidate.name === context.name && candidate.colorScheme !== context.colorScheme).tokens[id].value;
+      const other = presetContexts.find((candidate) => candidate.collection === context.collection && candidate.name === context.name && candidate.colorScheme !== context.colorScheme).tokens[id].value;
       if (value !== other) note(id, 'theme-scheme-differs', `${context.name} sets this step differently per scheme; Theme has no scheme axis, so the light value is exported.`);
       if (context.colorScheme !== 'light') continue;
       if (context.collection === 'standard') variable.values[context.name] = raw(context.tokens[id]);
