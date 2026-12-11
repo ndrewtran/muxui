@@ -217,7 +217,7 @@ export function styleContext(matched, { depth, pseudo, sources, at = 'part', lay
  * @param {import('playwright-core').Page} page
  */
 async function measureFamily(page, cdp, resolved, tokens, sources) {
-  const { anatomy, variants } = resolved;
+  const { key: setKey, anatomy, variants } = resolved;
   const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
   const query = async (nodeId, selector) => (await cdp.send('DOM.querySelector', { nodeId, selector })).nodeId;
   const html = await query(root.nodeId, 'html');
@@ -268,7 +268,7 @@ async function measureFamily(page, cdp, resolved, tokens, sources) {
       // A set without states has no state target.
       const { effect, stateTarget } = variant;
       const target = stateTarget ? await query(wrapper, stateTarget) : undefined;
-      if (stateTarget && !target) throw new Error(`MUXUI_FIGMA_COMPONENTS_PART_MISSING: ${anatomy.family} ${variant.key} has no state target`);
+      if (stateTarget && !target) throw new Error(`MUXUI_FIGMA_COMPONENTS_PART_MISSING: ${setKey} ${variant.key} has no state target`);
       if (target) await cdp.send('CSS.forcePseudoState', { nodeId: target, forcedPseudoClasses: effect.pseudo });
       for (const attribute of target ? effect.attributes : []) await cdp.send('DOM.setAttributeValue', { nodeId: target, name: attribute, value: 'true' });
 
@@ -283,7 +283,7 @@ async function measureFamily(page, cdp, resolved, tokens, sources) {
         }
         const record = (output[index].parts[part.id] ??= { properties: {} });
         for (const [selector, longhands] of groups) {
-          const facts = await measureElement(wrapper, selector, selector === own ? part.pseudo : undefined, longhands, { family: anatomy.family, variant: variant.key, part: part.id });
+          const facts = await measureElement(wrapper, selector, selector === own ? part.pseudo : undefined, longhands, { family: setKey, variant: variant.key, part: part.id });
           for (const longhand of longhands) (record.properties[longhand] ??= {})[mode.key] = facts.resolutions[longhand];
           if (selector !== own) continue;
           if (part.node === 'TEXT') record.text = facts.text;
@@ -292,7 +292,7 @@ async function measureFamily(page, cdp, resolved, tokens, sources) {
             record.glyph = glyph;
             const svg = normalizeSvg(facts.svg, facts.strokeWidth);
             if (glyphs[glyph] !== undefined && glyphs[glyph] !== svg) {
-              throw new Error(`MUXUI_FIGMA_COMPONENTS_GLYPH_CONFLICT: ${glyph} renders differently within ${anatomy.family} (${variant.key} ${mode.key})`);
+              throw new Error(`MUXUI_FIGMA_COMPONENTS_GLYPH_CONFLICT: ${glyph} renders differently within ${setKey} (${variant.key} ${mode.key})`);
             }
             glyphs[glyph] = svg;
           }
@@ -334,8 +334,9 @@ export async function measureFamilies(resolvedFamilies) {
   const { tokens } = await loadTokenSource();
   const pages = {};
   const modules = {};
-  // One page per resolved set, named after its key.
-  const pageName = (key) => `figma-${key.replace(/[^a-z0-9-]+/giu, '-')}`;
+  // One page per resolved set, named after its position and key.
+  const pageNames = new Map(resolvedFamilies.map(({ key }, index) => [key, `figma-${index}-${key.replace(/[^a-z0-9-]+/giu, '-')}`]));
+  const pageName = (key) => pageNames.get(key);
   for (const { key, anatomy, variants } of resolvedFamilies) {
     const fixtures = variants.map((variant) => ({ key: variant.key, component: anatomy.component, props: variant.props }));
     modules[`/${pageName(key)}.mjs`] = entryModule(fixtures);
@@ -375,7 +376,7 @@ export async function measureFamilies(resolvedFamilies) {
       // Let layout effects (for example the Tabs indicator) settle before measuring.
       await browserPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       results.push(await measureFamily(browserPage, cdp, resolved, tokens, sources));
-      if (errors.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGE_ERROR: ${resolved.anatomy.family}: ${errors.join('\n')}`);
+      if (errors.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGE_ERROR: ${resolved.key}: ${errors.join('\n')}`);
       await context.close();
     }
     return results;
