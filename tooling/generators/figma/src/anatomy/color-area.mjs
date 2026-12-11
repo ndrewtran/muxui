@@ -19,7 +19,7 @@ export default {
       { name: 'Color area', type: 'SLOT', part: 'area' },
     ],
     parts: [
-      { id: 'root', node: 'FRAME', selector: '.muxui-color-area__field', bind: ['size'] },
+      { id: 'root', node: 'FRAME', selector: '.muxui-color-area__field', bind: ['size'], layout: { direction: 'VERTICAL' } },
       ...framedText('label', 'root', '.muxui-field-label'),
       ...colorAreaParts('area', 'root', 'Color area'),
     ],
@@ -28,6 +28,7 @@ export default {
       'The area is the Color area slot, as the library draws it; its hue fill and the gradients over it come from the value.',
       'The fixture takes the library\'s sample colour, so the area and thumb paint the same literal colours.',
       'The thumb\'s two native inputs are visually hidden and not drawn.',
+      'CSS places the thumb at the value; the spec cannot place a child absolutely, so the area centres it.',
     ],
   }],
 };
