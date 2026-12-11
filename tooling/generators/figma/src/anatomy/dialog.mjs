@@ -31,7 +31,7 @@ export default {
     ],
     parts: [
       { id: 'root', node: 'FRAME', selector: '.muxui-dialog', bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size', 'shadow'], layout: { direction: 'VERTICAL' } },
-      { id: 'grip', parent: 'root', name: 'muxui-dialog__grip', node: 'FRAME', selector: '.muxui-dialog__grip', bind: ['fill', 'radius', 'size'], when: (variant) => variant.axes.presentation === 'sheet' },
+      { id: 'grip', parent: 'root', name: 'muxui-dialog__grip', node: 'FRAME', selector: '.muxui-dialog__grip', bind: ['fill', 'radius', 'size'], when: (variant) => variant.axes.presentation === 'sheet' && dismissable(variant) },
       ...framedText('title', 'root', '.muxui-dialog__title'),
       ...framedText('description', 'root', '.muxui-dialog__description'),
       { id: 'body', parent: 'root', name: 'Body', node: 'FRAME', selector: '.muxui-dialog__content', bind: ['padding', 'gap'], layout: { direction: 'VERTICAL' } },
@@ -46,7 +46,7 @@ export default {
       'The panel only: the backdrop and trigger are not part of the library component. The fixture opens the Dialog on mount.',
       'The Body slot holds a paragraph and the Actions slot a Cancel and a Confirm Button, in the Neutral and Primary icon colour modes, as the library draws them.',
       'CSS places the close button absolutely in the top corner; the record draws it last in the panel\'s auto layout. Only a dismissable Dialog renders it.',
-      'A sheet adds its grip above the title.',
+      'A dismissable sheet adds its drag grip above the title.',
       'CSS sizes the panel min(90vw, 30rem), which the spec does not fix, so the panel hugs its content.',
     ],
   }],

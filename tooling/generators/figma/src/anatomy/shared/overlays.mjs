@@ -37,13 +37,15 @@ export function colorAreaParts(id, parent, name) {
  * An icon button drawn as frames, as the library draws a close or dismiss
  * button: `muxui-button` > `muxui-button__label` > `muxui-icon-button__icon`.
  * Its glyph is a Foundations helper in the library, which records do not plan.
+ * `stroke: false` leaves a border the spec cannot draw unbound: one whose
+ * sides take different colours.
  */
-export function iconButtonFrames(id, parent, selector, { when } = {}) {
+export function iconButtonFrames(id, parent, selector, { when, stroke = true } = {}) {
   const gate = when ? { when } : {};
   return [
     {
       id, parent, name: 'muxui-button', node: 'FRAME', selector,
-      bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size', 'shadow'],
+      bind: ['fill', 'overlay', ...(stroke ? ['stroke'] : []), 'radius', 'padding', 'gap', 'size', 'shadow'],
       layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }, ...gate,
     },
     { id: `${id}-label`, parent: id, name: 'muxui-button__label', node: 'FRAME', selector: `${selector} .muxui-button__label`, bind: ['gap', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }, ...gate },
@@ -67,11 +69,12 @@ export const CALENDAR_MONTH = Object.freeze({ focused: '2026-08-15', date: '2026
  * the library draws them: the header's previous and next buttons around the
  * month heading, then `muxui-calendar__height-motion` (inside
  * `muxui-range-calendar__selection-motion` for a range) holding the "Calendar
- * grid" slot: the weekday row, then six weeks of seven cells. A Calendar
- * cell holds its date in a `muxui-calendar__date` span; a RangeCalendar
- * cell holds the text itself. Part ids start with `prefix`.
+ * grid" slot: the weekday row, then six weeks of seven cells. A standalone
+ * Calendar's cell holds its date in a `muxui-calendar__date` span
+ * (`dateSpan`); a RangeCalendar's cell, and a popover calendar's, holds the
+ * text itself. Part ids start with `prefix`.
  */
-export function calendarParts({ prefix = '', parent, scope, range = false, when }) {
+export function calendarParts({ prefix = '', parent, scope, range = false, dateSpan = !range, when }) {
   const gate = when ? { when } : {};
   const id = (name) => `${prefix}${name}`;
   const at = (selector) => `${scope} ${selector}`;
@@ -110,7 +113,7 @@ export function calendarParts({ prefix = '', parent, scope, range = false, when 
         frame(`gridcell-${key}`, id(`week-${week}`), 'gridcell', at(`.muxui-calendar__grid-body tr:nth-child(${week}) td:nth-child(${day})`)),
         frame(`cell-${key}`, id(`gridcell-${key}`), cellClass, cell, ['fill', 'overlay', 'stroke', 'radius', 'size', 'shadow'], { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }),
       );
-      if (range) parts.push(text(`date-${key}`, id(`cell-${key}`), cell));
+      if (!dateSpan) parts.push(text(`date-${key}`, id(`cell-${key}`), cell));
       else parts.push(frame(`date-${key}`, id(`cell-${key}`), 'muxui-calendar__date', `${cell} > .muxui-calendar__date`), text(`date-${key}-text`, id(`date-${key}`), `${cell} > .muxui-calendar__date`));
     }
   }
@@ -119,3 +122,89 @@ export function calendarParts({ prefix = '', parent, scope, range = false, when 
 
 /** A calendar cell's selector in the fixture month, by week and weekday (both from 1). */
 export const calendarCell = (scope, week, day) => `${scope} .muxui-calendar__grid-body tr:nth-child(${week}) td:nth-child(${day}) [role='button']`;
+
+const isOpen = (variant) => variant.state?.includes('open') ?? false;
+const isInvalid = (variant) => variant.state?.startsWith('invalid') ?? false;
+
+/** The date segments of one date input: day, separator, month, separator, year, each a frame holding its text. */
+function dateSegments(prefix, parent, input) {
+  return [1, 2, 3, 4, 5].flatMap((index) => {
+    const selector = `${input} > .muxui-date-segment:nth-child(${index})`;
+    return [
+      { id: `${prefix}-${index}`, parent, name: 'muxui-date-segment', node: 'FRAME', selector, bind: ['fill', 'radius', 'padding'], layout: { direction: 'HORIZONTAL' } },
+      { id: `${prefix}-${index}-text`, parent: `${prefix}-${index}`, node: 'TEXT', selector, bind: ['text'] },
+    ];
+  });
+}
+
+/**
+ * DatePicker or DateRangePicker (`range`), as the library draws them: a
+ * field of a label, the Input slot (the control's date inputs, trigger and
+ * Focus outline), the description and, while invalid, the error; an open
+ * variant adds the popover's calendar below. React's rest state shows the
+ * placeholder, which the library calls `empty`; `default` and the open
+ * states take a date in the calendar fixture month, so the popover always
+ * shows a six-week month.
+ */
+export function datePicker({ name, block, range = false }) {
+  const control = `.${block}__control`;
+  const value = { defaultValue: range ? CALENDAR_MONTH.range : CALENDAR_MONTH.date };
+  // Both popovers hold a calendar of Calendar's class; a range's cells are RangeCalendar's.
+  const calendar = `.${block}__popover .muxui-calendar`;
+  const input = (slot) => `${control} > .muxui-date-input${range ? `.${block}__${slot}` : ''}`;
+  return {
+    name,
+    component: name,
+    // An open variant's popover renders in a portal outside the fixture.
+    portal: true,
+    axes: [{ prop: 'size', values: ['sm', 'md', 'lg'] }],
+    rest: 'empty',
+    states: ['empty', 'default', 'hovered', 'focus-visible', 'disabled', 'read-only', 'invalid', 'open', ['open', 'focus-visible'], ['invalid', 'focus-visible'], ['invalid', 'open']],
+    semantics: { disabled: { disabled: true }, 'read-only': { readOnly: true }, invalid: { invalid: true, errorMessage: 'Error' }, open: { defaultOpen: true, ...value } },
+    scenarios: { default: value },
+    // Hover lands on the control; focus on the first date segment, since CSS draws the control's focus with :focus-within.
+    stateTarget: (variant) => (variant.state?.endsWith('focus-visible') ? `${input('start')} > .muxui-date-segment:nth-child(1)` : control),
+    fixture: { label: 'Label', description: 'Description' },
+    properties: [
+      { name: 'Show label', type: 'BOOLEAN', part: 'label', default: true },
+      { name: 'Label', type: 'TEXT', part: 'label-text' },
+      { name: 'Input', type: 'SLOT', part: 'input' },
+      { name: 'Show description', type: 'BOOLEAN', part: 'description', default: true },
+      { name: 'Description content', type: 'SLOT', part: 'description' },
+      { name: 'Show error', type: 'BOOLEAN', part: 'error', default: true },
+      { name: 'Error content', type: 'SLOT', part: 'error' },
+      { name: 'Month heading', type: 'TEXT', part: 'calendar-heading-text' },
+      { name: 'Calendar grid', type: 'SLOT', part: 'calendar-grid' },
+    ],
+    parts: [
+      { id: 'root', node: 'FRAME', selector: `.${block}`, bind: ['gap', 'size'], layout: { direction: 'VERTICAL' } },
+      ...namedText('label', 'root', `.${block} > .muxui-field-label`, 'muxui-field-label'),
+      { id: 'input', parent: 'root', name: 'Input', node: 'FRAME', selector: control, bind: ['fill', 'overlay', 'radius', 'padding', 'size', 'shadow'], layout: { direction: 'HORIZONTAL', align: 'CENTER' } },
+      { id: 'start', parent: 'input', name: 'muxui-date-input', node: 'FRAME', selector: input('start'), bind: ['padding', 'gap', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER' } },
+      ...dateSegments('start-segment', 'start', input('start')),
+      ...(range ? [
+        ...namedText('separator', 'input', `${control} > .${block}__separator`, `${block}__separator`),
+        { id: 'end', parent: 'input', name: 'muxui-date-input', node: 'FRAME', selector: input('end'), bind: ['padding', 'gap', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER' } },
+        ...dateSegments('end-segment', 'end', input('end')),
+      ] : []),
+      // The trigger's border is its inline-start side alone, in the field border colour.
+      ...iconButtonFrames('trigger', 'input', `${control} .muxui-date-trigger`, { stroke: false }),
+      { id: 'focus-outline', parent: 'input', name: 'Focus outline', node: 'FRAME', selector: control, bind: ['stroke', 'radius'], layout: { placement: 'fill' } },
+      { id: 'description', parent: 'root', name: 'Description content', node: 'FRAME', selector: `.${block} > .muxui-field-description`, bind: [], layout: { direction: 'HORIZONTAL' } },
+      { id: 'description-text', parent: 'description', node: 'TEXT', selector: `.${block} > .muxui-field-description`, bind: ['text'] },
+      { id: 'error', parent: 'root', name: 'Error content', node: 'FRAME', selector: `.${block} > .muxui-field-error`, bind: [], layout: { direction: 'HORIZONTAL' }, when: isInvalid },
+      { id: 'error-text', parent: 'error', node: 'TEXT', selector: `.${block} > .muxui-field-error`, bind: ['text'], when: isInvalid },
+      { id: 'popover', parent: 'root', name: 'muxui-date-popover', node: 'FRAME', selector: `.${block}__popover`, bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'size', 'shadow'], layout: { direction: 'VERTICAL' }, when: isOpen },
+      { id: 'calendar', parent: 'popover', name: 'muxui-calendar', node: 'FRAME', selector: calendar, bind: ['fill', 'padding', 'gap'], layout: { direction: 'VERTICAL' }, when: isOpen },
+      ...calendarParts({ prefix: 'calendar-', parent: 'calendar', scope: calendar, range, dateSpan: false, when: isOpen }),
+    ],
+    preview: ['size=md,state=empty', 'size=md,state=default', 'size=md,state=focus-visible', 'size=md,state=invalid', 'size=md,state=open'],
+    notes: [
+      'React\'s rest state shows the placeholder, which the library calls empty; default and the open states take a date in August 2026, so the popover shows a six-week month.',
+      'The control draws its border with an outline; the record draws it as a Focus outline frame over the Input slot, as the library does.',
+      'Focus-visible lands on the first date segment: CSS draws the control\'s focus with :focus-within, which measurement does not force.',
+      'An open variant draws the popover\'s calendar below the field; its header buttons\' chevrons and the trigger\'s glyph are Foundations helpers in the library and are not planned.',
+      'The trigger\'s border is its inline-start side alone, which the spec cannot draw (one stroke colour per frame), so it is left unbound.',
+    ],
+  };
+}
