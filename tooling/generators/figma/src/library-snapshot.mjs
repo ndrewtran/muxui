@@ -43,19 +43,47 @@ export async function catalogPageFamilies() {
 
 // Figma suffixes component property names with `#<node id>`.
 const propertyName = (name) => String(name).replace(/#[^#]*$/u, '');
-// Layout and bindings keep names and numbers only: no id or key fields. A
-// bound variable `{ collection, variable }` becomes `<collection>/<variable>`
-// (collection names have no slash), which keeps the snapshot under 1 MB.
-const IDENTIFIER_FIELDS = new Set(['id', 'key', 'nodeId', 'fileKey', 'variableId']);
-function publicSafe(value) {
-  if (Array.isArray(value)) return value.map(publicSafe);
-  if (value && typeof value === 'object') {
-    const fields = Object.keys(value);
-    if (fields.length === 2 && typeof value.collection === 'string' && typeof value.variable === 'string') return `${value.collection}/${value.variable}`;
-    return Object.fromEntries(Object.entries(value).filter(([field]) => !IDENTIFIER_FIELDS.has(field)).map(([field, item]) => [field, publicSafe(item)]));
-  }
-  return value;
-}
+// Layout, bindings and mode summaries are copied field by field from the
+// names the export uses today, and any other field throws, so a later export
+// field (`characters`, `name`, `description`, an id) cannot reach the public
+// snapshot. Values are checked too: enums are upper case, colours `#rrggbb`,
+// and a bound variable `{ collection, variable }` becomes
+// `<collection>/<variable>` (collection names have no slash), which keeps the
+// snapshot under 1 MB.
+const fail = (where, problem) => {
+  throw new Error(`${where}: ${problem}; add a field to the snapshot's lists only if it carries no text, id or key`);
+};
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const listOf = (copy) => (value, where) => (Array.isArray(value) ? value.map((item, index) => copy(item, `${where}[${index}]`)) : fail(where, 'expected a list'));
+const typed = (type, test = () => true) => (value, where) => (typeof value === type && test(value) ? value : fail(where, `unexpected value ${JSON.stringify(value)}`));
+const number = typed('number', Number.isFinite);
+const boolean = typed('boolean');
+const enumName = typed('string', (value) => /^[A-Z][A-Z_]*$/u.test(value));
+const name = typed('string');
+const names = listOf(name);
+/** Copy an object whose fields are all in `fields` (field name to copier). */
+const fieldsOf = (fields) => (value, where) => {
+  if (!isObject(value)) fail(where, 'expected an object');
+  return Object.fromEntries(Object.entries(value).map(([field, item]) => (Object.hasOwn(fields, field) ? [field, fields[field](item, `${where}.${field}`)] : fail(where, `unknown export field ${field}`))));
+};
+/** Copy a map keyed by collection name. */
+const collectionsOf = (copy) => (value, where) => (isObject(value) ? Object.fromEntries(Object.entries(value).map(([collection, item]) => [name(collection, where), copy(item, `${where}.${collection}`)])) : fail(where, 'expected an object'));
+const layoutValue = (value, where) => (Array.isArray(value) ? listOf(layoutValue)(value, where) : typeof value === 'string' ? enumName(value, where) : typeof value === 'number' ? number(value, where) : boolean(value, where));
+const LAYOUT_FIELDS = Object.fromEntries(['type', 'direction', 'width', 'height', 'sizing', 'cornerRadius', 'clipsContent', 'wrap', 'gap', 'padding', 'primarySizing', 'counterSizing', 'align', 'strokeWeight', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight', 'counterGap'].map((field) => [field, layoutValue]));
+const bound = (value, where) => {
+  const fields = isObject(value) ? Object.keys(value).sort().join() : '';
+  return fields === 'collection,variable' ? `${name(value.collection, where)}/${name(value.variable, where)}` : fail(where, `unexpected bound variable ${JSON.stringify(value)}`);
+};
+const paints = listOf(fieldsOf({ type: enumName, visible: boolean, opacity: number, bound, literal: typed('string', (value) => /^#[0-9a-f]{6}$/u.test(value)) }));
+const BOUND_FIELDS = Object.fromEntries([
+  ...['itemSpacing', 'counterAxisSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight'].map((field) => [field, bound]),
+  ...['fontSize', 'fontFamily', 'fontWeight', 'textRangeFills', 'effects'].map((field) => [field, listOf(bound)]),
+]);
+const BINDING_FIELDS = { ...BOUND_FIELDS, fills: paints, strokes: paints, textStyle: name };
+const layout = fieldsOf(LAYOUT_FIELDS);
+const bindings = fieldsOf({ ...BINDING_FIELDS, layers: listOf(fieldsOf({ ...BINDING_FIELDS, path: names, node: enumName, visible: boolean })) });
+const nestedModeOverrides = collectionsOf(fieldsOf({ modes: names, count: number }));
+const modeCollections = collectionsOf(fieldsOf({ nodeTypes: listOf(enumName), modes: names }));
 
 /**
  * Layer paths are arrays of layer names (names may contain `/`). Text layers
@@ -106,9 +134,9 @@ function foundationsNames(entries) {
   for (const entry of entries.filter(({ page }) => page === FOUNDATIONS_PAGE)) (byName.get(entry.name) ?? byName.set(entry.name, []).get(entry.name)).push(entry);
   const ids = new Map();
   for (const [name, helpers] of byName) {
-    const content = (helper) => JSON.stringify(publicSafe({
-      layout: helper.layout,
-      bindings: helper.boundVariables ?? {},
+    const content = (helper) => JSON.stringify(({
+      layout: layout(helper.layout, helper.name),
+      bindings: bindings(helper.boundVariables ?? {}, helper.name),
       modes: helper.explicitModes ?? [],
       instances: (helper.instances ?? []).map((instance) => [instance.path, instance.component]),
     }));
@@ -184,11 +212,11 @@ export function reduceLibraryExport(exports, pageFamilies) {
       }))).sort(byJson),
       // Modes set inside nested instances (`override` when they differ from the instanced component), and per collection the modes overridden there across every variant.
       ...(entry.nestedExplicitModes?.length ? { nestedModes: numberRepeatedPaths(zip(entry.nestedExplicitModes, layerPaths).map(([mode, path]) => ({ path, collection: mode.collection, mode: mode.mode, override: mode.override })), byCollection).sort(byJson) } : {}),
-      ...(entry.nestedModeOverrides ? { nestedModeOverrides: entry.nestedModeOverrides } : {}),
-      ...(entry.explicitModeCollections ? { modeCollections: entry.explicitModeCollections } : {}),
-      ...(entry.controlCollections?.length ? { controls: [...entry.controlCollections].sort() } : {}),
-      layout: publicSafe(entry.layout),
-      bindings: publicSafe({ ...entry.boundVariables, ...(bindingLayers.length ? { layers: numberRepeatedPaths(zip(bindingLayers, layerPaths).map(([layer, path]) => ({ ...layer, path }))) } : {}) }),
+      ...(entry.nestedModeOverrides ? { nestedModeOverrides: nestedModeOverrides(entry.nestedModeOverrides, `${entry.name} nestedModeOverrides`) } : {}),
+      ...(entry.explicitModeCollections ? { modeCollections: modeCollections(entry.explicitModeCollections, `${entry.name} explicitModeCollections`) } : {}),
+      ...(entry.controlCollections?.length ? { controls: names(entry.controlCollections, `${entry.name} controlCollections`).sort() } : {}),
+      layout: layout(entry.layout, `${entry.name} layout`),
+      bindings: bindings({ ...entry.boundVariables, ...(bindingLayers.length ? { layers: numberRepeatedPaths(zip(bindingLayers, layerPaths).map(([layer, path]) => ({ ...layer, path }))) } : {}) }, `${entry.name} boundVariables`),
     };
     (families[family] ??= []).push(set);
   }

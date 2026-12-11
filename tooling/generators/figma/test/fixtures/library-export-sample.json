@@ -39,7 +39,7 @@
         { "name": "Primary action#1:60", "type": "TEXT", "default": "Sample action", "layers": [{ "path": ["Margin / Actions", "Sample action"], "field": "characters" }] },
         { "name": "Secondary action#1:61", "type": "TEXT", "default": "Sample action", "layers": [{ "path": ["Margin / Actions", "Sample action"], "field": "characters" }] }
       ],
-      "layout": { "type": "COMPONENT", "id": "10:2", "direction": "HORIZONTAL", "gap": 8, "padding": [0, 12, 0, 12], "width": 80, "height": 32 },
+      "layout": { "type": "COMPONENT", "direction": "HORIZONTAL", "gap": 8, "padding": [0, 12, 0, 12], "width": 80, "height": 32 },
       "instances": [
         { "path": ["Leading content", "plus"], "name": "plus", "componentId": "90:1", "component": { "name": "Lucide/plus", "page": "Lucide Icons", "type": "COMPONENT" }, "exposed": false },
         { "path": ["Icon / muxui-button__icon"], "name": "Icon / muxui-button__icon", "componentId": "5:2", "component": { "name": "Icon / muxui-button__icon", "page": "Foundations", "type": "COMPONENT" }, "exposed": false, "boundTo": { "mainComponent": "Icon#26:5" } }
