@@ -1,8 +1,8 @@
 import React from 'react';
-import { animate, releaseElement } from 'motion/react';
+import { animate } from 'motion/react';
 import { PopoverContext, RangeCalendarStateContext } from 'react-aria-components';
 import { sameGeometry } from './motion-geometry.mjs';
-import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 const RANGE_CELL_SELECTOR = '.muxui-range-calendar__cell';
@@ -150,15 +150,11 @@ export function RangeSelectionMotion({ children }) {
     const triggerNode = triggerRef?.current ?? null;
     const exitingKeys = new Set();
 
-    // Motion writes a stopped animation's value on its next frame, over the
-    // band's settled geometry, and starts the next animation from it.
-    // Releasing the band drops both.
-    const stopControls = (key) => {
+    const stopControls = (key, release = true) => {
       const controls = controlsRef.current.get(key);
       controlsRef.current.delete(key);
-      controls?.stop();
-      const band = bandsRef.current.get(key);
-      if (band) releaseElement(band);
+      if (release) stopAndRelease(controls, bandsRef.current.get(key));
+      else controls?.stop();
     };
 
     const removeBand = (key, immediate = false) => {
@@ -248,12 +244,14 @@ export function RangeSelectionMotion({ children }) {
           setGeometry(band, target);
           continue;
         }
-        stopControls(target.key);
         const transition = resolvedMotionSpring(band, triggerNode, 'state', 'interaction');
         if (!transition) {
+          stopControls(target.key);
           setGeometry(band, target);
           continue;
         }
+        // Not released: the new spring starts from the interrupted band's value and velocity.
+        stopControls(target.key, false);
         const controls = animate(band, {
           left: target.left,
           top: target.top,
