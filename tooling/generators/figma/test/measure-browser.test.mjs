@@ -13,7 +13,7 @@ import { applyAll, createFakeFigma } from './fake-figma.mjs';
 // Opt-in, unlike the repository's other browser checks, which find an installed
 // Chrome and fail without one: this runs only when MUXUI_CHROME_EXECUTABLE is set.
 test('Button measures mode-consistently in Chrome and applies idempotently', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 180_000 }, async () => {
-  const resolved = resolveAnatomy(button, await loadAnatomySources(button));
+  const [resolved] = resolveAnatomy(button, await loadAnatomySources(button));
   const measurements = await measureFamilies([resolved]);
   assert.deepEqual(modeInconsistencies(measurements), []);
   const rest = measurements[0].variants.find(({ key }) => key === 'variant=primary,size=md,state=rest');
@@ -22,7 +22,7 @@ test('Button measures mode-consistently in Chrome and applies idempotently', { s
   assert.match(fill['dark+compact'].rule, /\.muxui-button.*\(packages\/react\/generated\/styles\.css:\d+\)$/u);
 
   const { source } = await loadTokenSource();
-  const spec = compileComponentSpec({ resolvedFamilies: [resolved], measurements, source });
+  const spec = compileComponentSpec({ resolvedSets: [resolved], measurements, source });
   assert.deepEqual(bindingCoverageErrors(spec), []);
   const { figma, state } = createFakeFigma(source);
   const plan = planComponentBatches(spec);

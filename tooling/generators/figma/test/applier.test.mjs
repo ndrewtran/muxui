@@ -8,8 +8,8 @@ import { applyAll, createFakeFigma } from './fake-figma.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
 const { source } = await loadTokenSource();
-const resolved = resolveAnatomy(syntheticAnatomy(), { catalogRecord, reactTypes });
-const spec = compileComponentSpec({ resolvedFamilies: [resolved], measurements: [syntheticMeasurement(resolved)], source });
+const [resolved] = resolveAnatomy(syntheticAnatomy(), { catalogRecord, reactTypes });
+const spec = compileComponentSpec({ resolvedSets: [resolved], measurements: [syntheticMeasurement(resolved)], source });
 
 const byTag = (root, id) => root.findAll((node) => node.getSharedPluginData('muxui', 'id') === id)[0];
 

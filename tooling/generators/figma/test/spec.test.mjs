@@ -9,9 +9,9 @@ import { bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
 const { source } = await loadTokenSource();
-const resolved = resolveAnatomy(syntheticAnatomy(), { catalogRecord, reactTypes });
+const [resolved] = resolveAnatomy(syntheticAnatomy(), { catalogRecord, reactTypes });
 const measurement = syntheticMeasurement(resolved);
-const spec = compileComponentSpec({ resolvedFamilies: [resolved], measurements: [measurement], source });
+const spec = compileComponentSpec({ resolvedSets: [resolved], measurements: [measurement], source });
 
 function reorderKeys(value) {
   if (Array.isArray(value)) return value.map(reorderKeys);
@@ -20,7 +20,7 @@ function reorderKeys(value) {
 }
 
 test('the spec is deterministic and independent of measurement key order', () => {
-  const again = compileComponentSpec({ resolvedFamilies: [resolved], measurements: [reorderKeys(measurement)], source });
+  const again = compileComponentSpec({ resolvedSets: [resolved], measurements: [reorderKeys(measurement)], source });
   assert.equal(canonicalJson(again), canonicalJson(spec));
   assert.equal(canonicalJson(planComponentBatches(again)), canonicalJson(planComponentBatches(spec)));
   assert.match(spec.provenance.specDigest, /^sha256:[0-9a-f]{64}$/u);
@@ -29,7 +29,7 @@ test('the spec is deterministic and independent of measurement key order', () =>
 
 test('the spec binds by token ID and reports every literal, derived, or lossy field', () => {
   const [family] = spec.families;
-  assert.deepEqual(family.properties, [{ name: 'Variant', values: ['primary', 'ghost'] }, { name: 'State', values: ['rest', 'hover', 'focus-visible', 'disabled'] }]);
+  assert.deepEqual(family.properties, [{ name: 'Variant', values: ['primary', 'ghost'] }, { name: 'State', values: ['rest', 'hovered', 'focus-visible', 'disabled'] }]);
   const node = (key) => family.variants.find((variant) => variant.key === key).node;
   assert.deepEqual(node('variant=primary,state=rest').fills, [{ token: 'semantic.selection.track' }]);
   assert.deepEqual(node('variant=primary,state=rest').effects, { style: 'semantic.elevation.control' });
@@ -39,7 +39,7 @@ test('the spec binds by token ID and reports every literal, derived, or lossy fi
   const ghostFocus = node('variant=ghost,state=focus-visible');
   assert.equal(ghostFocus.effects, undefined);
   assert.deepEqual(ghostFocus.children.filter(({ name }) => name === 'focus-ring').map(({ layout, strokes, strokeWeights, radius }) => [layout.placement, layout.outset, strokes[0].token, strokeWeights.top, radius.value]), [['outset', 2, 'semantic.focus.inner', 2, 10], ['outset', 4, 'semantic.focus.ring', 2, 12]]);
-  const hover = node('variant=ghost,state=hover');
+  const hover = node('variant=ghost,state=hovered');
   assert.deepEqual([hover.fills, hover.children[0].fills, hover.children[0].opacity], [[], [{ token: 'semantic.surface.strong' }], { value: 0.08 }]);
   // Opacity carries on every part kind, text included.
   const disabled = node('variant=primary,state=disabled');
@@ -56,22 +56,22 @@ test('the spec binds by token ID and reports every literal, derived, or lossy fi
   // An unbound painted colour fails binding coverage; a mode difference fails compilation.
   const literalFill = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && longhand === 'background-color' && variant.axes.variant === 'primary'
     ? { kind: 'literal', value: 'red', computed: 'rgb(255, 0, 0)', rule: '.muxui-button' } : undefined));
-  assert.deepEqual(bindingCoverageErrors(compileComponentSpec({ resolvedFamilies: [resolved], measurements: [literalFill], source })).map(({ part, field }) => `${part} ${field}`), ['root fills']);
+  assert.deepEqual(bindingCoverageErrors(compileComponentSpec({ resolvedSets: [resolved], measurements: [literalFill], source })).map(({ part, field }) => `${part} ${field}`), ['root fills']);
   // A part measured on its parent's element does not repeat the parent's layer opacity.
   const shared = syntheticAnatomy();
-  shared.parts[2] = { ...shared.parts[2], selector: '.muxui-button' };
-  const sharedResolved = resolveAnatomy(shared, { catalogRecord, reactTypes });
-  const sharedSpec = compileComponentSpec({ resolvedFamilies: [sharedResolved], measurements: [syntheticMeasurement(sharedResolved)], source });
+  shared.components[0].parts[2] = { ...shared.components[0].parts[2], selector: '.muxui-button' };
+  const [sharedResolved] = resolveAnatomy(shared, { catalogRecord, reactTypes });
+  const sharedSpec = compileComponentSpec({ resolvedSets: [sharedResolved], measurements: [syntheticMeasurement(sharedResolved)], source });
   const sharedLabel = sharedSpec.families[0].variants.find(({ key }) => key === 'variant=primary,state=disabled').node.children.find(({ part }) => part === 'label');
   assert.equal(sharedLabel.opacity, undefined);
   assert.ok(sharedSpec.coverage.button.exceptions.some(({ part, field, status }) => `${part} ${field} ${status}` === 'label opacity derived'));
   const darkOverride = syntheticMeasurement(resolved, (variant, part, longhand, mode) => (part === 'label' && longhand === 'color' && mode.startsWith('dark') ? { kind: 'token', token: 'semantic.content.strong', rule: '@scope dark .muxui-button' } : undefined));
-  assert.throws(() => compileComponentSpec({ resolvedFamilies: [resolved], measurements: [darkOverride], source }), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
+  assert.throws(() => compileComponentSpec({ resolvedSets: [resolved], measurements: [darkOverride], source }), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
 });
 
 test('unresolved text, glyph, and stroke paints are unbound; only backgrounds may be empty', () => {
   const primaryRest = (variant) => variant.key === 'variant=primary,state=rest';
-  const compiled = (override) => compileComponentSpec({ resolvedFamilies: [resolved], measurements: [syntheticMeasurement(resolved, (variant, part, longhand) => (primaryRest(variant) ? override[`${part} ${longhand}`] : undefined))], source });
+  const compiled = (override) => compileComponentSpec({ resolvedSets: [resolved], measurements: [syntheticMeasurement(resolved, (variant, part, longhand) => (primaryRest(variant) ? override[`${part} ${longhand}`] : undefined))], source });
   const border = (color) => Object.fromEntries(['top', 'right', 'bottom', 'left'].flatMap((side) => [
     [`root border-${side}-style`, { kind: 'literal', value: 'solid' }],
     [`root border-${side}-width`, { kind: 'literal', value: '1px' }],
@@ -125,17 +125,50 @@ test('batches fit the byte budget, lead with glyphs, and end with the orphan che
 test('asymmetric corners bind per corner, and a fluid root takes the anatomy preview width', () => {
   const corners = { 'border-top-left-radius': '8px', 'border-top-right-radius': '8px', 'border-bottom-right-radius': '0', 'border-bottom-left-radius': '2px' };
   const asymmetric = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && corners[longhand] ? { kind: 'literal', value: corners[longhand], rule: '.muxui-button' } : undefined));
-  const compiled = compileComponentSpec({ resolvedFamilies: [resolved], measurements: [asymmetric], source });
+  const compiled = compileComponentSpec({ resolvedSets: [resolved], measurements: [asymmetric], source });
   const root = compiled.families[0].variants[0].node;
   assert.deepEqual([root.radius, root.radii], [undefined, { topLeft: { value: 8 }, topRight: { value: 8 }, bottomRight: { value: 0 }, bottomLeft: { value: 2 } }]);
   assert.ok(compiled.coverage.button.exceptions.some(({ part, field }) => part === 'root' && field === 'bottomLeftRadius'));
 
   const fluid = (variant, part, longhand) => (part === 'root' && longhand === 'width' ? { kind: 'literal', value: '100%', computed: '206.781px', rule: '.muxui-button' } : undefined);
-  assert.throws(() => compileComponentSpec({ resolvedFamilies: [resolved], measurements: [syntheticMeasurement(resolved, fluid)], source }), /MUXUI_FIGMA_COMPONENTS_FLUID_WIDTH: button root/u);
+  assert.throws(() => compileComponentSpec({ resolvedSets: [resolved], measurements: [syntheticMeasurement(resolved, fluid)], source }), /MUXUI_FIGMA_COMPONENTS_FLUID_WIDTH: button root/u);
   const declared = syntheticAnatomy();
-  declared.parts[0].layout = { ...declared.parts[0].layout, previewWidth: 208 };
-  const declaredResolved = resolveAnatomy(declared, { catalogRecord, reactTypes });
-  const preview = compileComponentSpec({ resolvedFamilies: [declaredResolved], measurements: [syntheticMeasurement(declaredResolved, fluid)], source });
+  declared.components[0].parts[0].layout = { ...declared.components[0].parts[0].layout, previewWidth: 208 };
+  const [declaredResolved] = resolveAnatomy(declared, { catalogRecord, reactTypes });
+  const preview = compileComponentSpec({ resolvedSets: [declaredResolved], measurements: [syntheticMeasurement(declaredResolved, fluid)], source });
   assert.deepEqual(preview.families[0].variants[0].node.width, { value: 208 });
   assert.ok(preview.coverage.button.exceptions.some(({ field, value, reason }) => field === 'width' && value === '208px' && /fills its container/u.test(reason)));
+});
+
+test('a set compiles its component properties, the layers that reference them, explicit modes, nested instances and record-axis columns', () => {
+  const anatomy = syntheticAnatomy();
+  const component = anatomy.components[0];
+  Object.assign(component, {
+    name: '.Button item',
+    axes: ['variant', { name: 'Selected', values: { false: {}, true: { selected: true } } }],
+    preview: [],
+    properties: [
+      { name: 'Label', type: 'TEXT', part: 'label' },
+      { name: 'Show icon', type: 'BOOLEAN', part: 'icon', default: false },
+      { name: 'Content', type: 'SLOT', part: 'root', default: { instanceOf: 'button/Button', count: 2, values: (index) => ({ Variant: index ? 'ghost' : 'primary' }) } },
+    ],
+  });
+  component.parts[1] = { ...component.parts[1], of: 'tag-group/Tag', values: (variant) => ({ State: variant.state === 'disabled' ? 'disabled' : 'idle' }), expose: true, modes: [{ collection: 'Icon colour', mode: (variant) => variant.axes.variant }] };
+  const [item] = resolveAnatomy(anatomy, { catalogRecord, reactTypes });
+  const [set] = compileComponentSpec({ resolvedSets: [item], measurements: [syntheticMeasurement(item)], source }).families;
+  assert.deepEqual([set.id, set.family, set.private], ['component-set:button/.Button item', 'button/.Button item', true]);
+  assert.deepEqual(set.properties.map(({ name }) => name), ['Variant', 'Selected', 'State']);
+  assert.deepEqual(set.componentProperties, [
+    { name: 'Label', type: 'TEXT', default: 'Button' },
+    { name: 'Show icon', type: 'BOOLEAN', default: false },
+    { name: 'Content', type: 'SLOT', default: { instanceOf: 'button/Button', count: 2, values: [{ Variant: 'primary' }, { Variant: 'ghost' }] } },
+  ]);
+  const variant = (key) => set.variants.find((candidate) => candidate.key === key);
+  const root = variant('variant=ghost,selected=true,state=hovered').node;
+  const [icon, label] = root.children.filter(({ part }) => part === 'icon' || part === 'label');
+  assert.deepEqual(root.componentPropertyReferences, { slotContentId: 'Content' });
+  assert.deepEqual([icon.type, icon.of, icon.values, icon.expose, icon.modes, icon.componentPropertyReferences], ['INSTANCE', 'tag-group/Tag', { State: 'idle' }, true, [{ collection: 'Icon colour', mode: 'ghost' }], { visible: 'Show icon' }]);
+  assert.deepEqual(label.componentPropertyReferences, { characters: 'Label' });
+  // Rows are catalog-axis combinations; columns are record-axis values times states.
+  assert.deepEqual([variant('variant=primary,selected=false,state=rest').grid, variant('variant=ghost,selected=true,state=hovered').grid], [[0, 0], [1, 5]]);
 });

@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseJsonStrict } from '@muxui/schema';
 import { cssName } from '@muxui/tokens/core';
-import { STATE_EFFECTS, fixtureProps, partLonghands, repositoryRoot, selectorFor } from './anatomy.mjs';
+import { glyphName, partLonghands, repositoryRoot, selectorFor } from './anatomy.mjs';
 import { LONGHAND_SOURCES, resolveProperty } from './css.mjs';
 import { STYLESHEET_PATH, launchBrowser, pageShell, startServer } from './render.mjs';
 
@@ -222,7 +222,7 @@ async function measureFamily(page, cdp, resolved, tokens, sources) {
   const query = async (nodeId, selector) => (await cdp.send('DOM.querySelector', { nodeId, selector })).nodeId;
   const html = await query(root.nodeId, 'html');
   const layers = layerOrders((await cdp.send('CSS.getLayersForNode', { nodeId: html })).rootLayer);
-  const output = variants.map(({ key, name, axes, selection, state }) => ({ key, name, axes, ...(selection ? { selection } : {}), state, parts: {} }));
+  const output = variants.map(({ key, name, axes, state }) => ({ key, name, axes, state, parts: {} }));
   const glyphs = {};
 
   // Resolve `longhands` for one element (or its pseudo-element) in the current mode.
@@ -265,11 +265,12 @@ async function measureFamily(page, cdp, resolved, tokens, sources) {
     await cdp.send('DOM.setAttributeValue', { nodeId: html, name: 'data-muxui-density', value: mode.density });
     for (const [index, variant] of variants.entries()) {
       const wrapper = await query(root.nodeId, `[data-fixture="${variant.key}"]`);
-      const effect = STATE_EFFECTS[variant.state];
-      const target = await query(wrapper, selectorFor(anatomy.stateTarget, variant));
-      if (!target) throw new Error(`MUXUI_FIGMA_COMPONENTS_PART_MISSING: ${anatomy.family} ${variant.key} has no state target`);
-      await cdp.send('CSS.forcePseudoState', { nodeId: target, forcedPseudoClasses: effect.pseudo ?? [] });
-      for (const attribute of effect.attributes ?? []) await cdp.send('DOM.setAttributeValue', { nodeId: target, name: attribute, value: 'true' });
+      // A set without states has no state target.
+      const { effect, stateTarget } = variant;
+      const target = stateTarget ? await query(wrapper, stateTarget) : undefined;
+      if (stateTarget && !target) throw new Error(`MUXUI_FIGMA_COMPONENTS_PART_MISSING: ${anatomy.family} ${variant.key} has no state target`);
+      if (target) await cdp.send('CSS.forcePseudoState', { nodeId: target, forcedPseudoClasses: effect.pseudo });
+      for (const attribute of target ? effect.attributes : []) await cdp.send('DOM.setAttributeValue', { nodeId: target, name: attribute, value: 'true' });
 
       for (const part of anatomy.parts) {
         if (part.when && !part.when(variant)) continue;
@@ -286,8 +287,8 @@ async function measureFamily(page, cdp, resolved, tokens, sources) {
           for (const longhand of longhands) (record.properties[longhand] ??= {})[mode.key] = facts.resolutions[longhand];
           if (selector !== own) continue;
           if (part.node === 'TEXT') record.text = facts.text;
-          if (part.node === 'GLYPH') {
-            const glyph = part.glyph(variant);
+          const glyph = glyphName(part, variant);
+          if (glyph) {
             record.glyph = glyph;
             const svg = normalizeSvg(facts.svg, facts.strokeWidth);
             if (glyphs[glyph] !== undefined && glyphs[glyph] !== svg) {
@@ -297,11 +298,11 @@ async function measureFamily(page, cdp, resolved, tokens, sources) {
           }
         }
       }
-      await cdp.send('CSS.forcePseudoState', { nodeId: target, forcedPseudoClasses: [] });
-      for (const attribute of effect.attributes ?? []) await cdp.send('DOM.removeAttribute', { nodeId: target, name: attribute });
+      if (target) await cdp.send('CSS.forcePseudoState', { nodeId: target, forcedPseudoClasses: [] });
+      for (const attribute of target ? effect.attributes : []) await cdp.send('DOM.removeAttribute', { nodeId: target, name: attribute });
     }
   }
-  return { family: anatomy.family, modes: MODES.map(({ key }) => key), glyphs: sortKeys(glyphs), variants: output };
+  return { family: resolved.key, modes: MODES.map(({ key }) => key), glyphs: sortKeys(glyphs), variants: output };
 }
 
 function sortKeys(object) {
@@ -327,18 +328,20 @@ function normalizeSvg(svg, strokeWidth) {
 /**
  * Render and measure resolved anatomies. One page serves every family so the
  * stylesheet is parsed once; each family renders into its own document.
- * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>[]} resolvedFamilies
+ * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedFamilies
  */
 export async function measureFamilies(resolvedFamilies) {
   const { tokens } = await loadTokenSource();
   const pages = {};
   const modules = {};
-  for (const { anatomy, variants } of resolvedFamilies) {
-    const fixtures = variants.map((variant) => ({ key: variant.key, component: anatomy.component, props: fixtureProps(anatomy, variant) }));
-    modules[`/figma-${anatomy.family}.mjs`] = entryModule(fixtures);
-    pages[`/figma-${anatomy.family}.html`] = pageShell({
+  // One page per resolved set, named after its key.
+  const pageName = (key) => `figma-${key.replace(/[^a-z0-9-]+/giu, '-')}`;
+  for (const { key, anatomy, variants } of resolvedFamilies) {
+    const fixtures = variants.map((variant) => ({ key: variant.key, component: anatomy.component, props: variant.props }));
+    modules[`/${pageName(key)}.mjs`] = entryModule(fixtures);
+    pages[`/${pageName(key)}.html`] = pageShell({
       attributes: `data-muxui-color-scheme="${MODES[0].colorScheme}" data-muxui-density="${MODES[0].density}"`,
-      entry: `/figma-${anatomy.family}.mjs`,
+      entry: `/${pageName(key)}.mjs`,
     });
   }
   const server = await startServer({ pages, modules });
@@ -359,7 +362,7 @@ export async function measureFamilies(resolvedFamilies) {
       });
       await cdp.send('DOM.enable');
       await cdp.send('CSS.enable');
-      await browserPage.goto(`${server.url}/figma-${resolved.anatomy.family}.html`, { waitUntil: 'networkidle' });
+      await browserPage.goto(`${server.url}/${pageName(resolved.key)}.html`, { waitUntil: 'networkidle' });
       const rootSelector = selectorFor(resolved.anatomy.parts[0].selector, resolved.variants[0]);
       try {
         await browserPage.waitForFunction(({ count, selector }) => {

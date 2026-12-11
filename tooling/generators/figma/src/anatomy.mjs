@@ -1,11 +1,11 @@
 /*
- * Anatomy contract: one record per family maps rendered DOM parts to Figma
- * nodes. Variant axes come from the catalog record (prop names and defaults)
- * and its finite values: a derived API's enum (Decision 0031), or else the
- * React package's generated prop types. The anatomy never repeats the
- * catalog's variant list, and names a default only for a prop the catalog
- * states none for, such as a size inherited from a group. Validation fails
- * with a diagnostic naming the family and field.
+ * Anatomy contract, spec format v2: one record per catalog family lists the
+ * Figma components it owns (published sets, standalone and private nested
+ * components). Each component maps rendered DOM parts to Figma nodes and
+ * names its variant axes, states and component properties. Catalog axes take
+ * their props, defaults and finite values from the catalog record: a derived
+ * API's enum (Decision 0031), or else the React package's generated prop
+ * types. Validation fails with a diagnostic naming the family and field.
  */
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -14,12 +14,28 @@ import { parseAst } from 'vite';
 
 export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 
-/** @typedef {'FRAME' | 'TEXT' | 'GLYPH'} NodeKind */
+/** @typedef {'FRAME' | 'TEXT' | 'INSTANCE'} NodeKind */
 /** @typedef {'fill' | 'overlay' | 'stroke' | 'radius' | 'padding' | 'gap' | 'size' | 'shadow' | 'text' | 'inset'} BindGroup */
-/** @typedef {'rest' | 'hover' | 'pressed' | 'focus-visible' | 'disabled' | 'invalid'} StateName */
+/** @typedef {'hovered' | 'pressed' | 'focus-visible' | 'focused'} Interaction */
 /**
- * @typedef {{ axes: Record<string, string>, selection?: string, state: StateName }} Variant
- *   `axes` holds catalog prop values; `selection` the anatomy-owned value axis.
+ * @typedef {string | string[]} StateSpec
+ *   One segment (`hovered`, `disabled`, or the rest state's name), or a
+ *   compound's segments in order (`['invalid', 'hovered']` is `invalid-hovered`).
+ *   A segment is a generator interaction, a record semantic, target or scenario.
+ */
+/**
+ * @typedef {{
+ *   key: string,
+ *   name: string,
+ *   axes: Record<string, string>,
+ *   state?: string,
+ *   props: Record<string, unknown>,
+ *   stateTarget?: string,
+ *   effect: { pseudo: string[], attributes: string[], parts: { part: string, attributes: string[] }[] },
+ * }} Variant
+ *   `axes` holds each axis's value by axis key: a catalog prop name, or a record
+ *   axis's name in lower case. `props` are the fixture props; `effect` is what
+ *   measurement forces on `stateTarget` and on named parts.
  */
 /**
  * @typedef {{
@@ -45,53 +61,93 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 /**
  * @typedef {{
  *   id: string,
+ *   name?: string,
  *   parent?: string,
  *   node: NodeKind,
  *   selector: string | ((variant: Variant) => string),
  *   pseudo?: 'before' | 'after',
  *   bind: BindGroup[],
  *   layout?: Layout,
- *   glyph?: (variant: Variant) => string,
+ *   of?: string | ((variant: Variant) => string),
+ *   values?: Record<string, string> | ((variant: Variant) => Record<string, string>),
+ *   expose?: boolean,
+ *   modes?: { collection: string, mode: string | ((variant: Variant) => string) }[],
  *   when?: (variant: Variant) => boolean,
  *   measureFrom?: (variant: Variant) => Record<string, string>,
  * }} Part
+ *   `name` is the Figma layer name (the part id by default). An `INSTANCE`
+ *   part instances `of`: `<family>/<component name>` from another record, or
+ *   `lucide/<icon>`, whose stroke is styled on its single "Vector" child;
+ *   `values` sets its variant properties and `expose` exposes its properties
+ *   on this component. `modes` sets explicit variable modes on the layer.
  *   `measureFrom` measures named longhands on another element, for example
  *   a label whose visible colour comes from an animated foreground copy.
  */
 /**
  * @typedef {{
- *   family: string,
- *   component: string,
  *   name: string,
- *   axes: string[],
- *   axisDefaults?: Record<string, string>,
- *   selection?: { name: string, values: Record<string, Record<string, unknown>> },
- *   states: StateName[],
- *   stateTarget: string | ((variant: Variant) => string),
+ *   type: 'TEXT' | 'BOOLEAN' | 'INSTANCE_SWAP' | 'SLOT',
+ *   part: string,
+ *   default?: string | boolean | { instanceOf: string, count: number, values?: (index: number) => Record<string, string> },
+ *   preferred?: string[],
+ * }} ComponentProperty
+ *   The part's layer references the property: a TEXT part's characters, any
+ *   part's visibility (BOOLEAN), an INSTANCE part's main component
+ *   (INSTANCE_SWAP, default and preferred values in `of` form), or a FRAME
+ *   part's slot content (SLOT, default content built in the component master).
+ *   A TEXT default is the measured text unless given.
+ */
+/**
+ * @typedef {string
+ *   | { prop: string, name?: string, values?: string[], default?: string }
+ *   | { name: string, values: Record<string, Record<string, unknown>> }} AxisSpec
+ *   A catalog prop (its name capitalised unless `name` is given; `values`
+ *   picks and orders a subset, the first being the default; `default` names
+ *   the leading value of a prop the catalog states no default for), or a
+ *   record axis mapping each value to fixture props.
+ */
+/**
+ * @typedef {{
+ *   name: string,
+ *   component: string,
+ *   axes: AxisSpec[],
+ *   rest?: string,
+ *   states?: StateSpec[],
+ *   semantics?: Record<string, Record<string, unknown>>,
+ *   targets?: Record<string, string | ((variant: Variant) => string)>,
+ *   scenarios?: Record<string, Record<string, unknown>>,
+ *   partEffects?: Record<string, { part: string, attributes: string[] }[]>,
+ *   stateTarget?: string | ((variant: Variant) => string),
  *   fixture: Record<string, unknown>,
  *   parts: Part[],
+ *   properties?: ComponentProperty[],
  *   exclude?: (variant: Variant) => boolean,
  *   preview?: string[],
  *   notes: string[],
- * }} Anatomy
- *   `axisDefaults` names the value an axis leads with when the catalog record
- *   states no default for its prop, because the component takes it from its
- *   surroundings. An axis the catalog states a default for is not listed.
- *   `preview` lists the variant keys the generated Light/Dark/Compact preview
- *   shows, in order.
+ * }} Component
+ *   One Figma component set (or standalone component when it has a single
+ *   variant). A name starting with `.` is private. `component` is the React
+ *   export the fixture renders. Without `states` the set has no State
+ *   property. With them, `rest` names the first state, which has no effect;
+ *   `semantics` gives each catalog state's fixture props (the segment must be
+ *   in the catalog record's `states`), `targets` names elements an interaction
+ *   may apply to instead of `stateTarget`, `scenarios` gives fixture props for
+ *   record-only situations, and `partEffects` adds data attributes to named
+ *   parts whenever a state has that segment. `preview` lists the variant keys
+ *   the Light/Dark/Compact preview shows, in order.
  */
+/** @typedef {{ family: string, components: Component[] }} Anatomy */
 
-const NODE_KINDS = Object.freeze(['FRAME', 'TEXT', 'GLYPH']);
+const NODE_KINDS = Object.freeze(['FRAME', 'TEXT', 'INSTANCE']);
 const BIND_GROUPS = Object.freeze(['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size', 'shadow', 'text', 'inset']);
+const PROPERTY_TYPES = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
-/** How each state is produced on the state target: forced pseudo-classes, React Aria data attributes, or props. */
+/** The interactions the generator owns: forced pseudo-classes and React Aria data attributes on the state target. */
 export const STATE_EFFECTS = Object.freeze({
-  rest: {},
-  hover: { pseudo: ['hover'], attributes: ['data-muxui-state-hovered'] },
+  hovered: { pseudo: ['hover'], attributes: ['data-muxui-state-hovered'] },
   pressed: { pseudo: ['hover', 'active'], attributes: ['data-muxui-state-hovered', 'data-muxui-state-pressed'] },
   'focus-visible': { pseudo: ['focus', 'focus-visible'], attributes: ['data-muxui-state-focused', 'data-muxui-state-focus-visible'] },
-  disabled: { props: { disabled: true } },
-  invalid: { props: { invalid: true } },
+  focused: { pseudo: ['focus'], attributes: ['data-muxui-state-focused'] },
 });
 
 /** CSS longhands measured for each bind group. */
@@ -111,6 +167,16 @@ const BIND_LONGHANDS = Object.freeze({
   inset: ['left', 'top'],
 });
 
+// WAI-ARIA 1.2 roles. A Figma property named exactly like one was copied from the DOM.
+const ARIA_ROLES = new Set(`alert alertdialog application article banner blockquote button caption cell checkbox code columnheader combobox
+  complementary contentinfo definition deletion dialog directory document emphasis feed figure form generic grid gridcell group heading img
+  insertion link list listbox listitem log main marquee math menu menubar menuitem menuitemcheckbox menuitemradio meter navigation none note
+  option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader scrollbar search searchbox separator slider
+  spinbutton status strong subscript superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip tree treegrid
+  treeitem`.split(/\s+/u));
+// Kebab, BEM or `muxui` names: a CSS class, not a designer-facing name.
+const CSS_CLASS = /^\.?(?:muxui|[a-z][a-z0-9]*(?:(?:-|--|__)[a-z0-9]+)+$)/u;
+
 /**
  * Longhands measured for a part: its bind groups plus opacity, which CSS can
  * apply to any part (a disabled field dims its label, for example).
@@ -129,69 +195,217 @@ export class AnatomyError extends Error {
 }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+// `<family>/<component name>` or `lucide/<icon>`.
+const INSTANCE_OF = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[^/,=]+$/u;
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isSelector = (value) => ['string', 'function'].includes(typeof value);
+
+/** A record axis's key in variant keys and `variant.axes`: its name in lower case, spaces as hyphens. */
+const axisKey = (name) => name.toLowerCase().replaceAll(' ', '-');
+
+/** Why a designer-facing name (variant or component property) is not one, or undefined. */
+function nameProblem(name) {
+  if (typeof name !== 'string' || !name.trim() || name !== name.trim()) return 'must be a non-empty name without surrounding spaces';
+  if (/[#=,]/u.test(name)) return 'must not contain #, = or ,';
+  if (ARIA_ROLES.has(name)) return `${name} is an ARIA role, not a designer-facing name`;
+  if (CSS_CLASS.test(name)) return `${name} reads as a CSS class, not a designer-facing name`;
+  return undefined;
+}
+
+/** The segments of a state spec and its joined name. */
+function stateSegments(spec) {
+  return Array.isArray(spec) ? { segments: spec, name: spec.join('-') } : { segments: [spec], name: spec };
+}
+
+// The segment vocabulary of a component: generator interactions plus record semantics, targets and scenarios.
+function vocabulary(component) {
+  const groups = { semantic: component.semantics, target: component.targets, scenario: component.scenarios };
+  const words = new Map(Object.keys(STATE_EFFECTS).map((word) => [word, 'interaction']));
+  const clashes = [];
+  for (const [kind, entries] of Object.entries(groups)) {
+    for (const word of Object.keys(entries ?? {})) {
+      if (words.has(word) || word === component.rest) clashes.push(word);
+      words.set(word, kind);
+    }
+  }
+  return { words, clashes };
+}
 
 /**
  * Structural validation that needs no catalog: every field has the right
- * type, part IDs are unique slugs, parents precede children, and the root
- * part is a frame.
+ * type, component names and property names are unique and designer-facing,
+ * states follow the grammar, part IDs are unique slugs, parents precede
+ * children, and the root part is a frame.
  * @param {Anatomy} anatomy
  */
 export function validateAnatomyShape(anatomy) {
   const family = typeof anatomy?.family === 'string' ? anatomy.family : '?';
   const fail = (field, message) => { throw new AnatomyError(family, field, message); };
   if (!SLUG.test(family)) fail('family', 'must be a catalog slug');
-  for (const field of ['component', 'name']) {
-    if (typeof anatomy[field] !== 'string' || !anatomy[field]) fail(field, 'must be a non-empty string');
+  if (!Array.isArray(anatomy.components) || anatomy.components.length === 0) fail('components', 'must list at least one component');
+  const names = new Set();
+  for (const component of anatomy.components) {
+    if (typeof component?.name !== 'string' || !/^\.?[^./,=#][^/,=#]*$/u.test(component.name)) {
+      fail('components', `${component?.name} must be a component name (a leading . makes it private; no / , = or #)`);
+    }
+    if (names.has(component.name)) fail('components', `duplicate component ${component.name}`);
+    names.add(component.name);
+    validateComponent(component, (field, message) => fail(`${component.name}.${field}`, message));
   }
-  if (!Array.isArray(anatomy.axes) || anatomy.axes.some((axis) => typeof axis !== 'string')) fail('axes', 'must list catalog prop names');
-  if (anatomy.axisDefaults !== undefined) {
-    const defaults = anatomy.axisDefaults;
-    const named = defaults !== null && typeof defaults === 'object' && !Array.isArray(defaults) ? Object.entries(defaults) : null;
-    if (named === null || named.some(([axis, value]) => !anatomy.axes.includes(axis) || typeof value !== 'string')) {
-      fail('axisDefaults', 'must map listed axes to string values');
+}
+
+function validateComponent(component, fail) {
+  if (typeof component.component !== 'string' || !component.component) fail('component', 'must name the React export the fixture renders');
+  if (!Array.isArray(component.axes)) fail('axes', 'must list catalog props or record axes');
+  const designerNames = new Map();
+  const claim = (name, field) => {
+    const problem = nameProblem(name);
+    if (problem) fail(field, problem);
+    if (designerNames.has(name)) fail(field, `${name} is also ${designerNames.get(name)}; variant and component property names must be unique`);
+    designerNames.set(name, field);
+  };
+  component.axes.forEach((axis, index) => {
+    const at = `axes[${index}]`;
+    if (typeof axis === 'string') return claim(axis[0]?.toUpperCase() + axis.slice(1), at);
+    if (!isObject(axis)) return fail(at, 'must be a catalog prop name, { prop, name?, values?, default? } or { name, values }');
+    if (axis.prop !== undefined) {
+      if (typeof axis.prop !== 'string' || !axis.prop) fail(`${at}.prop`, 'must be a catalog prop name');
+      if (axis.values !== undefined && (!Array.isArray(axis.values) || axis.values.length === 0 || axis.values.some((value) => typeof value !== 'string') || new Set(axis.values).size !== axis.values.length)) {
+        fail(`${at}.values`, 'must list distinct string values');
+      }
+      if (axis.default !== undefined && (typeof axis.default !== 'string' || axis.values !== undefined)) fail(`${at}.default`, 'must be a string, and not given with values (the first value leads)');
+      return claim(axis.name ?? axis.prop[0].toUpperCase() + axis.prop.slice(1), at);
+    }
+    if (!isObject(axis.values) || Object.keys(axis.values).length < 2 || Object.values(axis.values).some((props) => !isObject(props))) {
+      fail(`${at}.values`, 'a record axis must map at least two values to fixture props');
+    }
+    return claim(axis.name, at);
+  });
+  validateStates(component, fail);
+  if (component.states) claim('State', 'states');
+  if (!isObject(component.fixture)) fail('fixture', 'must be an object of fixture props');
+  if (component.exclude !== undefined && typeof component.exclude !== 'function') fail('exclude', 'must be a function of the variant');
+  if (component.preview !== undefined && (!Array.isArray(component.preview) || component.preview.some((key) => typeof key !== 'string'))) fail('preview', 'must list variant keys');
+  if (!Array.isArray(component.notes)) fail('notes', 'must list the anatomy judgement notes');
+  validateParts(component, fail);
+  const parts = new Map(component.parts.map((part) => [part.id, part]));
+  for (const [segment, effects] of Object.entries(component.partEffects ?? {})) {
+    if (!Array.isArray(effects) || effects.some((effect) => !parts.has(effect?.part) || !Array.isArray(effect.attributes) || effect.attributes.some((attribute) => !/^data-[a-z0-9-]+$/u.test(attribute)))) {
+      fail(`partEffects.${segment}`, 'must list { part, attributes } with declared parts and data-* attributes');
     }
   }
-  if (!Array.isArray(anatomy.states) || anatomy.states.length === 0) fail('states', 'must list at least one state');
-  for (const state of anatomy.states) {
-    if (!Object.hasOwn(STATE_EFFECTS, state)) fail('states', `${state} is not one of ${Object.keys(STATE_EFFECTS).join(', ')}`);
+  if (component.properties !== undefined && !Array.isArray(component.properties)) fail('properties', 'must list component properties');
+  const referenced = new Set();
+  (component.properties ?? []).forEach((property, index) => {
+    const at = `properties[${index}]`;
+    if (!Object.hasOwn(PROPERTY_TYPES, property?.type)) fail(`${at}.type`, `must be one of ${Object.keys(PROPERTY_TYPES).join(', ')}`);
+    claim(property.name, `${at}.name`);
+    const part = parts.get(property.part);
+    if (!part) fail(`${at}.part`, `${property.part} is not a part`);
+    const reference = `${property.part}.${PROPERTY_TYPES[property.type]}`;
+    if (referenced.has(reference)) fail(`${at}.part`, `${property.part} already references a ${property.type} property`);
+    referenced.add(reference);
+    const isOf = (value) => typeof value === 'string' && INSTANCE_OF.test(value);
+    if (property.preferred !== undefined && (!['INSTANCE_SWAP', 'SLOT'].includes(property.type) || !Array.isArray(property.preferred) || !property.preferred.every(isOf))) {
+      fail(`${at}.preferred`, 'only instance swaps and slots take preferred values, each <family>/<component> or lucide/<icon>');
+    }
+    if (property.type === 'TEXT') {
+      if (part.node !== 'TEXT') fail(`${at}.part`, 'a TEXT property references a TEXT part');
+      if (property.default !== undefined && typeof property.default !== 'string') fail(`${at}.default`, 'must be a string');
+    } else if (property.type === 'BOOLEAN') {
+      if (typeof property.default !== 'boolean') fail(`${at}.default`, 'a BOOLEAN property needs a boolean default');
+    } else if (property.type === 'INSTANCE_SWAP') {
+      if (part.node !== 'INSTANCE') fail(`${at}.part`, 'an INSTANCE_SWAP property references an INSTANCE part');
+      if (!isOf(property.default)) fail(`${at}.default`, 'must be <family>/<component> or lucide/<icon>');
+    } else {
+      if (part.node !== 'FRAME') fail(`${at}.part`, 'a SLOT property references a FRAME part');
+      const content = property.default;
+      if (content !== undefined && (!isObject(content) || !isOf(content.instanceOf) || !Number.isInteger(content.count) || content.count < 1 || (content.values !== undefined && typeof content.values !== 'function'))) {
+        fail(`${at}.default`, 'slot content is { instanceOf, count, values?(index) }');
+      }
+    }
+  });
+}
+
+function validateStates(component, fail) {
+  if (component.states === undefined) {
+    for (const field of ['rest', 'semantics', 'targets', 'scenarios', 'partEffects', 'stateTarget']) {
+      if (component[field] !== undefined) fail(field, 'needs states');
+    }
+    return;
   }
-  if (anatomy.states[0] !== 'rest') fail('states', 'must start with rest');
-  if (!['string', 'function'].includes(typeof anatomy.stateTarget)) fail('stateTarget', 'must be a selector or a function of the variant');
-  if (!anatomy.fixture || typeof anatomy.fixture !== 'object') fail('fixture', 'must be an object of fixture props');
-  if (anatomy.selection !== undefined) {
-    const { name, values } = anatomy.selection;
-    if (typeof name !== 'string' || !values || Object.keys(values).length < 2) fail('selection', 'must name an axis with at least two values');
+  if (!Array.isArray(component.states) || component.states.length === 0) fail('states', 'must list at least the rest state');
+  if (typeof component.rest !== 'string' || !SLUG.test(component.rest)) fail('rest', 'must name the rest state');
+  if (component.states[0] !== component.rest) fail('states', `must start with the rest state ${component.rest}`);
+  if (!isSelector(component.stateTarget)) fail('stateTarget', 'must be a selector or a function of the variant');
+  for (const field of ['semantics', 'scenarios']) {
+    if (component[field] !== undefined && (!isObject(component[field]) || Object.values(component[field]).some((props) => !isObject(props)))) fail(field, 'must map segments to fixture props');
   }
-  if (anatomy.exclude !== undefined && typeof anatomy.exclude !== 'function') fail('exclude', 'must be a function of the variant');
-  if (anatomy.preview !== undefined && (!Array.isArray(anatomy.preview) || anatomy.preview.some((key) => typeof key !== 'string'))) fail('preview', 'must list variant keys');
-  if (!Array.isArray(anatomy.notes)) fail('notes', 'must list the anatomy judgement notes');
-  if (!Array.isArray(anatomy.parts) || anatomy.parts.length === 0) fail('parts', 'must list at least the root part');
+  if (component.targets !== undefined && (!isObject(component.targets) || !Object.values(component.targets).every(isSelector))) fail('targets', 'must map segments to selectors');
+  if (component.partEffects !== undefined && !isObject(component.partEffects)) fail('partEffects', 'must map segments to part effects');
+  const { words, clashes } = vocabulary(component);
+  if (clashes.length) fail('states', `${clashes.join(', ')} is defined twice among interactions, semantics, targets, scenarios and the rest state`);
+  for (const segment of Object.keys(component.partEffects ?? {})) {
+    if (!words.has(segment)) fail(`partEffects.${segment}`, 'is not a state segment');
+  }
   const seen = new Set();
-  anatomy.parts.forEach((part, index) => {
+  component.states.forEach((spec, index) => {
+    const at = `states[${index}]`;
+    if (!(typeof spec === 'string' || (Array.isArray(spec) && spec.length > 1 && spec.every((segment) => typeof segment === 'string')))) {
+      fail(at, 'must be a segment or a list of at least two segments');
+    }
+    const { segments, name } = stateSegments(spec);
+    if (seen.has(name)) fail(at, `duplicate state ${name}`);
+    seen.add(name);
+    if (index === 0) return;
+    const kinds = segments.map((segment) => words.get(segment));
+    if (kinds.some((kind) => kind === undefined)) {
+      fail(at, `${segments.filter((segment) => !words.has(segment)).join(', ')} is not an interaction (${Object.keys(STATE_EFFECTS).join(', ')}) or a semantic, target or scenario of this component`);
+    }
+    if (new Set(segments).size !== segments.length) fail(at, 'repeats a segment');
+    const targets = kinds.filter((kind) => kind === 'target').length;
+    if (targets > 1 || (targets === 1 && !kinds.includes('interaction'))) fail(at, 'a target segment needs an interaction and comes once');
+  });
+}
+
+function validateParts(component, fail) {
+  if (!Array.isArray(component.parts) || component.parts.length === 0) fail('parts', 'must list at least the root part');
+  const seen = new Set();
+  component.parts.forEach((part, index) => {
     const at = `parts[${index}]`;
     if (typeof part.id !== 'string' || !SLUG.test(part.id)) fail(at, 'id must be a slug');
     if (seen.has(part.id)) fail(`${at}.id`, `duplicate part ${part.id}`);
+    if (part.name !== undefined && (typeof part.name !== 'string' || !part.name.trim())) fail(`${part.id}.name`, 'must be a layer name');
     if (!NODE_KINDS.includes(part.node)) fail(`${part.id}.node`, `must be one of ${NODE_KINDS.join(', ')}`);
-    if (!['string', 'function'].includes(typeof part.selector)) fail(`${part.id}.selector`, 'must be a selector or a function of the variant');
+    if (!isSelector(part.selector)) fail(`${part.id}.selector`, 'must be a selector or a function of the variant');
     if (part.pseudo !== undefined && !['before', 'after'].includes(part.pseudo)) fail(`${part.id}.pseudo`, 'must be before or after');
     if (!Array.isArray(part.bind) || part.bind.some((group) => !BIND_GROUPS.includes(group))) {
       fail(`${part.id}.bind`, `must list bind groups from ${BIND_GROUPS.join(', ')}`);
     }
     if (part.node === 'TEXT' && !part.bind.includes('text')) fail(`${part.id}.bind`, 'a TEXT part must bind text');
-    if (part.node === 'GLYPH' && typeof part.glyph !== 'function') fail(`${part.id}.glyph`, 'a GLYPH part must name its glyph per variant');
+    if (part.node === 'INSTANCE') {
+      if (!(typeof part.of === 'function' || (typeof part.of === 'string' && INSTANCE_OF.test(part.of)))) fail(`${part.id}.of`, 'an INSTANCE part names <family>/<component> or lucide/<icon>, or a function of the variant');
+      if (part.values !== undefined && !(typeof part.values === 'function' || isObject(part.values))) fail(`${part.id}.values`, 'must map variant properties to values, or be a function of the variant');
+      if (part.expose !== undefined && typeof part.expose !== 'boolean') fail(`${part.id}.expose`, 'must be a boolean');
+    } else {
+      for (const field of ['of', 'values', 'expose']) if (part[field] !== undefined) fail(`${part.id}.${field}`, 'belongs to INSTANCE parts');
+    }
+    if (part.modes !== undefined && (!Array.isArray(part.modes) || part.modes.some((mode) => typeof mode?.collection !== 'string' || !mode.collection || !['string', 'function'].includes(typeof mode.mode)))) {
+      fail(`${part.id}.modes`, 'must list { collection, mode } with a mode name or a function of the variant');
+    }
     if (part.when !== undefined && typeof part.when !== 'function') fail(`${part.id}.when`, 'must be a function of the variant');
     if (part.measureFrom !== undefined && typeof part.measureFrom !== 'function') fail(`${part.id}.measureFrom`, 'must be a function of the variant');
     const previewWidth = part.layout?.previewWidth;
     if (previewWidth !== undefined && !(Number.isFinite(previewWidth) && previewWidth > 0)) fail(`${part.id}.layout.previewWidth`, 'must be a positive number of pixels');
     const from = part.layout?.paddingFrom;
-    if (from && !anatomy.parts.some((candidate) => candidate.parent === part.id && candidate.id === from.part && candidate.bind.includes('inset'))) {
+    if (from && !component.parts.some((candidate) => candidate.parent === part.id && candidate.id === from.part && candidate.bind.includes('inset'))) {
       fail(`${part.id}.layout.paddingFrom`, `${from.part} must be a child that binds inset`);
     }
     if (index === 0) {
       if (part.parent !== undefined || part.node !== 'FRAME') fail(`${part.id}`, 'the first part must be the root FRAME without a parent');
     } else {
       if (!seen.has(part.parent)) fail(`${part.id}.parent`, `${part.parent} must be declared before its children`);
-      const parent = anatomy.parts.find(({ id }) => id === part.parent);
+      const parent = component.parts.find(({ id }) => id === part.parent);
       if (parent.node !== 'FRAME') fail(`${part.id}.parent`, `${part.parent} is not a FRAME`);
     }
     seen.add(part.id);
@@ -243,34 +457,223 @@ function unionValues(source, type, seen) {
 }
 
 /**
- * Read a family's catalog record and React prop types and return its axes:
- * each axis is a catalog prop with its default first, then the remaining
- * finite values in declaration order.
+ * Resolve a component's axes in declared order. A catalog axis is a
+ * web.react prop of the family's catalog record: its listed `values`, or the
+ * default first and then the remaining finite values in declaration order. A
+ * record axis keeps its own values. Each axis has a `key` (prop, or lower-case
+ * name), a Figma `name` and its `values`; a record axis also maps values to `props`.
+ * @param {string} family
+ * @param {Component} component
+ * @param {{ catalogRecord: any, reactTypes: string }} sources
+ */
+export function resolveAxes(family, component, { catalogRecord, reactTypes }) {
+  const fail = (field, message) => { throw new AnatomyError(family, `${component.name}.${field}`, message); };
+  if (catalogRecord?.id !== `muxui:component:${family}`) throw new AnatomyError(family, 'family', `catalog record id must be muxui:component:${family}`);
+  const api = catalogRecord.bindings?.['web.react']?.api;
+  if (!api) throw new AnatomyError(family, 'family', 'catalog record has no web.react binding');
+  const axes = component.axes.map((spec) => {
+    if (typeof spec !== 'string' && spec.prop === undefined) {
+      return { key: axisKey(spec.name), name: spec.name, values: Object.keys(spec.values), props: spec.values };
+    }
+    const { prop, name, values: listed, default: named } = typeof spec === 'string' ? { prop: spec } : spec;
+    if (!api.props.includes(prop)) fail(`axes.${prop}`, `is not a web.react prop in the catalog record (${api.props.join(', ')})`);
+    const derived = api.propDetails?.[prop];
+    const values = derived ? derived.enum : propValues(reactTypes, `${component.component}Props`, prop);
+    if (!values?.length || values.some((value) => typeof value !== 'string')) {
+      fail(`axes.${prop}`, `${component.component}Props.${prop} has no finite string values in ${derived ? 'its derived API' : 'the React types'}`);
+    }
+    const figmaName = name ?? prop[0].toUpperCase() + prop.slice(1);
+    if (listed) {
+      const unknown = listed.filter((value) => !values.includes(value));
+      if (unknown.length) fail(`axes.${prop}.values`, `${unknown.join(', ')} is not a React value (${values.join(', ')})`);
+      return { key: prop, prop, name: figmaName, values: listed };
+    }
+    const catalogDefault = api.defaults?.[prop];
+    if (catalogDefault !== undefined && named !== undefined) fail(`axes.${prop}.default`, 'restates a default the catalog record states');
+    const fallback = catalogDefault ?? named;
+    if (typeof fallback !== 'string') fail(`axes.${prop}`, 'has no string default in the catalog record or the anatomy');
+    if (!values.includes(fallback)) fail(`axes.${prop}`, `${catalogDefault === undefined ? 'anatomy' : 'catalog'} default ${fallback} is not a React value (${values.join(', ')})`);
+    return { key: prop, prop, name: figmaName, values: [fallback, ...values.filter((value) => value !== fallback)] };
+  });
+  const keys = axes.map(({ key }) => key);
+  const repeated = keys.find((key, index) => keys.indexOf(key) !== index);
+  if (repeated) fail('axes', `two axes share the key ${repeated}`);
+  return axes;
+}
+
+/**
+ * The effect of a state on the fixture and the page: semantic and scenario
+ * props, then the interactions' pseudo-classes and attributes on the state
+ * target (or on a named target), plus attributes the record adds to parts.
+ */
+function stateEffect(component, segments) {
+  const { words } = vocabulary(component);
+  const effect = { props: {}, target: undefined, pseudo: [], attributes: [], parts: [] };
+  const add = (list, items) => { for (const item of items) if (!list.includes(item)) list.push(item); };
+  for (const segment of segments) {
+    const kind = words.get(segment);
+    if (kind === 'semantic') Object.assign(effect.props, component.semantics[segment]);
+    if (kind === 'scenario') Object.assign(effect.props, component.scenarios[segment]);
+    if (kind === 'target') effect.target = component.targets[segment];
+    if (kind === 'interaction') {
+      add(effect.pseudo, STATE_EFFECTS[segment].pseudo);
+      add(effect.attributes, STATE_EFFECTS[segment].attributes);
+    }
+    for (const { part, attributes } of component.partEffects?.[segment] ?? []) {
+      const existing = effect.parts.find((entry) => entry.part === part);
+      if (existing) add(existing.attributes, attributes);
+      else effect.parts.push({ part, attributes: [...attributes] });
+    }
+  }
+  return effect;
+}
+
+/** The key of a component's set: the family slug for the set named like the catalog record, else `<family>/<name>`. */
+function setKey(family, component, catalogRecord) {
+  return component.name === catalogRecord.name ? family : `${family}/${component.name}`;
+}
+
+/**
+ * Validate an anatomy record against its catalog record and React types, then
+ * expand each component's variants in axis order, then state. Returns one
+ * resolved set per component: `key` identifies it in the spec and in
+ * measurements, `anatomy` is the component record.
  * @param {Anatomy} anatomy
  * @param {{ catalogRecord: any, reactTypes: string }} sources
  */
-export function catalogAxes(anatomy, { catalogRecord, reactTypes }) {
-  const fail = (field, message) => { throw new AnatomyError(anatomy.family, field, message); };
-  if (catalogRecord?.id !== `muxui:component:${anatomy.family}`) fail('family', `catalog record id must be muxui:component:${anatomy.family}`);
-  const api = catalogRecord.bindings?.['web.react']?.api;
-  if (!api) fail('family', 'catalog record has no web.react binding');
-  return anatomy.axes.map((axis) => {
-    if (!api.props.includes(axis)) fail(`axes.${axis}`, `is not a web.react prop in the catalog record (${api.props.join(', ')})`);
-    const catalogDefault = api.defaults?.[axis];
-    const anatomyDefault = anatomy.axisDefaults?.[axis];
-    if (catalogDefault !== undefined && anatomyDefault !== undefined) {
-      fail(`axisDefaults.${axis}`, 'restates a default the catalog record states');
+export function resolveAnatomy(anatomy, sources) {
+  validateAnatomyShape(anatomy);
+  const catalogStates = sources.catalogRecord?.states ?? [];
+  return anatomy.components.map((component) => {
+    const fail = (field, message) => { throw new AnatomyError(anatomy.family, `${component.name}.${field}`, message); };
+    for (const semantic of Object.keys(component.semantics ?? {})) {
+      if (!catalogStates.includes(semantic)) fail(`semantics.${semantic}`, `is not in the catalog record's states (${catalogStates.join(', ')})`);
     }
-    const fallback = catalogDefault ?? anatomyDefault;
-    if (typeof fallback !== 'string') fail(`axes.${axis}`, 'has no string default in the catalog record or the anatomy');
-    const derived = api.propDetails?.[axis];
-    const values = derived ? derived.enum : propValues(reactTypes, `${anatomy.component}Props`, axis);
-    if (!values?.length || values.some((value) => typeof value !== 'string')) {
-      fail(`axes.${axis}`, `${anatomy.component}Props.${axis} has no finite string values in ${derived ? 'its derived API' : 'the React types'}`);
+    const axes = resolveAxes(anatomy.family, component, sources);
+    const states = (component.states ?? []).map(stateSegments);
+    let combinations = [{}];
+    for (const axis of axes) {
+      combinations = combinations.flatMap((combination) => axis.values.map((value) => ({ ...combination, [axis.key]: value })));
     }
-    if (!values.includes(fallback)) fail(`axes.${axis}`, `${catalogDefault === undefined ? 'anatomy' : 'catalog'} default ${fallback} is not a React value (${values.join(', ')})`);
-    return { prop: axis, name: axis[0].toUpperCase() + axis.slice(1), values: [fallback, ...values.filter((value) => value !== fallback)] };
+    const variants = [];
+    for (const combination of combinations) {
+      for (const state of states.length ? states : [undefined]) {
+        const variant = { axes: combination, ...(state ? { state: state.name } : {}) };
+        if (component.exclude?.(variant)) continue;
+        const effect = stateEffect(component, state && state.name !== component.rest ? state.segments : []);
+        const props = { ...component.fixture };
+        for (const axis of axes) Object.assign(props, axis.props ? axis.props[combination[axis.key]] : { [axis.prop]: combination[axis.key] });
+        Object.assign(props, effect.props);
+        const segments = axes.map((axis) => [axis.key, axis.name, combination[axis.key]]);
+        if (state) segments.push(['state', 'State', state.name]);
+        variants.push(Object.assign(variant, {
+          key: segments.map(([key, , value]) => `${key}=${value}`).join(','),
+          name: segments.map(([, name, value]) => `${name}=${value}`).join(', '),
+          props,
+          ...(states.length ? { stateTarget: selectorFor(effect.target ?? component.stateTarget, variant) } : {}),
+          effect: { pseudo: effect.pseudo, attributes: effect.attributes, parts: effect.parts },
+        }));
+      }
+    }
+    if (variants.length === 0) fail('exclude', 'excludes every variant');
+    for (const key of component.preview ?? []) {
+      if (!variants.some((variant) => variant.key === key)) fail('preview', `${key} is not a variant key`);
+    }
+    for (const variant of variants) {
+      if (states.length && (typeof variant.stateTarget !== 'string' || !variant.stateTarget)) fail('stateTarget', `returned no selector for ${variant.key}`);
+      for (const part of component.parts) {
+        const present = partPresent(part, variant);
+        if (typeof present !== 'boolean') fail(`${part.id}.when`, 'must return a boolean');
+        if (!present) continue;
+        const selector = selectorFor(part.selector, variant);
+        if (typeof selector !== 'string' || !selector) fail(`${part.id}.selector`, `returned no selector for ${variant.key}`);
+        if (part.node === 'INSTANCE') {
+          const of = instanceOf(part, variant);
+          if (typeof of !== 'string' || !INSTANCE_OF.test(of)) fail(`${part.id}.of`, `returned no <family>/<component> for ${variant.key}`);
+          const values = instanceValues(part, variant);
+          if (!isObject(values) || Object.values(values).some((value) => typeof value !== 'string')) fail(`${part.id}.values`, `returned no variant values for ${variant.key}`);
+        }
+        for (const { collection, mode } of partModes(part, variant)) {
+          if (typeof mode !== 'string' || !mode) fail(`${part.id}.modes`, `returned no ${collection} mode for ${variant.key}`);
+        }
+        const sources = part.measureFrom?.(variant) ?? {};
+        for (const [longhand, from] of Object.entries(sources)) {
+          if (!partLonghands(part).includes(longhand)) fail(`${part.id}.measureFrom`, `${longhand} is not a bound longhand`);
+          if (typeof from !== 'string' || !from) fail(`${part.id}.measureFrom`, `returned no selector for ${longhand} in ${variant.key}`);
+        }
+      }
+    }
+    (component.properties ?? []).forEach((property, index) => {
+      const values = property.type === 'SLOT' && property.default?.values;
+      for (let item = 0; values && item < property.default.count; item += 1) {
+        const set = values(item);
+        if (!isObject(set) || Object.values(set).some((value) => typeof value !== 'string')) fail(`properties[${index}].default.values`, `returned no variant values for item ${item}`);
+      }
+    });
+    return {
+      key: setKey(anatomy.family, component, sources.catalogRecord),
+      family: anatomy.family,
+      name: component.name,
+      private: component.name.startsWith('.'),
+      anatomy: component,
+      axes,
+      states: states.map(({ name }) => name),
+      variants,
+    };
   });
+}
+
+/**
+ * The `<family>/<component>` instance targets of resolved sets (parts and
+ * instance-swap or slot properties) that name no resolved set. Lucide icons
+ * are not records and are left out.
+ * @param {ReturnType<typeof resolveAnatomy>} sets
+ */
+export function unknownInstanceTargets(sets) {
+  const known = new Set(sets.map(({ family, name }) => `${family}/${name}`));
+  const named = new Set();
+  for (const { anatomy, variants } of sets) {
+    for (const part of anatomy.parts) {
+      if (part.node !== 'INSTANCE') continue;
+      for (const variant of variants) if (partPresent(part, variant)) named.add(instanceOf(part, variant));
+    }
+    for (const property of anatomy.properties ?? []) {
+      for (const of of [property.type === 'INSTANCE_SWAP' ? property.default : property.default?.instanceOf, ...(property.preferred ?? [])]) if (of) named.add(of);
+    }
+  }
+  return [...named].filter((of) => !of.startsWith('lucide/') && !known.has(of)).sort();
+}
+
+/** Selector for a part or the state target in one variant. */
+export function selectorFor(selector, variant) {
+  return typeof selector === 'function' ? selector(variant) : selector;
+}
+
+/** Whether a part is drawn in a variant. */
+export function partPresent(part, variant) {
+  return part.when ? part.when(variant) : true;
+}
+
+/** What an INSTANCE part instances in a variant: `<family>/<component>` or `lucide/<icon>`. */
+export function instanceOf(part, variant) {
+  return typeof part.of === 'function' ? part.of(variant) : part.of;
+}
+
+/** Variant property values an INSTANCE part sets in a variant. */
+export function instanceValues(part, variant) {
+  return typeof part.values === 'function' ? part.values(variant) : part.values ?? {};
+}
+
+/** The glyph a Lucide INSTANCE part draws in a variant (`lucide-check`), or undefined for any other part. */
+export function glyphName(part, variant) {
+  if (part.node !== 'INSTANCE') return undefined;
+  const of = instanceOf(part, variant);
+  return of.startsWith('lucide/') ? `lucide-${of.slice('lucide/'.length)}` : undefined;
+}
+
+/** Explicit variable modes a part sets in a variant. */
+export function partModes(part, variant) {
+  return (part.modes ?? []).map(({ collection, mode }) => ({ collection, mode: typeof mode === 'function' ? mode(variant) : mode }));
 }
 
 // The installed @muxui/react dependency, resolved as a consumer's type checker would.
@@ -306,80 +709,4 @@ export async function loadAnatomySources(anatomy) {
   // ControlSize is declared in one of them and not in the entry.
   const moduleTypes = await Promise.all(importedModules(entryTypes).map((name) => readFile(resolve(dirname(typesPath), `${name}.d.ts`), 'utf8')));
   return { catalogRecord, reactTypes: [entryTypes, ...moduleTypes].join('\n') };
-}
-
-/** Stable variant key, for example `variant=primary,size=md,state=hover`. */
-function variantKey(anatomy, variant) {
-  const parts = anatomy.axes.map((axis) => `${axis}=${variant.axes[axis]}`);
-  if (anatomy.selection) parts.push(`${anatomy.selection.name.toLowerCase()}=${variant.selection}`);
-  parts.push(`state=${variant.state}`);
-  return parts.join(',');
-}
-
-/** Figma variant name, for example `Variant=primary, Size=md, State=hover`. */
-export function variantName(anatomy, axes, variant) {
-  const parts = axes.map(({ prop, name }) => `${name}=${variant.axes[prop]}`);
-  if (anatomy.selection) parts.push(`${anatomy.selection.name}=${variant.selection}`);
-  parts.push(`State=${variant.state}`);
-  return parts.join(', ');
-}
-
-/**
- * Validate an anatomy against its catalog record and React types, then
- * expand its variants in axis order: catalog axes, selection, then state.
- * @param {Anatomy} anatomy
- * @param {{ catalogRecord: any, reactTypes: string }} sources
- */
-export function resolveAnatomy(anatomy, sources) {
-  validateAnatomyShape(anatomy);
-  const axes = catalogAxes(anatomy, sources);
-  let combinations = [{}];
-  for (const axis of axes) {
-    combinations = combinations.flatMap((combination) => axis.values.map((value) => ({ ...combination, [axis.prop]: value })));
-  }
-  const selections = anatomy.selection ? Object.keys(anatomy.selection.values) : [undefined];
-  const variants = [];
-  for (const combination of combinations) {
-    for (const selection of selections) {
-      for (const state of anatomy.states) {
-        const variant = { axes: combination, ...(selection === undefined ? {} : { selection }), state };
-        if (anatomy.exclude?.(variant)) continue;
-        variants.push({ ...variant, key: variantKey(anatomy, variant), name: variantName(anatomy, axes, variant) });
-      }
-    }
-  }
-  for (const key of anatomy.preview ?? []) {
-    if (!variants.some((variant) => variant.key === key)) throw new AnatomyError(anatomy.family, 'preview', `${key} is not a variant key`);
-  }
-  for (const part of anatomy.parts) {
-    for (const variant of variants) {
-      const present = part.when ? part.when(variant) : true;
-      if (typeof present !== 'boolean') throw new AnatomyError(anatomy.family, `${part.id}.when`, 'must return a boolean');
-      if (!present) continue;
-      const selector = typeof part.selector === 'function' ? part.selector(variant) : part.selector;
-      if (typeof selector !== 'string' || !selector) throw new AnatomyError(anatomy.family, `${part.id}.selector`, `returned no selector for ${variant.key}`);
-      if (part.glyph && typeof part.glyph(variant) !== 'string') throw new AnatomyError(anatomy.family, `${part.id}.glyph`, `returned no glyph for ${variant.key}`);
-      const sources = part.measureFrom?.(variant) ?? {};
-      for (const [longhand, from] of Object.entries(sources)) {
-        if (!partLonghands(part).includes(longhand)) throw new AnatomyError(anatomy.family, `${part.id}.measureFrom`, `${longhand} is not a bound longhand`);
-        if (typeof from !== 'string' || !from) throw new AnatomyError(anatomy.family, `${part.id}.measureFrom`, `returned no selector for ${longhand} in ${variant.key}`);
-      }
-    }
-  }
-  return { anatomy, axes, variants };
-}
-
-/** Props for one variant's fixture: base fixture, axis values, selection, then state props. */
-export function fixtureProps(anatomy, variant) {
-  return {
-    ...anatomy.fixture,
-    ...variant.axes,
-    ...(variant.selection === undefined ? {} : anatomy.selection.values[variant.selection]),
-    ...(STATE_EFFECTS[variant.state].props ?? {}),
-  };
-}
-
-/** Selector for a part or the state target in one variant. */
-export function selectorFor(selector, variant) {
-  return typeof selector === 'function' ? selector(variant) : selector;
 }

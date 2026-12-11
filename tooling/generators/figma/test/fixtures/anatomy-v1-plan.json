@@ -1,0 +1,546 @@
+{
+  "glyphs": [
+    "glyph:lucide-check",
+    "glyph:lucide-minus",
+    "glyph:lucide-x"
+  ],
+  "sets": {
+    "button": {
+      "id": "component-set:button",
+      "name": "Button",
+      "properties": [
+        {
+          "name": "Variant",
+          "values": [
+            "primary",
+            "neutral",
+            "ghost",
+            "danger",
+            "danger-neutral",
+            "danger-ghost",
+            "inverse"
+          ]
+        },
+        {
+          "name": "Size",
+          "values": [
+            "md",
+            "sm",
+            "lg"
+          ]
+        },
+        {
+          "name": "State",
+          "values": [
+            "rest",
+            "hover",
+            "pressed",
+            "focus-visible",
+            "disabled"
+          ]
+        }
+      ],
+      "preview": [
+        "component:button/variant=primary,size=md,state=rest",
+        "component:button/variant=primary,size=md,state=hover",
+        "component:button/variant=primary,size=md,state=pressed",
+        "component:button/variant=primary,size=md,state=focus-visible",
+        "component:button/variant=primary,size=md,state=disabled",
+        "component:button/variant=neutral,size=md,state=rest",
+        "component:button/variant=ghost,size=md,state=hover",
+        "component:button/variant=ghost,size=md,state=focus-visible",
+        "component:button/variant=danger,size=md,state=rest",
+        "component:button/variant=danger-neutral,size=md,state=rest",
+        "component:button/variant=danger-ghost,size=md,state=rest",
+        "component:button/variant=inverse,size=md,state=rest",
+        "component:button/variant=primary,size=sm,state=rest",
+        "component:button/variant=primary,size=lg,state=rest"
+      ],
+      "coverage": "8c5d21f3cc2d6661",
+      "variants": {
+        "variant=primary,size=md,state=rest": "69a11173975809ed",
+        "variant=primary,size=md,state=hover": "b9a8705c0ff389db",
+        "variant=primary,size=md,state=pressed": "526381906060c296",
+        "variant=primary,size=md,state=focus-visible": "257d3f82bd324cc2",
+        "variant=primary,size=md,state=disabled": "b37c973a2cfd8f6b",
+        "variant=primary,size=sm,state=rest": "ff25f2b3847c706c",
+        "variant=primary,size=sm,state=hover": "88df881d29d986ba",
+        "variant=primary,size=sm,state=pressed": "2af586d0229e4579",
+        "variant=primary,size=sm,state=focus-visible": "72bdd851bc8194d5",
+        "variant=primary,size=sm,state=disabled": "9e2acb5a219dc26d",
+        "variant=primary,size=lg,state=rest": "61c62630ccbde3d9",
+        "variant=primary,size=lg,state=hover": "85666b8092cd94d2",
+        "variant=primary,size=lg,state=pressed": "bf3aa4c7fd3f547a",
+        "variant=primary,size=lg,state=focus-visible": "1e445b4537322166",
+        "variant=primary,size=lg,state=disabled": "be916b49a14d251c",
+        "variant=neutral,size=md,state=rest": "8ca8db4445eea4be",
+        "variant=neutral,size=md,state=hover": "bc6afc8bff694e3c",
+        "variant=neutral,size=md,state=pressed": "3438c7a6ab9d1828",
+        "variant=neutral,size=md,state=focus-visible": "47f1d36568e20233",
+        "variant=neutral,size=md,state=disabled": "2adc5448d7b16920",
+        "variant=neutral,size=sm,state=rest": "4ac4699895ad2e45",
+        "variant=neutral,size=sm,state=hover": "558d8be5707b028b",
+        "variant=neutral,size=sm,state=pressed": "f7f374226ccc0298",
+        "variant=neutral,size=sm,state=focus-visible": "d60b0094f11648c9",
+        "variant=neutral,size=sm,state=disabled": "c447d0328a01abf7",
+        "variant=neutral,size=lg,state=rest": "4b9e52458a8b0aef",
+        "variant=neutral,size=lg,state=hover": "0133361463f029a8",
+        "variant=neutral,size=lg,state=pressed": "050034c160ae5b1c",
+        "variant=neutral,size=lg,state=focus-visible": "a34c158918ce54c2",
+        "variant=neutral,size=lg,state=disabled": "8b2433823eb5a058",
+        "variant=ghost,size=md,state=rest": "7c699a2306910c19",
+        "variant=ghost,size=md,state=hover": "841e9e963475aa41",
+        "variant=ghost,size=md,state=pressed": "917165641c091515",
+        "variant=ghost,size=md,state=focus-visible": "9eba11bc5c94108f",
+        "variant=ghost,size=md,state=disabled": "1d8b88939024cb4e",
+        "variant=ghost,size=sm,state=rest": "011c90471a76175b",
+        "variant=ghost,size=sm,state=hover": "9ebebe961072abdf",
+        "variant=ghost,size=sm,state=pressed": "cc5f2bf670aab01d",
+        "variant=ghost,size=sm,state=focus-visible": "2e4aadb5476923a5",
+        "variant=ghost,size=sm,state=disabled": "d207a8d935b83060",
+        "variant=ghost,size=lg,state=rest": "364f5ad5f777d5d9",
+        "variant=ghost,size=lg,state=hover": "b1e146452f5e61a3",
+        "variant=ghost,size=lg,state=pressed": "494f359891f35ed5",
+        "variant=ghost,size=lg,state=focus-visible": "fd52d4ef69efeb9f",
+        "variant=ghost,size=lg,state=disabled": "efd5617d6ff14083",
+        "variant=danger,size=md,state=rest": "b363b96ca9e17934",
+        "variant=danger,size=md,state=hover": "22c13406dff4eecc",
+        "variant=danger,size=md,state=pressed": "36813aeecef971fe",
+        "variant=danger,size=md,state=focus-visible": "028d936e3c85a813",
+        "variant=danger,size=md,state=disabled": "0f47e6d37ef4dde9",
+        "variant=danger,size=sm,state=rest": "0ba91224551ef9ba",
+        "variant=danger,size=sm,state=hover": "57c20a1e7fc8f45f",
+        "variant=danger,size=sm,state=pressed": "3ad526a27248c02b",
+        "variant=danger,size=sm,state=focus-visible": "90348be867437c6b",
+        "variant=danger,size=sm,state=disabled": "d937674c517d8b3a",
+        "variant=danger,size=lg,state=rest": "2dd83401d0476d88",
+        "variant=danger,size=lg,state=hover": "bfaf9f117fbbce47",
+        "variant=danger,size=lg,state=pressed": "6244eca5e278ea52",
+        "variant=danger,size=lg,state=focus-visible": "4ef8370638ae006e",
+        "variant=danger,size=lg,state=disabled": "16097960123a095f",
+        "variant=danger-neutral,size=md,state=rest": "a733770ec5855dc3",
+        "variant=danger-neutral,size=md,state=hover": "a0c706dab75ad14a",
+        "variant=danger-neutral,size=md,state=pressed": "af2fcfcf11c248e7",
+        "variant=danger-neutral,size=md,state=focus-visible": "d6947beb7c85be75",
+        "variant=danger-neutral,size=md,state=disabled": "bdc95e5664986542",
+        "variant=danger-neutral,size=sm,state=rest": "2f49c4cfd68c1b5c",
+        "variant=danger-neutral,size=sm,state=hover": "5d93cb311139d5bd",
+        "variant=danger-neutral,size=sm,state=pressed": "007a34b6008bed98",
+        "variant=danger-neutral,size=sm,state=focus-visible": "25190618f93e89ed",
+        "variant=danger-neutral,size=sm,state=disabled": "d6b68af0757b7214",
+        "variant=danger-neutral,size=lg,state=rest": "65cea224fe6801ee",
+        "variant=danger-neutral,size=lg,state=hover": "7764d7f729f617d5",
+        "variant=danger-neutral,size=lg,state=pressed": "59b8d72cbf9141a3",
+        "variant=danger-neutral,size=lg,state=focus-visible": "75f6f180876735fe",
+        "variant=danger-neutral,size=lg,state=disabled": "5ebef15d02b7f11a",
+        "variant=danger-ghost,size=md,state=rest": "e80c5dbd65e6faa2",
+        "variant=danger-ghost,size=md,state=hover": "869f6b746e2d462c",
+        "variant=danger-ghost,size=md,state=pressed": "841a8ef9e54f62f5",
+        "variant=danger-ghost,size=md,state=focus-visible": "81a7e881cb9ee4ab",
+        "variant=danger-ghost,size=md,state=disabled": "01a487f50cdccc5e",
+        "variant=danger-ghost,size=sm,state=rest": "6ffe253812867c26",
+        "variant=danger-ghost,size=sm,state=hover": "eadb936cf750b6a6",
+        "variant=danger-ghost,size=sm,state=pressed": "ed7a70864374a0d2",
+        "variant=danger-ghost,size=sm,state=focus-visible": "6ca0a91ae7e5eb9f",
+        "variant=danger-ghost,size=sm,state=disabled": "45d1e3aade8024a2",
+        "variant=danger-ghost,size=lg,state=rest": "a57ddd6d0d6d158d",
+        "variant=danger-ghost,size=lg,state=hover": "502bb1a90c60257d",
+        "variant=danger-ghost,size=lg,state=pressed": "a6deed7f5e8c2f8e",
+        "variant=danger-ghost,size=lg,state=focus-visible": "9c124495c8fde705",
+        "variant=danger-ghost,size=lg,state=disabled": "00c70ec173b2a533",
+        "variant=inverse,size=md,state=rest": "4b226fae5b2a96bd",
+        "variant=inverse,size=md,state=hover": "e611ed091e1f01f6",
+        "variant=inverse,size=md,state=pressed": "8d16d9a520bd3032",
+        "variant=inverse,size=md,state=focus-visible": "5ad3979783edbd45",
+        "variant=inverse,size=md,state=disabled": "c67d67f8d9fe442f",
+        "variant=inverse,size=sm,state=rest": "80e8fc098e68ccf5",
+        "variant=inverse,size=sm,state=hover": "c59d6392766fe1d0",
+        "variant=inverse,size=sm,state=pressed": "938ba22a7df2d024",
+        "variant=inverse,size=sm,state=focus-visible": "8623128e99bcbcc7",
+        "variant=inverse,size=sm,state=disabled": "3850918617d64341",
+        "variant=inverse,size=lg,state=rest": "244b4a41422ef29a",
+        "variant=inverse,size=lg,state=hover": "c1897613b58f4b9f",
+        "variant=inverse,size=lg,state=pressed": "e60a144454c27757",
+        "variant=inverse,size=lg,state=focus-visible": "2e8b8c98577a39e6",
+        "variant=inverse,size=lg,state=disabled": "02fbba8ea2d40b58"
+      }
+    },
+    "checkbox": {
+      "id": "component-set:checkbox",
+      "name": "Checkbox",
+      "properties": [
+        {
+          "name": "Size",
+          "values": [
+            "md",
+            "sm",
+            "lg"
+          ]
+        },
+        {
+          "name": "Value",
+          "values": [
+            "unchecked",
+            "checked",
+            "indeterminate"
+          ]
+        },
+        {
+          "name": "State",
+          "values": [
+            "rest",
+            "hover",
+            "pressed",
+            "focus-visible",
+            "disabled",
+            "invalid"
+          ]
+        }
+      ],
+      "preview": [
+        "component:checkbox/size=md,value=unchecked,state=rest",
+        "component:checkbox/size=md,value=unchecked,state=hover",
+        "component:checkbox/size=md,value=unchecked,state=focus-visible",
+        "component:checkbox/size=md,value=checked,state=rest",
+        "component:checkbox/size=md,value=checked,state=hover",
+        "component:checkbox/size=md,value=indeterminate,state=rest",
+        "component:checkbox/size=md,value=unchecked,state=disabled",
+        "component:checkbox/size=md,value=checked,state=disabled",
+        "component:checkbox/size=md,value=unchecked,state=invalid"
+      ],
+      "coverage": "2b85f06c3a285feb",
+      "variants": {
+        "size=md,value=unchecked,state=rest": "0563a3b243d35552",
+        "size=md,value=unchecked,state=hover": "4c2d552f491bcca2",
+        "size=md,value=unchecked,state=pressed": "05af08d896104f4c",
+        "size=md,value=unchecked,state=focus-visible": "3a1e819caec24469",
+        "size=md,value=unchecked,state=disabled": "f59f07eca7cbb9bf",
+        "size=md,value=unchecked,state=invalid": "8429d910a0d42556",
+        "size=md,value=checked,state=rest": "d8bdbd7e969b153e",
+        "size=md,value=checked,state=hover": "72ae6f7564f705e9",
+        "size=md,value=checked,state=pressed": "22c41c2967901506",
+        "size=md,value=checked,state=focus-visible": "72718e46981ce5b7",
+        "size=md,value=checked,state=disabled": "8e3a7fc50b08c114",
+        "size=md,value=checked,state=invalid": "ad32e89d5d1e26ac",
+        "size=md,value=indeterminate,state=rest": "9c51bd1691e48182",
+        "size=md,value=indeterminate,state=hover": "0412d09c9d6106c5",
+        "size=md,value=indeterminate,state=pressed": "45df8326f2645fc1",
+        "size=md,value=indeterminate,state=focus-visible": "bc3633213b5f4a32",
+        "size=md,value=indeterminate,state=disabled": "f6a58186a98c60bf",
+        "size=md,value=indeterminate,state=invalid": "4e70e851bd376497",
+        "size=sm,value=unchecked,state=rest": "b0c37e96deed6b15",
+        "size=sm,value=unchecked,state=hover": "1cf113f9e5935964",
+        "size=sm,value=unchecked,state=pressed": "976e33680dbdbacd",
+        "size=sm,value=unchecked,state=focus-visible": "14c7a52420b9ef0f",
+        "size=sm,value=unchecked,state=disabled": "4b1ee238211b07b5",
+        "size=sm,value=unchecked,state=invalid": "beacf84df6a259ea",
+        "size=sm,value=checked,state=rest": "909c1950a3b53095",
+        "size=sm,value=checked,state=hover": "5031482ab8c46d95",
+        "size=sm,value=checked,state=pressed": "d40e3128e0b48197",
+        "size=sm,value=checked,state=focus-visible": "ae0c5b95f9fb28c3",
+        "size=sm,value=checked,state=disabled": "ea718262aa7a9a4c",
+        "size=sm,value=checked,state=invalid": "a4dd86047fe3003f",
+        "size=sm,value=indeterminate,state=rest": "1349e5a0b6562615",
+        "size=sm,value=indeterminate,state=hover": "c1c186348813cdd2",
+        "size=sm,value=indeterminate,state=pressed": "a01d7b0c4a394d37",
+        "size=sm,value=indeterminate,state=focus-visible": "a7caf8a59848660f",
+        "size=sm,value=indeterminate,state=disabled": "2a2874626ba6258a",
+        "size=sm,value=indeterminate,state=invalid": "190efbe702d8662a",
+        "size=lg,value=unchecked,state=rest": "a4a4e4545302eb45",
+        "size=lg,value=unchecked,state=hover": "3b1fc246e07b2201",
+        "size=lg,value=unchecked,state=pressed": "f719f1ead4581347",
+        "size=lg,value=unchecked,state=focus-visible": "e3d95ff215c3ad6f",
+        "size=lg,value=unchecked,state=disabled": "497edcd913171ce9",
+        "size=lg,value=unchecked,state=invalid": "9bf8a27980398f4d",
+        "size=lg,value=checked,state=rest": "24c75d26507da75c",
+        "size=lg,value=checked,state=hover": "c1523309d427273f",
+        "size=lg,value=checked,state=pressed": "cd1db22a4e28a076",
+        "size=lg,value=checked,state=focus-visible": "31225e9527cebb74",
+        "size=lg,value=checked,state=disabled": "199e5b144257af02",
+        "size=lg,value=checked,state=invalid": "0266bd1848731bdd",
+        "size=lg,value=indeterminate,state=rest": "e400a013f789aee0",
+        "size=lg,value=indeterminate,state=hover": "e622eb55786fc462",
+        "size=lg,value=indeterminate,state=pressed": "c9f8ebc05a10dc8a",
+        "size=lg,value=indeterminate,state=focus-visible": "2adf3fd722d04d97",
+        "size=lg,value=indeterminate,state=disabled": "da98adf72f9cfe8a",
+        "size=lg,value=indeterminate,state=invalid": "4e5c3ffb19b6d700"
+      }
+    },
+    "switch": {
+      "id": "component-set:switch",
+      "name": "Switch",
+      "properties": [
+        {
+          "name": "Size",
+          "values": [
+            "md",
+            "sm",
+            "lg"
+          ]
+        },
+        {
+          "name": "Selected",
+          "values": [
+            "off",
+            "on"
+          ]
+        },
+        {
+          "name": "State",
+          "values": [
+            "rest",
+            "hover",
+            "pressed",
+            "focus-visible",
+            "disabled",
+            "invalid"
+          ]
+        }
+      ],
+      "preview": [
+        "component:switch/size=md,selected=off,state=rest",
+        "component:switch/size=md,selected=off,state=hover",
+        "component:switch/size=md,selected=on,state=rest",
+        "component:switch/size=md,selected=on,state=hover",
+        "component:switch/size=md,selected=off,state=focus-visible",
+        "component:switch/size=md,selected=off,state=disabled",
+        "component:switch/size=md,selected=on,state=disabled",
+        "component:switch/size=md,selected=off,state=invalid"
+      ],
+      "coverage": "4b7e27e2aa11cd38",
+      "variants": {
+        "size=md,selected=off,state=rest": "b00611fd9e40247f",
+        "size=md,selected=off,state=hover": "16957d71c1e47555",
+        "size=md,selected=off,state=pressed": "d87b3fcab6e60392",
+        "size=md,selected=off,state=focus-visible": "4fdcd6b5537f5b55",
+        "size=md,selected=off,state=disabled": "864217a424abdb20",
+        "size=md,selected=off,state=invalid": "44f0e674c7b5e621",
+        "size=md,selected=on,state=rest": "8dafddc5ed16a50c",
+        "size=md,selected=on,state=hover": "f03ca8f5dd2a7501",
+        "size=md,selected=on,state=pressed": "c025f40f37f8305d",
+        "size=md,selected=on,state=focus-visible": "4361872aa940b139",
+        "size=md,selected=on,state=disabled": "caf9492710c21665",
+        "size=md,selected=on,state=invalid": "93e9acbc09599875",
+        "size=sm,selected=off,state=rest": "5b7378a199f0b98e",
+        "size=sm,selected=off,state=hover": "02fd60eaad9624f0",
+        "size=sm,selected=off,state=pressed": "cf6e7336ec1adeaa",
+        "size=sm,selected=off,state=focus-visible": "f39157ca69bffd12",
+        "size=sm,selected=off,state=disabled": "0089ab622626d163",
+        "size=sm,selected=off,state=invalid": "646306ddec69f1f3",
+        "size=sm,selected=on,state=rest": "5843f5454e496b50",
+        "size=sm,selected=on,state=hover": "9b9a040e8dc0f10c",
+        "size=sm,selected=on,state=pressed": "9eabb62411e6d629",
+        "size=sm,selected=on,state=focus-visible": "f34256032b68926b",
+        "size=sm,selected=on,state=disabled": "1c2f57b78bdb6e76",
+        "size=sm,selected=on,state=invalid": "401dd57d6e92ea1a",
+        "size=lg,selected=off,state=rest": "4603b8dc594cc7fe",
+        "size=lg,selected=off,state=hover": "a01ec620ca999ccc",
+        "size=lg,selected=off,state=pressed": "fdffb0b2d21deceb",
+        "size=lg,selected=off,state=focus-visible": "380f6cdaec0bab5b",
+        "size=lg,selected=off,state=disabled": "652e8761aadc4e07",
+        "size=lg,selected=off,state=invalid": "e7d3de1b14e99d9c",
+        "size=lg,selected=on,state=rest": "407f9185e13d283f",
+        "size=lg,selected=on,state=hover": "cfa2069ab05dee43",
+        "size=lg,selected=on,state=pressed": "8b78be073474b07b",
+        "size=lg,selected=on,state=focus-visible": "6a4af92810752b25",
+        "size=lg,selected=on,state=disabled": "3808b6cf137c90c4",
+        "size=lg,selected=on,state=invalid": "bc4a1ba80943b4ae"
+      }
+    },
+    "text-field": {
+      "id": "component-set:text-field",
+      "name": "TextField",
+      "properties": [
+        {
+          "name": "Size",
+          "values": [
+            "md",
+            "sm",
+            "lg"
+          ]
+        },
+        {
+          "name": "State",
+          "values": [
+            "rest",
+            "hover",
+            "focus-visible",
+            "disabled",
+            "invalid"
+          ]
+        }
+      ],
+      "preview": [
+        "component:text-field/size=md,state=rest",
+        "component:text-field/size=md,state=hover",
+        "component:text-field/size=md,state=focus-visible",
+        "component:text-field/size=md,state=invalid",
+        "component:text-field/size=md,state=disabled"
+      ],
+      "coverage": "df3caafbba6e1176",
+      "variants": {
+        "size=md,state=rest": "a9e2ac6c0538f8b2",
+        "size=md,state=hover": "909b9380b995695e",
+        "size=md,state=focus-visible": "b51ffa72a6c0b106",
+        "size=md,state=disabled": "a7d35efac6e0385f",
+        "size=md,state=invalid": "4515d80e861a364a",
+        "size=sm,state=rest": "a5851597100f411e",
+        "size=sm,state=hover": "442cd46d755400d2",
+        "size=sm,state=focus-visible": "375fb04cd068f790",
+        "size=sm,state=disabled": "7f85062c4e013d9d",
+        "size=sm,state=invalid": "6048312e2834e6d4",
+        "size=lg,state=rest": "1bf1ce3bc49d6e2f",
+        "size=lg,state=hover": "4ae5bbd3480ff5ef",
+        "size=lg,state=focus-visible": "07139e0c907d5c77",
+        "size=lg,state=disabled": "87294ac3f13f58b4",
+        "size=lg,state=invalid": "a1784e3afd7dab00"
+      }
+    },
+    "tabs": {
+      "id": "component-set:tabs",
+      "name": "Tabs",
+      "properties": [
+        {
+          "name": "Variant",
+          "values": [
+            "underline",
+            "pill",
+            "overflow",
+            "segment"
+          ]
+        },
+        {
+          "name": "Size",
+          "values": [
+            "md",
+            "sm",
+            "lg"
+          ]
+        },
+        {
+          "name": "State",
+          "values": [
+            "rest",
+            "hover",
+            "pressed",
+            "focus-visible",
+            "disabled"
+          ]
+        }
+      ],
+      "preview": [
+        "component:tabs/variant=underline,size=md,state=rest",
+        "component:tabs/variant=underline,size=md,state=focus-visible",
+        "component:tabs/variant=pill,size=md,state=rest",
+        "component:tabs/variant=segment,size=md,state=rest",
+        "component:tabs/variant=overflow,size=md,state=rest"
+      ],
+      "coverage": "96cd6b7eac947aef",
+      "variants": {
+        "variant=underline,size=md,state=rest": "85b1e7a1fc0bcb09",
+        "variant=underline,size=md,state=hover": "d3e4818cfba4140e",
+        "variant=underline,size=md,state=pressed": "aa0d61454d558f74",
+        "variant=underline,size=md,state=focus-visible": "4809535fefde43d4",
+        "variant=underline,size=md,state=disabled": "9efa5849eb22dc86",
+        "variant=underline,size=sm,state=rest": "89e73163bf31a176",
+        "variant=underline,size=sm,state=hover": "a15893d8322be7c0",
+        "variant=underline,size=sm,state=pressed": "9a31cb1eec6b0abf",
+        "variant=underline,size=sm,state=focus-visible": "9cdd88f78ddc5a00",
+        "variant=underline,size=sm,state=disabled": "a5b6ba535f443d7f",
+        "variant=underline,size=lg,state=rest": "4a56a2e0bfc9f076",
+        "variant=underline,size=lg,state=hover": "98d4039fd2c4704d",
+        "variant=underline,size=lg,state=pressed": "5a5c94d046e64882",
+        "variant=underline,size=lg,state=focus-visible": "8011e477ded7bbd9",
+        "variant=underline,size=lg,state=disabled": "f85ca87688234b42",
+        "variant=pill,size=md,state=rest": "c1ba89849ccfd117",
+        "variant=pill,size=md,state=hover": "b12c2a394e181090",
+        "variant=pill,size=md,state=pressed": "579ae7c3d02d1c1c",
+        "variant=pill,size=md,state=focus-visible": "53cd50ead077ae3a",
+        "variant=pill,size=md,state=disabled": "fd0469a7d90459e1",
+        "variant=pill,size=sm,state=rest": "c9f7b5454ba3896f",
+        "variant=pill,size=sm,state=hover": "1a491876fb2672ee",
+        "variant=pill,size=sm,state=pressed": "c9e821f3b4e4cb27",
+        "variant=pill,size=sm,state=focus-visible": "a634f8c456d62ee3",
+        "variant=pill,size=sm,state=disabled": "82f3d44f0e381506",
+        "variant=pill,size=lg,state=rest": "b353da7dcb67ac1c",
+        "variant=pill,size=lg,state=hover": "43d2b8fe969f7047",
+        "variant=pill,size=lg,state=pressed": "0bfb6db1ff85557b",
+        "variant=pill,size=lg,state=focus-visible": "d045185e9289abaf",
+        "variant=pill,size=lg,state=disabled": "d8d204ebc4cdba59",
+        "variant=overflow,size=md,state=rest": "0f5d5cbf0a45b93a",
+        "variant=overflow,size=md,state=hover": "e64ab309d1683fbe",
+        "variant=overflow,size=md,state=pressed": "3c56a0bf7516e439",
+        "variant=overflow,size=md,state=focus-visible": "9f391156bb991a72",
+        "variant=overflow,size=md,state=disabled": "3e6a73df71d8ce06",
+        "variant=overflow,size=sm,state=rest": "62f12310920d354d",
+        "variant=overflow,size=sm,state=hover": "8a5e9ecb0e6ff171",
+        "variant=overflow,size=sm,state=pressed": "88fbe11729fb6443",
+        "variant=overflow,size=sm,state=focus-visible": "137e726f47205583",
+        "variant=overflow,size=sm,state=disabled": "b5d5ee89f476a40a",
+        "variant=overflow,size=lg,state=rest": "4b6432f7a720cb93",
+        "variant=overflow,size=lg,state=hover": "f623aa8c591d5543",
+        "variant=overflow,size=lg,state=pressed": "07c00f0cff08b0bb",
+        "variant=overflow,size=lg,state=focus-visible": "1a9d1a37dc29d73f",
+        "variant=overflow,size=lg,state=disabled": "505e7303a10e2728",
+        "variant=segment,size=md,state=rest": "bb4684d5d44b54a7",
+        "variant=segment,size=md,state=hover": "c67a73d2e8910f3c",
+        "variant=segment,size=md,state=pressed": "91aee1456dd3f8ce",
+        "variant=segment,size=md,state=focus-visible": "f8a39f1633cde1f8",
+        "variant=segment,size=md,state=disabled": "82c5240674be3377",
+        "variant=segment,size=sm,state=rest": "4c016eda92ad94c9",
+        "variant=segment,size=sm,state=hover": "95c3f3862c1e964b",
+        "variant=segment,size=sm,state=pressed": "6fb1e96ed1405dd8",
+        "variant=segment,size=sm,state=focus-visible": "7d9aaa22f732ea9a",
+        "variant=segment,size=sm,state=disabled": "3340afb93ab50619",
+        "variant=segment,size=lg,state=rest": "8c8568f5b05205cb",
+        "variant=segment,size=lg,state=hover": "36a2d5223a963012",
+        "variant=segment,size=lg,state=pressed": "b0f14da2ac4904a9",
+        "variant=segment,size=lg,state=focus-visible": "5ed66221431e969f",
+        "variant=segment,size=lg,state=disabled": "506187fdb0e7f0ee"
+      }
+    },
+    "tag-group": {
+      "id": "component-set:tag-group",
+      "name": "TagGroup",
+      "properties": [
+        {
+          "name": "Removable",
+          "values": [
+            "false",
+            "true"
+          ]
+        },
+        {
+          "name": "State",
+          "values": [
+            "rest",
+            "hover",
+            "pressed",
+            "focus-visible",
+            "disabled"
+          ]
+        }
+      ],
+      "preview": [
+        "component:tag-group/removable=false,state=rest",
+        "component:tag-group/removable=false,state=hover",
+        "component:tag-group/removable=false,state=pressed",
+        "component:tag-group/removable=false,state=focus-visible",
+        "component:tag-group/removable=false,state=disabled"
+      ],
+      "coverage": "eca72c5baedcb3e7",
+      "variants": {
+        "removable=false,state=rest": "fde7deae0e26f0a6",
+        "removable=false,state=hover": "19e7c6d72e5d7edf",
+        "removable=false,state=pressed": "a59a4c891f47f8b0",
+        "removable=false,state=focus-visible": "926736d57a8a1388",
+        "removable=false,state=disabled": "9db51b7b4750d7b4",
+        "removable=true,state=rest": "ed946ccfb95db6ff",
+        "removable=true,state=hover": "a169ab8fcb380afd",
+        "removable=true,state=pressed": "28a5bbe5417f9d07",
+        "removable=true,state=focus-visible": "a425b8c6d6eb941f",
+        "removable=true,state=disabled": "1031f88db16765c1"
+      }
+    }
+  }
+}

@@ -25,9 +25,9 @@ if (!['report', 'plan', 'batch'].includes(command)) {
   process.exit(2);
 }
 
-const resolvedFamilies = [];
-for (const anatomy of anatomies) resolvedFamilies.push(resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
-const measurements = await measureFamilies(resolvedFamilies);
+const resolvedSets = [];
+for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
+const measurements = await measureFamilies(resolvedSets);
 try {
   assertModeConsistency(measurements);
 } catch (error) {
@@ -35,7 +35,7 @@ try {
   process.exit(1);
 }
 const { source } = await loadTokenSource();
-const spec = compileComponentSpec({ resolvedFamilies, measurements, source });
+const spec = compileComponentSpec({ resolvedSets, measurements, source });
 const unbound = bindingCoverageErrors(spec);
 if (unbound.length) {
   console.error(`MUXUI_FIGMA_BINDING_COVERAGE: ${unbound.length} painted fields are unbound\n${JSON.stringify(unbound, null, 2)}`);

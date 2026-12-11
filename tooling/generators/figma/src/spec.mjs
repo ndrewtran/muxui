@@ -1,18 +1,26 @@
 /*
  * Spec compiler: turns audited measurements into a deterministic Figma
- * component-spec document. Each family becomes one component set whose
- * variants hold auto-layout part trees with variables, text styles, and
- * effect styles bound by token ID. A coverage report lists every field that
- * is literal, derived, or unbound, with its reason.
+ * component-spec document. Each resolved set (one component of a family's
+ * record) becomes one component set whose variants hold auto-layout part
+ * trees with variables, text styles, and effect styles bound by token ID,
+ * plus its component properties and the layers that reference them. A
+ * coverage report lists every field that is literal, derived, or unbound,
+ * with its reason.
+ *
+ * A set's `family` field and its `component-set:` and `component:` IDs use the
+ * set key: the family slug for the set named like the catalog record, else
+ * `<family>/<component name>`. Lucide INSTANCE parts compile to GLYPH nodes
+ * that instance the spec's glyph components; other INSTANCE parts compile to
+ * INSTANCE nodes naming `of`, variant `values` and `expose`.
  */
 import { canonicalDigest } from '@muxui/schema';
 import { compileTokenGraph } from '@muxui/tokens';
 import { compileFigmaExport } from '@muxui/tokens/figma';
-import { selectorFor } from './anatomy.mjs';
+import { glyphName, instanceOf, instanceValues, partModes, partPresent, selectorFor } from './anatomy.mjs';
 import { DEFAULT_MODE } from './measure.mjs';
 import { comparable, RELATIVE_LENGTH } from './audit.mjs';
 
-const SPEC_FORMAT = 'muxui-figma-components-v1';
+const SPEC_FORMAT = 'muxui-figma-components-v2';
 const ROOT_FONT_SIZE_PX = 16;
 const FULL_RADIUS = 9999;
 const FONT_STYLES = Object.freeze({
@@ -21,6 +29,9 @@ const FONT_STYLES = Object.freeze({
 
 /** Reasons a painted colour may stay literal. Anything else fails binding coverage. */
 const LITERAL_PAINT_REASONS = Object.freeze({});
+
+/** The layer field each component property type references. */
+const REFERENCE_FIELDS = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
 /** Token facts the spec compiler needs from the canonical source and the token export. */
 function tokenContext(source) {
@@ -63,16 +74,16 @@ function isTransparent(measured) {
 }
 
 /**
- * Compile one family. `measured` is that family's measurement document after
- * the mode audit, so the default mode stands for every mode.
+ * Compile one resolved set. `measured` is that set's measurement document
+ * after the mode audit, so the default mode stands for every mode.
  */
-function compileFamily(resolved, measured, tokens) {
-  const { anatomy, axes, variants } = resolved;
+function compileSet(resolved, measured, tokens) {
+  const { key, anatomy, axes, states, variants } = resolved;
   const coverage = [];
   const note = (part, field, status, reason, value) => coverage.push({ part, field, status, reason, ...(value === undefined ? {} : { value }) });
   const variable = (part, field, token, type) => {
     if (tokens.variableTypes.get(token) !== type) {
-      throw new Error(`MUXUI_FIGMA_COMPONENTS_BINDING_TYPE: ${anatomy.family} ${part} ${field} resolves to ${token}, which is not a ${type} variable`);
+      throw new Error(`MUXUI_FIGMA_COMPONENTS_BINDING_TYPE: ${key} ${part} ${field} resolves to ${token}, which is not a ${type} variable`);
     }
     note(part, field, 'bound');
     return { token };
@@ -80,20 +91,26 @@ function compileFamily(resolved, measured, tokens) {
 
   const byKey = new Map(measured.variants.map((variant) => [variant.key, variant]));
   const children = (parentId) => anatomy.parts.filter((part) => part.parent === parentId);
-  const stateIndex = new Map(anatomy.states.map((state, index) => [state, index]));
-  const selections = anatomy.selection ? Object.keys(anatomy.selection.values) : [undefined];
+  // Grid: a row per combination of catalog axes; a column per record-axis value and state.
+  const rowAxes = axes.filter((axis) => !axis.props);
+  const columnAxes = axes.filter((axis) => axis.props);
+  const stateIndex = new Map(states.map((state, index) => [state, index]));
   const rowKeys = [];
+  const references = new Map();
+  for (const property of anatomy.properties ?? []) {
+    references.set(property.part, { ...references.get(property.part), [REFERENCE_FIELDS[property.type]]: property.name });
+  }
 
   const compiled = variants.map((variant) => {
     const record = byKey.get(variant.key);
-    if (!record) throw new Error(`MUXUI_FIGMA_COMPONENTS_MEASUREMENT_MISSING: ${anatomy.family} ${variant.key}`);
+    if (!record) throw new Error(`MUXUI_FIGMA_COMPONENTS_MEASUREMENT_MISSING: ${key} ${variant.key}`);
     const value = (partId, longhand) => {
       const byMode = record.parts[partId]?.properties[longhand];
-      if (!byMode) throw new Error(`MUXUI_FIGMA_COMPONENTS_MEASUREMENT_MISSING: ${anatomy.family} ${variant.key} ${partId} ${longhand}`);
+      if (!byMode) throw new Error(`MUXUI_FIGMA_COMPONENTS_MEASUREMENT_MISSING: ${key} ${variant.key} ${partId} ${longhand}`);
       const measuredValue = byMode[DEFAULT_MODE];
       for (const other of Object.values(byMode)) {
         if (comparable(other) !== comparable(measuredValue)) {
-          throw new Error(`MUXUI_FIGMA_MODE_INCONSISTENT: ${anatomy.family} ${variant.key} ${partId} ${longhand}; run the mode audit first`);
+          throw new Error(`MUXUI_FIGMA_MODE_INCONSISTENT: ${key} ${variant.key} ${partId} ${longhand}; run the mode audit first`);
         }
       }
       return measuredValue;
@@ -155,7 +172,7 @@ function compileFamily(resolved, measured, tokens) {
         note(part, field, 'unbound', measuredValue.kind === 'none' ? 'No colour declaration resolves for this painted field.' : 'The colour comes from outside the component instance.', measuredValue.rule);
         return [];
       }
-      const reason = LITERAL_PAINT_REASONS[`${anatomy.family}.${part}.${field}`];
+      const reason = LITERAL_PAINT_REASONS[`${key}.${part}.${field}`];
       const color = parseRgba(measuredValue.computed);
       note(part, field, reason ? 'literal' : 'unbound', reason ?? `Painted colour ${measuredValue.value ?? measuredValue.kind} has no token.`, measuredValue.value);
       return color ? [{ color }] : [];
@@ -166,7 +183,7 @@ function compileFamily(resolved, measured, tokens) {
     const shadow = (part, measuredValue) => {
       if (measuredValue.kind === 'token') {
         if (!tokens.effectStyles.has(measuredValue.token)) {
-          throw new Error(`MUXUI_FIGMA_COMPONENTS_BINDING_TYPE: ${anatomy.family} ${part} box-shadow resolves to ${measuredValue.token}, which is not an effect style`);
+          throw new Error(`MUXUI_FIGMA_COMPONENTS_BINDING_TYPE: ${key} ${part} box-shadow resolves to ${measuredValue.token}, which is not an effect style`);
         }
         note(part, 'effects', 'bound');
         return { style: measuredValue.token };
@@ -227,7 +244,7 @@ function compileFamily(resolved, measured, tokens) {
       const overlays = [];
       if (painted.length) {
         const colors = new Set(painted.map((side) => comparable(value(partId, `border-${side}-color`))));
-        if (colors.size > 1) throw new Error(`MUXUI_FIGMA_COMPONENTS_STROKE: ${anatomy.family} ${part} borders use different colours per side`);
+        if (colors.size > 1) throw new Error(`MUXUI_FIGMA_COMPONENTS_STROKE: ${key} ${part} borders use different colours per side`);
         const strokes = paint(part, 'strokes', value(partId, `border-${painted[0]}-color`), overlays);
         const weights = Object.fromEntries(sides.map((side) => [side, painted.includes(side) ? width(side) : 0]));
         note(part, 'strokeWeight', 'literal', 'CSS declares a literal border width.', `${weights.top} ${weights.right} ${weights.bottom} ${weights.left}`);
@@ -301,21 +318,33 @@ function compileFamily(resolved, measured, tokens) {
       const id = part.id;
       const layout = part.layout ?? {};
       const partRecord = record.parts[id];
-      const node = { part: id, type: part.node, name: id };
+      const node = { part: id, type: part.node, name: part.name ?? id };
+      if (references.has(id)) node.componentPropertyReferences = references.get(id);
+      const modes = partModes(part, variant);
+      if (modes.length) node.modes = modes;
       const opacity = opacityOf(part);
       if (opacity) node.opacity = opacity;
       if (part.node === 'TEXT') {
         node.text = textOf(id, id, partRecord.text);
         return node;
       }
-      if (part.node === 'GLYPH') {
-        const overlays = [];
-        node.glyph = partRecord.glyph;
-        node.strokes = paint(id, 'glyph.strokes', value(id, 'color'), overlays);
-        const width = number(id, 'width', value(id, 'width'));
-        const height = number(id, 'height', value(id, 'height'));
-        if (width) node.width = width;
-        if (height) node.height = height;
+      if (part.node === 'INSTANCE') {
+        if (glyphName(part, variant)) {
+          node.type = 'GLYPH';
+          node.glyph = partRecord.glyph;
+          node.strokes = paint(id, 'glyph.strokes', value(id, 'color'), []);
+        } else {
+          node.of = instanceOf(part, variant);
+          const values = instanceValues(part, variant);
+          if (Object.keys(values).length) node.values = values;
+          if (part.expose) node.expose = true;
+        }
+        if (part.bind.includes('size')) {
+          const width = number(id, 'width', value(id, 'width'));
+          const height = number(id, 'height', value(id, 'height'));
+          if (width) node.width = width;
+          if (height) node.height = height;
+        }
         return node;
       }
       const has = (group) => part.bind.includes(group);
@@ -395,7 +424,7 @@ function compileFamily(resolved, measured, tokens) {
         if (expressionToken) {
           const source = layout.expressionTokens.from ? value(id, layout.expressionTokens.from) : gap;
           if (!(source.tokens ?? []).includes(expressionToken) && source.token !== expressionToken) {
-            throw new Error(`MUXUI_FIGMA_COMPONENTS_EXPRESSION_TOKEN: ${anatomy.family} ${id} itemSpacing expects ${expressionToken} in ${source.value ?? source.token}`);
+            throw new Error(`MUXUI_FIGMA_COMPONENTS_EXPRESSION_TOKEN: ${key} ${id} itemSpacing expects ${expressionToken} in ${source.value ?? source.token}`);
           }
           node.gap = variable(id, 'itemSpacing', expressionToken, 'FLOAT');
           note(id, 'itemSpacing', 'derived', `CSS spaces this part with ${source.value ?? source.token}; Figma binds the named token as item spacing.`);
@@ -425,7 +454,7 @@ function compileFamily(resolved, measured, tokens) {
           // A fluid root has no container in Figma; it gets the anatomy's fixed
           // preview width, never a measured one, which depends on text shaping.
           if (measuredSize.kind === 'literal' && measuredSize.value === '100%' && field === 'width') {
-            if (!layout.previewWidth) throw new Error(`MUXUI_FIGMA_COMPONENTS_FLUID_WIDTH: ${anatomy.family} ${id} fills its container; declare layout.previewWidth in the anatomy`);
+            if (!layout.previewWidth) throw new Error(`MUXUI_FIGMA_COMPONENTS_FLUID_WIDTH: ${key} ${id} fills its container; declare layout.previewWidth in the anatomy`);
             note(id, field, 'literal', 'CSS fills its container at 100% width; Figma uses the anatomy\'s fixed preview width.', `${layout.previewWidth}px`);
             node.width = { value: layout.previewWidth };
             continue;
@@ -462,7 +491,7 @@ function compileFamily(resolved, measured, tokens) {
           : 'A single-colour background image becomes an overlay layer with the token bound.');
       });
       for (const child of children(id)) {
-        if (child.when && !child.when(variant)) continue;
+        if (!partPresent(child, variant)) continue;
         kids.push(build(child, node.layout));
       }
       if (rings) kids.push(...rings);
@@ -470,11 +499,12 @@ function compileFamily(resolved, measured, tokens) {
       return node;
     };
 
-    const rowKey = JSON.stringify(axes.map(({ prop }) => variant.axes[prop]));
+    const rowKey = JSON.stringify(rowAxes.map(({ key: axis }) => variant.axes[axis]));
     if (!rowKeys.includes(rowKey)) rowKeys.push(rowKey);
-    const column = selections.indexOf(variant.selection) * anatomy.states.length + stateIndex.get(variant.state);
+    const recordColumn = columnAxes.reduce((index, axis) => index * axis.values.length + axis.values.indexOf(variant.axes[axis.key]), 0);
+    const column = recordColumn * Math.max(states.length, 1) + (stateIndex.get(variant.state) ?? 0);
     return {
-      id: `component:${anatomy.family}/${variant.key}`,
+      id: `component:${key}/${variant.key}`,
       key: variant.key,
       name: variant.name,
       grid: [rowKeys.indexOf(rowKey), column],
@@ -482,20 +512,35 @@ function compileFamily(resolved, measured, tokens) {
     };
   });
 
+  const componentProperties = (anatomy.properties ?? []).map((property) => {
+    let fallback = property.default;
+    if (property.type === 'TEXT' && fallback === undefined) {
+      const first = variants.find((variant) => partPresent(anatomy.parts.find(({ id }) => id === property.part), variant));
+      fallback = first && byKey.get(first.key).parts[property.part]?.text;
+      if (typeof fallback !== 'string') throw new Error(`MUXUI_FIGMA_COMPONENTS_PROPERTY: ${key} ${property.name} has no measured text in ${property.part}`);
+    }
+    if (property.type === 'SLOT' && fallback) {
+      const { instanceOf: of, count, values } = fallback;
+      fallback = { instanceOf: of, count, ...(values ? { values: Array.from({ length: count }, (_, index) => values(index)) } : {}) };
+    }
+    return { name: property.name, type: property.type, ...(fallback === undefined ? {} : { default: fallback }), ...(property.preferred ? { preferred: property.preferred } : {}) };
+  });
+
   return {
-    family: {
-      id: `component-set:${anatomy.family}`,
-      family: anatomy.family,
+    set: {
+      id: `component-set:${key}`,
+      family: key,
       name: anatomy.name,
+      ...(resolved.private ? { private: true } : {}),
       properties: [
         ...axes.map(({ name, values }) => ({ name, values })),
-        ...(anatomy.selection ? [{ name: anatomy.selection.name, values: selections }] : []),
-        { name: 'State', values: anatomy.states },
+        ...(states.length ? [{ name: 'State', values: states }] : []),
       ],
+      ...(componentProperties.length ? { componentProperties } : {}),
       variants: compiled,
-      preview: (anatomy.preview ?? []).map((key) => {
-        const match = compiled.find((variant) => variant.key === key);
-        if (!match) throw new Error(`MUXUI_FIGMA_COMPONENTS_PREVIEW: ${anatomy.family} preview names ${key}, which is not a variant`);
+      preview: (anatomy.preview ?? []).map((previewKey) => {
+        const match = compiled.find((variant) => variant.key === previewKey);
+        if (!match) throw new Error(`MUXUI_FIGMA_COMPONENTS_PREVIEW: ${key} preview names ${previewKey}, which is not a variant`);
         return match.id;
       }),
     },
@@ -521,21 +566,22 @@ function summarizeCoverage(entries) {
 }
 
 /**
- * Compile the component spec for resolved anatomies and their measurements.
- * Throws when a family's measurements are missing or a binding has the wrong type.
+ * Compile the component spec for resolved sets and their measurements, which
+ * are keyed by set key in their `family` field.
+ * Throws when a set's measurements are missing or a binding has the wrong type.
  */
-export function compileComponentSpec({ resolvedFamilies, measurements, source }) {
+export function compileComponentSpec({ resolvedSets, measurements, source }) {
   const tokens = tokenContext(source);
-  const byFamily = new Map(measurements.map((measurement) => [measurement.family, measurement]));
+  const bySet = new Map(measurements.map((measurement) => [measurement.family, measurement]));
   const families = [];
   const coverage = {};
   const glyphs = new Map();
-  for (const resolved of resolvedFamilies) {
-    const measurement = byFamily.get(resolved.anatomy.family);
-    if (!measurement) throw new Error(`MUXUI_FIGMA_COMPONENTS_MEASUREMENT_MISSING: ${resolved.anatomy.family}`);
-    const compiled = compileFamily(resolved, measurement, tokens);
-    families.push(compiled.family);
-    coverage[resolved.anatomy.family] = compiled.coverage;
+  for (const resolved of resolvedSets) {
+    const measurement = bySet.get(resolved.key);
+    if (!measurement) throw new Error(`MUXUI_FIGMA_COMPONENTS_MEASUREMENT_MISSING: ${resolved.key}`);
+    const compiled = compileSet(resolved, measurement, tokens);
+    families.push(compiled.set);
+    coverage[resolved.key] = compiled.coverage;
     for (const [name, svg] of Object.entries(measurement.glyphs)) {
       if (glyphs.has(name) && glyphs.get(name) !== svg) throw new Error(`MUXUI_FIGMA_COMPONENTS_GLYPH_CONFLICT: ${name} renders differently in two families`);
       glyphs.set(name, svg);
