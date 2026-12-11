@@ -125,8 +125,8 @@ export function popupParts({ parent, popup, list, option, count = 3, when }) {
 /** The options a list fixture shows. */
 export const OPTIONS = Object.freeze([{ id: 'one', label: 'Option 1' }, { id: 'two', label: 'Option 2' }, { id: 'three', label: 'Option 3' }]);
 
-/** The library's slot-field states: rest `empty` (its default variant), then a value and the other states. */
-export const SLOT_FIELD_STATES = Object.freeze(['empty', 'default', 'hovered', 'focus-visible', 'disabled', 'read-only', 'invalid']);
+/** The library's slot-field states, in its order; the rest state is `empty` (its default variant). */
+export const SLOT_FIELD_STATES = Object.freeze(['default', 'hovered', 'focus-visible', 'disabled', 'read-only', 'invalid', 'empty']);
 
 /**
  * The label, then the input as the "Input" slot, then the description and

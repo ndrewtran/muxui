@@ -20,7 +20,7 @@ export default {
     component: 'InputTags.Root',
     axes: [SIZE_AXIS, { prop: 'tagPlacement', name: 'Placement' }],
     rest: 'empty',
-    states: ['empty', 'idle', 'hovered', 'focus-visible', 'disabled', 'invalid', 'required', ['invalid', 'focus-visible'], ['tag', 'hovered'], ['tag', 'focus-visible']],
+    states: ['idle', 'empty', 'hovered', 'focus-visible', 'disabled', 'invalid', 'required', ['invalid', 'focus-visible'], ['tag', 'hovered'], ['tag', 'focus-visible']],
     semantics: { disabled: { disabled: true, defaultValue: TAGS }, invalid: { invalid: true, defaultValue: TAGS } },
     // `tag` adds the tags and moves the interaction to the first one (see stateTarget).
     scenarios: { idle: { defaultValue: TAGS }, required: { required: true, defaultValue: TAGS }, tag: { defaultValue: TAGS } },

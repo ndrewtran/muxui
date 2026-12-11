@@ -19,7 +19,7 @@ export default {
     component: 'TokenField',
     axes: [],
     rest: 'empty',
-    states: ['empty', 'idle', 'hovered', 'focus-visible', 'disabled'],
+    states: ['idle', 'empty', 'hovered', 'focus-visible', 'disabled'],
     semantics: { disabled: { disabled: true, defaultValue: TOKENS } },
     scenarios: { idle: { defaultValue: TOKENS } },
     stateTarget: '.muxui-token-field',

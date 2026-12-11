@@ -20,7 +20,7 @@ export default {
     axes: [
       { name: 'Size', values: { sm: { size: 'sm' }, md: { size: 'md' }, lg: { size: 'lg' } }, default: 'md' },
       // An integer-like key sorts first in a JavaScript object, so 3 leads the values.
-      { name: 'NativeSize', values: { 'browser-default': {}, 3: { size: 3 } }, default: 'browser-default' },
+      { name: 'NativeSize', values: { 'browser-default': {}, 3: { size: 3 } }, order: ['browser-default', '3'], default: 'browser-default' },
       { name: 'Multiple', values: { false: {}, true: { multiple: true } } },
     ],
     rest: 'default',

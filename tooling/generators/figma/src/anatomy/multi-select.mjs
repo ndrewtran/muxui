@@ -13,6 +13,8 @@ export default {
     // showSearch and showFooter are booleans, so these are record axes; they change only the open popup.
     axes: [SIZE_AXIS, { name: 'Search', values: { true: {}, false: { showSearch: false } } }, { name: 'Footer', values: { true: {}, false: { showFooter: false } } }],
     rest: 'default',
+    // The library lists State after Size.
+    statePosition: 1,
     states: ['default', 'hovered', 'focus-visible', 'selected', 'disabled', 'invalid', 'open', ['open', 'selected'], ['open', 'empty'], 'open-minimal', ['invalid', 'focus-visible']],
     // No prop opens the popup (the trigger opens it), so the open states render the closed field.
     semantics: { selected: { defaultSelectedKeys: SELECTED }, disabled: { disabled: true }, invalid: { invalid: true }, open: {}, empty: { items: [] } },
@@ -51,7 +53,7 @@ export default {
       ...framedText('description', 'root', '.muxui-multi-select__description', { when: (variant) => !isInvalid(variant) }),
       ...framedText('error', 'root', '.muxui-multi-select__error', { when: isInvalid }),
     ],
-    preview: ['size=md,search=true,footer=true,state=default', 'size=md,search=true,footer=true,state=selected', 'size=md,search=true,footer=true,state=invalid', 'size=md,search=true,footer=true,state=disabled'],
+    preview: ['size=md,state=default,search=true,footer=true', 'size=md,state=selected,search=true,footer=true', 'size=md,state=invalid,search=true,footer=true', 'size=md,state=disabled,search=true,footer=true'],
     notes: [
       'The trigger shows the placeholder, or the selected count once options are selected; its chevron is a Foundations helper, left out.',
       'The open popup (search, options, footer) is not drawn: no prop opens it for a fixture, so the open states render the closed field.',
