@@ -6,24 +6,19 @@ const PILL = 'React rounds this circle with border-radius 50%, which no token na
 const SWITCH_THUMB = 'The library places the thumb beside the track; the generator nests it in the track, as the Switch record does, so auto layout positions it at either end. React sizes the thumb and track with component-local literals, which the library binds to variables of the same value.';
 const VALUE_GAP = 'React spaces the bar with layout/tight-gap; the library uses an unbound 5.188 px gap. Figma should bind it.';
 const VALUE_MARGIN = 'React separates the header with a layout/control-gap bottom margin; the library\'s Margin frame leaves its padding unbound. Figma should bind it.';
-const LABEL_COLOUR = 'React paints the value label with the progress label colour, which resolves to color/neutral-default-80 in the default mode; the library binds component/meter/label-foreground. React should use that token.';
 const OUTPUT_COLOUR = 'React paints the value with the progress value colour, which resolves to content/label-muted; the library binds color/neutral-70. React should use the library\'s token, or Figma rebind.';
-const TRACK_COLOUR = 'React paints the track with color/neutral-default-24 in the light scheme scope; the library binds component/meter/track-background. React should use that token.';
 const valuePins = (family, set) => {
   const header = `Margin / muxui-${family}__header > muxui-${family}__header`;
-  // Keys in sorted order, as the difference reports them.
-  const track = (fill) => ({ bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: [fill], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius' });
   return [
-    { family, set, field: 'layout.gap', library: 5.188, generator: 5.2, reason: VALUE_GAP, issue: 534 },
+    { family, set, field: 'layout.gap', library: 5.188, generator: 4, reason: VALUE_GAP, issue: 534 },
     { family, set, field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
     { family, set, field: 'bindings', library: null, generator: { itemSpacing: 'Size/layout/tight-gap' }, reason: VALUE_GAP, issue: 534 },
     { family, set, field: `bindings:Margin / muxui-${family}__header`, library: null, generator: { paddingBottom: 'Size/layout/control-gap' }, reason: VALUE_MARGIN, issue: 534 },
-    { family, set, field: `bindings:${header} > muxui-value-label > text[0]`, library: { fills: ['Colour/component/meter/label-foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/color/neutral-default-80'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: `${LABEL_COLOUR} ${noStyle('semantic.typography.body-size', 'Label/M')}`, issue: 534 },
+    { family, set, field: `bindings:${header} > muxui-value-label > text[0]`, library: { fills: ['Colour/component/meter/label-foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/meter/label-foreground'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.body-size', 'Label/M'), issue: 534 },
     { family, set, field: `bindings:${header} > muxui-value-output > text[0]`, library: { fills: ['Colour/color/neutral-70'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/label-muted'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/body-weight' }, reason: `${OUTPUT_COLOUR} ${noStyle('semantic.typography.small-size', 'Text/S')}`, issue: 534 },
-    { family, set, field: `bindings:muxui-${family}__track`, library: track('Colour/component/meter/track-background'), generator: track('Colour/color/neutral-default-24'), reason: TRACK_COLOUR, issue: 534 },
   ];
 };
-const MARKDOWN_HEIGHT = 'The library fixes the root at 560 by 430; the record\'s sample document renders 298 px tall, and the root takes that height.';
+const MARKDOWN_HEIGHT = 'The library fixes the root at 560 by 430; the record\'s sample document renders 306 px tall, and the root takes that height.';
 const MARKDOWN_PADDING = 'React pads this block with layout tokens; the library leaves its padding unbound. Figma should bind it.';
 const MARKDOWN_MARKER = 'The library draws each list marker as an ellipse; React\'s marker is the list item\'s ::marker, which the generator does not draw (a record has no ellipse part).';
 const MARKDOWN_STRONG = 'React leaves the strong text\'s weight to the browser\'s bold, which no token names, so no text style matches; the library uses Strong/M.';
@@ -38,6 +33,10 @@ const hugPins = (family, set, direction, sizing) => [
 const SAMPLE_WIDTH = 'The root hugs its sample text, which differs from the library\'s; the width follows whatever text a designer types.';
 const noStyle = (token, style) => `React sets this text with ${token}, which no text style binds, so the generator binds the font variables; the library uses the ${style} style. A React token change to the text style\'s tokens would remove this.`;
 const UNBOUND_HEIGHT = 'React sizes the square control with the same token on both axes; the library binds only the width and min height. Figma should bind the height.';
+const GRID = 'The library is not yet synced to the 4 px grid (#625).';
+const MODE_SWAP = 'React paints this with one token in light mode and another through a dark-scope rule; no library variable holds both values, so the compile binds the light token in every mode. One React token per mode, or a library variable with both values, would clear it.';
+const AVATAR_TINT = 'React tints the fallback with color-mix(in srgb, currentColor 5%, transparent), which no token names, so the fill stays unbound.';
+const SAMPLE_COLOUR = 'The swatch paints the colour it shows, the fixture\'s sample #4967d8, which is a value rather than a token, so the fill stays unbound.';
 
 export default Object.freeze([
   { family: 'icon-button', set: 'IconButton', field: 'instances', library: [{ path: ['muxui-button__label', 'muxui-icon-button__icon', 'svg'], of: 'foundations/Icon / svg@24' }], generator: [], reason: FOUNDATIONS, issue: 534 },
@@ -49,6 +48,7 @@ export default Object.freeze([
     generator: { bottomLeftRadius: 'Size/component/button/radius', bottomRightRadius: 'Size/component/button/radius', height: 'Size/component/button/min-height', itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/component/button/min-height', topLeftRadius: 'Size/component/button/radius', topRightRadius: 'Size/component/button/radius', width: 'Size/component/button/min-height' },
     reason: UNBOUND_HEIGHT, issue: 534,
   },
+  { family: 'icon-button', set: 'IconButton', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
 
   { family: 'badge', set: 'Badge', field: 'instances', library: [{ path: ['muxui-badge__icon', 'svg'], of: 'foundations/Icon / svg@24 [2]' }], generator: [], reason: FOUNDATIONS, issue: 534 },
   {
@@ -59,7 +59,7 @@ export default Object.freeze([
   },
   { family: 'badge', set: 'Badge', field: 'componentProperty:Icon', library: { name: 'Icon', type: 'INSTANCE_SWAP', default: 'foundations/Icon / svg@24 [2]' }, generator: null, reason: FOUNDATIONS, issue: 534 },
   { family: 'badge', set: 'Badge', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
-  { family: 'badge', set: 'Badge', field: 'layout.width', library: 89, generator: 60, reason: SAMPLE_WIDTH, issue: 534 },
+  { family: 'badge', set: 'Badge', field: 'layout.width', library: 89, generator: 61, reason: SAMPLE_WIDTH, issue: 534 },
   {
     family: 'badge', set: 'Badge', field: 'bindings',
     library: { bottomLeftRadius: 'Size/shape/radius-xs', bottomRightRadius: 'Size/shape/radius-xs', fills: ['Colour/component/taggroup/tag-background'], itemSpacing: 'Size/layout/dense-gap', paddingLeft: 'Size/layout/inset-tight', paddingRight: 'Size/layout/inset-tight', strokes: ['#000000'], topLeftRadius: 'Size/shape/radius-xs', topRightRadius: 'Size/shape/radius-xs' },
@@ -67,17 +67,21 @@ export default Object.freeze([
     reason: 'React\'s 1px transparent border keeps the box size and shows only in forced colours; the library draws it as a fully transparent literal black stroke, the generator draws no stroke. Figma should drop the stroke.', issue: 534,
   },
   { family: 'badge', set: 'Badge', field: 'bindings:muxui-badge__text > text[0]', library: { fills: ['Colour/component/taggroup/tag-foreground'], textStyle: 'Strong/XS' }, generator: { fills: ['Colour/component/taggroup/tag-foreground'], fontSize: 'Typography/typography/badge-size', fontWeight: 'Typography/typography/strong-font-weight' }, reason: noStyle('semantic.typography.badge-size', 'Strong/XS'), issue: 534 },
+  { family: 'badge', set: 'Badge', field: 'layout.padding', library: [0, 5.2, 0, 5.2], generator: [0, 4, 0, 4], reason: GRID, issue: 534 },
+  { family: 'badge', set: 'Badge', field: 'layout.height', library: 16, generator: 18, reason: GRID, issue: 534 },
   {
     family: 'avatar', set: 'Avatar', field: 'bindings',
     library: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/component/avatar/fallback-background'], height: 'Size/control/size-md', topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius', width: 'Size/control/size-md' },
     generator: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', height: 'Size/control/size-md', topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius', width: 'Size/control/size-md' },
     reason: 'React paints the disc as the current text colour at 5% (color-mix), which no token names, so the generator binds no fill; the library binds component/avatar/fallback-background. React should paint the disc with that token.', issue: 534,
   },
+  { family: 'avatar', set: 'Avatar', field: 'unbound:root.fills', library: null, generator: 'Painted colour color-mix(in srgb, currentColor 5%, transparent) has no token.', reason: AVATAR_TINT, issue: 534 },
   { family: 'link', set: 'Link', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'link', set: 'Link', field: 'layout.width', library: 63, generator: 31, reason: SAMPLE_WIDTH, issue: 534 },
   { family: 'link', set: 'Link', field: 'bindings:text[0]', library: { fills: ['Colour/content/link'], textStyle: 'Text/M/Underline' }, generator: { fills: ['Colour/content/link'], textStyle: 'Text/M' }, reason: 'React underlines the link with text-decoration, which the generator does not carry into the text style; the library uses Text/M/Underline. The generator should pick the underlined style.', issue: 534 },
+  { family: 'link', set: 'Link', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
   { family: 'toggle-button', set: 'ToggleButton', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
-  { family: 'toggle-button', set: 'ToggleButton', field: 'layout.width', library: 52, generator: 80, reason: SAMPLE_WIDTH, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'layout.width', library: 52, generator: 84, reason: SAMPLE_WIDTH, issue: 534 },
   {
     family: 'toggle-button', set: 'ToggleButton', field: 'bindings',
     library: { bottomLeftRadius: 'Size/control/radius', bottomRightRadius: 'Size/control/radius', itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/control/size-md', paddingLeft: 'Size/layout/inset-medium', paddingRight: 'Size/layout/inset-medium', topLeftRadius: 'Size/control/radius', topRightRadius: 'Size/control/radius' },
@@ -85,7 +89,31 @@ export default Object.freeze([
     reason: 'React\'s minimum height is calc(control/size-md + the group divider), which the generator cannot bind to one variable; the library binds control/size-md.', issue: 534,
   },
   { family: 'toggle-button', set: 'ToggleButton', field: 'bindings:text[0]', library: { fills: ['Colour/content/label-muted'], textStyle: 'Label/M' }, generator: { fills: ['Colour/content/label-muted'], fontSize: 'Typography/typography/label-m-font-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.control-weight', 'Label/M'), issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-top-color', library: null, generator: { 'light+comfortable': 'semantic.content.label-muted', 'light+compact': 'semantic.content.label-muted', 'dark+comfortable': 'semantic.color.neutral-22', 'dark+compact': 'semantic.color.neutral-22' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-right-color', library: null, generator: { 'light+comfortable': 'semantic.content.label-muted', 'light+compact': 'semantic.content.label-muted', 'dark+comfortable': 'semantic.color.neutral-22', 'dark+compact': 'semantic.color.neutral-22' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-bottom-color', library: null, generator: { 'light+comfortable': 'semantic.content.label-muted', 'light+compact': 'semantic.content.label-muted', 'dark+comfortable': 'semantic.color.neutral-22', 'dark+compact': 'semantic.color.neutral-22' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-left-color', library: null, generator: { 'light+comfortable': 'semantic.content.label-muted', 'light+compact': 'semantic.content.label-muted', 'dark+comfortable': 'semantic.color.neutral-22', 'dark+compact': 'semantic.color.neutral-22' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-top-color', library: null, generator: { 'light+comfortable': 'semantic.content.default', 'light+compact': 'semantic.content.default', 'dark+comfortable': 'semantic.color.neutral-28', 'dark+compact': 'semantic.color.neutral-28' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-right-color', library: null, generator: { 'light+comfortable': 'semantic.content.default', 'light+compact': 'semantic.content.default', 'dark+comfortable': 'semantic.color.neutral-28', 'dark+compact': 'semantic.color.neutral-28' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-bottom-color', library: null, generator: { 'light+comfortable': 'semantic.content.default', 'light+compact': 'semantic.content.default', 'dark+comfortable': 'semantic.color.neutral-28', 'dark+compact': 'semantic.color.neutral-28' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-left-color', library: null, generator: { 'light+comfortable': 'semantic.content.default', 'light+compact': 'semantic.content.default', 'dark+comfortable': 'semantic.color.neutral-28', 'dark+compact': 'semantic.color.neutral-28' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-top-color', library: null, generator: { 'light+comfortable': 'semantic.color.neutral-80-fg', 'light+compact': 'semantic.color.neutral-80-fg', 'dark+comfortable': 'semantic.color.neutral-80', 'dark+compact': 'semantic.color.neutral-80' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-right-color', library: null, generator: { 'light+comfortable': 'semantic.color.neutral-80-fg', 'light+compact': 'semantic.color.neutral-80-fg', 'dark+comfortable': 'semantic.color.neutral-80', 'dark+compact': 'semantic.color.neutral-80' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-bottom-color', library: null, generator: { 'light+comfortable': 'semantic.color.neutral-80-fg', 'light+compact': 'semantic.color.neutral-80-fg', 'dark+comfortable': 'semantic.color.neutral-80', 'dark+compact': 'semantic.color.neutral-80' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-left-color', library: null, generator: { 'light+comfortable': 'semantic.color.neutral-80-fg', 'light+compact': 'semantic.color.neutral-80-fg', 'dark+comfortable': 'semantic.color.neutral-80', 'dark+compact': 'semantic.color.neutral-80' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-top-color', library: null, generator: { 'light+comfortable': 'semantic.content.muted', 'light+compact': 'semantic.content.muted', 'dark+comfortable': 'semantic.color.neutral-22', 'dark+compact': 'semantic.color.neutral-22' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-right-color', library: null, generator: { 'light+comfortable': 'semantic.content.muted', 'light+compact': 'semantic.content.muted', 'dark+comfortable': 'semantic.color.neutral-22', 'dark+compact': 'semantic.color.neutral-22' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-bottom-color', library: null, generator: { 'light+comfortable': 'semantic.content.muted', 'light+compact': 'semantic.content.muted', 'dark+comfortable': 'semantic.color.neutral-22', 'dark+compact': 'semantic.color.neutral-22' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-left-color', library: null, generator: { 'light+comfortable': 'semantic.content.muted', 'light+compact': 'semantic.content.muted', 'dark+comfortable': 'semantic.color.neutral-22', 'dark+compact': 'semantic.color.neutral-22' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-top-color', library: null, generator: { 'light+comfortable': 'semantic.content.strong', 'light+compact': 'semantic.content.strong', 'dark+comfortable': 'semantic.color.neutral-28', 'dark+compact': 'semantic.color.neutral-28' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-right-color', library: null, generator: { 'light+comfortable': 'semantic.content.strong', 'light+compact': 'semantic.content.strong', 'dark+comfortable': 'semantic.color.neutral-28', 'dark+compact': 'semantic.color.neutral-28' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-bottom-color', library: null, generator: { 'light+comfortable': 'semantic.content.strong', 'light+compact': 'semantic.content.strong', 'dark+comfortable': 'semantic.color.neutral-28', 'dark+compact': 'semantic.color.neutral-28' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'modeConsistency:focus-outline.border-left-color', library: null, generator: { 'light+comfortable': 'semantic.content.strong', 'light+compact': 'semantic.content.strong', 'dark+comfortable': 'semantic.color.neutral-28', 'dark+compact': 'semantic.color.neutral-28' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'layout.padding', library: [0, 14, 0, 14], generator: [0, 16, 0, 16], reason: GRID, issue: 534 },
   { family: 'checkbox-field', set: 'CheckboxField', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  { family: 'checkbox-field', set: 'CheckboxField', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
+  { family: 'checkbox-field', set: 'CheckboxField', field: 'layout.height', library: 61, generator: 60, reason: GRID, issue: 534 },
   { family: 'radio-field', set: 'RadioField', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_SIZE, issue: 534 },
   {
     family: 'radio-field', set: 'RadioField', field: 'bindings:muxui-radio-field__button > muxui-radio-field__indicator',
@@ -93,6 +121,8 @@ export default Object.freeze([
     generator: { fills: ['Colour/color/neutral-10'], strokes: ['Colour/color/neutral-40'] },
     reason: PILL, issue: 534,
   },
+  { family: 'radio-field', set: 'RadioField', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
+  { family: 'radio-field', set: 'RadioField', field: 'layout.height', library: 61, generator: 60, reason: GRID, issue: 534 },
   {
     family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch > ::before',
     library: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/color/neutral-20'], strokes: ['Colour/color/neutral-30'], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius', width: 'Size/control/size-lg' },
@@ -117,14 +147,18 @@ export default Object.freeze([
     reason: 'React pads the tooltip, which the record draws on its content frame since the root has no auto layout; the library binds no padding there. Figma should bind it.', issue: 534,
   },
   { family: 'tooltip', set: 'Tooltip', field: 'bindings:muxui-tooltip__scope > text[0]', library: { fills: ['Colour/content/on-solid'], textStyle: 'Label/XS' }, generator: { fills: ['Colour/content/on-solid'], fontSize: 'Typography/typography/tiny-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.tiny-size', 'Label/XS'), issue: 534 },
+  { family: 'tooltip', set: 'Tooltip', field: 'layout.height', library: 26, generator: 24, reason: GRID, issue: 534 },
   ...valuePins('progress-bar', 'ProgressBar'),
   ...valuePins('meter', 'Meter'),
   { family: 'progress-circle', set: 'ProgressCircle', field: 'instances', library: [{ path: ['muxui-progress-circle__track'], of: 'foundations/Icon / muxui-progress-circle__track@48 [5]' }], generator: [], reason: FOUNDATIONS, issue: 534 },
   { family: 'progress-circle', set: 'ProgressCircle', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'progress-circle', set: 'ProgressCircle', field: 'bindings:muxui-progress-circle__label > text[0]', library: { fills: ['Colour/color/neutral-80'], textStyle: 'Label/S' }, generator: { fills: ['Colour/color/neutral-80'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.small-size and control-weight', 'Label/S'), issue: 534 },
+  { family: 'progress-circle', set: 'ProgressCircle', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
+  { family: 'progress-circle', set: 'ProgressCircle', field: 'layout.height', library: 78, generator: 76, reason: GRID, issue: 534 },
   { family: 'skeleton', set: 'Skeleton', field: 'layout.height', library: 320, generator: 122, reason: 'The library draws the composition in a 384 by 320 frame; React\'s group is the caller\'s layout box and is as tall as its shapes.', issue: 534 },
   { family: 'group', set: 'Group', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
-  { family: 'form', set: 'Form', field: 'layout.height', library: 128, generator: 130, reason: 'The library\'s stack is 2 px shorter than the rendered form at this width; where Figma loses the height (likely text-style line heights, as for Input) needs checking in the library.', issue: 534 },
+  { family: 'group', set: 'Group', field: 'layout.gap', library: 9.9, generator: 12, reason: GRID, issue: 534 },
+  { family: 'form', set: 'Form', field: 'layout.height', library: 128, generator: 131, reason: 'The library\'s stack is 3 px shorter than the rendered form at this width; where Figma loses the height (likely text-style line heights, as for Input) needs checking in the library.', issue: 534 },
   {
     family: 'form', set: 'Form', field: 'bindings:Field > muxui-field-input',
     library: { bottomLeftRadius: 'Size/shape/option-radius', bottomRightRadius: 'Size/shape/option-radius', fills: ['Colour/field/background'], minHeight: 'Size/control/size-md', topLeftRadius: 'Size/shape/option-radius', topRightRadius: 'Size/shape/option-radius' },
@@ -132,8 +166,9 @@ export default Object.freeze([
     reason: 'React pads the input with the field inset token (layout/inset-small); the library\'s horizontal padding is unbound. Figma should bind it.', issue: 534,
   },
   { family: 'form', set: 'Form', field: 'bindings:Field > muxui-field-label > text[0]', library: { fills: ['Colour/component/textfield/label'], textStyle: 'Label/S' }, generator: { fills: ['Colour/component/textfield/label'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.small-size and control-weight', 'Label/S'), issue: 534 },
+  { family: 'form', set: 'Form', field: 'layout.gap', library: 19.8, generator: 20, reason: GRID, issue: 534 },
   { family: 'file-trigger', set: 'FileTrigger', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
-  { family: 'file-trigger', set: 'FileTrigger', field: 'layout.width', library: 123, generator: 127, reason: SAMPLE_WIDTH, issue: 534 },
+  { family: 'file-trigger', set: 'FileTrigger', field: 'layout.width', library: 123, generator: 131, reason: SAMPLE_WIDTH, issue: 534 },
   {
     family: 'file-trigger', set: 'FileTrigger', field: 'bindings:CSS shadow 0 · inside',
     library: { bottomLeftRadius: 'Size/component/button/radius', bottomRightRadius: 'Size/component/button/radius', strokes: ['#0a0d12'], topLeftRadius: 'Size/component/button/radius', topRightRadius: 'Size/component/button/radius' },
@@ -141,8 +176,12 @@ export default Object.freeze([
     reason: 'The library draws an edge shadow as a rectangle layer with a literal stroke; the record has no such layer, and the generator draws no effect for the root\'s box shadow.', issue: 534,
   },
   { family: 'file-trigger', set: 'FileTrigger', field: 'bindings:Trigger content > text[0]', library: { fills: ['Colour/component/button/foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/button/foreground'], fontSize: 'Typography/typography/label-m-font-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.control-weight', 'Label/M'), issue: 534 },
+  { family: 'file-trigger', set: 'FileTrigger', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
+  { family: 'file-trigger', set: 'FileTrigger', field: 'layout.padding', library: [0, 14, 0, 14], generator: [0, 16, 0, 16], reason: GRID, issue: 534 },
   { family: 'drop-zone', set: 'DropZone', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'drop-zone', set: 'DropZone', field: 'bindings:Drop content > text[0]', library: { fills: ['Colour/content/muted'], textStyle: 'Text/M' }, generator: { fills: ['Colour/content/muted'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/text-font-weight' }, reason: noStyle('semantic.typography.body-size', 'Text/M'), issue: 534 },
+  { family: 'drop-zone', set: 'DropZone', field: 'modeConsistency:root.background-color', library: null, generator: { 'light+comfortable': 'component.dropzone.drop-target-background', 'light+compact': 'component.dropzone.drop-target-background', 'dark+comfortable': 'semantic.surface.canvas', 'dark+compact': 'semantic.surface.canvas' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'drop-zone', set: 'DropZone', field: 'layout.padding', library: [19.8, 19.8, 19.8, 19.8], generator: [20, 20, 20, 20], reason: GRID, issue: 534 },
   { family: 'breadcrumbs', set: 'Breadcrumbs', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   ...['::after', '::after [2]'].map((separator) => ({
     family: 'breadcrumbs', set: 'Breadcrumbs', field: `bindings:Items > muxui-breadcrumbs__item > ${separator}`, library: null,
@@ -160,6 +199,8 @@ export default Object.freeze([
     reason: noStyle('semantic.typography.body-size', 'Text/M'), issue: 534,
   })),
   { family: 'breadcrumbs', set: 'Breadcrumbs', field: 'bindings:Items > muxui-breadcrumbs__item > muxui-breadcrumbs__current > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Strong/M' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/strong-font-weight' }, reason: noStyle('semantic.typography.body-size', 'Strong/M'), issue: 534 },
+  { family: 'breadcrumbs', set: 'Breadcrumbs', field: 'modeConsistency:separator-1-text.color', library: null, generator: { 'light+comfortable': 'semantic.color.neutral-default-40', 'light+compact': 'semantic.color.neutral-default-40', 'dark+comfortable': 'semantic.color.neutral-default-70', 'dark+compact': 'semantic.color.neutral-default-70' }, reason: MODE_SWAP, issue: 534 },
+  { family: 'breadcrumbs', set: 'Breadcrumbs', field: 'modeConsistency:separator-2-text.color', library: null, generator: { 'light+comfortable': 'semantic.color.neutral-default-40', 'light+compact': 'semantic.color.neutral-default-40', 'dark+comfortable': 'semantic.color.neutral-default-70', 'dark+compact': 'semantic.color.neutral-default-70' }, reason: MODE_SWAP, issue: 534 },
   { family: 'disclosure', set: 'Disclosure', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'disclosure', set: 'Disclosure', field: 'bindings', library: { strokes: ['Colour/border/subtle'] }, generator: null, reason: 'A lone Disclosure is its parent\'s last child, which React draws without its bottom border (.muxui-disclosure:last-child); the library strokes the root with border/subtle.', issue: 534 },
   {
@@ -169,7 +210,7 @@ export default Object.freeze([
     reason: 'React\'s block padding is a calc() that centres one line in the minimum height, which the generator draws by centring; the library binds layout/navigation-inset-inline.', issue: 534,
   },
   { family: 'disclosure', set: 'Disclosure', field: 'bindings:muxui-disclosure__trigger > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Label/M' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.body-size and control-weight', 'Label/M'), issue: 534 },
-  { family: 'markdown', set: 'Markdown', field: 'layout.height', library: 430, generator: 298, reason: MARKDOWN_HEIGHT, issue: 534 },
+  { family: 'markdown', set: 'Markdown', field: 'layout.height', library: 430, generator: 306, reason: MARKDOWN_HEIGHT, issue: 534 },
   { family: 'markdown', set: 'Markdown', field: 'bindings:Document content > muxui-markdown__blockquote', library: { fills: ['Colour/color/neutral-10'], strokes: ['Colour/color/color-40'] }, generator: { fills: ['Colour/color/neutral-10'], paddingBottom: 'Size/layout/inset-medium', paddingLeft: 'Size/layout/inset-large', paddingRight: 'Size/layout/inset-large', paddingTop: 'Size/layout/inset-medium', strokes: ['Colour/color/color-40'] }, reason: MARKDOWN_PADDING, issue: 534 },
   { family: 'markdown', set: 'Markdown', field: 'bindings:Document content > muxui-markdown__code-block', library: { bottomLeftRadius: 'Size/control/radius', bottomRightRadius: 'Size/control/radius', fills: ['Colour/color/neutral-10'], strokes: ['Colour/color/neutral-20'], topLeftRadius: 'Size/control/radius', topRightRadius: 'Size/control/radius' }, generator: { bottomLeftRadius: 'Size/control/radius', bottomRightRadius: 'Size/control/radius', fills: ['Colour/color/neutral-10'], paddingBottom: 'Size/layout/inset-medium', paddingLeft: 'Size/layout/inset-medium', paddingRight: 'Size/layout/inset-medium', paddingTop: 'Size/layout/inset-medium', strokes: ['Colour/color/neutral-20'], topLeftRadius: 'Size/control/radius', topRightRadius: 'Size/control/radius' }, reason: MARKDOWN_PADDING, issue: 534 },
   { family: 'markdown', set: 'Markdown', field: 'bindings:Document content > muxui-markdown__code-block > muxui-markdown__code-block-content > text[0]', library: { fills: ['Colour/color/neutral-90'], textStyle: 'Mono/S' }, generator: { fills: ['Colour/color/neutral-90'], fontSize: 'Typography/typography/mono-s-font-size', fontWeight: 'Typography/typography/text-font-weight' }, reason: noStyle('semantic.typography.mono-s-font-size with text-font-weight', 'Mono/S'), issue: 534 },
@@ -182,7 +223,15 @@ export default Object.freeze([
   { family: 'text', set: 'Text', field: 'variantCount', library: 52, generator: 100, reason: SPARSE, issue: 534 },
   { family: 'image', set: 'Image', field: 'variantCount', library: 21, generator: 40, reason: SPARSE, issue: 534 },
   { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch', library: { itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/control/size-md' }, generator: { itemSpacing: 'Size/layout/inset-tiny', minHeight: 'Size/control/size-md' }, reason: 'React reserves the track in the start padding and spaces the label from it by layout/inset-tiny; the record draws the track as a child with that spacing, as the Switch record does. The library binds layout/control-gap, the CSS gap, which separates nothing in React.', issue: 534 },
+  { family: 'switch-field', set: 'SwitchField', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
+  { family: 'switch-field', set: 'SwitchField', field: 'layout.height', library: 61, generator: 60, reason: GRID, issue: 534 },
   ...hugPins('skeleton', 'Skeleton', 'VERTICAL', ['HUG', 'HUG']),
   ...hugPins('tooltip', 'Tooltip', 'HORIZONTAL', ['HUG', 'HUG']),
   ...hugPins('markdown', 'Markdown', 'VERTICAL', ['FIXED', 'HUG']),
-]);
+
+  { family: 'button', set: 'Button', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
+  { family: 'button', set: 'Button', field: 'layout.padding', library: [0, 14, 0, 14], generator: [0, 16, 0, 16], reason: GRID, issue: 534 },
+  { family: 'checkbox', set: 'Checkbox', field: 'layout.gap', library: 9.9, generator: 12, reason: GRID, issue: 534 },
+  { family: 'color-swatch', set: 'ColorSwatch', field: 'unbound:root.fills', library: null, generator: 'Painted colour rgb(73, 103, 216) has no token.', reason: SAMPLE_COLOUR, issue: 534 },
+  { family: 'meter', set: 'Meter', field: 'layout.height', library: 42, generator: 40, reason: GRID, issue: 534 },
+  { family: 'progress-bar', set: 'ProgressBar', field: 'layout.height', library: 42, generator: 40, reason: GRID, issue: 534 },]);
