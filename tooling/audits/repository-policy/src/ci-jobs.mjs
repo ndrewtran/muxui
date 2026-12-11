@@ -22,12 +22,13 @@ export const LIMITS = Object.freeze({
   task: 35_000,
   // A command that is a CI job on its own (generation identity measures 40-67 s).
   single: 75_000,
-  // The Figma Chrome measurements (about 75 s). They run only where MUXUI_CHROME_EXECUTABLE is given, today the local run.
-  figmaMeasure: 120_000,
-  // Files CI has measured over the task limit: the playground browser file (36-40 s alone) and the catalog example
-  // types (60 s beside two other files).
+  // The Figma Chrome measurements (64-76 s here). They run only where MUXUI_CHROME_EXECUTABLE is given, today the local
+  // run, where this doubles to the 120 s they need; CI gives no Chrome path, so the file skips there.
+  figmaMeasure: 60_000,
+  // Files CI has measured over the task limit: the playground browser file (36-46 s alone) and the catalog example
+  // types (60 s beside two other files). Each is a job of its own, so its limit plus setup must stay under two minutes.
   playgroundBrowser: 60_000,
-  catalogExamplesTypes: 90_000,
+  catalogExamplesTypes: 75_000,
   storybookStart: 35_000,
   docsBuild: 90_000,
   // The release pack and the Node 26 consumer, inside a 4-minute job (a named exception).
