@@ -816,8 +816,8 @@ function canonicalRuns(input: readonly Run[], heading: boolean): Run[] {
 
 type Style = { readonly bold: string; readonly italic: string; readonly strike: string; readonly alternate: boolean; readonly reopen: boolean; readonly apart: boolean };
 // `reopens` notes a boundary where a reopening style would differ, so that one is tried only where it can differ, and
-// `ties` one where strike opens and closes with another mark, so that `flip`, which places strike the other way there,
-// is tried only where it can differ.
+// `ties` one where strike opens and closes with another mark and `flip` would place it the other way, so that `flip` is
+// tried only where it can differ.
 type WriteState = { readonly out: string[]; lineStart: boolean; readonly style: Style; readonly flip: boolean; reopens: boolean; ties: boolean };
 // `**` and `*` by default; `__` or `_` where a delimiter would otherwise fuse with a closing one beside it. An underscore
 // cannot open or close inside a word, so the fourth style keeps the asterisks side by side, which CommonMark can still
@@ -918,8 +918,8 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
   // rather than `**~~*b*c~~**`, which one widely used renderer (marked) leaves literal. Strike opens inside the other mark
   // where that renderer misreads the strike-first form instead: after italic of the same delimiter character, which keeps
   // `***~~` in one run, and inside bold where italic opens with them, closes before punctuation or a link, and is open
-  // again at their end, as in `**~~*b*,*d*~~**`. Each choice is checked against the renderer in the tests. `flip` swaps every choice, for a word
-  // that reads back only with strike the other way.
+  // again at their end, as in `**~~*b*,*d*~~**`. Each choice is checked against the renderer in the tests. `flip` places
+  // strike the other way, for a word that reads back only so.
   const order = (index: number, open: readonly number[]) => {
     const opening = plans.map((_, plan) => plan).filter((plan) => ends[plan][index] >= 0 && !open.includes(plan));
     // Plans are in mark order, so strike sorts last of the marks that end with it.
@@ -929,7 +929,6 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
     let first = at;
     while (first > 0 && ends[opening[first - 1]][index] === end) first -= 1;
     if (first === at) return opening;
-    state.ties = true;
     const character = (plan: number) => state.style[plans[plan].mark].charAt(0);
     const other = opening[first];
     const italic = plans.findIndex(({ mark }) => mark === 'italic');
@@ -938,7 +937,12 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
       || (plans[other].mark === 'bold' && italic >= 0 && !open.includes(italic) && ends[italic][index] >= 0 && ends[italic][index] < end && ends[italic][end] >= 0
         && classOf(firstWritten(runs, units[ends[italic][index] + 1])) !== OTHER)
     );
-    if (inside === state.flip) opening.splice(first, 0, ...opening.splice(at, 1));
+    // Placed the other way, strike opens inside bold, or inside italic where no bold is open or opening around them: there
+    // the renderer can leave `*~~` literal, as in `d***e*, *~~.~~***`.
+    const bold = plans.findIndex(({ mark }) => mark === 'bold');
+    const inward = at - first === 1 && (plans[other].mark === 'bold' || (first === 0 && !open.includes(bold)));
+    state.ties ||= inside || inward;
+    if (!(state.flip ? !inside && inward : inside)) opening.splice(first, 0, ...opening.splice(at, 1));
     return opening;
   };
   // Between two letters, delimiters flank only where a closing one comes first and an opening one last. True where with
@@ -1031,7 +1035,7 @@ function writeRuns(runs: readonly Run[], heading: boolean, lineStart: boolean, d
       : run)));
     const apart = drop.length === 0 && target.some((run) => run.kind === 'text' && run.link !== null && (run.bold || run.italic || run.strike));
     const styles = drop.length === 0 ? [...STYLES, ...REOPENING, ...(apart ? APART : [])] : STYLES.slice(0, 1);
-    // Every style again with strike placed the other way, where some style placed it.
+    // Every style again with strike placed the other way, where some style could place it so.
     let ties = false;
     for (const flip of [false, true]) {
       if (flip && !ties) break;

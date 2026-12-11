@@ -395,6 +395,16 @@ test('strike opens inside bold or italic where Mux UI\'s Markdown would misread 
     roundTrip(markdown, value);
     assert.equal(rendered(markdown), styled(value), markdown);
   }
+  // Placed the other way, strike never opens inside italic that opens with it inside bold, as `d***e*, *~~.~~***`, which
+  // the renderer leaves with `*` literal: the word loses its italic instead, and renders as it reads.
+  for (const [value, markdown] of [
+    [doc(p(t('d'), t('e', bold, italic), t(', ', bold), t('.', bold, italic, strike))), 'd**e, ~~.~~**'],
+    [doc(p(t('d'), t('e', bold, italic), t(' ', bold), t(',', bold, italic, strike), t('.'))), 'd**e ~~,~~**.'],
+    [doc(p(t('a'), t('b', bold, italic), t(' ', bold), t('b', link(href), bold, italic, strike))), 'a**b ~~[b](https://example.org/)~~**'],
+  ]) {
+    assert.equal(toMarkdown(value), markdown);
+    assert.equal(rendered(markdown), styled(fromMarkdown(markdown)), markdown);
+  }
 });
 
 test('every word of two or three runs that share bold, italic or strike with their neighbours reads back with every mark', () => {
