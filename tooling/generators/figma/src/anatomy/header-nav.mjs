@@ -30,8 +30,8 @@ export default {
     semantics: { current: { children: children('desktop', 1) } },
     scenarios: { closed: {}, open: {} },
     targets: { close: '.muxui-header-nav__mobile-trigger' },
-    // Hover and focus land on the second link, which is not current.
-    stateTarget: navButton(2),
+    // Hover and focus land on the second link, which is not current; on mobile, on the drawer trigger.
+    stateTarget: (variant) => (isDesktop(variant) ? navButton(2) : '.muxui-header-nav__mobile-trigger'),
     // The library's 16 variants: each variant's desktop states and its mobile drawer states.
     exclude: (variant) => {
       const desktopState = ['default', 'hovered', 'focus-visible', 'current'].includes(variant.state);

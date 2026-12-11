@@ -74,8 +74,8 @@ export default {
     states: ['selected', 'unselected', 'mixed', 'hovered', 'focus-visible', 'pending', 'disabled', 'empty'],
     semantics: { mixed: { defaultSelectedIds: ['removed'] }, pending: { pending: true }, disabled: { disabled: true }, empty: { rows: [] } },
     scenarios: { unselected: { defaultSelectedIds: [] } },
-    // Hover lights the first row; focus rings the scrolling viewport, which takes focus.
-    stateTarget: (variant) => (variant.state === 'focus-visible' ? '.muxui-data-diff__viewport' : '.muxui-data-diff__body > .muxui-data-diff__row:nth-child(1)'),
+    // Hover lights the first row; focus rings the scrolling viewport, which takes focus and is there without rows too.
+    stateTarget: (variant) => (variant.state === 'hovered' ? '.muxui-data-diff__body > .muxui-data-diff__row:nth-child(1)' : '.muxui-data-diff__viewport'),
     fixture: { label: 'Label', description: 'Description', columns, rows, onApply: '$noop' },
     properties: [
       { name: 'Label', type: 'TEXT', part: 'title-text' },
