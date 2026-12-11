@@ -27,7 +27,7 @@ npm provenance names each release's source commit; see `docs/releasing.md`.
 - `@muxui/tokens`: token transforms. Token data ships inside the catalog bundle.
 - The catalog compiler and the tooling authoring entry: workspace only.
 - `apps/docs` (Astro Starlight), `apps/react-storybook`, `apps/scale` (theme
-  editor), `apps/react-playground`, `tooling/generators/figma`.
+  editor), `tooling/generators/figma`.
 
 ## Prerelease posture
 

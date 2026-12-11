@@ -1,5 +1,5 @@
-// Promise 5 of the committed declaration reference, the compiler agrees with what it says, set up once for the
-// TypeScript 6 and TypeScript 7 test files so the two cannot drift apart.
+// Promise 5 of the committed declaration reference, the compiler agrees with what it says, run by
+// declaration-reference-typescript7.test.mjs.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { realInputs } from './reference-inputs.mjs';

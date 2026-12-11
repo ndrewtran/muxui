@@ -4,9 +4,11 @@ import { awaitFontsAndFrames, browserEngines, holdFileChooserInterception, launc
 
 // A FileTrigger inside a disabled DropZone, or inside an enabled zone within a disabled one, is disabled with it,
 // whatever its own disabled prop says: Tab skips it, whatever its child, a press never opens the picker, and it is
-// announced as disabled. It dims once, with the zone, and under forced colours a disabled FileTrigger, in a zone or
-// not, draws in GrayText at full opacity. Re-enabling the zone gives each trigger back its own state. Runs in every
-// engine named by MUXUI_BROWSER_ENGINES (see harness.mjs); the forced-colour test skips engines without it.
+// announced as disabled. It dims once, with the zone, and under forced colours a disabled DropZone and a disabled
+// FileTrigger, in a zone or not, draw in GrayText at full opacity, so they read as disabled beside an enabled zone and
+// trigger. Re-enabling the zone gives each trigger back its own state. Runs in every engine named by
+// MUXUI_BROWSER_ENGINES (see harness.mjs); the forced-colour test skips engines without it. Each Mux UI scheme runs
+// under the matching system palette, so GrayText is read in both.
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -44,7 +46,9 @@ const entry = `import React from 'react';
           h(FileTrigger, { onSelect: record('nested') }, 'Nested images'))),
       h('button', { id: 'after', tabIndex: 0 }, 'After'),
       h(FileTrigger, { disabled: true }, h('button', null, 'Standalone disabled')),
-      h(FileTrigger, null, h('button', null, 'Standalone enabled')));
+      h(FileTrigger, null, h('button', null, 'Standalone enabled')),
+      // An enabled zone, after After so the Tab walks never reach it, for the forced-colour contrast.
+      h(DropZone, { 'aria-label': 'Enabled upload' }, 'Drop files here'));
   }
   createRoot(document.getElementById('root')).render(h(Scenario));
   document.documentElement.dataset.ready = 'true';`;
@@ -167,7 +171,7 @@ for (const engine of browserEngines()) {
     }
   });
 
-  test(`a disabled FileTrigger takes GrayText at full opacity under forced colours in ${engine}`, { timeout: 60_000, skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, async () => {
+  test(`a disabled DropZone and FileTrigger take GrayText at full opacity under forced colours in ${engine}`, { timeout: 60_000, skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, async () => {
     const browser = await launchBrowser(engine);
     try {
       for (const scheme of ['light', 'dark']) {
@@ -184,13 +188,29 @@ for (const engine of browserEngines()) {
               const style = getComputedStyle(node);
               return { text: style.color, edge: style[edge], opacity: style.opacity };
             };
+            // The outer, disabled zone renders first and the enabled zone last.
+            const zones = [...document.querySelectorAll('.muxui-drop-zone')];
+            const zone = (node) => {
+              const style = getComputedStyle(node);
+              return { text: style.color, edge: style.borderTopColor, edgeStyle: style.borderTopStyle, opacity: style.opacity, disabled: node.hasAttribute('data-muxui-state-disabled') };
+            };
             return {
               grayText,
+              zones: [zone(zones[0]), zone(zones.at(-1))],
               zoned: [paint('Choose images', 'outlineColor'), paint('Browse', 'borderTopColor')],
               standalone: paint('Standalone disabled', 'borderTopColor'),
               enabled: paint('Standalone enabled', 'borderTopColor'),
             };
           });
+          const [disabledZone, enabledZone] = read.zones;
+          assert.deepEqual([disabledZone.disabled, enabledZone.disabled], [true, false], 'the outer zone is disabled and the last one enabled');
+          assert.deepEqual(
+            { text: disabledZone.text, edge: disabledZone.edge, edgeStyle: disabledZone.edgeStyle, opacity: disabledZone.opacity },
+            { text: read.grayText, edge: read.grayText, edgeStyle: 'dashed', opacity: '1' },
+            `in ${scheme} the disabled zone is GrayText at full opacity with a dashed edge`,
+          );
+          assert.notEqual(enabledZone.text, read.grayText, `in ${scheme} the enabled zone's text is not GrayText`);
+          assert.notEqual(enabledZone.edge, read.grayText, `in ${scheme} the enabled zone's edge is not GrayText`);
           const expected = { text: read.grayText, edge: read.grayText, opacity: '1' };
           assert.deepEqual(read.zoned, [expected, expected], `in ${scheme} the triggers in the disabled zone are GrayText at full opacity`);
           assert.deepEqual(read.standalone, expected, `in ${scheme} a FileTrigger disabled by its own prop is GrayText at full opacity`);

@@ -84,3 +84,27 @@ test('public Switch bundle retains its required private motion edge', async () =
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+// Shiki stays bundled here (only the runtime packages above are external), so its engine and grammars are seen to stay
+// behind dynamic chunks.
+test('CodeBlock bundle keeps Shiki engine and grammars behind dynamic chunks', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'muxui-code-block-bundle-'));
+  try {
+    const entry = join(directory, 'entry.mjs');
+    await writeFile(entry, `export { CodeBlock } from ${JSON.stringify(publicEntry)};\n`);
+    const result = await build({ configFile: false, logLevel: 'silent', root: directory, build: { write: false, rollupOptions: {
+      input: entry, external: externalRuntime, preserveEntrySignatures: 'strict', output: { format: 'es' },
+    } } });
+    const chunks = outputChunks(result);
+    const initial = chunks.find((chunk) => chunk.isEntry);
+    assert.ok(initial.exports.includes('CodeBlock'));
+    const shikiModules = (chunk) => Object.entries(chunk.modules).filter(([id, module]) => /node_modules\/\.pnpm\/(?:shiki|@shikijs\+)/u.test(id) && module.renderedLength > 0);
+    assert.equal(shikiModules(initial).length, 0);
+    assert.ok(initial.dynamicImports.length > 0);
+    assert.ok(chunks.some((chunk) => chunk !== initial && shikiModules(chunk).some(([id]) => /engine-oniguruma/u.test(id))));
+    assert.ok(chunks.some((chunk) => chunk !== initial && shikiModules(chunk).some(([id]) => /langs.*typescript/u.test(id))));
+    assert.ok(chunks.flatMap(shikiModules).every(([id]) => !/\/shiki\/dist\/bundle-full/u.test(id)));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

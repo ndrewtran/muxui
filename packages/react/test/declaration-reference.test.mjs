@@ -8,7 +8,7 @@
 //   4. It agrees with the catalog's web.react API wherever both speak, and every difference is explained.
 //   5. The compiler agrees with what it says: alternatives, optionality, `never` against not declared, literal
 //      values, refs, native envelopes and generic arity.
-//   Promise 5 is in declaration-reference-typescript7.test.mjs and declaration-reference-typescript6.test.mjs.
+//   Promise 5 is in declaration-reference-typescript7.test.mjs.
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
