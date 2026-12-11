@@ -46,10 +46,10 @@ motion@15.0.2, framer-motion@15.0.2, motion-dom@15.0.2, and
 motion-utils@15.0.0 are MIT. Unchanged copies of these license texts are
 included in licenses/.
 
-The private CodeBlock highlighter uses shiki@4.5.0, @shikijs/core@4.5.0,
-@shikijs/engine-javascript@4.5.0, @shikijs/engine-oniguruma@4.5.0,
-@shikijs/langs@4.5.0, @shikijs/primitive@4.5.0, @shikijs/themes@4.5.0,
-and @shikijs/types@4.5.0 under MIT. @shikijs/vscode-textmate@10.0.2 retains Microsoft's MIT
+The private CodeBlock highlighter uses shiki@4.6.1, @shikijs/core@4.6.1,
+@shikijs/engine-javascript@4.6.1, @shikijs/engine-oniguruma@4.6.1,
+@shikijs/langs@4.6.1, @shikijs/primitive@4.6.1, @shikijs/themes@4.6.1,
+and @shikijs/types@4.6.1 under MIT. @shikijs/vscode-textmate@10.1.0 retains Microsoft's MIT
 notice. Unchanged notices are included in licenses/shiki.MIT.txt and
 licenses/shiki-vscode-textmate.MIT.txt. The bundled Oniguruma WebAssembly
 from vscode-oniguruma 1.7.0 retains its BSD notice in
