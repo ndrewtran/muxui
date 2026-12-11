@@ -1067,8 +1067,11 @@ function useDisabledTimedOverlay({ disabled, open, defaultOpen, onOpenChange }: 
   // Initial disabled state masks the trigger without representing a transition.
   const previousDisabledRef = React.useRef(disabled);
   const suppressStaleOpenRef = React.useRef(false);
-  disabledRef.current = disabled;
-  if (controlled) openRef.current = open === true;
+  // Written once React commits, so a render it throws away, such as a suspended transition, changes nothing.
+  useIsomorphicLayoutEffect(() => {
+    disabledRef.current = disabled;
+    if (controlled) openRef.current = open === true;
+  });
 
   const markPending = React.useCallback(() => {
     if (!disabledRef.current) {
@@ -1239,16 +1242,12 @@ const PreviewAncestorsContext = /*#__PURE__*/ React.createContext<readonly Previ
  */
 function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disabled }: { isOpen: boolean; onOpenChange: (open: boolean) => void; delay: number; closeDelay: number; disabled: boolean }) {
   const ancestors = React.useContext(PreviewAncestorsContext);
-  // The rendered open state, and an answer reported this tick that React has not rendered yet.
+  // The committed open state, and an answer reported this tick that React has not rendered yet.
   const openRef = React.useRef(isOpen);
-  openRef.current = isOpen;
   const reportedRef = React.useRef<boolean | undefined>(undefined);
   const onOpenChangeRef = React.useRef(onOpenChange);
-  onOpenChangeRef.current = onOpenChange;
   const delaysRef = React.useRef({ delay, closeDelay });
-  delaysRef.current = { delay, closeDelay };
   const disabledRef = React.useRef(disabled);
-  disabledRef.current = disabled;
   const triggerRef = React.useRef<HTMLElement>(null);
   const popoverRef = React.useRef<HTMLElement>(null);
   const openTimer = React.useRef<Timer | undefined>(undefined);
@@ -1363,7 +1362,9 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         clear(openTimer);
         clear(closeTimer);
         heldRef.current = false;
-        leave();
+        // An open preview leaves once its close is committed, not when it is asked: a controlled one that declines stays
+        // in the group, so the next preview to open asks it again.
+        if (!openRef.current && reportedRef.current !== true) leave();
         setInstantFor(false);
         report(false);
       },
@@ -1376,6 +1377,14 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       open,
       close,
       leave,
+      // A committed open by any route, its props included, joins the group as an open by interaction does: it closes
+      // the unrelated previews and warms the group.
+      opened() {
+        if (!previewRegistry.entries.includes(entry)) register();
+        previewRegistry.warm = true;
+        if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
+        previewRegistry.cooldown = undefined;
+      },
       // Becoming disabled drops a pending open or close, which no later request can cancel, and leaves the registry.
       cancel() {
         clear(openTimer);
@@ -1403,7 +1412,17 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       },
     };
   });
-  state.entry.open = isOpen;
+  // Written once React commits, so a render it throws away, such as a suspended transition, changes nothing.
+  useIsomorphicLayoutEffect(() => {
+    openRef.current = isOpen;
+    onOpenChangeRef.current = onOpenChange;
+    delaysRef.current = { delay, closeDelay };
+    disabledRef.current = disabled;
+    state.entry.open = isOpen;
+  });
+  useIsomorphicLayoutEffect(() => {
+    if (isOpen) state.opened();
+  }, [isOpen, state]);
 
   // Unmounting leaves the registry, so a later preview never reaches this one's onOpenChange. The effect mounts again
   // under StrictMode, which re-arms the entry.
