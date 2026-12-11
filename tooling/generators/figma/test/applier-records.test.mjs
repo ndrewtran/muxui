@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { anatomies } from '../src/anatomy/index.mjs';
 import { loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
+import { APPLIER_JOBS, applierCode } from '../src/applier.mjs';
 import { planComponentBatches } from '../src/batches.mjs';
 import { loadTokenSource } from '../src/measure.mjs';
 import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, seededSpec, tokenExport } from './fake-figma.mjs';
@@ -18,7 +19,7 @@ test('every script for the six records fits the budget and uses only syntax the 
   const oversized = plan.filter(({ bytes }) => bytes > BUDGET_BYTES).map(({ batch, bytes }) => `${batch}: ${bytes}`);
   assert.deepEqual(oversized, []);
   assert.deepEqual([...new Set(plan.map(({ job }) => job))], ['glyphs', 'variants+properties', 'variants', 'layout', 'preview']);
-  for (const { script } of plan) assert.doesNotMatch(script, /\?\.|\?\?|\.\.\./u);
+  for (const job of Object.keys(APPLIER_JOBS)) assert.doesNotMatch(applierCode(job), /\?\.|\?\?|\.\.\.|=>/u, job);
 });
 
 test('the six records apply in the fake Figma without errors and rerun unchanged', async () => {

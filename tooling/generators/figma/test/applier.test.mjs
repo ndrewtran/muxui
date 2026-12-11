@@ -315,6 +315,19 @@ test('an untagged Generated page is never adopted, and a changed glyph replaces 
   ]);
 });
 
+test('a text style is found by its Figma name', async () => {
+  const { figma, pages } = createFakeFigma(source);
+  const styled = structuredClone(spec);
+  styled.families[0].variants[0].node.children.find(({ part }) => part === 'label').text.style = 'text-style:label-m';
+  const plan = planFor(styled);
+  assert.deepEqual((await applyAll(figma, plan)).errors, []);
+  const label = byTag(pages[2], `${styled.families[0].variants[0].id}/label`);
+  const style = (await figma.getLocalTextStylesAsync()).find(({ id }) => id === label.textStyleId);
+  assert.equal(style.name, 'Label/M');
+  const rerun = await applyAll(figma, plan);
+  assert.deepEqual([rerun.created, rerun.updated, rerun.errors], [0, 0, []]);
+});
+
 test('per-corner radii set each corner and rerun unchanged', async () => {
   const { figma, pages, variableId } = createFakeFigma(source);
   const cornered = structuredClone(spec);

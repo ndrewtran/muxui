@@ -18,8 +18,8 @@
  * Component properties, modelled on the Plugin API documentation and the
  * library's earlier slot scripts rather than probed: they live on a set or a
  * standalone component (a variant refuses them), a reference must name a
- * property of that owner with the field's type, renaming a property keeps
- * its ID suffix and the references to it, `createSlot()` appends a SLOT layer
+ * property of that owner with the field's type, renaming a property gives
+ * it a new key (as the API's own example shows) and references follow it, `createSlot()` appends a SLOT layer
  * with a new SLOT property of the owner, a cloned slot is a plain frame, and
  * `isExposedInstance` is writable only on an instance inside a component.
  */
@@ -187,7 +187,7 @@ export function createFakeFigma(source, options = {}) {
         const definitions = ownProperties();
         assert.ok(definitions[key], `no property ${key}`);
         const { name, ...fields } = change;
-        const renamed = name ? `${name}#${key.split('#').at(-1)}` : key;
+        const renamed = name ? `${name}#${nextId++}:0` : key;
         const definition = { ...definitions[key], ...structuredClone(fields) };
         delete definitions[key];
         definitions[renamed] = definition;

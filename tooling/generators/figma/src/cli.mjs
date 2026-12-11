@@ -30,8 +30,8 @@ if (!['report', 'plan', 'batch'].includes(command)) {
   process.exit(2);
 }
 const fileKey = process.env.MUXUI_FIGMA_SANDBOX_FILE_KEY;
-if (command !== 'report' && !fileKey) {
-  console.error('MUXUI_FIGMA_SANDBOX_FILE_KEY is not set: scripts are built only for a sandbox file, named by its key');
+if (command !== 'report' && !/^[A-Za-z0-9]{8,64}$/u.test(fileKey ?? '')) {
+  console.error('MUXUI_FIGMA_SANDBOX_FILE_KEY must be the sandbox file\'s key (letters and digits): scripts are built only for that file');
   process.exit(2);
 }
 
