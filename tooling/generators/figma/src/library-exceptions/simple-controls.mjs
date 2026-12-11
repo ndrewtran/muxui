@@ -1,6 +1,9 @@
 /** Library differences accepted for the simple-controls group's families; see index.mjs. */
 const FOUNDATIONS = 'Foundations helper: the generator does not plan Foundations components; waits on the owner\'s decision.';
 const FIXED_HEIGHT = 'The library fixes the root\'s height by hand; React sizes it to its content, so the generator hugs it. Figma should hug once the sync job rebuilds the set.';
+const FIXED_SIZE = 'The library fixes the root\'s size by hand; React sizes it to its content, so the generator hugs it. Figma should hug once the sync job rebuilds the set.';
+const PILL = 'React rounds this circle with border-radius 50%, which no token names, so the generator binds no radius; the library binds shape/pill-radius.';
+const SWITCH_THUMB = 'The library places the thumb beside the track; the generator nests it in the track, as the Switch record does, so auto layout positions it at either end. React sizes the thumb and track with component-local literals, which the library binds to variables of the same value.';
 const SAMPLE_WIDTH = 'The root hugs its sample text, which differs from the library\'s; the width follows whatever text a designer types.';
 const noStyle = (token, style) => `React sets this text with ${token}, which no text style binds, so the generator binds the font variables; the library uses the ${style} style. A React token change to the text style\'s tokens would remove this.`;
 const UNBOUND_HEIGHT = 'React sizes the square control with the same token on both axes; the library binds only the width and min height. Figma should bind the height.';
@@ -51,4 +54,26 @@ export default Object.freeze([
     reason: 'React\'s minimum height is calc(control/size-md + the group divider), which the generator cannot bind to one variable; the library binds control/size-md.', issue: 534,
   },
   { family: 'toggle-button', set: 'ToggleButton', field: 'bindings:text[0]', library: { fills: ['Colour/content/label-muted'], textStyle: 'Label/M' }, generator: { fills: ['Colour/content/label-muted'], fontSize: 'Typography/typography/label-m-font-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.control-weight', 'Label/M'), issue: 534 },
+  { family: 'checkbox-field', set: 'CheckboxField', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  { family: 'radio-field', set: 'RadioField', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_SIZE, issue: 534 },
+  {
+    family: 'radio-field', set: 'RadioField', field: 'bindings:muxui-radio-field__button > muxui-radio-field__indicator',
+    library: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/color/neutral-10'], strokes: ['Colour/color/neutral-40'], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius' },
+    generator: { fills: ['Colour/color/neutral-10'], strokes: ['Colour/color/neutral-40'] },
+    reason: PILL, issue: 534,
+  },
+  {
+    family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch > ::before',
+    library: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/color/neutral-20'], strokes: ['Colour/color/neutral-30'], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius', width: 'Size/control/size-lg' },
+    generator: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/color/neutral-20'], strokes: ['Colour/color/neutral-30'], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius' },
+    reason: SWITCH_THUMB, issue: 534,
+  },
+  { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch > ::before > muxui-switch__indicator', library: null, generator: { fills: ['Colour/surface/emphasis'] }, reason: SWITCH_THUMB, issue: 534 },
+  {
+    family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch > muxui-switch__indicator',
+    library: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/surface/emphasis'], height: 'Primitives/dimension/space-xs', topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius', width: 'Primitives/dimension/space-xs' },
+    generator: null, reason: SWITCH_THUMB, issue: 534,
+  },
+  { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch > text[0]', library: { fills: ['Colour/component/switch/label'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/switch/label'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.body-size and control-weight', 'Label/M'), issue: 534 },
+  { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch-field__description > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/body-weight' }, reason: noStyle('semantic.typography.small-size', 'Text/S'), issue: 534 },
 ]);

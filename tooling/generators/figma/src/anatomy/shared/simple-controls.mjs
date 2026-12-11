@@ -14,3 +14,15 @@ export const buttonIconModes = () => [
 
 /** Button's Kind values in the library's order. */
 export const BUTTON_KINDS = Object.freeze(Object.keys(ICON_COLOURS));
+
+/** The choice fields' states (CheckboxField, RadioField; SwitchField adds pressed): rest `idle`, then interactions and invalid. */
+export const CHOICE_FIELD_STATES = Object.freeze(['idle', 'hovered', 'focus-visible', 'disabled', 'invalid', ['invalid', 'hovered']]);
+export const isInvalid = (variant) => variant.state?.startsWith('invalid') ?? false;
+
+/** A choice field's Label, Show description, Description and Error properties, by the library's names. */
+export const choiceFieldProperties = () => [
+  { name: 'Label', type: 'TEXT', part: 'label' },
+  { name: 'Show description', type: 'BOOLEAN', part: 'description', default: true },
+  { name: 'Description', type: 'TEXT', part: 'description-text' },
+  { name: 'Error', type: 'TEXT', part: 'error-text' },
+];
