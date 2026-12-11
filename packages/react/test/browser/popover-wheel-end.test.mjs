@@ -112,7 +112,7 @@ for (const engine of browserEngines()) {
       ]);
     }));
 
-    await t.test('a wheel follows its main axis: content that fits that way is the page\'s, whatever overflows the other way', () => withPage('content=wide-short', async (page) => {
+    await t.test('a wheel along an axis the content fits is the page\'s, whatever overflows the other way', () => withPage('content=wide-short', async (page) => {
       const range = await surfaceRange(page);
       assert.ok(range.vertical <= 1 && range.horizontal > 1, `the surface fits its height and clips its width: ${JSON.stringify(range)}`);
       assert.equal(await wheelPrevented(page, '.muxui-popover p', { deltaY: 120 }), false, 'a vertical wheel over content that fits vertically');
@@ -126,6 +126,31 @@ for (const engine of browserEngines()) {
         meta: await wheelPrevented(page, '.muxui-popover p', { deltaY: 120, metaKey: true }),
         plain: await wheelPrevented(page, '.muxui-popover p', { deltaY: 120 }),
       }, { sideways: false, shift: false, meta: false, plain: true });
+    }));
+
+    // A trackpad swipe moves on both axes; each axis that moved counts.
+    await t.test('a mostly sideways swipe drifting down at the end of a tall surface stays', () => withPage('content=text', async (page) => {
+      await scrollToEnd(page, '.muxui-popover');
+      assert.equal(await wheelPrevented(page, '.muxui-popover p', { deltaX: 120, deltaY: 20 }), true);
+    }));
+
+    await t.test('a mostly downward swipe at the end of the surface passes when an inner scroller can take its sideways part', () => withPage('content=wide', async (page) => {
+      await page.evaluate(() => {
+        const surface = document.querySelector('.muxui-popover');
+        surface.scrollTo({ top: surface.scrollHeight, left: surface.scrollWidth, behavior: 'instant' });
+      });
+      await page.waitForFunction(() => {
+        const surface = document.querySelector('.muxui-popover');
+        return surface.scrollTop >= surface.scrollHeight - surface.clientHeight - 2 && surface.scrollLeft >= surface.scrollWidth - surface.clientWidth - 2;
+      }, undefined, WAIT);
+      assert.ok(await page.evaluate(() => {
+        const code = document.querySelector('#code');
+        return code.scrollWidth - code.clientWidth > 2 && code.scrollLeft === 0;
+      }), 'the inner pre can scroll sideways');
+      assert.deepEqual({
+        diagonal: await wheelPrevented(page, '#code', { deltaX: 20, deltaY: 120 }),
+        down: await wheelPrevented(page, '#code', { deltaY: 120 }),
+      }, { diagonal: false, down: true });
     }));
 
     await t.test('a column-reverse scroller resting at its bottom takes a wheel up, and passes none at its top', () => withPage('content=reverse', async (page) => {
@@ -163,6 +188,15 @@ for (const engine of browserEngines()) {
       const back = await wheelPrevented(page, '.muxui-popover p', { deltaY: 120 });
       assert.deepEqual({ nonModal, modal, back }, { nonModal: true, modal: false, back: true });
       assert.equal(await page.locator('#trigger').getAttribute('aria-expanded'), 'true', 'the Popover stayed open');
+    }));
+
+    await t.test('a shadow root\'s scroller that shows slotted content takes a wheel it can', () => withPage('content=slotted', async (page) => {
+      await scrollToEnd(page, '.muxui-popover');
+      assert.ok(await page.evaluate(() => {
+        const scroller = document.querySelector('#slot-host').shadowRoot.querySelector('#slot-scroller');
+        return scroller.scrollHeight - scroller.clientHeight > 2 && scroller.scrollTop === 0;
+      }), 'the slot scroller can scroll down');
+      assert.equal(await wheelPrevented(page, '#slot-host p', { deltaY: 120 }), false);
     }));
   });
 

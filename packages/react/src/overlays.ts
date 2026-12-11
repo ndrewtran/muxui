@@ -847,26 +847,30 @@ function scrollPosition(element: Element, vertical: boolean) {
   return { range, at: reversed ? range + offset : offset };
 }
 
-// The element an event went down on, inside any open shadow root, and the next element up from one, out of a shadow
-// root to its host.
+// The element an event went down on, inside any open shadow root.
 const composedTarget = (event: Event) => event.composedPath()[0];
-const parentOf = (node: Element) => node.parentElement ?? (node.parentNode instanceof ShadowRoot ? node.parentNode.host : null);
 
-/** Whether a scroller from `target` up to `surface`, the surface included, can move `direction` along an axis. */
-function canScrollBetween(target: Element, surface: Element, vertical: boolean, direction: number) {
-  for (let node: Element | null = target; node; node = node === surface ? null : parentOf(node)) {
-    if (canScroll(node, vertical, direction)) return true;
+/**
+ * Whether a scroller on the event's path from its target up to `surface`, the surface included, can move `direction`
+ * along an axis. The composed path passes through open shadow roots, and through a shadow tree's scroller around the
+ * slot that shows a light-tree target.
+ */
+function canScrollBetween(event: Event, surface: Element, vertical: boolean, direction: number) {
+  for (const node of event.composedPath()) {
+    if (node instanceof Element && canScroll(node, vertical, direction)) return true;
+    if (node === surface) return false;
   }
   return false;
 }
 
 /** Whether `element` scrolls along an axis and has room to move `direction` (1 down or right, -1 up or left). */
 function canScroll(element: Element, vertical: boolean, direction: number) {
-  const overflow = vertical ? getComputedStyle(element).overflowY : getComputedStyle(element).overflowX;
+  const style = getComputedStyle(element);
+  if (!/auto|scroll/u.test(vertical ? style.overflowY : style.overflowX)) return false;
   const { range, at } = scrollPosition(element, vertical);
   // One pixel of slack, as the Tab stop measure; at a fractional zoom a scroller can rest short of the rounded range at
   // its end, so the last 2px count as the end.
-  return /auto|scroll/u.test(overflow) && range > 1 && (direction < 0 ? at > 2 : at < range - 2);
+  return range > 1 && (direction < 0 ? at > 2 : at < range - 2);
 }
 
 /** Whether the focused element uses `key` itself: any key in a field, Space on a native control it presses. */
@@ -896,27 +900,26 @@ function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
   const { vertical } = scrollKey;
   const direction = event.key === ' ' && event.shiftKey ? -1 : scrollKey.direction;
   // Content that fits is left alone, as the page's own to scroll.
-  if (scrollPosition(surface, vertical).range <= 1 || canScrollBetween(target, surface, vertical, direction)) return;
+  if (scrollPosition(surface, vertical).range <= 1 || canScrollBetween(event.nativeEvent, surface, vertical, direction)) return;
   event.preventDefault();
 }
 
 /**
  * Firefox passes a wheel gesture that starts at the end of a scroller to the page despite overscroll containment, which
  * closes a non-modal Popover as a scroll key does, so a wheel that nothing from its target to the surface can take is
- * cancelled. The gesture counts along its main axis, sideways for a Shift wheel with no sideways delta. A zoom gesture
- * (Ctrl or Cmd, or a trackpad pinch) and content that fits along that axis are left to the page.
+ * cancelled. Each axis the gesture moves along counts, as a trackpad swipe drifts: it passes if something can take it
+ * along any of them, and is cancelled only if the surface overflows along one of them. A Shift wheel with no sideways
+ * delta moves sideways. A zoom gesture (Ctrl or Cmd, or a trackpad pinch) is left to the page.
  */
 function containWheel(event: WheelEvent) {
   const surface = event.currentTarget;
-  const target = composedTarget(event);
-  if (event.ctrlKey || event.metaKey || event.defaultPrevented || !(surface instanceof Element) || !(event.target instanceof Element) || !(target instanceof Element) || !surface.contains(event.target)) return;
+  if (event.ctrlKey || event.metaKey || event.defaultPrevented || !(surface instanceof Element) || !(event.target instanceof Element) || !surface.contains(event.target)) return;
   const shifted = event.shiftKey && event.deltaX === 0;
   const deltaX = shifted ? event.deltaY : event.deltaX;
   const deltaY = shifted ? 0 : event.deltaY;
-  const vertical = Math.abs(deltaY) >= Math.abs(deltaX);
-  const delta = vertical ? deltaY : deltaX;
-  if (delta === 0 || scrollPosition(surface, vertical).range <= 1 || canScrollBetween(target, surface, vertical, Math.sign(delta))) return;
-  event.preventDefault();
+  const moved = ([[true, deltaY], [false, deltaX]] as const).filter(([, delta]) => delta !== 0);
+  if (moved.some(([vertical, delta]) => canScrollBetween(event, surface, vertical, Math.sign(delta)))) return;
+  if (moved.some(([vertical]) => scrollPosition(surface, vertical).range > 1)) event.preventDefault();
 }
 
 function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
