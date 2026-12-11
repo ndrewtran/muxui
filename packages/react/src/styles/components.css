@@ -767,13 +767,13 @@
 .muxui-toggle-button[data-muxui-state-selected] {
   background-color: var(--muxui-semantic-surface-emphasis);
   outline-color: var(--muxui-semantic-color-neutral-80);
-  color: var(--muxui-semantic-content-on-solid);
+  color: var(--muxui-semantic-color-neutral-80-fg);
 }
 
 .muxui-toggle-button[data-muxui-state-selected]:hover:not([data-muxui-state-disabled], [data-muxui-variant='quiet']) {
   background-color: var(--muxui-semantic-color-neutral-90);
   outline-color: var(--muxui-semantic-color-neutral-90);
-  color: var(--muxui-semantic-content-on-solid);
+  color: var(--muxui-semantic-color-neutral-80-fg);
 }
 
 .muxui-toggle-button[data-muxui-state-disabled] {
@@ -1363,7 +1363,8 @@
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toggle-button[data-muxui-state-selected] {
     border-color: var(--muxui-semantic-color-neutral-80);
-    color: var(--muxui-semantic-content-on-solid);
+    /* neutral-80-fg, not content.on-solid: it follows Scale's contrast pivot, as the group's label copies and focus ring do. */
+    color: var(--muxui-semantic-color-neutral-80-fg);
   }
 }
 

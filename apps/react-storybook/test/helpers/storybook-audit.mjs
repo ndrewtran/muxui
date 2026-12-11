@@ -589,11 +589,11 @@ export async function runA11yWorker({
   onProgress,
   failures,
 }) {
-  // The colour pages are measured at the colour proof's viewport, as the page workers measure theirs.
-  const context = await browser.newContext({ viewport: pageVisitViewport });
+  const context = await browser.newContext();
   const page = await context.newPage();
   page.setDefaultNavigationTimeout(storyTimeoutMs);
   page.setDefaultTimeout(storyTimeoutMs);
+  const viewport = page.viewportSize();
   const coverage = [];
   try {
     for (const scheme of schemes) {
@@ -689,19 +689,25 @@ export async function runA11yWorker({
         }
       }
       // Each family's colour page paints only canonical Mux tokens. It gets a visit of its own, so its paints are collected
-      // before any overlay opens or axe is injected.
-      for (const story of colourPages) {
-        throwIfAborted(signal);
-        onProgress?.(`${scheme} ${storyFamily(story)} ${story.name} colours`);
-        try {
-          const storyUrl = `${baseUrl}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story&globals=${encodeURIComponent(`colorScheme:${scheme}`)}`;
-          await page.goto(storyUrl, { waitUntil: 'domcontentloaded' });
-          await waitForStory(page, scheme);
-          await waitForDocumentAnimations(page);
-          await auditPagePaints(page, { scheme, id: story.id, coverage, failures, signal });
-        } catch (error) {
-          recordPageFailure(failures, { scheme, id: story.id, family: storyFamily(story), check: 'colours' }, error, { signal });
+      // before any overlay opens or axe is injected. They are measured at the page workers' viewport; every other check here
+      // keeps the context's default.
+      await page.setViewportSize(pageVisitViewport);
+      try {
+        for (const story of colourPages) {
+          throwIfAborted(signal);
+          onProgress?.(`${scheme} ${storyFamily(story)} ${story.name} colours`);
+          try {
+            const storyUrl = `${baseUrl}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story&globals=${encodeURIComponent(`colorScheme:${scheme}`)}`;
+            await page.goto(storyUrl, { waitUntil: 'domcontentloaded' });
+            await waitForStory(page, scheme);
+            await waitForDocumentAnimations(page);
+            await auditPagePaints(page, { scheme, id: story.id, coverage, failures, signal });
+          } catch (error) {
+            recordPageFailure(failures, { scheme, id: story.id, family: storyFamily(story), check: 'colours' }, error, { signal });
+          }
         }
+      } finally {
+        await page.setViewportSize(viewport);
       }
       for (const story of browserProofs) {
         throwIfAborted(signal);
