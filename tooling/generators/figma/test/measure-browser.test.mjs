@@ -5,7 +5,7 @@ import { loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
 import { modeInconsistencies } from '../src/audit.mjs';
 import { planComponentBatches } from '../src/batches.mjs';
 import { resolveProperty } from '../src/css.mjs';
-import { layerOrders, loadTokenSource, measureFamilies, sampleVariants, styleContext } from '../src/measure.mjs';
+import { layerOrders, loadTokenSource, measureFamilies, sampleVariants, settleAnimations, styleContext } from '../src/measure.mjs';
 import { launchBrowser } from '../src/render.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
 import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, tokenExport } from './fake-figma.mjs';
@@ -32,6 +32,26 @@ test('Button measures mode-consistently in Chrome and applies idempotently', { s
   const writes = state.writes;
   const second = await applyAll(figma, plan);
   assert.deepEqual([second.created, second.updated, state.writes], [0, 0, writes]);
+});
+
+// Settling waits out finite animations, leaves infinite ones running, and gives up on one that outlasts its limit.
+test('settling names an animation that outlasts the limit, and its target\'s class', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 30_000 }, async () => {
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<style>
+@keyframes spin { to { rotate: 1turn; } }
+@keyframes fade { to { opacity: 0; } }
+.forever { animation: spin 1s infinite; }
+.short { animation: fade 50ms; }
+.long { animation: fade 60s; }
+</style><div class="forever"></div><div class="short"></div>`);
+    assert.equal(await settleAnimations(page, { milliseconds: 2000 }), undefined);
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div class="long muxui-x"></div>'));
+    assert.deepEqual(await settleAnimations(page, { milliseconds: 200 }), { name: 'fade', target: 'long muxui-x' });
+  } finally {
+    await browser.close();
+  }
 });
 
 // Chrome's own cascade is the reference for the layer and origin model. The

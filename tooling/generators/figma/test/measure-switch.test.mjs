@@ -25,6 +25,8 @@ test('Switch measures the pressed thumb squash and draws it at the scaled size',
   assert.ok(pressed.via.some(({ rule }) => rule.startsWith('.muxui-switch__indicator[data-muxui-motion-pressed] ')), JSON.stringify(pressed.via));
   assert.ok(!pressed.via.some(({ rule }) => /reduced/u.test(rule)), JSON.stringify(pressed.via));
   assert.equal(thumb('size=md,selected=false,state=idle').properties.transform['light+comfortable'].computed, 'matrix(1, 0, 0, 1, 0, -7)');
+  // The diagonal's selected thumb squashes too.
+  assert.equal(thumb('size=md,selected=true,state=pressed').properties.transform['light+comfortable'].computed.startsWith('matrix(1.08, 0, 0, 0.92,'), true);
 
   const { source } = await loadTokenSource();
   const spec = compileComponentSpec({ resolvedSets: [resolved], measurements, source });

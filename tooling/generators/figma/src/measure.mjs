@@ -11,7 +11,7 @@ import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { parseJsonStrict } from '@muxui/schema';
 import { cssName } from '@muxui/tokens/core';
-import { glyphName, partLonghands, partPresent, repositoryRoot, selectorFor } from './anatomy.mjs';
+import { TRANSFORM_LONGHANDS, glyphName, partLonghands, partPresent, repositoryRoot, selectorFor } from './anatomy.mjs';
 import { LONGHAND_SOURCES, resolveProperty } from './css.mjs';
 import { STYLESHEET_PATH, launchBrowser, pageShell, startServer } from './render.mjs';
 
@@ -262,7 +262,8 @@ async function measureVariants(cdp, resolved, variants, tokens, sources) {
     const resolutions = {};
     for (const longhand of longhands) {
       const measured = resolveProperty(context, longhand, tokens);
-      if (measured.kind === 'literal' || measured.kind === 'expression') measured.computed = computed[longhand];
+      // The spec draws a transform from computed values, whichever kind (a token, say) declared it.
+      if (measured.kind === 'literal' || measured.kind === 'expression' || TRANSFORM_LONGHANDS.includes(longhand)) measured.computed = computed[longhand];
       resolutions[longhand] = measured;
     }
     return { resolutions, text, svg, strokeWidth, box };
@@ -337,7 +338,10 @@ async function measureVariants(cdp, resolved, variants, tokens, sources) {
  * A deterministic sample of a resolved set for tests: every state of one base
  * combination of axis values (the first preview variant's, else the first
  * variant's), the rest state of each combination that changes one axis from
- * it, and the preview variants. The CLI measures every variant.
+ * it, a diagonal that measures each other state once at one of those
+ * neighbours, and the preview variants. Neighbours are listed axis by axis;
+ * the diagonal pairs the last state with the last neighbour and runs
+ * backwards, wrapping round the neighbours. The CLI measures every variant.
  * @template {{ anatomy: { rest?: string, preview?: string[] }, variants: { key: string, axes: Record<string, string>, state?: string }[] }} T
  * @param {T} resolved
  * @returns {T}
@@ -346,11 +350,23 @@ export function sampleVariants(resolved) {
   const { anatomy, variants } = resolved;
   const preview = new Set(anatomy.preview ?? []);
   const base = (variants.find(({ key }) => key === anatomy.preview?.[0]) ?? variants[0]).axes;
-  const changed = (axes) => Object.keys(base).filter((axis) => axes[axis] !== base[axis]).length;
-  const atRest = (variant) => variant.state === undefined || variant.state === (anatomy.rest ?? variants[0].state);
+  const changedAxes = (axes) => Object.keys(base).filter((axis) => axes[axis] !== base[axis]);
+  const rest = anatomy.rest ?? variants[0].state;
+  const atRest = (variant) => variant.state === undefined || variant.state === rest;
+  const neighbours = Object.keys(base).flatMap((axis) => variants.filter((variant) => atRest(variant) && changedAxes(variant.axes).join() === axis));
+  const states = [...new Set(variants.map(({ state }) => state))].filter((state) => state !== undefined && state !== rest);
+  const diagonal = new Set(neighbours.length === 0 ? [] : states.flatMap((state, index) => {
+    const fromEnd = states.length - 1 - index;
+    const at = neighbours[neighbours.length - 1 - (fromEnd % neighbours.length)].axes;
+    // `exclude` may have removed the combination in this state.
+    return variants.filter((variant) => variant.state === state && Object.keys(base).every((axis) => variant.axes[axis] === at[axis])).map(({ key }) => key);
+  }));
   return {
     ...resolved,
-    variants: variants.filter((variant) => preview.has(variant.key) || changed(variant.axes) === 0 || (changed(variant.axes) === 1 && atRest(variant))),
+    variants: variants.filter((variant) => {
+      const changed = changedAxes(variant.axes).length;
+      return preview.has(variant.key) || changed === 0 || (changed === 1 && atRest(variant)) || diagonal.has(variant.key);
+    }),
   };
 }
 
@@ -385,18 +401,44 @@ export function hasMotionStates(resolved) {
 }
 
 /**
- * Pages measured at once per set. Each browser context has its own renderer,
- * so the matched-styles calls run in parallel; the result is the same for any
- * count, as each page measures a contiguous slice of the variants.
+ * Pages measured at once per set by default. Each browser context has its own
+ * renderer, so the matched-styles calls run in parallel; the result is the
+ * same for any count, as each page measures a contiguous slice of the variants.
  */
 const PARALLEL_PAGES = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 4)));
 
 /**
- * Render and measure resolved anatomies. One server serves every set; each set
- * renders into its own document, measured in slices on parallel pages.
- * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedFamilies
+ * Wait in the page until every finite transition or animation has ended, for
+ * at most `rounds` rounds and `milliseconds`. Infinite ones never end and are
+ * left running. Returns undefined when settled, else the first animation still
+ * running, by name and its target's class.
+ * @param {import('playwright-core').Page} page
  */
-export async function measureFamilies(resolvedFamilies) {
+export async function settleAnimations(page, { rounds = 20, milliseconds = 5000 } = {}) {
+  return page.evaluate(async ({ rounds, milliseconds }) => {
+    const deadline = performance.now() + milliseconds;
+    const running = () => document.getAnimations().filter((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
+    for (let round = 0; round < rounds && performance.now() < deadline; round += 1) {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const finite = running();
+      if (finite.length === 0) return undefined;
+      const timeout = new Promise((done) => setTimeout(done, Math.max(0, deadline - performance.now())));
+      await Promise.race([Promise.all(finite.map((animation) => animation.finished.catch(() => undefined))), timeout]);
+    }
+    const [stuck] = running();
+    if (!stuck) return undefined;
+    return { name: stuck.animationName || stuck.transitionProperty || stuck.id || 'unnamed', target: stuck.effect?.target?.getAttribute('class') || '(none)' };
+  }, { rounds, milliseconds });
+}
+
+/**
+ * Render and measure resolved anatomies. One server serves every set; each set
+ * renders into its own document, measured in slices on `parallelPages` pages.
+ * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedFamilies
+ * @param {{ parallelPages?: number }} [options]
+ */
+export async function measureFamilies(resolvedFamilies, { parallelPages = PARALLEL_PAGES } = {}) {
+  if (!Number.isInteger(parallelPages) || parallelPages < 1) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGES: parallelPages must be a positive integer, not ${parallelPages}`);
   const { tokens } = await loadTokenSource();
   const pages = {};
   const modules = {};
@@ -443,17 +485,10 @@ export async function measureFamilies(resolvedFamilies) {
         throw new Error(`${error.message}\n${errors.join('\n')}`);
       }
       // Settle before measuring: fonts load, layout effects (for example the
-      // Tabs indicator) run, and every finite transition or animation they
-      // start ends. Infinite ones never end and are left running.
-      await browserPage.evaluate(async () => {
-        await document.fonts.ready;
-        for (;;) {
-          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-          const finite = document.getAnimations().filter((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
-          if (finite.length === 0) return;
-          await Promise.all(finite.map((animation) => animation.finished.catch(() => undefined)));
-        }
-      });
+      // Tabs indicator) run, and every finite transition or animation they start ends.
+      await browserPage.evaluate(() => document.fonts.ready.then(() => undefined));
+      const stuck = await settleAnimations(browserPage);
+      if (stuck) throw new Error(`MUXUI_FIGMA_COMPONENTS_SETTLE: ${resolved.key}: ${stuck.name} on the element of class ${stuck.target} is still running after 20 rounds or 5 s`);
       const measured = await measureVariants(cdp, resolved, slice, tokens, sources);
       if (errors.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGE_ERROR: ${resolved.key}: ${errors.join('\n')}`);
       await context.close();
@@ -461,7 +496,7 @@ export async function measureFamilies(resolvedFamilies) {
     };
     const results = [];
     for (const resolved of resolvedFamilies) {
-      const size = Math.ceil(resolved.variants.length / PARALLEL_PAGES);
+      const size = Math.ceil(resolved.variants.length / parallelPages);
       const slices = [];
       for (let start = 0; start < resolved.variants.length; start += size) slices.push(resolved.variants.slice(start, start + size));
       const measured = await Promise.all(slices.map((slice) => measureSlice(resolved, slice)));

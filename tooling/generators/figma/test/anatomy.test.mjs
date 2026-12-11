@@ -10,7 +10,7 @@ import {
   AnatomyError, glyphName, importedModules, loadAnatomySources, partLonghands, partPresent, repositoryRoot, resolveAnatomy, resolveAxes,
   unknownInstanceTargets, validateAnatomyShape,
 } from '../src/anatomy.mjs';
-import { loadTokenSource } from '../src/measure.mjs';
+import { loadTokenSource, sampleVariants } from '../src/measure.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
 import { catalogRecord, exportedTokenIds, reactTypes, seededMeasurement, syntheticAnatomy } from './support.mjs';
 
@@ -210,6 +210,17 @@ test('every record validates against the canonical catalog and generated React t
   const tagGroup = resolvedSets.find(({ key }) => key === 'tag-group');
   const remove = tagGroup.anatomy.parts.find(({ id }) => id === 'remove');
   assert.deepEqual(tagGroup.anatomy.preview.map((key) => partPresent(remove, tagGroup.variants.find((variant) => variant.key === key))), Array(5).fill(false));
+});
+
+test('the test samples measure states away from the base combination', () => {
+  const sampled = (key) => sampleVariants(resolvedSets.find((set) => set.key === key)).variants.map((variant) => variant.key);
+  for (const [key, expected] of [
+    ['button', ['variant=danger,size=md,state=hovered', 'variant=danger-neutral,size=md,state=pressed', 'variant=inverse,size=md,state=disabled']],
+    ['checkbox', ['size=md,value=indeterminate,state=hovered']],
+    ['switch', ['size=md,selected=true,state=pressed']],
+  ]) {
+    for (const variant of expected) assert.ok(sampled(key).includes(variant), `${key} samples ${variant}`);
+  }
 });
 
 test('every catalog family has an anatomy record, and every record file names a catalog family', async () => {

@@ -397,8 +397,9 @@ const precise = (value) => Number(value.toFixed(6));
 /**
  * The scale and clockwise rotation in degrees that computed `transform`,
  * `scale` and `rotate` values draw, for the spec to turn into a size and a
- * node rotation. Translation is left to layout. A skew, or a rotation about an
- * axis other than z, has no Figma form and fails.
+ * node rotation. Translation is left to layout. A skew, a mirror or a
+ * collapse to zero, or a rotation about an axis other than z, has no Figma
+ * form and fails.
  * @param {{ transform?: string, scale?: string, rotate?: string }} computed
  * @returns {{ scaleX: number, scaleY: number, rotation: number }}
  */
@@ -428,6 +429,10 @@ export function transformScaleRotation({ transform = 'none', scale = 'none', rot
     const axis = parts.slice(0, -1).join(' ');
     if (!angle || !['', 'z', '0 0 1'].includes(axis)) throw new Error(`MUXUI_FIGMA_COMPONENTS_TRANSFORM: rotate ${rotate} is not a rotation about z`);
     rotation += Number(angle[1]) * ANGLE_DEGREES[angle[2]];
+  }
+  // A mirror reads back as a negative scale (a matrix's flip shows up on y); a zero scale leaves y NaN.
+  if (!(scaleX > 0 && scaleY > 0)) {
+    throw new Error(`MUXUI_FIGMA_COMPONENTS_TRANSFORM: transform ${transform}, scale ${scale} mirrors or collapses the part, which Figma cannot draw as a size`);
   }
   return { scaleX: precise(scaleX), scaleY: precise(scaleY), rotation: precise(rotation) };
 }

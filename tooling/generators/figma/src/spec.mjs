@@ -473,7 +473,12 @@ function compileSet(resolved, measured, tokens) {
         // without moving layout: Figma draws the scaled size and a node
         // rotation (counter-clockwise, where CSS turns clockwise). Translation
         // stays with layout.
-        const computed = (longhand) => value(id, longhand).computed ?? 'none';
+        const computed = (longhand) => {
+          const measured = value(id, longhand);
+          if (measured.kind === 'none') return 'none';
+          if (typeof measured.computed !== 'string') throw new Error(`MUXUI_FIGMA_COMPONENTS_TRANSFORM: ${key} ${variant.key} ${id} declares ${longhand} but the measurement has no computed value`);
+          return measured.computed;
+        };
         const { scaleX, scaleY, rotation } = transformScaleRotation({ transform: computed('transform'), scale: computed('scale'), rotate: computed('rotate') });
         const origin = computed('transform-origin');
         for (const [field, factor] of [['width', scaleX], ['height', scaleY]]) {

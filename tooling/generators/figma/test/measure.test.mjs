@@ -197,9 +197,15 @@ test('computed transforms become a scale and a clockwise rotation; translation i
   assert.deepEqual(transformScaleRotation({ transform: 'matrix3d(1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)', rotate: '-45deg' }), { scaleX: 1, scaleY: 2, rotation: -45 });
   assert.throws(() => transformScaleRotation({ transform: 'matrix(1, 0, 1, 1, 0, 0)' }), /MUXUI_FIGMA_COMPONENTS_TRANSFORM: .* skews/u);
   assert.throws(() => transformScaleRotation({ rotate: 'x 45deg' }), /MUXUI_FIGMA_COMPONENTS_TRANSFORM: rotate x 45deg is not a rotation about z/u);
+  // A mirror or a zero scale would give Figma a negative or empty size.
+  for (const computed of [{ transform: 'matrix(-1, 0, 0, 1, 0, 0)' }, { transform: 'matrix(1, 0, 0, -1, 0, 0)' }, { scale: '1 -1' }, { scale: '0' }, { transform: 'matrix(0, 0, 0, 1, 0, 0)' }]) {
+    assert.throws(() => transformScaleRotation(computed), /MUXUI_FIGMA_COMPONENTS_TRANSFORM: .* mirrors or collapses the part/u, JSON.stringify(computed));
+  }
+  // A half turn is a rotation, not a mirror.
+  assert.deepEqual(transformScaleRotation({ transform: 'matrix(-1, 0, 0, -1, 0, 0)' }), { scaleX: 1, scaleY: 1, rotation: 180 });
 });
 
-test('the test sample keeps every state of the base combination, one-axis changes at rest, and the preview', () => {
+test('the test sample keeps every state of the base combination, one-axis changes at rest, a diagonal of states over them, and the preview', () => {
   const variants = [];
   for (const size of ['sm', 'md']) for (const tone of ['a', 'b', 'c']) for (const state of ['idle', 'hovered', 'pressed']) {
     const parts = state === 'pressed' ? [{ part: 'thumb', attributes: ['data-muxui-motion-pressed'] }] : [];
@@ -210,8 +216,9 @@ test('the test sample keeps every state of the base combination, one-axis change
     'size=sm,tone=a,state=idle',
     'size=sm,tone=c,state=pressed',
     'size=md,tone=a,state=idle', 'size=md,tone=a,state=hovered', 'size=md,tone=a,state=pressed',
-    'size=md,tone=b,state=idle',
-    'size=md,tone=c,state=idle',
+    // The neighbours are sm (size), then b and c (tone); the last state takes the last neighbour.
+    'size=md,tone=b,state=idle', 'size=md,tone=b,state=hovered',
+    'size=md,tone=c,state=idle', 'size=md,tone=c,state=pressed',
   ]);
   assert.equal(hasMotionStates(resolved), true);
   assert.equal(hasMotionStates({ variants: variants.filter(({ state }) => state !== 'pressed') }), false);
