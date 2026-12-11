@@ -235,7 +235,7 @@ test('MultiSelect names its trigger and popup in Chromium\'s accessibility tree'
       ['required', 'Select Stack', 'Stack'],
       ['labelledby', 'Select External', 'Tags'],
       ['aria-label', 'Select Filters', 'Filters'],
-      ['both', 'Select Area', 'Region'],
+      ['both', 'Select Area', 'Area'],
       ['none', 'Select', ''],
       ['empty-aria-label', 'Select', ''],
       ['label-empty-aria-label', 'Select Teams', 'Teams'],
