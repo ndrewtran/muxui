@@ -76,7 +76,8 @@ function Shell() {
     h(Sidebar.Toggle, { 'aria-label': 'Toggle second' }));
   return h(React.Fragment, null, h('button', { id: 'before', tabIndex: 0 }, 'Before'), mounted ? h(Sidebar.Provider, provider, shell) : null, second);
 }
-// A column and a drawer that consumer CSS swaps by container width, as a responsive shell does.
+// A column and a drawer that consumer CSS swaps by container width, as a responsive shell does. With ?fold, a Toggle
+// folds the column and the drawer holds a Search field, which shows as a button only when folded.
 const pages = () => h(Sidebar.NavList, { 'aria-label': 'Pages' },
   h(Sidebar.NavItem, { href: '#home', icon: Icon }, 'Home'),
   h(Sidebar.NavItem, { href: '#overview', icon: Icon, current: true }, 'Overview'));
@@ -85,10 +86,11 @@ const switcher = h(Menu.Root, null, h(Menu.Trigger, null, 'Workspaces'), h(Menu.
 function Responsive() {
   return h(Sidebar.Provider, null,
     h('div', { className: 'rwd-frame' }, h('div', { className: 'rwd' },
-      h('div', { className: 'rwd-mobile' }, h(Sidebar.MobileTrigger, { logo: 'Mux' }, h(React.Fragment, null, switcher, pages()))),
+      h('div', { className: 'rwd-mobile' }, h(Sidebar.MobileTrigger, { logo: 'Mux' }, h(React.Fragment, null, switcher, params.has('fold') && h(Sidebar.Search), pages()))),
       h(Sidebar.Root, { className: 'rwd-column', 'aria-label': 'Workspace' },
         params.has('autofocus') && h('input', { id: 'root-input', 'aria-label': 'Filter', autoFocus: true }),
         pages()))),
+    params.has('fold') && h(Sidebar.Toggle),
     h('button', { type: 'button', id: 'outside' }, 'Outside'));
 }
 // The account card at the foot of the column, whose options button opens the account menu.

@@ -81,9 +81,9 @@ const expectedPeerDependencies = {
   react: '>=19.2.0 <20',
   'react-dom': '>=19.2.0 <20',
 };
-// The consumers below install the oldest supported React line, not the workspace's, so the floor of that peer range stays
-// tested. release-node-consumer.mjs installs the same release.
-const oldestSupportedReact = '19.2.8';
+// The consumers below install the floor of that peer range, not the workspace's React, so the floor stays tested.
+// release-node-consumer.mjs installs the same release.
+const oldestSupportedReact = '19.2.0';
 // Only stylesheets have import-time effects, so bundlers may drop unused JS modules.
 const expectedSideEffects = ['*.css'];
 // Every tarball publishes to the dist-tag its versions name: `next` for an rc set, `latest` for a non-rc set.
