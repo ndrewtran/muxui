@@ -1547,7 +1547,8 @@ function heldAddress(node: ProseMirrorNode): ProseMirrorNode | null {
     const alt = typeof node.attrs.alt === 'string' ? node.attrs.alt.slice(0, 1_000) : '';
     return alt ? schema.nodes.paragraph.create(null, schema.text(alt)) : null;
   }
-  const link = node.isText ? schema.marks.link?.isInSet(node.marks) : undefined;
+  // Every node a link covers holds its address, a hard break included, so each is held like its text.
+  const link = schema.marks.link?.isInSet(node.marks);
   if (link) {
     const href = normalizeAddress(link.attrs.href, 'link');
     if (href === null) return node.mark(link.removeFromSet(node.marks));

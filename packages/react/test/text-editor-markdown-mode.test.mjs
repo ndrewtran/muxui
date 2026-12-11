@@ -644,6 +644,33 @@ test('a paste or a drag of part of the editor\'s own content passes the address 
   }
 });
 
+test('a refused link that spans a hard break leaves no address on the break, pasted or dropped, in both presets', async () => {
+  const html = '<p>a <a href="/relative">one<br>two</a> b</p>';
+  for (const preset of ['rich', 'markdown']) {
+    const e = await mount({ preset });
+    try {
+      for (const way of ['paste', 'drop']) {
+        await e.clear();
+        await e[way]({ 'text/html': html, 'text/plain': 'a one two b' });
+        const linked = [];
+        e.editor.state.doc.descendants((node) => { if (node.marks.some((mark) => mark.type.name === 'link')) linked.push(node.type.name); });
+        assert.deepEqual(linked, [], `${preset}, ${way}: no node keeps the link`);
+        assert.equal(e.pm.querySelectorAll('[href]').length, 0, `${preset}, ${way}: no element shows the address`);
+        assert.deepEqual(e.editor.getJSON().content[0].content.map((node) => node.type), ['text', 'hardBreak', 'text'], `${preset}, ${way}`);
+        // A kept address takes its normalized form on the break as on the text, so the link stays one.
+        await e.clear();
+        await e[way]({ 'text/html': '<p><a href="HTTPS://Example.com">one<br>two</a></p>', 'text/plain': 'one two' });
+        const hrefs = [];
+        e.editor.state.doc.descendants((node) => { const mark = node.marks.find(({ type }) => type.name === 'link'); if (mark) hrefs.push(mark.attrs.href); });
+        assert.deepEqual(hrefs, Array(3).fill('https://example.com/'), `${preset}, ${way}: every node of the link`);
+        assert.equal(e.pm.querySelectorAll('a').length, 1, `${preset}, ${way}: one link element`);
+      }
+    } finally {
+      await e.close();
+    }
+  }
+});
+
 // A Markdown value and a document value of the same content, for an owner of either kind.
 const owned = (preset, markdown) => (preset === 'markdown' ? { Owner: MarkdownOwner, value: markdown } : { Owner: DocumentOwner, value: fromMarkdown(markdown) });
 
