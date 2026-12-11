@@ -6,12 +6,13 @@ import { withSite as withDocsSite } from './docs-site.mjs';
 // collapsed groups and the long principal group.
 export const sample = ['button', 'text-field', 'date-picker', 'alert-dialog', 'separator', 'code-block', 'data-diff', 'text', 'tag-group'];
 export const withSite = (run, options) => withDocsSite('components/button/index.html', run, options);
-// How long a page may take to measure its computed table, and to render both previews: these run beside the other docs files on a shared
-// runner. Every wait also has a deadline (deadlines.mjs) that names the family and the step.
+// How long a page may take to measure its computed table, and to render both previews: these run three files at a time beside the other docs
+// files on a shared runner, so the waits are two to three times what an idle machine needs. Every wait also has a deadline (deadlines.mjs)
+// that names the family and the step.
 export const measuredWithin = 30_000;
-export const renderedWithin = 30_000;
+export const renderedWithin = 60_000;
 /** The deadline of a wait that has a timeout of its own: long enough for that timeout's own error to come first. */
-export const after = (timeout) => timeout + 5_000;
+export const after = (timeout) => timeout + 15_000;
 
 /** The rows of the computed-change table: the declaration each prints, and the text of the cells a reader sees (a hidden cell is not one). */
 export const computedRows = (page) => page.evaluate(() => [...document.querySelectorAll('#styling [data-styling-table="computed"] tbody > tr')].map((row) => ({

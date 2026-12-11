@@ -11,17 +11,17 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
-import { pageWidths, toolbarPresets } from '../../../docs/src/lib/block-presets.ts';
+import { pageWidths } from '../../../docs/src/lib/block-presets.ts';
 import { islandsReady, previewReady, railVariants, standalonePreviewReady, toolbarButton, toolbarGroup, withSite } from './docs-blocks-page.mjs';
-import { shard } from './shard.mjs';
+import { presetKeys, widthChecks as allWidthChecks } from './docs-lists.mjs';
+import { shard, shardLimit, shardVariable } from './shard.mjs';
 
 const captureDir = process.env.MUXUI_BLOCKS_CAPTURE_DIR;
 // The toolbar presets and the marketing page widths come from the one module the toolbar reads.
 const THEMES = ['light', 'dark'];
-// What the proof measures, one entry per width: each toolbar preset by its key (its pixel width, or `full`, as in the capture file names), and
-// each page width a marketing variant is judged at. A shard measures its own entries for every variant and theme.
-const presetKeys = [...toolbarPresets.map(({ width }) => String(width)), 'full'];
-const widthChecks = shard([...presetKeys.map((key) => `preset-${key}`), ...pageWidths.map((width) => `page-${width}`)]);
+// What the proof measures, one entry per width (docs-lists.mjs): each toolbar preset by its key (its pixel width, or `full`, as in the capture
+// file names), and each page width a marketing variant is judged at. A shard measures its own entries for every variant and theme.
+const widthChecks = shard(import.meta.filename, allWidthChecks, shardVariable);
 const presets = presetKeys.filter((key) => widthChecks.includes(`preset-${key}`));
 const marketingWidths = pageWidths.filter((width) => widthChecks.includes(`page-${width}`));
 
@@ -36,7 +36,8 @@ async function capturePreview(page, url, width, path) {
 	await page.screenshot({ path, fullPage: true });
 }
 
-test('E-BL1-06: every variant fits every width preset, light and dark, and marketing variants fit every page width', async () => {
+// Its steps have no deadlines of their own, so the test has one (600s, or 120s for a shard), and its timeout closes the site (withSite).
+test('E-BL1-06: every variant fits every width preset, light and dark, and marketing variants fit every page width', { timeout: shardLimit(600_000) }, async (t) => {
 	await withSite(async ({ page, origin }) => {
 		if (captureDir) await mkdir(captureDir, { recursive: true });
 		await page.goto(`${origin}/blocks/`);
@@ -95,7 +96,9 @@ test('E-BL1-06: every variant fits every width preset, light and dark, and marke
 			}
 		}
 		assert.ok(report.length >= variants.length * THEMES.length * presets.length, 'every variant was measured at every preset in both themes');
+		// A shard of page widths only measures marketing variants: it must still have measured something.
+		assert.ok(report.length > 0, `${widthChecks.join(', ')} measured nothing`);
 		await capturePage?.close();
 		if (captureDir) await writeFile(join(captureDir, 'overflow-report.json'), `${JSON.stringify({ pageWidths, measurements: report }, null, 2)}\n`);
-	});
+	}, t.signal);
 });

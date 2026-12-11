@@ -9,22 +9,23 @@
 // the committed file (docs-styling-record), and the page does not shift when its scripts come late (docs-styling-shift). The rest of the
 // Styling section is docs-styling.test.mjs.
 //
-// Every wait has a deadline that names the family and the step (deadlines.mjs), so a stalled browser fails the file instead of holding the job
-// until it is cancelled; pages close in `finally`, the browser and the server in `withSite`.
+// The recorder gives every wait a deadline that names the page and the step (the longest, rendering the previews, is 75s). spawnSync blocks
+// the event loop, so its own timeout is what bounds the run: 280s unsharded, as before the split, and 105s for a shard, longer than any one
+// step's deadline so that a slow step fails by its name, and under the test's 120s.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { parseShard, shard } from './shard.mjs';
+import { recordSample } from './docs-lists.mjs';
+import { parseShard, shard, shardLimit, shardVariable } from './shard.mjs';
 
-/** How long the recorder may take for one shard's pages, under the task's own limit. Unsharded it has no limit, as before: each of its steps has a deadline. */
-const recordWithin = parseShard() === null ? undefined : 30_000;
+const recordWithin = parseShard(shardVariable) === null ? 280_000 : 105_000;
 
-test('recording the preview heights again gives the committed file', () => {
-	// A sample that has the tall, the wrapping (Text at 320px), the short and the two-column families; the page already reserves its heights, which is what
-	// a re-recording measures: it has to read the example and not its own reservation, or each recording would grow the file.
-	const sample = shard(['text', 'calendar', 'sidebar', 'disclosure-group', 'activity', 'button', 'tag-group', 'separator']);
-	const run = spawnSync(process.execPath, [resolve(import.meta.dirname, 'record-preview-heights.mjs'), '--check', sample.join(',')], { encoding: 'utf8', ...(recordWithin === undefined ? {} : { timeout: recordWithin }) });
+test('recording the preview heights again gives the committed file', { timeout: shardLimit(300_000) }, () => {
+	// The sample (docs-lists.mjs) has the tall, the wrapping, the short and the two-column families; the page already reserves its heights, which is
+	// what a re-recording measures: it has to read the example and not its own reservation, or each recording would grow the file.
+	const sample = shard(import.meta.filename, recordSample, shardVariable);
+	const run = spawnSync(process.execPath, [resolve(import.meta.dirname, 'record-preview-heights.mjs'), '--check', sample.join(',')], { encoding: 'utf8', timeout: recordWithin });
 	assert.equal(run.status, 0, `${run.error?.code === 'ETIMEDOUT' ? `the recorder did not finish within ${recordWithin / 1000}s and was stopped\n` : ''}${run.stdout}${run.stderr}`);
 	assert.match(run.stdout, new RegExp(`gives the committed heights for ${sample.length} pages`, 'u'));
 });

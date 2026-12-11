@@ -1,5 +1,5 @@
-// How tall a component page's Styling previews are, for record-preview-heights.mjs (which records it) and docs-styling-heights.test.mjs (which holds the
-// page to it). One rule for both, so that they cannot disagree about when an example has settled.
+// How tall a component page's Styling previews are, for record-preview-heights.mjs (which records it) and docs-styling-heights.test.mjs and
+// docs-styling-intrinsic.test.mjs (which hold the page to it). One rule for both, so that they cannot disagree about when an example has settled.
 //
 // The page must be opened with `reducedMotion: 'reduce'` (`motionOff`). Mux's springs (the DisclosureGroup and Activity panels re-measure when
 // the window changes) honour it and land on their height in the frame they start. A spring left running is read wherever it happens to be when

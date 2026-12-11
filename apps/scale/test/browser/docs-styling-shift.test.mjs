@@ -10,24 +10,24 @@
 // the committed file (docs-styling-record), and the page does not shift when its scripts come late (docs-styling-shift). The rest of the
 // Styling section is docs-styling.test.mjs.
 //
-// Every wait has a deadline that names the family and the step (deadlines.mjs), so a stalled browser fails the file instead of holding the job
-// until it is cancelled; pages close in `finally`, the browser and the server in `withSite`.
+// Every wait has a deadline that names the family and the step (deadlines.mjs), and the walk one as a whole (600s, or 120s for a shard), so a
+// stalled browser fails the file instead of holding the job until it is cancelled; pages close in `finally`, the browser and the server in
+// `withSite`.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { step } from './deadlines.mjs';
-import { measured, pool, reservedHeights } from './docs-site.mjs';
+import { shiftPages } from './docs-lists.mjs';
+import { measured, pool } from './docs-site.mjs';
 import { after, measuredWithin, withSite } from './docs-styling-page.mjs';
-import { parseShard, shard } from './shard.mjs';
+import { parseShard, shard, shardLimit, shardVariable } from './shard.mjs';
 
 test('the page does not move when the previews render, even when its scripts come late', async () => {
 	await withSite(async ({ origin, withPage }) => {
-		// The tallest examples, and the two a review measured moving the page most before the heights were reserved.
-		const tallest = Object.entries(reservedHeights).sort(([, left], [, right]) => right.narrow - left.narrow).slice(0, 4).map(([slug]) => slug);
-		// This task's pages (all of them, or one shard's), each at both widths. A page spends its time waiting for its late scripts, so a shard opens
-		// its four at once; unsharded they open one at a time, as they always have.
-		const visits = shard(new Set([...tallest, 'calendar', 'code-block'])).flatMap((slug) => [360, 1280].map((width) => ({ slug, width })));
+		// This task's pages (docs-lists.mjs: all of them, or one shard's), each at both widths. A page spends its time waiting for its late scripts,
+		// so a shard opens its four at once; unsharded they open one at a time, as they always have.
+		const visits = shard(import.meta.filename, shiftPages, shardVariable).flatMap((slug) => [360, 1280].map((width) => ({ slug, width })));
 		const moved = [];
-		await pool(visits, parseShard() === null ? 1 : 4, ({ slug, width }) => withPage({ width, height: 800, colorScheme: 'light' }, async (page) => {
+		await pool(visits, parseShard(shardVariable) === null ? 1 : 4, ({ slug, width }) => withPage({ width, height: 800, colorScheme: 'light' }, async (page) => {
 			await step(`${slug} at ${width}px: delaying the scripts`, async () => {
 				await page.route('**/*.js', async (route) => {
 					await new Promise((done) => setTimeout(done, 1800));
@@ -49,5 +49,5 @@ test('the page does not move when the previews render, even when its scripts com
 			if (shift >= 0.1) moved.push(`${slug} at ${width}px: ${shift.toFixed(3)}`);
 		}));
 		assert.deepEqual(moved, [], 'a shift of 0.1 or more');
-	});
+	}, { within: shardLimit(600_000) });
 });

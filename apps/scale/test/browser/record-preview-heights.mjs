@@ -2,14 +2,15 @@
 //
 //   pnpm --filter @muxui/docs build
 //   node apps/scale/test/browser/record-preview-heights.mjs                    record every page
-//   MUXUI_DOCS_DIST=<build> node ...                                            read that build instead of apps/docs/dist
+//   MUXUI_DOCS_DIST=<absolute path> node ...                                    read that build instead of apps/docs/dist
 //   node apps/scale/test/browser/record-preview-heights.mjs --check text,tabs  record those pages and fail if the file is more than 1px from it
 //
 // A preview is a client-only island: it is empty until its example renders, and an empty frame that then grows pushes everything under it
 // down (a layout shift). The page therefore reserves the example's own height up front. This script opens every page that has previews in
 // Chromium, lets both examples render, and records the tallest the example gets across a range of widths, once for the single-column layout
 // (`narrow`) and once for the two-column layout (`wide`), in whole pixels. `docs-styling-heights.test.mjs` fails when an example is taller than what
-// is recorded for it, so a changed example means running this again.
+// is recorded for it, and `docs-styling-intrinsic.test.mjs` when it is not its intrinsic height plus the margin, so a changed example means
+// running this again.
 //
 // What is recorded is the example's INTRINSIC height, read with motion off so that a spring is never caught in flight (preview-heights.mjs holds
 // both rules). Recording is therefore repeatable: the same build gives the same file, whatever the load on the machine.
@@ -56,11 +57,11 @@ const recorded = {};
 async function record(slug) {
 	const page = await step(`${slug}: opening a page`, async () => (await browser.newContext({ viewport: { width: 1280, height: 900 }, ...motionOff })).newPage());
 	try {
-		await step(`${slug}: opening the page`, page.goto(`${origin}/components/${slug}/`), 35_000);
+		await step(`${slug}: opening the page`, page.goto(`${origin}/components/${slug}/`), 45_000);
 		await step(`${slug}: rendering the previews`, page.waitForFunction(() => {
 			const islands = [...document.querySelectorAll('#styling [data-styling-pane] astro-island')];
 			return islands.length === 2 && islands.every((island) => island.firstElementChild !== null && island.querySelector('.example-loading') === null);
-		}, undefined, { timeout: 30_000 }), 35_000);
+		}, undefined, { timeout: 60_000 }), 75_000);
 		return await step(`${slug}: measuring the intrinsic heights`, measureIntrinsicHeights(page), Number.POSITIVE_INFINITY);
 	} finally {
 		await step(`${slug}: closing the page`, page.context().close()).catch(() => {});

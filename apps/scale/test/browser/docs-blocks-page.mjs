@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { toolbarPresets } from '../../../docs/src/lib/block-presets.ts';
 import { openSite } from './docs-site.mjs';
 
-export async function withSite(run) {
-	const { origin, browser, close } = await openSite('blocks/index.html');
+/** Opens the Blocks page and runs `run({ page, origin, errors })`. Pass the test's `signal`: its timeout closes the site (openSite). */
+export async function withSite(run, signal) {
+	const { origin, browser, close } = await openSite('blocks/index.html', signal);
 	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 	await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
 	const page = await context.newPage();

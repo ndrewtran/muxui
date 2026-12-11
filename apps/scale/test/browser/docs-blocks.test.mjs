@@ -9,7 +9,8 @@ import { checkedRadios, islandsReady, previewDocument, previewReady, railBlockTo
 // The old header's theme picker overshot its content box by its own 8px inline margin; a phone header may not do worse.
 const OLD_HEADER_OVERFLOW = 8;
 
-test('the Blocks section: rail, filters, presets, handle, theme, views, and copy', async () => {
+// Its steps have no deadlines of their own, so the test has one, and its timeout closes the site (withSite).
+test('the Blocks section: rail, filters, presets, handle, theme, views, and copy', { timeout: 120_000 }, async (t) => {
 	await withSite(async ({ page, origin }) => {
 		await page.goto(`${origin}/blocks/`);
 		await page.locator('[data-blocks-gallery]').waitFor();
@@ -189,7 +190,7 @@ test('the Blocks section: rail, filters, presets, handle, theme, views, and copy
 		await page.locator('[data-blocks-gallery] a.blocks-card-link').first().click();
 		await page.locator('[data-blocks-detail]').waitFor();
 		assert.equal(await page.evaluate(() => window.__sameDocument), true);
-	});
+	}, t.signal);
 });
 
 /** Opens the first variant the built rail lists. */

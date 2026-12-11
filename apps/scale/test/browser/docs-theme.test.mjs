@@ -1,6 +1,9 @@
 // ci-needs: docs-dist
 // Browser proof that a theme applied in the docs' embedded Scale editor reaches the whole site. Run after `pnpm --filter @muxui/docs build`,
 // or with MUXUI_DOCS_DIST set to a build.
+//
+// Most waits here have Playwright's own timeouts but page.evaluate has none, so each test has a deadline, and its timeout closes the site
+// (openSite's `signal`) so that a page that stops answering ends the file.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -11,15 +14,15 @@ import { openSite } from './docs-site.mjs';
 
 async function waitForScale(page) {
   await page.locator('#theme-playground-title').waitFor();
-  await deadline('loading the fonts', page.evaluate(() => document.fonts.ready), 5000);
+  await deadline('loading the fonts', page.evaluate(() => document.fonts.ready), stepWithin);
 }
 
 // Docs examples hydrate lazily inside Suspense after their Astro island loads,
 // so a visible trigger can still be inert server markup. Wait until React has
-// hydrated the node and the page is idle before interacting with it. The poll
-// runs on animation frames and the idle wait on an idle callback, which a page
-// under load can stop sending; both have a deadline (the idle wait falls back
-// to a timeout, as Starlight does), so a stalled page fails here by name.
+// hydrated the node: that is the signal. The idle callback after it is best
+// effort, since a page under load can stop sending them: it falls back to a 1s
+// timeout (as Starlight does), so the page may still be busy. The whole wait has
+// a deadline, so a stalled page fails here by name.
 async function waitForHydrated(locator) {
   await locator.waitFor();
   await deadline(`hydrating ${locator}`, locator.evaluate((node) => new Promise((resolveReady) => {
@@ -122,8 +125,8 @@ async function inspectSearch(page, screenshotName) {
 	return values;
 }
 
-test('docs Scale respects manual reduced motion when the draft cannot preview that mode', async () => {
-  const { origin: url, browser, close } = await openSite('scale/index.html');
+test('docs Scale respects manual reduced motion when the draft cannot preview that mode', { timeout: 120_000 }, async (t) => {
+  const { origin: url, browser, close } = await openSite('scale/index.html', t.signal);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' });
   try {
     await context.addInitScript(() => localStorage.setItem('muxui-scale:mode-preferences:v1', JSON.stringify({ motion: 'reduced' })));
@@ -176,8 +179,8 @@ test('docs Scale respects manual reduced motion when the draft cannot preview th
   }
 });
 
-test('docs Scale applies one validated theme across shell, islands and portals', async () => {
-  const { origin: url, browser, close } = await openSite('scale/index.html');
+test('docs Scale applies one validated theme across shell, islands and portals', { timeout: 120_000 }, async (t) => {
+  const { origin: url, browser, close } = await openSite('scale/index.html', t.signal);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   // Starlight mounts Pagefind UI from a requestIdleCallback that Chromium may never run on a slow runner, so the search input never appears.

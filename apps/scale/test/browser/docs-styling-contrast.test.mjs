@@ -3,12 +3,16 @@
 // Browser proof that the recipe of the Styling section lowers nothing a preview paints under the contrast rule. Run after
 // `pnpm --filter @muxui/docs build`, or with MUXUI_DOCS_DIST. MUXUI_TEST_SHARD=i/n walks one part of the families (shard.mjs); without it the
 // walk covers all of them. The rest of the section is docs-styling.test.mjs.
+//
+// Each quarter holds its own share of the families to the 90% threshold below. That is stricter than the whole walk, never looser: quarters
+// that each pass add up to a walk that passes, but two families that paint nothing in one quarter can fail it where the whole walk would not.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { step } from './deadlines.mjs';
-import { measured, pool, reservedHeights } from './docs-site.mjs';
+import { families as allFamilies } from './docs-lists.mjs';
+import { measured, pool } from './docs-site.mjs';
 import { withSite } from './docs-styling-page.mjs';
-import { shard } from './shard.mjs';
+import { shard, shardLimit, shardVariable } from './shard.mjs';
 
 test('the recipe lowers nothing a preview paints under the contrast rule, in light and dark: 4.5:1 for normal text, 3:1 for large text, a glyph and a fill', async () => {
 	await withSite(async ({ origin, withPage }) => {
@@ -19,11 +23,11 @@ test('the recipe lowers nothing a preview paints under the contrast rule, in lig
 		const worse = [];
 		const painted = new Map();
 		// This task's families: all of them, or one shard's.
-		const families = shard(Object.keys(reservedHeights));
-		// Every wait has a deadline that names the family and the step (deadlines.mjs).
+		const families = shard(import.meta.filename, allFamilies, shardVariable);
+		// Every wait has a deadline that names the family and the step (deadlines.mjs), and the walk one as a whole (480s, or 120s for a shard).
 		await pool(families, 6, async (slug) => {
 			for (const colorScheme of ['light', 'dark']) await withPage({ colorScheme }, async (page) => {
-				await step(`${slug} ${colorScheme}: opening the page`, page.goto(`${origin}/components/${slug}/`), 35_000);
+				await step(`${slug} ${colorScheme}: opening the page`, page.goto(`${origin}/components/${slug}/`), 45_000);
 				await step(`${slug} ${colorScheme}: measuring the previews`, measured(page), 30_000);
 				const found = await step(`${slug} ${colorScheme}: reading what the previews paint`, page.evaluate(() => {
 					const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -113,8 +117,9 @@ test('the recipe lowers nothing a preview paints under the contrast rule, in lig
 				for (const entry of found.worse) worse.push(`${slug} ${colorScheme} ${entry}`);
 			});
 		});
-		// A part drawn only by a background image or a border (ColorModeToggle's icon) is not an element this reads; the selector must still find most.
+		// A part drawn only by a background image or a border (ColorModeToggle's icon) is not an element this reads; the selector must still find most
+		// of this walk's families (a shard's own share: see the top of the file).
 		assert.ok([...painted.values()].filter((count) => count > 0).length >= families.length * 0.9, `most previews paint elements this reads: ${[...painted].filter(([, count]) => count === 0).map(([slug]) => slug)} paint none`);
 		assert.deepEqual(worse, [], 'the recipe lowers what a preview paints under the contrast rule');
-	});
+	}, { within: shardLimit(480_000) });
 });

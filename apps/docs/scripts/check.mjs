@@ -1,9 +1,11 @@
 // ci-needs: docs-dist
-// The docs check: the type check, the unit tests, a build, and the contracts of the built site. With MUXUI_DOCS_DIST set to a build, the
-// contracts read that build and the check builds nothing; without it, it builds into a temporary directory of its own and removes it.
+// The docs check: the type check, the unit tests, a build, and the contracts of the built site. With MUXUI_DOCS_DIST set to the absolute path
+// of a build, the contracts read that build and the check builds nothing; without it, it builds into a temporary directory of its own and
+// removes it. The `// ci-needs: docs-dist` line asks the CI test runner to pass MUXUI_DOCS_DIST, a build of the same commit; `pnpm check`
+// leaves it unset.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import { withTemporaryBuildDirectory } from './temporary-build.mjs';
 
 const docsRoot = resolve(import.meta.dirname, '..');
@@ -43,9 +45,11 @@ function check(outputDirectory, build) {
 try {
 	const sharedBuild = process.env.MUXUI_DOCS_DIST;
 	if (sharedBuild) {
-		// A build someone else made and owns: read it, never build into it or remove it.
+		// A build someone else made and owns: read it, never build into it or remove it. A relative path would mean another folder in each
+		// process that reads it.
+		if (!isAbsolute(sharedBuild)) throw new Error(`MUXUI_DOCS_DIST must be an absolute path, not "${sharedBuild}".`);
 		const outputDirectory = resolve(sharedBuild);
-		if (!existsSync(resolve(outputDirectory, 'index.html'))) throw new Error(`MUXUI_DOCS_DIST is ${outputDirectory}, which holds no docs build.`);
+		if (!existsSync(resolve(outputDirectory, 'index.html'))) throw new Error(`MUXUI_DOCS_DIST is ${outputDirectory}, which holds no docs build (no index.html).`);
 		check(outputDirectory, () => {});
 	} else {
 		await withTemporaryBuildDirectory('muxui-docs-check-', (outputDirectory) => check(outputDirectory, () => runNode('Astro build', [astroCli, 'build', '--outDir', outputDirectory])));
