@@ -10,8 +10,11 @@ import { readFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { parseJsonStrict } from '@muxui/schema';
+import { compileTokenGraph } from '@muxui/tokens';
 import { cssName } from '@muxui/tokens/core';
+import { FIGMA_STAND_INS, compileFigmaExport } from '@muxui/tokens/figma';
 import { TRANSFORM_LONGHANDS, glyphName, partLonghands, partPresent, repositoryRoot, selectorFor } from './anatomy.mjs';
+import { comparable } from './audit.mjs';
 import { LONGHAND_SOURCES, resolveProperty } from './css.mjs';
 import { STYLESHEET_PATH, launchBrowser, pageShell, startServer } from './render.mjs';
 
@@ -32,6 +35,125 @@ export async function loadTokenSource() {
   const source = parseJsonStrict(await readFile(resolve(repositoryRoot, 'catalog/tokens/default-theme.json'), 'utf8'));
   const tokens = new Map(Object.keys(source.tokens).map((id) => [cssName(id), id]));
   return { source, tokens };
+}
+
+/** Longhands whose initial value is `none`, so no declaration and a declared `none` draw alike. */
+const NONE_INITIAL = new Set(['background-image']);
+/** Collections whose modes follow a measured mode axis, and the Figma mode each axis value selects. */
+const AXIS_MODES = Object.freeze({
+  color: ({ colorScheme }) => (colorScheme === 'dark' ? 'Dark' : 'Light'),
+  size: ({ density }) => (density === 'compact' ? 'Compact' : 'Comfortable'),
+});
+
+/**
+ * Figma binds one variable per part property and lets its modes vary the
+ * value, so a property that CSS points at different tokens per measured mode
+ * is rewritten to one binding, the same in every mode, when one exists:
+ *   1. the default mode's token, when each mode's token has its value there;
+ *   2. else the variable (token or stand-in, by its key) that resolves
+ *      through each mode's token in that mode, as an alias chain;
+ *   3. else the variable whose value equals each mode's token's in that mode.
+ * Values compare as the token graph resolves them per measured mode (8-bit
+ * colours), Base theme only. Where several variables qualify, one that
+ * another aliases is dropped; any tie left, a non-token value, or no variable
+ * is a refusal and the property stays as measured, for the mode audit to
+ * name. An accepted binding keeps each mode's rule and lists `modeTokens`.
+ * Returns new measurements; entries with an `error` pass through.
+ */
+export function unifyModes(measurements, { source, exported = undefined }) {
+  const graphs = new Map();
+  const graphFor = (modeKey) => {
+    if (!graphs.has(modeKey)) {
+      const { colorScheme, density } = MODES.find(({ key }) => key === modeKey);
+      graphs.set(modeKey, compileTokenGraph(source, { modes: { ...source.theme.defaultModes, colorScheme, density } }));
+    }
+    return graphs.get(modeKey);
+  };
+  const resolvedValue = (modeKey, id) => {
+    const token = graphFor(modeKey).tokens[id];
+    return token && JSON.stringify([token.value, token.relative ?? null]);
+  };
+  // The token and every token it aliases in a mode.
+  const chain = (modeKey, id) => {
+    const { tokens, dependencies } = graphFor(modeKey);
+    const ids = [id];
+    for (let token = tokens[id]; token?.source === 'alias' || token?.mix?.weight === 1; token = tokens[ids.at(-1)]) {
+      ids.push(token.source === 'alias' ? dependencies[ids.at(-1)][0] : token.mix.token);
+    }
+    return ids;
+  };
+  let candidates;
+  // Bindable variables with their type and, per mode, the token they read (stand-ins) or are.
+  const candidateList = () => {
+    exported ??= compileFigmaExport({ source });
+    const flattened = new Set(exported.report.lossy.filter(({ code }) => code === 'axis-not-exported').map(({ subject }) => subject));
+    const tokenVariables = exported.variables
+      .filter(({ tokenId, collection }) => tokenId && AXIS_MODES[collection] && !flattened.has(tokenId))
+      .map(({ tokenId, type }) => ({ ref: tokenId, type, token: () => tokenId }));
+    const standIns = FIGMA_STAND_INS
+      .filter(([collection, , , , byMode]) => AXIS_MODES[collection] && Object.values(byMode).every((value) => typeof value === 'string' && !value.startsWith('#')))
+      .map(([collection, name, type, , byMode]) => ({
+        ref: `${collection}:${name}`,
+        type,
+        token: (modeKey) => byMode[AXIS_MODES[collection](MODES.find(({ key }) => key === modeKey))],
+      }));
+    return [...tokenVariables, ...standIns];
+  };
+  const typeOf = (id) => {
+    candidates ??= candidateList();
+    return candidates.find(({ ref }) => ref === id)?.type;
+  };
+  // The one candidate left once candidates another one aliases are dropped, or every survivor.
+  const outermost = (matches, modes) => {
+    const aliased = new Set(matches.flatMap((match) => modes.flatMap((modeKey) => chain(modeKey, match.token(modeKey)).filter((id) => id !== match.ref))));
+    return matches.filter(({ ref }) => !aliased.has(ref));
+  };
+
+  const refusals = [];
+  const unify = (family, modes, variant, part, property, byMode) => {
+    const values = modes.map((modeKey) => byMode[modeKey]);
+    if (values.every((value) => comparable(value) === comparable(values[0]))) return byMode;
+    if (NONE_INITIAL.has(property) && values.every(({ kind, value }) => kind === 'none' || (kind === 'literal' && value === 'none'))) {
+      return Object.fromEntries(modes.map((modeKey) => [modeKey, { kind: 'none', ...(byMode[modeKey].rule ? { rule: byMode[modeKey].rule } : {}) }]));
+    }
+    const modeTokens = Object.fromEntries(modes.map((modeKey) => [modeKey, byMode[modeKey].token]));
+    const refuse = (reason) => {
+      refusals.push({ family, variant, part, property, modes: Object.fromEntries(modes.map((modeKey) => [modeKey, byMode[modeKey].token ?? comparable(byMode[modeKey])])), reason });
+      return byMode;
+    };
+    if (!values.every(({ kind }) => kind === 'token')) return refuse('only a token in every mode can become one variable');
+    const bind = (ref) => Object.fromEntries(modes.map((modeKey) => {
+      const { rule, via } = byMode[modeKey];
+      return [modeKey, { kind: 'token', token: ref, modeTokens, ...(rule ? { rule } : {}), ...(via ? { via } : {}) }];
+    }));
+    const fallback = modeTokens[modes[0]];
+    if (modes.every((modeKey) => resolvedValue(modeKey, fallback) === resolvedValue(modeKey, modeTokens[modeKey]))) return bind(fallback);
+    const type = typeOf(fallback);
+    if (!type) return refuse(`${fallback} is not a variable`);
+    const typed = candidates.filter((candidate) => candidate.type === type && modes.every((modeKey) => candidate.token(modeKey)));
+    for (const [tier, matches] of [
+      ['alias each mode\'s token', typed.filter((candidate) => modes.every((modeKey) => chain(modeKey, candidate.token(modeKey)).includes(modeTokens[modeKey])))],
+      ['equal each mode\'s token in value', typed.filter((candidate) => modes.every((modeKey) => resolvedValue(modeKey, candidate.token(modeKey)) === resolvedValue(modeKey, modeTokens[modeKey])))],
+    ]) {
+      if (!matches.length) continue;
+      const [only, ...others] = outermost(matches, modes);
+      if (!others.length) return bind(only.ref);
+      return refuse(`several variables ${tier}: ${[only, ...others].map(({ ref }) => ref).join(', ')}`);
+    }
+    return refuse('no variable has these values per mode');
+  };
+
+  const unified = measurements.map((measurement) => (measurement.error || measurement.modes.length < 2 ? measurement : {
+    ...measurement,
+    variants: measurement.variants.map((variant) => ({
+      ...variant,
+      parts: Object.fromEntries(Object.entries(variant.parts).map(([part, record]) => [part, {
+        ...record,
+        properties: Object.fromEntries(Object.entries(record.properties).map(([property, byMode]) => [property, unify(measurement.family, measurement.modes, variant.key, part, property, byMode)])),
+      }])),
+    })),
+  }));
+  return { measurements: unified, refusals };
 }
 
 // Fixture props are JSON: '$noop' is a no-op function and an object with `$h` an element (see anatomy.mjs).
@@ -474,7 +596,8 @@ const absentRoots = ({ roots, portal }) => roots.filter(({ key, selector }) => !
  * renders into its own document, measured in slices on `parallelPages` pages.
  * With `isolate`, a set that fails gives `{ family, error }` in its place and
  * the others are still measured. `modes` limits the measured modes (value
- * parity reads only the default one); the mode audit needs them all.
+ * parity reads only the default one); the mode audit needs them all, and
+ * measurements of several modes come back through `unifyModes`.
  * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedFamilies
  * @param {{ parallelPages?: number, isolate?: boolean, modes?: string[] }} [options]
  */
@@ -482,7 +605,7 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
   const modes = MODES.filter(({ key }) => keys.includes(key));
   if (!modes.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_MODES: modes must name measured modes (${MODES.map(({ key }) => key).join(', ')})`);
   if (!Number.isInteger(parallelPages) || parallelPages < 1) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGES: parallelPages must be a positive integer, not ${parallelPages}`);
-  const { tokens } = await loadTokenSource();
+  const { source, tokens } = await loadTokenSource();
   const pages = {};
   const modules = {};
   // One page per resolved set, named after its position and key.
@@ -578,7 +701,7 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
     for (const resolved of resolvedFamilies) {
       results.push(isolate ? await measureSet(resolved).catch((error) => ({ family: resolved.key, error: error.message })) : await measureSet(resolved));
     }
-    return results;
+    return modes.length > 1 ? unifyModes(results, { source }).measurements : results;
   } finally {
     await browser?.close();
     await server.close();

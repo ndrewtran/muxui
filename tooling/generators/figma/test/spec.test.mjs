@@ -3,7 +3,7 @@ import test from 'node:test';
 import { canonicalJson } from '@muxui/schema';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { resolveAnatomy } from '../src/anatomy.mjs';
-import { loadTokenSource } from '../src/measure.mjs';
+import { MODES, loadTokenSource, unifyModes } from '../src/measure.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
@@ -53,7 +53,7 @@ test('the spec binds by token ID and reports every literal, derived, or lossy fi
   assert.ok(exceptions.includes('label opacity literal'));
   assert.ok(exceptions.includes('icon width literal'));
 
-  // An unbound painted colour fails binding coverage; a mode difference fails compilation.
+  // An unbound painted colour fails binding coverage.
   const literalFill = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && longhand === 'background-color' && variant.axes.variant === 'primary'
     ? { kind: 'literal', value: 'red', computed: 'rgb(255, 0, 0)', rule: '.muxui-button' } : undefined));
   assert.deepEqual(bindingCoverageErrors(compileComponentSpec({ resolvedSets: [resolved], measurements: [literalFill], source, exported })).map(({ part, field }) => `${part} ${field}`), ['root fills']);
@@ -65,8 +65,6 @@ test('the spec binds by token ID and reports every literal, derived, or lossy fi
   const sharedLabel = sharedSpec.families[0].variants.find(({ key }) => key === 'variant=primary,state=disabled').node.children.find(({ part }) => part === 'label');
   assert.equal(sharedLabel.opacity, undefined);
   assert.ok(sharedSpec.coverage.button.exceptions.some(({ part, field, status }) => `${part} ${field} ${status}` === 'label opacity derived'));
-  const darkOverride = syntheticMeasurement(resolved, (variant, part, longhand, mode) => (part === 'label' && longhand === 'color' && mode.startsWith('dark') ? { kind: 'token', token: 'semantic.content.strong', rule: '@scope dark .muxui-button' } : undefined));
-  assert.throws(() => compileComponentSpec({ resolvedSets: [resolved], measurements: [darkOverride], source, exported }), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
 });
 
 test('unresolved text, glyph, and stroke paints are unbound; only backgrounds may be empty', () => {
@@ -176,4 +174,52 @@ test('a set compiles its component properties, the layers that reference them, e
   const [reordered] = resolveAnatomy(anatomy, { catalogRecord, reactTypes });
   const [grid] = compileComponentSpec({ resolvedSets: [reordered], measurements: [syntheticMeasurement(reordered)], source, exported }).families;
   assert.deepEqual(['variant=primary,selected=true,state=rest', 'variant=ghost,selected=false,state=rest'].map((key) => grid.variants.find((candidate) => candidate.key === key).grid), [[0, 0], [1, 4]]);
+});
+
+test('a token that differs by mode binds the one variable whose modes carry each mode\'s token, or refuses', () => {
+  const primaryRest = (variant) => variant.key === 'variant=primary,state=rest';
+  // The label colour of the primary rest variant: `light` in both light modes, `dark` in both dark ones.
+  const byScheme = (part, longhand, light, dark) => syntheticMeasurement(resolved, (variant, measuredPart, measuredLonghand, mode) => (primaryRest(variant) && measuredPart === part && measuredLonghand === longhand
+    ? { kind: 'token', token: mode.startsWith('dark') ? dark : light, rule: mode.startsWith('dark') ? '@scope dark .muxui-button' : '.muxui-button' } : undefined));
+  const compiled = (measurement) => compileComponentSpec({ resolvedSets: [resolved], measurements: [measurement], source, exported });
+  const primary = (spec) => spec.families[0].variants.find(primaryRest).node;
+  const label = (spec) => primary(spec).children.find(({ part }) => part === 'label').text.fills;
+
+  // Same value in every mode through different tokens (ListBox's dark surface): the default mode's token.
+  const sameValue = compiled(byScheme('root', 'background-color', 'semantic.surface.raised-opaque', 'semantic.surface.canvas'));
+  assert.deepEqual(primary(sameValue).fills, [{ token: 'semantic.surface.raised-opaque' }]);
+  assert.ok(sameValue.coverage.button.exceptions.some(({ part, field, status, value }) => `${part} ${field} ${status} ${value}` === 'root background-color derived semantic.surface.raised-opaque'));
+  // A variable aliasing each mode's token (ListBox's selected item): that stand-in, by its key.
+  assert.deepEqual(label(compiled(byScheme('label', 'color', 'semantic.color.neutral-5', 'semantic.content.default'))), [{ token: 'color:component/listbox/item-1-foreground' }]);
+  // Only variables equal by value (Popover's text): the one that is not an alias of the other (color/neutral-20).
+  assert.deepEqual(label(compiled(byScheme('label', 'color', 'semantic.content.on-strong', 'semantic.color.neutral-default-90'))), [{ token: 'semantic.border.popup' }]);
+
+  // No variable has these values per mode (ListBox's selected, focused item in dark mode).
+  assert.throws(() => compiled(byScheme('root', 'background-color', 'semantic.color.neutral-90', 'semantic.color.neutral-default-94')), (error) => /MUXUI_FIGMA_MODE_INCONSISTENT: 1 part properties/u.test(error.message)
+    && error.message.includes('button root background-color (variant=primary,state=rest): no variable has these values per mode')
+    && error.message.includes('  light+comfortable: semantic.color.neutral-90')
+    && error.message.includes('  dark+compact: semantic.color.neutral-default-94'));
+  // A variable aliasing each mode's token wins over others equal by value.
+  assert.deepEqual(primary(compiled(byScheme('root', 'background-color', 'semantic.color.neutral-default-22', 'semantic.color.neutral-default-88'))).fills, [{ token: 'semantic.color.neutral-22' }]);
+  // Two unrelated variables have these values per mode, and neither aliases the tokens: no guess.
+  assert.throws(() => compiled(byScheme('root', 'background-color', 'semantic.border.default', 'semantic.action.nav-background-current')), /several variables equal each mode's token in value: semantic\.border\.divider, semantic\.color\.neutral-22/u);
+});
+
+test('mode unification leaves a measurement alone unless one binding can stand for every mode', () => {
+  const modes = MODES.map(({ key }) => key);
+  const unify = (byMode) => unifyModes([{ family: 'synthetic', modes, variants: [{ key: 'state=rest', parts: { root: { properties: byMode } } }] }], { source, exported });
+  // No background image and a declared `none` draw alike.
+  const image = unify({ 'background-image': Object.fromEntries(modes.map((mode) => [mode, mode.startsWith('dark') ? { kind: 'literal', value: 'none', rule: '@scope dark .muxui-x' } : { kind: 'none' }])) });
+  assert.deepEqual(image.refusals, []);
+  assert.deepEqual(Object.values(image.measurements[0].variants[0].parts.root.properties['background-image']).map(({ kind }) => kind), ['none', 'none', 'none', 'none']);
+  // A token in one mode and a literal in another has no one variable.
+  const mixed = unify({ color: Object.fromEntries(modes.map((mode) => [mode, mode.startsWith('dark') ? { kind: 'literal', value: 'red' } : { kind: 'token', token: 'semantic.content.strong' }])) });
+  assert.deepEqual(mixed.refusals.map(({ property, reason }) => [property, reason]), [['color', 'only a token in every mode can become one variable']]);
+  // A bound value keeps each mode's own rule.
+  const bound = unify({ color: Object.fromEntries(modes.map((mode) => [mode, { kind: 'token', token: mode.startsWith('dark') ? 'semantic.content.default' : 'semantic.color.neutral-5', rule: mode }])) });
+  const color = bound.measurements[0].variants[0].parts.root.properties.color;
+  assert.deepEqual(Object.entries(color).map(([mode, { token, rule }]) => [mode, token, rule]), modes.map((mode) => [mode, 'color:component/listbox/item-1-foreground', mode]));
+  // A single measured mode is never rewritten.
+  const one = unifyModes([{ family: 'synthetic', modes: [modes[0]], variants: [] }], { source, exported });
+  assert.deepEqual(one.measurements[0], { family: 'synthetic', modes: [modes[0]], variants: [] });
 });
