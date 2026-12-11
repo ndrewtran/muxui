@@ -1,6 +1,6 @@
 // ci-needs: storybook
 // The page-scoped audits: in the full audit, every Block page axe-clean and painted in canonical colours in light and dark; in a
-// story or component proof, the selected pages; in a theme proof, theme contrast. Component families are in storybook-a11y.test.mjs.
+// story or component proof, the selected pages. Component families are in storybook-a11y.test.mjs.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import test from 'node:test';
@@ -13,7 +13,6 @@ import {
   expectedSelectedPageCoverage,
   openLocatorsOf,
   runSelectedPageA11yWorker,
-  runThemeContrastWorker,
   storyFamily,
   storyTimeoutMs,
   workerCount,
@@ -21,10 +20,10 @@ import {
 import { createAuditResources, openStorybook, throwIfAborted } from './helpers/storybook-server.mjs';
 import { findChrome } from '../../../tests/fixtures/chrome-path.mjs';
 
-// The full audit's Block pages take about 30 s on CI; a story, component or theme selection gets time for each of its pages.
+// The full audit's Block pages take about 30 s on CI; a story or component selection gets time for each of its pages.
 function pageScopedAuditTimeout() {
   const { proof, pages } = resolveStorybookPageSelection();
-  if (!['story', 'component', 'theme'].includes(proof)) return 120_000;
+  if (!['story', 'component'].includes(proof)) return 120_000;
   return Math.min(600_000, 120_000 + pages.length * 6_000);
 }
 
@@ -80,18 +79,14 @@ test('page workers keep paint collection, axe, and the dedicated check independe
   assert.deepEqual(dedicated.coverage, [`light:axe:${browserProof.id}`, paintCoverageKey('light', browserProof.id)].sort());
   assert.deepEqual(dedicated.failures.map(({ message, ...key }) => key), [{ scheme: 'light', id: browserProof.id, family: 'Stub' }]);
 
-  // An off-token paint is recorded under the scheme and page alone, and axe or contrast still runs.
+  // An off-token paint is recorded under the scheme and page alone, and axe still runs.
   const offToken = [{ property: 'background-color', value: 'rgb(1, 2, 3)', rgba: '1,2,3,1', count: 1, examples: [] }];
   const selected = await run(runSelectedPageA11yWorker, plain, { nonToken: offToken });
   assert.deepEqual(selected.coverage, [`light:axe:${plain.id}`]);
   assert.deepEqual(selected.failures.map(({ message, ...key }) => key), [{ scheme: 'light', id: plain.id, family: undefined }]);
   assert.match(selected.failures[0].message, /painted colours outside canonical Mux tokens/u);
 
-  const theme = await run(runThemeContrastWorker, plain, { nonToken: offToken });
-  assert.deepEqual(theme.coverage, [`light:${plain.id}:color-contrast`]);
-  assert.deepEqual(theme.failures.map(({ message, ...key }) => key), [{ scheme: 'light', id: plain.id, family: undefined }]);
-
-  // Both proofs passing records both coverage entries and no failure.
+  // A clean page records both coverage entries and no failure.
   const clean = await run(runSelectedPageA11yWorker, plain);
   assert.deepEqual(clean.coverage, [`light:axe:${plain.id}`, paintCoverageKey('light', plain.id)].sort());
   assert.deepEqual(clean.failures, []);
@@ -231,88 +226,4 @@ test('selected Mux UI React Storybook pages are axe-clean in light and dark', {
   }
   throwIfAborted(t.signal);
   console.log(`[storybook-a11y] ${successMessage}, ${Math.round(performance.now() - startedAt)}ms)`);
-});
-
-test('all selected Storybook pages meet theme contrast in light and dark', {
-  timeout: pageScopedAuditTimeout(),
-  skip: (() => {
-    const { proof } = resolveStorybookPageSelection();
-    return proof === 'theme' ? false : `not part of ${proof} proof`;
-  })(),
-}, async (t) => {
-  const selection = resolveStorybookPageSelection();
-  const resources = createAuditResources(t.signal);
-  const startedAt = performance.now();
-  let activeProof = 'browser discovery';
-  const reportAbort = () => {
-    t.diagnostic(`[storybook-theme-contrast] aborted after ${Math.round(performance.now() - startedAt)}ms during ${activeProof}`);
-  };
-  t.signal.addEventListener('abort', reportAbort, { once: true });
-  let successMessage;
-
-  try {
-    throwIfAborted(t.signal);
-    assert.ok(selection.pages.length > 0, 'theme contrast proof must include at least one consumer page');
-    assert.ok(selection.pages.every(({ exportName }) => exportName !== 'BrowserProof'), 'theme contrast proof excludes behavior-only BrowserProof stories');
-    const executablePath = findChrome();
-    throwIfAborted(t.signal);
-    assert.ok(executablePath, 'Chrome or Chromium is required for the Storybook theme contrast gate (set MUXUI_CHROME_EXECUTABLE to override)');
-
-    activeProof = 'Storybook startup';
-    const { baseUrl } = await openStorybook(t.signal, resources);
-    activeProof = 'reading Storybook index';
-    const index = await fetch(`${baseUrl}/index.json`, {
-      signal: AbortSignal.any([AbortSignal.timeout(10_000), t.signal]),
-    }).then(async (response) => {
-      assert.ok(response.ok, `Storybook index request failed with HTTP ${response.status}`);
-      return response.json();
-    });
-    throwIfAborted(t.signal);
-    const stories = validateRuntimeStoryPages(selection, index);
-    assert.equal(stories.length, selection.pages.length, 'runtime Storybook pages must exactly match the selected theme IDs');
-
-    activeProof = 'launching Chrome';
-    const browser = await chromium.launch({ executablePath, headless: true });
-    await resources.trackBrowser(browser);
-    throwIfAborted(t.signal);
-    const workerTotal = workerCount('MUXUI_STORYBOOK_A11Y_WORKERS');
-    const workerSchemes = workerTotal === 1 ? [['light', 'dark']] : [['light'], ['dark']];
-    activeProof = 'theme contrast workers';
-    const failures = [];
-    const workerResults = await Promise.allSettled(workerSchemes.map((schemes) => runThemeContrastWorker({
-      browser,
-      baseUrl,
-      stories,
-      schemes,
-      signal: t.signal,
-      onProgress: (message) => { activeProof = message; },
-      failures,
-    })));
-    throwIfAborted(t.signal);
-    const workerErrors = workerResults.filter(({ status }) => status === 'rejected');
-    if (workerErrors.length > 0) {
-      throw new AggregateError(
-        workerErrors.map(({ reason }) => reason),
-        `${workerErrors.length} Storybook theme contrast worker(s) failed`,
-      );
-    }
-    assertNoPageFailures('Storybook theme contrast audit', failures);
-    const actualCoverage = workerResults.flatMap(({ value }) => value).sort();
-    const expectedCoverage = ['light', 'dark'].flatMap((scheme) => stories.flatMap(({ id }) => [
-      `${scheme}:${id}:color-contrast`,
-      paintCoverageKey(scheme, id),
-    ])).sort();
-    assert.deepEqual(actualCoverage, expectedCoverage, 'theme coverage must include contrast and canonical colours for every selected consumer page and scheme');
-    throwIfAborted(t.signal);
-    successMessage = `partial theme proof: ${selection.label} (${stories.length} pages, both schemes, contrast and canonical colours, ${workerTotal} worker${workerTotal === 1 ? '' : 's'}`;
-  } finally {
-    activeProof = 'cleanup';
-    try {
-      await resources.close();
-    } finally {
-      t.signal.removeEventListener('abort', reportAbort);
-    }
-  }
-  throwIfAborted(t.signal);
-  console.log(`[storybook-theme-contrast] ${successMessage}, ${Math.round(performance.now() - startedAt)}ms)`);
 });

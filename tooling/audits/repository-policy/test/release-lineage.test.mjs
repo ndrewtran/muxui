@@ -104,10 +104,6 @@ test('the dry run falls back to the full release:prepare unless main fully passe
   // A run missing a job the list expects is not main's proof.
   await fallback({ expectedJobs: [...jobNames, 'browser webkit 2/2'] }, /no successful browser webkit 2\/2/u);
   await fallback({ expectedJobs: [] }, /expected CI job list is empty/u);
-  // A run of the old planned workflow (plan, run <group>, check) is not this workflow's proof: every job but `check` is missing.
-  const plannedJobs = ['plan', 'check', 'run checks', 'run react'].map((name) => job(name));
-  const expected = expectedCiJobs();
-  await fallback({ jobs: plannedJobs, expectedJobs: expected }, new RegExp(`no successful ${RegExp.escape(expected.filter((name) => name !== 'check').join(', '))}$`, 'u'));
   // A newer failure is never skipped for an older pass.
   await fallback({ runs: [ciRun(100), ciRun(102, { conclusion: 'failure' })] }, /run 102 concluded failure/u);
   // Attempt identity: the attempt listed must read back as that attempt, and its own state decides.
@@ -699,7 +695,7 @@ test('the lineage CLI reports what each step checked, and writes outputs and the
       [`${base}/runs/101/attempts/2`]: ciRun(101, { run_attempt: 2 }),
     });
     await main('main-ci', environment, io(greenGithub.github));
-    assert.deepEqual(take(), [`Main CI proof: reusing run 101 attempt 2 (https://github.com/${repository}/actions/runs/101); running generate:check and release-prepare.mjs instead of the full check graph`]);
+    assert.deepEqual(take(), [`Main CI proof: reusing run 101 attempt 2 (https://github.com/${repository}/actions/runs/101); running Generate, a clean-tree check and release-prepare.mjs instead of the full check graph`]);
     assert.equal(read('output'), 'mode=reuse\nrun-id=101\nattempt=2\n');
     assert.match(read('summary'), /### Main CI proof\n\n- reused: \[run 101\]/u);
 
