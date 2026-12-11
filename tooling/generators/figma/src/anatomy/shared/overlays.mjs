@@ -28,3 +28,26 @@ export function colorAreaParts(id, parent, name) {
     { id: `${id}-thumb`, parent: id, name: 'muxui-color-area__thumb', node: 'FRAME', selector: '.muxui-color-area__thumb', bind: ['fill', 'stroke', 'radius', 'size', 'shadow'] },
   ];
 }
+
+/**
+ * An icon button drawn as frames, as the library draws a close or dismiss
+ * button: `muxui-button` > `muxui-button__label` > `muxui-icon-button__icon`.
+ * Its glyph is a Foundations helper in the library, which records do not plan.
+ */
+export function iconButtonFrames(id, parent, selector, { when } = {}) {
+  const gate = when ? { when } : {};
+  return [
+    {
+      id, parent, name: 'muxui-button', node: 'FRAME', selector,
+      bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size', 'shadow'],
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }, ...gate,
+    },
+    { id: `${id}-label`, parent: id, name: 'muxui-button__label', node: 'FRAME', selector: `${selector} .muxui-button__label`, bind: ['gap', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }, ...gate },
+    { id: `${id}-icon`, parent: `${id}-label`, name: 'muxui-icon-button__icon', node: 'FRAME', selector: `${selector} .muxui-icon-button__icon`, bind: ['size'], layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }, ...gate },
+  ];
+}
+
+/** A Button instance in an action row, in the Icon colour mode the library sets on it. */
+export function actionButton(id, parent, selector, iconColour) {
+  return { id, parent, name: 'muxui-button', node: 'INSTANCE', of: 'button/Button', selector, bind: [], modes: [{ collection: 'Icon colour', mode: iconColour }] };
+}
