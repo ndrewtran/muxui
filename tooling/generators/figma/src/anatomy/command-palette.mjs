@@ -87,8 +87,8 @@ export default {
     states: ['default', 'filtered', 'empty', 'focused', 'focus-visible', 'pressed', 'hovered', 'disabled', 'chips-footer'],
     semantics: { filtered: { children: palette({ query: 'First', commands: 'first' }) }, empty: { children: palette({ query: 'Nothing', commands: 'none' }) }, disabled: { children: palette({ disabled: true }) } },
     scenarios: { 'chips-footer': { children: palette({ chips: true }) } },
-    // The search input takes focus; the first command carries the other interactions and the disabled state.
-    stateTarget: (variant) => (variant.state === 'focused' ? '.muxui-command-palette__input' : `${ITEM}[data-key="first"]`),
+    // The search input takes focus, and is the target where no command renders; the first command carries the other interactions and the disabled state.
+    stateTarget: (variant) => (variant.state === 'focused' || empty(variant) ? '.muxui-command-palette__input' : `${ITEM}[data-key="first"]`),
     fixture: { defaultOpen: true, children: palette() },
     properties: [
       { name: 'Title', type: 'TEXT', part: 'title-text' },
