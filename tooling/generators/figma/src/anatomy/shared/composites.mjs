@@ -7,18 +7,30 @@
 /**
  * The parts and properties of an item set of `count` items selected by
  * `selector`, which must be the first children of their parent (items are
- * found with `:nth-child`). `item` gives each item frame's bind groups and layout.
+ * found with `:nth-child`). `item` gives each item frame's bind groups and
+ * layout. With `cell` ({ selector, name }), each item holds its text in a
+ * cell frame (a GridList row's gridcell): the first item keeps its class name
+ * and its cell becomes the "Item content" slot.
  */
-export function itemSet({ parent, selector, count, item }) {
+export function itemSet({ parent, selector, count, item, cell }) {
   const parts = [];
-  const properties = [{ name: 'Item content', type: 'SLOT', part: 'item-1' }];
+  const properties = [{ name: 'Item content', type: 'SLOT', part: cell ? 'item-1-cell' : 'item-1' }];
+  const className = selector.replace(/^\./u, '');
   for (let index = 1; index <= count; index += 1) {
     const at = `${selector}:nth-child(${index})`;
     const id = `item-${index}`;
-    parts.push(
-      { id, parent, name: index === 1 ? 'Item content' : selector.replace(/^\./u, ''), node: 'FRAME', selector: at, ...item },
-      { id: `${id}-text`, parent: id, node: 'TEXT', selector: at, bind: ['text'] },
-    );
+    if (cell) {
+      parts.push(
+        { id, parent, name: className, node: 'FRAME', selector: at, ...item },
+        { id: `${id}-cell`, parent: id, name: index === 1 ? 'Item content' : cell.name, node: 'FRAME', selector: `${at} > ${cell.selector}`, bind: [], layout: { direction: 'HORIZONTAL' } },
+        { id: `${id}-text`, parent: `${id}-cell`, node: 'TEXT', selector: `${at} > ${cell.selector}`, bind: ['text'] },
+      );
+    } else {
+      parts.push(
+        { id, parent, name: index === 1 ? 'Item content' : className, node: 'FRAME', selector: at, ...item },
+        { id: `${id}-text`, parent: id, node: 'TEXT', selector: at, bind: ['text'] },
+      );
+    }
     if (index > 1) properties.push({ name: `Item ${index}`, type: 'TEXT', part: `${id}-text` });
   }
   return { parts, properties };
