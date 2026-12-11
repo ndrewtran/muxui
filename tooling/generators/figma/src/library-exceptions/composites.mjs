@@ -19,6 +19,11 @@ const UNPUBLISHED = 'The library has never published this set, so it reads as pr
 const SUBMENU = 'React opens a submenu only on interaction, so a fixture cannot render the library\'s submenu-open state; the record leaves it out.';
 const MENU_LAYOUT = 'The library\'s menu surface has no auto layout and a size fixed by hand; React stacks the list in a column sized to its items, so the generator draws a hugging vertical stack.';
 
+const GRID_VIRTUALIZER = 'The library\'s grid and public-default states show a GridList inside a grid Virtualizer, another composition with its own Grid content slot; the record draws the row list only.';
+const VIEWPORT_LAYOUT = 'The library\'s viewport has no auto layout; React stacks the rows in a column, so the generator draws a vertical stack at the same size.';
+const ROW_BOX = 'React Aria places each row in a box sized by an inline pixel height (the item height), which binds no variable; the library binds control/size-md.';
+const ROW_TEXT = 'React paints the rows content/default; the library binds Select native\'s disabled label colour, a hand edit. Figma should rebind the text.';
+
 export default Object.freeze([
   { family: 'button-group', set: 'ButtonGroup', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: HUG_HEIGHT, issue: 534 },
   { family: 'button-group', set: 'ButtonGroup', field: 'layout.width', library: 209, generator: 207, reason: 'The width hugs the two sample labels, Primary and Secondary; the library\'s labels render 2 px wider than React\'s.', issue: 534 },
@@ -62,4 +67,25 @@ export default Object.freeze([
   { family: 'list-box', set: 'ListBox', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'tree', set: 'Tree', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'tree', set: 'Tree', field: 'bindings:muxui-tree__item > gridcell > muxui-tree__item-content > muxui-tree__toggle', library: null, generator: { bottomLeftRadius: 'Size/component/button/radius', bottomRightRadius: 'Size/component/button/radius', topLeftRadius: 'Size/component/button/radius', topRightRadius: 'Size/component/button/radius' }, reason: 'React\'s chevron toggle is a ghost IconButton with the button radius; the library leaves the toggle frame\'s corners unbound. Figma should bind them.', issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'private', library: true, generator: false, reason: UNPUBLISHED, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'variantCount', library: 9, generator: 3, reason: GRID_VIRTUALIZER, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'variantProperty:State', library: ['idle', 'focus-visible', 'disabled', 'grid-idle', 'grid-selected', 'grid-focus-visible', 'grid-selected-focus-visible', 'grid-disabled', 'public-default'], generator: ['idle', 'focus-visible', 'disabled'], reason: GRID_VIRTUALIZER, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'componentProperty:Grid content', library: { name: 'Grid content', type: 'SLOT' }, generator: null, reason: GRID_VIRTUALIZER, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'layout.direction', library: 'NONE', generator: 'VERTICAL', reason: VIEWPORT_LAYOUT, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'layout.gap', library: null, generator: 0, reason: VIEWPORT_LAYOUT, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'layout.padding', library: null, generator: [0, 0, 0, 0], reason: VIEWPORT_LAYOUT, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation', library: { height: 'Size/control/size-md' }, generator: null, reason: ROW_BOX, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation [2]', library: { height: 'Size/control/size-md' }, generator: null, reason: ROW_BOX, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation [3]', library: { height: 'Size/control/size-md' }, generator: null, reason: ROW_BOX, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation [4]', library: { height: 'Size/control/size-md' }, generator: null, reason: ROW_BOX, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation [5]', library: { height: 'Size/control/size-md' }, generator: null, reason: ROW_BOX, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation [6]', library: { height: 'Size/control/size-md' }, generator: null, reason: ROW_BOX, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation [7]', library: { height: 'Size/control/size-md' }, generator: null, reason: ROW_BOX, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation > Row content > text[0]', library: { fills: ['Colour/component/selectnative/disabled-label'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, reason: ROW_TEXT, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation > muxui-virtualizer__item > text[0]', library: { fills: ['Colour/component/selectnative/disabled-label'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, reason: ROW_TEXT, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation > muxui-virtualizer__item > text[1]', library: { fills: ['Colour/component/selectnative/disabled-label'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, reason: ROW_TEXT, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation > muxui-virtualizer__item > text[2]', library: { fills: ['Colour/component/selectnative/disabled-label'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, reason: ROW_TEXT, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation > muxui-virtualizer__item > text[3]', library: { fills: ['Colour/component/selectnative/disabled-label'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, reason: ROW_TEXT, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation > muxui-virtualizer__item > text[4]', library: { fills: ['Colour/component/selectnative/disabled-label'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, reason: ROW_TEXT, issue: 534 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'bindings:presentation > presentation > muxui-virtualizer__item > text[5]', library: { fills: ['Colour/component/selectnative/disabled-label'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, reason: ROW_TEXT, issue: 534 },
 ]);
