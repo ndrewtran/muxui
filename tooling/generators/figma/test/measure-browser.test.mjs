@@ -5,15 +5,16 @@ import { loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
 import { modeInconsistencies } from '../src/audit.mjs';
 import { planComponentBatches } from '../src/batches.mjs';
 import { resolveProperty } from '../src/css.mjs';
-import { layerOrders, loadTokenSource, measureFamilies, styleContext } from '../src/measure.mjs';
+import { layerOrders, loadTokenSource, measureFamilies, sampleVariants, styleContext } from '../src/measure.mjs';
 import { launchBrowser } from '../src/render.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
 import { applyAll, createFakeFigma } from './fake-figma.mjs';
 
 // Opt-in, unlike the repository's other browser checks, which find an installed
 // Chrome and fail without one: this runs only when MUXUI_CHROME_EXECUTABLE is set.
-test('Button measures mode-consistently in Chrome and applies idempotently', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 180_000 }, async () => {
-  const [resolved] = resolveAnatomy(button, await loadAnatomySources(button));
+// A sample of Button's variants (see sampleVariants); the CLI measures them all.
+test('Button measures mode-consistently in Chrome and applies idempotently', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 60_000 }, async () => {
+  const resolved = sampleVariants(resolveAnatomy(button, await loadAnatomySources(button))[0]);
   const measurements = await measureFamilies([resolved]);
   assert.deepEqual(modeInconsistencies(measurements), []);
   const rest = measurements[0].variants.find(({ key }) => key === 'variant=primary,size=md,state=idle');
