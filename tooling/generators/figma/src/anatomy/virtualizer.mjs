@@ -26,6 +26,8 @@ export default {
   family: 'virtualizer',
   components: [{
     name: 'Virtualizer',
+    // The library leaves the set unpublished.
+    private: true,
     component: 'Virtualizer',
     axes: [],
     rest: 'idle',

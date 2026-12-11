@@ -22,7 +22,7 @@ export default {
     axes: [],
     // The library's default variant has no selection.
     rest: 'empty',
-    states: ['empty', 'selected', 'hovered', 'focus-visible', 'disabled'],
+    states: ['selected', 'empty', 'hovered', 'focus-visible', 'disabled'],
     semantics: { selected: { defaultValue: colors[0] }, disabled: { disabled: true } },
     stateTarget: item(1),
     fixture: { 'aria-label': 'Colour', items: colors.map((color, index) => ({ id: `swatch-${index + 1}`, color })) },

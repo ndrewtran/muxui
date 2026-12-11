@@ -13,6 +13,8 @@ export default {
     ],
     rest: 'default',
     states: ['default', 'focus-visible', 'disabled'],
+    // The library lists State after Mode.
+    statePosition: 1,
     semantics: { disabled: { disabled: true } },
     stateTarget: '.muxui-color-mode-toggle',
     // Not persisted: a persisted toggle writes its mode to the document root, which measurement sets per mode.
@@ -32,7 +34,7 @@ export default {
         when: (variant) => !animated(variant),
       },
     ],
-    preview: ['mode=light,size=md,appearance=animated,state=default', 'mode=dark,size=md,appearance=animated,state=default', 'mode=light,size=md,appearance=icon,state=default', 'mode=light,size=md,appearance=animated,state=focus-visible'],
+    preview: ['mode=light,state=default,size=md,appearance=animated', 'mode=dark,state=default,size=md,appearance=animated', 'mode=light,state=default,size=md,appearance=icon', 'mode=light,state=focus-visible,size=md,appearance=animated'],
     notes: [
       'Animated draws a sun that morphs into a moon in SVG; the record draws its glyph frame only, since its circles and mask are not record parts.',
       'Icon is a ghost IconButton showing a Lucide sun or moon instance by mode.',

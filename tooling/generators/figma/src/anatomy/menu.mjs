@@ -26,6 +26,8 @@ export default {
   components: [
     {
       name: 'Menu',
+      // The library leaves Menu and Menu Item unpublished.
+      private: true,
       // A standalone Menu is the list itself; a popup is Menu.Root opened on mount with its trigger and list.
       component: (variant) => (isPopup(variant) ? 'Menu.Root' : 'Menu'),
       portal: true,
@@ -70,6 +72,7 @@ export default {
     },
     {
       name: 'Menu Item',
+      private: true,
       component: 'Menu',
       axes: [{ name: 'Indicator', values: indicatorValues }],
       rest: 'default',

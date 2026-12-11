@@ -43,7 +43,9 @@ export default {
     ],
     // The library's default variant has no selection.
     rest: 'empty',
-    states: ['empty', 'selected', 'random', 'hovered', 'focus-visible', 'disabled'],
+    states: ['selected', 'empty', 'random', 'hovered', 'focus-visible', 'disabled'],
+    // The library lists State first.
+    statePosition: 0,
     semantics: { selected: {}, disabled: { disabled: true } },
     scenarios: { random: {} },
     // A selected state shows a preset, the random state the random theme, and the others no theme; only those without a theme vary Random.
@@ -72,7 +74,7 @@ export default {
       ...presetGroup('standard', 'Standard themes', 1, STANDARD.length),
       ...presetGroup('monochrome', 'Monochrome themes', STANDARD.length + 1, MONOCHROME.length),
     ],
-    preview: ['selected-theme=none,random=false,state=empty', 'selected-theme=standard-harbour,random=false,state=selected', 'selected-theme=random,random=true,state=random', 'selected-theme=none,random=false,state=disabled'],
+    preview: ['state=empty,selected-theme=none,random=false', 'state=selected,selected-theme=standard-harbour,random=false', 'state=random,selected-theme=random,random=true', 'state=disabled,selected-theme=none,random=false'],
     notes: [
       'The fixture shows the Random toggle (onRandomChange); the library draws it first and the presets in Standard and Monochrome slots, which React renders as one radio group.',
       'Selected theme picks a preset through defaultValue; Random turns the toggle on through defaultRandom.',
