@@ -16,7 +16,6 @@ const candidates = [
 ].filter(Boolean);
 const expectedComponents = ['breadcrumbs', 'checkbox', 'autocomplete', 'checkbox-group', 'date-field', 'date-picker', 'date-range-picker', 'form', 'number-field', 'search-field', 'switch', 'text-field', 'time-field', 'disclosure', 'disclosure-group', 'group', 'link', 'meter', 'progress-bar', 'separator', 'toggle-button', 'calendar', 'color-area', 'color-field', 'color-picker', 'color-slider', 'color-swatch', 'color-swatch-picker', 'color-wheel', 'combo-box', 'grid-list', 'list-box', 'menu', 'radio-group', 'range-calendar', 'select', 'slider', 'table', 'tabs', 'tag-group', 'toggle-button-group', 'token-field', 'toolbar', 'tree', 'virtualizer', 'drop-zone', 'file-trigger', 'dialog', 'popover', 'preview-trigger', 'toast', 'tooltip'];
 const documentAnimationSettleTimeoutMs = 2000;
-const port = Number(process.env.MUXUI_PLAYGROUND_PORT ?? 4174);
 let executablePath;
 for (const candidate of candidates) {
   try { await access(candidate); executablePath = candidate; break; } catch {}
@@ -103,11 +102,12 @@ async function readChoiceFocusStyles(root) {
 test('R1.4 React component browser and axe matrix', async () => {
   if (!executablePath) throw new Error('R1_BROWSER_REQUIRED: Chrome or Chromium was not found');
   const appRoot = resolve(import.meta.dirname, '..');
-  const server = await createServer({ root: appRoot, server: { host: '127.0.0.1', port, strictPort: true } });
-  const url = `http://127.0.0.1:${port}`;
+  // Port 0: the system picks a free port, so runs beside other servers never collide.
+  const server = await createServer({ root: appRoot, server: { host: '127.0.0.1', port: 0, strictPort: true } });
   let browser;
   try {
     await server.listen();
+    const url = `http://127.0.0.1:${server.httpServer.address().port}`;
     await waitForServer(url);
     browser = await chromium.launch({ executablePath, headless: true });
     const page = await browser.newPage();
