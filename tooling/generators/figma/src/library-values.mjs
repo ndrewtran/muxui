@@ -330,13 +330,27 @@ export async function loadLibrarySnapshot() {
 }
 
 /**
- * Value parity for every recorded family of one record group, plus the
- * group's value exceptions for families without a record, which nothing
- * would check (`orphaned`).
+ * Shard `i/n` of sorted items: every n-th from the i-th, as a file with
+ * `// ci-shards: n` runs with MUXUI_TEST_SHARD=i/n. All of them when unset.
+ */
+export function shardItems(items, value) {
+  const sorted = [...items].sort();
+  if (!value) return sorted;
+  const match = /^(\d+)\/(\d+)$/u.exec(value);
+  const [index, count] = [Number(match?.[1]), Number(match?.[2])];
+  if (!match || count < 1 || index < 1 || index > count) throw new Error(`MUXUI_TEST_SHARD must be i/n with 1 <= i <= n, not ${value}`);
+  return sorted.filter((_, position) => position % count === index - 1);
+}
+
+/**
+ * Value parity for every recorded family of one record group (or of one
+ * `shard` of its families), plus the group's value exceptions for families
+ * without a record, which nothing would check (`orphaned`).
  * @param {string} group A key of `RECORD_GROUPS`.
  */
-export async function groupValueParity(group, { snapshot, exceptions = LIBRARY_EXCEPTIONS } = {}) {
-  const records = anatomies.filter(({ family }) => groupOf(family) === group);
+export async function groupValueParity(group, { shard, snapshot, exceptions = LIBRARY_EXCEPTIONS } = {}) {
+  const selected = new Set(shardItems(anatomies.filter(({ family }) => groupOf(family) === group).map(({ family }) => family), shard));
+  const records = anatomies.filter(({ family }) => selected.has(family));
   const resolvedSets = [];
   for (const anatomy of records) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
   const recorded = new Set(records.map(({ family }) => family));

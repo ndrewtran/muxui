@@ -1,11 +1,13 @@
+// ci-shards: 2
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VALUE_PARITY_ENFORCED, groupValueParity } from '../src/library-values.mjs';
 
 // Opt-in like measure-browser.test.mjs: runs only when MUXUI_CHROME_EXECUTABLE is set.
-// The overlays group's records, each set's default variant alone in every mode; a family that cannot be measured fails whatever the flag.
+// The overlays group's records (a shard of its families under MUXUI_TEST_SHARD), each set's default variant alone in every mode;
+// a family that cannot be measured fails whatever the flag.
 test('the generator draws the library\'s default variants: overlays', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 110_000 }, async (t) => {
-  const { families, orphaned } = await groupValueParity('overlays');
+  const { families, orphaned } = await groupValueParity('overlays', { shard: process.env.MUXUI_TEST_SHARD });
   await t.test('every value exception names a family with a record', () => assert.deepEqual(orphaned, []));
   for (const [family, { failures, remaining, unused }] of Object.entries(families)) {
     await t.test(`${family}: default variants are compared, and every exception excuses a difference`, () => {

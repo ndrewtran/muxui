@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { exceptionProblems } from '../src/library-exceptions/index.mjs';
-import { auditEntries, auditModes, compareValues, familyParity, valuesFromSpec } from '../src/library-values.mjs';
+import { auditEntries, auditModes, compareValues, familyParity, shardItems, valuesFromSpec } from '../src/library-values.mjs';
 import { DEFAULT_MODE, MODES, loadTokenSource } from '../src/measure.mjs';
 
 const { source } = await loadTokenSource();
@@ -84,4 +84,11 @@ test('the mode audit and unbound fields are value differences, pinned by token o
   const pin = { family: 'list-box', field: 'modeConsistency:root.background-color', library: null, generator: audit[0].generator, reason: 'Light and dark use different surface tokens.', issue: 534 };
   assert.deepEqual(exceptionProblems([{ ...pin, set: 'ListBox' }]), []);
   assert.deepEqual(exceptionProblems([pin]), ['exception 0 (list-box modeConsistency:root.background-color): modeConsistency:root.background-color needs a set']);
+});
+
+test('a group file\'s shards split its sorted families between them', () => {
+  const families = ['tabs', 'card', 'list-box', 'menu', 'tree'];
+  assert.deepEqual(shardItems(families, undefined), ['card', 'list-box', 'menu', 'tabs', 'tree']);
+  assert.deepEqual([shardItems(families, '1/2'), shardItems(families, '2/2')], [['card', 'menu', 'tree'], ['list-box', 'tabs']]);
+  assert.throws(() => shardItems(families, '3/2'), /MUXUI_TEST_SHARD must be i\/n with 1 <= i <= n, not 3\/2/u);
 });
