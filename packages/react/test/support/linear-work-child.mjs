@@ -66,8 +66,9 @@ const ARRAY = {
 };
 const TYPED = { fill: whole, at: constant, [Symbol.iterator]: constant, slice: (self, args, result) => result.length + 1, indexOf: whole, includes: whole };
 const REGEXP = {
-  // A search scans from where it starts to the end of its match, or to the end of the text; a sticky attempt that fails
-  // is charged one step, as what it scanned before failing is not known (the pattern list covers that).
+  // A search scans from where it starts to the end of its match, or to the end of the text. A sticky attempt that fails
+  // is charged one step, as what it scanned before failing is not known: a sticky pattern that scans far and fails,
+  // tried again from many positions, is not seen here or by the pattern shapes, which pass any sticky search.
   exec(self, args, result, lastIndex) {
     const text = String(args[0]);
     const start = self.global || self.sticky ? lastIndex : 0;

@@ -5,10 +5,11 @@ import ts from 'typescript-6';
 import { backtrackingShapes } from './support/pattern-shapes.mjs';
 
 // The work count charges a regular expression search by the text it passes over, not by the steps a backtracking
-// engine takes, so the converters' patterns are held to shapes that cannot backtrack more than linearly instead.
-const SOURCES = ['../src/text-editor/text-editor-markdown.ts', '../src/text-editor/text-editor-address.ts'];
+// engine takes, so the patterns of the modules it counts (the converters, the address rule and the editor's document
+// checks) are held to shapes that cannot backtrack more than linearly instead.
+const SOURCES = ['../src/text-editor/text-editor-markdown.ts', '../src/text-editor/text-editor-address.ts', '../src/text-editor/index.ts'];
 
-/** Every regular expression literal in the converters' sources, and any pattern built at run time. */
+/** Every regular expression literal in those sources, and any pattern built at run time. */
 function patterns() {
   const literals = [];
   const built = [];
@@ -37,10 +38,10 @@ const ARGUED = new Map([
   ['^(?:<[A-Za-z][A-Za-z0-9-]*(?:[ \\t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \\t]*=[ \\t]*(?:[^ \\t"\'=<>`]+|\'[^\']*\'|"[^"]*"))?)*[ \\t]*\\/?>|<\\/[A-Za-z][A-Za-z0-9-]*[ \\t]*>)[ \\t]*$', 'an HTML block\'s first line'],
 ]);
 
-test('every pattern the converters use is a literal without a shape that backtracks more than linearly, but the two argued for', () => {
+test('every pattern the counted modules use is a literal without a shape that backtracks more than linearly, but the two argued for', () => {
   const { literals, built } = patterns();
   assert.deepEqual(built, [], 'a pattern built at run time cannot be read here');
-  assert.equal(literals.length, 44, 'a pattern was added or removed: check its shape here');
+  assert.equal(literals.length, 53, 'a pattern was added or removed: check its shape here');
   const shaped = literals.map((pattern) => [pattern.source, backtrackingShapes(pattern)]).filter(([, shapes]) => shapes.length > 0);
   assert.deepEqual(shaped.map(([source]) => source).sort(), [...ARGUED.keys()].sort(), shaped.map(([source, shapes]) => `/${source}/: ${shapes.join('; ')}`).join('\n'));
 });
