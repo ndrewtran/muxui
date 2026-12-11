@@ -96,7 +96,7 @@ function sweep(text, around) {
 // it; Mux UI's Markdown (marked) also misreads some delimiter runs that CommonMark reads as written, as in
 // `**[a](https://example.org/)*b*c**d`.
 const EXPECTED = {
-  'abcd': { kept: 37_784, rendering: 44_295 },
+  'abcd': { kept: 37_784, rendering: 44_296 },
   'a,cd': { kept: 17_274, rendering: 44_676 },
   'x a,cd y': { kept: 17_274, rendering: 44_676 },
 };

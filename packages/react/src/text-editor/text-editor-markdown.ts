@@ -917,8 +917,8 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
   // and end together, strike opens first, so bold and italic keep their delimiters in one run inside it, `~~***b*c**~~`
   // rather than `**~~*b*c~~**`, which one widely used renderer (marked) leaves literal. Strike opens inside the other mark
   // where that renderer misreads the strike-first form instead: after italic of the same delimiter character, which keeps
-  // `***~~` in one run, and inside bold where italic opens with them and is open again at their end, as in
-  // `**~~*b*c*d*~~**`. Each choice is checked against the renderer in the tests. `flip` swaps every choice, for a word
+  // `***~~` in one run, and inside bold where italic opens with them, closes before punctuation or a link, and is open
+  // again at their end, as in `**~~*b*,*d*~~**`. Each choice is checked against the renderer in the tests. `flip` swaps every choice, for a word
   // that reads back only with strike the other way.
   const order = (index: number, open: readonly number[]) => {
     const opening = plans.map((_, plan) => plan).filter((plan) => ends[plan][index] >= 0 && !open.includes(plan));
@@ -935,7 +935,8 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
     const italic = plans.findIndex(({ mark }) => mark === 'italic');
     const inside = at - first === 1 && (
       (first > 0 && plans[opening[first - 1]].mark === 'italic' && character(opening[first - 1]) === character(other))
-      || (plans[other].mark === 'bold' && italic >= 0 && !open.includes(italic) && ends[italic][index] >= 0 && ends[italic][index] < end && ends[italic][end] >= 0)
+      || (plans[other].mark === 'bold' && italic >= 0 && !open.includes(italic) && ends[italic][index] >= 0 && ends[italic][index] < end && ends[italic][end] >= 0
+        && classOf(firstWritten(runs, units[ends[italic][index] + 1])) !== OTHER)
     );
     if (inside === state.flip) opening.splice(first, 0, ...opening.splice(at, 1));
     return opening;
