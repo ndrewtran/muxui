@@ -1,39 +1,45 @@
 /*
- * Split a component spec into ordered, self-contained applier scripts. Glyph
- * components come first so variants can instance them, then each family's
- * variants in spec order; the next-to-last script reports orphans and lays
- * out every set, and the last builds the Light/Dark/Compact previews. Every
- * script stays within the byte budget.
+ * Split a component spec into ordered, self-contained applier scripts for one
+ * sandbox file. Everything Figma-specific is resolved here, not in Figma:
+ * token IDs become variable and style names from the token export, instance
+ * targets become component tags, slot default content becomes instance
+ * parts, and sets that others instance come first. Glyph components lead,
+ * then each set's components in that order; the next-to-last script reports
+ * orphans and lays out every set, and the last builds the Light/Dark/Compact
+ * previews. Every script stays within the byte budget and refuses to run
+ * unless `figma.fileKey` is the sandbox file's key.
  */
-import { applyComponentBatch } from './applier.mjs';
+import { figmaTokenMap } from '@muxui/tokens/figma';
+import { applierCode } from './applier.mjs';
 
-/** Default per-script budget, matching the token export's `use_figma` budget. */
+/** Default per-script budget, matching the `use_figma` script limit. */
 const COMPONENT_BATCH_BUDGET_BYTES = 40_000;
-const COMPONENTS_PAGE = 'Components';
+const GENERATED_PAGE = 'Generated';
+const GENERATED = '.Generated/';
+const FILE_KEY = /^[A-Za-z0-9]{8,64}$/u;
 
 /**
- * Preview rows: explicit modes per token-export collection tag, by mode name.
- * Each row paints the canvas token so Dark reads as the app does.
+ * Preview rows: explicit modes by collection and mode name. Each row paints
+ * the canvas variable so Dark reads as the app does.
  */
 const PREVIEW = Object.freeze({
   canvas: 'semantic.surface.canvas',
   rows: [
-    { name: 'Light', modes: { 'collection:semantic-color': 'Light', 'collection:semantic-dimension': 'Comfortable' } },
-    { name: 'Dark', modes: { 'collection:semantic-color': 'Dark', 'collection:semantic-dimension': 'Comfortable' } },
-    { name: 'Compact', modes: { 'collection:semantic-color': 'Light', 'collection:semantic-dimension': 'Compact' } },
+    { name: 'Light', modes: [{ collection: 'Colour', mode: 'Light' }, { collection: 'Size', mode: 'Comfortable' }] },
+    { name: 'Dark', modes: [{ collection: 'Colour', mode: 'Dark' }, { collection: 'Size', mode: 'Comfortable' }] },
+    { name: 'Compact', modes: [{ collection: 'Colour', mode: 'Light' }, { collection: 'Size', mode: 'Compact' }] },
   ],
 });
 
 const encoder = new TextEncoder();
 const byteLength = (text) => encoder.encode(text).length;
 
-// The applier source without comment lines or indentation; it has no
-// multi-line strings or comment markers inside strings, so lines are safe to trim.
-const applierSource = applyComponentBatch.toString()
-  .split('\n')
-  .map((line) => line.trim())
-  .filter((line) => line && !line.startsWith('//'))
-  .join('\n');
+/**
+ * A set or variant key as a tag segment: `/` separates an owner from its
+ * parts in tags, so it and `%` are escaped. The empty key of a standalone
+ * component is `_`.
+ */
+export const tagKey = (key) => key.replaceAll('%', '%25').replaceAll('/', '%2F') || '_';
 
 /**
  * Replace every object or array subtree that occurs more than once with a
@@ -64,89 +70,255 @@ export function internSubtrees(value) {
   return { defs, value: rewrite(value, true) };
 }
 
-function batchScript(payload) {
-  const { defs, value: sets } = internSubtrees(payload.sets);
-  const header = `// Mux UI Figma components batch ${payload.batch}/${payload.total} (${payload.specDigest.slice(0, 19)}). Generated from measured components; do not edit.`;
-  return `${header}\nconst payload = ${JSON.stringify({ ...payload, defs, sets })};\nreturn await (${applierSource})(figma, payload);\n`;
-}
+const fail = (code, message) => {
+  throw new Error(`MUXUI_FIGMA_COMPONENTS_${code}: ${message}`);
+};
 
-// Expected tagged IDs, kept small for the orphan-check payload: glyph and set
-// IDs by prefix, and each family's variant keys as dot-joined indexes into
-// that family's list of `axis=value` segments, which the applier expands.
-function expectedIds(spec) {
+/**
+ * The spec in the applier's terms: tags from escaped keys, Figma names for
+ * tokens and styles, resolved instance targets and slot content, sets in
+ * dependency order, plus the orphan check's expected tags and the preview.
+ * @param {ReturnType<typeof import('./spec.mjs').compileComponentSpec>} spec
+ * @param {ReturnType<typeof import('@muxui/tokens/figma').compileFigmaExport>} exported
+ */
+export function figmaPlan(spec, exported) {
+  if (exported.provenance.exportDigest !== spec.provenance.tokenExportDigest) {
+    fail('TOKEN_EXPORT', 'the token export is not the one the spec was compiled against');
+  }
+  const variables = Object.fromEntries(Object.entries(figmaTokenMap(exported)).map(([token, { collection, name }]) => [token, `${collection}/${name}`]));
+  const textStyles = new Map(exported.textStyles.map(({ id, name }) => [id, name]));
+  const effectStyles = new Map(exported.effectStyles.map(({ tokenId, name }) => [tokenId, name]));
+  const collections = new Map(exported.collections.map(({ name, modes }) => [name, modes]));
+  const glyphs = new Set(spec.glyphs.map(({ id }) => id));
+  const sets = spec.families.map((set) => {
+    const key = tagKey(set.family);
+    const standalone = set.properties.length === 0;
+    const ids = new Map(set.variants.map((variant) => [variant.id, { id: `component:${key}/${tagKey(variant.key)}`, key: tagKey(variant.key) }]));
+    return { spec: set, key, standalone, ids, of: set.family.includes('/') ? set.family : `${set.family}/${set.name}`, dependencies: new Set() };
+  });
+  const byOf = new Map(sets.map((set) => [set.of, set]));
+
+  const modesOf = (where, modes) => {
+    for (const { collection, mode } of modes) {
+      if (!collections.has(collection)) fail('MODE', `${where} pins the ${collection} collection, which the token export does not have`);
+      if (!collections.get(collection).includes(mode)) fail('MODE', `${where} pins ${collection} mode ${mode}; the modes are ${collections.get(collection).join(', ')}`);
+    }
+    return modes;
+  };
+  const targetSet = (where, of, from) => {
+    const set = byOf.get(of);
+    if (!set) fail('INSTANCE_TARGET', `${where} instances ${of}, which is not a set in this spec`);
+    if (from) from.dependencies.add(set);
+    return set;
+  };
+  const glyphId = (where, of) => {
+    const id = `glyph:lucide-${of.slice('lucide/'.length)}`;
+    if (!glyphs.has(id)) fail('INSTANCE_TARGET', `${where} names ${of}, which no part draws, so the spec has no SVG for it`);
+    return id;
+  };
+  // The component `values` pick in a set, every unnamed property at its first value.
+  const componentFor = (where, of, values = {}, from) => {
+    if (of.startsWith('lucide/')) return glyphId(where, of);
+    const set = targetSet(where, of, from);
+    for (const [name, value] of Object.entries(values)) {
+      const property = set.spec.properties.find((candidate) => candidate.name === name);
+      if (!property) fail('INSTANCE_TARGET', `${where} sets ${name} on ${of}, which has no such variant property`);
+      if (!property.values.includes(value)) fail('INSTANCE_TARGET', `${where} sets ${name}=${value} on ${of}; the values are ${property.values.join(', ')}`);
+    }
+    const name = set.spec.properties.map(({ name: property, values: options }) => `${property}=${values[property] ?? options[0]}`).join(', ');
+    const variant = set.spec.variants.find((candidate) => candidate.name === name);
+    if (!variant) fail('INSTANCE_TARGET', `${where} instances ${of} ${name}, which the set excludes`);
+    return set.ids.get(variant.id).id;
+  };
+  const preferredIds = (where, list, from) => list.map((of) => {
+    if (of.startsWith('lucide/')) return glyphId(where, of);
+    const set = targetSet(where, of, from);
+    return set.standalone ? componentFor(where, of) : `component-set:${set.key}`;
+  });
+
+  const rewriteNode = (where, node, set) => {
+    const at = `${where} ${node.part}`;
+    const out = {};
+    for (const [field, value] of Object.entries(node)) {
+      if (field === 'of' || field === 'values' || field === 'children') continue;
+      out[field] = rewriteTokens(at, field, value);
+    }
+    if (node.type === 'INSTANCE') out.target = componentFor(at, node.of, node.values, set);
+    if (node.modes) modesOf(at, node.modes);
+    const children = (node.children ?? []).map((child) => rewriteNode(where, child, set));
+    const slot = node.componentPropertyReferences?.slotContentId;
+    const content = slot && set.spec.componentProperties.find(({ name, type }) => name === slot && type === 'SLOT')?.default;
+    if (content) {
+      const targetName = content.instanceOf.startsWith('lucide/') ? content.instanceOf.slice('lucide/'.length) : targetSet(at, content.instanceOf).spec.name;
+      for (let index = 0; index < content.count; index += 1) {
+        children.push({ part: `${node.part}-content-${index + 1}`, type: 'INSTANCE', name: targetName, target: componentFor(at, content.instanceOf, content.values?.[index], set) });
+      }
+    }
+    if (children.length) out.children = children;
+    return out;
+  };
+  // Token IDs become `Collection/variable` names; a node's `effects.style` and `text.style` become style names.
+  const rewriteTokens = (where, field, value, top = true) => {
+    if (Array.isArray(value)) return value.map((item) => rewriteTokens(where, field, item, false));
+    if (!value || typeof value !== 'object') return value;
+    const out = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (key === 'token') {
+        if (!variables[item]) fail('TOKEN_UNMAPPED', `${where} ${field} binds ${item}, which is not a variable in the token export`);
+        out.token = variables[item];
+      } else if (top && key === 'style' && field === 'effects') {
+        if (!effectStyles.has(item)) fail('TOKEN_UNMAPPED', `${where} uses effect ${item}, which is not an effect style in the token export`);
+        out.style = effectStyles.get(item);
+      } else if (top && key === 'style' && field === 'text') {
+        if (!textStyles.has(item)) fail('TOKEN_UNMAPPED', `${where} uses ${item}, which is not a text style in the token export`);
+        out.style = textStyles.get(item);
+      } else out[key] = rewriteTokens(where, field, item, false);
+    }
+    return out;
+  };
+
+  for (const set of sets) {
+    const where = set.spec.family;
+    set.properties = set.spec.componentProperties?.map(({ name, type, default: fallback, preferred }) => ({
+      name,
+      type,
+      ...(type === 'INSTANCE_SWAP' ? { default: componentFor(`${where} ${name}`, fallback, {}, set) } : type === 'SLOT' ? {} : { default: fallback }),
+      ...(preferred ? { preferred: preferredIds(`${where} ${name}`, preferred, set) } : {}),
+    }));
+    set.variants = set.spec.variants.map((variant) => ({ id: set.ids.get(variant.id).id, name: variant.name, grid: variant.grid, node: rewriteNode(`${where} ${variant.key}`, variant.node, set) }));
+  }
+
+  // Sets other sets instance come first.
+  const ordered = [];
+  const state = new Map();
+  const visit = (set, path) => {
+    if (state.get(set) === 'done') return;
+    if (state.get(set) === 'open') fail('INSTANCE_CYCLE', [...path, set.of].join(' -> '));
+    state.set(set, 'open');
+    for (const dependency of set.dependencies) if (dependency !== set) visit(dependency, [...path, set.of]);
+    state.set(set, 'done');
+    ordered.push(set);
+  };
+  sets.forEach((set) => visit(set, []));
+
   return {
-    'glyph:': spec.glyphs.map(({ id }) => id.slice('glyph:'.length)),
-    'component-set:': spec.families.map(({ id }) => id.slice('component-set:'.length)),
-    variants: Object.fromEntries(spec.families.map(({ family, variants }) => {
-      const segments = [...new Set(variants.flatMap(({ key }) => key.split(',')))];
-      return [family, [segments, variants.map(({ key }) => key.split(',').map((segment) => segments.indexOf(segment)).join('.'))]];
+    glyphs: spec.glyphs.map(({ id, svg }) => ({ id, name: `${GENERATED}Lucide/${id.slice('glyph:lucide-'.length)}`, svg })),
+    sets: ordered.map((set) => ({
+      id: `component-set:${set.key}`,
+      name: set.spec.name,
+      ...(set.standalone ? { standalone: true } : {}),
+      ...(set.properties ? { componentProperties: set.properties } : {}),
+      variants: set.variants,
     })),
+    // Each set's component keys as dot-joined indexes into its `axis=value` segments.
+    expected: {
+      glyphs: spec.glyphs.map(({ id }) => id.slice('glyph:'.length)),
+      sets: ordered.map((set) => [set.key, set.standalone ? 1 : 0]),
+      variants: Object.fromEntries(ordered.map((set) => {
+        const keys = [...set.ids.values()].map(({ key }) => key);
+        const segments = [...new Set(keys.flatMap((key) => key.split(',')))];
+        return [set.key, [segments, keys.map((key) => key.split(',').map((segment) => segments.indexOf(segment)).join('.'))]];
+      })),
+    },
+    preview: {
+      canvas: rewriteTokens('preview', 'fills', { token: PREVIEW.canvas }).token,
+      rows: PREVIEW.rows.map((row) => ({ ...row, modes: modesOf(`preview ${row.name}`, row.modes) })),
+      families: ordered.filter((set) => set.spec.preview?.length).map((set) => ({
+        family: set.key,
+        name: set.spec.name,
+        anchor: set.standalone ? set.variants[0].id : `component-set:${set.key}`,
+        variants: set.spec.preview.map((id) => set.ids.get(id).key),
+      })),
+    },
   };
 }
 
+function batchScript(payload, job, fileKey) {
+  const { defs, value: sets } = internSubtrees(payload.sets);
+  return [
+    `// Mux UI Figma components batch ${payload.batch}/${payload.total} (${payload.specDigest.slice(0, 19)}), ${job}. Generated from measured components; do not edit.`,
+    // First: nothing below may run in any file but the sandbox this script was built for.
+    `if (figma.fileKey !== ${JSON.stringify(fileKey)}) throw new Error('MUXUI_FIGMA_WRONG_FILE: this script writes only to the sandbox file it was built for, and figma.fileKey does not match it');`,
+    `const payload = ${JSON.stringify({ ...payload, defs, sets })};`,
+    applierCode(job),
+    'return await apply(figma, payload);',
+    '',
+  ].join('\n');
+}
+
 /**
+ * Plan the applier scripts for a spec. `exported` is the token export the
+ * spec was compiled against; `fileKey` is the sandbox file's key, which only
+ * the CLI reads (from the environment), never the repository.
  * @param {ReturnType<typeof import('./spec.mjs').compileComponentSpec>} spec
+ * @param {{ exported: ReturnType<typeof import('@muxui/tokens/figma').compileFigmaExport>, fileKey: string, budgetBytes?: number }} options
  */
-export function planComponentBatches(spec, { budgetBytes = COMPONENT_BATCH_BUDGET_BYTES } = {}) {
+export function planComponentBatches(spec, { exported, fileKey, budgetBytes = COMPONENT_BATCH_BUDGET_BYTES }) {
+  if (typeof fileKey !== 'string' || !FILE_KEY.test(fileKey)) fail('SANDBOX_KEY', 'scripts are built only for a sandbox file; give its key, letters and digits');
+  const plan = figmaPlan(spec, exported);
   const specDigest = spec.provenance.specDigest;
-  const base = { specDigest, batch: 999, total: 999, page: COMPONENTS_PAGE };
-  const size = (slice) => byteLength(batchScript({ ...base, ...slice }));
+  const base = { specDigest, batch: 999, total: 999, page: GENERATED_PAGE };
+  const jobOf = (slice) => {
+    if (slice.expected) return 'layout';
+    if (slice.preview) return 'preview';
+    if (slice.glyphs.length) return 'glyphs';
+    return slice.sets.some((set) => set.componentProperties) ? 'variants+properties' : 'variants';
+  };
+  const size = (slice) => byteLength(batchScript({ ...base, ...slice }, jobOf(slice), fileKey));
   const items = [
-    ...spec.glyphs.map((glyph) => ['glyph', glyph]),
-    ...spec.families.flatMap((family) => family.variants.map((variant) => ['variant', variant, family])),
+    ...plan.glyphs.map((glyph) => ['glyph', glyph]),
+    ...plan.sets.flatMap((set) => set.variants.map((variant) => ['variant', variant, set])),
   ];
   const empty = () => ({ glyphs: [], sets: [] });
-  const add = (slice, [kind, item, family]) => {
+  const add = (slice, [kind, item, set]) => {
     if (kind === 'glyph') {
       slice.glyphs.push(item);
       return;
     }
-    let set = slice.sets.at(-1);
-    if (set?.id !== family.id) {
-      set = { id: family.id, family: family.family, name: family.name, variants: [] };
-      slice.sets.push(set);
+    let current = slice.sets.at(-1);
+    if (current?.id !== set.id) {
+      const { variants, ...fields } = set;
+      current = { ...fields, variants: [] };
+      slice.sets.push(current);
     }
-    set.variants.push(item);
+    current.variants.push(item);
   };
+  const tooLarge = (what) => fail('BATCH_ITEM_TOO_LARGE', `${what} exceeds the ${budgetBytes}-byte batch budget`);
   const slices = [];
   let current = empty();
   let count = 0;
   for (const item of items) {
     const candidate = structuredClone(current);
     add(candidate, item);
-    // Glyphs stay in their own leading batch so every later batch can instance them.
-    const startsVariants = item[0] === 'variant' && current.glyphs.length > 0 && current.sets.length === 0;
+    // Glyphs stay in their own leading batches so every later batch can instance them.
+    const startsVariants = item[0] === 'variant' && current.glyphs.length > 0;
     if (!startsVariants && size(candidate) <= budgetBytes) {
       current = candidate;
       count += 1;
       continue;
     }
-    if (count === 0) throw new Error(`MUXUI_FIGMA_COMPONENTS_BATCH_ITEM_TOO_LARGE: ${item[1].id} exceeds the ${budgetBytes}-byte batch budget`);
+    if (count === 0) tooLarge(item[1].id);
     slices.push(current);
     current = empty();
     add(current, item);
     count = 1;
-    if (size(current) > budgetBytes) throw new Error(`MUXUI_FIGMA_COMPONENTS_BATCH_ITEM_TOO_LARGE: ${item[1].id} exceeds the ${budgetBytes}-byte batch budget`);
+    if (size(current) > budgetBytes) tooLarge(item[1].id);
   }
   if (count) slices.push(current);
-  const preview = {
-    ...PREVIEW,
-    families: spec.families.filter(({ preview: ids }) => ids?.length).map(({ family, name, preview: ids }) => ({ family, name, variants: ids.map((id) => id.slice(`component:${family}/`.length)) })),
-  };
-  const orphanSlice = { ...empty(), expected: expectedIds(spec) };
-  const previewSlice = { ...empty(), preview };
-  if (size(orphanSlice) > budgetBytes) throw new Error(`MUXUI_FIGMA_COMPONENTS_BATCH_ITEM_TOO_LARGE: the orphan check exceeds the ${budgetBytes}-byte batch budget`);
-  if (size(previewSlice) > budgetBytes) throw new Error(`MUXUI_FIGMA_COMPONENTS_BATCH_ITEM_TOO_LARGE: the preview exceeds the ${budgetBytes}-byte batch budget`);
+  const orphanSlice = { ...empty(), expected: plan.expected };
+  const previewSlice = { ...empty(), preview: plan.preview };
+  if (size(orphanSlice) > budgetBytes) tooLarge('the orphan check');
+  if (size(previewSlice) > budgetBytes) tooLarge('the preview');
   slices.push(orphanSlice, previewSlice);
   return slices.map((slice, index) => {
-    const script = batchScript({ ...base, batch: index + 1, total: slices.length, ...slice });
+    const job = jobOf(slice);
+    const script = batchScript({ ...base, batch: index + 1, total: slices.length, ...slice }, job, fileKey);
     return {
       batch: index + 1,
+      job,
       bytes: byteLength(script),
       glyphs: slice.glyphs.length,
-      variants: Object.fromEntries(slice.sets.map(({ family, variants }) => [family, variants.length])),
-      orphanCheck: slice.expected !== undefined,
-      preview: slice.preview !== undefined,
+      variants: Object.fromEntries(slice.sets.map(({ id, variants }) => [id.slice('component-set:'.length), variants.length])),
       script,
     };
   });

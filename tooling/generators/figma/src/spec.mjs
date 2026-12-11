@@ -34,9 +34,8 @@ const LITERAL_PAINT_REASONS = Object.freeze({});
 /** The layer field each component property type references. */
 const REFERENCE_FIELDS = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
-/** Token facts the spec compiler needs from the canonical source and the token export. */
-function tokenContext(source) {
-  const exported = compileFigmaExport({ source });
+/** Token facts the spec compiler needs from the canonical source and its token export. */
+function tokenContext(source, exported = compileFigmaExport({ source })) {
   const graph = compileTokenGraph(source);
   return {
     exportDigest: exported.provenance.exportDigest,
@@ -588,11 +587,12 @@ function summarizeCoverage(entries) {
 
 /**
  * Compile the component spec for resolved sets and their measurements, which
- * are keyed by set key in their `family` field.
+ * are keyed by set key in their `family` field. `exported`, the source's
+ * token export, saves compiling it again when the caller has it.
  * Throws when a set's measurements are missing or a binding has the wrong type.
  */
-export function compileComponentSpec({ resolvedSets, measurements, source }) {
-  const tokens = tokenContext(source);
+export function compileComponentSpec({ resolvedSets, measurements, source, exported }) {
+  const tokens = tokenContext(source, exported);
   const bySet = new Map(measurements.map((measurement) => [measurement.family, measurement]));
   const families = [];
   const coverage = {};
