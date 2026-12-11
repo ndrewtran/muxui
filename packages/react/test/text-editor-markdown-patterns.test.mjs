@@ -47,8 +47,8 @@ test('every pattern the converters use is a literal without a shape that backtra
 
 test('the shape check finds the patterns that backtrack more than linearly, and passes those that do not', () => {
   // A repeat inside a repeat, two neighbouring repeats over one class (the mailto user-name pattern the editor replaced),
-  // and an unanchored repeat that something must follow.
-  for (const pattern of [/(a+)+$/, /^(?:-[ \t]*){3,}$/, /^mailto:[^/?#]*:[^]*@/iu, /^a*a*$/, /\s*x/]) assert.notDeepEqual(backtrackingShapes(pattern), [], String(pattern));
+  // a repeat of alternatives that start alike, and an unanchored repeat that something must follow, an end included.
+  for (const pattern of [/(a+)+$/, /^(?:-[ \t]*){3,}$/, /^mailto:[^/?#]*:[^]*@/iu, /^a*a*$/, /^(?:a|ab)*$/, /\s*x/, /a*$/]) assert.notDeepEqual(backtrackingShapes(pattern), [], String(pattern));
   // A bounded repeat inside one, repeats over classes apart, an unanchored repeat that ends the pattern or that only
   // a character it cannot match may start, and a sticky one.
   for (const pattern of [/^(?:\.[a-z](?:[a-z-]{0,61}[a-z])?)*$/, /^[a-z]*[ \t]*=$/, /\s+/, /(^|[ \t])(#+)$/, /<[a-z]*>/y]) assert.deepEqual(backtrackingShapes(pattern), [], String(pattern));

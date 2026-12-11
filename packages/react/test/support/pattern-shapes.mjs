@@ -127,8 +127,11 @@ function* walk(items, depth = 0) {
  *  - nested: a repeat with no upper bound inside another, as in `(a+)+`, which can split a run every way;
  *  - neighbours: two such repeats that can match the same character, in a row or with only what the first can match
  *    between them, as in `a*a*` or `[^@]*:[^]*@`, which can split a run between them every way;
+ *  - alternatives: such a repeat of alternatives that can start with the same character, as in `(?:a|ab)*`, which can
+ *    read a run as either;
  *  - unanchored: a pattern that is neither sticky nor anchored at its start, with such a repeat that something must
- *    follow and that the character before it can continue, as in `a*b`: each start along a run scans the rest of it.
+ *    follow (`$` included) and that the character before it can continue, as in `a*b`: each start along a run scans
+ *    the rest of it.
  */
 export function backtrackingShapes(pattern) {
   const tree = parse(pattern.source, pattern.flags);
@@ -137,6 +140,8 @@ export function backtrackingShapes(pattern) {
     if (!unbounded(node)) continue;
     const inside = node.node.type === 'group' ? [...walk(node.node.alts.flat())].some(({ node: inner }) => unbounded(inner)) : false;
     if (inside) shapes.push(`nested: an unbounded repeat inside ${node.text}`);
+    const alts = node.node.type === 'group' ? node.node.alts : [];
+    if (alts.some((alt, first) => alts.some((other, second) => second > first && meets(edge(alt, 0, 1), edge(other, 0, 1))))) shapes.push(`alternatives: ${node.text} can start a repeat more than one way`);
     // What comes between may be skipped where it can match nothing, or only what the first repeat could have matched.
     let next = index + 1;
     while (next < items.length && !unbounded(items[next]) && (nullable(items[next]) || [...characters(items[next])].every((probe) => characters(node).has(probe)))) next += 1;
@@ -148,7 +153,8 @@ export function backtrackingShapes(pattern) {
       // A group of one alternative reads as its items, so `(#+)` is the repeat it holds.
       const items = alt.flatMap((node) => (node.type === 'group' && !node.lookaround && node.alts.length === 1 ? node.alts[0] : [node]));
       items.forEach((node, index) => {
-        if (!unbounded(node) || items.slice(index + 1).every(nullable)) return;
+        // Only optional items after it cannot fail; `$` and a lookaround can.
+        if (!unbounded(node) || items.slice(index + 1).every((after) => after.type === 'quantifier' && after.min === 0)) return;
         const before = index > 0 && !nullable(items[index - 1]) ? edge(items, index - 1, -1) : null;
         if (before === null || meets(before, characters(node))) shapes.push(`unanchored: ${node.text} can start anywhere along its run and fail after it`);
       });
