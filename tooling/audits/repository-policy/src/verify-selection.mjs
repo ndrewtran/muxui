@@ -20,7 +20,6 @@ export function isChromiumOnly(selection, tasks) {
 
 // Named commands that run from the repository root, with the packages whose change they prove.
 const ROOT_COMMAND_OWNERS = {
-  'tailwind consumer': () => ['@muxui/tokens', REACT],
   'node-26-consumer': (publishSet) => publishSet,
 };
 
@@ -137,7 +136,7 @@ export function selectTasks({ tasks, changes, packages, policy, publishSet, full
   for (const task of tasks) {
     const owners = taskOwners(task, packages, publishSet);
     const changedOwners = owners.filter((name) => inClosure.has(name));
-    if (isAlwaysRun(task) || task.name === 'generation identity') why.set(task.name, 'always runs');
+    if (isAlwaysRun(task)) why.set(task.name, 'always runs');
     else if (testTasks.has(task)) why.set(task.name, 'its React test file changed');
     else if (changedOwners.length > 0) why.set(task.name, `its owner changed or depends on a change: ${changedOwners.join(', ')}`);
     else if (inClosure.has(DOCS) && (task.name === 'docs check' || task.needs.includes('docs-dist'))) why.set(task.name, 'reads the docs build');

@@ -415,13 +415,13 @@ export async function main(command, environment = process.env, io = {}) {
         proof = { reused: false, reason: error.message };
       }
       if (proof.reused) {
-        log(`Main CI proof: reusing run ${proof.runId} attempt ${proof.attempt} (${proof.url}); running generate:check and release-prepare.mjs instead of the full check graph`);
+        log(`Main CI proof: reusing run ${proof.runId} attempt ${proof.attempt} (${proof.url}); running Generate, a clean-tree check and release-prepare.mjs instead of the full check graph`);
         writeOutputs(environment, { mode: 'reuse', 'run-id': proof.runId, attempt: proof.attempt });
         writeSummary(environment, [
           '### Main CI proof',
           '',
           `- reused: [run ${proof.runId}](${proof.url}) attempt ${proof.attempt}, a green run of all ${proof.jobs.length} CI jobs at \`${sha}\``,
-          '- this dry run ran generation, `generate:check`, and `release-prepare.mjs`, not the check graph',
+          '- this dry run ran generation, a clean-tree check and `release-prepare.mjs`, not the check graph',
         ].join('\n'));
       } else {
         log(`Main CI proof: not reused (${proof.reason}); running the full release:prepare`);

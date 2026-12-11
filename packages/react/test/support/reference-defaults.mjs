@@ -4,8 +4,8 @@
 // a default that is valid but wrong (Text's `'span'` written as `'p'`) instantiates just as well. Here the
 // compiler is asked what the declaration itself says: the default and the constraint of each type parameter of the
 // part's call signature, compared as types with what the model's text means in the same program. Nothing from the
-// model is passed as an argument. The classic TypeScript 6 API is used because it exposes a type parameter's
-// default; the declaration says the same to both compilers, which the reader's equality test holds.
+// model is passed as an argument. The classic compiler API (the typescript-6 alias, a test tool here, not a
+// supported consumer compiler) is used because it exposes a type parameter's default.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript-6';

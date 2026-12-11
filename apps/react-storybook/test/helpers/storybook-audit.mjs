@@ -794,7 +794,7 @@ export async function runSelectedPageA11yWorker({ browser, baseUrl, stories, sch
               const controlledOpen = manifest.families.find(({ family: name }) => name === family)?.props.includes('open');
               if (!controlledOpen) {
                 // The full-page axe run below happens after dismissal; check open-state
-                // page contrast first so component proof covers everything theme proof does.
+                // page contrast first.
                 const openContrast = await runAxe(page, undefined, { runOnly: { type: 'rule', values: ['color-contrast'] } });
                 assert.equal(
                   openContrast.violations.length,
@@ -869,56 +869,6 @@ export function expectedSelectedPageCoverage(stories, schemes) {
     ...(story.name === 'States' && storyFamily(story) === 'Dialog' ? [`${scheme}:dialog-state-dismissal:${story.id}`] : []),
     ...(story.name === 'States' && MODAL_STATE_FAMILIES.includes(storyFamily(story)) ? [`${scheme}:modal-controls-open:${story.id}`] : []),
   ])).sort();
-}
-
-// Each page visit also collects the canonical-colour paints, so the workers measure at the colour proof's viewport.
-export async function runThemeContrastWorker({ browser, baseUrl, stories, schemes, signal, onProgress, failures }) {
-  const context = await browser.newContext({ viewport: pageVisitViewport });
-  const page = await context.newPage();
-  page.setDefaultNavigationTimeout(storyTimeoutMs);
-  page.setDefaultTimeout(storyTimeoutMs);
-  const coverage = [];
-  try {
-    for (const scheme of schemes) {
-      for (const story of stories) {
-        throwIfAborted(signal);
-        const family = storyFamily(story);
-        onProgress?.(`${scheme} ${family}/${story.name} contrast`);
-        try {
-          const storyUrl = `${baseUrl}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story&globals=${encodeURIComponent(`colorScheme:${scheme}`)}`;
-          await page.goto(storyUrl, { waitUntil: 'domcontentloaded' });
-          await waitForStory(page, scheme);
-          await waitForDocumentAnimations(page);
-          if (story.name === 'States') await waitForLifecycleReadiness(page);
-          // Paints are collected before any overlay opens or axe is injected, as the standalone colour proof did.
-          await auditPagePaints(page, { scheme, id: story.id, coverage, failures, signal });
-          if (story.name === 'States' && INTERACTION_OPEN_LOCATORS[family]) {
-            await waitForInteractionOpen(page, family);
-            await waitForDocumentAnimations(page);
-          }
-          await page.addScriptTag({ content: axe.source });
-          const result = await runAxe(page, undefined, {
-            runOnly: { type: 'rule', values: ['color-contrast'] },
-          });
-          assert.equal(
-            result.violations.length,
-            0,
-            `${scheme} ${story.id} (${family}) has colour contrast violations:\n${formatViolations(result.violations)}`,
-          );
-          coverage.push(`${scheme}:${story.id}:color-contrast`);
-        } catch (error) {
-          recordPageFailure(failures, { scheme, id: story.id, family }, error, { signal });
-        }
-      }
-    }
-    return coverage;
-  } finally {
-    try {
-      await context.close();
-    } catch (error) {
-      if (!signal.aborted) throw error;
-    }
-  }
 }
 
 /** The component families the family audit covers, which its shards partition. Block pages are audited page by page instead. */

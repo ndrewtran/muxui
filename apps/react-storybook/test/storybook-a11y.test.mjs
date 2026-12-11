@@ -4,7 +4,7 @@
 // the interaction, lifecycle, platform-mode and Button-matrix proofs their families carry, and each family's Anatomy story (its
 // Default when it has none) paints only canonical Mux tokens in light and dark. MUXUI_TEST_SHARD=i/n audits one share
 // of the sorted families (storybook-a11y-shards.test.mjs proves the shares cover each family once); unset, it audits them all.
-// Block pages and theme contrast are in storybook-pages-a11y.test.mjs, the typed reference in storybook-typed-reference-*.test.mjs.
+// Block pages are in storybook-pages-a11y.test.mjs, the typed reference in storybook-typed-reference-*.test.mjs.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import test from 'node:test';
