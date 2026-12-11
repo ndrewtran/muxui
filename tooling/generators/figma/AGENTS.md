@@ -46,7 +46,8 @@ anatomy records, the comparison with the library and the transport.
 - The applier is assembled per job from `src/applier-*.mjs` by
   `src/applier.mjs`, minified and embedded in batch scripts: keep each module
   in conservative syntax. It writes only `.Generated/` names on its tagged
-  `Generated` page and never deletes beyond the glyph vectors it replaces.
+  `Generated` page and deletes only the glyph vectors it replaces and SLOT
+  properties no layer references any more.
   Every script refuses any file but the sandbox named by
   `MUXUI_FIGMA_SANDBOX_FILE_KEY`; never write a file key in this repository.
 - Not enforced yet: `EVERY_FAMILY_HAS_A_RECORD` in `test/anatomy.test.mjs`
@@ -55,7 +56,8 @@ anatomy records, the comparison with the library and the transport.
   in families that have a record. Flip each when the records are complete.
 - `pnpm check --package @muxui/figma` runs the tests; the Chrome measurement
   tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
-  plan | batch <n>`) never writes to Figma. Writing any Figma file needs
+  plan | batch <n|all> [--out <folder>]`) never writes to Figma; `batch`
+  writes scripts to a temporary folder and prints it. Writing any Figma file needs
   Andrew's yes for that file.
 
 ## Running the applier
