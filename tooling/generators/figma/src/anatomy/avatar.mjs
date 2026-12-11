@@ -23,14 +23,15 @@ export default {
       { id: 'root', node: 'FRAME', selector: '.muxui-avatar', bind: ['fill', 'overlay', 'radius', 'size'] },
       { id: 'image', parent: 'root', name: 'muxui-avatar__image', node: 'FRAME', selector: '.muxui-avatar__image', bind: ['size'], layout: { placement: 'fill' }, when: (variant) => !showsInitials(variant) },
       {
-        id: 'fallback', parent: 'root', name: 'muxui-avatar__fallback', node: 'FRAME', selector: '.muxui-avatar__fallback', bind: ['padding'],
-        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', placement: 'fill' }, when: showsInitials,
+        // Sized from its measured box (the whole avatar) rather than placed to fill: the applier does not rerun a filled auto-layout frame unchanged.
+        id: 'fallback', parent: 'root', name: 'muxui-avatar__fallback', node: 'FRAME', selector: '.muxui-avatar__fallback', bind: ['padding', 'size'],
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }, when: showsInitials,
       },
       { id: 'initials', parent: 'fallback', node: 'TEXT', selector: '.muxui-avatar__fallback', bind: ['text'], when: showsInitials },
     ],
     preview: ['size=md,content=initials', 'size=sm,content=initials', 'size=lg,content=initials', 'size=md,content=image'],
     notes: [
-      'The root is a grid stacking the image over the fallback; Figma has no auto layout there, and both layers fill the avatar.',
+      'The root is a grid stacking the image over the fallback; Figma has no auto layout there. The image fills the avatar, and the fallback takes its measured size, the whole avatar.',
       'An image variant shows the loaded image; the fallback is hidden, as React hides it once the image loads.',
     ],
   }],
