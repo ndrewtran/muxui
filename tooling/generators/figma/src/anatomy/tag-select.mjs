@@ -2,8 +2,8 @@ import { framedText } from './shared/common.mjs';
 import { groupParts, SIZE_AXIS, stateIs, tagParts } from './shared/fields.mjs';
 
 const isInvalid = stateIs('invalid');
-// Every state but idle and open has two selected tags.
-const hasTags = (variant) => !['idle', 'open'].includes(variant.state);
+// The states that select options show two tags; the interactions on their own show the empty field.
+const hasTags = (variant) => variant.props.defaultSelectedKeys?.length > 0;
 const SELECTED = ['one', 'two'];
 const [group, input, placeholder, outline] = groupParts('combobox', '.muxui-tag-select__group', '.muxui-tag-select__input', { placeholder: (variant) => !hasTags(variant) });
 const tags = tagParts('group', '.muxui-tag-select__tag', { when: hasTags, text: '.muxui-tag-select__tag-text' });
@@ -66,7 +66,7 @@ export default {
     ],
     preview: ['size=md,state=idle', 'size=md,state=selected', 'size=md,state=remove-hovered', 'size=md,state=invalid', 'size=md,state=disabled'],
     notes: [
-      'Selected options show as tags before the input, each with its text and a remove button; the remove icon is a Foundations helper, left out.',
+      'Selected options show as tags before the input, each with its text and a remove button; the remove icon is a Foundations helper, left out. Hovered and focus-visible add no props, so they show the empty field.',
       'The open list is not drawn: TagSelect opens on focus or typing, and no prop opens it for a fixture.',
       'The error replaces the description while the field is invalid, as React renders one supporting text.',
       'The field fills its container in CSS; the component takes the library\'s 360px preview width.',

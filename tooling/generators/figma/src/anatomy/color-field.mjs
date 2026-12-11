@@ -23,7 +23,7 @@ export default {
         input: INPUT,
         inputBind: ['fill', 'overlay', 'radius', 'padding', 'size', 'shadow'],
         // An empty ColorField shows no text: it has no placeholder.
-        inputParts: [{ id: 'value', parent: 'input', node: 'TEXT', selector: INPUT, bind: ['text'], when: (variant) => variant.state !== 'empty' }],
+        inputParts: [{ id: 'value', parent: 'input', node: 'TEXT', selector: INPUT, bind: ['text'], when: (variant) => Boolean(variant.props.defaultValue) }],
       }),
     ],
     preview: ['size=md,state=empty', 'size=md,state=default', 'size=md,state=focus-visible', 'size=md,state=invalid', 'size=md,state=disabled'],

@@ -3,8 +3,8 @@ import { groupParts, SIZE_AXIS, stateIs, tagParts } from './shared/fields.mjs';
 
 const isInvalid = stateIs('invalid');
 const isBelow = (variant) => variant.axes.tagPlacement === 'below';
-// Every state but empty shows two tags.
-const hasTags = (variant) => variant.state !== 'empty';
+// The states that set tags show two; the interactions on their own show the empty field.
+const hasTags = (variant) => variant.props.defaultValue?.length > 0;
 const TAGS = ['Tag 1', 'Tag 2'];
 const [group, input, placeholder, outline] = groupParts('root', '.muxui-input-tags__group', '.muxui-input-tags__input', {
   // Inline tags take the placeholder's place.
@@ -56,7 +56,7 @@ export default {
     ],
     preview: ['size=md,tagPlacement=inline,state=empty', 'size=md,tagPlacement=inline,state=idle', 'size=md,tagPlacement=below,state=idle', 'size=md,tagPlacement=inline,state=invalid'],
     notes: [
-      'Every state but empty shows two tags; inline, they sit in the group before the input and take the placeholder\'s place.',
+      'The states that set tags show two (hovered and focus-visible add no props, so they show the empty field); inline, the tags sit in the group before the input and take the placeholder\'s place.',
       'The first inline tag is the Tag content slot; the second carries the Tag 2 text.',
       'The error replaces the description while the field is invalid, as React renders one supporting text.',
       'The field fills its container in CSS; the component takes the library\'s 360px preview width.',

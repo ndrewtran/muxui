@@ -2,8 +2,10 @@ import { framedText } from './shared/common.mjs';
 import { fieldTexts } from './shared/fields.mjs';
 
 const TOKENS = ['Token 1', 'Token 2'];
-const isEmpty = (variant) => variant.state === 'empty';
-const token = (index) => `.muxui-token-field__token:nth-of-type(${index})`;
+// The states that set tokens show two; the interactions on their own show the empty field.
+const isEmpty = (variant) => !(variant.props.defaultValue?.length > 0);
+// React Aria wraps each token in a classless span.
+const token = (index) => `.muxui-token-field__input > span:nth-child(${index}) > .muxui-token-field__token`;
 const tokenParts = (index) => [
   { id: `token-${index}`, parent: 'input', name: 'muxui-token-field__token', node: 'FRAME', selector: token(index), bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'margin', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER' }, when: (variant) => !isEmpty(variant) },
   { id: `token-${index}-text`, parent: `token-${index}`, node: 'TEXT', selector: token(index), bind: ['text'], when: (variant) => !isEmpty(variant) },
@@ -41,7 +43,7 @@ export default {
     ],
     preview: ['state=empty', 'state=idle', 'state=focus-visible', 'state=disabled'],
     notes: [
-      'TokenField is one wrapping row: the label, the token input (the Token content slot) and, while empty, the placeholder.',
+      'TokenField is one wrapping row: the label, the token input (the Token content slot) and, while empty, the placeholder. Hovered and focus-visible add no props, so they show the empty field.',
       'The field draws its box with an inset outline; the record draws it as a Focus outline frame over the field, as the library does.',
       'The field fills its container in CSS; the component takes the library\'s 400px preview width.',
     ],
