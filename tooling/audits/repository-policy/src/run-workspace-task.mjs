@@ -191,6 +191,9 @@ if (plan.focusedComponent) {
 // Under `pnpm run`, one Ctrl-C arrives twice within a millisecond (from the
 // terminal and from pnpm), so a repeat inside REPEAT_MS is the same signal.
 // Any other exit, a crash included, kills every group still running.
+// A script may see one stop signal twice (as a group member, and again from
+// pnpm). The groups sit outside the runner's own group, so a SIGKILL of the
+// runner, or of the group it started in, leaves them running, as in run-ci.mjs.
 const KILL_GRACE_MS = 5_000;
 const REPEAT_MS = 500;
 const liveChildren = new Set();
@@ -210,12 +213,12 @@ function signalGroup(child, signal) {
 
 function stop(signal) {
   if (stopSignal) {
-    if (Date.now() - stoppedAt < REPEAT_MS) return;
+    if (performance.now() - stoppedAt < REPEAT_MS) return;
     for (const child of liveChildren) signalGroup(child, 'SIGKILL');
     return;
   }
   stopSignal = signal;
-  stoppedAt = Date.now();
+  stoppedAt = performance.now();
   for (const child of liveChildren) signalGroup(child, signal);
   killTimer = setTimeout(() => {
     for (const child of liveChildren) signalGroup(child, 'SIGKILL');
