@@ -41,7 +41,7 @@ projection agrees.
 | `@muxui/catalog` | Compiled immutable catalog bundle, search index, pure query API | npm, `-rc.N` on `next` |
 | `@muxui/tooling` | `muxui` CLI, local resolver, renderers, command registry | npm, `-rc.N` on `next` |
 | `@muxui/tokens` | Token graph validation and web, native and Figma transforms | private build input |
-| catalog compiler, tooling authoring entry | Compile the bundle; scaffolds, diagnostics, semantic diff | workspace only |
+| catalog compiler, tooling authoring entry | Compile the bundle; pattern scaffolds, diagnostics | workspace only |
 | `@muxui/docs`, `@muxui/react-storybook`, `@muxui/scale`, `@muxui/figma` | Docs site, Storybook, theme authoring, Figma export | private apps |
 | `@muxui/web`, `@muxui/foundation`, `@muxui/react-native` | Removed from the workspace | parked |
 
@@ -136,7 +136,8 @@ with no routing, data fetching or business state, distributed by copy and paste.
   (`repository-policy.json` owns the marker rules). The catalog compiler keeps
   each component and pattern record in its slug's directory.
 - Every generator supports `--check`, stable ordering and no wall-clock fields.
-  CI's `generate` job fails when `pnpm generate` changes the committed tree.
+  CI's `generate` job fails when `pnpm generate` changes a tracked file or
+  leaves an untracked one; git-ignored generated folders are not compared.
 - Bulky generated output is not committed; a fresh checkout runs `pnpm generate`.
 
 ## Release
