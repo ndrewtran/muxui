@@ -196,8 +196,9 @@ export class AnatomyError extends Error {
 }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
-// `<family>/<component name>` or `lucide/<icon>`.
-const INSTANCE_OF = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[^/,=]+$/u;
+// `<family>/<component name>`, `foundations/<helper name>` or `lucide/<icon>`: the family is the
+// text before the first `/`, and library component names may contain `/` (`Structural icon / …`).
+const INSTANCE_OF = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[^,=]+$/u;
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isSelector = (value) => ['string', 'function'].includes(typeof value);
 
@@ -627,7 +628,7 @@ export function resolveAnatomy(anatomy, sources) {
 /**
  * The `<family>/<component>` instance targets of resolved sets (parts and
  * instance-swap or slot properties) that name no resolved set. Lucide icons
- * are not records and are left out.
+ * and Foundations helpers are not records and are left out.
  * @param {ReturnType<typeof resolveAnatomy>} sets
  */
 export function unknownInstanceTargets(sets) {
@@ -642,7 +643,7 @@ export function unknownInstanceTargets(sets) {
       for (const of of [property.type === 'INSTANCE_SWAP' ? property.default : property.default?.instanceOf, ...(property.preferred ?? [])]) if (of) named.add(of);
     }
   }
-  return [...named].filter((of) => !of.startsWith('lucide/') && !known.has(of)).sort();
+  return [...named].filter((of) => !of.startsWith('lucide/') && !of.startsWith('foundations/') && !known.has(of)).sort();
 }
 
 /** Selector for a part or the state target in one variant. */

@@ -40,6 +40,9 @@ test('anatomy validation names the family, component and field of each structura
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], parts[0]] })), /button\.Button\.parts\[1\]\.id: duplicate part root/u);
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[2], bind: ['fill'] }] })), /button\.Button\.label\.bind: a TEXT part must bind text/u);
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], of: 'check' }] })), /button\.Button\.icon\.of: an INSTANCE part names/u);
+  // The family is the text before the first slash; a library component name may contain more.
+  validateAnatomyShape(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], of: 'activity/Structural icon / muxui-activity__chevron' }] })));
+  rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], of: 'Activity/Structural icon / chevron' }] })), /button\.Button\.icon\.of: an INSTANCE part names/u);
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[2], of: 'lucide/x' }] })), /button\.Button\.label\.of: belongs to INSTANCE parts/u);
   rejects(withComponent(({ parts }) => ({ parts: [{ ...parts[0], bind: ['paint'] }] })), /button\.Button\.root\.bind: must list bind groups/u);
   rejects(withComponent(({ parts }) => ({ parts: [{ ...parts[0], modes: [{ collection: 'Icon colour' }] }] })), /button\.Button\.root\.modes/u);
@@ -148,6 +151,9 @@ test('instance parts name a record\'s component or a Lucide icon, and glyph name
   const set = resolveOne(nested);
   assert.equal(glyphName(set.anatomy.parts[1], set.variants[0]), undefined);
   assert.deepEqual(unknownInstanceTargets([set]), ['tabs/Tab', 'tag-group/Tag']);
+  // Foundations helpers, like Lucide icons, are not records.
+  const helper = resolveOne(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], of: 'foundations/Icon / muxui-button__icon' }] })));
+  assert.deepEqual(unknownInstanceTargets([helper]), []);
   assert.throws(() => resolveOne(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], values: () => ({ State: 1 }) }] }))), isAnatomyError(/button\.Button\.icon\.values: returned no variant values/u));
 });
 
