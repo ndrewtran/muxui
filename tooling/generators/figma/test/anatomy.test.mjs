@@ -397,3 +397,15 @@ test('a record axis lists its values in `order` when JavaScript would reorder th
     rejects(withComponent(() => ({ axes: [{ name: 'Native size', values, order }] })), /axes\[0\]\.order: must list each record axis value once/u);
   }
 });
+
+test('a component the library leaves unpublished without a leading dot is private by declaration', async () => {
+  rejects(withComponent(() => ({ private: false })), /button\.components: Button\.private must be true, and only on a name without a leading \./u);
+  rejects(withComponent(() => ({ name: '.Button', private: true })), /\.Button\.private must be true, and only on a name without a leading \./u);
+  const set = resolveOne(withComponent(() => ({ private: true, preview: [] })));
+  assert.equal(set.private, true);
+  assert.equal(structureFromSets([set]).families.button[0].private, true);
+  const { source } = await loadTokenSource();
+  const spec = compileComponentSpec({ resolvedSets: [set], measurements: [syntheticMeasurement(set)], source, exported: compileFigmaExport({ source }) });
+  assert.equal(spec.families[0].private, true);
+  assert.equal(resolveOne(withComponent(() => ({ preview: [] }))).private, false);
+});

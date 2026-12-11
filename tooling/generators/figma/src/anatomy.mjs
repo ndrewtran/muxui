@@ -142,10 +142,14 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   properties?: ComponentProperty[],
  *   exclude?: (variant: Variant) => boolean,
  *   preview?: string[],
+ *   private?: true,
  *   notes: string[],
  * }} Component
  *   One Figma component set (or standalone component when it has a single
- *   variant). A name starting with `.` is private. `component` is the React
+ *   variant). A name starting with `.` is private, and so is one with
+ *   `private: true`, which the library leaves unpublished (Menu). Privacy is
+ *   compared with the library only: every generated node is named under
+ *   `.Generated/`, so none is published. `component` is the React
  *   export the fixture renders, by name or path (`Input.Root`), or a function
  *   of the variant. Fixture props are JSON: `'$noop'` becomes a no-op
  *   function, and an object with `$h` (an export path, or a lower-case tag)
@@ -295,6 +299,9 @@ export function validateAnatomyShape(anatomy) {
       fail('components', `${component?.name} must be a component name (a leading . makes it private; no / , = or #)`);
     }
     if (names.has(component.name)) fail('components', `duplicate component ${component.name}`);
+    if (component.private !== undefined && (component.private !== true || component.name.startsWith('.'))) {
+      fail('components', `${component.name}.private must be true, and only on a name without a leading .`);
+    }
     names.add(component.name);
     validateComponent(component, (field, message) => fail(`${component.name}.${field}`, message));
   }
@@ -706,7 +713,7 @@ export function resolveAnatomy(anatomy, sources) {
       key: setKey(anatomy.family, component, sources.catalogRecord),
       family: anatomy.family,
       name: component.name,
-      private: component.name.startsWith('.'),
+      private: component.name.startsWith('.') || component.private === true,
       anatomy: component,
       axes,
       states: states.map(({ name }) => name),
