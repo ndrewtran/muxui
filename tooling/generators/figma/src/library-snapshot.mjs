@@ -101,9 +101,14 @@ const modeCollections = collectionsOf(fieldsOf({ nodeTypes: listOf(enumName), mo
  * @param {{ path: string[], node?: string }[]} bindingLayers
  */
 function textLayerPaths(bindingLayers) {
+  // Without a node type a TEXT layer would keep its sample-text name.
+  const typed = ({ path, node }) => {
+    if (typeof node !== 'string' || !/^[A-Z][A-Z_]*$/u.test(node)) throw new Error(`layer ${JSON.stringify(path)} has no node type, so a TEXT layer cannot be renamed`);
+  };
   const indexes = new Map();
   const counts = new Map();
   for (const { path, node } of bindingLayers) {
+    typed({ path, node });
     if (node !== 'TEXT') continue;
     const parent = JSON.stringify(path.slice(0, -1));
     const index = counts.get(parent) ?? 0;
@@ -115,6 +120,7 @@ function textLayerPaths(bindingLayers) {
   return (layers) => {
     const seen = new Map();
     return layers.map(({ path, node }) => {
+      typed({ path, node });
       if (node !== 'TEXT') return [...path];
       const key = JSON.stringify(path);
       const occurrence = seen.get(key) ?? 0;

@@ -1,7 +1,7 @@
 /*
  * Receives the Figma export scripts' POSTs and saves each body under an
  * output folder outside the repository: POST /save/<path> writes
- * <output>/<path>. Listens on 127.0.0.1 only; the Desktop Bridge plugin may
+ * <output>/<path>. Listens on the loopback addresses only; the Desktop Bridge plugin may
  * fetch only localhost ports 9223 to 9232.
  *   node export/receive.mjs <output folder> [port, default 9231]
  */
@@ -18,7 +18,7 @@ if (!folder) {
 const output = outsideRepository(folder);
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 
-createServer((request, response) => {
+const handle = (request, response) => {
   const name = decodeURIComponent(new URL(request.url, 'http://localhost').pathname).replace(/^\/save\//u, '');
   const target = resolve(output, name);
   const inside = relative(output, target);
@@ -32,4 +32,6 @@ createServer((request, response) => {
     console.log(`saved ${inside}`);
     response.writeHead(200, cors).end('ok');
   });
-}).listen(Number(port), '127.0.0.1', () => console.log(`saving to ${output} on http://localhost:${port}/`));
+};
+// `localhost` may resolve to either loopback address.
+for (const host of ['127.0.0.1', '::1']) createServer(handle).listen(Number(port), host, () => console.log(`saving to ${output} on http://${host.includes(':') ? `[${host}]` : host}:${port}/`));

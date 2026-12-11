@@ -130,7 +130,7 @@ test('repeated layer paths are numbered by document order the same way in the pl
     ...entry,
     instances: [layer, layer],
     propertyReferences: [{ path: layer.path, node: 'INSTANCE', references: { mainComponent: 'Previous icon#1:2' } }, { path: layer.path, node: 'INSTANCE', references: { mainComponent: 'Next icon#1:3' } }],
-    explicitModes: [{ path: ['Actions'], collection: 'Icon colour', mode: 'Primary' }, { path: ['Actions'], collection: 'Icon size', mode: 'Small' }, { path: layer.path, collection: 'Icon size', mode: 'Small' }, { path: layer.path, collection: 'Icon size', mode: 'Large' }],
+    explicitModes: [{ path: ['Actions'], collection: 'Icon colour', mode: 'Primary', node: 'FRAME' }, { path: ['Actions'], collection: 'Icon size', mode: 'Small', node: 'FRAME' }, { path: layer.path, collection: 'Icon size', mode: 'Small', node: 'INSTANCE' }, { path: layer.path, collection: 'Icon size', mode: 'Large', node: 'INSTANCE' }],
     nestedExplicitModes: [],
   }] }, { Button: 'button' }).families.button[0];
   assert.deepEqual(reduced.instances, instances);

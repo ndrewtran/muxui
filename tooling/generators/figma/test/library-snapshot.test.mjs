@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { BINDING_FIELDS, LAYOUT_FIELDS, PAINT_FIELDS, catalogPageFamilies, reduceLibraryExport, setKey, unidentifiedReferences } from '../src/library-snapshot.mjs';
+import { catalogPageFamilies, reduceLibraryExport, setKey, unidentifiedReferences } from '../src/library-snapshot.mjs';
 
 const readJson = async (name) => JSON.parse(await readFile(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
 const sample = await readJson('library-export-sample.json');
 const pages = { Button: 'button', Tabs: 'tabs' };
 
-// The keys each position in the snapshot may hold. `families`, `nestedModeOverrides` and `modeCollections`
-// are keyed by family slug or collection name instead; those keys are checked like values.
-const bindingFields = Object.keys(BINDING_FIELDS);
+// The keys each position in the snapshot may hold, listed apart from the reducer's lists so a new field
+// needs both edits. `families`, `nestedModeOverrides` and `modeCollections` are keyed by family slug or
+// collection name instead; those keys are checked like values.
+const bindingFields = [
+  'itemSpacing', 'counterAxisSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius',
+  'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight', 'fontSize', 'fontFamily', 'fontWeight', 'textRangeFills', 'effects', 'fills', 'strokes', 'textStyle',
+];
 const KEYS = {
   snapshot: ['format', 'families'],
   set: ['name', 'occurrence', 'private', 'kind', 'variantCount', 'variantProperties', 'componentProperties', 'instances', 'modes', 'propertyReferences', 'nestedModes', 'nestedModeOverrides', 'modeCollections', 'controls', 'layout', 'bindings'],
@@ -22,10 +26,10 @@ const KEYS = {
   references: ['characters', 'visible', 'mainComponent', 'slotContentId'],
   nestedModeOverride: ['modes', 'count'],
   modeCollection: ['nodeTypes', 'modes'],
-  layout: Object.keys(LAYOUT_FIELDS),
+  layout: ['type', 'direction', 'width', 'height', 'sizing', 'cornerRadius', 'clipsContent', 'wrap', 'gap', 'padding', 'primarySizing', 'counterSizing', 'align', 'strokeWeight', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight', 'counterGap'],
   bindings: [...bindingFields, 'layers'],
   layers: [...bindingFields, 'path', 'node', 'visible'],
-  paint: Object.keys(PAINT_FIELDS),
+  paint: ['type', 'visible', 'opacity', 'bound', 'literal'],
 };
 const MAPS = { families: 'set', nestedModeOverrides: 'nestedModeOverride', modeCollections: 'modeCollection' };
 const childPosition = (position, field) => (['fills', 'strokes'].includes(field) ? 'paint' : field === 'path' ? 'path' : (MAPS[field] || KEYS[field]) && position !== 'references' ? field : 'value');
@@ -33,7 +37,7 @@ const childPosition = (position, field) => (['fills', 'strokes'].includes(field)
 // file key, variable id, URL or address, or a card number.
 const STRING_LEAKS = [
   [/\d+:\d+/u, 'node id'], [/[0-9a-f]{40}/iu, 'component key'], [/[A-Za-z0-9]{20,}/u, 'file key'], [/VariableID/u, 'variable id'],
-  [/https?:|www\.|figma\.com/iu, 'URL'], [/@(?!\d+(?:x\d+)?(?: \[\d+\])?$)/u, 'address'], [/\d{4}[ -]?\d{4}/u, 'card number'],
+  [/https?:|www\.|figma\.com/iu, 'URL'], [/@(?!\d+(?:\.\d+)?(?:x\d+(?:\.\d+)?)?(?: \[\d+\])?$)/u, 'address'], [/\d{4}[ -]?\d{4}/u, 'card number'],
 ];
 // What a layer name may not look like: TEXT layers are renamed, so a name reading as a sentence or a person's
 // name is sample text that reached a path.
@@ -159,6 +163,8 @@ test('an export field outside the snapshot\'s lists throws instead of reaching t
     ['an unresolved variable', (button) => { button.boundVariables.itemSpacing = { unresolved: 'VariableID:1:2' }; }, /unexpected bound variable/u],
     ['text in an enum field', (button) => { button.layout.direction = 'Sample Person'; }, /layout.direction: unexpected value/u],
     ['text in a colour', (button) => { button.boundVariables.layers[1].fills[0].literal = 'Sample'; }, /unexpected value/u],
+    ['a mode without a node type', (button) => { button.explicitModes.push({ path: ['Sample action'], collection: 'Icon size', mode: 'Small' }); }, /has no node type/u],
+    ['a binding layer without a node type', (button) => { delete button.boundVariables.layers[0].node; }, /has no node type/u],
   ];
   for (const [what, plant, error] of planted) {
     const edited = structuredClone(sample);
@@ -200,6 +206,8 @@ test('the privacy check catches each kind of leak planted in a copy of the check
     'card number': ['card number in', (copy, set) => { set.instances.push({ path: ['Card 4242 4242 4242 4242'], of: 'lucide/plus' }); }],
     'node id in a key': ['unknown key Label#1:50', (copy, set) => { set.layout['Label#1:50'] = 1; }],
     'address': ['address in', (copy, set) => { set.instances.push({ path: ['Icon'], of: 'foundations/sample@example.org' }); }],
+    'TEXT layer keeping its name': ['TEXT layer path', (copy, set) => { set.propertyReferences.push({ path: ['Body', 'Sample action'], node: 'TEXT', references: { characters: 'Label' } }); }],
+    'node id in a value': ['node id in', (copy, set) => { set.instances.push({ path: ['I10:2;3:4'], of: 'lucide/plus' }); }],
   };
   for (const [what, [problem, plant]] of Object.entries(plants)) {
     const copy = structuredClone(snapshot);
@@ -215,13 +223,16 @@ test('library pages map to catalog families by record name', async () => {
 
 test('the export scripts only read the Figma document', async () => {
   // Every method they call is a read, and they assign only to their own result objects, so a write needs a reviewed edit here.
-  const reads = new Set(['add', 'all', 'assign', 'entries', 'filter', 'find', 'findAllWithCriteria', 'get', 'getLocalVariableCollectionsAsync', 'getLocalVariablesAsync', 'getMainComponentAsync', 'getNodeByIdAsync', 'getPublishStatusAsync', 'getStyleByIdAsync', 'getStyledTextSegments', 'getVariableByIdAsync', 'has', 'includes', 'indexOf', 'isArray', 'join', 'keys', 'loadAllPagesAsync', 'map', 'now', 'padStart', 'pop', 'push', 'reduce', 'replace', 'round', 'set', 'slice', 'split', 'stringify', 'test', 'toString', 'unshift', 'values']);
+  const reads = new Set(['add', 'all', 'entries', 'filter', 'find', 'findAllWithCriteria', 'get', 'getLocalVariableCollectionsAsync', 'getLocalVariablesAsync', 'getMainComponentAsync', 'getNodeByIdAsync', 'getPublishStatusAsync', 'getStyleByIdAsync', 'getStyledTextSegments', 'getVariableByIdAsync', 'has', 'includes', 'indexOf', 'isArray', 'join', 'keys', 'loadAllPagesAsync', 'map', 'now', 'padStart', 'pop', 'push', 'reduce', 'replace', 'round', 'set', 'slice', 'split', 'stringify', 'test', 'toString', 'unshift', 'values']);
   const ownObjects = new Set(['L', 'anyModes', 'e', 'globalThis', 'o', 'out', 'p', 'properties']);
   for (const script of ['extract.js', 'nested-modes.js']) {
     const source = (await readFile(new URL(`../export/${script}`, import.meta.url), 'utf8')).replace(/\/\/.*$/gmu, '');
     assert.match(source, /if \(!fileKey \|\| figma\.fileKey !== fileKey\) throw/u, `${script} checks the library's key first`);
     const calls = [...source.matchAll(/\.([A-Za-z_$][\w$]*)\s*\(/gu)].map(([, method]) => method);
-    assert.deepEqual([...new Set(calls.filter((method) => !reads.has(method) && method !== 'compInfo'))], [], `${script} calls only reads`);
+    assert.deepEqual([...new Set(calls.filter((method) => !reads.has(method) && method !== 'compInfo' && method !== 'assign'))], [], `${script} calls only reads`);
+    const assignedObjects = [...source.matchAll(/\bObject\.assign\(\s*([A-Za-z_$][\w$]*)/gu)].map(([, target]) => target);
+    assert.equal(assignedObjects.length, [...source.matchAll(/\.assign\(/gu)].length, `${script} assigns only to named objects`);
+    assert.deepEqual(assignedObjects.filter((target) => !ownObjects.has(target)), [], `${script} assigns only to its own objects`);
     const assigned = [...source.matchAll(/\b([A-Za-z_$][\w$]*)(?:\.[\w$]+|\[[^\]]+\])+\s*(?:(?:\|\||&&|\?\?|[-+*/])?=(?!=)|\+\+|--)/gu)].map(([, target]) => target);
     assert.deepEqual([...new Set(assigned.filter((target) => !ownObjects.has(target)))], [], `${script} assigns only to its own objects`);
   }
