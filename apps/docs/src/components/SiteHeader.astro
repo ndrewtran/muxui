@@ -104,6 +104,11 @@ const { search = false, titleHref } = Astro.props;
 		.mux-header-search { display: none; }
 	}
 
+	/* At 320px the title, the nav and the theme picker need the smaller gap to fit, as the nav's own links do (SiteNav.astro). */
+	@media (max-width: 22rem) {
+		.mux-header { gap: var(--muxui-reference-dimension-space-3xs); }
+	}
+
 	/* The theme picker keeps its icon and caret and drops its label on a phone. */
 	@media (max-width: 30rem) {
 		.mux-header-actions :global(starlight-theme-select label) {

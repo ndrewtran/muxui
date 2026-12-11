@@ -351,7 +351,7 @@ test('docs Scale applies one validated theme across shell, islands and portals',
       namedColor: '#663399',
       curvature: 0,
       additionalOverrides: {
-        'semantic.typography.display-line-height': { type: 'number', unit: 'unitless', value: 1.25 },
+        'semantic.typography.display-m-line-height': { type: 'dimension', unit: 'px', value: 60 },
         'semantic.typography.display-font-weight': { type: 'number', unit: 'unitless', value: 700 },
       },
     }, { slug: 'embedded-import' });
@@ -375,13 +375,7 @@ test('docs Scale applies one validated theme across shell, islands and portals',
     assert.notEqual(importedHeading.lineHeight, defaultHeading.lineHeight);
     assert.equal(importedHeading.fontWeight, '700');
     assert.match(importedHeading.fontFamily, /Inter/u);
-    const headingLineHeight = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement);
-      const heading = getComputedStyle(document.querySelector('.mux-page-title h1'));
-      const expected = Number(root.getPropertyValue('--muxui-semantic-typography-display-line-height').trim());
-      return Number.parseFloat(heading.lineHeight) / Number.parseFloat(heading.fontSize) - expected;
-    });
-    assert.ok(Math.abs(headingLineHeight) < 0.01, `heading line-height does not use display role: ${headingLineHeight}`);
+    assert.equal(importedHeading.lineHeight, '60px', 'heading line-height uses the display role');
     const pagination = page.locator('.pagination-links a').first();
     await pagination.waitFor();
     const paginationStyles = await pagination.evaluate((node) => {
@@ -527,11 +521,11 @@ test('docs Scale applies one validated theme across shell, islands and portals',
     assert.equal(await page.locator('html').evaluate((node) => node.classList.contains('muxui-applied-theme')), false);
 
     // A site theme stored for the previous contract is reported with both versions and the guide, and stays in storage.
-    const previousContract = JSON.stringify({ ...createScaleDocument({ ...DEFAULT_SETTINGS }, { slug: 'previous-contract' }), tokenContractVersion: '8.0.0' });
+    const previousContract = JSON.stringify({ ...createScaleDocument({ ...DEFAULT_SETTINGS }, { slug: 'previous-contract' }), tokenContractVersion: '9.0.0' });
     await page.evaluate((value) => localStorage.setItem('muxui-scale:applied:v1', value), previousContract);
     await page.reload();
     await waitForScale(page);
-    await page.getByRole('alert').filter({ hasText: 'Saved site theme rejected: MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 8.0.0, required 9.0.0. See the token contract migration guide.' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: 'Saved site theme rejected: MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 9.0.0, required 10.0.0. See the token contract migration guide.' }).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('muxui-scale:applied:v1')), previousContract);
     await page.evaluate(() => localStorage.removeItem('muxui-scale:applied:v1'));
     await page.reload();

@@ -58,9 +58,13 @@ test('the nine library collections keep their names, modes and variable counts',
     ['Icon colour', ['Default', 'Primary', 'Neutral', 'Ghost', 'Danger', 'Danger neutral', 'Danger ghost', 'Inverse']],
     ['Icon size', ['Default', 'Small', 'Medium and large']],
   ]);
-  // Counts per collection: the library as last synced (1,343 variables) plus the five Banner edge colours, which the next sync adds.
+  // Counts per collection in the Figma library as last synced (1,343 variables),
+  // plus the five Banner edge colours (#614, +5 in Color) and the 4 px grid (#531):
+  // Primitives gains twelve pixel line heights and loses radius-s and the relaxed
+  // multiplier (+10); Typography swaps nine unitless role line heights for 27
+  // per-size pixel ones (+18).
   assert.deepEqual(document.report.summary.variablesByCollection, {
-    primitives: 538, 'theme-monochrome': 59, theme: 59, color: 507, size: 56, typography: 65, motion: 61, 'icon-colour': 1, 'icon-size': 2,
+    primitives: 548, 'theme-monochrome': 59, theme: 59, color: 507, size: 56, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
   }, 'The library variable counts changed. If you added or removed a token, update these counts; '
     + 'the Figma library then needs a sync (packages/tokens/README.md, "Export to Figma").');
   for (const variable of document.variables) {
@@ -237,13 +241,21 @@ test('literal conversions keep Figma units, and styles bind their variables', ()
   const textStyle = (name) => document.textStyles.find((style) => style.name === name);
   assert.equal(textStyle('Text/M').fontSize, 16);
   assert.deepEqual(byKey.get('primitives:dimension/text-m').values, { Value: { raw: 16 } });
-  assert.equal(textStyle('Title/L').fontSize, 24.09);
-  assert.deepEqual(textStyle('Text/M').lineHeight, { unit: 'PERCENT', value: 150 });
-  // The strong role: the label sizes at semibold, on the same 150% line.
+  assert.equal(textStyle('Title/L').fontSize, 24);
+  assert.deepEqual(textStyle('Title/L').lineHeight, { unit: 'PIXELS', value: 32 });
+  assert.deepEqual(textStyle('Text/M').lineHeight, { unit: 'PIXELS', value: 24 });
+  // The strong role: the label sizes at semibold, each on its own fixed line.
   assert.deepEqual(
     ['Strong/XS', 'Strong/S', 'Strong/M'].map((name) => [textStyle(name).fontSize, textStyle(name).fontName.style, textStyle(name).lineHeight.value]),
-    [[12.3, 'Semi Bold', 150], [13.3, 'Semi Bold', 150], [16, 'Semi Bold', 150]],
+    [[12, 'Semi Bold', 16], [14, 'Semi Bold', 20], [16, 'Semi Bold', 24]],
   );
+  // Line-height variables only offer themselves for line height.
+  const lineHeights = document.variables.filter(({ tokenId }) => tokenId?.startsWith('semantic.typography.') && tokenId.endsWith('-line-height'));
+  assert.equal(lineHeights.length, 29);
+  for (const variable of lineHeights) {
+    assert.equal(variable.collection, 'typography', variable.key);
+    assert.deepEqual(variable.scopes, ['LINE_HEIGHT'], variable.key);
+  }
   assert.deepEqual(textStyle('Strong/S').bindings, {
     fontFamily: 'semantic.typography.strong-font-family',
     fontSize: 'semantic.typography.strong-s-font-size',
@@ -272,7 +284,7 @@ test('values the library cannot select are reported', () => {
   const variable = (id) => variables.find(({ tokenId }) => tokenId === id);
   assert.deepEqual(variable('semantic.layout.dense-gap').values, { Comfortable: { raw: 2 }, Compact: { raw: 2 } });
   assert.ok(report.lossy.some(({ subject, code }) => subject === 'semantic.layout.dense-gap' && code === 'axis-not-exported'));
-  assert.deepEqual(variable('reference.dimension.section-space-l').values, { Value: { raw: 158.3 } });
+  assert.deepEqual(variable('reference.dimension.section-space-l').values, { Value: { raw: 160 } });
   assert.ok(report.lossy.some(({ subject, code }) => subject === 'reference.dimension.section-space-l' && code === 'fluid-value-fallback'));
   // Theme has no scheme axis: Base keeps the light value and reports the dark one.
   assert.deepEqual(variable('reference.color.brand-50').values.Base, { alias: 'primitives:color/bluegreen-50' });

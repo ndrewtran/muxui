@@ -21,10 +21,10 @@ test('Switch measures the pressed thumb squash and draws it at the scaled size',
 
   const thumb = (key) => measurements[0].variants.find((variant) => variant.key === key).parts.thumb;
   const pressed = thumb('size=md,selected=false,state=pressed').properties.transform['light+comfortable'];
-  assert.equal(pressed.computed, 'matrix(1.08, 0, 0, 0.92, 0, -7)');
+  assert.equal(pressed.computed, 'matrix(1.08, 0, 0, 0.92, 0, -8)');
   assert.ok(pressed.via.some(({ rule }) => rule.startsWith('.muxui-switch__indicator[data-muxui-motion-pressed] ')), JSON.stringify(pressed.via));
   assert.ok(!pressed.via.some(({ rule }) => /reduced/u.test(rule)), JSON.stringify(pressed.via));
-  assert.equal(thumb('size=md,selected=false,state=idle').properties.transform['light+comfortable'].computed, 'matrix(1, 0, 0, 1, 0, -7)');
+  assert.equal(thumb('size=md,selected=false,state=idle').properties.transform['light+comfortable'].computed, 'matrix(1, 0, 0, 1, 0, -8)');
   // The diagonal's selected thumb squashes too.
   assert.equal(thumb('size=md,selected=true,state=pressed').properties.transform['light+comfortable'].computed.startsWith('matrix(1.08, 0, 0, 0.92,'), true);
 
@@ -32,12 +32,12 @@ test('Switch measures the pressed thumb squash and draws it at the scaled size',
   const spec = compileComponentSpec({ resolvedSets: [resolved], measurements, source });
   const node = (key) => findPart(spec.families[0].variants.find((variant) => variant.key === key).node, 'thumb');
   const size = ({ width, height }) => [width, height];
-  assert.deepEqual(size(node('size=md,selected=false,state=pressed')), [{ value: 15.12 }, { value: 12.88 }]);
-  assert.deepEqual(size(node('size=md,selected=false,state=idle')), [{ value: 14 }, { value: 14 }]);
+  assert.deepEqual(size(node('size=md,selected=false,state=pressed')), [{ value: 17.28 }, { value: 14.72 }]);
+  assert.deepEqual(size(node('size=md,selected=false,state=idle')), [{ value: 16 }, { value: 16 }]);
   assert.equal(node('size=md,selected=false,state=pressed').rotation, undefined);
   const derived = spec.coverage.switch.exceptions.filter(({ part, status, field }) => part === 'thumb' && status === 'derived' && ['width', 'height'].includes(field));
   assert.deepEqual(derived.map(({ field, value, reason }) => [field, value, reason]), [
-    ['height', '14px x 0.92', 'CSS scales the part by 0.92 around 7px 7px; Figma draws the scaled size.'],
-    ['width', '14px x 1.08', 'CSS scales the part by 1.08 around 7px 7px; Figma draws the scaled size.'],
+    ['height', '16px x 0.92', 'CSS scales the part by 0.92 around 8px 8px; Figma draws the scaled size.'],
+    ['width', '16px x 1.08', 'CSS scales the part by 1.08 around 8px 8px; Figma draws the scaled size.'],
   ]);
 });

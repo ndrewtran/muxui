@@ -198,7 +198,7 @@ test('real browser expands Tree from the visible caret and preserves disabled be
     // The caret is the toggle's own chevron icon: visible, pointing right, with no text character behind it.
     assert.equal(geometry.pseudoContent, 'none');
     assert.equal(geometry.toggleOpacity, '1');
-    assert.equal(geometry.iconWidth, 18);
+    assert.equal(geometry.iconWidth, 20);
     assert.equal(geometry.iconTransform, 'none');
     // The toggle is exactly as wide as its icon: a wider toggle once stretched differently in Chromium, WebKit and Firefox.
     assert.equal(geometry.toggleWidth, geometry.iconWidth);
@@ -246,7 +246,7 @@ test('real browser expands Tree from the visible caret and preserves disabled be
     await disabledToggle.waitFor({ state: 'attached' });
     assert.equal(await disabledToggle.getAttribute('data-muxui-state-disabled'), 'true');
     const disabledGeometry = await disabledToggle.boundingBox();
-    assert.ok(disabledGeometry && disabledGeometry.width === 18 && disabledGeometry.height > 0);
+    assert.ok(disabledGeometry && disabledGeometry.width === 20 && disabledGeometry.height > 0);
     await disabledToggle.click({ force: true });
     // Negative check: the click must not expand the item, which has no event to await.
     await page.waitForTimeout(50);

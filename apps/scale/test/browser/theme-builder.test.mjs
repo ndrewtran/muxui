@@ -330,7 +330,7 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     await page.getByRole('button', { name: 'Individual role metrics', exact: true }).click();
     assert.equal(await page.locator('.typography-selection-row').count(), 8);
     assert.equal(await page.locator('.typography-matrix-row').count(), 9);
-    for (const [key, label] of [['fontWeight', 'Weight'], ['lineHeight', 'Leading'], ['letterSpacing', 'Tracking']]) {
+    for (const [key, label] of [['fontWeight', 'Weight'], ['letterSpacing', 'Tracking']]) {
       const metricLabel = page.locator(`label[for="typography-display-${key}"]`);
       assert.equal(await metricLabel.locator('.typography-metric-label').textContent(), label);
       assert.equal(await metricLabel.isVisible(), true);
@@ -343,21 +343,16 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     await untouchedLabelWeight.blur();
     assert.equal(Object.hasOwn((await settingsIn(page)).additionalOverrides, 'semantic.typography.label-font-weight'), false);
     const bulkWeight = page.getByRole('spinbutton', { name: 'Bulk weight', exact: true });
-    const bulkLeading = page.getByRole('spinbutton', { name: 'Bulk leading', exact: true });
     const bulkTracking = page.getByRole('textbox', { name: 'Bulk tracking', exact: true });
     assert.equal(await page.locator('.typography-bulk-control .typography-control-label span').count(), 0);
     await bulkWeight.fill('700');
     await bulkWeight.press('Enter');
     await page.waitForFunction(() => document.querySelector('[role=status]').textContent.includes('Weight updated'));
-    await bulkLeading.fill('1.4');
-    await bulkLeading.press('Enter');
-    await page.waitForFunction(() => document.querySelector('[role=status]').textContent.includes('Leading updated'));
     await bulkTracking.fill('0.02em');
     await bulkTracking.press('Enter');
     await page.waitForFunction(() => document.querySelector('[role=status]').textContent.includes('Tracking updated'));
     for (const role of ['display', 'heading', 'title']) {
       assert.equal(await page.getByRole('spinbutton', { name: `${role} weight`, exact: true }).inputValue(), '700');
-      assert.equal(await page.getByRole('spinbutton', { name: `${role} leading`, exact: true }).inputValue(), '1.4');
       assert.equal(await page.getByRole('textbox', { name: `${role} tracking`, exact: true }).inputValue(), '0.02em');
     }
     assert.equal(await page.locator('.typography-specimen[data-role="display"] p').evaluate((node) => getComputedStyle(node).fontWeight), '700');
@@ -454,7 +449,7 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     document.modes = { colorScheme: ['dark'], contrast: ['more'], motion: ['reduced'], density: ['compact'], direction: ['rtl'] };
     document.overrides['component.button.min-height'] = { type: 'dimension', unit: 'px', value: 48 };
     document.overrides['semantic.typography.text-font-weight'] = { type: 'number', unit: 'unitless', value: 450 };
-    document.overrides['semantic.typography.heading-line-height'] = { type: 'number', unit: 'unitless', value: 1.25 };
+    document.overrides['semantic.typography.heading-m-line-height'] = { type: 'dimension', unit: 'px', value: 40 };
     document.overrides['semantic.typography.heading-letter-spacing'] = { type: 'string', unit: 'string', value: '0.01em' };
     const serialized = JSON.stringify(document);
     await openExport(page);
@@ -476,8 +471,8 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     await page.locator('input[type=file]').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, unknown: true })) });
     await page.getByRole('status').filter({ hasText: 'Import rejected' }).waitFor();
     assert.deepEqual(await settingsIn(page), importedSettings);
-    const previousContract = 'document declares tokenContractVersion 8.0.0, required 9.0.0. See the token contract migration guide.';
-    await page.locator('input[type=file]').setInputFiles({ name: 'previous-contract.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, tokenContractVersion: '8.0.0' })) });
+    const previousContract = 'document declares tokenContractVersion 9.0.0, required 10.0.0. See the token contract migration guide.';
+    await page.locator('input[type=file]').setInputFiles({ name: 'previous-contract.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, tokenContractVersion: '9.0.0' })) });
     await page.getByRole('status').filter({ hasText: `Import rejected: MUXUI_THEME_CONTRACT_INVALID: ${previousContract}` }).waitFor();
     assert.deepEqual(await settingsIn(page), importedSettings, 'a rejected import changes nothing');
     // A page colour that reads raised, which is fitted over the page colour, is circular: the import is refused by name.
@@ -518,7 +513,7 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     await editor(page, 'Typography');
     assert.equal(await bodyWeight.inputValue(), '450');
     assert.equal(await page.locator('.typography-matrix-row[data-role="expressive"] .typography-linked-value').first().textContent(), '450');
-    assert.equal(await page.getByRole('spinbutton', { name: 'heading leading', exact: true }).inputValue(), '1.25');
+    assert.equal(await page.locator('.typography-matrix-row[data-role="heading"] .typography-size-cell strong').textContent(), '28px / 40px');
     assert.equal(await page.getByRole('textbox', { name: 'heading tracking', exact: true }).inputValue(), '0.01em');
     await openExport(page);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -527,7 +522,7 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     assert.deepEqual(JSON.parse(await readFile(savedPath, 'utf8')), document);
     // A saved file from the previous contract is reported with both versions, and Load leaves it as it is.
     const stalePath = join(workspaceRoot, 'catalog/tokens/themes/previous-contract.json');
-    const staleText = `${JSON.stringify({ ...document, id: 'muxui:theme:previous-contract', tokenContractVersion: '8.0.0' })}\n`;
+    const staleText = `${JSON.stringify({ ...document, id: 'muxui:theme:previous-contract', tokenContractVersion: '9.0.0' })}\n`;
     await writeFile(stalePath, staleText);
     await page.getByRole('textbox', { name: 'Theme slug', exact: true }).fill('previous-contract');
     await page.getByRole('button', { name: 'Load', exact: true }).click();

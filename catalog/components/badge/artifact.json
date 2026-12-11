@@ -150,7 +150,7 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.typography.compact-line-height",
+            "token": "semantic.typography.badge-line-height",
             "requirement": "required"
           },
           {

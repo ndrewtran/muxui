@@ -162,7 +162,15 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.typography.mono-line-height",
+            "token": "semantic.typography.mono-s-line-height",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.mono-xs-line-height",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.typography.text-s-line-height",
             "requirement": "required"
           },
           {

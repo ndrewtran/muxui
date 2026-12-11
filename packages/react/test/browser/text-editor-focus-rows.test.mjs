@@ -32,10 +32,11 @@ createRoot(document.getElementById('root')).render(h('main', null,
   h('div', { style: { height: 3000 }, 'aria-hidden': 'true' })));
 `;
 
-// `fontSize` gives the content a font size of its own through an ordinary consumer rule.
+// `fontSize` gives the content a font size of its own through an ordinary consumer rule, with the fixed line that size pairs
+// with on the 4px grid (8px more than the size from 24px up).
 const page = (url) => {
   const fontSize = Number(url.searchParams.get('fontSize'));
-  const consumer = fontSize ? `.muxui-text-editor__content .ProseMirror { font-size: ${fontSize}px; }` : '';
+  const consumer = fontSize ? `.muxui-text-editor__content .ProseMirror { font-size: ${fontSize}px; line-height: ${fontSize + 8}px; }` : '';
   return pageShell({
     attributes: `lang="en" data-muxui-color-scheme="${url.searchParams.get('scheme') === 'dark' ? 'dark' : 'light'}"`,
     head: `<link rel="stylesheet" href="/generated/styles.css"><link rel="stylesheet" href="/generated/themes.css"><style>body { margin: 24px; background: var(--muxui-semantic-surface-canvas); color: var(--muxui-semantic-content-default); } ${consumer}</style>`,

@@ -143,7 +143,7 @@ test('R1.3 collection source preserves glyph alignment state selectors', async (
   assert.match(styles, /\.muxui-tree__toggle-icon\s*\{[\s\S]*?transition:\s*transform var\(--muxui-semantic-motion-interaction-transition-duration\) var\(--muxui-semantic-motion-interaction-transition-easing\);/u);
   assert.match(styles, /\.muxui-tree__item\[data-muxui-state-expanded\] \.muxui-tree__toggle-icon\s*\{[\s\S]*?transform:\s*rotate\(90deg\);/u);
   assert.match(styles, /\.muxui-tree__item:is\(\[data-muxui-state-selected\], \[aria-selected='true'\]\):not\(\[data-muxui-state-disabled\], \[aria-disabled='true'\]\) \.muxui-tree__toggle\s*\{\s*color:\s*HighlightText;/u, 'under forced colours the chevron of a selected Tree item follows the item text');
-  assert.match(styles, /\.muxui-tree__toggle\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset-inline-start:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?inset-block-start:\s*0;[\s\S]*?width:\s*1\.125rem;[\s\S]*?height:\s*100%;/u);
+  assert.match(styles, /\.muxui-tree__toggle\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset-inline-start:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?inset-block-start:\s*0;[\s\S]*?width:\s*1\.25rem;[\s\S]*?height:\s*100%;/u);
   assert.match(styles, /\.muxui-token-field__token\s*\{[\s\S]*?display:\s*inline-flex;[\s\S]*?padding-inline:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?background-color:\s*var\(--muxui-semantic-surface-subtle\);/u, 'TokenField tokens need a visible, separated affordance');
   const baseStyles = await readFile(resolve(import.meta.dirname, '../src/styles/base.css'), 'utf8');
   assert.match(baseStyles, /\.muxui-calendar,\s*\.muxui-range-calendar\s*\{[^}]*box-sizing:\s*content-box;[^}]*background: var\(--muxui-semantic-surface-raised\);[^}]*border: 1px solid var\(--muxui-semantic-border-strong\);/u);
@@ -1903,7 +1903,7 @@ test('R1.3 Tree flattens nested items for keyboard collection semantics', async 
     const styles = await readFile(resolve(import.meta.dirname, '../generated/styles.css'), 'utf8');
     assert.doesNotMatch(styles, /\.muxui-tree__item-content::before/u);
     assert.match(styles, /\.muxui-tree__item\[data-muxui-state-expanded\] \.muxui-tree__toggle-icon\s*\{[\s\S]*?transform:\s*rotate\(90deg\);/u);
-    assert.match(styles, /\.muxui-tree__toggle\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset-inline-start:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?inset-block-start:\s*0;[\s\S]*?width:\s*1\.125rem;[\s\S]*?height:\s*100%;/u);
+    assert.match(styles, /\.muxui-tree__toggle\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset-inline-start:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?inset-block-start:\s*0;[\s\S]*?width:\s*1\.25rem;[\s\S]*?height:\s*100%;/u);
     await act(async () => child.click());
     assert.deepEqual(actions, []);
   } finally {

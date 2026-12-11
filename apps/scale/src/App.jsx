@@ -287,7 +287,6 @@ function PivotSelector({ value, onChange }) {
 
 const TYPOGRAPHY_METRIC_FIELDS = Object.freeze([
   { key: 'fontWeight', label: 'Weight', min: 100, max: 900, step: 1, inputMode: 'numeric' },
-  { key: 'lineHeight', label: 'Leading', min: 0.75, max: 3, step: 0.05, inputMode: 'decimal' },
   { key: 'letterSpacing', label: 'Tracking', inputMode: 'decimal' },
 ]);
 const TYPOGRAPHY_METRIC_BY_KEY = Object.freeze(Object.fromEntries(TYPOGRAPHY_METRIC_FIELDS.map((field) => [field.key, field])));
@@ -480,7 +479,7 @@ function TypographyMatrix({ settings, onOverridesChange, onError }) {
               const variant = role.variants.find(({ name }) => name === role.representativeVariant) ?? role.variants[0];
               return <div className={`typography-matrix-row${selectedIds.includes(role.id) ? ' is-selected' : ''}`} data-role={role.id} role="row" key={role.id}>
                 <div className="typography-role-cell" role="rowheader"><strong>{role.id}</strong><span>{role.metricGroup}{linked ? ' · body metrics' : ''}</span></div>
-                <span className="typography-size-cell" role="cell"><strong>{formatTypographyValue(variant.fontSize, typographyTokenValue(settings, variant.fontSize))}</strong><small>{role.representativeVariant}</small></span>
+                <span className="typography-size-cell" role="cell"><strong>{formatTypographyValue(variant.fontSize, typographyTokenValue(settings, variant.fontSize))} / {formatTypographyValue(variant.lineHeight, typographyTokenValue(settings, variant.lineHeight))}</strong><small>{role.representativeVariant}</small></span>
                 {TYPOGRAPHY_METRIC_FIELDS.map((field) => {
                   const tokenId = typographyMetricTokenId(role, field.key);
                   const value = typographyMetricValue(settings, role, field.key);

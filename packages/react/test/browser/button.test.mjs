@@ -332,7 +332,7 @@ for (const engine of browserEngines()) {
           spinner: edge(`${scope}-pending-${size}`, '.muxui-button__spinner'),
         }])));
       }, roleSizes);
-      const expected = (icon, size) => ({ button: icon, toggle: icon, wrapped: 24, iconButton: size === 'sm' ? 16 : 20, spinner: 14 });
+      const expected = (icon, size) => ({ button: icon, toggle: icon, wrapped: 24, iconButton: size === 'sm' ? 16 : 20, spinner: 16 });
       assert.deepEqual(sizes, {
         'plain sm': expected(16, 'sm'), 'plain md': expected(20, 'md'), 'plain lg': expected(20, 'lg'),
         'assigned sm': expected(16, 'sm'), 'assigned md': expected(28, 'md'), 'assigned lg': expected(28, 'lg'),

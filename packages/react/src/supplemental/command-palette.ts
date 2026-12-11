@@ -551,7 +551,7 @@ const CommandPaletteChipRemove = /*#__PURE__*/ React.forwardRef<HTMLButtonElemen
   const labels = useMuxLabels();
   const buttonProps = { ...props, ref, type: 'button' as const, disabled, className: cx('muxui-command-palette__chip-remove', props.className) };
   return children === null || children === undefined
-    ? h(IconButton, { ...buttonProps, 'aria-label': props['aria-label'] ?? labels.commandPaletteRemoveChip }, h(XIcon, { className: 'muxui-command-palette__chip-remove-icon', size: 14, 'aria-hidden': true, focusable: 'false' }))
+    ? h(IconButton, { ...buttonProps, 'aria-label': props['aria-label'] ?? labels.commandPaletteRemoveChip }, h(XIcon, { className: 'muxui-command-palette__chip-remove-icon', size: 12, 'aria-hidden': true, focusable: 'false' }))
     : h('button', buttonProps, children);
 });
 

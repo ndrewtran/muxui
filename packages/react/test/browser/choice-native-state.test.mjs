@@ -255,7 +255,7 @@ test('choice controls follow the native input before hydration and validate and 
       await clickAll(hydrated.page);
       await hydrated.page.waitForFunction(() => document.querySelectorAll('#small [data-muxui-state-selected]').length >= 2);
       assert.deepEqual(drawn, await ticks(hydrated.page));
-      assert.deepEqual(drawn, [['9px', '9px'], ['9px', '9px']]);
+      assert.deepEqual(drawn, [['8px', '8px'], ['8px', '8px']]);
       await hydrated.close();
     });
 

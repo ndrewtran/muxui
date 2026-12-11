@@ -21,6 +21,7 @@
   padding: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-tiny);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-tiny-size);
+  line-height: var(--muxui-semantic-typography-tiny-line-height);
   font-weight: var(--muxui-semantic-typography-control-weight);
   color: var(--muxui-semantic-content-default);
 }
@@ -50,6 +51,7 @@
   cursor: pointer;
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
+  line-height: var(--muxui-semantic-typography-small-line-height);
   color: var(--muxui-semantic-content-default);
   transition: background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing), color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
 }
@@ -178,11 +180,11 @@
   display: block;
   width: 100%;
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
-  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1.5em) / 2));
+  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1lh) / 2));
   padding-inline: var(--muxui-semantic-layout-inset-small);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   color: var(--muxui-field-color);
   background-color: var(--muxui-field-bg);
   border: 0;
@@ -226,12 +228,14 @@
 .muxui-color-field .muxui-field-description {
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
+  line-height: var(--muxui-semantic-typography-small-line-height);
   color: var(--muxui-semantic-content-muted);
 }
 
 .muxui-color-field .muxui-field-error {
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
+  line-height: var(--muxui-semantic-typography-small-line-height);
   color: var(--muxui-semantic-feedback-invalid);
 }
 /* MuxUI component source: color-picker.css */
@@ -254,7 +258,7 @@
 .muxui-color-slider__track {
   grid-column: 1 / -1;
   grid-row: 2;
-  height: 0.9375rem;
+  height: 1rem;
   border-radius: var(--muxui-semantic-shape-radius-xs);
 }
 
@@ -485,7 +489,7 @@
   min-block-size: var(--muxui-control-size-md);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   color: var(--muxui-semantic-content-strong);
   background-color: var(--muxui-semantic-surface-canvas);
   outline: none;
@@ -1018,6 +1022,7 @@
   color: var(--muxui-semantic-content-muted);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-label-xs-font-size);
+  line-height: var(--muxui-semantic-typography-label-xs-line-height);
   font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
@@ -1081,7 +1086,6 @@
   align-items: center;
   gap: var(--muxui-semantic-layout-group-gap);
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
-  line-height: var(--muxui-semantic-typography-text-line-height);
   cursor: pointer;
   outline: none;
   user-select: none;
@@ -1096,8 +1100,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 50%;
   border: 1.5px solid var(--muxui-semantic-border-indicator);
   background-color: var(--muxui-semantic-surface-subtle);
@@ -1124,14 +1128,8 @@
 }
 
 .muxui-radio-group__radio.muxui-radio-group__radio--sm .muxui-radio-group__indicator {
-  --muxui-component-radio-dot-size: 0.375rem;
   width: var(--muxui-semantic-layout-icon-size);
   height: var(--muxui-semantic-layout-icon-size);
-}
-
-.muxui-radio-group__radio.muxui-radio-group__radio--sm .muxui-radio-group__indicator::after {
-  width: 0.375rem;
-  height: 0.375rem;
 }
 
 /* RAC keeps the native input as the focus target; the indicator owns focus paint. */
@@ -1186,12 +1184,6 @@
   border-radius: 50%;
   background-color: var(--muxui-semantic-selection-indicator);
   pointer-events: none;
-}
-
-.muxui-radio-group__radio.muxui-radio-group__radio--sm .muxui-radio-group__motion-dot,
-.muxui-radio-field--sm .muxui-radio-group__motion-dot {
-  width: 0.375rem;
-  height: 0.375rem;
 }
 
 .muxui-radio-field__indicator > .muxui-radio-group__motion-dot {
@@ -1468,7 +1460,7 @@
   --muxui-tabs-rail-inset: var(--muxui-semantic-layout-inset-tiny);
   --muxui-tabs-rail-padding: max(0px, var(--muxui-tabs-rail-inset));
   --muxui-tabs-rail-size: calc(
-    max(var(--muxui-control-target-size, var(--muxui-control-size-md)), var(--muxui-semantic-typography-text-line-height) * var(--muxui-semantic-typography-body-size))
+    max(var(--muxui-control-target-size, var(--muxui-control-size-md)), var(--muxui-semantic-typography-body-line-height))
       + var(--muxui-tabs-rail-padding) * 2
   );
   --muxui-tabs-rail-radius: min(var(--muxui-semantic-shape-pill-radius), var(--muxui-tabs-rail-size) / 2);
@@ -1854,6 +1846,7 @@
 /* MuxUI component source: select.css */
 :where(.muxui-select[data-muxui-size='sm']) {
   --muxui-field-font-size: var(--muxui-semantic-typography-text-s-font-size);
+  --muxui-field-line-height: var(--muxui-semantic-typography-text-s-line-height);
 }
 
 .muxui-select__trigger {
@@ -1864,7 +1857,7 @@
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
   min-width: 10rem;
   position: static;
-  line-height: inherit;
+  line-height: var(--muxui-field-line-height);
   cursor: pointer;
   transition:
     outline-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),
@@ -2020,8 +2013,8 @@
 
 .muxui-slider__thumb {
   position: absolute;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1rem;
+  height: 1rem;
   border-radius: 50%;
   background-color: transparent;
   border: 2px solid transparent;
@@ -2097,7 +2090,7 @@
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
-  line-height: var(--muxui-semantic-typography-label-line-height);
+  line-height: var(--muxui-semantic-typography-small-line-height);
 }
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
@@ -2129,7 +2122,7 @@
   border-collapse: collapse;
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   color: var(--muxui-semantic-content-strong);
   outline: none;
 }
@@ -2157,6 +2150,7 @@
   padding: var(--muxui-semantic-layout-inset-tiny) var(--muxui-semantic-layout-inset-small);
   text-align: start;
   font-size: var(--muxui-semantic-typography-small-size);
+  line-height: var(--muxui-semantic-typography-small-line-height);
   font-weight: var(--muxui-semantic-typography-control-weight);
   color: var(--muxui-semantic-content-default);
   outline: none;
@@ -2282,7 +2276,7 @@
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   font-weight: var(--muxui-semantic-typography-control-weight);
   cursor: pointer;
   outline: none;
@@ -2334,7 +2328,7 @@
   color: var(--muxui-component-tabs-panel-foreground);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   outline: none;
 }
 
@@ -2400,7 +2394,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: var(--muxui-semantic-typography-label-line-height);
+  line-height: var(--muxui-semantic-typography-small-line-height);
   outline: none;
   cursor: default;
   user-select: none;
@@ -2704,8 +2698,8 @@
 .muxui-tag-group__tag[data-muxui-variant='dot']::before {
   content: '';
   flex: none;
-  inline-size: 0.375rem;
-  block-size: 0.375rem;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
   border-radius: 50%;
   background-color: var(--muxui-tag-dot);
 }
@@ -2868,7 +2862,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   box-shadow: none;
 }
 
@@ -2888,7 +2882,7 @@
   flex-direction: column;
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   color: var(--muxui-semantic-content-strong);
   outline: none;
 }
@@ -2900,8 +2894,8 @@
   border-radius: var(--muxui-semantic-shape-radius-xs);
 }
 
-/* Each level steps in exactly 24px, so a child's chevron sits about under its parent's label: the label starts the chevron's
-   18px plus the theme's tight gap in. No layout token is 24px, as the spacing tokens are fluid. Tree sets
+/* Each level steps in exactly 24px, so a child's chevron sits under its parent's label: the label starts the chevron's
+   20px plus the theme's 4px tight gap in. No layout token is 24px, as the spacing tokens are fluid. Tree sets
    --muxui-tree-item-level on each row, counting from 1, so every depth indents. */
 .muxui-tree__item {
   position: relative;
@@ -2982,7 +2976,7 @@
   position: absolute;
   inset-inline-start: var(--muxui-semantic-layout-inset-small);
   inset-block-start: 0;
-  width: 1.125rem;
+  width: 1.25rem;
   height: 100%;
   padding: 0;
   border: 0;
@@ -2993,7 +2987,7 @@
 
 /* The row carries the hover and pressed fill, and its own dimming when disabled, so the toggle adds neither. */
 .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-tree__toggle {
-  --muxui-icon-button-size: 1.125rem;
+  --muxui-icon-button-size: 1.25rem;
   --muxui-button-background-hover: transparent;
   --muxui-button-background-pressed: transparent;
   height: 100%;
@@ -3012,11 +3006,11 @@
   }
 }
 
-/* The chevron is drawn as Select's arrow is: 18px, so lucide's stroke renders at the same 1.5px. The icon matches the
+/* The chevron is drawn as Select's arrow is: 20px, so lucide's stroke renders at the same weight. The icon matches the
    toggle's width: a wider one made Chromium and WebKit stretch the hidden toggle while Firefox kept the toggle's width. */
 .muxui-tree__toggle .muxui-icon-button__icon {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /* A selected row's tint lowers the arrow colour's contrast, so there the chevron takes the row's own text colour. */
@@ -3029,7 +3023,7 @@
 /* The toggle is out of flow at the start of the row, so every label starts after a slot as wide as the chevron, plus the
    row's gap. A row without children keeps the empty slot, so sibling labels line up. */
 .muxui-tree__item-label {
-  margin-inline-start: calc(1.125rem + var(--muxui-semantic-layout-tight-gap));
+  margin-inline-start: calc(1.25rem + var(--muxui-semantic-layout-tight-gap));
 }
 
 .muxui-tree__toggle-icon {
@@ -3161,7 +3155,7 @@
 	font-family: var(--muxui-semantic-typography-text-font-family);
 	font-size: var(--muxui-semantic-typography-small-size);
 	font-weight: var(--muxui-semantic-typography-control-weight);
-	line-height: var(--muxui-semantic-typography-label-line-height);
+	line-height: var(--muxui-semantic-typography-small-line-height);
 	vertical-align: middle;
 }
 
@@ -3815,7 +3809,7 @@
   color: var(--muxui-item-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-item-font-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-item-line-height);
   cursor: pointer;
   outline: none;
   transition:

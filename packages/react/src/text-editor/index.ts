@@ -17,7 +17,7 @@ import { StarterKit } from '@tiptap/starter-kit';
 import { Image, inputRegex as imageInputRegex } from '@tiptap/extension-image';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { TextAlign } from '@tiptap/extension-text-align';
-import { TextStyleKit } from '@tiptap/extension-text-style';
+import { FontSize, TextStyleKit } from '@tiptap/extension-text-style';
 import AlignCenter from 'lucide-react/dist/esm/icons/text-align-center.mjs';
 import AlignLeft from 'lucide-react/dist/esm/icons/text-align-start.mjs';
 import AlignRight from 'lucide-react/dist/esm/icons/text-align-end.mjs';
@@ -255,7 +255,26 @@ const SAFE_COLORS = new Set([
   '#0ea5e9', '#84cc16',
 ]);
 const FONT_FAMILIES = new Set(['Inter', 'Comic Sans MS, Comic Sans', 'serif', 'monospace', 'cursive']);
-const FONT_SIZES = new Set(['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px']);
+// Each font size with the fixed, on-grid line height its mark writes beside it, so a large mark never overlaps the line above.
+const FONT_SIZE_LINE_HEIGHTS: ReadonlyMap<string, string> = new Map([
+  ['12px', '16px'], ['14px', '20px'], ['16px', '24px'], ['18px', '28px'], ['20px', '28px'], ['24px', '32px'], ['28px', '36px'], ['32px', '40px'],
+]);
+const FONT_SIZES: ReadonlySet<string> = new Set(/*#__PURE__*/ FONT_SIZE_LINE_HEIGHTS.keys());
+// Tiptap's font size, rendered with its paired line height. Tiptap's line-height extension is off, so the written line
+// height never parses back into the document.
+const pairedFontSize = /*#__PURE__*/ FontSize.extend({
+  addGlobalAttributes() {
+    return (this.parent?.() ?? []).map((group) => {
+      const fontSize = group.attributes.fontSize;
+      if (!fontSize) return group;
+      const renderHTML = (attributes: Record<string, unknown>) => {
+        const lineHeight = FONT_SIZE_LINE_HEIGHTS.get(String(attributes.fontSize));
+        return lineHeight ? { style: `font-size: ${String(attributes.fontSize)}; line-height: ${lineHeight}` } : fontSize.renderHTML?.(attributes) ?? {};
+      };
+      return { ...group, attributes: { ...group.attributes, fontSize: { ...fontSize, renderHTML } } };
+    });
+  },
+});
 // Membership tests for values from outside the grammar, so the sets hold unknowns.
 const ALIGNMENTS: ReadonlySet<unknown> = new Set(['left', 'center', 'right', 'justify']);
 const ORDERED_LIST_TYPES: ReadonlySet<unknown> = new Set(['1', 'a', 'A', 'i', 'I']);
@@ -2404,7 +2423,9 @@ const TextEditor = React.forwardRef<TextEditorHandle, TextEditorProps>(function 
     extensions: [
       // In the value mode a paste is read as Markdown, so an address pasted over selected text takes its place, as text.
       StarterKit.configure({ link: { openOnClick: false, shouldAutoLink: autoLinkable, linkOnPaste: mode.markdown === null }, ...(markdownPreset ? { underline: false } : {}) }),
-      ...(markdownPreset ? [markdownRules(mode.markdown ? markdownRef : null)] : [TextStyleKit, textAlignment.configure({ types: ['heading', 'paragraph'] })]),
+      ...(markdownPreset
+        ? [markdownRules(mode.markdown ? markdownRef : null)]
+        : [TextStyleKit.configure({ fontSize: false, lineHeight: false }), pairedFontSize, textAlignment.configure({ types: ['heading', 'paragraph'] })]),
       editorImage(),
       pastedAddresses(),
       addedAddresses(),

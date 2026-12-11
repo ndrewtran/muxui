@@ -10,7 +10,7 @@
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-xs-font-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-text-xs-line-height);
 }
 
 .muxui-theme-picker__presets {
@@ -54,8 +54,8 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  inline-size: calc(var(--muxui-semantic-control-size-md) * 0.75);
-  block-size: calc(var(--muxui-semantic-control-size-md) * 0.75);
+  inline-size: calc(var(--muxui-semantic-control-size-md) - var(--muxui-semantic-layout-inset-tiny));
+  block-size: calc(var(--muxui-semantic-control-size-md) - var(--muxui-semantic-layout-inset-tiny));
   border: 1px solid var(--muxui-semantic-border-strong);
   border-radius: var(--muxui-semantic-shape-pill-radius);
   background-clip: padding-box;
