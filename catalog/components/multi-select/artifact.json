@@ -65,6 +65,7 @@
         "The application serializes the selected IDs when the form submits.",
         "required adds an asterisk to the label and the hidden text Required to the trigger's description; it does not check that anything is selected.",
         "invalid adds the hidden text Invalid to that description. While invalid is set, errorMessage replaces the description text.",
+        "The trigger is named by its value text, the selection summary or the placeholder, followed by the label or accessible name, as React Aria names a Select trigger.",
         "The trigger's aria-describedby lists the hidden status text and the visible description or error message. The trigger itself carries no aria-required or aria-invalid.",
         "Escape closes the popup, returns focus to the trigger, and keeps the selection. When focus is in the search field, the first Escape clears its text instead.",
         "Keyboard focus stays inside the popup while it is open.",

@@ -3,7 +3,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import test from 'node:test';
 import { MultiSelect } from '../../src/supplemental/multi-select.ts';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 function MultiSelectContractFixture() {
   const items = [{ id: 'alpha', label: 'Alpha' }, { id: 'beta', label: 'Beta' }];
@@ -14,6 +14,8 @@ function MultiSelectContractFixture() {
   return React.createElement(React.Fragment, null,
     React.createElement(MultiSelect.Root, { label: 'Stack', items, required: true, description: 'Pick any' }, renderItem),
     React.createElement(MultiSelect.Root, { label: 'Team', items, required: true, invalid: true, errorMessage: 'Choose at least one' }, renderItem),
+    React.createElement(MultiSelect.Root, { label: 'Colours', items, placeholder: 'Choose colours' }, renderItem),
+    React.createElement(MultiSelect.Root, { 'aria-label': 'Filters', items }, renderItem),
     React.createElement(MultiSelect.Root, {
       label: 'Tags',
       items,
@@ -62,13 +64,15 @@ test('MultiSelect puts required, invalid, description, and error on the trigger 
     const { nodes } = await cdp.send('Accessibility.getFullAXTree');
     const axButton = (name) => nodes.find((node) => node.role?.value === 'button' && node.name?.value === name);
 
-    // The accessible description joins the hidden status text and the visible description or error.
-    assert.equal(axButton('Stack')?.description?.value, 'Required Pick any');
-    assert.equal(axButton('Team')?.description?.value, 'Required, Invalid Choose at least one');
-    assert.equal(axButton('Tags')?.description?.value ?? '', '');
+    // The accessible name is the value text, then the label; the description joins the hidden status text and the visible description or error.
+    assert.equal(axButton('Select Stack')?.description?.value, 'Required Pick any');
+    assert.equal(axButton('Select Team')?.description?.value, 'Required, Invalid Choose at least one');
+    assert.equal(axButton('2 selected Tags')?.description?.value ?? '', '');
+    assert.ok(axButton('Choose colours Colours'), 'the placeholder prop, then the label');
+    assert.ok(axButton('Select Filters'), 'the value text, then the aria-label');
 
     // aria-required is unsupported on a button, aria-invalid is deprecated there, and React Aria's Button filters both out.
-    for (const name of ['Stack', 'Team']) {
+    for (const name of ['Select Stack', 'Select Team']) {
       const trigger = page.getByRole('button', { name, exact: true });
       assert.equal(await trigger.getAttribute('aria-required'), null, name);
       assert.equal(await trigger.getAttribute('aria-invalid'), null, name);
@@ -90,7 +94,8 @@ test('MultiSelect Escape closes the popup and keeps the selection, and Reset and
   try {
     browser = await launchBrowser();
     const { page, errors } = await openPage(browser, url);
-    const trigger = page.getByRole('button', { name: 'Tags', exact: true });
+    // The trigger's name starts with its value text, which this test changes.
+    const trigger = page.getByRole('button', { name: / Tags$/u });
     const popup = page.locator('.muxui-multi-select__popup');
     const log = () => page.getByTestId('log').textContent();
     const selectedOptions = () => popup.locator('[role=option][aria-selected=true]').count();
@@ -136,6 +141,44 @@ test('MultiSelect Escape closes the popup and keeps the selection, and Reset and
     assert.match(await trigger.textContent(), /2 selected/u);
     assert.equal(await log(), 'change:none,reset,change:all,selectAll');
     assert.deepEqual(errors, [], errors.join('\n'));
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
+test('MultiSelect names its trigger by its value text, then its label, as React Aria names a Select trigger', { timeout: 120_000 }, async () => {
+  const { url, close } = await startServer({
+    entries: ['src/supplemental/multi-select.ts'],
+    pages: { '/multi-select.html': html },
+    modules: { '/multi-select-entry.mjs': browserEntry },
+  });
+  let browser;
+  try {
+    for (const engine of browserEngines()) {
+      browser = await launchBrowser(engine);
+      const { page, errors } = await openPage(browser, url);
+      // The open popup hides the rest of the page from assistive technology, the trigger included.
+      const trigger = (name) => page.getByRole('button', { name, exact: true, includeHidden: true });
+      const popup = page.locator('.muxui-multi-select__popup');
+      assert.equal(await trigger('Choose colours Colours').count(), 1, `${engine}: placeholder, then label`);
+      assert.equal(await trigger('2 selected Tags').count(), 1, `${engine}: several selected`);
+      assert.equal(await trigger('Select Filters').count(), 1, `${engine}: default placeholder, then aria-label`);
+
+      await trigger('Choose colours Colours').click();
+      await popup.waitFor();
+      assert.equal(await page.getByRole('dialog', { name: 'Colours', exact: true }).count(), 1, `${engine}: the popup keeps the label alone`);
+      await popup.getByRole('option', { name: 'Alpha', exact: true }).click();
+      assert.equal(await trigger('1 selected Colours').count(), 1, `${engine}: one selected`);
+      await popup.getByRole('option', { name: 'Beta', exact: true }).click();
+      assert.equal(await trigger('2 selected Colours').count(), 1, `${engine}: the name follows the selection`);
+      await page.keyboard.press('Escape');
+      await popup.waitFor({ state: 'detached' });
+      assert.equal(await page.getByRole('button', { name: '2 selected Colours', exact: true }).count(), 1, engine);
+      assert.deepEqual(errors, [], errors.join('\n'));
+      await browser.close();
+      browser = undefined;
+    }
   } finally {
     await browser?.close();
     await close();
