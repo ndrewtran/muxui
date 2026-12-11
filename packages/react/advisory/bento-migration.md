@@ -62,12 +62,12 @@ migration defect.
 - Browser SSR/hydration, swatch geometry/alpha/ref, grouped keyboard activation,
   and existing external-result/input/IME contracts.
 - React package checks, including packed catalog-example type checking;
-  affected workspace checks and no-op generation identity.
+  affected workspace checks and no-op generation.
 
 The workspace policy scan also sees pre-existing ignored audit/build outputs.
 Policy validation uses a plain export of the current authored files with
 freshly generated projections. Current-source no-op generation is verified in
-that export; the standard `generate:check` command checks committed HEAD only.
+that export.
 
 These are implementation checks, not Firefox-host or release acceptance.
 
