@@ -53,6 +53,14 @@
     "tests/",
     "tooling/audits/repository-policy/"
   ],
+  "verifyLoosePaths": [
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "README.md",
+    "docs/releasing.md",
+    "tooling/git-hooks/install.sh",
+    "tooling/git-hooks/pre-push"
+  ],
   "affectedPathOwners": {
     ".agents/": ["@muxui/repository-policy"],
     ".claude/": ["@muxui/repository-policy"],

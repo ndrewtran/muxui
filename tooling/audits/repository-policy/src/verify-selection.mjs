@@ -55,14 +55,24 @@ export function selectTasks({ tasks, changes, packages, policy, publishSet, full
   const fullInputs = changes.filter(({ path }) => isFullInput(path, policy)).map(({ path }) => path);
   if (fullInputs.length > 0) return everything(`full-run inputs changed: ${fullInputs.join(', ')}`);
 
-  // A React test file runs only its own tasks; a deleted one may have been read by another file, so it runs everything.
+  // A path no workspace package folder contains is placed only on purpose: it has declared consumers, or no browser,
+  // Storybook or command task reads it (`verifyLoosePaths`). Any other one, a new shared helper say, runs everything,
+  // because the catch-all owners in `affectedPathOwners` would give it unit tasks alone. Compared case-sensitively.
+  const loose = changes.map(({ path }) => path).filter((path) => !packages.some((item) => path.startsWith(`${item.path}/`)));
+  const consumed = (path) => listed(path, Object.keys(policy.affectedPathConsumers ?? {}));
+  const unread = new Set(loose.filter((path) => !consumed(path) && listed(path, policy.verifyLoosePaths ?? [])));
+  const unplaced = loose.filter((path) => !consumed(path) && !unread.has(path));
+  if (unplaced.length > 0) return everything(`paths outside every package with no declared consumers and not in verifyLoosePaths: ${unplaced.join(', ')}`);
+
+  // A changed React test file that is a task runs only its own tasks. Any status but added or modified (a type change)
+  // runs everything; in a run a deleted file has no task left, so it reaches React's owner below and runs everything there.
   const ownTasks = (path) => tasks.filter((task) => task.path === path || task.covers?.includes(path));
   const reactTests = changes.filter(({ path }) => path.startsWith(REACT_TESTS) && ownTasks(path).length > 0);
-  const removed = reactTests.filter(({ status }) => status !== 'A' && status !== 'M').map(({ path }) => path);
-  if (removed.length > 0) return everything(`React test files deleted or retyped: ${removed.join(', ')}`);
+  const odd = reactTests.filter(({ status }) => status !== 'A' && status !== 'M').map(({ status, path }) => `${status} ${path}`);
+  if (odd.length > 0) return everything(`React test files neither added nor modified: ${odd.join(', ')}`);
   const testPaths = new Set(reactTests.map(({ path }) => path));
 
-  const rest = changes.map(({ path }) => path).filter((path) => !testPaths.has(path));
+  const rest = changes.map(({ path }) => path).filter((path) => !testPaths.has(path) && !unread.has(path));
   let closure = [];
   if (rest.length > 0) {
     let owners;
@@ -92,6 +102,10 @@ export function selectTasks({ tasks, changes, packages, policy, publishSet, full
   // A task with no owner would never run in a scoped run, so its presence makes every run full.
   if (ownerless.length > 0) return everything(`tasks with no owner package: ${ownerless.join(', ')}`);
 
-  const parts = [closure.length > 0 ? `owners and dependents: ${closure.join(', ')}` : '', testPaths.size > 0 ? `React test files: ${[...testPaths].join(', ')}` : ''];
+  const parts = [
+    closure.length > 0 ? `owners and dependents: ${closure.join(', ')}` : '',
+    testPaths.size > 0 ? `React test files: ${[...testPaths].join(', ')}` : '',
+    unread.size > 0 ? `paths only unit tasks read: ${[...unread].join(', ')}` : '',
+  ];
   return result('scoped', parts.filter(Boolean).join('; '));
 }

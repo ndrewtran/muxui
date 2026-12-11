@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import test from 'node:test';
 import { discoverTasks, repositoryRoot, trackedFiles } from '../src/ci-jobs.mjs';
 import { loadPolicy } from '../src/policy.mjs';
@@ -24,13 +25,15 @@ const fakePackages = [
 const fakePolicy = {
   globalTaskInputs: ['pnpm-lock.yaml'],
   verifyFullInputs: ['catalog/', 'tests/'],
-  affectedPathOwners: { 'AGENTS.md': ['@muxui/repository-policy'], 'tooling/': ['@muxui/repository-policy'] },
-  affectedPathConsumers: { 'apps/scale/src/': ['@muxui/docs'] },
+  verifyLoosePaths: ['AGENTS.md', 'tooling/git-hooks/'],
+  affectedPathOwners: { 'AGENTS.md': ['@muxui/repository-policy'], 'packages/': ['@muxui/repository-policy'], 'tooling/': ['@muxui/repository-policy'] },
+  affectedPathConsumers: { 'apps/scale/src/': ['@muxui/docs'], 'apps/guide-links.mjs': ['@muxui/react-storybook'] },
 };
 const fakePublishSet = ['@muxui/schema', '@muxui/react'];
 
 const file = (path, group, cwd, extra = {}) => ({ name: path, path, group, kind: 'file', cwd, needs: [], ...extra });
 const command = (name, cwd, extra = {}) => ({ name, group: name, kind: 'command', cwd, needs: [], single: true, ...extra });
+const REACT_TESTS = 'packages/react/test/';
 const wide = 'packages/react/test/browser/wide.test.mjs';
 // Deliberately not sorted by name, so the order kept is the input's.
 const fakeTasks = [
@@ -84,8 +87,9 @@ test('a changed React test file selects its own tasks, every engine and shard, a
   assert.deepEqual(names(fake(modified('packages/react/test/types.test.tsx')).tasks), [...fakeAlways, 'react types'].sort());
 });
 
-test('a deleted React test file runs everything, whether or not a task still names it', () => {
-  assertFull(fake([{ status: 'D', path: wide }]), /deleted or retyped: .*wide\.test\.mjs/u);
+test('a React test file neither added nor modified runs everything', () => {
+  assertFull(fake([{ status: 'T', path: wide }]), /neither added nor modified: T .*wide\.test\.mjs/u);
+  // A deleted file has no task left in the tested tree, so it reaches React's owner.
   assertFull(fake([{ status: 'D', path: 'packages/react/test/browser/gone.test.mjs' }]), /@muxui\/react or upstream of it/u);
 });
 
@@ -95,8 +99,19 @@ test('a React test file that is no task (a fixture, the harness, support) runs e
   }
 });
 
-test('an unmapped path, and packages upstream of React, run everything', () => {
-  assertFull(fake(modified('nowhere/file.txt')), /MUXUI_AFFECTED_PATH_UNMAPPED: nowhere\/file\.txt/u);
+test('a path outside every package runs everything unless it is placed on purpose', () => {
+  // A catch-all owner (`tooling/`, `packages/`) does not place a path; a different case is a different path.
+  for (const path of ['nowhere/file.txt', 'tooling/shared/chrome.mjs', 'packages/shared/fixture.mjs', 'packages/React/src/badge.ts', 'agents.md', 'apps/guide-links.mjs.bak']) {
+    assertFull(fake(modified('AGENTS.md', path)), new RegExp(`not in verifyLoosePaths: ${path.replaceAll('.', '\\.')}$`, 'u'));
+  }
+  const note = fake([{ status: 'D', path: 'tooling/git-hooks/pre-push' }]);
+  assert.deepEqual(names(note.tasks), fakeAlways);
+  assert.match(note.reason, /paths only unit tasks read: tooling\/git-hooks\/pre-push/u);
+  // A path with declared consumers adds them.
+  assert.deepEqual(names(fake(modified('apps/guide-links.mjs')).tasks), [...fakeAlways, 'apps/react-storybook/test/stories.test.mjs'].sort());
+});
+
+test('packages upstream of React run everything', () => {
   assertFull(fake(modified('packages/schema/src/a.mjs')), /@muxui\/react or upstream of it/u);
   assertFull(fake(modified('packages/tokens/src/a.mjs')), /@muxui\/react or upstream of it/u);
 });
@@ -237,7 +252,60 @@ test('real: a tracked path under each full-run input runs everything', () => {
   }
 });
 
-test('real: every tracked path runs everything or has an owner, so a new folder cannot be skipped silently', () => {
-  const unmapped = tracked.filter((path) => /MUXUI_AFFECTED_PATH/u.test(real(modified(path)).reason));
-  assert.deepEqual(unmapped, []);
+test('real: a path outside every package that is not placed runs everything', () => {
+  for (const path of ['tooling/shared/chrome.mjs', 'packages/shared/fixture.mjs', 'packages/React/src/badge.ts']) {
+    assert.ok(!tracked.includes(path), path);
+    const result = real(modified(path));
+    assert.equal(result.scope, 'full', path);
+    assert.match(result.reason, /not in verifyLoosePaths/u, path);
+  }
+});
+
+test('real: every tracked path is placed, and every verifyLoosePaths entry still matches a tracked path', () => {
+  // Placed: a full-run input, inside a workspace package, a declared consumer path or in verifyLoosePaths. A new loose
+  // file fails here until it is placed; misses a path that is placed wrongly (a verifyLoosePaths file a dear task reads).
+  assert.deepEqual(tracked.filter((path) => /^paths outside every package/u.test(real(modified(path)).reason)), []);
+  const loose = tracked.filter((path) => !packages.some((item) => path.startsWith(`${item.path}/`)));
+  assert.deepEqual(policy.verifyLoosePaths.filter((entry) => !loose.some((path) => (entry.endsWith('/') ? path.startsWith(entry) : path === entry))), []);
+});
+
+// What the next two guards read: each tracked script outside the runner (which names test files and apps/docs to find
+// tasks), as the path-like tokens on its lines that are not comments, each also resolved against the file's folder.
+// They cannot see a path built at run time (joined from parts, read from a list, a glob), a path on a line that starts
+// as a comment, or a reader that is not a script (JSON, YAML, CSS, shell, Markdown); they count a path a string merely
+// mentions, which can only fail them.
+const scripts = tracked.filter((path) => /\.(?:[cm]?[jt]sx?|astro)$/u.test(path) && !path.startsWith('tooling/audits/repository-policy/'));
+const mentions = new Map(scripts.map((path) => [path, new Set(readFileSync(posix.join(repositoryRoot, path), 'utf8').split('\n')
+  .filter((line) => !/^\s*(?:\/\/|\/?\*)/u.test(line))
+  .flatMap((line) => line.match(/[\w.@-]*(?:\/[\w.@-]+)+|[\w-]+(?:\.[\w-]+)+/gu) ?? [])
+  .flatMap((token) => [token, posix.join(posix.dirname(path), token)]))]));
+const taskByPath = new Map(tasks.filter((task) => task.path).map((task) => [task.path, task]));
+
+test('real: no script reads a React test file that is a task, except the file itself', () => {
+  // A changed React test file selects only its own tasks, so another file that imported or read it would go unrun.
+  // A bare file name counts wherever it appears, since a folder can be joined to it.
+  const testFiles = new Set(tasks.flatMap((task) => [task.path, ...(task.covers ?? [])]).filter((path) => path?.startsWith(REACT_TESTS)));
+  const fileNames = new Set([...testFiles].map((path) => posix.basename(path)));
+  const readers = scripts.flatMap((path) => [...mentions.get(path)].filter((token) => (testFiles.has(token) || fileNames.has(token)) && token !== path && token !== posix.basename(path)).map((token) => `${path} -> ${token}`));
+  assert.deepEqual([...new Set(readers)], []);
+});
+
+test('real: every script outside apps/docs that reads apps/docs is a unit task, a docs-dist reader or imported only by them', () => {
+  // A docs change selects the docs check and the `ci-needs: docs-dist` readers; unit tasks always run. A helper counts
+  // through the scripts that name it, which must exist and all count; misses an importer that builds the path.
+  const readsDocs = scripts.filter((path) => !path.startsWith('apps/docs/') && [...mentions.get(path)].some((token) => /^apps\/docs(?:\/|$)/u.test(token)));
+  // Memoised per path; a path met again while it is still being decided (a cycle) does not count.
+  const decided = new Map();
+  const counts = (path) => {
+    const task = taskByPath.get(path);
+    if (task) return isAlwaysRun(task) || task.needs.includes('docs-dist');
+    if (!decided.has(path)) {
+      decided.set(path, false);
+      const importers = scripts.filter((other) => other !== path && mentions.get(other).has(path));
+      decided.set(path, importers.length > 0 && importers.every(counts));
+    }
+    return decided.get(path);
+  };
+  assert.ok(readsDocs.length > 0);
+  assert.deepEqual(readsDocs.filter((path) => !counts(path)), []);
 });

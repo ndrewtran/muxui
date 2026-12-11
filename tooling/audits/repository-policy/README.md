@@ -16,6 +16,9 @@ and `pnpm generate` (`src/scoped-verification.mjs` plans them):
   `affectedPathConsumers` adds packages that read another package's source
   without a workspace dependency. A change to a `globalTaskInputs` path runs the
   full graph; an unmapped path fails with `MUXUI_AFFECTED_PATH_UNMAPPED`.
+  `pnpm verify` reads two more keys of its own (see "The local run"):
+  `verifyFullInputs`, paths whose change runs every task, and
+  `verifyLoosePaths`, paths outside every package that only unit tasks read.
 - `--package <name|path>` and `--files <path[,path]>` replace the changed paths
   with an explicit scope, again with dependents. Selectors are repeatable, and
   one command takes one kind.
@@ -102,27 +105,59 @@ any doubt. It tests the committed HEAD in one reused worktree under
 ledger of passed trees and the run logs live in `muxui-verify` under the git
 common directory.
 
-The change is `git diff --name-status` from `origin/main` to HEAD; nothing is
-fetched, and uncommitted work is not part of it. A task belongs to the
-workspace package at its folder.
+The change is `git diff --name-status --no-renames` from
+`refs/remotes/origin/main` to HEAD: always `origin/main`, whichever remote a
+branch is pushed to (the hook compares with the pushed remote's `main`, so
+with a second remote the two can differ). Nothing is fetched, and uncommitted
+work is not part of it. A task belongs to the workspace package at its
+folder; the Tailwind consumer belongs to tokens and React, and the Node 26
+consumer to the publish set. Paths compare case-sensitively. The rules, in
+the order the selector applies them:
 
 | Runs | When |
 | --- | --- |
-| Every unit task that is not a job of its own or run alone, and generation identity | always |
+| Every task | `--full`; no `origin/main`, or one HEAD does not contain; no change |
+| Every task | a path in `globalTaskInputs` or `verifyFullInputs` (`repository-policy.json`), or any `package.json` or `tsconfig*.json` |
+| Every task | a path that no workspace package folder contains, unless it matches an `affectedPathConsumers` key or a `verifyLoosePaths` entry. The catch-all owners in `affectedPathOwners` (`packages/`, `tooling/`) do not count, since they give a path unit tasks alone |
+| Every task | a React test file that is a task with any status but added or modified, in practice a type change; a deleted one has no task left, so it reaches the next rules as React source |
+| Every task | a path the package planner cannot place, or a change whose owners or `affectedPathConsumers` packages, with their dependents, include `@muxui/react` (its source, its test support, its tokens, the schema) |
+| Every task | a task that no rule here selects and that has no owner package (it could never run in a scoped run) |
+| Every unit task that is not a job of its own or run alone, and generation identity | otherwise, always |
 | A changed or added React test file's own tasks, in every engine and shard, or the command that covers it (`react types`) | that file changed |
-| The tasks of each changed package and of every package that depends on it; the Tailwind consumer for tokens and React; the Node 26 consumer for the publish set; with the docs, the docs check and every `ci-needs: docs-dist` reader | by package |
-| Every task | `--full`; no `origin/main`, or one HEAD does not contain; no change; a path in `globalTaskInputs` or `verifyFullInputs` (`repository-policy.json`); any `package.json` or `tsconfig*.json`; a deleted React test file; a path the package planner cannot place; a change that reaches `@muxui/react` (its source, its tokens, the schema) |
+| The tasks of each changed package, of each package `affectedPathConsumers` names for a changed path, and of every package that depends on them; with the docs, the docs check and every `ci-needs: docs-dist` reader | by package |
+| Nothing more | a `verifyLoosePaths` path: prose and repository tooling that only unit tasks read |
+
+`verifyLoosePaths` lists files one by one: the root `AGENTS.md`,
+`ARCHITECTURE.md` and `README.md`, `docs/releasing.md`, and the two files in
+`tooling/git-hooks/` (the hook and its installer, which
+`test/pre-push.test.mjs`, a unit task, runs; the root `prepare` script runs
+the installer at install, which no task checks). A new file outside every
+package is on no list, so it runs everything, and a test fails until someone
+places it: check that no browser, Storybook or command task reads it before
+adding it here.
+`test/verify-selection.test.mjs` fails when a tracked path is not placed or an
+entry matches no tracked path, and holds two rules the selection relies on: no
+script reads a React test file that is a task, other than the file itself; and
+every script outside `apps/docs` that reads `apps/docs` is a unit task, a
+`ci-needs: docs-dist` reader, or imported only by those. It reads scripts as
+text, so a path built at run time escapes it.
 
 - The run prints its scope (`scoped: <n> of <total> tasks` or
   `full: <total> tasks`) and the reason before the first task, and the scope
-  again at the end. `--plan` prints the same for HEAD in the current checkout,
-  each task with the rule that kept it, and runs and records nothing.
+  again at the end. `--plan` prints the selection for HEAD, each task with the
+  rule that kept it, and runs and records nothing. It reads the tasks, the
+  policy, the packages and the publish set from the working tree, not from
+  HEAD, and ignores the ledger, so with uncommitted edits, or for a tree that
+  has already passed, the run that follows can differ.
 - A scoped run does not run what the change cannot affect, so it no longer
   catches a `main` that is already red; the full run did. GitHub CI still runs
   every task on every pull request.
 - A `--full` run also works out the scoped selection for the same change and
-  names each failed task it would have skipped as `selection miss: <task>`:
-  evidence that a rule is wrong.
+  names each failed task it would have skipped as
+  `possible selection miss: <task>`. It may be a wrong rule, or a red `main`,
+  a flaky timeout or an interrupt. Only tasks that ran are named, so a change
+  that stops a shared start (Storybook, the docs build) can leave a miss
+  unnamed.
 - Each task is its own process group with a limit of twice its CI limit, at
   most two minutes; at the limit the group is stopped and the task named. No
   task is retried.
@@ -138,7 +173,9 @@ workspace package at its folder.
   covers the pass.
 - A tree that already passed returns at once: `--full` takes only a full pass,
   any other run either. A full pass on a tree whose proof says `scoped` adds
-  a proof that says `full`.
+  a proof that says `full`. A scoped pass says the tasks the change against
+  the `origin/main` of its run could affect passed, with that `main` assumed
+  green; it is not checked again when `main` moves.
 - `--only <task,...>` runs named tasks in the current checkout and never
   records; `--list` prints every task; `--jobs <n>` sets the pool size;
   `--job <name>` runs one CI job's tasks (not used by CI yet). `--full` and
@@ -172,6 +209,9 @@ runs CI. Two checks read what a pass leaves:
   the owner's to change.
 
 Both read only the tree, so a scoped pass satisfies them as a full one does.
+The run's base is always `origin/main`, while the hook checks the `main` of the
+remote being pushed to; with a second remote, keep `origin` the one whose
+`main` pull requests target, or the selection compares with another `main`.
 The scope is the ledger line's fourth field and the proof's `Verified-scope`
 trailer (`git log -1 --format='%(trailers:key=Verified-scope,valueonly)'`).
 

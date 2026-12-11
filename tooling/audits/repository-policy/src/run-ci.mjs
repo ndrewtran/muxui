@@ -621,9 +621,10 @@ export async function selectionInputs(root) {
 export const scopeLine = (selection, total) => (selection.scope === 'scoped' ? `scoped: ${selection.tasks.length} of ${total} tasks` : `full: ${total} tasks`);
 
 /**
- * The failed tasks of a full run that `selection` (the scoped one its change would have had) leaves out: each is
- * evidence that a selection rule is wrong. Only tasks that ran count; the docs build is in the selection when a task
- * it selects reads the build.
+ * The failed tasks of a full run that `selection` (the scoped one its change would have had) leaves out: each may be a
+ * wrong selection rule, or a red main, a flaky timeout or an interrupt. Only tasks that ran count, so a change that
+ * stops a shared start (Storybook, the docs build) leaves its tasks unlisted; the docs build is in the selection when
+ * a task it selects reads the build.
  */
 export function selectionMisses(results, selection) {
   if (selection?.scope !== 'scoped') return [];
@@ -719,7 +720,8 @@ async function runFull({ size, record, full, signal }) {
   try {
     // From the commit, not HEAD again: HEAD may move between the two reads.
     const tree = git(['rev-parse', `${commit}^{tree}`], { cwd: caller });
-    // A scoped pass stays true of its tree whatever main does later: it is a statement about that tree's content.
+    // A pass is kept for its tree whatever main does later. A scoped pass says the tasks its change against the main it
+    // ran on could affect passed, with that main assumed green; a later main is not checked again.
     const passedAs = passedScope(base, tree, { full });
     if (passedAs) {
       say(`tree ${tree} has already passed (${passedAs})`);
@@ -751,7 +753,8 @@ async function runFull({ size, record, full, signal }) {
     if (wouldSelect?.scope === 'scoped') {
       const misses = selectionMisses(results, wouldSelect);
       console.log(`self-check: a scoped run would have selected ${wouldSelect.tasks.length} of ${all.length} tasks; ${misses.length} failure${misses.length === 1 ? '' : 's'} outside it`);
-      for (const name of misses) console.log(`selection miss: ${name}`);
+      if (misses.length > 0) console.log('a possible selection miss can also be a red main, a flaky timeout or an interrupt; a task that did not run is not listed');
+      for (const name of misses) console.log(`possible selection miss: ${name}`);
     }
     console.log(selection.scope === 'scoped'
       ? `ran ${scopeLine(selection, all.length)}; GitHub CI runs every task on the pull request`
