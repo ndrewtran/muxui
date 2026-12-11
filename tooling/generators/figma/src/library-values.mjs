@@ -10,21 +10,22 @@
  * Compared: the root's auto-layout direction, gap and padding (in Figma's
  * default modes), sizing, and width and height within 1 px; per layer, the
  * variables and styles bound to fills, strokes, spacing, padding, radii,
- * sizes and text; and, across the four measured modes, every part property
- * the mode audit finds inconsistent and every painted field left unbound.
- * Layers inside instances, the instances themselves and effects are not
- * compared.
+ * sizes and text; every part property the mode audit finds inconsistent
+ * across the four measured modes in the default variant or the set's sample
+ * (`sampleVariants`); and every painted field the default variant leaves
+ * unbound. Layers inside instances, the instances themselves and effects are
+ * not compared.
  */
 import { readFile } from 'node:fs/promises';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { loadAnatomySources, partPresent, resolveAnatomy } from './anatomy.mjs';
 import { anatomies } from './anatomy/index.mjs';
-import { comparable, modeInconsistencies } from './audit.mjs';
+import { modeInconsistencies, pinnedValue } from './audit.mjs';
 import { variableNames } from './batches.mjs';
 import { groupOf } from './library-exceptions/groups.mjs';
 import { LIBRARY_EXCEPTIONS, isValueField } from './library-exceptions/index.mjs';
 import { applyExceptions } from './library-snapshot.mjs';
-import { DEFAULT_MODE, loadTokenSource, measureFamilies } from './measure.mjs';
+import { DEFAULT_MODE, loadTokenSource, measureFamilies, sampleVariants, unifyModes } from './measure.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
 
 // Flip to true once the records draw the library: a family with a record then fails on any value difference.
@@ -171,8 +172,8 @@ function librarySet(set) {
 }
 
 /**
- * Value differences per generator set: `librarySet` when the library has no
- * set of that name to compare with; else `layout.direction`, `layout.gap`,
+ * Value differences per generator set the library has (a set it lacks is a
+ * structure difference, `set`): `layout.direction`, `layout.gap`,
  * `layout.padding`, `layout.sizing`, `layout.width` and `layout.height`
  * (sizes within 1 px, reported to the whole pixel; a width the generator
  * takes from the rendered sample text is compared only with a library width
@@ -191,10 +192,7 @@ export function compareValues(plan, snapshot, { families = Object.keys(plan.fami
       const add = (field, left, right) => differences.push({ family, set: generated.name, field, library: left ?? null, generator: right ?? null });
       for (const { field, generator } of generated.audit ?? []) add(field, null, generator);
       const set = library.get(generated.name);
-      if (!set) {
-        add('librarySet', null, generated.name);
-        continue;
-      }
+      if (!set) continue;
       const want = librarySet(set);
       const [wantLayout, haveLayout] = [want.layout, generated.layout];
       const near = (left, right, tolerance) => (left ?? null) === (right ?? null) || (typeof left === 'number' && typeof right === 'number' && Math.abs(left - right) <= tolerance);
@@ -219,17 +217,13 @@ export function compareValues(plan, snapshot, { families = Object.keys(plan.fami
 
 /**
  * The mode audit of one set's four-mode measurement: the part properties
- * that resolve differently across modes. It returns the measurement the
- * audit ran on, which the default-mode compile then reads, so a step that
- * rewrites per-mode token pairs to one variable goes here and feeds both.
+ * that still resolve differently across modes once `unifyModes` has bound
+ * one variable wherever one carries every mode's token. It returns the
+ * rewritten measurement, which the default-mode compile then reads.
  */
-export function auditModes(measurement) {
-  return { measurement, inconsistencies: modeInconsistencies([measurement]) };
-}
-
-/** A measured value as a pinned difference shows it: the token, else the value without its rule (stable across stylesheet edits). */
-function pinnedValue(measured) {
-  return measured?.kind === 'token' ? measured.token : JSON.parse(comparable(measured ?? { kind: 'none' }));
+export function auditModes(measurement, { source, exported }) {
+  const { measurements: [unified] } = unifyModes([measurement], { source, exported });
+  return { measurement: unified, inconsistencies: modeInconsistencies([unified]) };
 }
 
 /** A measurement with every part property in the default mode only, which compiles even where the modes disagree. */
@@ -247,27 +241,30 @@ function defaultModeOnly(measurement) {
 
 /**
  * A set's audit entries for `compareValues`: each inconsistent part property
- * with its value per mode, and each painted field the compiled default
- * variant leaves unbound, with the reason.
+ * with its value per mode (once, whichever variants share it), and each
+ * painted field the compiled default variant leaves unbound, with the reason.
  */
 export function auditEntries({ measurement, inconsistencies, spec }) {
   const byVariant = new Map(measurement.variants.map((variant) => [variant.key, variant.parts]));
-  return [
+  const entries = [
     ...inconsistencies.map(({ variant, part, property, modes }) => ({
       field: `modeConsistency:${part}.${property}`,
       generator: Object.fromEntries(Object.keys(modes).map((mode) => [mode, pinnedValue(byVariant.get(variant)[part].properties[property][mode])])),
     })),
     ...bindingCoverageErrors(spec).map(({ part, field, reason }) => ({ field: `unbound:${part}.${field}`, generator: reason })),
   ];
+  return [...new Map(entries.map((entry) => [JSON.stringify(entry), entry])).values()];
 }
 
 /**
- * Measure each resolved set's default variant alone in every mode, describe
- * it as `valuesFromSpec` does (layout and bindings in Figma's default modes),
- * and add its `audit` entries: each part property the mode audit finds
- * inconsistent, with its value per mode, and each painted field the default
- * mode leaves unbound, with the reason. A set that cannot be measured or
- * compiled is listed under its family in `failures` instead.
+ * Measure each resolved set's default variant and its sample
+ * (`sampleVariants`) in every mode, describe the default variant as
+ * `valuesFromSpec` does (layout and bindings in Figma's default modes), and
+ * add the set's `audit` entries: each part property the mode audit finds
+ * inconsistent in any measured variant, with its value per mode, and each
+ * painted field the default mode leaves unbound, with the reason. A set that
+ * cannot be measured or compiled is listed under its family in `failures`
+ * instead.
  * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedSets
  */
 export async function defaultVariantValues(resolvedSets) {
@@ -277,7 +274,12 @@ export async function defaultVariantValues(resolvedSets) {
     const properties = (resolved.anatomy.properties ?? []).filter(({ type, part }) => type !== 'TEXT' || partPresent(resolved.anatomy.parts.find(({ id }) => id === part), variant));
     return { ...resolved, anatomy: { ...resolved.anatomy, properties, preview: [] }, variants: [variant] };
   });
-  const measurements = await measureFamilies(sets, { isolate: true });
+  // The mode audit also reads the sample, so a pin on a state other than the default one is checked.
+  const audited = resolvedSets.map((resolved, index) => ({
+    ...sets[index],
+    variants: [resolved.defaultVariant, ...sampleVariants(resolved).variants.filter(({ key }) => key !== resolved.defaultVariant.key)],
+  }));
+  const measurements = await measureFamilies(audited, { isolate: true });
   const { source } = await loadTokenSource();
   const exported = compileFigmaExport({ source });
   const failures = {};
@@ -285,7 +287,7 @@ export async function defaultVariantValues(resolvedSets) {
   for (const [index, set] of sets.entries()) {
     try {
       if (measurements[index].error) throw new Error(measurements[index].error);
-      const { measurement, inconsistencies } = auditModes(measurements[index]);
+      const { measurement, inconsistencies } = auditModes(measurements[index], { source, exported });
       const measured = defaultModeOnly(measurement);
       const spec = compileComponentSpec({ resolvedSets: [set], measurements: [measured], source, exported });
       const audit = auditEntries({ measurement, inconsistencies, spec });
@@ -301,7 +303,7 @@ export async function defaultVariantValues(resolvedSets) {
 
 /**
  * Value parity per family of `resolvedSets`: `failures` (sets that could not
- * be measured or compiled, or no set compared with a library set),
+ * be measured or compiled),
  * `remaining` (differences no exception excuses) and `unused` (the family's
  * value exceptions that excuse nothing; checked only when the family
  * measured, so a measuring failure is not hidden behind its pins).
@@ -318,8 +320,6 @@ export function familyParity({ plan, failures, families, snapshot, exceptions = 
     const own = differences.filter((difference) => difference.family === family);
     const { remaining, unused } = applyExceptions(own, exceptions.filter((exception) => exception.family === family && isValueField(exception.field)));
     const failed = [...failures[family] ?? []];
-    const compared = (plan.families[family] ?? []).length > own.filter(({ field }) => field === 'librarySet').length;
-    if (!failed.length && !compared) failed.push(`${family}: no default variant matches a library set to compare with`);
     return [family, { failures: failed, remaining, unused: failed.length ? [] : unused }];
   }));
 }

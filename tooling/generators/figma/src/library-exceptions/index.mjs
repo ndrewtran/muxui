@@ -11,7 +11,9 @@
  * them, null when absent), why the difference stands, and the GitHub issue
  * that brings React (or the record) into line. Nothing else excuses a
  * difference; an exception stops matching once either value changes, and an
- * exception that excuses nothing fails.
+ * exception that excuses nothing fails. A `modeConsistency` exception also
+ * lets the compile bind the default mode's value where no one variable
+ * carries every mode (see `compileComponentSpec`).
  *
  * Exceptions are discovered like records: every `<group>.mjs` in this folder
  * default-exports a frozen list for one group of `groups.mjs`, and holds only
@@ -44,8 +46,8 @@ export function exceptionFileProblems(files = exceptionFiles) {
 }
 
 const STRUCTURE_FIELD = /^(?:set|private|kind|variantCount|defaultVariant|instances|modes|propertyReferences|variantProperties\.order|variantProperty:.+|componentProperty:.+)$/u;
-const VALUE_FIELD = /^(?:librarySet|layout\.(?:direction|gap|padding|sizing|width|height)|bindings(?::.+)?|modeConsistency:.+|unbound:.+)$/u;
-const SET_FIELDS = /^(?:instances|modes|propertyReferences|defaultVariant|librarySet|layout\..+|bindings(?::.+)?|modeConsistency:.+|unbound:.+)$/u;
+const VALUE_FIELD = /^(?:layout\.(?:direction|gap|padding|sizing|width|height)|bindings(?::.+)?|modeConsistency:.+|unbound:.+)$/u;
+const SET_FIELDS = /^(?:instances|modes|propertyReferences|defaultVariant|layout\..+|bindings(?::.+)?|modeConsistency:.+|unbound:.+)$/u;
 
 /** The follow-up issue the pins `figma:components parity` prints cite. */
 export const PIN_ISSUE = 534;

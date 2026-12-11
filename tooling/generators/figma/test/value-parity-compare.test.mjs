@@ -40,14 +40,12 @@ test('a root without auto layout has no size unless the spec fixes one, as the a
   assert.deepEqual(compareValues(planFor({ ...node, width: { value: 320 }, height: { value: 120 } }), snapshot), []);
 });
 
-test('a set the library lacks is a difference, and a family with no compared set fails', () => {
+test('a set the library lacks is left to structure parity, and its family does not fail', () => {
   const plan = planFor({ type: 'FRAME', name: 'root', layout: { mode: 'VERTICAL' }, fills: fill });
   plan.families.button[0].name = 'Buton';
   const snapshot = librarySet({ direction: 'VERTICAL', gap: 0, padding: [0, 0, 0, 0], sizing: ['HUG', 'HUG'], width: 300, height: 40 });
-  assert.deepEqual(compareValues(plan, snapshot), [{ family: 'button', set: 'Buton', field: 'librarySet', library: null, generator: 'Buton' }]);
-  const pin = { family: 'button', set: 'Buton', field: 'librarySet', library: null, generator: 'Buton', reason: 'The library names the set Button.', issue: 534 };
-  const { button } = familyParity({ plan, failures: {}, families: ['button'], snapshot, exceptions: [pin] });
-  assert.deepEqual(button, { failures: ['button: no default variant matches a library set to compare with'], remaining: [], unused: [] });
+  assert.deepEqual(compareValues(plan, snapshot), []);
+  assert.deepEqual(familyParity({ plan, failures: {}, families: ['button'], snapshot, exceptions: [] }).button, { failures: [], remaining: [], unused: [] });
 });
 
 test('unused exceptions are reported per family, and only for families that measured', () => {
@@ -60,30 +58,41 @@ test('unused exceptions are reported per family, and only for families that meas
   assert.deepEqual(result.input, { failures: ['input: MUXUI_FIGMA_COMPONENTS_PART_MISSING'], remaining: [], unused: [] });
 });
 
-test('the mode audit and unbound fields are value differences, pinned by token or value without rules', () => {
-  const token = (id, line) => ({ kind: 'token', token: id, rule: `.muxui-list-box (packages/react/generated/styles.css:${line})` });
+test('the mode audit reports what unifyModes refuses, and unbound fields, pinned by token or value without rules', () => {
+  const token = (id, line) => ({ kind: 'token', token: id, rule: `.muxui-x (packages/react/generated/styles.css:${line})` });
   const byMode = (light, dark) => Object.fromEntries(MODES.map(({ key: mode, colorScheme }) => [mode, colorScheme === 'light' ? light : dark]));
+  const swap = (light, dark) => byMode(token(light, 10), token(dark, 20));
   const measurement = {
     family: 'list-box',
     modes: MODES.map(({ key: mode }) => mode),
-    variants: [{ key, parts: { root: { properties: {
-      'background-color': byMode(token('semantic.surface.raised-opaque', 10), token('semantic.surface.canvas', 20)),
-      'border-top-width': byMode({ kind: 'literal', value: '1px', rule: 'a (x:1)' }, { kind: 'literal', value: '1px', rule: 'b (x:2)' }),
-    } } } }],
+    variants: [{ key, parts: {
+      // Accepted: ListBox's surfaces render the same colour in each mode; Popover's text and outline alias border/popup.
+      root: { properties: {
+        'background-color': swap('semantic.surface.raised-opaque', 'semantic.surface.canvas'),
+        'outline-color': swap('semantic.content.on-strong', 'semantic.color.neutral-default-90'),
+        'border-top-width': byMode({ kind: 'literal', value: '1px', rule: 'a (x:1)' }, { kind: 'literal', value: '1px', rule: 'b (x:2)' }),
+      } },
+      text: { properties: { color: swap('semantic.content.on-strong', 'semantic.color.neutral-default-90') } },
+      // Refused: no variable has ListBox's selected, focused item colours.
+      'item-1': { properties: { 'background-color': swap('semantic.color.neutral-90', 'semantic.color.neutral-default-94') } },
+    } }],
   };
-  const { inconsistencies } = auditModes(measurement);
+  const audited = auditModes(measurement, { source, exported });
+  const { inconsistencies } = audited;
+  const { root, text } = audited.measurement.variants[0].parts;
+  assert.deepEqual([root.properties['background-color'], root.properties['outline-color'], text.properties.color].map((values) => [...new Set(Object.values(values).map(({ token: id }) => id))]), [['semantic.surface.raised-opaque'], ['semantic.border.popup'], ['semantic.border.popup']]);
   const spec = { coverage: { 'list-box': { exceptions: [{ part: 'label', field: 'fills', status: 'unbound', reason: 'The colour comes from outside the component instance.', value: 'a (x:1)' }, { part: 'root', field: 'fills', status: 'literal', reason: 'Transparent.' }] } } };
-  const audit = auditEntries({ measurement, inconsistencies, spec });
+  const audit = auditEntries({ measurement: audited.measurement, inconsistencies, spec });
   assert.deepEqual(audit, [
-    { field: 'modeConsistency:root.background-color', generator: byMode('semantic.surface.raised-opaque', 'semantic.surface.canvas') },
+    { field: 'modeConsistency:item-1.background-color', generator: byMode('semantic.color.neutral-90', 'semantic.color.neutral-default-94') },
     { field: 'unbound:label.fills', generator: 'The colour comes from outside the component instance.' },
   ]);
   // Reported whether or not the library has the set, and pinned like any value field (with a set).
   const plan = { families: { 'list-box': [{ name: 'ListBox', layout: {}, bindings: {}, audit }] } };
-  assert.deepEqual(compareValues(plan, { families: {} }).map(({ field }) => field), ['modeConsistency:root.background-color', 'unbound:label.fills', 'librarySet']);
-  const pin = { family: 'list-box', field: 'modeConsistency:root.background-color', library: null, generator: audit[0].generator, reason: 'Light and dark use different surface tokens.', issue: 534 };
+  assert.deepEqual(compareValues(plan, { families: {} }).map(({ field }) => field), ['modeConsistency:item-1.background-color', 'unbound:label.fills']);
+  const pin = { family: 'list-box', field: 'modeConsistency:item-1.background-color', library: null, generator: audit[0].generator, reason: 'No library variable has these colours per mode.', issue: 534 };
   assert.deepEqual(exceptionProblems([{ ...pin, set: 'ListBox' }]), []);
-  assert.deepEqual(exceptionProblems([pin]), ['exception 0 (list-box modeConsistency:root.background-color): modeConsistency:root.background-color needs a set']);
+  assert.deepEqual(exceptionProblems([pin]), ['exception 0 (list-box modeConsistency:item-1.background-color): modeConsistency:item-1.background-color needs a set']);
 });
 
 test('a group file\'s shards split its sorted families between them', () => {
