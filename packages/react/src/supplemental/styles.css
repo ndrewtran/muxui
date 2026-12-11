@@ -40,7 +40,7 @@
 .muxui-text-area .muxui-text-area__textarea,
 .muxui-payment-input__input {
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
-  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1.5em) / 2));
+  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1lh) / 2));
 }
 
 /* alert-dialog */
@@ -433,12 +433,12 @@
 
 .muxui-checkbox-field__description,
 .muxui-checkbox-field__error {
-  margin-left: calc(1.2rem + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1.5rem + var(--muxui-semantic-layout-control-gap));
 }
 
 .muxui-checkbox-field--sm .muxui-checkbox-field__description,
 .muxui-checkbox-field--sm .muxui-checkbox-field__error {
-  margin-left: calc(0.875rem + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1.25rem + var(--muxui-semantic-layout-control-gap));
 }
 
 
@@ -468,13 +468,13 @@
 
 
 .muxui-checkbox-field--sm .muxui-checkbox-field__indicator {
-  width: 0.875rem;
-  height: 0.875rem;
+  width: 1rem;
+  height: 1rem;
 }
 
 .muxui-checkbox-field--sm .muxui-checkbox-field__indicator svg {
-  width: 0.5625rem;
-  height: 0.5625rem;
+  width: 0.5rem;
+  height: 0.5rem;
 }
 
 /* color-mode-toggle */
@@ -842,8 +842,8 @@
 }
 
 .muxui-command-palette__chip-remove .muxui-icon-button__icon {
-  width: 0.875rem;
-  height: 0.875rem;
+  width: 0.75rem;
+  height: 0.75rem;
 }
 
 .muxui-command-palette__chip-remove:hover {
@@ -1674,7 +1674,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-input--sm {
   min-block-size: var(--muxui-control-size-sm);
-  padding-block: max(0px, calc((var(--muxui-control-size-sm) - 1.5em) / 2));
+  padding-block: max(0px, calc((var(--muxui-control-size-sm) - 1lh) / 2));
   padding-inline: var(--muxui-semantic-layout-inset-tiny);
   font-size: var(--muxui-semantic-typography-small-size);
   line-height: var(--muxui-semantic-typography-small-line-height);
@@ -1682,7 +1682,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-input--lg {
   min-block-size: var(--muxui-control-size-lg);
-  padding-block: max(0px, calc((var(--muxui-control-size-lg) - 1.5em) / 2));
+  padding-block: max(0px, calc((var(--muxui-control-size-lg) - 1lh) / 2));
   padding-inline: var(--muxui-semantic-layout-inset-medium);
   font-size: var(--muxui-semantic-typography-text-l-font-size);
   line-height: var(--muxui-semantic-typography-text-l-line-height);
@@ -1897,7 +1897,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 .muxui-multi-select__search-input {
   flex: 1;
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
-  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1.5em) / 2));
+  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1lh) / 2));
   background: transparent;
   border: none;
   outline: none;
@@ -2297,7 +2297,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-radio-field__description,
 .muxui-radio-field__error {
-  margin-left: calc(1.2rem + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1.5rem + var(--muxui-semantic-layout-control-gap));
 }
 
 .muxui-radio-field--sm .muxui-radio-field__description,
@@ -2323,8 +2323,8 @@ header.muxui-header-nav.muxui-header-nav--background {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 50%;
   border: 1.5px solid var(--muxui-semantic-color-neutral-40);
   background-color: var(--muxui-semantic-color-neutral-10);
@@ -2406,11 +2406,6 @@ header.muxui-header-nav.muxui-header-nav--background {
   height: var(--muxui-semantic-layout-icon-size);
 }
 
-.muxui-radio-field--sm .muxui-radio-field__dot {
-  width: 0.375rem;
-  height: 0.375rem;
-}
-
 /* sidebar */
 /* The open and folded widths of a Root inside Sidebar.Provider, declared where a layout beside Root can read them.
    Both exclude Root's 1px edge. The rail is redeclared in every Mux UI scope, so it follows that scope's spacing. */
@@ -2461,7 +2456,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-sidebar__search-icon {
   position: absolute;
-  left: 0.625rem;
+  left: var(--muxui-semantic-layout-navigation-inset-inline);
   width: 1rem;
   height: 1rem;
   color: var(--muxui-semantic-content-muted-dim);
@@ -2672,8 +2667,8 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 .muxui-sidebar__nav-external {
-  width: 0.875rem;
-  height: 0.875rem;
+  width: 0.75rem;
+  height: 0.75rem;
   color: var(--muxui-semantic-content-muted-dim);
   flex-shrink: 0;
 }
@@ -2830,8 +2825,8 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   position: absolute;
   bottom: 0;
   right: 0;
-  width: 0.625rem;
-  height: 0.625rem;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
   border: 2px solid var(--muxui-semantic-color-neutral-10);
 }
@@ -4159,7 +4154,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-tag-select__tag--sm {
-  font-size: var(--muxui-semantic-typography-tiny-size, var(--muxui-semantic-typography-tiny-size, 0.6875rem));
+  font-size: var(--muxui-semantic-typography-tiny-size, var(--muxui-semantic-typography-tiny-size, 0.75rem));
   border-radius: var(--muxui-semantic-shape-indicator-radius, var(--muxui-semantic-shape-option-radius));
 }
 
@@ -4203,8 +4198,8 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-tag-select__tag-remove .muxui-icon-button__icon {
-  width: 0.875rem;
-  height: 0.875rem;
+  width: 0.75rem;
+  height: 0.75rem;
 }
 
 .muxui-tag-select__tag-remove:hover:not(:disabled) {

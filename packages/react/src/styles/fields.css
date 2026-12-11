@@ -93,7 +93,7 @@
   display: flex;
   align-items: center;
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
-  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1.5em) / 2));
+  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1lh) / 2));
 }
 
 /* Compact dropdown items use the canonical Mux collection geometry variables. */
@@ -211,7 +211,7 @@
   flex: 1 1 3.75rem;
   min-width: 0;
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
-  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1.5em) / 2));
+  padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1lh) / 2));
   padding-inline: var(--muxui-semantic-control-padding-inline);
   border: none;
   background-color: transparent;
@@ -441,8 +441,8 @@
    opacity, forced colours, the hover wash and focus ring in this file) reach SwitchField the same way. */
 .muxui-switch {
   --muxui-component-switch-track-width: 2.5rem;
-  --muxui-component-switch-track-height: 1.375rem;
-  --muxui-component-switch-thumb-size: 0.875rem;
+  --muxui-component-switch-track-height: 1.5rem;
+  --muxui-component-switch-thumb-size: 1rem;
   --muxui-component-switch-thumb-offset: 0.25rem;
 
   position: relative;
@@ -1224,7 +1224,7 @@
 /* The small tick's size, set on the box, so it reaches the tick above whatever that rule's specificity. */
 .muxui-checkbox--sm .muxui-checkbox__indicator,
 .muxui-checkbox-field--sm .muxui-checkbox-field__indicator {
-  --muxui-checkbox-tick-size: 0.5625rem;
+  --muxui-checkbox-tick-size: 0.5rem;
 }
 
 :is(.muxui-checkbox, .muxui-checkbox-field__button)[data-muxui-state-selected]:not([data-muxui-state-indeterminate]):has(input:not(:checked)) :is(.muxui-checkbox__indicator, .muxui-checkbox-field__indicator) {

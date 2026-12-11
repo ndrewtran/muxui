@@ -15,7 +15,7 @@
 
 /* The label takes the line of the size it inherits. */
 .muxui-checkbox__label { line-height: inherit; }
-.muxui-checkbox__indicator { display: inline-grid; place-items: center; inline-size: 1.125rem; block-size: 1.125rem; flex: 0 0 auto; border: 1.5px solid var(--muxui-component-checkbox-indicator-border); border-radius: var(--muxui-semantic-shape-indicator-radius); background: var(--muxui-component-checkbox-indicator-background); color: var(--muxui-semantic-content-on-solid); font-size: var(--muxui-semantic-typography-tiny-size); font-weight: var(--muxui-semantic-typography-heading-weight); line-height: 1; }
+.muxui-checkbox__indicator { display: inline-grid; place-items: center; inline-size: 1.25rem; block-size: 1.25rem; flex: 0 0 auto; border: 1.5px solid var(--muxui-component-checkbox-indicator-border); border-radius: var(--muxui-semantic-shape-indicator-radius); background: var(--muxui-component-checkbox-indicator-background); color: var(--muxui-semantic-content-on-solid); font-size: var(--muxui-semantic-typography-tiny-size); font-weight: var(--muxui-semantic-typography-heading-weight); line-height: 1; }
 .muxui-checkbox__indicator[data-muxui-state-selected], .muxui-checkbox__indicator[data-muxui-state-indeterminate] { border-color: var(--muxui-component-checkbox-selected-background); background: var(--muxui-component-checkbox-selected-background); color: var(--muxui-semantic-action-foreground); }
 .muxui-checkbox input { accent-color: var(--muxui-semantic-selection-track); }
 .muxui-checkbox[data-muxui-state-invalid] .muxui-checkbox__indicator { border-color: var(--muxui-semantic-feedback-invalid-border); }
@@ -173,8 +173,8 @@
 
 .muxui-button__spinner--inline {
   position: static;
-  width: 0.875rem;
-  height: 0.875rem;
+  width: 1rem;
+  height: 1rem;
   margin: 0;
   flex: 0 0 auto;
 }
@@ -323,8 +323,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: var(--muxui-semantic-shape-indicator-radius);
   border: 1.5px solid var(--muxui-component-checkbox-indicator-border);
   background-color: var(--muxui-component-checkbox-indicator-background);
@@ -410,13 +410,13 @@
 }
 
 .muxui-checkbox.muxui-checkbox--sm .muxui-checkbox__indicator {
-  inline-size: 0.875rem;
-  block-size: 0.875rem;
+  inline-size: 1rem;
+  block-size: 1rem;
 }
 
 .muxui-checkbox.muxui-checkbox--sm .muxui-checkbox__indicator svg {
-  inline-size: 0.5625rem;
-  block-size: 0.5625rem;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
 }
 
 .muxui-checkbox:not([data-muxui-state-selected], [data-muxui-state-indeterminate]) .muxui-checkbox__indicator svg {
@@ -1679,7 +1679,7 @@
   justify-content: space-between;
   width: 100%;
   min-block-size: var(--muxui-disclosure-group-row-size);
-  padding: calc(var(--muxui-semantic-control-padding-block) * 1.5) calc(var(--muxui-semantic-control-padding-inline) * 1.25);
+  padding: calc(var(--muxui-semantic-control-padding-block) * 1.5) calc(var(--muxui-semantic-control-padding-inline) + var(--muxui-semantic-layout-utility-inset));
   border: 0;
   border-radius: inherit;
   background-color: transparent;
@@ -1735,7 +1735,7 @@
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding-inline: calc(var(--muxui-semantic-control-padding-inline) * 1.25);
+  padding-inline: calc(var(--muxui-semantic-control-padding-inline) + var(--muxui-semantic-layout-utility-inset));
   color: var(--muxui-semantic-content-muted);
 }
 

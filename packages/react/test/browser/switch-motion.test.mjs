@@ -74,12 +74,12 @@ test('Switch motion preserves native states, press feedback, RTL travel, and red
     const geometry = await switchGeometry(page);
     assert.deepEqual(geometry, {
       trackWidth: 40,
-      trackHeight: 22,
+      trackHeight: 24,
       trackBoxSizing: 'border-box',
-      thumbWidth: 14,
+      thumbWidth: 16,
       thumbOffset: 4,
-      thumbTravel: 18,
-    }, 'the host track and thumb keep balanced 4px insets with 18px travel');
+      thumbTravel: 16,
+    }, 'the host track and thumb keep balanced 4px insets with 16px travel');
 
     const primaryInput = page.locator('#primary-switch input');
     await primaryInput.focus();
@@ -102,10 +102,10 @@ test('Switch motion preserves native states, press feedback, RTL travel, and red
     assert.ok(moving.animations.includes('running'), `selection uses an in-flight Motion animation: ${JSON.stringify(moving)}`);
     await waitForSettled(page, true);
     const selected = await indicatorState(page);
-    assert.ok(Math.abs(selected.x - 18) < 1, `selected state uses the balanced 18px travel: ${JSON.stringify(selected)}`);
+    assert.ok(Math.abs(selected.x - 16) < 1, `selected state uses the balanced 16px travel: ${JSON.stringify(selected)}`);
     assert.equal(selected.inlineTransform, '');
 
-    // SwitchField's Thumb is the same motion indicator: it presses in, then travels the same 18px with a Motion animation.
+    // SwitchField's Thumb is the same motion indicator: it presses in, then travels the same 16px with a Motion animation.
     const fieldInput = page.locator('#primary-field input');
     await fieldInput.focus();
     await page.keyboard.down('Space');
@@ -122,7 +122,7 @@ test('Switch motion preserves native states, press feedback, RTL travel, and red
     });
     await waitForSettled(page, true, '#primary-field');
     const fieldSelected = await indicatorState(page, '#primary-field');
-    assert.ok(Math.abs(fieldSelected.x - 18) < 1, `SwitchField's selected thumb travels the same 18px: ${JSON.stringify(fieldSelected)}`);
+    assert.ok(Math.abs(fieldSelected.x - 16) < 1, `SwitchField's selected thumb travels the same 16px: ${JSON.stringify(fieldSelected)}`);
     assert.equal(fieldSelected.inlineTransform, '');
 
     await primaryInput.focus();
@@ -195,7 +195,7 @@ test('Switch motion preserves native states, press feedback, RTL travel, and red
     await page.keyboard.press('Space');
     await waitForSettled(page, true);
     const rtlSelected = await indicatorState(page);
-    assert.ok(Math.abs(rtlSelected.x + 18) < 1, `RTL selected state travels toward inline end: ${JSON.stringify(rtlSelected)}`);
+    assert.ok(Math.abs(rtlSelected.x + 16) < 1, `RTL selected state travels toward inline end: ${JSON.stringify(rtlSelected)}`);
 
     await page.evaluate(() => {
       document.documentElement.removeAttribute('dir');
@@ -240,7 +240,7 @@ test('Switch motion preserves native states, press feedback, RTL travel, and red
     });
     const reducedOn = await indicatorState(page);
     assert.equal(reducedOn.animations.length, 0, 'reduced motion keeps subsequent selection changes instant');
-    assert.ok(Math.abs(reducedOn.x - 18) < 1, `reduced motion settles the selected state immediately: ${JSON.stringify(reducedOn)}`);
+    assert.ok(Math.abs(reducedOn.x - 16) < 1, `reduced motion settles the selected state immediately: ${JSON.stringify(reducedOn)}`);
 
     assert.equal(errors.length, 0, errors.join('\n'));
   } finally {
@@ -360,7 +360,7 @@ test('SwitchField paints the same switch as Switch on a bare page and under a ho
           assert.deepEqual(field, expected, `${host}, ${variant.name}, ${name}: SwitchField differs from Switch`);
           if (variant.name !== 'rest') continue;
           // Switch's balanced geometry: a 40x22 track whose 14px thumb sits 4px from the edge it rests against.
-          assert.deepEqual([field.track.width, field.track.height, field.thumb.width, field.thumb.height], [40, 22, 14, 14], `${host}, ${name}: track and thumb size`);
+          assert.deepEqual([field.track.width, field.track.height, field.thumb.width, field.thumb.height], [40, 24, 16, 16], `${host}, ${name}: track and thumb size`);
           assert.equal(name.endsWith('off') ? field.thumb.start : field.thumb.end, 4, `${host}, ${name}: thumb inset`);
           // Mux UI's text line height is 1.5 x 16px, whatever the root around the label sets, and the wrapped label has more than one line.
           assert.equal(field.label.text['line-height'], '24px', `${host}, ${name}: label line height`);

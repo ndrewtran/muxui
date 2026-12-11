@@ -31,7 +31,7 @@
   inline-size: 100%;
   max-block-size: 12rem;
   min-block-size: var(--muxui-control-size-sm);
-  padding: max(0px, calc((var(--muxui-control-size-sm) - 1.5em) / 2)) var(--muxui-semantic-layout-inset-tight);
+  padding: max(0px, calc((var(--muxui-control-size-sm) - 1lh) / 2)) var(--muxui-semantic-layout-inset-tight);
   resize: none;
   overflow-y: auto;
   border: 0;

@@ -65,8 +65,8 @@
 }
 
 .muxui-badge__icon > svg {
-  inline-size: 1.1em;
-  block-size: 1.1em;
+  inline-size: 1em;
+  block-size: 1em;
 }
 
 /* The whole font of the badge, so a host's element-type font shorthand cannot reset the text's weight or tabular figures. */

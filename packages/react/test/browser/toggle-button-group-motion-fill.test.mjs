@@ -289,8 +289,9 @@ engineTest('a wrapping ToggleButton label stays inside its button and its group 
     key: `${scale}-${size}-${orientation}`, className: scale, style: { width: orientation === 'vertical' ? 105 : 230, margin: 16 },
   }, h(ToggleButtonGroup, { size, orientation, 'aria-label': `${scale} ${size} ${orientation}`, defaultSelectedIds: ['a'] },
     h(ToggleButton, { id: 'a' }, label), h(ToggleButton, { id: 'b' }, label))))));
-  const double = `.double .muxui-toggle-button { font-size: calc(var(--muxui-semantic-typography-label-m-font-size) * 2); }
-    .double .muxui-toggle-button--sm { font-size: calc(var(--muxui-semantic-typography-label-s-font-size) * 2); }`;
+  // Line heights are fixed lengths, so doubled text doubles its line too.
+  const double = `.double .muxui-toggle-button { font-size: calc(var(--muxui-semantic-typography-label-m-font-size) * 2); line-height: calc(var(--muxui-semantic-typography-label-m-line-height) * 2); }
+    .double .muxui-toggle-button--sm { font-size: calc(var(--muxui-semantic-typography-label-s-font-size) * 2); line-height: calc(var(--muxui-semantic-typography-label-s-line-height) * 2); }`;
   const browser = await launchBrowser(engine);
   try {
     const page = await browser.newPage();

@@ -123,21 +123,21 @@ test('generated aliases rebind through combined and nested mode scopes', { timeo
     })), ids);
 
     const baseline = await observe(['default-calendar', 'default-button', 'default-title']);
-    assert.equal(baseline['default-calendar'].paddingInline, '14px');
-    assert.equal(baseline['default-button'].paddingInline, '14px');
-    assert.equal(baseline['default-title'].fontSize, '24.09px');
+    assert.equal(baseline['default-calendar'].paddingInline, '16px');
+    assert.equal(baseline['default-button'].paddingInline, '16px');
+    assert.equal(baseline['default-title'].fontSize, '24px');
 
     const combined = await observe(['combined-calendar', 'combined-button', 'combined-title']);
-    assert.equal(combined['combined-calendar'].paddingInline, '12.68px', 'responsive inset follows its reference alias');
-    assert.equal(combined['combined-button'].paddingInline, '6.88px', 'compact control padding follows responsive space-3xs');
+    assert.equal(combined['combined-calendar'].paddingInline, '14.4859px', 'responsive inset follows its reference alias');
+    assert.equal(combined['combined-button'].paddingInline, '7.85008px', 'compact control padding follows responsive space-3xs');
     assert.equal(combined['combined-button'].background, 'rgb(83, 145, 152)', 'dark mode rebinds the action target');
-    assert.equal(combined['combined-title'].fontSize, '21.318px', 'descendant title uses responsive formula inputs');
+    assert.equal(combined['combined-title'].fontSize, '20.559px', 'descendant title uses responsive inputs');
 
     const nested = await observe(['nested-calendar', 'nested-button', 'nested-title']);
-    assert.equal(nested['nested-calendar'].paddingInline, '12.68px', 'nested responsive scope retains responsive inset');
-    assert.equal(nested['nested-button'].paddingInline, '12.68px', 'comfortable reset rebinds control padding');
+    assert.equal(nested['nested-calendar'].paddingInline, '14.4859px', 'nested responsive scope retains responsive inset');
+    assert.equal(nested['nested-button'].paddingInline, '14.4859px', 'comfortable reset rebinds control padding');
     assert.equal(nested['nested-button'].background, 'rgb(2, 87, 104)', 'nested light scope rebinds the mode target');
-    assert.equal(nested['nested-title'].fontSize, '21.318px', 'nested title inherits responsive formula inputs');
+    assert.equal(nested['nested-title'].fontSize, '20.559px', 'nested title inherits responsive inputs');
 
     await page.evaluate(() => {
       document.documentElement.style.setProperty('--muxui-reference-dimension-space-xs', '19px');
@@ -150,10 +150,10 @@ test('generated aliases rebind through combined and nested mode scopes', { timeo
     assert.equal(overrides['default-calendar'].paddingInline, '19px', 'reference spacing propagates through the calendar inset alias');
     assert.equal(overrides['default-button'].paddingInline, '17px', 'semantic control padding propagates to the button');
 
-    await page.evaluate(() => document.getElementById('nested-scope').style.setProperty('--muxui-reference-dimension-text-xl', '18px'));
-    const formulaOverride = await observe(['nested-title', 'combined-title']);
-    assert.equal(formulaOverride['nested-title'].fontSize, '19.8px', 'nested formula responds to its local reference input');
-    assert.equal(formulaOverride['combined-title'].fontSize, '21.318px', 'nested formula override does not repaint its ancestor scope');
+    await page.evaluate(() => document.getElementById('nested-scope').style.setProperty('--muxui-reference-dimension-text-2xl', '18px'));
+    const referenceOverride = await observe(['nested-title', 'combined-title']);
+    assert.equal(referenceOverride['nested-title'].fontSize, '18px', 'the nested title responds to its local reference input');
+    assert.equal(referenceOverride['combined-title'].fontSize, '20.559px', 'a nested reference override does not repaint its ancestor scope');
   } finally {
     await browser.close();
   }
