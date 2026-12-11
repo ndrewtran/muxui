@@ -2472,9 +2472,19 @@ header.muxui-header-nav.muxui-header-nav--background {
   color: var(--muxui-field-placeholder-color);
 }
 
-/* A disabled search (in a disabled fieldset) keeps its own placeholder colour: neutral step 70, step 40 in dark. */
+/* A disabled search (in a disabled fieldset) is dimmed like a disabled Input or TextField and keeps their shared
+   disabled placeholder, neutral step 50 (styles/base.css). */
 .muxui-sidebar__search-input:disabled {
-  --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-70);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  /* As for a disabled Input: full opacity in GrayText, above the scoped light and dark palette rules. */
+  .muxui-sidebar__search-input:disabled {
+    opacity: 1 !important;
+    color: GrayText !important;
+  }
 }
 
 .muxui-sidebar__search-input:focus {
@@ -3741,10 +3751,6 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   /* The rule above would otherwise outrank the base :focus ring. */
   :scope .muxui-sidebar__search-input:focus {
     box-shadow: 0 0 0 2px var(--muxui-semantic-focus-ring);
-  }
-
-  :scope .muxui-sidebar__search-input:disabled {
-    --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-40);
   }
 }
 

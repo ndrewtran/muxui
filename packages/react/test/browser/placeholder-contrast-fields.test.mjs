@@ -57,7 +57,7 @@ for (const engine of browserEngines()) {
       const tab = await browser.newPage();
       const wrong = [];
       /** Holds each disabled row of `disabled` against the enabled row of the same scope, family and part. */
-      const compare = (enabledRows, disabledRows, schemeOf) => {
+      const compare = (enabledRows, disabledRows) => {
         const enabled = new Map(enabledRows.map((row) => [`${row.scope} ${row.family} ${row.part}`, contrastRatio(row.text, row.ground)]));
         for (const { scope, family, part, text, ground } of disabledRows) {
           const ratio = contrastRatio(text, ground);
@@ -65,8 +65,7 @@ for (const engine of browserEngines()) {
           const label = `${scope} ${family} ${part}: ${ratio.toFixed(2)}`;
           if (want === undefined) wrong.push(`${label} has no enabled placeholder to compare`);
           else if (ratio <= 1.2) wrong.push(`${label} is not painted`);
-          // A disabled Sidebar search in light paints the enabled colour today (src/supplemental/styles.css, neutral step 70), so it may match but not pass it.
-          else if (schemeOf(scope) === 'light' && family === 'sidebar' ? ratio > want : ratio >= want) wrong.push(`${label} is not below the enabled ${want.toFixed(2)}`);
+          else if (ratio >= want) wrong.push(`${label} is not below the enabled ${want.toFixed(2)}`);
         }
       };
       for (const scheme of ['light', 'dark']) {
@@ -75,20 +74,19 @@ for (const engine of browserEngines()) {
         await tab.setContent(disabledDocument(scheme));
         const disabledRows = (await tab.evaluate(placeholders)).map((row) => ({ ...row, scope: scheme }));
         assert.deepEqual(Object.keys(disabledFamilies).filter((family) => !disabledRows.some((row) => row.family === family)), [], `${scheme}: every disabled family shows a placeholder`);
-        compare(enabledRows, disabledRows, () => scheme);
+        compare(enabledRows, disabledRows);
       }
       // A preset without a scheme of its own follows the scheme around it, painted or transparent; so do an unknown ID and a
       // preset without themes.css.
       for (const fixture of presetFixtures) {
         const nested = fixture.scopes.filter((scope) => scope.nested);
-        const schemes = new Map(nested.map(({ name, scheme }) => [name, scheme]));
         await tab.setContent(presetDocument(families, { ...fixture, scopes: nested }));
         await assertPalettes(tab, nested);
         const enabledRows = (await tab.evaluate(placeholders)).map(scoped);
         await tab.setContent(presetDocument(disabledFamilies, { ...fixture, scopes: nested }));
         const disabledRows = (await tab.evaluate(placeholders)).map(scoped);
         assert.deepEqual(nested.flatMap(({ name }) => Object.keys(disabledFamilies).filter((family) => !disabledRows.some((row) => row.scope === name && row.family === family)).map((family) => `${name} ${family}`)), [], 'every scope shows every disabled family');
-        compare(enabledRows, disabledRows, (scope) => schemes.get(scope));
+        compare(enabledRows, disabledRows);
       }
       assert.deepEqual(wrong, []);
     } finally {
