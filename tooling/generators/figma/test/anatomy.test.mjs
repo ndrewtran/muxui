@@ -226,15 +226,8 @@ test('the modules a declaration file imports are read from its declarations, not
 const resolvedSets = [];
 for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
 
+// Every record resolved above; parity.test.mjs compares their axes and variant counts with the library.
 test('every record validates against the canonical catalog and generated React types', () => {
-  assert.deepEqual(Object.fromEntries(resolvedSets.map(({ key, axes, states, variants }) => [key, [axes.map(({ name }) => name).join('/'), states.length, variants.length]])), {
-    button: ['Kind/Size', 7, 147],
-    checkbox: ['Size/Value', 6, 54],
-    switch: ['Size/Selected', 7, 42],
-    tabs: ['Variant/Size', 5, 60],
-    'tag-group': ['Removable', 5, 10],
-    'text-field': ['Size', 6, 18],
-  });
   assert.deepEqual(unknownInstanceTargets(resolvedSets), []);
   // TagGroup previews the story's default, a tag without the remove action.
   const tagGroup = resolvedSets.find(({ key }) => key === 'tag-group');

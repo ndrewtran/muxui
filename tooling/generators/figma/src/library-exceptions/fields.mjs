@@ -1,2 +1,8 @@
 /** Library differences accepted for the fields group's families; see index.mjs. */
-export default Object.freeze([]);
+const FIXED_HEIGHT = 'The library fixes the root\'s height by hand; React sizes it to its content, so the generator hugs it. Figma should hug once the sync job rebuilds the set.';
+
+export default Object.freeze([
+  { family: 'input', set: 'Input', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  { family: 'input', set: 'Input', field: 'bindings:muxui-input', library: { bottomLeftRadius: 'Size/shape/option-radius', bottomRightRadius: 'Size/shape/option-radius', fills: ['Colour/field/background'], minHeight: 'Size/control/size-md', topLeftRadius: 'Size/shape/option-radius', topRightRadius: 'Size/shape/option-radius' }, generator: { bottomLeftRadius: 'Size/shape/option-radius', bottomRightRadius: 'Size/shape/option-radius', fills: ['Colour/field/background'], minHeight: 'Size/control/size-md', paddingLeft: 'Size/layout/inset-small', paddingRight: 'Size/layout/inset-small', topLeftRadius: 'Size/shape/option-radius', topRightRadius: 'Size/shape/option-radius' }, reason: 'React pads the input with the field inset token (layout/inset-small); the library\'s horizontal padding is unbound. Figma should bind it.', issue: 534 },
+  { family: 'input', set: 'Input', field: 'bindings:muxui-input > text[0]', library: { fills: ['Colour/field/placeholder'], textStyle: 'Text/M' }, generator: { fills: ['Colour/field/placeholder'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/text-font-weight' }, reason: 'React sets this text with semantic.typography.body-size, which no text style binds, so the generator binds the font variables; the library uses the Text/M style. A React token change to the text style\'s size token would remove this.', issue: 534 },
+]);

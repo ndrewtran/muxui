@@ -1,2 +1,9 @@
 /** Library differences accepted for the scenarios group's families; see index.mjs. */
-export default Object.freeze([]);
+const FIXED_HEIGHT = 'The library fixes the root\'s height by hand; React sizes it to its content, so the generator hugs it. Figma should hug once the sync job rebuilds the set.';
+
+export default Object.freeze([
+  { family: 'card', set: 'Card', field: 'componentProperty:Label', library: { name: 'Label', type: 'TEXT' }, generator: null, reason: 'No layer of the library\'s default variant references Label, and the export lists only the default variant\'s references, so the record cannot tell which text it names; React\'s Card has no label part.', issue: 534 },
+  { family: 'card', set: 'Card', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  { family: 'card', set: 'Card', field: 'bindings:Header > text[0]', library: { fills: ['Colour/color/neutral-90'], textStyle: 'Strong/M' }, generator: { fills: ['Colour/color/neutral-90'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/strong-font-weight' }, reason: 'React sets this text with semantic.typography.body-size, which no text style binds, so the generator binds the font variables; the library uses the Strong/M style. A React token change to the text style\'s size token would remove this.', issue: 534 },
+  { family: 'card', set: 'Card', field: 'bindings:Margin / Body > Body > text[0]', library: { fills: ['Colour/color/neutral-70'], textStyle: 'Text/M' }, generator: { fills: ['Colour/color/neutral-70'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/text-font-weight' }, reason: 'React sets this text with semantic.typography.body-size, which no text style binds, so the generator binds the font variables; the library uses the Text/M style. A React token change to the text style\'s size token would remove this.', issue: 534 },
+]);
