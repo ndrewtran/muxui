@@ -5,6 +5,25 @@ const FIXED_SIZE = 'The library fixes the root\'s size by hand; React sizes it t
 const PILL = 'React rounds this circle with border-radius 50%, which no token names, so the generator binds no radius; the library binds shape/pill-radius.';
 const SWITCH_THUMB = 'The library places the thumb beside the track; the generator nests it in the track, as the Switch record does, so auto layout positions it at either end. React sizes the thumb and track with component-local literals, which the library binds to variables of the same value.';
 const ONE_VARIANT = 'The library makes this a set of one variant, Default=Default; a record axis needs two values, so the record plans a standalone component. Root: allow a one-value record axis, or Figma should drop the variant property.';
+const VALUE_GAP = 'React spaces the bar with layout/tight-gap; the library uses an unbound 5.188 px gap. Figma should bind it.';
+const VALUE_MARGIN = 'React separates the header with a layout/control-gap bottom margin; the library\'s Margin frame leaves its padding unbound. Figma should bind it.';
+const LABEL_COLOUR = 'React paints the value label with the progress label colour, which resolves to color/neutral-default-80 in the default mode; the library binds component/meter/label-foreground. React should use that token.';
+const OUTPUT_COLOUR = 'React paints the value with the progress value colour, which resolves to content/label-muted; the library binds color/neutral-70. React should use the library\'s token, or Figma rebind.';
+const TRACK_COLOUR = 'React paints the track with color/neutral-default-24 in the light scheme scope; the library binds component/meter/track-background. React should use that token.';
+const valuePins = (family, set) => {
+  const header = `Margin / muxui-${family}__header > muxui-${family}__header`;
+  // Keys in sorted order, as the difference reports them.
+  const track = (fill) => ({ bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: [fill], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius' });
+  return [
+    { family, set, field: 'layout.gap', library: 5.188, generator: 5.2, reason: VALUE_GAP, issue: 534 },
+    { family, set, field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+    { family, set, field: 'bindings', library: null, generator: { itemSpacing: 'Size/layout/tight-gap' }, reason: VALUE_GAP, issue: 534 },
+    { family, set, field: `bindings:Margin / muxui-${family}__header`, library: null, generator: { paddingBottom: 'Size/layout/control-gap' }, reason: VALUE_MARGIN, issue: 534 },
+    { family, set, field: `bindings:${header} > muxui-value-label > text[0]`, library: { fills: ['Colour/component/meter/label-foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/color/neutral-default-80'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: `${LABEL_COLOUR} ${noStyle('semantic.typography.body-size', 'Label/M')}`, issue: 534 },
+    { family, set, field: `bindings:${header} > muxui-value-output > text[0]`, library: { fills: ['Colour/color/neutral-70'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/label-muted'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/body-weight' }, reason: `${OUTPUT_COLOUR} ${noStyle('semantic.typography.small-size', 'Text/S')}`, issue: 534 },
+    { family, set, field: `bindings:muxui-${family}__track`, library: track('Colour/component/meter/track-background'), generator: track('Colour/color/neutral-default-24'), reason: TRACK_COLOUR, issue: 534 },
+  ];
+};
 const SAMPLE_WIDTH = 'The root hugs its sample text, which differs from the library\'s; the width follows whatever text a designer types.';
 const noStyle = (token, style) => `React sets this text with ${token}, which no text style binds, so the generator binds the font variables; the library uses the ${style} style. A React token change to the text style\'s tokens would remove this.`;
 const UNBOUND_HEIGHT = 'React sizes the square control with the same token on both axes; the library binds only the width and min height. Figma should bind the height.';
@@ -91,4 +110,10 @@ export default Object.freeze([
     reason: 'React pads the tooltip, which the record draws on its content frame since the root has no auto layout; the library binds no padding there. Figma should bind it.', issue: 534,
   },
   { family: 'tooltip', set: 'Tooltip', field: 'bindings:muxui-tooltip__scope > text[0]', library: { fills: ['Colour/content/on-solid'], textStyle: 'Label/XS' }, generator: { fills: ['Colour/content/on-solid'], fontSize: 'Typography/typography/tiny-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.tiny-size', 'Label/XS'), issue: 534 },
+  ...valuePins('progress-bar', 'ProgressBar'),
+  ...valuePins('meter', 'Meter'),
+  { family: 'progress-circle', set: 'ProgressCircle', field: 'instances', library: [{ path: ['muxui-progress-circle__track'], of: 'foundations/Icon / muxui-progress-circle__track@48 [5]' }], generator: [], reason: FOUNDATIONS, issue: 534 },
+  { family: 'progress-circle', set: 'ProgressCircle', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  { family: 'progress-circle', set: 'ProgressCircle', field: 'bindings:muxui-progress-circle__label > text[0]', library: { fills: ['Colour/color/neutral-80'], textStyle: 'Label/S' }, generator: { fills: ['Colour/color/neutral-80'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.small-size and control-weight', 'Label/S'), issue: 534 },
+  { family: 'skeleton', set: 'Skeleton', field: 'layout.height', library: 320, generator: 122, reason: 'The library draws the composition in a 384 by 320 frame; React\'s group is the caller\'s layout box and is as tall as its shapes.', issue: 534 },
 ]);

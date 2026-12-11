@@ -26,3 +26,26 @@ export const choiceFieldProperties = () => [
   { name: 'Description', type: 'TEXT', part: 'description-text' },
   { name: 'Error', type: 'TEXT', part: 'error-text' },
 ];
+
+/**
+ * The value header ProgressBar and Meter share: a `Margin / <header>` frame for
+ * its bottom margin around the header, which holds the value label and the
+ * value output, each text in a frame named after its class.
+ */
+export function valueHeader(family) {
+  const header = `.muxui-${family}__header`;
+  return [
+    { id: 'margin-header', parent: 'root', name: `Margin / ${header.slice(1)}`, node: 'FRAME', selector: header, bind: ['margin'], layout: { direction: 'VERTICAL', marginAsPadding: true } },
+    { id: 'header', parent: 'margin-header', name: header.slice(1), node: 'FRAME', selector: header, bind: ['gap'], layout: { direction: 'HORIZONTAL', justify: 'SPACE_BETWEEN' } },
+    { id: 'label', parent: 'header', name: 'muxui-value-label', node: 'FRAME', selector: '.muxui-value-label', bind: [], layout: { direction: 'HORIZONTAL' } },
+    { id: 'label-text', parent: 'label', node: 'TEXT', selector: '.muxui-value-label', bind: ['text'] },
+    { id: 'value', parent: 'header', name: 'muxui-value-output', node: 'FRAME', selector: '.muxui-value-output', bind: [], layout: { direction: 'HORIZONTAL' } },
+    { id: 'value-text', parent: 'value', node: 'TEXT', selector: '.muxui-value-output', bind: ['text'] },
+  ];
+}
+
+/** The track and its fill, which ProgressBar and Meter share; `empty` tells the variants whose fill has no width, which draw none. */
+export const valueTrack = (family, empty) => [
+  { id: 'track', parent: 'root', name: `muxui-${family}__track`, node: 'FRAME', selector: `.muxui-${family}__track`, bind: ['fill', 'overlay', 'radius', 'size'], layout: { direction: 'HORIZONTAL' } },
+  { id: 'fill', parent: 'track', name: `muxui-${family}__fill`, node: 'FRAME', selector: `.muxui-${family}__fill`, bind: ['fill', 'overlay', 'radius', 'size', 'margin'], when: (variant) => !empty(variant) },
+];
