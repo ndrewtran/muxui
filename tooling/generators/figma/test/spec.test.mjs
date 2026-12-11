@@ -266,3 +266,19 @@ test('a root without auto layout and without a bound size takes its rendered siz
   assert.deepEqual([node.layout.mode, node.width, node.height], ['NONE', { value: 90.4 }, { value: 45.8 }]);
   assert.deepEqual(compiled.coverage.button.exceptions.filter(({ reason }) => reason === RENDERED_SIZE).map(({ part, field, value }) => `${part} ${field} ${value}`), ['root height 45.8px', 'root width 90.4px']);
 });
+
+test('a theme preset swatch may paint its sample colour literally; another part may not', () => {
+  // ThemePicker's preset swatches take their colour from inline custom properties.
+  const asSwatch = (id) => {
+    const anatomy = syntheticAnatomy();
+    anatomy.components[0].parts = anatomy.components[0].parts.map((part) => ({ ...part, id: part.id === 'root' ? id : part.id, ...(part.parent === 'root' ? { parent: id } : {}) }));
+    const [set] = resolveAnatomy(anatomy, { catalogRecord, reactTypes });
+    const swatch = { ...set, key: 'theme-picker' };
+    const measured = { ...syntheticMeasurement(set, (variant, part, longhand) => (part === id && longhand === 'background-color' ? { kind: 'literal', value: 'rgb(0, 90, 160)', computed: 'rgb(0, 90, 160)', rule: 'inline style' } : undefined)), family: 'theme-picker' };
+    return compileComponentSpec({ resolvedSets: [swatch], measurements: [measured], source, exported });
+  };
+  const preset = asSwatch('monochrome-7-swatch');
+  assert.deepEqual(bindingCoverageErrors(preset), []);
+  assert.ok(preset.coverage['theme-picker'].exceptions.some(({ part, field, status, reason }) => `${part} ${field} ${status} ${reason}` === 'monochrome-7-swatch fills literal a theme preset\'s sample colour, passed inline'));
+  assert.deepEqual(bindingCoverageErrors(asSwatch('monochrome-8-swatch')).map(({ part, field }) => `${part} ${field}`), ['monochrome-8-swatch fills']);
+});

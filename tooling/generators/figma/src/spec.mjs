@@ -29,8 +29,12 @@ const FONT_STYLES = Object.freeze({
   100: 'Thin', 200: 'Extra Light', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semi Bold', 700: 'Bold', 800: 'Extra Bold', 900: 'Black',
 });
 
-/** Reasons a painted colour may stay literal. Anything else fails binding coverage. */
-const LITERAL_PAINT_REASONS = Object.freeze({});
+/** Reasons a painted colour may stay literal, by `<set key>.<part>.<field>`. Anything else fails binding coverage. */
+const PRESET_SWATCH = 'a theme preset\'s sample colour, passed inline';
+const LITERAL_PAINT_REASONS = Object.freeze(Object.fromEntries([
+  ...Array.from({ length: 8 }, (_, index) => `theme-picker.standard-${index + 1}-swatch.fills`),
+  ...Array.from({ length: 7 }, (_, index) => `theme-picker.monochrome-${index + 1}-swatch.fills`),
+].map((key) => [key, PRESET_SWATCH])));
 
 /** The layer field each component property type references. */
 const REFERENCE_FIELDS = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
