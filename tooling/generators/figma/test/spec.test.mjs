@@ -171,4 +171,9 @@ test('a set compiles its component properties, the layers that reference them, e
   assert.deepEqual(label.componentPropertyReferences, { characters: 'Label' });
   // Rows are catalog-axis combinations; columns are record-axis values times states.
   assert.deepEqual([variant('variant=primary,selected=false,state=rest').grid, variant('variant=ghost,selected=true,state=hovered').grid], [[0, 0], [1, 5]]);
+  // The default variant sits top left, where Figma reads a set's default, whatever order the values are listed in.
+  component.axes = [{ prop: 'variant', values: ['ghost', 'primary'] }, { name: 'Selected', values: { false: {}, true: { selected: true } }, default: 'true' }];
+  const [reordered] = resolveAnatomy(anatomy, { catalogRecord, reactTypes });
+  const [grid] = compileComponentSpec({ resolvedSets: [reordered], measurements: [syntheticMeasurement(reordered)], source, exported }).families;
+  assert.deepEqual(['variant=primary,selected=true,state=rest', 'variant=ghost,selected=false,state=rest'].map((key) => grid.variants.find((candidate) => candidate.key === key).grid), [[0, 0], [1, 4]]);
 });

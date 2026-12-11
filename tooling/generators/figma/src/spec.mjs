@@ -95,7 +95,11 @@ function compileSet(resolved, measured, tokens) {
   const rowAxes = axes.filter((axis) => !axis.props);
   const columnAxes = axes.filter((axis) => axis.props);
   const stateIndex = new Map(states.map((state, index) => [state, index]));
-  const rowKeys = [];
+  // Figma takes the top-left variant as the set's default: the default variant's row comes first, and each
+  // record axis lists its default value first among the columns.
+  const rowOf = (variant) => JSON.stringify(rowAxes.map(({ key: axis }) => variant.axes[axis]));
+  const rowKeys = resolved.defaultVariant ? [rowOf(resolved.defaultVariant)] : [];
+  const columnValues = new Map(columnAxes.map((axis) => [axis.key, [axis.default ?? axis.values[0], ...axis.values.filter((value) => value !== (axis.default ?? axis.values[0]))]]));
   const references = new Map();
   for (const property of anatomy.properties ?? []) {
     for (const part of propertyParts(property)) references.set(part, { ...references.get(part), [REFERENCE_FIELDS[property.type]]: property.name });
@@ -531,9 +535,9 @@ function compileSet(resolved, measured, tokens) {
       return node;
     };
 
-    const rowKey = JSON.stringify(rowAxes.map(({ key: axis }) => variant.axes[axis]));
+    const rowKey = rowOf(variant);
     if (!rowKeys.includes(rowKey)) rowKeys.push(rowKey);
-    const recordColumn = columnAxes.reduce((index, axis) => index * axis.values.length + axis.values.indexOf(variant.axes[axis.key]), 0);
+    const recordColumn = columnAxes.reduce((index, axis) => index * axis.values.length + columnValues.get(axis.key).indexOf(variant.axes[axis.key]), 0);
     const column = recordColumn * Math.max(states.length, 1) + (stateIndex.get(variant.state) ?? 0);
     return {
       id: `component:${key}/${variant.key}`,
