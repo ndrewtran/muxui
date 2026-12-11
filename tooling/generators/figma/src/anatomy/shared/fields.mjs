@@ -124,3 +124,82 @@ export function popupParts({ parent, popup, list, option, count = 3, when }) {
 
 /** The options a list fixture shows. */
 export const OPTIONS = Object.freeze([{ id: 'one', label: 'Option 1' }, { id: 'two', label: 'Option 2' }, { id: 'three', label: 'Option 3' }]);
+
+/** The library's slot-field states: rest `empty` (its default variant), then a value and the other states. */
+export const SLOT_FIELD_STATES = Object.freeze(['empty', 'default', 'hovered', 'focus-visible', 'disabled', 'read-only', 'invalid']);
+
+/**
+ * The label, then the input as the "Input" slot, then the description and
+ * error as the "Description content" and "Error content" slots, as the library
+ * draws DateField, TimeField and ColorField. `inputParts` are the input's
+ * children (the outline is added last); the slots' frames are the parts
+ * `input`, `description` and `error`.
+ */
+export function slotFieldParts({ input, inputBind, inputParts }) {
+  const texts = fieldTexts('root');
+  const [description, descriptionText] = texts.description;
+  const [error, errorText] = texts.error;
+  return [
+    ...texts.label,
+    { id: 'input', parent: 'root', name: 'Input', node: 'FRAME', selector: input, bind: inputBind, layout: { direction: 'HORIZONTAL', align: 'CENTER', centerInMinHeight: true } },
+    ...inputParts,
+    { id: 'focus-outline', parent: 'input', name: 'Focus outline', node: 'FRAME', selector: input, bind: ['stroke', 'radius'], layout: { placement: 'fill' } },
+    { ...description, name: 'Description content' },
+    descriptionText,
+    { ...error, name: 'Error content' },
+    errorText,
+  ];
+}
+
+/** The slot fields' component properties, by the library's names. */
+export const SLOT_FIELD_PROPERTIES = Object.freeze([
+  { name: 'Show label', type: 'BOOLEAN', part: 'label', default: true },
+  { name: 'Label', type: 'TEXT', part: 'label-text' },
+  { name: 'Input', type: 'SLOT', part: 'input' },
+  { name: 'Show description', type: 'BOOLEAN', part: 'description', default: true },
+  { name: 'Description content', type: 'SLOT', part: 'description' },
+  { name: 'Show error', type: 'BOOLEAN', part: 'error', default: true },
+  { name: 'Error content', type: 'SLOT', part: 'error' },
+]);
+
+/**
+ * A date or time field's record: the input's `count` segments (literals
+ * included), each a frame with its text, except the `empty` segments (by
+ * index), which have no text. `value` is the default state's value.
+ */
+export function segmentField({ family, name, value, count, empty = [], notes }) {
+  const segment = (index) => `.muxui-date-segment:nth-child(${index + 1})`;
+  return {
+    family,
+    components: [{
+      name,
+      component: name,
+      axes: [SIZE_AXIS],
+      rest: 'empty',
+      states: SLOT_FIELD_STATES,
+      semantics: { disabled: { disabled: true }, 'read-only': { readOnly: true }, invalid: { invalid: true } },
+      scenarios: { default: { defaultValue: value } },
+      stateTarget: '.muxui-date-input',
+      fixture: { label: 'Label', description: 'Description', errorMessage: 'Error' },
+      properties: [...SLOT_FIELD_PROPERTIES],
+      parts: [
+        { id: 'root', node: 'FRAME', selector: `.muxui-${family}`, bind: ['gap', 'size'], layout: { direction: 'VERTICAL' } },
+        ...slotFieldParts({
+          input: '.muxui-date-input',
+          inputBind: ['fill', 'overlay', 'radius', 'padding', 'gap', 'size', 'shadow'],
+          inputParts: Array.from({ length: count }, (_, index) => [
+            { id: `segment-${index + 1}`, parent: 'input', name: 'muxui-date-segment', node: 'FRAME', selector: segment(index), bind: ['fill', 'radius', 'padding', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER' } },
+            ...(empty.includes(index) ? [] : [{ id: `segment-${index + 1}-text`, parent: `segment-${index + 1}`, node: 'TEXT', selector: segment(index), bind: ['text'] }]),
+          ]).flat(),
+        }),
+      ],
+      preview: ['size=md,state=empty', 'size=md,state=default', 'size=md,state=focus-visible', 'size=md,state=invalid', 'size=md,state=disabled'],
+      notes: [
+        `The input is the Input slot; it holds the ${count} segments (literals included) of an en-US ${name === 'DateField' ? 'date' : 'time'}, each a frame with its text.`,
+        'The description and error are the Description content and Error content slots, as the library draws them.',
+        'The field is as wide as its content (max-content), so the component hugs it.',
+        ...notes,
+      ],
+    }],
+  };
+}
