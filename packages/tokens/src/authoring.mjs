@@ -307,8 +307,7 @@ function inModes(source, modes) {
 // The compiler's failure, naming the combination it was found in. A cycle is reported as its loop alone, starting at the
 // page colour where the loop passes through it, and says which token in it is derived from the page colour.
 function graphFail(source, modes) {
-  const { ground, layers } = source.theme.scale.surfaces;
-  const opaques = Object.values(layers).map(({ opaque }) => opaque);
+  const { ground } = source.theme.scale.surfaces;
   return (code, message, details) => {
     let text = message;
     if (code === 'MUXUI_TOKEN_ALIAS_CYCLE' && Array.isArray(details?.cycle)) {
@@ -316,7 +315,7 @@ function graphFail(source, modes) {
       const start = Math.max(0, loop.indexOf(ground));
       const path = [...loop.slice(start), ...loop.slice(0, start)];
       text = `token alias cycle: ${[...path, path[0]].join(' -> ')}`;
-      if (details.derived) text += ` (${details.derived} is ${opaques.includes(details.derived) ? 'composed on' : 'fitted over'} the page colour)`;
+      if (details.derived) text += ` (${details.derived} is fitted over the page colour)`;
     }
     throw new TypeError(`${code}: ${text}${inModes(source, modes)}`);
   };
@@ -327,7 +326,8 @@ function graphFail(source, modes) {
  * as copies that differ only in id. So the last few documents prepared against each source are kept, matched by value
  * apart from the id (which nothing prepared reads), and only a document that prepared without error is kept. The header,
  * id included, is checked on every call. A source is matched by identity, so a caller edits a copy of a source, never the
- * source it has already compiled against.
+ * source it has already compiled against. A hit returns the same prepared object, so callers treat results as read-only.
+ * A document that cannot be copied (a Proxy, for one) is prepared every time.
  */
 const preparedDocuments = new WeakMap();
 const PREPARED_LIMIT = 4;
@@ -338,7 +338,9 @@ function prepareDocument(document, source, scale) {
   if (hit) return hit.prepared;
   const prepared = prepareCombinations(document, source, scale);
   // A copy, so a caller that edits its document in place afterwards misses rather than reading a stale result.
-  preparedDocuments.set(source, [{ document: structuredClone(document), prepared }, ...recent].slice(0, PREPARED_LIMIT));
+  let kept;
+  try { kept = structuredClone(document); } catch { return prepared; }
+  preparedDocuments.set(source, [{ document: kept, prepared }, ...recent].slice(0, PREPARED_LIMIT));
   return prepared;
 }
 function sameDocument(kept, document) {
