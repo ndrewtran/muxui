@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { pbkdf2 } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { CONSUMER_NODE, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
-import { addProofCommit, clearStaleLock, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir, takeLock, treePassed, verifiedTrailer } from '../src/run-ci.mjs';
+import {
+  addProofCommit, clearStaleLock, flagProblem, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
+  scopeLine, selectionInputs, selectionMisses, takeLock, verifiedTrailer,
+} from '../src/run-ci.mjs';
 
 const tasks = discoverTasks();
 const tracked = trackedFiles();
@@ -281,20 +284,20 @@ test('a pass is recorded in the ledger, and the proof commit lands only on the t
   const dir = scratch(t);
   const tested = git(repo, 'rev-parse', 'HEAD');
   const tree = git(repo, 'rev-parse', 'HEAD^{tree}');
-  assert.equal(treePassed(dir, tree), false);
-  recordPass(dir, tree, 61_000);
-  assert.equal(treePassed(dir, tree), true);
-  assert.match(readFileSync(join(dir, 'passed'), 'utf8'), new RegExp(`^${tree} \\d{4}-\\d\\d-\\d\\dT\\S+ 61s\\n$`, 'u'));
+  assert.equal(passedScope(dir, tree), null);
+  recordPass(dir, tree, 61_000, 'full');
+  assert.equal(passedScope(dir, tree), 'full');
+  assert.match(readFileSync(join(dir, 'passed'), 'utf8'), new RegExp(`^${tree} \\d{4}-\\d\\d-\\d\\dT\\S+ 61s full\\n$`, 'u'));
 
   // Staged work stays staged and out of the commit; an inherited identity is never used.
   write(repo, 'b.txt', 'b\n');
   git(repo, 'add', 'b.txt');
-  const { commit: proof } = withEnv({ GIT_AUTHOR_NAME: 'Someone Else', GIT_CONFIG_PARAMETERS: "'user.name'='Someone Else'" }, () => addProofCommit(repo, tested));
+  const { commit: proof } = withEnv({ GIT_AUTHOR_NAME: 'Someone Else', GIT_CONFIG_PARAMETERS: "'user.name'='Someone Else'" }, () => addProofCommit(repo, tested, 'full'));
   assert.equal(git(repo, 'rev-parse', 'HEAD'), proof);
   assert.equal(git(repo, 'rev-parse', 'HEAD^'), tested);
   assert.equal(git(repo, 'rev-parse', 'HEAD^{tree}'), tree);
-  assert.equal(git(repo, 'log', '-1', '--format=%an <%ae>|%cn <%ce>|%B'), `Repository Owner <owner@example.com>|Repository Owner <owner@example.com>|Verified locally\n\nVerified-tree: ${tree}`);
-  assert.equal(verifiedTrailer(repo), tree);
+  assert.equal(git(repo, 'log', '-1', '--format=%an <%ae>|%cn <%ce>|%B'), `Repository Owner <owner@example.com>|Repository Owner <owner@example.com>|Verified locally\n\nVerified-tree: ${tree}\nVerified-scope: full`);
+  assert.deepEqual([verifiedTrailer(repo), verifiedTrailer(repo, 'HEAD', 'Verified-scope')], [tree, 'full']);
   assert.equal(git(repo, 'diff', '--cached', '--name-only'), 'b.txt');
   // HEAD has moved past the tested commit, so nothing is added.
   assert.deepEqual(addProofCommit(repo, tested), { reason: 'HEAD moved during the run' });
@@ -318,6 +321,113 @@ test('no proof commit on a detached HEAD or during a merge', (t) => {
   assert.notEqual(spawnSync('git', ['merge', 'side'], { cwd: repo, env: withoutGitRedirects() }).status, 0);
   assert.match(addProofCommit(repo, head).reason, /in progress \(MERGE_HEAD\)/u);
   assert.equal(git(repo, 'rev-parse', 'HEAD'), head);
+});
+
+test('the ledger keeps the scope: a --full run accepts only a full pass, and a line with no scope is full', (t) => {
+  const dir = scratch(t);
+  recordPass(dir, 'tree1', 1_000, 'scoped');
+  assert.match(readFileSync(join(dir, 'passed'), 'utf8'), /^tree1 \S+ 1s scoped\n$/u);
+  assert.deepEqual([passedScope(dir, 'tree1'), passedScope(dir, 'tree1', { full: true })], ['scoped', null]);
+  recordPass(dir, 'tree1', 1_000, 'full');
+  assert.deepEqual([passedScope(dir, 'tree1'), passedScope(dir, 'tree1', { full: true })], ['full', 'full']);
+  // A line from before the scope was recorded, when every run was full.
+  appendFileSync(join(dir, 'passed'), 'tree2 2026-12-01T00:00:00.000Z 800s\n');
+  assert.equal(passedScope(dir, 'tree2', { full: true }), 'full');
+  assert.equal(passedScope(dir, 'tree'), null);
+});
+
+test('a scoped proof gets a full one on top when a full pass lands; a proof with no scope is full', (t) => {
+  const repo = repository(t, { 'a.txt': 'a\n' });
+  const tree = git(repo, 'rev-parse', 'HEAD^{tree}');
+  const head = () => git(repo, 'rev-parse', 'HEAD');
+  const tested = head();
+  assert.match(proveScope(repo, tested, tree, 'scoped'), /^proof commit \w+ \(scoped\)$/u);
+  const scoped = head();
+  assert.deepEqual([git(repo, 'rev-parse', 'HEAD^'), verifiedTrailer(repo), verifiedTrailer(repo, 'HEAD', 'Verified-scope')], [tested, tree, 'scoped']);
+  assert.equal(proveScope(repo, scoped, tree, 'scoped'), 'HEAD already carries its proof');
+  assert.equal(head(), scoped);
+  assert.match(proveScope(repo, scoped, tree, 'full'), /\(full\)$/u);
+  assert.deepEqual([git(repo, 'rev-parse', 'HEAD^'), verifiedTrailer(repo), verifiedTrailer(repo, 'HEAD', 'Verified-scope')], [scoped, tree, 'full']);
+  // A full proof covers a scoped pass.
+  assert.equal(proveScope(repo, head(), tree, 'scoped'), 'HEAD already carries its proof');
+  // A proof written before the scope was recorded.
+  git(repo, 'commit', '--quiet', '--allow-empty', '-m', 'Verified locally', '-m', `Verified-tree: ${tree}`);
+  assert.equal(proofCovers(repo, 'HEAD', tree, 'full'), true);
+  assert.equal(proofCovers(repo, 'HEAD', 'another tree', 'scoped'), false);
+});
+
+test('the change list is HEAD against origin/main, null without a usable base, for any file name', (t) => {
+  const repo = repository(t, { 'kept.txt': 'k\n', 'gone.txt': 'g\n', 'edit.txt': 'e\n' });
+  const head = () => git(repo, 'rev-parse', 'HEAD');
+  const base = head();
+  assert.equal(readChanges(repo, base), null, 'no origin/main');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', base);
+  assert.deepEqual(readChanges(repo, base), []);
+  write(repo, 'edit.txt', 'changed\n');
+  rmSync(join(repo, 'gone.txt'));
+  for (const path of ['with space.txt', 'line\nbreak.txt', 'dir/new.mjs']) write(repo, path, 'new\n');
+  git(repo, 'add', '--all');
+  git(repo, 'commit', '--quiet', '-m', 'feature');
+  const feature = head();
+  // Uncommitted work is never part of it, and no inherited base is read.
+  write(repo, 'kept.txt', 'uncommitted\n');
+  write(repo, 'untracked.txt', 'x\n');
+  const expected = [
+    { status: 'A', path: 'dir/new.mjs' }, { status: 'M', path: 'edit.txt' }, { status: 'D', path: 'gone.txt' },
+    { status: 'A', path: 'line\nbreak.txt' }, { status: 'A', path: 'with space.txt' },
+  ];
+  assert.deepEqual(withEnv({ MUXUI_BASE_REF: base }, () => readChanges(repo, feature)), expected);
+  // origin/main moves on: the old base is behind it and the feature has diverged, so neither has a usable base.
+  git(repo, 'stash', '--include-untracked', '--quiet');
+  git(repo, 'checkout', '--quiet', '-b', 'later', base);
+  write(repo, 'main-only.txt', 'm\n');
+  git(repo, 'add', '--all');
+  git(repo, 'commit', '--quiet', '-m', 'later main');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', head());
+  assert.deepEqual([readChanges(repo, base), readChanges(repo, feature)], [null, null]);
+  // Merging it in gives the base back, and the list is the feature's own changes.
+  git(repo, 'checkout', '--quiet', 'main');
+  git(repo, 'merge', '--quiet', '--no-edit', 'later');
+  assert.deepEqual(readChanges(repo, head()), expected);
+});
+
+test('the self-check names only failed tasks that ran and that the scoped selection leaves out', () => {
+  const task = (name, needs = []) => ({ name, needs });
+  const results = [
+    { name: 'kept', exitCode: 1 }, { name: 'left out', exitCode: 1 }, { name: 'left out, passed', exitCode: 0 },
+    { name: 'left out, timed out', exitCode: null, timedOut: true }, { name: 'not run', exitCode: null, notRun: 'the docs build failed' },
+    { name: 'docs build', exitCode: 1 },
+  ];
+  const scoped = { scope: 'scoped', tasks: [task('kept')] };
+  assert.deepEqual(selectionMisses(results, scoped), ['left out', 'left out, timed out', 'docs build']);
+  // The docs build runs whenever a selected task reads it.
+  assert.deepEqual(selectionMisses(results, { scope: 'scoped', tasks: [task('kept'), task('reader', ['docs-dist'])] }), ['left out', 'left out, timed out']);
+  // A full selection, or none, has nothing to compare.
+  assert.deepEqual([selectionMisses(results, { ...scoped, scope: 'full' }), selectionMisses(results, undefined)], [[], []]);
+  assert.deepEqual([scopeLine(scoped, 553), scopeLine({ ...scoped, scope: 'full' }, 553)], ['scoped: 1 of 553 tasks', 'full: 553 tasks']);
+});
+
+test('--full and --plan refuse --only, --job, --list and --setup', () => {
+  for (const flag of ['full', 'plan']) {
+    for (const [other, value] of [['only', 'a'], ['job', 'b'], ['list', true], ['setup', true]]) {
+      assert.equal(flagProblem({ [flag]: true, [other]: value }), `--${flag} cannot be combined with --${other}`);
+    }
+  }
+  assert.equal(flagProblem({ full: true, plan: true, 'no-record': true, jobs: '4' }), undefined);
+  assert.equal(flagProblem({ only: 'a', list: true }), undefined);
+  // The command line refuses before any mode starts (--list would print every task).
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const refused = spawnSync(process.execPath, [join(repositoryRoot, 'tooling/audits/repository-policy/src/run-ci.mjs'), '--full', '--list'], { env, encoding: 'utf8' });
+  assert.deepEqual([refused.status, refused.stdout, refused.stderr], [2, '', '--full cannot be combined with --list\n']);
+});
+
+test('the selector reads the packages, the policy and the publish set names from the tree it is given', async () => {
+  const inputs = await selectionInputs(repositoryRoot);
+  assert.ok(inputs.packages.some((entry) => entry.name === '@muxui/react' && entry.path === 'packages/react'));
+  assert.ok(Array.isArray(inputs.policy.globalTaskInputs));
+  const publishSet = JSON.parse(readFileSync(join(repositoryRoot, 'tooling/audits/repository-policy/publish-set.json'), 'utf8'));
+  assert.deepEqual(inputs.publishSet, publishSet.packages.map((entry) => entry.name));
 });
 
 test('a full run refuses runner code or a Node pin other than its commit’s', (t) => {
