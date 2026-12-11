@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { validateFamily } from '@muxui/schema';
 import source from '../../../catalog/tokens/default-theme.json' with { type: 'json' };
 import { compileScalePresetTheme, compileThemeStylesheet, generateScaleTheme } from '../src/authoring.mjs';
 import { muxCommit, themeStylesheetFile } from '../src/theme-css.mjs';
@@ -93,6 +94,80 @@ test('a theme stylesheet refuses a token a density, motion or responsive block c
   // Set to its comfortable default, the override still holds compact density at that value, so it is refused too.
   const comfortable = themeDocument('example-comfortable', { 'semantic.control.padding-inline': { type: 'dimension', unit: 'px', value: 14, relative: { value: 0.875, unit: 'rem' } } });
   assert.throws(() => compileThemeStylesheet(comfortable, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.control\.padding-inline$/u);
+});
+
+// #579: the stylesheet decides what it declares and what a mode block hides from the document compiled in every
+// combination of modes, responsive or not.
+const sameSheet = (left, right) => { assert.deepEqual(left.tokenIds, right.tokenIds); assert.equal(left.css, right.css); };
+
+test("a document may repeat a mode-dependent token's own recipe, which leaves the stylesheet unchanged", () => {
+  // Scale saves the modal transition's canonical recipe: its duration still follows reduced motion in every mode.
+  const modal = 'semantic.motion.modal-transition';
+  const repeat = (value) => ({ ...harbour, overrides: { ...harbour.overrides, [modal]: { type: 'transition', unit: 'structured', value } } });
+  const recipe = source.tokens[modal].value;
+  sameSheet(compileThemeStylesheet(repeat(structuredClone(recipe)), { source }), compileThemeStylesheet(harbour, { source }));
+  // Another bounce changes the transition in every mode, which the reduced motion block would hide.
+  const bounced = repeat({ ...recipe, spring: { ...recipe.spring, bounce: 0.2 } });
+  assert.throws(() => compileThemeStylesheet(bounced, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.motion\.modal-transition/u);
+  // A bounce too small to move the rounded spring curve still changes the bounce the transition declares.
+  const nudged = repeat({ ...recipe, spring: { ...recipe.spring, bounce: 0.00001 } });
+  assert.throws(() => compileThemeStylesheet(nudged, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.motion\.modal-transition/u);
+});
+
+test("a document may repeat a fluid recipe where the CSS is equal everywhere, and a changed fluid recipe is refused", () => {
+  const gap = 'semantic.layout.content-gap';
+  const { type, unit, value, fluid } = source.tokens[source.tokens[gap].alias];
+  const repeated = themeDocument('example-gap', { [gap]: { type, unit, value, fluid } });
+  sameSheet(compileThemeStylesheet(repeated, { source }), compileThemeStylesheet(themeDocument('example-gap', {}), { source }));
+  const wider = themeDocument('example-gap', { [gap]: { type, unit, value, fluid: { ...fluid, max: fluid.max * 2 } } });
+  assert.throws(() => compileThemeStylesheet(wider, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.layout\.content-gap/u);
+});
+
+test('a change only one combination of modes shows is declared, or refused where the stylesheet cannot carry it', () => {
+  // A light branch equal to the base hides the reduced branch in light, so only dark reduced motion reads 0ms.
+  const feedback = 'semantic.motion.feedback-duration';
+  const darkFeedback = structuredClone(source);
+  darkFeedback.tokens[feedback].modes['colorScheme.light'] = { alias: darkFeedback.tokens[feedback].alias };
+  validateFamily('token-source', darkFeedback);
+  const steady = themeDocument('example-steady', { [feedback]: { type: 'duration', unit: 'ms', value: 120 } });
+  const { tokenIds, body } = compileThemeStylesheet(steady, { source: darkFeedback });
+  assert.deepEqual(tokenIds, [feedback]);
+  for (const block of blocks(body)) assert.match(block, /^ +--muxui-semantic-motion-feedback-duration: 120ms;$/mu);
+  // The same for exit-duration: only dark reduced motion reads 0ms, and the transitions that read it change there too.
+  const duration = 'semantic.motion.exit-duration';
+  const darkMotion = structuredClone(source);
+  darkMotion.tokens[duration].modes['colorScheme.light'] = { alias: darkMotion.tokens[duration].alias };
+  validateFamily('token-source', darkMotion);
+  const timed = themeDocument('example-timed', { [duration]: { type: 'duration', unit: 'ms', value: 120 } });
+  assert.throws(() => compileThemeStylesheet(timed, { source: darkMotion }), { message: 'MUXUI_THEME_STYLESHEET_TOKEN_UNSUPPORTED: semantic.motion.dismiss-transition,semantic.motion.modal-dismiss-transition' });
+});
+
+test('a refusal for a token that reads what the document changed names the changed token too', () => {
+  // muted reads the focus ring only in reduced motion, and the document changes only the ring.
+  const readsRing = structuredClone(source);
+  readsRing.tokens['semantic.surface.muted'].modes = { 'motion.reduced': { alias: 'semantic.focus.neutral-ring' } };
+  validateFamily('token-source', readsRing);
+  const ring = themeDocument('example-ring', { 'semantic.focus.neutral-ring': { type: 'color', unit: 'hex', value: '#6222aa' } });
+  assert.throws(() => compileThemeStylesheet(ring, { source: readsRing }), { message: 'MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic.surface.muted (reads semantic.focus.neutral-ring)' });
+});
+
+test('a valid focus colour edit compiles where a token reads the changed one only in a combination that does not change it', () => {
+  const inner = 'semantic.focus.inner';
+  const ring = 'semantic.focus.neutral-ring';
+  const halo = 'semantic.focus.neutral-halo';
+  const glow = 'semantic.focus.neutral-glow';
+  const focus = structuredClone(source);
+  // The halo follows the glow only in light; reduced motion uses a white ring; the inner outline follows the ring except
+  // in dark reduced motion, where it follows the dark halo, which is white and never reads the glow.
+  focus.tokens[halo].modes = { 'colorScheme.dark': { value: '#ffffff' } };
+  focus.tokens[ring].modes = { 'motion.reduced': { value: '#ffffff' } };
+  focus.tokens[inner].alias = halo;
+  focus.tokens[inner].modes = { 'colorScheme.light': { alias: ring }, 'motion.full': { alias: ring } };
+  validateFamily('token-source', focus);
+  const document = themeDocument('example-focus', { [glow]: { type: 'color', unit: 'hex', value: '#6222aa' } });
+  const { tokenIds, body } = compileThemeStylesheet(document, { source: focus });
+  assert.ok(tokenIds.includes(glow) && !tokenIds.includes(inner), tokenIds.join(','));
+  for (const block of blocks(body)) assert.match(block, /--muxui-semantic-focus-neutral-glow: #6222aa;/u);
 });
 
 test('a theme stylesheet refuses a document on another token contract version', () => {

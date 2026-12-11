@@ -327,6 +327,12 @@ function assertModes(source, modes, fail) {
   return Object.freeze(selected);
 }
 
+/**
+ * Resolve every token of a source in one combination of modes. It checks each token's own shape and the references it
+ * follows, but not the rules between tokens that the source schema and `assertScaleSurfaces` hold (for example that a
+ * layer's opaque token is that layer over the page colour): it compiles whatever such a source says. Pass a source that
+ * `compileTokenGraph` or theme authoring has validated.
+ */
 export function compilePureTokenGraph(source, { modes, responsive = false, overrides = {}, allowReferenceOverrides = false, fail = defaultFail } = {}) {
   if (!isRecord(source) || !isRecord(source.tokens) || !isRecord(source.theme)) fail('MUXUI_TOKEN_SOURCE_INVALID', 'token graph source must contain theme and tokens');
   if (typeof responsive !== 'boolean') fail('MUXUI_TOKEN_OPTIONS_INVALID', 'responsive must be a boolean');
