@@ -58,7 +58,7 @@ const value = (item, key) => {
 };
 const props = (values) => Object.fromEntries(Object.entries(values).map(([key, item]) => [key, value(item, key)]));
 createRoot(document.getElementById('root')).render(h('div', { 'data-figma-fixtures': '' },
-  fixtures.map((fixture) => h('div', { key: fixture.key, 'data-fixture': fixture.key, style: { padding: '12px', width: 'max-content' } },
+  fixtures.map((fixture) => h('div', { key: fixture.key, 'data-fixture': fixture.key, style: { padding: '12px', boxSizing: 'content-box', width: fixture.width ? fixture.width + 'px' : 'max-content' } },
     h(lookup(fixture.component), props(fixture.props))))));
 `;
 
@@ -494,7 +494,8 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
     const rendered = resolved.anatomy.portal ? resolved.variants.map((variant) => [variant]) : [resolved.variants];
     for (const variants of rendered) {
       const page = pageOf(resolved, variants[0]);
-      modules[`/${page}.mjs`] = entryModule(variants.map((variant) => ({ key: variant.key, component: variant.component, props: variant.props })));
+      // A root with a preview width renders at that width, as Figma draws it.
+      modules[`/${page}.mjs`] = entryModule(variants.map((variant) => ({ key: variant.key, component: variant.component, props: variant.props, width: resolved.anatomy.parts[0].layout?.previewWidth })));
       pages[`/${page}.html`] = pageShell({
         attributes: `data-muxui-color-scheme="${MODES[0].colorScheme}" data-muxui-density="${MODES[0].density}"`,
         entry: `/${page}.mjs`,
