@@ -10,9 +10,10 @@ import {
   AnatomyError, glyphName, importedModules, loadAnatomySources, partLonghands, partModes, partPresent, repositoryRoot, resolveAnatomy, resolveAxes,
   unknownInstanceTargets, validateAnatomyShape,
 } from '../src/anatomy.mjs';
+import { structureFromSets } from '../src/library-snapshot.mjs';
 import { loadTokenSource, sampleVariants } from '../src/measure.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
-import { catalogRecord, reactTypes, seededMeasurement, seedTokens, syntheticAnatomy } from './support.mjs';
+import { catalogRecord, reactTypes, seededMeasurement, seedTokens, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
 // Flip to true once every catalog family has a record: the coverage test then fails on any gap.
 const EVERY_FAMILY_HAS_A_RECORD = false;
@@ -355,4 +356,17 @@ test('records import no snapshot and no other group\'s shared helpers', async ()
     }
   }
   assert.deepEqual(problems, []);
+});
+
+test('a record axis of one value plans a component set of one variant, as the library draws Group and Tooltip', async () => {
+  rejects(withComponent(() => ({ axes: [{ name: 'Default', values: {} }] })), /axes\[0\]\.values: a record axis must map at least one value to fixture props/u);
+  const set = resolveOne(withComponent(() => ({ axes: [{ name: 'Default', values: { Default: {} } }], states: undefined, rest: undefined, semantics: undefined, stateTarget: undefined, preview: ['default=Default'] })));
+  assert.deepEqual(set.variants.map(({ key, name }) => [key, name]), [['default=Default', 'Default=Default']]);
+  const [structure] = structureFromSets([set]).families.button;
+  assert.deepEqual([structure.kind, structure.variantCount, structure.defaultVariant, structure.variantProperties], ['set', 1, 'Default=Default', [{ name: 'Default', values: ['Default'] }]]);
+  const { source } = await loadTokenSource();
+  const exported = compileFigmaExport({ source });
+  const spec = compileComponentSpec({ resolvedSets: [set], measurements: [syntheticMeasurement(set)], source, exported });
+  // batches.mjs plans a standalone component only for a set without variant properties.
+  assert.equal(spec.families[0].properties.length, 1);
 });

@@ -317,8 +317,9 @@ function validateComponent(component, fail) {
       if (axis.default !== undefined && (typeof axis.default !== 'string' || (axis.values !== undefined && !axis.values.includes(axis.default)))) fail(`${at}.default`, 'must be a string, and one of values when both are given');
       return claim(axis.name ?? axis.prop[0].toUpperCase() + axis.prop.slice(1), at);
     }
-    if (!isObject(axis.values) || Object.keys(axis.values).length < 2 || Object.values(axis.values).some((props) => !isObject(props))) {
-      fail(`${at}.values`, 'a record axis must map at least two values to fixture props');
+    // One value is allowed: the library makes some components sets of one variant (Default=Default).
+    if (!isObject(axis.values) || Object.keys(axis.values).length < 1 || Object.values(axis.values).some((props) => !isObject(props))) {
+      fail(`${at}.values`, 'a record axis must map at least one value to fixture props');
     }
     if (axis.default !== undefined && !Object.hasOwn(axis.values, axis.default)) fail(`${at}.default`, 'must be one of the record axis values');
     return claim(axis.name, at);
