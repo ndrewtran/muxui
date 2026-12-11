@@ -786,7 +786,9 @@ export function readMotionInputs(motion, overlays) {
   const markerWritten = marker !== undefined && overlays.includes(`toggleAttribute('${marker}', reduced)`);
   // The node's ancestors, and the trigger's: an overlay is reduced by a scope on either side.
   const triggerToo = /hasReducedScope\(node\) \|\| hasReducedScope\(triggerNode\)/u.test(motion);
-  if (!mediaQuery || !scope || !marker || !markerRead || !markerWritten || !triggerToo) throw new Error('motion.mjs and overlays.ts no longer read the reduced-motion inputs the override paragraph describes');
+  // An opener held in a ref is read again while it is on the page, and keeps its last result while it is off it.
+  const follows = /'current' in triggerNode\) \[update, stopObserving\] = followOpener\(/u.test(motion) && motion.includes('if (opener?.isConnected) openerReduced = hasReducedScope(opener);');
+  if (!mediaQuery || !scope || !marker || !markerRead || !markerWritten || !triggerToo || !follows) throw new Error('motion.mjs and overlays.ts no longer read the reduced-motion inputs the override paragraph describes');
   return { mediaQuery, scopeAttribute: scope[1], scopeValue: scope[2], marker };
 }
 
@@ -1374,7 +1376,7 @@ function tokenGroups({ artifact, name, facts }) {
 
 /** The reduced-motion paragraph, from what motion.mjs reads: two public inputs, and an internal marker overlays carry for their content. */
 function motionParagraph({ mediaQuery, scopeAttribute, scopeValue, marker }) {
-  return `Mux UI treats motion as reduced when the system asks for it (\`${mediaQuery}\`) or when \`${scopeAttribute}="${scopeValue}"\` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger's ancestors. An overlay opened from its trigger copies that result onto an internal \`${marker}\` marker on its portalled element, and Mux UI reads the marker for the content inside the overlay, overlays opened from inside it included. The marker is internal: do not set it.`;
+  return `Mux UI treats motion as reduced when the system asks for it (\`${mediaQuery}\`) or when \`${scopeAttribute}="${scopeValue}"\` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger's ancestors. An overlay with no trigger reads where it is declared: a CommandPalette without a trigger reads its Root, so a motion attribute on a wrapper inside the Root does not apply, and a Toast reads where its ToastProvider is declared. A Menu or Select opened against an \`anchorRef\` with no trigger reads its anchor. An open Popover, Menu, Select, ComboBox, TagSelect, MultiSelect or field suggestion list reads its trigger again when the trigger is replaced or moves, and keeps its last result while the trigger is off the page. The overlay copies that result onto an internal \`${marker}\` marker on its portalled element, and Mux UI reads the marker for the content inside the overlay, overlays opened from inside it included. The marker also gives that element the reduced motion tokens. It is internal: do not set it.`;
 }
 
 function importantOf({ rows, facts }) {

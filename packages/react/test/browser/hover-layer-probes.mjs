@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { recordFrames } from '../fixtures/frame-recorder.mjs';
+import { withDeadline } from './harness.mjs';
 
 // Probes shared by the browser tests of the moving hover layer in Tabs and ToggleButtonGroup. A
 // subject names the layer and its items by selector: { page, layer: '#id .layer', items: '#id .item' }.
@@ -33,7 +34,7 @@ export async function pointOnto(subject, index) {
 
 /** Lets two frames paint, so a recording has sampled the state a wait just saw. */
 async function twoFrames(page) {
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await withDeadline(page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))), 5000, 'two frames');
 }
 
 /** Waits until the layer is fully visible and rests on item `index` to within `tolerance` pixels. */
