@@ -24,11 +24,13 @@ export const SAMPLE_COLOR = '#4967d8';
 /**
  * ColorArea's area and thumb, the thumb drawn as a frame named after its
  * class. CSS places the thumb at the value; the spec cannot place a child
- * absolutely, so the area centres it.
+ * absolutely, so the area centres it. React Aria paints the area's
+ * saturation and brightness gradients inline from the value, which the spec
+ * cannot draw, so the area binds its hue fill only.
  */
 export function colorAreaParts(id, parent, name) {
   return [
-    { id, parent, name, node: 'FRAME', selector: '.muxui-color-area', bind: ['fill', 'overlay', 'radius', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' } },
+    { id, parent, name, node: 'FRAME', selector: '.muxui-color-area', bind: ['fill', 'radius', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' } },
     { id: `${id}-thumb`, parent: id, name: 'muxui-color-area__thumb', node: 'FRAME', selector: '.muxui-color-area__thumb', bind: ['fill', 'stroke', 'radius', 'size', 'shadow'] },
   ];
 }
