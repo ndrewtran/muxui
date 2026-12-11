@@ -371,3 +371,9 @@ test('applier restores drifted styles and switches values between alias and lite
   const target = tagged(state.variables, 'reference.dimension.radius-m');
   assert.deepEqual(Object.values(radius.valuesByMode), [{ type: 'VARIABLE_ALIAS', id: target.id }, { type: 'VARIABLE_ALIAS', id: target.id }]);
 });
+
+test('a mixed colour exports its unrounded channels, as CSS composes them', () => {
+  const raised = compileFigmaExport({ source }).variables.find(({ tokenId }) => tokenId === 'semantic.surface.raised');
+  // raised is neutral-30 at 12.6% over transparent; one byte of alpha would be 0.12549.
+  assert.equal(raised.values['colorScheme.light'].value.a, 0.126);
+});

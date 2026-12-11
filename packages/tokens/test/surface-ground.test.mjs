@@ -86,8 +86,18 @@ test('every track is a tint at or above its former contrast and near its colour,
         if (drift !== 0) failures.push(`${id} ${colorScheme}: a solid track ${drift} off its former colour`);
         continue;
       }
-      const ratio = contrastOf(onPage(tokens, 'semantic.surface.track'), page);
-      if (ratio < contrastOf(channels(former), page)) failures.push(`${id} ${colorScheme}: contrast ${ratio.toFixed(3)} below its former track's`);
+      // The floor holds as the track is painted: the exact composite rounded to bytes, and the native hex, whose alpha is
+      // a byte too, composited and rounded.
+      const floor = contrastOf(channels(former), page);
+      const nativeAlpha = Number.parseInt(tokens['semantic.surface.track'].value.slice(7, 9), 16) / 255;
+      const painted = {
+        web: onPage(tokens, 'semantic.surface.track').map(Math.round),
+        native: over([...track.slice(0, 3), nativeAlpha], page).map(Math.round),
+      };
+      for (const [target, color] of Object.entries(painted)) {
+        const ratio = contrastOf(color, page);
+        if (ratio < floor) failures.push(`${id} ${colorScheme}: ${target} contrast ${ratio.toFixed(5)} below its former track's ${floor.toFixed(5)}`);
+      }
       if (drift > TRACK_MATCH_LIMIT) failures.push(`${id} ${colorScheme}: a tint ${drift.toFixed(1)} off its former colour`);
     }
   }
@@ -189,7 +199,7 @@ const n30 = 'semantic.color.neutral-30';
 const n50 = 'semantic.color.neutral-50';
 const translucentSurfaces = {
   light: { hover: [n50, 0.16], pressed: [n50, 0.3], raised: [n30, 0.126], subtle: [n30, 0.211], track: [n30, 0.652] },
-  dark: { hover: [n50, 0.12], pressed: [n50, 0.76], raised: [n30, 0.047], subtle: [n30, 0.144], track: ['semantic.color.neutral-60', 0.798] },
+  dark: { hover: [n50, 0.12], pressed: [n50, 0.76], raised: [n30, 0.047], subtle: [n30, 0.144], track: ['semantic.color.neutral-60', 0.799] },
 };
 // Faint is raised itself at 50% over transparency in every scheme, so it follows whatever raised is.
 const faintMix = { space: 'srgb', token: 'semantic.surface.raised', color: '#00000000', weight: 0.5 };
@@ -528,4 +538,26 @@ test('a translucent neutral step stays as it is in the fit, and raised-opaque co
     // Nothing is painted over the page colour, so the opaque surface is the page colour.
     assert.equal(tokens['semantic.surface.raised-opaque'].value, page, `${colorScheme} raised-opaque`);
   }
+});
+
+// A colour as one hex, rounded once: six digits when opaque, eight otherwise.
+const hexOf = (color) => `#${[...color.slice(0, 3), color[3] * 255].map((value) => Math.round(value).toString(16).padStart(2, '0')).slice(0, Math.round(color[3] * 255) === 255 ? 3 : 4).join('')}`;
+
+test("nested mixes round once, so a colour's hex is what the browser composes", () => {
+  // The review's cases: Chrome paints Harbour dark raised-opaque #25211e and Harbour light faint at alpha 0x11.
+  const native = (colorScheme) => compileScalePresetTheme({ source, collection: 'standard', presetId: 'harbour', target: 'native.ios', modes: { colorScheme } }).compiled.tokens;
+  assert.equal(native('dark')['semantic.surface.raised-opaque'].value, '#25211e');
+  assert.equal(native('light')['semantic.surface.faint'].value, '#d1ccc811');
+  const failures = [];
+  for (const [id, compile] of themes) {
+    for (const colorScheme of ['light', 'dark']) {
+      const tokens = compile(colorScheme);
+      for (const [tokenId, token] of Object.entries(tokens)) {
+        if (token.type !== 'color') continue;
+        const exact = hexOf(composedChannels(tokens, tokenId));
+        if (token.value !== exact) failures.push(`${id} ${colorScheme} ${tokenId}: ${token.value}, composed ${exact}`);
+      }
+    }
+  }
+  assert.deepEqual(failures, []);
 });

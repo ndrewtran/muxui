@@ -4,7 +4,7 @@
  * content is never canonical; every token is either exported or reported.
  */
 import { canonicalDigest } from '@muxui/schema';
-import { cssName } from './core.mjs';
+import { composedChannels, cssName } from './core.mjs';
 import { applyFigmaBatch } from './figma-applier.mjs';
 import { TokenContractError, compileTokenGraph } from './index.mjs';
 
@@ -244,7 +244,11 @@ export function compileFigmaExport({ source }) {
     }
     if (token.source === 'mix') note(id, 'mix-resolved', 'Figma cannot express color-mix; the mixed color is exported per mode.');
     if (token.source === 'formula') note(id, 'formula-resolved', 'Figma cannot express formulas; the computed value is exported per mode.');
-    if (token.type === 'color') return { value: hexToFigmaColor(token.value) };
+    // A mixed colour keeps its unrounded channels, as CSS composes it.
+    if (token.type === 'color') {
+      const [red, green, blue, alpha] = composedChannels(selected.tokens, id);
+      return { value: { r: round(red / 255), g: round(green / 255), b: round(blue / 255), a: round(alpha) } };
+    }
     if (token.type === 'dimension') {
       // Non-responsive graphs turn `fluid.default` into a static rem length and
       // keep a default-less recipe beside its static fallback value.
