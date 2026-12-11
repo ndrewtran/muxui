@@ -1,0 +1,153 @@
+{
+  "glyphs": [
+    "glyph:lucide-x"
+  ],
+  "sets": {
+    "tabs": {
+      "id": "component-set:tabs",
+      "name": "Tabs",
+      "properties": [
+        {
+          "name": "Variant",
+          "values": [
+            "underline",
+            "pill",
+            "overflow",
+            "segment"
+          ]
+        },
+        {
+          "name": "Size",
+          "values": [
+            "md",
+            "sm",
+            "lg"
+          ]
+        },
+        {
+          "name": "State",
+          "values": [
+            "rest",
+            "hover",
+            "pressed",
+            "focus-visible",
+            "disabled"
+          ]
+        }
+      ],
+      "preview": [
+        "component:tabs/variant=underline,size=md,state=rest",
+        "component:tabs/variant=underline,size=md,state=focus-visible",
+        "component:tabs/variant=pill,size=md,state=rest",
+        "component:tabs/variant=segment,size=md,state=rest",
+        "component:tabs/variant=overflow,size=md,state=rest"
+      ],
+      "coverage": "96cd6b7eac947aef",
+      "variants": {
+        "variant=underline,size=md,state=rest": "3d44ba77ebb8dbb3",
+        "variant=underline,size=md,state=hover": "9655008e84c98bc4",
+        "variant=underline,size=md,state=pressed": "e30a414bab9f9412",
+        "variant=underline,size=md,state=focus-visible": "83c42739a0f0c549",
+        "variant=underline,size=md,state=disabled": "9d0564a1f3f071c9",
+        "variant=underline,size=sm,state=rest": "2ea7d8e05cfcbcd8",
+        "variant=underline,size=sm,state=hover": "ffec255b13630243",
+        "variant=underline,size=sm,state=pressed": "4c49dae9c90c1833",
+        "variant=underline,size=sm,state=focus-visible": "c286dd1633607b40",
+        "variant=underline,size=sm,state=disabled": "9dd7bb03c10c6112",
+        "variant=underline,size=lg,state=rest": "4163c4a0b0add8ae",
+        "variant=underline,size=lg,state=hover": "0e9fcb75758cfd74",
+        "variant=underline,size=lg,state=pressed": "359b1588373977cd",
+        "variant=underline,size=lg,state=focus-visible": "7493e02dca98221a",
+        "variant=underline,size=lg,state=disabled": "2ad4c039bc3f3af8",
+        "variant=pill,size=md,state=rest": "92daae683f608ce0",
+        "variant=pill,size=md,state=hover": "c215389a62e56ff6",
+        "variant=pill,size=md,state=pressed": "8c4b3e1d806eb2a0",
+        "variant=pill,size=md,state=focus-visible": "6a01963f2cce524d",
+        "variant=pill,size=md,state=disabled": "04652002a5512f20",
+        "variant=pill,size=sm,state=rest": "63f3b5aa1b788fb9",
+        "variant=pill,size=sm,state=hover": "d4ba4c22aad2a00b",
+        "variant=pill,size=sm,state=pressed": "c8998332977af146",
+        "variant=pill,size=sm,state=focus-visible": "059a46ab9aca6c82",
+        "variant=pill,size=sm,state=disabled": "277419d03a4c1f58",
+        "variant=pill,size=lg,state=rest": "af4db7032b7850f8",
+        "variant=pill,size=lg,state=hover": "bd665b2a314e0f73",
+        "variant=pill,size=lg,state=pressed": "a94b062983268db7",
+        "variant=pill,size=lg,state=focus-visible": "6530190267024928",
+        "variant=pill,size=lg,state=disabled": "76c2a225e2e17dfe",
+        "variant=overflow,size=md,state=rest": "124911879ab67ba8",
+        "variant=overflow,size=md,state=hover": "3646ac615407fc73",
+        "variant=overflow,size=md,state=pressed": "ecaf81a9637d2fbb",
+        "variant=overflow,size=md,state=focus-visible": "4932bee2e710e8b8",
+        "variant=overflow,size=md,state=disabled": "08a27067d53c8db2",
+        "variant=overflow,size=sm,state=rest": "4e4afde350176d0b",
+        "variant=overflow,size=sm,state=hover": "36dd2f81637cb8a8",
+        "variant=overflow,size=sm,state=pressed": "08a53c3673cf8bfb",
+        "variant=overflow,size=sm,state=focus-visible": "3342bc9019839c82",
+        "variant=overflow,size=sm,state=disabled": "e907e0b2dad095ef",
+        "variant=overflow,size=lg,state=rest": "9339fa6e5cdd0117",
+        "variant=overflow,size=lg,state=hover": "3df298fc8882b918",
+        "variant=overflow,size=lg,state=pressed": "81bf495becb567ae",
+        "variant=overflow,size=lg,state=focus-visible": "8cbb0c3c6312f3d4",
+        "variant=overflow,size=lg,state=disabled": "7cc6d24a6ac107db",
+        "variant=segment,size=md,state=rest": "f740c5a0e2e9e2db",
+        "variant=segment,size=md,state=hover": "7380633841239d35",
+        "variant=segment,size=md,state=pressed": "80aea27839d9e3a1",
+        "variant=segment,size=md,state=focus-visible": "64f18c3533f0e1ec",
+        "variant=segment,size=md,state=disabled": "a0e6479b4006bbec",
+        "variant=segment,size=sm,state=rest": "740d9d7cdc790719",
+        "variant=segment,size=sm,state=hover": "6c2b9a4acf50b3cd",
+        "variant=segment,size=sm,state=pressed": "10a1725580a7ef63",
+        "variant=segment,size=sm,state=focus-visible": "b4df99a037513b9d",
+        "variant=segment,size=sm,state=disabled": "95954f64fc3d6d0f",
+        "variant=segment,size=lg,state=rest": "4cd63150a1ebdd78",
+        "variant=segment,size=lg,state=hover": "cd9c762b2517640d",
+        "variant=segment,size=lg,state=pressed": "9b026b0d2e47955d",
+        "variant=segment,size=lg,state=focus-visible": "655d66f7b9b26d32",
+        "variant=segment,size=lg,state=disabled": "c3858743c0adc228"
+      }
+    },
+    "tag-group": {
+      "id": "component-set:tag-group",
+      "name": "TagGroup",
+      "properties": [
+        {
+          "name": "Removable",
+          "values": [
+            "false",
+            "true"
+          ]
+        },
+        {
+          "name": "State",
+          "values": [
+            "rest",
+            "hover",
+            "pressed",
+            "focus-visible",
+            "disabled"
+          ]
+        }
+      ],
+      "preview": [
+        "component:tag-group/removable=false,state=rest",
+        "component:tag-group/removable=false,state=hover",
+        "component:tag-group/removable=false,state=pressed",
+        "component:tag-group/removable=false,state=focus-visible",
+        "component:tag-group/removable=false,state=disabled"
+      ],
+      "coverage": "eca72c5baedcb3e7",
+      "variants": {
+        "removable=false,state=rest": "5b0d3645510ca66f",
+        "removable=false,state=hover": "b8b88f733f54efe4",
+        "removable=false,state=pressed": "313bc83a63bad0b4",
+        "removable=false,state=focus-visible": "ffad91827f14d69a",
+        "removable=false,state=disabled": "e867b03daa3b543c",
+        "removable=true,state=rest": "fbe6798df11466aa",
+        "removable=true,state=hover": "f5878990a21e0583",
+        "removable=true,state=pressed": "fdfa4e19539e7158",
+        "removable=true,state=focus-visible": "26f3c5a0d551b0ab",
+        "removable=true,state=disabled": "866050771c807f22"
+      }
+    }
+  }
+}

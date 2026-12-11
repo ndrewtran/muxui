@@ -1,0 +1,146 @@
+{
+  "format": "muxui-figma-library-structure-v1",
+  "fileName": "Sample library",
+  "fileKey": "SAMPLEFILEKEY0000000000",
+  "exportedAt": "2026-12-11T00:00:00+00:00",
+  "components": [
+    {
+      "id": "10:1",
+      "name": "Button",
+      "page": "Button",
+      "type": "COMPONENT_SET",
+      "key": "0123456789abcdef0123456789abcdef01234567",
+      "publishStatus": "CHANGED",
+      "published": true,
+      "private": false,
+      "privateReason": [],
+      "description": "Sample description by Sample Person.",
+      "variantCount": 3,
+      "expectedCombinations": 4,
+      "missingCombinations": 1,
+      "defaultVariant": "Kind=primary, State=idle",
+      "defaultVariantId": "10:2",
+      "variantProperties": [
+        { "name": "Kind", "values": ["primary", "ghost"], "default": "primary" },
+        { "name": "State", "values": ["idle", "hovered"], "default": "idle" }
+      ],
+      "componentProperties": [
+        { "name": "Label#1:50", "type": "TEXT", "default": "Sample Person", "layers": [{ "path": ["Sample Person"], "field": "characters" }] },
+        { "name": "Show leading icon#26:148", "type": "BOOLEAN", "default": false, "layers": [{ "path": ["Leading content"], "field": "visible" }] },
+        { "name": "Leading content#26:0", "type": "SLOT", "preferred": [{ "name": "Lucide/plus", "page": "Lucide Icons", "type": "COMPONENT" }], "layers": [{ "path": ["Leading content"], "field": "slotContentId" }] },
+        {
+          "name": "Icon#26:5",
+          "type": "INSTANCE_SWAP",
+          "default": { "name": "Icon / muxui-button__icon", "page": "Foundations", "type": "COMPONENT" },
+          "preferred": [{ "name": "Lucide/x", "page": "Lucide Icons", "type": "COMPONENT" }, { "name": "Lucide/plus", "page": "Lucide Icons", "type": "COMPONENT" }],
+          "layers": [{ "path": ["Icon / muxui-button__icon"], "field": "mainComponent" }]
+        },
+        { "name": "Busy icon#26:9", "type": "INSTANCE_SWAP", "default": { "name": "Icon / muxui-button__icon", "page": "Foundations", "type": "COMPONENT" } },
+        { "name": "Primary action#1:60", "type": "TEXT", "default": "Sample action", "layers": [{ "path": ["Margin / Actions", "Sample action"], "field": "characters" }] },
+        { "name": "Secondary action#1:61", "type": "TEXT", "default": "Sample action", "layers": [{ "path": ["Margin / Actions", "Sample action"], "field": "characters" }] }
+      ],
+      "layout": { "type": "COMPONENT", "direction": "HORIZONTAL", "gap": 8, "padding": [0, 12, 0, 12], "width": 80, "height": 32 },
+      "instances": [
+        { "path": ["Leading content", "plus"], "name": "plus", "componentId": "90:1", "component": { "name": "Lucide/plus", "page": "Lucide Icons", "type": "COMPONENT" }, "exposed": false },
+        { "path": ["Icon / muxui-button__icon"], "name": "Icon / muxui-button__icon", "componentId": "5:2", "component": { "name": "Icon / muxui-button__icon", "page": "Foundations", "type": "COMPONENT" }, "exposed": false, "boundTo": { "mainComponent": "Icon#26:5" } }
+      ],
+      "explicitModes": [{ "path": ["Leading content"], "collection": "Icon colour", "mode": "Primary", "node": "SLOT" }],
+      "nestedExplicitModes": [{ "path": ["Leading content", "plus", "Vector"], "node": "VECTOR", "collection": "Icon size", "mode": "Small", "sourceMode": "Medium", "override": true }],
+      "nestedModeOverrides": { "Icon size": { "modes": ["Small"], "count": 2 } },
+      "explicitModeCollections": { "Icon colour": { "nodeTypes": ["SLOT"], "modes": ["Primary"] } },
+      "controlCollections": ["Icon size", "Icon colour"],
+      "propertyReferences": [
+        { "path": ["Sample Person"], "node": "TEXT", "references": { "characters": "Label#1:50" } },
+        { "path": ["Leading content"], "node": "SLOT", "references": { "visible": "Show leading icon#26:148", "slotContentId": "Leading content#26:0" } },
+        { "path": ["Icon / muxui-button__icon"], "node": "INSTANCE", "references": { "mainComponent": "Icon#26:5" } },
+        { "path": ["Margin / Actions", "Sample action"], "node": "TEXT", "references": { "characters": "Primary action#1:60" } },
+        { "path": ["Margin / Actions", "Sample action"], "node": "TEXT", "references": { "characters": "Secondary action#1:61" } }
+      ],
+      "boundVariables": {
+        "fills": [{ "type": "SOLID", "bound": { "variable": "action/background", "collection": "Colour" } }],
+        "itemSpacing": { "variable": "layout/group-gap", "collection": "Size" },
+        "layers": [
+          { "path": ["Sample Person"], "node": "TEXT", "fills": [{ "type": "SOLID", "bound": { "variable": "content/default", "collection": "Colour" } }], "textStyle": "Strong/S" },
+          { "path": ["Card 4242 4242 4242 4242"], "node": "TEXT", "fills": [{ "type": "SOLID", "literal": "#000000" }] },
+          { "path": ["Margin / Actions"], "node": "FRAME", "itemSpacing": { "variable": "layout/group-gap", "collection": "Size" } },
+          { "path": ["Margin / Actions", "Sample action"], "node": "TEXT", "textStyle": "Label/S" },
+          { "path": ["Margin / Actions", "Sample action"], "node": "TEXT", "textStyle": "Strong/S" }
+        ]
+      }
+    },
+    {
+      "id": "20:1",
+      "name": ".Tabs overflow arrow",
+      "page": "Tabs",
+      "type": "COMPONENT_SET",
+      "key": "1123456789abcdef0123456789abcdef01234567",
+      "published": false,
+      "private": true,
+      "privateReason": ["name"],
+      "variantCount": 2,
+      "variantProperties": [{ "name": "Edge", "values": ["before", "after"], "default": "before" }],
+      "componentProperties": [],
+      "layout": { "type": "COMPONENT", "direction": "NONE", "width": 16, "height": 16 },
+      "instances": [],
+      "explicitModes": [],
+      "propertyReferences": [],
+      "boundVariables": {}
+    },
+    {
+      "id": "20:5",
+      "name": "Tabs",
+      "page": "Tabs",
+      "type": "COMPONENT",
+      "key": "2123456789abcdef0123456789abcdef01234567",
+      "published": false,
+      "private": true,
+      "privateReason": ["unpublished"],
+      "variantProperties": [],
+      "componentProperties": [{ "name": "Tabs#71:751", "type": "SLOT", "preferred": [{ "name": "Tab", "page": "Tabs", "type": "COMPONENT_SET" }], "layers": [{ "path": ["Tabs"], "field": "slotContentId" }] }],
+      "layout": { "type": "COMPONENT", "direction": "VERTICAL", "width": 320, "height": 40 },
+      "instances": [{ "path": ["Tabs", "Tab"], "name": "Tab", "componentId": "20:9", "component": { "componentSet": "Tab", "name": "State=idle", "page": "Tabs", "variant": { "State": "idle" } }, "variant": { "State": "idle" }, "properties": { "Label#3:1": { "type": "TEXT" } }, "exposed": true }],
+      "explicitModes": [],
+      "propertyReferences": [{ "path": ["Tabs"], "node": "SLOT", "references": { "slotContentId": "Tabs#71:751" } }],
+      "boundVariables": {}
+    },
+    {
+      "id": "20:20",
+      "name": "Structural icon / close",
+      "page": "Tabs",
+      "type": "COMPONENT",
+      "key": "3123456789abcdef0123456789abcdef01234567",
+      "published": true,
+      "private": false,
+      "privateReason": [],
+      "variantProperties": [],
+      "componentProperties": [],
+      "layout": { "type": "COMPONENT", "direction": "NONE", "width": 16, "height": 16 },
+      "instances": [],
+      "explicitModes": [],
+      "propertyReferences": [],
+      "boundVariables": { "layers": [{ "path": ["Vector"], "node": "VECTOR", "strokes": [{ "type": "SOLID", "literal": "#000000" }] }] }
+    },
+    {
+      "id": "20:21",
+      "name": "Structural icon / close",
+      "page": "Tabs",
+      "type": "COMPONENT",
+      "key": "4123456789abcdef0123456789abcdef01234567",
+      "published": true,
+      "private": false,
+      "privateReason": [],
+      "variantProperties": [],
+      "componentProperties": [],
+      "layout": { "type": "COMPONENT", "direction": "NONE", "width": 16, "height": 16 },
+      "instances": [],
+      "explicitModes": [],
+      "propertyReferences": [],
+      "boundVariables": { "layers": [{ "path": ["Vector"], "node": "VECTOR", "strokes": [{ "type": "SOLID", "literal": "#000000" }] }] }
+    },
+    { "id": "90:1", "name": "Lucide/plus", "page": "Lucide Icons", "type": "COMPONENT", "private": false, "variantProperties": [], "componentProperties": [], "layout": {}, "instances": [], "explicitModes": [], "propertyReferences": [], "boundVariables": {} },
+    { "id": "90:2", "name": "Lucide/x", "page": "Lucide Icons", "type": "COMPONENT", "private": false, "variantProperties": [], "componentProperties": [], "layout": {}, "instances": [], "explicitModes": [], "propertyReferences": [], "boundVariables": {} },
+    { "id": "5:2", "name": "Icon / muxui-button__icon", "page": "Foundations", "type": "COMPONENT", "private": false, "variantProperties": [], "componentProperties": [], "layout": { "type": "COMPONENT", "width": 24, "height": 24 }, "instances": [], "explicitModes": [], "propertyReferences": [], "boundVariables": {} },
+    { "id": "5:3", "name": "Icon / muxui-button__icon", "page": "Foundations", "type": "COMPONENT", "private": false, "variantProperties": [], "componentProperties": [], "layout": { "type": "COMPONENT", "width": 16, "height": 16 }, "instances": [], "explicitModes": [], "propertyReferences": [], "boundVariables": {} },
+    { "id": "5:4", "name": "Icon / muxui-button__icon", "page": "Foundations", "type": "COMPONENT", "private": false, "variantProperties": [], "componentProperties": [], "layout": { "type": "COMPONENT", "width": 24, "height": 24 }, "instances": [], "explicitModes": [], "propertyReferences": [], "boundVariables": {} }
+  ]
+}
