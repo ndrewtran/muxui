@@ -335,3 +335,24 @@ test('the records not yet reshaped plan exactly what v1 planned', async () => {
     assert.deepEqual([Object.keys(variants), differing], [Object.keys(expectedVariants), []], `${family} variants`);
   }
 });
+
+test('records import no snapshot and no other group\'s shared helpers', async () => {
+  const { groupOf } = await import('../src/library-exceptions/groups.mjs');
+  const folder = new URL('../src/anatomy/', import.meta.url);
+  const files = [
+    ...(await readdir(folder)).filter((file) => file.endsWith('.mjs')),
+    ...(await readdir(new URL('shared/', folder))).filter((file) => file.endsWith('.mjs')).map((file) => `shared/${file}`),
+  ];
+  const problems = [];
+  for (const file of files) {
+    // A record's group is its family's; a shared helper's is its file name, and common.mjs serves every group.
+    const group = file.startsWith('shared/') ? file.slice('shared/'.length, -'.mjs'.length) : groupOf(file.slice(0, -'.mjs'.length));
+    const text = await readFile(new URL(file, folder), 'utf8');
+    for (const [, specifier] of text.matchAll(/(?:from|import\()\s*'([^']+)'/gu)) {
+      const helper = /(?:^|\/)shared\/([a-z-]+)\.mjs$/u.exec(specifier)?.[1] ?? (file.startsWith('shared/') && /^\.\/([a-z-]+)\.mjs$/u.exec(specifier)?.[1]);
+      if (/library-structure|library-snapshot|fixtures\//u.test(specifier)) problems.push(`${file} imports the library snapshot (${specifier})`);
+      else if (helper && helper !== 'common' && helper !== group) problems.push(`${file} imports the ${helper} group's helpers`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
