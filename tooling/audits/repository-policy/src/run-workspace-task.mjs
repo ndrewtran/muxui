@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { constants } from 'node:os';
 import { resolve } from 'node:path';
 import { loadPolicy, normalizePath } from './policy.mjs';
 import { discoverWorkspacePackages } from './workspace-packages.mjs';
@@ -181,11 +182,29 @@ if (plan.focusedComponent) {
   process.exit(failures[0]?.status ?? 0);
 }
 
+// The concurrent stages' live children. A SIGINT or SIGTERM to the runner goes
+// to each of them (pnpm passes it to its script), no later step starts, and the
+// runner exits with 128 plus the signal number once they have closed.
+const liveChildren = new Set();
+let stopSignal = null;
+
+function stop(signal) {
+  stopSignal ??= signal;
+  for (const child of liveChildren) child.kill(signal);
+}
+
 function runConcurrently(command, args, env) {
   return new Promise((resolveStatus, reject) => {
     const child = spawn(command, args, { cwd: repositoryRoot, stdio: 'inherit', env });
-    child.on('error', reject);
-    child.on('close', (status) => resolveStatus(status ?? 1));
+    liveChildren.add(child);
+    child.on('error', (error) => {
+      liveChildren.delete(child);
+      reject(error);
+    });
+    child.on('close', (status) => {
+      liveChildren.delete(child);
+      resolveStatus(status ?? 1);
+    });
   });
 }
 
@@ -201,13 +220,20 @@ if (options.preview) {
 // Runs a lane's steps in order and reports every step, like --no-bail.
 async function runLane(steps) {
   const laneStatuses = [];
-  for (const step of steps) laneStatuses.push(await runConcurrently('pnpm', step.args, environment));
+  for (const step of steps) {
+    if (stopSignal) break;
+    laneStatuses.push(await runConcurrently('pnpm', step.args, environment));
+  }
   return laneStatuses;
 }
 
 // Run every stage, even after a failure, then exit with the first failure.
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
 const statuses = [];
 for (const lanes of stages) {
+  if (stopSignal) break;
   statuses.push(...(await Promise.all(lanes.map(runLane))).flat());
 }
+if (stopSignal) process.exit(128 + constants.signals[stopSignal]);
 process.exit(statuses.find((status) => status !== 0) ?? 0);

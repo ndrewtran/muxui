@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { chmod, mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmod, mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const affectedTaskRunner = resolve(
   import.meta.dirname,
@@ -115,4 +116,69 @@ test('a failing isolated React check still runs the later check stage and exits 
   assert.match(result.stdout, /check stage 2: pnpm .*--filter !@muxui\/react/u);
   assert.notEqual(result.status, 0);
   await readFile(join(root, 'packages/app/ran'), 'utf8');
+});
+
+test('a SIGTERM to the runner stops its live pnpm child and starts no later stage', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'muxui-task-signal-'));
+  const pids = await mkdtemp(join(tmpdir(), 'muxui-task-signal-pids-'));
+  await mkdir(join(root, 'tooling/audits/repository-policy'), { recursive: true });
+  await mkdir(join(root, 'bin'), { recursive: true });
+  await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
+  await writeRootManifest(root);
+  await writeFile(join(root, 'tooling/audits/repository-policy/repository-policy.json'), JSON.stringify({ globalTaskInputs: [] }));
+  // React checks in a stage of its own, so a second stage waits behind the first.
+  for (const [directory, name] of [['react', '@muxui/react'], ['app', '@fixture/app']]) {
+    await mkdir(join(root, `packages/${directory}`), { recursive: true });
+    await writeFile(
+      join(root, `packages/${directory}/package.json`),
+      JSON.stringify({ name, version: '0.0.0', private: true, scripts: { check: 'true' } }),
+    );
+  }
+  // Each pnpm call records its PID and waits until a signal ends it.
+  await writeFile(
+    join(root, 'bin/pnpm'),
+    [
+      '#!/usr/bin/env node',
+      "import { writeFileSync } from 'node:fs';",
+      "import { join } from 'node:path';",
+      'writeFileSync(join(process.env.MUXUI_TASK_PIDS, String(process.pid)), JSON.stringify(process.argv.slice(2)));',
+      'setInterval(() => {}, 1000);',
+      '',
+    ].join('\n'),
+  );
+  await chmod(join(root, 'bin/pnpm'), 0o755);
+
+  const runner = spawn(process.execPath, [affectedTaskRunner, 'check', '--full'], {
+    cwd: root,
+    stdio: 'ignore',
+    env: {
+      ...process.env,
+      PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+      MUXUI_TASK_PIDS: pids,
+      MUXUI_TASK_REPOSITORY_ROOT: root,
+    },
+  });
+  const closed = new Promise((resolveClose) => runner.on('close', (status, signal) => resolveClose({ status, signal })));
+  let started = [];
+  try {
+    for (let attempt = 0; attempt < 600 && started.length === 0; attempt += 1) {
+      started = await readdir(pids);
+      if (started.length === 0) await delay(50);
+    }
+    assert.equal(started.length, 1, 'the first stage started one pnpm child');
+    runner.kill('SIGTERM');
+    assert.deepEqual(await closed, { status: 143, signal: null });
+    assert.throws(() => process.kill(Number(started[0]), 0), { code: 'ESRCH' });
+    const calls = await readdir(pids);
+    assert.equal(calls.length, 1, 'no later stage started');
+    assert.match(await readFile(join(pids, calls[0]), 'utf8'), /"--filter","@muxui\/react"/u);
+  } finally {
+    runner.kill('SIGKILL');
+    for (const pid of started) {
+      try {
+        process.kill(Number(pid), 'SIGKILL');
+      } catch {}
+    }
+    await Promise.all([root, pids].map((path) => rm(path, { recursive: true, force: true })));
+  }
 });
