@@ -4,7 +4,7 @@ import test from 'node:test';
 import { anatomies } from '../src/anatomy/index.mjs';
 import { loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
 import { LIBRARY_EXCEPTIONS, exceptionProblems } from '../src/library-exceptions.mjs';
-import { applyExceptions, compareStructure, reduceLibraryExport, structureFromSets } from '../src/library-snapshot.mjs';
+import { applyExceptions, compareStructure, reduceLibraryExport, structureFromSets, unidentifiedReferences } from '../src/library-snapshot.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy } from './support.mjs';
 
 // Flip to true once the records describe the library: a family with a record then fails on any difference.
@@ -53,19 +53,33 @@ test('the comparison lists each structural difference, and exceptions excuse onl
     ['Structural icon / close [2]', 'set', 'Structural icon / close [2]', null],
     ['Tabs', 'set', 'Tabs', null],
   ]);
+  // An exception pins both values, so it stops matching once the difference changes; list fields need a set.
+  const modes = differences.find(({ field }) => field === 'modes');
   const exceptions = [
-    { family: 'button', field: 'modes', reason: 'Icon colour modes wait for the icon slot work.', issue: 534 },
-    { family: 'button', set: 'Other', field: 'instances', reason: 'Names a set the comparison never reports.', issue: 534 },
+    { family: 'button', set: 'Button', field: 'modes', library: modes.library, generator: modes.generator, reason: 'Icon colour modes wait for the icon slot work.', issue: 534 },
+    { family: 'button', set: 'Button', field: 'variantCount', library: 3, generator: 5, reason: 'Pinned before the plan dropped a variant.', issue: 534 },
+    { family: 'button', set: 'Other', field: 'instances', library: null, generator: null, reason: 'Names a set the comparison never reports.', issue: 534 },
   ];
   const { remaining, unused } = applyExceptions(differences, exceptions);
   assert.equal(remaining.length, 9);
-  assert.deepEqual(unused, [exceptions[1]]);
-  assert.deepEqual(exceptionProblems([...exceptions, { family: 'Button', field: 'colour', reason: 'short', issue: 0 }]), [
-    'exception 2 (Button colour): family must be a catalog slug',
-    'exception 2 (Button colour): field colour is not a compared field',
-    'exception 2 (Button colour): reason must say why the difference stands',
-    'exception 2 (Button colour): issue must be the follow-up GitHub issue number',
+  assert.ok(remaining.some(({ field }) => field === 'variantCount'));
+  assert.deepEqual(unused, [exceptions[1], exceptions[2]]);
+  assert.deepEqual(exceptionProblems(exceptions), []);
+  assert.deepEqual(exceptionProblems([{ family: 'Button', field: 'colour', reason: 'short', issue: 0 }, { family: 'button', field: 'modes', library: null, reason: 'Modes wait for the icon slot work.', issue: 534 }]), [
+    'exception 0 (Button colour): family must be a catalog slug',
+    'exception 0 (Button colour): field colour is not a compared field',
+    'exception 0 (Button colour): library must pin the accepted value (null when absent)',
+    'exception 0 (Button colour): generator must pin the accepted value (null when absent)',
+    'exception 0 (Button colour): reason must say why the difference stands',
+    'exception 0 (Button colour): issue must be the follow-up GitHub issue number',
+    'exception 1 (button modes): modes needs a set',
+    'exception 1 (button modes): generator must pin the accepted value (null when absent)',
   ]);
+});
+
+test('a plan with two sets of one name in a family throws, since the library numbers repeats by page order', () => {
+  const resolved = resolveAnatomy(syntheticAnatomy(), { catalogRecord, reactTypes });
+  assert.throws(() => structureFromSets([...resolved, ...resolved]), /button: the plan has more than one set named Button/u);
 });
 
 test('the plan numbers TEXT layers by document order under parents with the same path', () => {
@@ -116,7 +130,7 @@ test('repeated layer paths are numbered by document order the same way in the pl
     ...entry,
     instances: [layer, layer],
     propertyReferences: [{ path: layer.path, node: 'INSTANCE', references: { mainComponent: 'Previous icon#1:2' } }, { path: layer.path, node: 'INSTANCE', references: { mainComponent: 'Next icon#1:3' } }],
-    explicitModes: [{ path: ['Actions'], collection: 'Icon colour', mode: 'Primary' }, { path: ['Actions'], collection: 'Icon size', mode: 'Small' }, { path: layer.path, collection: 'Icon size', mode: 'Small' }, { path: layer.path, collection: 'Icon size', mode: 'Large' }],
+    explicitModes: [{ path: ['Actions'], collection: 'Icon colour', mode: 'Primary', node: 'FRAME' }, { path: ['Actions'], collection: 'Icon size', mode: 'Small', node: 'FRAME' }, { path: layer.path, collection: 'Icon size', mode: 'Small', node: 'INSTANCE' }, { path: layer.path, collection: 'Icon size', mode: 'Large', node: 'INSTANCE' }],
     nestedExplicitModes: [],
   }] }, { Button: 'button' }).families.button[0];
   assert.deepEqual(reduced.instances, instances);
@@ -139,6 +153,9 @@ test('the generator plans the library structure snapshot', { skip: snapshot ? fa
   const families = [...new Set([...Object.keys(snapshot.families), ...Object.keys(plan.families)])].sort();
   const { remaining, unused } = applyExceptions(compareStructure(plan, snapshot, { families }), LIBRARY_EXCEPTIONS);
   assert.deepEqual(unused, []);
+  // Swap defaults the export could not tie to one Foundations helper: a later export's `defaultId` resolves them.
+  const unidentified = unidentifiedReferences(snapshot);
+  await t.test(`${unidentified.length} library references name no single Foundations helper`, { todo: unidentified.length > 0 }, () => assert.deepEqual(unidentified, []));
   for (const family of families) {
     const gaps = remaining.filter((difference) => difference.family === family);
     const pending = !PARITY_ENFORCED || !plan.families[family];

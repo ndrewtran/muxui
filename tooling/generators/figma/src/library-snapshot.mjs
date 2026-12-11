@@ -6,14 +6,16 @@
  * and `compareStructure` lists every difference that the exceptions list does
  * not excuse.
  *
- * Run as a script to reduce an export (one file, or one file per page):
- *   node src/library-snapshot.mjs <export.json>... > test/fixtures/library-structure.json
+ * Run as a script to reduce an export (one file, or one file per page) to
+ * standard output; AGENTS.md has the whole refresh:
+ *   node src/library-snapshot.mjs <export.json>... > <snapshot.json>
  *
- * The export (`muxui-figma-library-structure-v1`, the Figma sync job's) is a
+ * The export (`muxui-figma-library-structure-v1`, from `export/`) is a
  * document, or a list of per-page documents, whose `components` list one entry
  * per component set and standalone component: `name`, `page`, `type`
  * (COMPONENT_SET or COMPONENT), `private`, `variantCount`, `variantProperties`
- * and `componentProperties` as lists, and for the default variant its nested
+ * and `componentProperties` as lists (a swap's default component id as
+ * `defaultId`, in exports since `export/`), and for the default variant its nested
  * `instances`, `explicitModes`, `nestedExplicitModes`, `propertyReferences`,
  * `layout` and `boundVariables`, with layer paths as arrays of layer names.
  * Other components are referenced by `{ name, page }` (plus `componentSet`
@@ -43,19 +45,48 @@ export async function catalogPageFamilies() {
 
 // Figma suffixes component property names with `#<node id>`.
 const propertyName = (name) => String(name).replace(/#[^#]*$/u, '');
-// Layout and bindings keep names and numbers only: no id or key fields. A
-// bound variable `{ collection, variable }` becomes `<collection>/<variable>`
-// (collection names have no slash), which keeps the snapshot under 1 MB.
-const IDENTIFIER_FIELDS = new Set(['id', 'key', 'nodeId', 'fileKey', 'variableId']);
-function publicSafe(value) {
-  if (Array.isArray(value)) return value.map(publicSafe);
-  if (value && typeof value === 'object') {
-    const fields = Object.keys(value);
-    if (fields.length === 2 && typeof value.collection === 'string' && typeof value.variable === 'string') return `${value.collection}/${value.variable}`;
-    return Object.fromEntries(Object.entries(value).filter(([field]) => !IDENTIFIER_FIELDS.has(field)).map(([field, item]) => [field, publicSafe(item)]));
-  }
-  return value;
-}
+// Layout, bindings and mode summaries are copied field by field from the
+// names the export uses today, and any other field throws, so a later export
+// field (`characters`, `name`, `description`, an id) cannot reach the public
+// snapshot. Values are checked too: enums are upper case, colours `#rrggbb`,
+// and a bound variable `{ collection, variable }` becomes
+// `<collection>/<variable>` (collection names have no slash), which keeps the
+// snapshot under 1 MB.
+const fail = (where, problem) => {
+  throw new Error(`${where}: ${problem}; add a field to the snapshot's lists only if it carries no text, id or key`);
+};
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const listOf = (copy) => (value, where) => (Array.isArray(value) ? value.map((item, index) => copy(item, `${where}[${index}]`)) : fail(where, 'expected a list'));
+const typed = (type, test = () => true) => (value, where) => (typeof value === type && test(value) ? value : fail(where, `unexpected value ${JSON.stringify(value)}`));
+const number = typed('number', Number.isFinite);
+const boolean = typed('boolean');
+const enumName = typed('string', (value) => /^[A-Z][A-Z_]*$/u.test(value));
+const name = typed('string');
+const names = listOf(name);
+/** Copy an object whose fields are all in `fields` (field name to copier). */
+const fieldsOf = (fields) => (value, where) => {
+  if (!isObject(value)) fail(where, 'expected an object');
+  return Object.fromEntries(Object.entries(value).map(([field, item]) => (Object.hasOwn(fields, field) ? [field, fields[field](item, `${where}.${field}`)] : fail(where, `unknown export field ${field}`))));
+};
+/** Copy a map keyed by collection name. */
+const collectionsOf = (copy) => (value, where) => (isObject(value) ? Object.fromEntries(Object.entries(value).map(([collection, item]) => [name(collection, where), copy(item, `${where}.${collection}`)])) : fail(where, 'expected an object'));
+const layoutValue = (value, where) => (Array.isArray(value) ? listOf(layoutValue)(value, where) : typeof value === 'string' ? enumName(value, where) : typeof value === 'number' ? number(value, where) : boolean(value, where));
+export const LAYOUT_FIELDS = Object.fromEntries(['type', 'direction', 'width', 'height', 'sizing', 'cornerRadius', 'clipsContent', 'wrap', 'gap', 'padding', 'primarySizing', 'counterSizing', 'align', 'strokeWeight', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight', 'counterGap'].map((field) => [field, layoutValue]));
+const bound = (value, where) => {
+  const fields = isObject(value) ? Object.keys(value).sort().join() : '';
+  return fields === 'collection,variable' ? `${name(value.collection, where)}/${name(value.variable, where)}` : fail(where, `unexpected bound variable ${JSON.stringify(value)}`);
+};
+export const PAINT_FIELDS = { type: enumName, visible: boolean, opacity: number, bound, literal: typed('string', (value) => /^#[0-9a-f]{6}$/u.test(value)) };
+const paints = listOf(fieldsOf(PAINT_FIELDS));
+const BOUND_FIELDS = Object.fromEntries([
+  ...['itemSpacing', 'counterAxisSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight'].map((field) => [field, bound]),
+  ...['fontSize', 'fontFamily', 'fontWeight', 'textRangeFills', 'effects'].map((field) => [field, listOf(bound)]),
+]);
+export const BINDING_FIELDS = { ...BOUND_FIELDS, fills: paints, strokes: paints, textStyle: name };
+const layout = fieldsOf(LAYOUT_FIELDS);
+const bindings = fieldsOf({ ...BINDING_FIELDS, layers: listOf(fieldsOf({ ...BINDING_FIELDS, path: names, node: enumName, visible: boolean })) });
+const nestedModeOverrides = collectionsOf(fieldsOf({ modes: names, count: number }));
+const modeCollections = collectionsOf(fieldsOf({ nodeTypes: listOf(enumName), modes: names }));
 
 /**
  * Layer paths are arrays of layer names (names may contain `/`). Text layers
@@ -70,9 +101,14 @@ function publicSafe(value) {
  * @param {{ path: string[], node?: string }[]} bindingLayers
  */
 function textLayerPaths(bindingLayers) {
+  // Without a node type a TEXT layer would keep its sample-text name.
+  const typed = ({ path, node }) => {
+    if (typeof node !== 'string' || !/^[A-Z][A-Z_]*$/u.test(node)) throw new Error(`layer ${JSON.stringify(path)} has no node type, so a TEXT layer cannot be renamed`);
+  };
   const indexes = new Map();
   const counts = new Map();
   for (const { path, node } of bindingLayers) {
+    typed({ path, node });
     if (node !== 'TEXT') continue;
     const parent = JSON.stringify(path.slice(0, -1));
     const index = counts.get(parent) ?? 0;
@@ -84,6 +120,7 @@ function textLayerPaths(bindingLayers) {
   return (layers) => {
     const seen = new Map();
     return layers.map(({ path, node }) => {
+      typed({ path, node });
       if (node !== 'TEXT') return [...path];
       const key = JSON.stringify(path);
       const occurrence = seen.get(key) ?? 0;
@@ -96,29 +133,43 @@ function textLayerPaths(bindingLayers) {
 }
 
 /**
- * Foundations helpers by name. Several share a full name, so a repeated name
- * whose helpers differ numbers them by content (`<name> [2]`, as `setKey`
- * numbers repeated sets); helpers with identical content share one name.
- * Returns a component id's name and a name's helpers.
+ * Foundations helpers by name. A name several helpers share gets the helper's
+ * size (`<name>@24`, `<name>@24x16`) and, from the second helper of that name
+ * in page order, its position (`<name>@24 [3]`, as `setKey` numbers repeated
+ * sets). The position counts every helper of the name, whatever its size, so
+ * resizing one helper renames only that helper. Returns a component id's name
+ * and whether a name repeats.
  */
 function foundationsNames(entries) {
-  const byName = new Map();
-  for (const entry of entries.filter(({ page }) => page === FOUNDATIONS_PAGE)) (byName.get(entry.name) ?? byName.set(entry.name, []).get(entry.name)).push(entry);
+  const helpers = entries.filter(({ page }) => page === FOUNDATIONS_PAGE);
+  const counts = new Map();
+  for (const { name } of helpers) counts.set(name, (counts.get(name) ?? 0) + 1);
   const ids = new Map();
-  for (const [name, helpers] of byName) {
-    const content = (helper) => JSON.stringify(publicSafe({
-      layout: helper.layout,
-      bindings: helper.boundVariables ?? {},
-      modes: helper.explicitModes ?? [],
-      instances: (helper.instances ?? []).map((instance) => [instance.path, instance.component]),
-    }));
-    const distinct = [...new Set(helpers.map(content))].sort();
-    for (const helper of helpers) {
-      const occurrence = distinct.indexOf(content(helper)) + 1;
-      ids.set(helper.id, occurrence > 1 ? `${name} [${occurrence}]` : name);
+  const seen = new Map();
+  for (const helper of helpers) {
+    if (counts.get(helper.name) === 1) {
+      ids.set(helper.id, helper.name);
+      continue;
     }
+    const occurrence = (seen.get(helper.name) ?? 0) + 1;
+    seen.set(helper.name, occurrence);
+    const { width, height } = helper.layout ?? {};
+    const sized = `${helper.name}@${width === height ? width : `${width}x${height}`}`;
+    ids.set(helper.id, occurrence > 1 ? `${sized} [${occurrence}]` : sized);
   }
-  return { ids, distinct: (name) => new Set(byName.get(name)?.map(({ id }) => ids.get(id))).size };
+  return { ids, repeats: (name) => counts.get(name) > 1 };
+}
+
+/**
+ * Foundations references the export cannot tie to one helper: a repeated
+ * name with no component id, written `foundations/<name> [?]`. The script
+ * lists them, and the parity test reports them until a refresh resolves them.
+ */
+export function unidentifiedReferences(snapshot) {
+  return Object.entries(snapshot.families).flatMap(([family, sets]) => sets.flatMap((set) => [
+    ...set.componentProperties.flatMap(({ name, default: value, preferred = [] }) => [value, ...preferred].filter((of) => typeof of === 'string' && of.endsWith(' [?]')).map((of) => `${family}/${setKey(set)} componentProperty:${name} ${of}`)),
+    ...set.instances.filter(({ of }) => of?.endsWith(' [?]')).map(({ path, of }) => `${family}/${setKey(set)} instance ${path.join(' > ')} ${of}`),
+  ]));
 }
 
 /**
@@ -134,8 +185,8 @@ export function reduceLibraryExport(exports, pageFamilies) {
   /**
    * A component reference as `<family>/<set or component name>`,
    * `foundations/<helper name>` or `lucide/<icon>`. A Foundations reference
-   * needs the component id (`id`, from an instance) when helpers sharing its
-   * name differ; without one it is `foundations/<name> [?]`.
+   * needs the component id when helpers share its name; without one it is
+   * `foundations/<name> [?]`.
    */
   const of = (reference, id) => {
     if (!reference) return null;
@@ -143,7 +194,7 @@ export function reduceLibraryExport(exports, pageFamilies) {
     if (reference.page === LUCIDE_PAGE) return `lucide/${name.split('/').pop().trim()}`;
     if (reference.page === FOUNDATIONS_PAGE) {
       if (foundations.ids.has(id)) return `foundations/${foundations.ids.get(id)}`;
-      return `foundations/${foundations.distinct(name) > 1 ? `${name} [?]` : name}`;
+      return `foundations/${foundations.repeats(name) ? `${name} [?]` : name}`;
     }
     return pageFamilies[reference.page] ? `${pageFamilies[reference.page]}/${name}` : null;
   };
@@ -154,8 +205,8 @@ export function reduceLibraryExport(exports, pageFamilies) {
     if (!family) throw new Error(`${entry.page}: no catalog family has this page's name`);
     const bindingLayers = entry.boundVariables?.layers ?? [];
     const layerPaths = textLayerPaths(bindingLayers);
-    // A swap's default is listed without an id: take it from the default variant's instance bound to the property, when that instance shows the default.
-    const swapped = (property) => entry.instances.find(({ boundTo, component }) => boundTo?.mainComponent === property.name && component?.name === property.default?.name)?.componentId;
+    // A swap default's id is `defaultId` in exports since the extractor in `export/`; older exports take it from the default variant's instance bound to the property, when that instance shows the default.
+    const swapped = (property) => property.defaultId ?? entry.instances.find(({ boundTo, component }) => boundTo?.mainComponent === property.name && component?.name === property.default?.name)?.componentId;
     const componentProperties = entry.componentProperties.map((property) => {
       if (!PROPERTY_TYPES.has(property.type)) throw new Error(`${entry.name}: unknown component property type ${property.type}`);
       const preferred = (property.preferred ?? []).map(of).filter(Boolean);
@@ -184,29 +235,29 @@ export function reduceLibraryExport(exports, pageFamilies) {
       }))).sort(byJson),
       // Modes set inside nested instances (`override` when they differ from the instanced component), and per collection the modes overridden there across every variant.
       ...(entry.nestedExplicitModes?.length ? { nestedModes: numberRepeatedPaths(zip(entry.nestedExplicitModes, layerPaths).map(([mode, path]) => ({ path, collection: mode.collection, mode: mode.mode, override: mode.override })), byCollection).sort(byJson) } : {}),
-      ...(entry.nestedModeOverrides ? { nestedModeOverrides: entry.nestedModeOverrides } : {}),
-      ...(entry.explicitModeCollections ? { modeCollections: entry.explicitModeCollections } : {}),
-      ...(entry.controlCollections?.length ? { controls: [...entry.controlCollections].sort() } : {}),
-      layout: publicSafe(entry.layout),
-      bindings: publicSafe({ ...entry.boundVariables, ...(bindingLayers.length ? { layers: numberRepeatedPaths(zip(bindingLayers, layerPaths).map(([layer, path]) => ({ ...layer, path }))) } : {}) }),
+      ...(entry.nestedModeOverrides ? { nestedModeOverrides: nestedModeOverrides(entry.nestedModeOverrides, `${entry.name} nestedModeOverrides`) } : {}),
+      ...(entry.explicitModeCollections ? { modeCollections: modeCollections(entry.explicitModeCollections, `${entry.name} explicitModeCollections`) } : {}),
+      ...(entry.controlCollections?.length ? { controls: names(entry.controlCollections, `${entry.name} controlCollections`).sort() } : {}),
+      layout: layout(entry.layout, `${entry.name} layout`),
+      bindings: bindings({ ...entry.boundVariables, ...(bindingLayers.length ? { layers: numberRepeatedPaths(zip(bindingLayers, layerPaths).map(([layer, path]) => ({ ...layer, path }))) } : {}) }, `${entry.name} boundVariables`),
     };
     (families[family] ??= []).push(set);
   }
-  for (const sets of Object.values(families)) numberRepeatedNames(sets);
-  return { format: SNAPSHOT_FORMAT, families: Object.fromEntries(Object.entries(families).sort(([left], [right]) => compareText(left, right))) };
+  return { format: SNAPSHOT_FORMAT, families: Object.fromEntries(Object.entries(families).sort(([left], [right]) => compareText(left, right)).map(([family, sets]) => [family, numberRepeatedNames(sets)])) };
 }
 
 /**
- * Sort sets by name, then content, and number repeated names from 2 in
- * `occurrence`, so the comparison keys them apart (`<name> [2]`).
+ * Number repeated names from 2 in `occurrence` by page order, so the
+ * comparison keys them apart (`<name> [2]`) and editing one leaves the
+ * others' keys alone, then sort by name.
  */
 function numberRepeatedNames(sets) {
-  sets.sort((left, right) => compareText(left.name, right.name) || byJson(left, right));
-  sets.forEach((set, index) => {
-    let occurrence = 1;
-    while (sets[index - occurrence]?.name === set.name) occurrence += 1;
-    if (occurrence > 1) sets[index] = { name: set.name, occurrence, ...set };
-  });
+  const seen = new Map();
+  return sets.map((set) => {
+    const occurrence = (seen.get(set.name) ?? 0) + 1;
+    seen.set(set.name, occurrence);
+    return occurrence > 1 ? { name: set.name, occurrence, ...set } : set;
+  }).sort((left, right) => compareText(left.name, right.name) || (left.occurrence ?? 1) - (right.occurrence ?? 1));
 }
 
 /** The name the comparison keys a set by. */
@@ -320,7 +371,12 @@ export function structureFromSets(resolvedSets) {
       })).sort(byJson),
     });
   }
-  for (const sets of Object.values(families)) sets.sort((left, right) => compareText(left.name, right.name));
+  for (const [family, sets] of Object.entries(families)) {
+    sets.sort((left, right) => compareText(left.name, right.name));
+    // The library's repeats are numbered by page order, which the plan cannot match.
+    const repeated = sets.find((set, index) => sets[index - 1]?.name === set.name);
+    if (repeated) throw new Error(`${family}: the plan has more than one set named ${repeated.name}`);
+  }
   return { format: SNAPSHOT_FORMAT, families };
 }
 
@@ -369,12 +425,15 @@ export function compareStructure(plan, snapshot, { families = Object.keys(plan.f
 /**
  * Split differences into those an exception excuses and those it does not,
  * and list exceptions that excuse nothing. An exception matches a
- * difference's family and field, and its set when it names one.
+ * difference's family and field, its set when it names one, and the exact
+ * `library` and `generator` values it pins, so it stops matching once the
+ * difference changes.
  */
 export function applyExceptions(differences, exceptions) {
   const used = new Set();
+  const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
   const remaining = differences.filter((difference) => {
-    const index = exceptions.findIndex(({ family, set, field }) => family === difference.family && field === difference.field && (set === undefined || set === difference.set));
+    const index = exceptions.findIndex(({ family, set, field, library, generator }) => family === difference.family && field === difference.field && (set === undefined || set === difference.set) && same(library, difference.library) && same(generator, difference.generator));
     if (index >= 0) used.add(index);
     return index < 0;
   });
@@ -388,5 +447,8 @@ if (import.meta.main) {
     process.exit(2);
   }
   const exports = await Promise.all(files.map(async (file) => parseJsonStrict(await readFile(file, 'utf8'))));
-  process.stdout.write(`${JSON.stringify(reduceLibraryExport(exports, await catalogPageFamilies()), null, 2)}\n`);
+  const snapshot = reduceLibraryExport(exports, await catalogPageFamilies());
+  const unidentified = unidentifiedReferences(snapshot);
+  if (unidentified.length) console.error(`${unidentified.length} Foundations references name a helper the export cannot identify:\n  ${unidentified.join('\n  ')}`);
+  process.stdout.write(`${JSON.stringify(snapshot, null, 2)}\n`);
 }
