@@ -47,6 +47,14 @@ Read the nearest local `AGENTS.md` when one exists.
 - Every test passes on this machine before a pull request is opened or
   updated: the session that pushes commits, merges `origin/main` and runs
   `pnpm verify`, and every task passes in that one run. No task is retried.
+- A pass adds a `Verified locally` commit; the pre-push hook (copied into
+  the clone's hooks folder at `pnpm install`) refuses a tip without it or the
+  last fetched `main`, and CI's first job fails a pull request head without
+  it. Any new commit, a merge of main included, needs a new run.
+- When `pnpm verify` cannot pass, fix the failing task first in its own pull
+  request. `git push --no-verify` only backs up a branch with no PR.
+  `git config muxui.gate off` turns the gate off for a clone; see
+  `tooling/audits/repository-policy/README.md`, "The gate".
 - Lanes and subagents never run it. While working they run one scoped check
   for what changed: `pnpm check`, or `pnpm verify --only <task>`.
 - Every test file or shard answers within two minutes; `pnpm verify` stops and

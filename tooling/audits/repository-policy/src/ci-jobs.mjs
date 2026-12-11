@@ -69,10 +69,14 @@ const FILE_LIMITS = Object.freeze({
   'tooling/generators/figma/test/measure-browser.test.mjs': LIMITS.figmaMeasure,
 });
 /**
- * Files a local run runs one at a time before the pool: code-block-highlight holds a time budget that failed once
- * under load and passed alone. In CI each is an ordinary task.
+ * Files a local run runs one at a time before the pool. code-block-highlight holds a time budget that failed under
+ * load and passed alone. The Figma Chrome measurements are the slowest file here (64-76 s alone) and reached the
+ * two-minute limit inside the pool on a busy machine. In CI each is an ordinary task.
  */
-const LOCAL_EXCLUSIVE_FILES = new Set(['packages/react/test/code-block-highlight.test.mjs']);
+const LOCAL_EXCLUSIVE_FILES = new Set([
+  'packages/react/test/code-block-highlight.test.mjs',
+  'tooling/generators/figma/test/measure-browser.test.mjs',
+]);
 
 /**
  * The only MUXUI_* variables a child inherits: the Chromium build and the consumer Node. Every other one is what the

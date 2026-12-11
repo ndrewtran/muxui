@@ -34,10 +34,38 @@ env:
 # node-26-consumer leaves out one run, whose branch had an extra eight-minute
 # step this workflow does not have.
 # These are interim limits: they fall to two minutes when the jobs are split.
+# The verified job is not from that sample: it reads one commit, so it already
+# has the two-minute limit.
 jobs:
+  # The gate: a pull request's head commit must be the proof commit `pnpm verify`
+  # adds, whose Verified-tree trailer names its tree. It reads the pull request's
+  # head, not the merge commit. Every other job needs it, so an unverified head
+  # runs nothing else. A push or a manual run passes it.
+  verified:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Require a local pass for the head commit
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tree=$(git rev-parse "$HEAD_SHA^{tree}")
+          trailer=$(git log -1 --format='%(trailers:key=Verified-tree,valueonly,separator=)' "$HEAD_SHA")
+          if [ "$trailer" != "$tree" ]; then
+            echo 'Run pnpm verify and push the commit it adds; see The gate in tooling/audits/repository-policy/README.md'
+            exit 1
+          fi
+
   # Generates every projection once, in dependency order, proves the tree is
   # still clean, and hands the git-ignored output to every other job as one tar.
   generate:
+    needs: verified
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
@@ -274,8 +302,9 @@ jobs:
         run: node tooling/audits/repository-policy/src/release-node-consumer.mjs "$CANDIDATE_DIR"
 
   # The single aggregate status: passes only when every job above passed. A
-  # failed, cancelled, or skipped job fails it. `run` needs `generate`, so a
-  # generate job that did not pass leaves `run` skipped and fails this too.
+  # failed, cancelled, or skipped job fails it. `run` needs `generate`, which
+  # needs `verified`, so either one not passing leaves `run` skipped and fails
+  # this too.
   check:
     needs: run
     if: always()
