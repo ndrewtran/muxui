@@ -69,8 +69,12 @@ function observeListBoxSelection(root, selectionMode) {
     controls = null;
   };
 
+  // Motion renders a stopped animation's value on its next frame, over any
+  // inline write. Finishing it instead lands on the identity transform, which
+  // with the destination's box is where settling puts the indicator.
   const settle = (target) => {
-    stop();
+    controls?.complete();
+    controls = null;
     if (target) {
       setDestination(indicator, target);
       currentTarget = target;
@@ -159,7 +163,6 @@ function observeListBoxSelection(root, selectionMode) {
       root.removeAttribute(READY_ATTRIBUTE);
       const option = selectedOption(root);
       currentKey = optionKey(option);
-      controls?.complete?.();
       settle(geometry(root, option));
     } else {
       root.setAttribute(READY_ATTRIBUTE, 'true');

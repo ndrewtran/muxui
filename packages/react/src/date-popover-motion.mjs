@@ -55,9 +55,11 @@ export function DatePopoverMotion({ children, placement, triggerRef: requestedTr
   const phaseRef = React.useRef(null);
   const animationIdRef = React.useRef(0);
 
+  // Motion finishes a completed animation on its next frame; stopping it as
+  // well would hold it where it was instead.
   const settle = React.useCallback((controls, complete = false) => {
     if (complete) controls?.complete();
-    controls?.stop();
+    else controls?.stop();
     if (controlsRef.current === controls) controlsRef.current = null;
   }, []);
 

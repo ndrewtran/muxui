@@ -74,8 +74,12 @@ function observeMenuFocus(root, triggerNode) {
     controls = null;
   };
 
+  // Motion renders a stopped animation's value on its next frame, over any
+  // inline write. Finishing it instead lands on the identity transform, which
+  // with the destination's box is where settling puts the focus overlay.
   const settle = (target) => {
-    stop();
+    controls?.complete();
+    controls = null;
     if (target) {
       setDestination(indicator, target);
       currentTarget = target;
