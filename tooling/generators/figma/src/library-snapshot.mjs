@@ -43,11 +43,17 @@ export async function catalogPageFamilies() {
 
 // Figma suffixes component property names with `#<node id>`.
 const propertyName = (name) => String(name).replace(/#[^#]*$/u, '');
-// Layout and bindings keep names and numbers only: no id or key fields.
+// Layout and bindings keep names and numbers only: no id or key fields. A
+// bound variable `{ collection, variable }` becomes `<collection>/<variable>`
+// (collection names have no slash), which keeps the snapshot under 1 MB.
 const IDENTIFIER_FIELDS = new Set(['id', 'key', 'nodeId', 'fileKey', 'variableId']);
 function publicSafe(value) {
   if (Array.isArray(value)) return value.map(publicSafe);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([field]) => !IDENTIFIER_FIELDS.has(field)).map(([field, item]) => [field, publicSafe(item)]));
+  if (value && typeof value === 'object') {
+    const fields = Object.keys(value);
+    if (fields.length === 2 && typeof value.collection === 'string' && typeof value.variable === 'string') return `${value.collection}/${value.variable}`;
+    return Object.fromEntries(Object.entries(value).filter(([field]) => !IDENTIFIER_FIELDS.has(field)).map(([field, item]) => [field, publicSafe(item)]));
+  }
   return value;
 }
 

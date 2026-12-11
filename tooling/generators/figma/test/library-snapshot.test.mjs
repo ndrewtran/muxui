@@ -51,7 +51,14 @@ test('the library export reduces to names and structure', () => {
   assert.deepEqual(button.nestedModeOverrides, { 'Icon size': { modes: ['Small'], count: 2 } });
   assert.deepEqual(button.controls, ['Icon colour', 'Icon size']);
   assert.deepEqual(button.layout, { type: 'COMPONENT', direction: 'HORIZONTAL', gap: 8, padding: [0, 12, 0, 12], width: 80, height: 32 });
-  assert.deepEqual(button.bindings.layers.map(({ path }) => path), ['text[0]', 'text[1]']);
+  assert.deepEqual(button.bindings, {
+    fills: [{ type: 'SOLID', bound: 'Colour/action/background' }],
+    itemSpacing: 'Size/layout/group-gap',
+    layers: [
+      { path: 'text[0]', node: 'TEXT', fills: [{ type: 'SOLID', bound: 'Colour/content/default' }], textStyle: 'Strong/S' },
+      { path: 'text[1]', node: 'TEXT', fills: [{ type: 'SOLID', literal: '#000000' }] },
+    ],
+  });
   assert.equal('privateReason' in button || 'description' in button, false);
   assert.deepEqual(snapshot.families.tabs.map((set) => [setKey(set), set.private, set.kind]), [
     ['.Tabs overflow arrow', true, 'set'],
