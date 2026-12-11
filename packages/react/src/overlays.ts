@@ -1401,6 +1401,8 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     // trigger's own press.
     const open = (immediate?: boolean) => {
       if (disabledRef.current) return;
+      // A new request supersedes a close reported to a consumer that never applied the open before it.
+      if (!openRef.current) lastReportedRef.current = undefined;
       const { delay } = delaysRef.current;
       const warm = previewRegistry.warm;
       // As React Aria does, a preview starting to open closes the unrelated ones at once, before its delay.
