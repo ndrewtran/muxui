@@ -18,7 +18,10 @@ function privacyProblems(snapshot) {
     if (Array.isArray(value)) return value.forEach((item, index) => visit(item, `${at}[${index}]`));
     if (value && typeof value === 'object') {
       if (value.node === 'TEXT' && !/(?:^|\/)text\[\d+\]$/u.test(value.path)) problems.push(`${at}: TEXT layer path ${value.path}`);
-      return Object.entries(value).forEach(([field, item]) => visit(item, `${at}.${field}`));
+      return Object.entries(value).forEach(([field, item]) => {
+        visit(field, `${at} key`);
+        visit(item, `${at}.${field}`);
+      });
     }
     if (typeof value !== 'string') return;
     for (const [pattern, what] of [[/\d+:\d+/u, 'node id'], [/[0-9a-f]{40}/u, 'component key'], [/VariableID/u, 'variable id'], [/https?:|www\./u, 'URL'], [/@/u, 'address']]) {
@@ -81,9 +84,10 @@ test('the snapshot keeps no sample text, ids, keys or file key', () => {
   assert.deepEqual(textLayerNames.sort(), ['Card 4242 4242 4242 4242', 'Sample Person', 'Sample Person']);
   for (const leak of [...textLayerNames, sample.fileKey, sample.fileName, 'Sample description']) assert.ok(!text.includes(leak), leak);
   // The check itself catches a leaked text layer name and an id.
-  assert.deepEqual(privacyProblems({ layers: [{ path: 'Body/Sample Person', node: 'TEXT' }, { path: 'I10:2;3:4', node: 'FRAME' }] }), [
+  assert.deepEqual(privacyProblems({ layers: [{ path: 'Body/Sample Person', node: 'TEXT' }, { path: 'I10:2;3:4', node: 'FRAME' }], 'Label#1:50': {} }), [
     'snapshot.layers[0]: TEXT layer path Body/Sample Person',
     'snapshot.layers[1].path: node id in I10:2;3:4',
+    'snapshot key: node id in Label#1:50',
   ]);
 });
 

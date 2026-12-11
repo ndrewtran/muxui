@@ -60,8 +60,9 @@ function publicSafe(value) {
 /**
  * Text layers are named after their sample text, so a TEXT layer's own path
  * segment becomes `text[n]`: its index among the TEXT layers under the same
- * parent, in the order the entry first lists them. Same-named TEXT siblings
- * cannot be told apart by path and share an index.
+ * parent, in the order the entry first lists them (bindings first: they list
+ * every bound layer in layer order). Same-named TEXT siblings cannot be told
+ * apart by path and share an index.
  * @param {{ path: string[], node?: string }[]} layers every layer the entry lists, in order
  */
 function textLayerNames(layers) {
@@ -103,8 +104,8 @@ export function reduceLibraryExport(exports, pageFamilies) {
     if (!family) throw new Error(`${entry.page}: no catalog family has this page's name`);
     const bindingLayers = entry.boundVariables?.layers ?? [];
     const layerPath = textLayerNames([
-      ...entry.propertyReferences,
       ...bindingLayers,
+      ...entry.propertyReferences,
       ...entry.explicitModes,
       ...entry.componentProperties.flatMap(({ layers = [] }) => layers.map(({ path, field }) => ({ path, node: field === 'characters' ? 'TEXT' : undefined }))),
     ]);
