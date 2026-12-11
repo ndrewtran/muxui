@@ -75,7 +75,7 @@
               "muxui-button",
               "muxui-activity__chevron"
             ],
-            "of": "foundations/Icon / muxui-activity__chevron"
+            "of": "foundations/Icon / muxui-activity__chevron@24 [2]"
           },
           {
             "path": [
@@ -88,7 +88,7 @@
               "muxui-activity__item-summary",
               "muxui-activity__item-chevron"
             ],
-            "of": "foundations/Icon / muxui-activity__chevron"
+            "of": "foundations/Icon / muxui-activity__chevron@24"
           },
           {
             "path": [
@@ -102,7 +102,7 @@
               "muxui-activity__mark",
               "muxui-activity__mark-icon"
             ],
-            "of": "foundations/Icon / muxui-activity__mark-icon"
+            "of": "foundations/Icon / muxui-activity__mark-icon@24 [4]"
           }
         ],
         "modes": [],
@@ -1292,7 +1292,7 @@
           {
             "name": "Icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / svg [2]"
+            "default": "foundations/Icon / svg@24 [2]"
           },
           {
             "name": "Label",
@@ -1305,7 +1305,7 @@
               "muxui-badge__icon",
               "svg"
             ],
-            "of": "foundations/Icon / svg [2]"
+            "of": "foundations/Icon / svg@24 [2]"
           }
         ],
         "modes": [],
@@ -1477,7 +1477,7 @@
           {
             "name": "Icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / svg"
+            "default": "foundations/Icon / svg@24 [3]"
           },
           {
             "name": "Show title",
@@ -1535,7 +1535,7 @@
               "muxui-banner__icon",
               "svg"
             ],
-            "of": "foundations/Icon / svg"
+            "of": "foundations/Icon / svg@24 [3]"
           },
           {
             "path": [
@@ -2777,7 +2777,7 @@
           {
             "name": "Previous month icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-icon [2]"
+            "default": "foundations/Icon / muxui-icon@24"
           },
           {
             "name": "Month",
@@ -2786,7 +2786,7 @@
           {
             "name": "Next month icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-icon [2]"
+            "default": "foundations/Icon / muxui-icon@24 [2]"
           },
           {
             "name": "Calendar grid",
@@ -2802,7 +2802,7 @@
               "muxui-icon-button__icon",
               "muxui-icon [2]"
             ],
-            "of": "foundations/Icon / muxui-icon [2]"
+            "of": "foundations/Icon / muxui-icon@24 [2]"
           },
           {
             "path": [
@@ -2812,7 +2812,7 @@
               "muxui-icon-button__icon",
               "muxui-icon"
             ],
-            "of": "foundations/Icon / muxui-icon [2]"
+            "of": "foundations/Icon / muxui-icon@24"
           }
         ],
         "modes": [],
@@ -10693,7 +10693,7 @@
               "muxui-checkbox__indicator",
               "muxui-data-diff__selection-icon [2]"
             ],
-            "of": "foundations/Icon / muxui-data-diff__selection-icon"
+            "of": "foundations/Icon / muxui-data-diff__selection-icon@24"
           },
           {
             "path": [
@@ -10706,7 +10706,7 @@
               "muxui-checkbox__indicator",
               "muxui-data-diff__selection-icon [3]"
             ],
-            "of": "foundations/Icon / muxui-data-diff__selection-icon"
+            "of": "foundations/Icon / muxui-data-diff__selection-icon@24"
           },
           {
             "path": [
@@ -10719,7 +10719,7 @@
               "muxui-checkbox__indicator",
               "muxui-data-diff__selection-icon"
             ],
-            "of": "foundations/Icon / muxui-data-diff__selection-icon"
+            "of": "foundations/Icon / muxui-data-diff__selection-icon@24"
           },
           {
             "path": [
@@ -10732,7 +10732,7 @@
               "muxui-checkbox__indicator",
               "muxui-data-diff__selection-icon"
             ],
-            "of": "foundations/Icon / muxui-data-diff__selection-icon"
+            "of": "foundations/Icon / muxui-data-diff__selection-icon@24"
           }
         ],
         "modes": [],
@@ -12501,7 +12501,7 @@
               "muxui-icon-button__icon",
               "muxui-icon"
             ],
-            "of": "foundations/Icon / muxui-icon"
+            "of": "foundations/Icon / muxui-icon@24 [3]"
           }
         ],
         "modes": [],
@@ -12990,7 +12990,7 @@
               "muxui-icon-button__icon",
               "muxui-icon"
             ],
-            "of": "foundations/Icon / muxui-icon"
+            "of": "foundations/Icon / muxui-icon@24 [3]"
           }
         ],
         "modes": [],
@@ -14224,7 +14224,7 @@
               "muxui-disclosure__trigger",
               "muxui-disclosure__trigger-icon [2]"
             ],
-            "of": "foundations/Icon / muxui-disclosure__trigger-icon"
+            "of": "foundations/Icon / muxui-disclosure__trigger-icon@24"
           },
           {
             "path": [
@@ -14233,7 +14233,7 @@
               "muxui-disclosure__trigger",
               "muxui-disclosure__trigger-icon"
             ],
-            "of": "foundations/Icon / muxui-disclosure__trigger-icon"
+            "of": "foundations/Icon / muxui-disclosure__trigger-icon@24"
           }
         ],
         "modes": [],
@@ -15896,7 +15896,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#2b2826"
+                  "literal": "#dad7d6"
                 }
               ]
             },
@@ -15908,7 +15908,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#2b2826"
+                  "literal": "#dad7d6"
                 }
               ]
             }
@@ -15947,7 +15947,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#2b2826"
+                  "literal": "#dad7d6"
                 }
               ]
             },
@@ -15959,7 +15959,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#2b2826"
+                  "literal": "#dad7d6"
                 }
               ]
             }
@@ -15998,7 +15998,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#dad7d6"
+                  "literal": "#2b2826"
                 }
               ]
             },
@@ -16010,7 +16010,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#dad7d6"
+                  "literal": "#2b2826"
                 }
               ]
             }
@@ -16049,7 +16049,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#dad7d6"
+                  "literal": "#2b2826"
                 }
               ]
             },
@@ -16061,7 +16061,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#dad7d6"
+                  "literal": "#2b2826"
                 }
               ]
             }
@@ -16116,7 +16116,7 @@
           {
             "name": "Icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / svg"
+            "default": "foundations/Icon / svg@24"
           }
         ],
         "instances": [
@@ -16126,7 +16126,7 @@
               "muxui-icon-button__icon",
               "svg"
             ],
-            "of": "foundations/Icon / svg"
+            "of": "foundations/Icon / svg@24"
           }
         ],
         "modes": [
@@ -16860,7 +16860,7 @@
           {
             "name": "Previous icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-lightbox__navigation-icon"
+            "default": "foundations/Icon / muxui-lightbox__navigation-icon@24"
           },
           {
             "name": "Show next",
@@ -16870,7 +16870,7 @@
           {
             "name": "Next icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-lightbox__navigation-icon"
+            "default": "foundations/Icon / muxui-lightbox__navigation-icon@24 [2]"
           },
           {
             "name": "Close icon",
@@ -16911,7 +16911,7 @@
               "muxui-icon-button__icon",
               "muxui-lightbox__navigation-icon [2]"
             ],
-            "of": "foundations/Icon / muxui-lightbox__navigation-icon"
+            "of": "foundations/Icon / muxui-lightbox__navigation-icon@24 [2]"
           },
           {
             "path": [
@@ -16920,7 +16920,7 @@
               "muxui-icon-button__icon",
               "muxui-lightbox__navigation-icon"
             ],
-            "of": "foundations/Icon / muxui-lightbox__navigation-icon"
+            "of": "foundations/Icon / muxui-lightbox__navigation-icon@24"
           }
         ],
         "modes": [],
@@ -19271,7 +19271,7 @@
           {
             "name": "Decrement icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-number-field__stepper-icon [2]"
+            "default": "foundations/Icon / muxui-number-field__stepper-icon@24"
           },
           {
             "name": "Value",
@@ -19280,7 +19280,7 @@
           {
             "name": "Increment icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-number-field__stepper-icon"
+            "default": "foundations/Icon / muxui-number-field__stepper-icon@24 [2]"
           },
           {
             "name": "Show description",
@@ -19314,7 +19314,7 @@
               "muxui-icon-button__icon",
               "muxui-number-field__stepper-icon [2]"
             ],
-            "of": "foundations/Icon / muxui-number-field__stepper-icon"
+            "of": "foundations/Icon / muxui-number-field__stepper-icon@24 [2]"
           },
           {
             "path": [
@@ -19325,7 +19325,7 @@
               "muxui-icon-button__icon",
               "muxui-number-field__stepper-icon"
             ],
-            "of": "foundations/Icon / muxui-number-field__stepper-icon [2]"
+            "of": "foundations/Icon / muxui-number-field__stepper-icon@24"
           }
         ],
         "modes": [],
@@ -20402,7 +20402,7 @@
             "path": [
               "muxui-progress-circle__track"
             ],
-            "of": "foundations/Icon / muxui-progress-circle__track [4]"
+            "of": "foundations/Icon / muxui-progress-circle__track@48 [5]"
           }
         ],
         "modes": [],
@@ -20534,7 +20534,7 @@
           {
             "name": "Model arrow",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-icon [2]"
+            "default": "foundations/Icon / muxui-icon@24 [4]"
           },
           {
             "name": "Send icon",
@@ -20591,7 +20591,7 @@
               "muxui-select__trigger",
               "muxui-select__arrow"
             ],
-            "of": "foundations/Icon / muxui-icon [2]"
+            "of": "foundations/Icon / muxui-icon@24 [4]"
           }
         ],
         "modes": [],
@@ -21426,7 +21426,7 @@
           {
             "name": "Previous month icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-icon [2]"
+            "default": "foundations/Icon / muxui-icon@24"
           },
           {
             "name": "Month",
@@ -21435,7 +21435,7 @@
           {
             "name": "Next month icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-icon [2]"
+            "default": "foundations/Icon / muxui-icon@24 [2]"
           },
           {
             "name": "Calendar grid",
@@ -21451,7 +21451,7 @@
               "muxui-icon-button__icon",
               "muxui-icon [2]"
             ],
-            "of": "foundations/Icon / muxui-icon [2]"
+            "of": "foundations/Icon / muxui-icon@24 [2]"
           },
           {
             "path": [
@@ -21461,7 +21461,7 @@
               "muxui-icon-button__icon",
               "muxui-icon"
             ],
-            "of": "foundations/Icon / muxui-icon [2]"
+            "of": "foundations/Icon / muxui-icon@24"
           }
         ],
         "modes": [],
@@ -24635,7 +24635,7 @@
               "muxui-select-native",
               "Native select indicator"
             ],
-            "of": "foundations/Icon / Native select indicator"
+            "of": "foundations/Icon / Native select indicator@24"
           }
         ],
         "modes": [],
@@ -27570,7 +27570,7 @@
           {
             "name": "Sort icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-icon [2]"
+            "default": "foundations/Icon / muxui-icon@24 [4]"
           },
           {
             "name": "Column 2",
@@ -27611,7 +27611,7 @@
               "Reserved SVG viewport / Table sort",
               "muxui-icon"
             ],
-            "of": "foundations/Icon / muxui-icon [2]"
+            "of": "foundations/Icon / muxui-icon@24 [4]"
           }
         ],
         "modes": [],
@@ -28043,7 +28043,7 @@
             "path": [
               "Icon / muxui-icon"
             ],
-            "of": "foundations/Icon / muxui-icon [2]"
+            "of": "foundations/Icon / muxui-icon@24"
           }
         ],
         "modes": [],
@@ -29722,7 +29722,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#5f5954"
+                  "literal": "#f2f1f0"
                 }
               ]
             }
@@ -29761,7 +29761,7 @@
               "strokes": [
                 {
                   "type": "SOLID",
-                  "literal": "#f2f1f0"
+                  "literal": "#5f5954"
                 }
               ]
             }
@@ -29826,7 +29826,7 @@
           {
             "name": "Bold icon",
             "type": "INSTANCE_SWAP",
-            "default": "foundations/Icon / muxui-text-editor__icon [5]"
+            "default": "foundations/Icon / muxui-text-editor__icon@24"
           },
           {
             "name": "Document content",
@@ -29864,7 +29864,7 @@
               "muxui-icon-button__icon",
               "muxui-text-editor__icon [2]"
             ],
-            "of": "foundations/Icon / muxui-text-editor__icon [3]"
+            "of": "foundations/Icon / muxui-text-editor__icon@24 [2]"
           },
           {
             "path": [
@@ -29874,7 +29874,7 @@
               "muxui-icon-button__icon",
               "muxui-text-editor__icon [3]"
             ],
-            "of": "foundations/Icon / muxui-text-editor__icon [4]"
+            "of": "foundations/Icon / muxui-text-editor__icon@24 [3]"
           },
           {
             "path": [
@@ -29884,7 +29884,7 @@
               "muxui-icon-button__icon",
               "muxui-text-editor__icon [4]"
             ],
-            "of": "foundations/Icon / muxui-text-editor__icon [3]"
+            "of": "foundations/Icon / muxui-text-editor__icon@24 [4]"
           },
           {
             "path": [
@@ -29894,7 +29894,7 @@
               "muxui-icon-button__icon",
               "muxui-text-editor__icon [5]"
             ],
-            "of": "foundations/Icon / muxui-text-editor__icon [3]"
+            "of": "foundations/Icon / muxui-text-editor__icon@24 [5]"
           },
           {
             "path": [
@@ -29904,7 +29904,7 @@
               "muxui-icon-button__icon",
               "muxui-text-editor__icon [6]"
             ],
-            "of": "foundations/Icon / muxui-text-editor__icon [3]"
+            "of": "foundations/Icon / muxui-text-editor__icon@24 [6]"
           },
           {
             "path": [
@@ -29914,7 +29914,7 @@
               "muxui-icon-button__icon",
               "muxui-text-editor__icon [7]"
             ],
-            "of": "foundations/Icon / muxui-text-editor__icon [3]"
+            "of": "foundations/Icon / muxui-text-editor__icon@24 [7]"
           },
           {
             "path": [
@@ -29924,7 +29924,7 @@
               "muxui-icon-button__icon",
               "muxui-text-editor__icon [8]"
             ],
-            "of": "foundations/Icon / muxui-text-editor__icon"
+            "of": "foundations/Icon / muxui-text-editor__icon@24 [8]"
           },
           {
             "path": [
@@ -29934,7 +29934,7 @@
               "muxui-icon-button__icon",
               "muxui-text-editor__icon"
             ],
-            "of": "foundations/Icon / muxui-text-editor__icon [5]"
+            "of": "foundations/Icon / muxui-text-editor__icon@24"
           }
         ],
         "modes": [],
