@@ -208,10 +208,3 @@ export const readCommitted = committedStore().read;
 export const manifestOf = (artifacts, options = {}) => buildPortfolioManifest({
   publishSet, artifacts, source: { revision: commit, tree }, readCommitted, preparation: { mode: 'full-checks' }, ...options,
 });
-
-/** A release: the tuple, its tarballs, and its manifest, all published from `commit`. */
-export function releaseFixture(options = {}) {
-  const tuple = tupleFixture(options);
-  const artifacts = artifactsOf(tuple);
-  return { tuple, artifacts, manifest: manifestOf(artifacts) };
-}

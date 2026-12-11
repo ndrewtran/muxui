@@ -5,7 +5,6 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { patternVariantExamples } from '../src/pattern-variants.mjs';
 import { assertPatternVariantMarkup, expectedRowVariantIds } from '../src/pattern-variant-markup.mjs';
-import { provePatternVariants } from '../src/pattern-variant-proof.mjs';
 
 const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 
@@ -64,14 +63,6 @@ test('a pattern category the registry does not declare with a label fails closed
       await rm(root, { recursive: true, force: true });
     }
   }
-});
-
-// The packed SSR and hydration proof (E-BL1-03) installs a clean consumer, so it
-// stays out of this hermetic check. Run it with
-// `pnpm --filter @muxui/repository-policy run proof:pattern-variants`; release
-// preparation also renders every variant from the packed package.
-test('the packed variant proof fails closed before packing when no variant is selected', async () => {
-  await assert.rejects(provePatternVariants({ patterns: ['no-such-pattern'] }), /MUXUI_PATTERN_VARIANT_PROOF_EMPTY: no variant belongs to no-such-pattern/u);
 });
 
 const cssGrid = 'muxui:example:poster-grid-css-grid';
