@@ -159,9 +159,7 @@ export async function applierNodes(figma, payload) {
     if (spec.type === 'TEXT') return figma.createText();
     if (spec.type === 'GLYPH' || spec.type === 'INSTANCE') return targetOf(spec).createInstance();
     if (!isSlot(spec)) return figma.createFrame();
-    var slot = variant.createSlot();
-    autoSlots.add(slot.componentPropertyReferences.slotContentId);
-    return slot;
+    return variant.createSlot();
   }
 
   // Absolute children: overlays fill their parent, rings sit outset around it
@@ -237,7 +235,8 @@ export async function applierNodes(figma, payload) {
         error(childId, caught);
       }
     }
-    // Keep tagged children in spec order; untagged children keep their place.
+    // Keep tagged children in spec order by appending them again, which moves
+    // untagged children in front of them.
     var order = node.children.filter(function (child) { return expectedIds.indexOf(tagOf(child)) >= 0 && isOwned(child); }).map(tagOf);
     if (order.join('|') !== expectedIds.filter(function (id) { return nodes.has(id); }).join('|')) {
       for (var o = 0; o < expectedIds.length; o += 1) {
@@ -278,8 +277,11 @@ export async function applierNodes(figma, payload) {
     if (!standalone && !setConflict) {
       try {
         if (!set) {
-          if (!fresh.length) throw new Error('component set has no components to combine');
-          set = figma.combineAsVariants(fresh, page);
+          // A new set, or one removed while its components remain: combine
+          // every component of this batch that no set holds.
+          var loose = ready.filter(function (entry) { return entry[0].parent.type !== 'COMPONENT_SET'; }).map(function (entry) { return entry[0]; });
+          if (!loose.length) throw new Error('component set has no components to combine');
+          set = figma.combineAsVariants(loose, page);
           tag(set, setSpec.id);
           nodes.set(setSpec.id, set);
           set.name = GENERATED + setSpec.name;
@@ -299,7 +301,7 @@ export async function applierNodes(figma, payload) {
       }
     }
     var owner = standalone ? (ready[0] ? ready[0][0] : null) : set;
-    if (setSpec.componentProperties && owner) ensureProperties(owner, setSpec.componentProperties, setSpec.id, false);
+    if (setSpec.componentProperties && owner) ensureProperties(owner, setSpec.componentProperties, setSpec.id);
     for (var r = 0; r < ready.length; r += 1) {
       var entry = ready[r];
       try {
@@ -314,6 +316,5 @@ export async function applierNodes(figma, payload) {
         error(entry[1].id, caught);
       }
     }
-    if (setSpec.componentProperties && owner) ensureProperties(owner, setSpec.componentProperties, setSpec.id, true);
   }
 }
