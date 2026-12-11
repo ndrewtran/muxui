@@ -43,6 +43,10 @@ For a non-rc set, packing also:
 Dispatch it on `main` at the release commit; only a main dry run can be
 promoted. It preflights the four versions against the registry, then reuses
 main's green CI run for the same commit, or runs the full `pnpm release:prepare`.
+Green means every job of that `ci.yml` run passed: the fixed `verified`,
+`generate`, `build-docs` and `node-26-consumer` jobs, every matrix job that
+`ci-jobs.mjs` lists, however many, and `check`. One failed or timed-out job
+sends the dry run down the full path.
 
 ```sh
 gh workflow run npm-publish.yml --ref main -f mode=dry-run \

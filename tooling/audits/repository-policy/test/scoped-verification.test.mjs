@@ -201,7 +201,7 @@ test('repository policy routes navigation and CI paths to the policy check with 
   const reactClosure = dependencyClosure(realPackages, ['@muxui/react']).map(({ name }) => name);
   const policyPaths = [
     'README.md', 'ARCHITECTURE.md', 'LICENSE', '.gitignore', 'docs/releasing.md',
-    'AGENTS.md', '.github/workflows/ci.yml',
+    'AGENTS.md', '.github/workflows/ci.yml', '.github/actions/prepare/action.yml',
     'tests/fixtures/g0.4/corpus.json',
   ];
   for (const path of policyPaths) {

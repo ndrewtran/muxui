@@ -38,56 +38,76 @@ check; a full check runs the forced full Storybook audit.
 
 ## CI
 
-`.github/workflows/ci.yml` runs the same fixed jobs on every pull request, push
-to `main`, and manual dispatch. One `generate` job installs, generates every
-package in dependency order, fails unless the tree is still clean (`git diff
---exit-code` and an empty `git status --porcelain --untracked-files=all`), and
-uploads the git-ignored output as one tar. Every other job needs it: each
-installs, unpacks that tar, then runs its own commands:
+`.github/workflows/ci.yml` runs the same jobs on every pull request, push to
+`main`, and manual dispatch. Shared setup (Node, pnpm, a frozen install, and
+unpacking the generated output and the docs build) is the composite action
+`.github/actions/prepare`.
 
-| Job | Commands |
+| Job | What it does |
 |---|---|
-| `packages` | schema, tokens, catalog, and tooling `test`, then the Tailwind consumer fixture's isolated install and `check` |
-| `apps` | docs, react-playground, and scale `check`, then root `pnpm generate:check` as its own step |
-| `tooling` | repository-policy and figma `check` |
-| `react` | the `@muxui/react` `test`: unit tests and `tsc` |
-| `browser <engine> <n>/2` | the cross-engine React browser tests in Chromium, Firefox, or WebKit |
-| `browser chromium-only <n>/3` | every other React browser test |
-| `browser scale` | Scale's `check:browser` and `check:browser:docs` |
-| `storybook-a11y` | `test/storybook-a11y.test.mjs`, the audit of every family |
-| `storybook` | every other top-level Storybook test, the Block page and typed reference audits among them |
-| `node-26-consumer` | `src/release-prepare.mjs` packs the release candidate on the toolchain's Node 24, then on Node 26.13.1 `src/release-node-consumer.mjs` installs the four tarballs with React into clean npm and pnpm projects, engine-strict, imports every entry, server-renders React, and runs `muxui --help` |
+| `verified` | the gate: a pull request's head must carry its local pass (see "The gate") |
+| `generate` | prints the job matrices and the consumer Node (`node src/ci-jobs.mjs matrix`), giving each WebKit entry Playwright's image as its `container`, generates every package in dependency order, fails unless the tree is still clean (`git diff --exit-code` and an empty `git status --porcelain --untracked-files=all`), and uploads the git-ignored output as one tar |
+| `build-docs` | builds the docs site once and uploads it as one tar |
+| `browser` matrix | the React and Scale browser jobs: Chromium on the runner's Chrome, Firefox from Playwright's build, which each Firefox job restores from the Actions cache (keyed on the `playwright-core` version `packages/react` pins) or installs on a miss, WebKit in Playwright's image, whose tag a test holds to the same pin |
+| `run` matrix | unit files, the named commands (type tests, Scale and playground builds, the Tailwind consumer, generation identity), and the Storybook files |
+| `run-built` matrix | the files and the docs check that read the built docs site, with `MUXUI_DOCS_DIST` set to the downloaded build |
+| `node-26-consumer` | `src/release-prepare.mjs` packs the release candidate on the toolchain's Node 24, then on `CONSUMER_NODE`, which the generate job prints, `src/release-node-consumer.mjs` installs the four tarballs with React into clean npm and pnpm projects, engine-strict, imports every entry, server-renders React, and runs `muxui --help` |
+| `check` | passes only when every other job passed |
 
-`src/browser-test-files.mjs` lists the React browser tests: a file that calls
-the harness's `browserEngines()` is cross-engine, every other file is
-Chromium-only. Each job passes its list to `node --test --test-concurrency=1
---test-shard=<n>/<total>`, which sorts the files and keeps every n-th, so the
-shards of a list never overlap and together run all of it. Chromium uses the
-runner's Chrome; Firefox and WebKit run in Playwright's container image, which
-has their builds and system libraries, and a test holds the image tag to the
-`playwright-core` version `packages/react` pins. The Storybook jobs run with
-`MUXUI_STORYBOOK_AUDIT_EVENT=check:all`, `MUXUI_STORYBOOK_AUDIT_FORCE=1`, and no
-family or story selection.
+A matrix job is a group of tasks from `src/ci-jobs.mjs`, which reads only
+tracked files: each test file is a task per engine (and per `// ci-shards: n`
+shard), and each named command is a task. The module owns how tasks group into
+jobs (`JOB_SHAPES`): a browser job holds up to 23 files and runs them one at a
+time; a unit job (`react`, `packages`, `tooling` or `apps unit`) holds up to 54
+tasks and runs three side by side; a `storybook` job holds up to 18 and a
+`storybook served` job up to 14, one at a time. Each named command and each of
+two files that run alone (the playground browser file and the catalog example
+types) is a job named after itself. No step
+assumes how many jobs a matrix holds. Each matrix job runs `node
+src/run-ci.mjs --job "<name>"`, which runs every task in its own process group and sets every
+task's variables (Storybook audit mode, worker counts, engines), so the job
+passes it only `JOB` and, in `run-built`, `MUXUI_DOCS_DIST`; a test holds that.
+Nothing is retried.
 
-Each job's time limit is its slowest time less its Generate step, times 1.25,
-rounded up to a whole minute, with a floor of 3 minutes. The sample is the last
-40 successful runs of the workflow (26 pull requests and 14 pushes to `main`,
-2026-12-06 to 2026-12-10, each job's latest attempt), when every job still
-generated for itself and restored a pnpm store cache. The `generate` job takes
-the slowest time from a job's start to the end of its Generate step.
-`node-26-consumer` leaves out one run, whose branch had an extra eight-minute
-step the workflow does not have. The `storybook` job's limit is not from the
-sample: the Block page and typed reference audits moved into it from
-`storybook-a11y`, where they took about 200 s, so its 9 minutes is 1.25 times an
-estimated 6 to 7 (its own time in the sample, those audits, and the Storybook
-starts they add). These are interim limits: they fall to two minutes when the
-jobs are split.
+Three limits, each inside the next. `node src/run-ci.mjs --list` prints every
+task's limit on this machine; `CI=1 node src/run-ci.mjs --list` prints CI's.
 
-The aggregate `check` job passes only when `verified` (see "The gate"),
-`generate` and every other job passed; a failed, cancelled, or skipped job
-fails it. The job names other than `verified` and `generate` are `CI_JOBS` in
-`src/release-lineage.mjs`, which the release dry run requires (see below), and
-a test holds that list to the workflow.
+- A task's limit: 90 s for a test file, in every engine, and for a named
+  command. At it the runner stops the task's process group and prints
+  `TIMEOUT <task> <time> (limit of 90.0s reached)`: the file as a whole ran
+  out of time. Node's own `--test-timeout` is 3 s under the file's limit and
+  applies to each test, not the file, so a single hung test usually shows as
+  `TIMEOUT <task> <time> (node's test timeout of 87.0s)` and its log names
+  the test.
+- A job's deadline: 780 s for a pooled job, a single-task job's limit plus 5 s
+  (95 s). At it the runner stops the running tasks (`job deadline reached`) and
+  reports the ones it never started as `NOT RUN`.
+- The workflow's timeout: a matrix job's `timeout-minutes` is its entry's
+  `timeout`, its deadline in whole minutes rounded up plus three for setup and
+  the post-steps (16 minutes for a pooled job, 5 for a single-task one), so the
+  runner names a stalled file before GitHub cancels the job. The fixed jobs:
+  `verified` 2, `generate` 3, `build-docs` 3, `node-26-consumer` 6, `check` 2.
+
+The Node 26 consumer is a fixed job in CI that the runner does not time: only
+its 6-minute job timeout applies there. Its 220 s limit is the local run's.
+
+To read a failed matrix job, open its Tests step. Each task has a `START` line
+and a `PASS`, `FAIL` or `TIMEOUT` line with its time, and a `running:` line
+every 30 s names what is still running. The summary at the end counts the
+results, then prints each failed, timed-out or unstarted task with the last 40
+lines of its log, the slowest tasks, those over the 25 s split target, and the
+longest silence. A failed or cancelled matrix job uploads every task's full
+log as `run-ci-logs-<job>-<attempt>`, kept 3 days. `node src/run-ci.mjs --job
+"<name>"` runs the same job's tasks locally, and `--only <task>` one task.
+
+The generated output and the docs build are named per run attempt and kept 3
+days, so "Re-run failed jobs" reads the earlier attempt's uploads within that
+time. `check` fails on a failed, cancelled (a job that reached its timeout), or
+skipped job; a test runs its script against each of those results. Every job
+name is in `expectedCiJobs()` in `src/release-lineage.mjs`: the fixed
+`verified`, `generate` and `build-docs`, then `ciJobNames()` from the module
+(the matrix jobs, `node-26-consumer` and `check`). The release dry run requires
+all of them (see below), and a test holds that list to the workflow.
 
 ## The local full run
 
@@ -101,10 +121,10 @@ ledger of passed trees and the run logs live in `muxui-verify` under the git
 common directory.
 
 - Each task is its own process group with a limit of twice its CI limit, at
-  most two minutes; at the limit the group is stopped and the task named. No
-  task is retried.
-- The release pack and the syntax highlighter's time budget run alone before
-  the pool. A file that carries `// ci-needs: docs-dist` or
+  most two minutes (the release pack keeps its 220 s); at the limit the group
+  is stopped and the task named. No task is retried.
+- The release pack, the syntax highlighter's time budget and the Figma Chrome
+  measurements run alone before the pool. A file that carries `// ci-needs: docs-dist` or
   `// ci-needs: storybook` gets the one docs build or the one Storybook the
   run starts.
 - A full pass appends the tree to the ledger and adds an empty
@@ -112,10 +132,7 @@ common directory.
   `--no-record` is given or HEAD moved during the run.
 - `--only <task,...>` runs named tasks in the current checkout and never
   records; `--list` prints every task; `--jobs <n>` sets the pool size;
-  `--job <name>` runs one CI job's tasks (not used by CI yet).
-
-CI still runs the jobs above. The job matrices `ci-jobs.mjs` can print are not
-used by the workflow yet.
+  `--job <name>` runs one CI job's tasks, as CI does.
 
 ## The gate
 
@@ -134,8 +151,8 @@ read what a full `pnpm verify` pass leaves:
   for a pushed commit that is not a branch, it says to check out a branch.
 - CI's first job, `verified`, checks out a pull request's head commit (not
   the merge commit) and fails unless its trailer names its tree, printing one
-  line that points here. It reads one commit, so its limit is two minutes,
-  not one from the sample above. `generate` needs it, so an unverified head
+  line that points here. It reads one commit, so its limit is two minutes.
+  `generate` needs it, so an unverified head
   runs nothing else and `check` fails. On a push or a manual run its steps
   are skipped and it passes. It is a signal: a red `check` blocks a merge only
   if `check` is made a required status in the repository's settings, which is
@@ -230,7 +247,7 @@ name.
 `.github/workflows/npm-publish.yml` builds a candidate once. `src/release-lineage.mjs`
 is the part of that workflow that reads GitHub runs and checks the candidate set. A dry
 run asks `main-ci` for the push run of `ci.yml` on `main` at its exact commit. It reuses
-that run only when the run succeeded and every job in `CI_JOBS` has a successful job in
+that run only when the run succeeded and every job in `expectedCiJobs()` has a successful job in
 it; otherwise it runs the full `pnpm release:prepare`. It then verifies its own
 candidate with `prepared` and uploads the tarballs and the manifest. Publish mode
 promotes that dry run without building: `dry-run` verifies the dry run named by

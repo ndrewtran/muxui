@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { pbkdf2 } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { CONSUMER_NODE, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
 import { addProofCommit, clearStaleLock, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir, takeLock, treePassed, verifiedTrailer } from '../src/run-ci.mjs';
 
@@ -83,19 +85,37 @@ test('CI jobs: no empty group, unique names, matrices within GitHub’s cap', ()
   assert.equal(new Set(names).size, names.length);
   for (const [matrix, entries] of Object.entries(ciMatrices(jobs))) assert.ok(entries.length > 0 && entries.length <= MATRIX_CAP, `${matrix} has ${entries.length} jobs`);
   assert.throws(() => ciMatrices(jobs.filter((job) => job.matrix !== 'built')), /CI_MATRIX_EMPTY: no jobs in built/u);
-  // Every task is in one job, and a job holds at most two tasks per lane, one in a WebKit job (its container start
-  // leaves about 66 s), or one task where Storybook starts per job.
+  // Every task is in one job. A browser job runs at most 23 files one at a time, a Storybook served job 14 tasks, a
+  // unit job three lanes; every pooled job stops at the job deadline.
   assert.equal(jobs.flatMap((job) => job.tasks).length, tasks.length);
+  const most = { browser: [23, 1], 'storybook served': [14, 1], storybook: [18, 1], unit: [54, 3] };
   for (const job of jobs) {
-    const webkit = job.engine === 'webkit';
-    assert.ok(job.tasks.length <= (job.group === 'storybook served' || job.tasks[0].single ? 1 : (webkit ? 1 : 2) * job.lanes), job.name);
     // Each task fits inside its job's deadline, which `run-ci --job` enforces.
     for (const task of job.tasks) assert.ok(task.limitMs < job.deadlineMs, `${task.name} in ${job.name}`);
-    if (webkit) assert.deepEqual([job.deadlineMs, ...new Set(job.tasks.map((task) => task.limitMs))], [LIMITS.webkitJobDeadline, LIMITS.webkitTask], job.name);
-    else if (job.matrix === 'browser') assert.equal(job.deadlineMs, LIMITS.jobDeadline, job.name);
+    if (job.tasks[0].single) {
+      assert.deepEqual([job.tasks.length, job.lanes, job.deadlineMs], [1, 1, job.tasks[0].limitMs + 5_000], job.name);
+      continue;
+    }
+    const kind = job.group.startsWith('browser ') ? 'browser' : job.group.startsWith('storybook') ? job.group : 'unit';
+    assert.ok(job.tasks.length <= most[kind][0], `${job.name} holds ${job.tasks.length} tasks`);
+    assert.deepEqual([job.lanes, job.deadlineMs], [most[kind][1], LIMITS.jobDeadline], job.name);
   }
   // A browser job runs one engine, so it restores one browser cache.
   for (const job of jobs.filter((entry) => entry.matrix === 'browser')) assert.equal(new Set(job.tasks.map((task) => task.engine)).size, 1, job.name);
+  // Every file has the one limit, WebKit's included.
+  assert.deepEqual([...new Set(tasks.filter((task) => task.kind === 'file').map((task) => task.limitMs))], [LIMITS.task]);
+});
+
+test('every matrix job carries its timeout in whole minutes: its deadline rounded up, plus three for setup and the log upload', () => {
+  const jobs = ciJobs(tasks);
+  for (const job of jobs.filter((entry) => entry.matrix)) assert.equal(job.timeout, Math.ceil(job.deadlineMs / 60_000) + 3, job.name);
+  // A pooled job (780 s) gets 16 minutes and a job of its own (90 s and 5 s) 5. The Node 26 consumer is in no
+  // matrix: its timeout is ci.yml's own, which the workflow test holds.
+  assert.deepEqual([...new Set(Object.values(ciMatrices(jobs)).flat().map((entry) => entry.timeout))].sort((a, b) => a - b), [5, 16]);
+  assert.deepEqual(jobs.filter((job) => !job.matrix).map((job) => [job.name, job.timeout]), [['node-26-consumer', undefined]]);
+  for (const entries of Object.values(ciMatrices(jobs))) {
+    for (const entry of entries) assert.equal(entry.timeout, jobs.find((job) => job.name === entry.name).timeout, entry.name);
+  }
   // The docs check reads the shared docs build, so CI runs it where the build is downloaded.
   assert.deepEqual(jobs.filter((job) => job.name === 'docs check').map((job) => [job.matrix, job.tasks[0].needs]), [['built', ['docs-dist']]]);
 });
@@ -109,24 +129,20 @@ test('`ci-jobs.mjs matrix` prints the lines ci.yml reads', () => {
   assert.equal(lines['consumer-node'], CONSUMER_NODE);
 });
 
-test('a file with a limit of its own is a CI job of its own, stopped 5 s after that limit', () => {
+test('the playground browser file and the catalog example types are CI jobs of their own, stopped 5 s after their limit', () => {
   const jobs = ciJobs(tasks);
-  const own = {
-    'apps/react-playground/test/browser.test.mjs': LIMITS.playgroundBrowser,
-    'packages/react/test/catalog-examples-types.test.mjs': LIMITS.catalogExamplesTypes,
-    'tooling/generators/figma/test/measure-browser.test.mjs': LIMITS.figmaMeasure,
-  };
-  for (const [path, limitMs] of Object.entries(own)) {
+  const own = ['apps/react-playground/test/browser.test.mjs', 'packages/react/test/catalog-examples-types.test.mjs'];
+  assert.deepEqual(tasks.filter((task) => task.kind === 'file' && task.single).map((task) => task.path).sort(), own);
+  for (const path of own) {
     const task = tasks.find((entry) => entry.path === path);
     const job = jobs.find((entry) => entry.tasks.includes(task));
-    assert.deepEqual([task.limitMs, job.name, job.tasks.length, job.lanes, job.deadlineMs, job.matrix], [limitMs, path, 1, 1, limitMs + 5_000, 'run'], path);
+    assert.deepEqual([task.limitMs, job.name, job.tasks.length, job.lanes, job.deadlineMs, job.matrix], [LIMITS.task, path, 1, 1, LIMITS.task + 5_000, 'run'], path);
   }
-  // Every other file task has the ordinary limit, or WebKit's.
-  for (const task of tasks.filter((entry) => entry.kind === 'file' && !Object.hasOwn(own, entry.path))) assert.ok([LIMITS.task, LIMITS.webkitTask].includes(task.limitMs), task.name);
 });
 
 test('local limits are twice CI’s, at most 120 s, and code-block-highlight runs alone locally', () => {
-  assert.deepEqual([35_000, 55_000, 60_000, 75_000, 120_000, 220_000, 300_000].map(localLimitMs), [70_000, 110_000, 120_000, 120_000, 120_000, 220_000, 300_000]);
+  assert.equal(localLimitMs(LIMITS.task), 120_000);
+  assert.deepEqual([35_000, 60_000, 90_000, 120_000, 220_000, 300_000].map(localLimitMs), [70_000, 120_000, 120_000, 120_000, 220_000, 300_000]);
   assert.deepEqual(tasks.filter((task) => task.exclusive).map((task) => task.name).sort(), ['node-26-consumer', 'packages/react/test/code-block-highlight.test.mjs', 'tooling/generators/figma/test/measure-browser.test.mjs']);
   // In CI it is an ordinary task in the react unit jobs.
   const highlight = ciJobs(tasks).find((job) => job.tasks.some((task) => task.path === 'packages/react/test/code-block-highlight.test.mjs'));
@@ -226,6 +242,26 @@ test('a hung test is named by node’s own timeout before the kill', async (t) =
   assert.match(log, /waits for a frame that never comes/u);
   assert.match(log, /timed out after/u);
   assert.doesNotMatch(log, /stopping process group/u);
+});
+
+const loudTask = { name: 'loud', kind: 'command', cwd: '.', command: 'head -c 400000 /dev/zero | tr "\\0" x; echo; echo end-of-output', needs: [], env: {}, limitMs: 10_000 };
+
+test('a task’s result comes after its whole log is written', async (t) => {
+  const root = scratch(t);
+  // Work on each of libuv's four default threads holds back the log's file writes until after the task has exited,
+  // as a busy runner can; a result reported before the log stream finishes then reads a cut-off or empty log.
+  const busy = Promise.all(Array.from({ length: 4 }, () => promisify(pbkdf2)('x', 'y', 3_000_000, 32, 'sha256')));
+  const result = await runTask(loudTask, { root, logFile: join(root, 'loud.log') });
+  const log = readFileSync(join(root, 'loud.log'), 'utf8');
+  await busy;
+  assert.equal(result.exitCode, 0);
+  assert.ok(log.endsWith('\nend-of-output\n'), `the log ends with the last line printed (it has ${log.length} characters)`);
+});
+
+test('a log that cannot be written still gives the task’s result', async (t) => {
+  const root = scratch(t);
+  const result = await runTask(loudTask, { root, logFile: join(root, 'missing/loud.log') });
+  assert.equal(result.exitCode, 0);
 });
 
 test('at the job deadline the running task is stopped and the rest are named as never started', async (t) => {
