@@ -3,17 +3,17 @@ import { classFrame, classText } from './shared/scenarios.mjs';
 
 const hasRows = (variant) => variant.state !== 'empty';
 const columns = [{ id: 'name', label: 'Name' }, { id: 'email', label: 'Email' }, { id: 'role', label: 'Role' }];
-// One row of each kind the library shows: unchanged, removed, updated (its second column changes), added.
+// One row of each change: removed, updated (its second column changes), added. The library also draws an unchanged
+// row first; it is left out to keep each variant within the applier's script budget.
 const rows = [
-  { id: 'unchanged', label: 'Joan', kind: 'unchanged', values: { name: 'Joan', email: 'joan@example.com', role: 'Owner' } },
   { id: 'removed', label: 'Ada', kind: 'removed', values: { name: 'Ada', email: 'ada@example.com', role: 'Admin' } },
   { id: 'updated', label: 'Grace', kind: 'updated', before: { name: 'Grace', email: 'grace@example.com', role: 'Editor' }, after: { name: 'Grace', email: 'grace@example.org', role: 'Editor' } },
   { id: 'added', label: 'Alan', kind: 'added', values: { name: 'Alan', email: 'alan@example.com', role: 'Viewer' } },
 ];
 const cell = (row, column) => `.muxui-data-diff__body > .muxui-data-diff__row:nth-child(${row}) > .muxui-data-diff__cell:nth-child(${column + 1})`;
 
-// The rows each state selects: every change at rest, only the removed row when mixed, none when unselected; an unchanged row never.
-const isSelected = (variant, index) => rows[index - 1].kind !== 'unchanged' && hasRows(variant) && variant.state !== 'unselected' && (variant.state !== 'mixed' || rows[index - 1].id === 'removed');
+// The rows each state selects: every change at rest, only the removed row when mixed, none when unselected.
+const isSelected = (variant, index) => hasRows(variant) && variant.state !== 'unselected' && (variant.state !== 'mixed' || rows[index - 1].id === 'removed');
 
 /**
  * The selection cell of a row (`row` is the row's selector) with its checkbox drawn as frames, as the library draws it,
@@ -21,15 +21,11 @@ const isSelected = (variant, index) => rows[index - 1].kind !== 'unchanged' && h
  */
 function selection(id, parent, row, index) {
   const at = `${row} > .muxui-data-diff__selection`;
-  // An unchanged row cannot be selected, so its selection cell is empty.
-  const checkbox = !index || rows[index - 1].kind !== 'unchanged';
   return [
     { ...classFrame(id, parent, at, { bind: ['fill', 'overlay', 'padding', 'size'], align: 'CENTER' }), when: hasRows },
-    ...(checkbox && index ? [{ id: `${id}-track`, parent: id, name: '::before', node: 'FRAME', selector: at, pseudo: 'before', bind: ['stroke'], layout: { placement: 'fill' }, when: (variant) => isSelected(variant, index) }] : []),
-    ...(checkbox ? [
-      { ...classFrame(`${id}-checkbox`, id, `${at} .muxui-checkbox`, { bind: ['gap', 'size'], align: 'CENTER' }), when: hasRows },
-      { ...classFrame(`${id}-indicator`, `${id}-checkbox`, `${at} .muxui-checkbox__indicator`, { bind: ['fill', 'overlay', 'stroke', 'radius', 'size'], align: 'CENTER' }), when: hasRows },
-    ] : []),
+    ...(index ? [{ id: `${id}-track`, parent: id, name: '::before', node: 'FRAME', selector: at, pseudo: 'before', bind: ['stroke'], layout: { placement: 'fill' }, when: (variant) => isSelected(variant, index) }] : []),
+    { ...classFrame(`${id}-checkbox`, id, `${at} .muxui-checkbox`, { bind: ['gap', 'size'], align: 'CENTER' }), when: hasRows },
+    { ...classFrame(`${id}-indicator`, `${id}-checkbox`, `${at} .muxui-checkbox__indicator`, { bind: ['fill', 'overlay', 'stroke', 'radius', 'size'], align: 'CENTER' }), when: hasRows },
   ];
 }
 
@@ -46,8 +42,8 @@ function bodyRow(index) {
     const cellId = `${id}-cell-${column + 1}`;
     const at = cell(index, column + 1);
     parts.push({ ...classFrame(cellId, id, at, { bind: ['padding', 'size'], align: 'CENTER' }), when: hasRows });
-    // The change marker: a sign, or an icon for an updated row; an unchanged row hides it.
-    if (column === 0 && kind !== 'unchanged') {
+    // The change marker: a sign, or an icon for an updated row.
+    if (column === 0) {
       parts.push({ ...classFrame(`${cellId}-change`, cellId, `${at} .muxui-data-diff__change`, { bind: ['size'], align: 'CENTER' }), when: hasRows });
       if (kind !== 'updated') parts.push({ id: `${cellId}-change-text`, parent: `${cellId}-change`, node: 'TEXT', selector: `${at} .muxui-data-diff__change`, bind: ['text'], when: hasRows });
     }
@@ -111,7 +107,7 @@ export default {
     ],
     preview: ['state=selected', 'state=mixed', 'state=pending', 'state=empty'],
     notes: [
-      'The fixture shows one removed, one updated and one added row over three columns, as the library does; every change starts selected.',
+      'The fixture shows one removed, one updated and one added row over three columns; every change starts selected. The library also draws an unchanged row first, which the record leaves out so each variant fits the applier\'s script budget.',
       'Unselected is a record scenario (no ids selected at first); mixed, pending, disabled and empty are the catalog states.',
       'Each selection checkbox and the Apply button are drawn as frames, as the library draws them. The check, change and arrow icons are Foundations helpers in the library, which the generator does not plan.',
       'The table is drawn as rows of cells in auto layout; the DataDiff fills its container, so the component takes the library\'s 680px preview width.',
