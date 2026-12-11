@@ -79,12 +79,12 @@ task's limit on this machine; `CI=1 node src/run-ci.mjs --list` prints CI's.
   applies to each test, not the file, so a single hung test usually shows as
   `TIMEOUT <task> <time> (node's test timeout of 87.0s)` and its log names
   the test.
-- A job's deadline: 660 s for a pooled job, a single-task job's limit plus 5 s
+- A job's deadline: 780 s for a pooled job, a single-task job's limit plus 5 s
   (95 s). At it the runner stops the running tasks (`job deadline reached`) and
   reports the ones it never started as `NOT RUN`.
 - The workflow's timeout: a matrix job's `timeout-minutes` is its entry's
   `timeout`, its deadline in whole minutes rounded up plus three for setup and
-  the post-steps (14 minutes for a pooled job, 5 for a single-task one), so the
+  the post-steps (16 minutes for a pooled job, 5 for a single-task one), so the
   runner names a stalled file before GitHub cancels the job. The fixed jobs:
   `verified` 2, `generate` 3, `build-docs` 3, `node-26-consumer` 6, `check` 2.
 

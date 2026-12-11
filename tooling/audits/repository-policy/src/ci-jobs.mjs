@@ -27,9 +27,11 @@ export const LIMITS = Object.freeze({
   docsBuild: 90_000,
   // The release pack and the Node 26 consumer (a named exception).
   node26: 220_000,
-  // A pooled job's runner stops its tasks here. With 23 browser files a job, as now, Firefox jobs took 7.2-8.7 minutes,
-  // Chromium 6.0-7.4 and WebKit 6.1-7.6, setup included, so 11 minutes leaves a slow runner room.
-  jobDeadline: 660_000,
+  // A pooled job's runner stops its tasks here. With 23 browser files a job, as now, four live runs measured Firefox
+  // jobs at 6.6-9.3 minutes, Chromium at 5.7-7.4 and WebKit at 6.1-8.1, setup included, and the same job varied by a
+  // third between runs. No file stalls for this long (each has its own limit), so this only stops a job that has grown
+  // too big: 13 minutes leaves the slowest job seen 40% of room.
+  jobDeadline: 780_000,
 });
 /**
  * A limit on this machine: twice the CI limit, at most 120 s; a named exception above 120 s keeps its own value.

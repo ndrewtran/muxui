@@ -109,9 +109,9 @@ test('CI jobs: no empty group, unique names, matrices within GitHub’s cap', ()
 test('every matrix job carries its timeout in whole minutes: its deadline rounded up, plus three for setup and the log upload', () => {
   const jobs = ciJobs(tasks);
   for (const job of jobs.filter((entry) => entry.matrix)) assert.equal(job.timeout, Math.ceil(job.deadlineMs / 60_000) + 3, job.name);
-  // A pooled job (660 s) gets 14 minutes and a job of its own (90 s and 5 s) 5. The Node 26 consumer is in no
+  // A pooled job (780 s) gets 16 minutes and a job of its own (90 s and 5 s) 5. The Node 26 consumer is in no
   // matrix: its timeout is ci.yml's own, which the workflow test holds.
-  assert.deepEqual([...new Set(Object.values(ciMatrices(jobs)).flat().map((entry) => entry.timeout))].sort((a, b) => a - b), [5, 14]);
+  assert.deepEqual([...new Set(Object.values(ciMatrices(jobs)).flat().map((entry) => entry.timeout))].sort((a, b) => a - b), [5, 16]);
   assert.deepEqual(jobs.filter((job) => !job.matrix).map((job) => [job.name, job.timeout]), [['node-26-consumer', undefined]]);
   for (const entries of Object.values(ciMatrices(jobs))) {
     for (const entry of entries) assert.equal(entry.timeout, jobs.find((job) => job.name === entry.name).timeout, entry.name);
