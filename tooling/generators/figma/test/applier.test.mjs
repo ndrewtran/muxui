@@ -1,32 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveAnatomy } from '../src/anatomy.mjs';
-import { planComponentBatches } from '../src/batches.mjs';
+import { canonicalJson } from '@muxui/schema';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { internSubtrees, planComponentBatches, writeBatchScripts } from '../src/batches.mjs';
 import { loadTokenSource } from '../src/measure.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
-import { applyAll, createFakeFigma } from './fake-figma.mjs';
+import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, tokenExport } from './fake-figma.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
 const { source } = await loadTokenSource();
-const resolved = resolveAnatomy(syntheticAnatomy(), { catalogRecord, reactTypes });
-const spec = compileComponentSpec({ resolvedFamilies: [resolved], measurements: [syntheticMeasurement(resolved)], source });
+const [resolved] = resolveAnatomy(syntheticAnatomy(), { catalogRecord, reactTypes });
+const spec = compileComponentSpec({ resolvedSets: [resolved], measurements: [syntheticMeasurement(resolved)], source, exported: tokenExport(source) });
 
+const planFor = (compiled, options = {}) => planComponentBatches(compiled, { exported: tokenExport(source), fileKey: SANDBOX_FILE_KEY, ...options });
+const AsyncFunction = (async () => {}).constructor;
 const byTag = (root, id) => root.findAll((node) => node.getSharedPluginData('muxui', 'id') === id)[0];
 
 test('applier creates, then no-ops, updates a changed binding, and reports a removed variant without deleting', async () => {
   const { figma, state, pages, untouched, variableId } = createFakeFigma(source);
-  const plan = planComponentBatches(spec);
+  const plan = planFor(spec);
   const first = await applyAll(figma, plan);
   // The new set's first placement on the canvas is its only layout update.
   assert.deepEqual([first.errors, first.orphans, first.updatedIds], [[], [], ['layout:component-set:button']]);
   assert.ok(first.created > spec.families[0].variants.length);
 
-  const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:components');
-  assert.equal(page.name, 'Components');
-  assert.deepEqual([...state.createdOn], ['Components']);
+  const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
+  assert.equal(page.name, 'Generated');
+  assert.deepEqual([...state.createdOn], ['Generated']);
   assert.deepEqual([pages[0].children.length, pages[1].children], [0, [untouched]]);
   const set = byTag(page, 'component-set:button');
-  assert.equal(set.children.length, spec.families[0].variants.length);
+  assert.deepEqual([set.name, set.children.length], ['.Generated/Button', spec.families[0].variants.length]);
   const primary = byTag(page, 'component:button/variant=primary,state=rest');
   assert.equal(primary.name, 'Variant=primary, State=rest');
   assert.equal(primary.fills[0].boundVariables.color.id, variableId('semantic.selection.track'));
@@ -39,13 +45,15 @@ test('applier creates, then no-ops, updates a changed binding, and reports a rem
   assert.equal(focus.clipsContent, true);
   const ring = byTag(page, 'component:button/variant=ghost,state=focus-visible/root-ring-2');
   assert.deepEqual([ring.layoutPositioning, ring.x, ring.width - ring.parent.width, ring.strokes[0].boundVariables.color.id], ['ABSOLUTE', -4, 8, variableId('semantic.focus.ring')]);
-  assert.deepEqual(byTag(page, 'glyph:lucide-check').fills, []);
+  const glyph = byTag(page, 'glyph:lucide-check');
+  assert.deepEqual([glyph.name, glyph.fills, glyph.children.map(({ name }) => name)], ['.Generated/Lucide/check', [], ['Vector']]);
   const icon = byTag(page, 'component:button/variant=primary,state=rest/icon');
-  assert.equal(icon.type, 'INSTANCE');
+  assert.deepEqual([icon.type, icon.children.map(({ name }) => name)], ['INSTANCE', ['Vector']]);
   assert.equal(icon.children[0].strokes[0].boundVariables.color.id, variableId('semantic.action.foreground'));
 
   const row = byTag(page, 'preview:button/Dark');
-  assert.deepEqual(Object.values(row.explicitVariableModes), ['semantic-color:1', 'semantic-dimension:0']);
+  assert.equal(row.parent.name, '.Generated/Preview/Button');
+  assert.deepEqual(Object.values(row.explicitVariableModes), ['color:1', 'size:0']);
   assert.deepEqual(row.children.map((instance) => instance.mainComponent.name), ['Variant=primary, State=rest', 'Variant=ghost, State=focus-visible']);
 
   const writes = state.writes;
@@ -62,29 +70,135 @@ test('applier creates, then no-ops, updates a changed binding, and reports a rem
 
   const changed = structuredClone(spec);
   changed.families[0].variants[0].node.fills = [{ token: 'semantic.surface.strong' }];
-  const third = await applyAll(figma, planComponentBatches(changed));
+  const third = await applyAll(figma, planFor(changed));
   assert.deepEqual([third.created, third.updated, third.errors], [0, 1, []]);
   assert.equal(primary.fills[0].boundVariables.color.id, variableId('semantic.surface.strong'));
 
   const removed = structuredClone(changed);
   removed.families[0].variants = removed.families[0].variants.filter(({ key }) => key !== 'variant=ghost,state=disabled');
-  const fourth = await applyAll(figma, planComponentBatches(removed));
+  const fourth = await applyAll(figma, planFor(removed));
   assert.deepEqual([fourth.created, fourth.updated, fourth.orphans], [0, 0, ['component:button/variant=ghost,state=disabled']]);
   assert.equal(state.removes, 0);
   assert.equal(set.children.length, spec.families[0].variants.length);
 });
 
-test('applier refuses protected pages and leaves untagged children in place', async () => {
-  const guarded = createFakeFigma(source);
-  guarded.pages[1].setSharedPluginData('muxui', 'id', 'page:components');
-  const { result: refused, writes: pageWrites } = await writesDuring(guarded.state, [guarded.pages[1]], () => applyAll(guarded.figma, planComponentBatches(spec).slice(0, 1)));
-  assert.match(refused.errors[0].message, /refusing to write to protected page Pilot components/u);
-  assert.deepEqual([refused.created, refused.stamped, pageWrites, guarded.pages[1].children], [0, 0, [0], [guarded.untouched]]);
-  // Refused before adoption: a legacy protected page gets no stamp.
-  assert.equal(guarded.pages[1].getSharedPluginData('muxui', 'node'), '');
+test('batches are deterministic, fit the byte budget, lead with glyphs, and end with the orphan check and preview', () => {
+  assert.equal(canonicalJson(planFor(structuredClone(spec))), canonicalJson(planFor(spec)));
+  for (const budgetBytes of [40_000, 30_000]) {
+    const plan = planFor(spec, { budgetBytes });
+    const seen = [];
+    for (const { bytes, script } of plan) {
+      assert.ok(bytes <= budgetBytes && new TextEncoder().encode(script).length === bytes);
+      const payload = JSON.parse(/^const payload = (.*);$/mu.exec(script)[1]);
+      seen.push(...payload.sets.flatMap((set) => set.variants.map((variant) => (variant.$ === undefined ? variant.id : payload.defs[variant.$].id))));
+    }
+    assert.deepEqual([plan[0].job, plan[0].glyphs, plan[0].variants], ['glyphs', 1, {}]);
+    assert.deepEqual(plan.slice(-2).map(({ job }) => job), ['layout', 'preview']);
+    assert.deepEqual(seen, spec.families[0].variants.map(({ id }) => id));
+  }
+  assert.throws(() => planFor(spec, { budgetBytes: 15_000 }), /MUXUI_FIGMA_COMPONENTS_BATCH_ITEM_TOO_LARGE/u);
+  const { defs, value } = internSubtrees({ a: [{ long: 'repeated-subtree-value' }, { long: 'repeated-subtree-value' }] });
+  assert.deepEqual([defs, value], [[{ long: 'repeated-subtree-value' }], { a: [{ $: 0 }, { $: 0 }] }]);
+});
 
+test('every script refuses any file but the sandbox it was built for, and no key builds no scripts', async () => {
+  const refused = [
+    [{ fileKey: 'SomeOtherFile0002' }, /MUXUI_FIGMA_WRONG_FILE/u],
+    [{ fileKey: undefined }, /MUXUI_FIGMA_WRONG_FILE/u],
+    // The right key without the marker, or with another value, is refused too.
+    [{ sandbox: false }, /MUXUI_FIGMA_NOT_SANDBOX/u],
+    [{ marker: '0' }, /MUXUI_FIGMA_NOT_SANDBOX/u],
+  ];
+  for (const [options, expected] of refused) {
+    const { figma, state, pages } = createFakeFigma(source, options);
+    if (options.marker) figma.root.setSharedPluginData('muxui', 'sandbox', options.marker);
+    for (const { script } of planFor(spec)) {
+      await assert.rejects(() => new AsyncFunction('figma', script)(figma), expected);
+    }
+    assert.deepEqual([state.writes, state.lockWrites, pages.length], [0, 0, 2]);
+  }
+  for (const fileKey of [undefined, '', 'has spaces and quotes "']) {
+    assert.throws(() => planFor(spec, { fileKey }), /MUXUI_FIGMA_COMPONENTS_SANDBOX_KEY/u);
+  }
+  // The guards are the first statements, before the payload or any Figma call.
+  assert.ok(planFor(spec).every(({ script }) => script.split('\n')[1].startsWith(`if (figma.fileKey !== "${SANDBOX_FILE_KEY}") throw`)));
+  assert.ok(planFor(spec).every(({ script }) => script.split('\n')[2].startsWith(`if (figma.root.getSharedPluginData('muxui', 'sandbox') !== '1') throw`)));
+});
+
+test('scripts are written to a temporary folder or a named one outside the repository, never inside it', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'muxui-figma-test-'));
+  try {
+    const plan = planFor(spec).slice(0, 2);
+    const repository = join(scratch, 'repository');
+    const temporary = await writeBatchScripts(plan, { repository });
+    try {
+      assert.ok(temporary.startsWith(join(tmpdir(), 'muxui-figma-batches-')));
+      assert.deepEqual(await readdir(temporary), ['muxui-figma-batch-1.js', 'muxui-figma-batch-2.js']);
+      assert.equal(await readFile(join(temporary, 'muxui-figma-batch-2.js'), 'utf8'), plan[1].script);
+    } finally {
+      await rm(temporary, { recursive: true });
+    }
+    const named = join(scratch, 'scripts');
+    assert.equal(await writeBatchScripts(plan, { repository, out: named }), named);
+    assert.deepEqual(await readdir(named), ['muxui-figma-batch-1.js', 'muxui-figma-batch-2.js']);
+
+    // Inside the repository, directly or through a link, nothing is made.
+    await mkdir(repository);
+    await symlink(repository, join(scratch, 'link'));
+    for (const out of [repository, join(repository, 'new', 'folder'), join(scratch, 'link', 'new')]) {
+      await assert.rejects(() => writeBatchScripts(plan, { repository, out }), /MUXUI_FIGMA_COMPONENTS_SCRIPT_FOLDER/u);
+    }
+    assert.deepEqual(await readdir(repository), []);
+    // The default repository is this one.
+    await assert.rejects(() => writeBatchScripts(plan, { out: join(import.meta.dirname, 'never') }), /MUXUI_FIGMA_COMPONENTS_SCRIPT_FOLDER/u);
+  } finally {
+    await rm(scratch, { recursive: true });
+  }
+});
+
+const LOCK = ['muxui', 'lock'];
+const MINUTE = 60_000;
+
+test('a run holds a lock on the Generated page: a second run refuses while it is recent, and every run releases its own', async () => {
   const { figma, state, pages } = createFakeFigma(source);
-  const plan = planComponentBatches(spec);
+  const plan = planFor(spec);
+  await applyAll(figma, plan);
+  const page = pages[2];
+  assert.equal(page.getSharedPluginData(...LOCK), '');
+  assert.ok(state.lockWrites > 0);
+
+  // Run A waits inside the bindings module, holding the lock; run B refuses and writes nothing.
+  let resume;
+  const styles = figma.getLocalTextStylesAsync;
+  figma.getLocalTextStylesAsync = () => new Promise((resolve) => { resume = () => resolve(styles()); });
+  const first = new AsyncFunction('figma', plan[1].script)(figma);
+  await new Promise((resolve) => setImmediate(resolve));
+  const held = page.getSharedPluginData(...LOCK);
+  assert.ok(Date.now() - Number(held) < MINUTE);
+  figma.getLocalTextStylesAsync = styles;
+  const writes = state.writes;
+  const lockWrites = state.lockWrites;
+  const second = await new AsyncFunction('figma', plan[1].script)(figma);
+  assert.match(second.errors[0].message, /^MUXUI_FIGMA_RUN_LOCKED: /u);
+  assert.deepEqual([second.created, second.updated, state.writes, state.lockWrites, page.getSharedPluginData(...LOCK)], [0, 0, writes, lockWrites, held]);
+  resume();
+  assert.deepEqual([(await first).errors, page.getSharedPluginData(...LOCK)], [[], '']);
+
+  // A lock older than ten minutes is stale: the run goes ahead and clears it.
+  page.setSharedPluginData(...LOCK, String(Date.now() - 11 * MINUTE));
+  assert.deepEqual([(await applyAll(figma, plan)).errors, page.getSharedPluginData(...LOCK)], [[], '']);
+
+  // A run that throws still releases its lock.
+  const variables = figma.variables.getLocalVariablesAsync;
+  figma.variables.getLocalVariablesAsync = async () => { throw new Error('injected failure'); };
+  await assert.rejects(() => new AsyncFunction('figma', plan[1].script)(figma), /injected failure/u);
+  figma.variables.getLocalVariablesAsync = variables;
+  assert.equal(page.getSharedPluginData(...LOCK), '');
+});
+
+test('the applier leaves untagged children in place and never writes another page', async () => {
+  const { figma, state, pages, untouched } = createFakeFigma(source);
+  const plan = planFor(spec);
   await applyAll(figma, plan);
   const variant = byTag(pages[2], 'component:button/variant=primary,state=rest');
   const extra = figma.createFrame();
@@ -92,6 +206,7 @@ test('applier refuses protected pages and leaves untagged children in place', as
   const rerun = await applyAll(figma, plan);
   assert.deepEqual([rerun.created, rerun.updated, rerun.errors, state.removes], [0, 0, [], 0]);
   assert.ok(variant.children.includes(extra));
+  assert.deepEqual([state.nodeWrites.get(pages[1].id) ?? 0, state.nodeWrites.get(untouched.id) ?? 0, pages[1].children], [0, 0, [untouched]]);
 });
 
 // Writes `run` makes to each of `nodes`, so a test can require zero.
@@ -113,7 +228,7 @@ const collected = (root) => root.findAll((node) => {
 
 test('a designer instance of a variant is not owned and stays untouched, even in a preview row', async () => {
   const { figma, state, pages } = createFakeFigma(source);
-  const plan = planComponentBatches(spec);
+  const plan = planFor(spec);
   await applyAll(figma, plan);
   const page = pages[2];
   const set = byTag(page, 'component-set:button');
@@ -135,7 +250,7 @@ test('a designer instance of a variant is not owned and stays untouched, even in
 
 test('a copy carries the stamp under a new ID: reported, never adopted, and the original keeps updating', async () => {
   const { figma, state, pages, variableId } = createFakeFigma(source);
-  const plan = planComponentBatches(spec);
+  const plan = planFor(spec);
   await applyAll(figma, plan);
   const page = pages[2];
   const set = byTag(page, 'component-set:button');
@@ -154,7 +269,7 @@ test('a copy carries the stamp under a new ID: reported, never adopted, and the 
   // The original still updates while the copy exists.
   const changed = structuredClone(spec);
   changed.families[0].variants[0].node.fills = [{ token: 'semantic.surface.strong' }];
-  const updated = await writesDuring(state, copyNodes, () => applyAll(figma, planComponentBatches(changed)));
+  const updated = await writesDuring(state, copyNodes, () => applyAll(figma, planFor(changed)));
   assert.deepEqual([updated.result.created, updated.result.updated, updated.result.errors, updated.writes.every((count) => count === 0)], [0, 1, [], true]);
   assert.equal(primary.fills[0].boundVariables.color.id, variableId('semantic.surface.strong'));
   assert.notEqual(copy.fills[0].boundVariables.color.id, variableId('semantic.surface.strong'));
@@ -172,7 +287,7 @@ test('a copy carries the stamp under a new ID: reported, never adopted, and the 
 
 test('a duplicated part and a mismatched stamp are reported and never written', async () => {
   const { figma, state, pages } = createFakeFigma(source);
-  const plan = planComponentBatches(spec);
+  const plan = planFor(spec);
   await applyAll(figma, plan);
   const primary = byTag(pages[2], 'component:button/variant=primary,state=rest');
   const label = primary.children.find(({ type }) => type === 'TEXT');
@@ -192,7 +307,7 @@ test('a duplicated part and a mismatched stamp are reported and never written', 
 
 test('unstamped legacy nodes are adopted once and stamped; two unstamped nodes with one tag are left alone', async () => {
   const { figma, state, pages } = createFakeFigma(source);
-  const plan = planComponentBatches(spec);
+  const plan = planFor(spec);
   await applyAll(figma, plan);
   const page = pages[2];
   const owned = [page, ...collected(page)];
@@ -229,17 +344,17 @@ test('unstamped legacy nodes are adopted once and stamped; two unstamped nodes w
   assert.match(legacy.result.errors[0].message, new RegExp(`2 nodes carry this tag \\(${primary.id}, ${copy.id}\\)`, 'u'));
 });
 
-test('a duplicated Components page is reported and ignored; two unstamped tagged pages stop the batch', async () => {
+test('a duplicated Generated page is reported and ignored; two unstamped tagged pages stop the batch', async () => {
   const { figma, state, pages } = createFakeFigma(source);
-  const plan = planComponentBatches(spec);
+  const plan = planFor(spec);
   await applyAll(figma, plan);
   const page = pages[2];
   // Figma's Duplicate page copies plugin data onto the new page.
   const copy = page.clone();
-  assert.deepEqual([pages.length, copy.getSharedPluginData('muxui', 'id'), stampOf(copy)], [4, 'page:components', page.id]);
+  assert.deepEqual([pages.length, copy.getSharedPluginData('muxui', 'id'), stampOf(copy)], [4, 'page:generated', page.id]);
   const duplicated = await writesDuring(state, [copy, ...copy.findAll(() => true)], () => applyAll(figma, plan));
   assert.deepEqual([duplicated.result.created, duplicated.result.updated, duplicated.result.errors, duplicated.writes.every((count) => count === 0)], [0, 0, [], true]);
-  assert.deepEqual([...new Set(duplicated.result.copies.map(({ id, node }) => `${id} ${node}`))], [`page:components ${copy.id}`]);
+  assert.deepEqual([...new Set(duplicated.result.copies.map(({ id, node }) => `${id} ${node}`))], [`page:generated ${copy.id}`]);
 
   // Before stamps the two pages are indistinguishable, so nothing is written.
   page.data.delete('muxui/node');
@@ -250,16 +365,16 @@ test('a duplicated Components page is reported and ignored; two unstamped tagged
   assert.match(guarded.errors[0].message, new RegExp(`2 pages carry this tag \\(${page.id}, ${copy.id}\\)`, 'u'));
 });
 
-test('an untagged Components page is never adopted, and glyph updates tag only imported vectors', async () => {
+test('an untagged Generated page is never adopted, and a changed glyph replaces only its own Vector', async () => {
   const fake = createFakeFigma(source);
-  const { figma, pages } = fake;
+  const { figma, pages, state } = fake;
   const designerPage = figma.createPage();
-  designerPage.name = 'Components';
-  const plan = planComponentBatches(spec);
+  designerPage.name = 'Generated';
+  const plan = planFor(spec);
   const first = await applyAll(figma, plan.slice(0, 1));
-  const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:components');
-  assert.equal(page.name, 'Components (Mux UI)');
-  assert.deepEqual(first.notices, ['created page Components (Mux UI) because an untagged page named Components exists']);
+  const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
+  assert.equal(page.name, 'Generated (Mux UI)');
+  assert.deepEqual(first.notices, ['created page Generated (Mux UI) because an untagged page named Generated exists']);
   assert.deepEqual([designerPage.getSharedPluginData('muxui', 'id'), designerPage.children], ['', []]);
   // The tagged page is reused without a notice.
   assert.deepEqual((await applyAll(figma, plan.slice(0, 1))).notices, []);
@@ -269,29 +384,53 @@ test('an untagged Components page is never adopted, and glyph updates tag only i
   glyph.appendChild(extra);
   const changed = structuredClone(spec);
   changed.glyphs[0].svg = changed.glyphs[0].svg.replace('</svg>', '<path d="M1 1h2"></path></svg>');
-  const replacedVectors = glyph.children.filter((child) => child !== extra).map((child) => child.id);
-  const { state } = fake;
+  const replaced = glyph.children.find((child) => child.name === 'Vector');
   const removesBefore = state.removed.length;
-  const rerun = await applyAll(figma, planComponentBatches(changed).slice(0, 1));
+  const rerun = await applyAll(figma, planFor(changed).slice(0, 1));
   assert.deepEqual([rerun.updated, rerun.errors], [1, []]);
-  // Only the replaced vectors and the emptied SVG import frame are removed; the designer's frame stays.
-  const removed = state.removed.slice(removesBefore);
-  assert.deepEqual(removed.filter(({ type }) => type === 'VECTOR').map(({ id }) => id), replacedVectors);
-  assert.deepEqual(removed.filter(({ type }) => type !== 'VECTOR').map(({ type, tag }) => [type, tag]), [['FRAME', '']]);
-  assert.equal(state.removes, replacedVectors.length + 1);
+  // Only the replaced Vector and the emptied SVG import frame are removed; the designer's frame stays.
+  assert.deepEqual(state.removed.slice(removesBefore).map(({ id, type, tag }) => [id, type, tag]), [[replaced.id, 'VECTOR', 'glyph:lucide-check/vector'], [state.removed.at(-1).id, 'FRAME', '']]);
   assert.ok(glyph.children.includes(extra));
   assert.deepEqual([extra.getSharedPluginData('muxui', 'id'), extra.constraints], ['', undefined]);
-  assert.deepEqual(glyph.children.filter((child) => child !== extra).map((child) => [child.getSharedPluginData('muxui', 'id'), child.constraints.horizontal]), [
-    ['glyph:lucide-check/vector-0', 'SCALE'],
-    ['glyph:lucide-check/vector-1', 'SCALE'],
+  // Two paths flatten into one Vector again.
+  assert.deepEqual(glyph.children.filter((child) => child !== extra).map((child) => [child.name, child.getSharedPluginData('muxui', 'id'), child.constraints.horizontal]), [
+    ['Vector', 'glyph:lucide-check/vector', 'SCALE'],
   ]);
+});
+
+test('a text style is found by its Figma name', async () => {
+  const { figma, pages } = createFakeFigma(source);
+  const styled = structuredClone(spec);
+  styled.families[0].variants[0].node.children.find(({ part }) => part === 'label').text.style = 'text-style:label-m';
+  const plan = planFor(styled);
+  assert.deepEqual((await applyAll(figma, plan)).errors, []);
+  const label = byTag(pages[2], `${styled.families[0].variants[0].id}/label`);
+  const style = (await figma.getLocalTextStylesAsync()).find(({ id }) => id === label.textStyleId);
+  assert.equal(style.name, 'Label/M');
+  const rerun = await applyAll(figma, plan);
+  assert.deepEqual([rerun.created, rerun.updated, rerun.errors], [0, 0, []]);
+});
+
+test('a rotation is written, reruns unchanged, and goes back to 0 when the spec drops it', async () => {
+  const { figma, pages } = createFakeFigma(source);
+  const turned = structuredClone(spec);
+  const icon = turned.families[0].variants[0].node.children.find(({ part }) => part === 'icon');
+  icon.rotation = -90;
+  await applyAll(figma, planFor(turned));
+  const node = byTag(pages[2], `${turned.families[0].variants[0].id}/icon`);
+  assert.equal(node.rotation, -90);
+  const rerun = await applyAll(figma, planFor(turned));
+  assert.deepEqual([rerun.created, rerun.updated, rerun.errors], [0, 0, []]);
+  delete icon.rotation;
+  const reset = await applyAll(figma, planFor(turned));
+  assert.deepEqual([reset.updated, reset.errors, node.rotation], [1, [], 0]);
 });
 
 test('per-corner radii set each corner and rerun unchanged', async () => {
   const { figma, pages, variableId } = createFakeFigma(source);
   const cornered = structuredClone(spec);
   cornered.families[0].variants[0].node.radii = { topLeft: { token: 'semantic.control.radius' }, topRight: { value: 8 }, bottomRight: { value: 0 }, bottomLeft: { value: 2 } };
-  const plan = planComponentBatches(cornered);
+  const plan = planFor(cornered);
   await applyAll(figma, plan);
   const root = byTag(pages[2], cornered.families[0].variants[0].id);
   assert.deepEqual([root.boundVariables.topLeftRadius.id, root.topRightRadius, root.bottomRightRadius, root.bottomLeftRadius], [variableId('semantic.control.radius'), 8, 0, 2]);

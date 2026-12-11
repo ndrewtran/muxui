@@ -1783,6 +1783,11 @@ header.muxui-header-nav.muxui-header-nav--background {
   font-weight: var(--muxui-semantic-typography-control-weight);
 }
 
+/* The space between the count and the supporting text, kept for the accessible name and copied text, takes no width. */
+.muxui-multi-select__separator {
+  font-size: 0;
+}
+
 .muxui-multi-select__supporting-text {
   margin-inline-start: var(--muxui-semantic-layout-control-gap);
   color: var(--muxui-semantic-color-neutral-60);

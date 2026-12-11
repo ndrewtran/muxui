@@ -28,7 +28,7 @@ export const nonClassTokens = Object.freeze({
   'supplemental/color-mode.ts': { 'muxui-color-mode': 1 },
   'supplemental/color-mode-toggle.ts': { 'muxui-color-mode': 1 },
   'supplemental/input-tags.ts': { 'muxui-input-tags-label': 1, 'muxui-input-tags-description': 1, 'muxui-input-tags-error': 1, 'muxui-input-tags-input': 1 },
-  'supplemental/multi-select.ts': { 'muxui-multi-select-label': 1, 'muxui-multi-select-description': 1, 'muxui-multi-select-error': 1, 'muxui-multi-select-status': 1 },
+  'supplemental/multi-select.ts': { 'muxui-multi-select-label': 1, 'muxui-multi-select-description': 1, 'muxui-multi-select-error': 1, 'muxui-multi-select-status': 1, 'muxui-multi-select-trigger': 1, 'muxui-multi-select-value': 1 },
 });
 
 /**
@@ -43,6 +43,7 @@ export const pinnedBuilderHeads = Object.freeze([
   'supplemental/input-tags.ts muxui-input-tags-error-', 'supplemental/input-tags.ts muxui-input-tags-input-',
   'supplemental/multi-select.ts muxui-multi-select-label-', 'supplemental/multi-select.ts muxui-multi-select-description-',
   'supplemental/multi-select.ts muxui-multi-select-error-', 'supplemental/multi-select.ts muxui-multi-select-status-',
+  'supplemental/multi-select.ts muxui-multi-select-trigger-', 'supplemental/multi-select.ts muxui-multi-select-value-',
 ]);
 
 /** The predicate for a valid class name, given the catalog family slugs. Longest slugs first, so the anchored grammar backtracks cleanly. */

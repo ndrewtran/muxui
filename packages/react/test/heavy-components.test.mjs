@@ -13,6 +13,7 @@ import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normaliz
 import { Resizable, ResizableHandle, ResizablePanel } from '../src/supplemental/resizable.ts';
 import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxNext, LightboxPopup, LightboxTrigger } from '../src/supplemental/lightbox.ts';
 import { installDom } from './support/dom.mjs';
+import { assertLinearWork } from './support/linear-work.mjs';
 
 function reactProps(element) {
   const key = Object.keys(element).find((name) => name.startsWith('__reactProps'));
@@ -216,6 +217,12 @@ test('TextEditor only accepts the finite owned document grammar', () => {
   assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'image', attrs: { src: 'https://example.com/image.png', alt: 42 } }] }), false);
   assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'bulletList', content: [] }] }), false);
   assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'blockquote', content: [] }] }), false);
+  // A rule holds nothing: strict validation refuses children that normalization would drop, an empty list included.
+  assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'horizontalRule' }] }), true);
+  for (const content of [[{ type: 'text', text: 'x' }], [{ type: 'paragraph' }], []]) {
+    assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'horizontalRule', content }] }), false, JSON.stringify(content));
+    assert.deepEqual(normalizeTextEditorDocument({ type: 'doc', content: [{ type: 'horizontalRule', content }] }), { type: 'doc', content: [{ type: 'horizontalRule' }] });
+  }
   assert.deepEqual(normalizeTextEditorDocument({ type: 'doc', content: [{ type: 'listItem', content: [{ type: 'paragraph' }] }] }), { type: 'doc', content: [{ type: 'paragraph' }] });
   assert.deepEqual(normalizeTextEditorDocument({ type: 'doc', content: [{ type: 'codeBlock', attrs: { language: null }, content: [{ type: 'text', text: 'const draft = true;' }] }] }), { type: 'doc', content: [{ type: 'codeBlock', content: [{ type: 'text', text: 'const draft = true;' }] }] });
   assert.deepEqual(normalizeTextEditorDocument(input), { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }] });
@@ -232,8 +239,9 @@ test('TextEditor only accepts portable HTTP image URLs', () => {
   assert.equal(isTextEditorDocument(documentWithImage('https://user:pass@example.com/object-id')), false);
 });
 
-// The pattern the mailto user-name check replaced, kept as the oracle for the linear check.
-const backtrackingMailtoUserName = /^mailto:[^/?#]*:.*@/iu;
+// The pattern the mailto user-name check replaced, kept as the oracle for the linear check, with `[^]` where it had `.`:
+// a line separator between the colon and the @ no longer hides a user name, as the normalized address escapes it.
+const backtrackingMailtoUserName = /^mailto:[^/?#]*:[^]*@/iu;
 const documentWithLink = (href) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'link', attrs: { href } }] }] }] });
 
 test('TextEditor refuses a mailto link that names a user and password, as the earlier pattern did', () => {
@@ -252,16 +260,21 @@ test('TextEditor refuses a mailto link that names a user and password, as the ea
   }
 });
 
-test('TextEditor checks a megabyte-long mailto address in linear time', () => {
+// The editor's module, which the work counts below load in processes of their own.
+const EDITOR = new URL('../src/text-editor/index.ts', import.meta.url);
+
+test('TextEditor checks a long mailto address with linear work', async (context) => {
+  // A quadratic check adds four times as much work from 4,000 to 8,000 colons as from 2,000 to 4,000; the earlier pattern
+  // did not finish a megabyte within a minute.
+  await assertLinearWork('mailto', EDITOR, (size) => {
+    const href = `mailto:${':'.repeat(size)}`;
+    return [['isTextEditorDocument', documentWithLink(href)], ['normalizeTextEditorDocument', documentWithLink(href)], ['isTextEditorDocument', documentWithLink(`${href}@example.com`)]];
+  }, 2_000, { log: (line) => context.diagnostic(line) });
   const href = `mailto:${':'.repeat(1_000_000)}`;
-  const started = performance.now();
   assert.equal(isTextEditorDocument(documentWithLink(href)), true);
   assert.deepEqual(normalizeTextEditorDocument(documentWithLink(href)), documentWithLink(href));
   // With an @ after them, the colons read as a user name and password, and the address is refused.
   assert.equal(isTextEditorDocument(documentWithLink(`${href}@example.com`)), false);
-  const elapsed = performance.now() - started;
-  // The earlier pattern did not finish this within a minute; a linear check takes well under a second.
-  assert.ok(elapsed < 5_000, `the checks took ${Math.round(elapsed)} ms`);
 });
 test('Resizable is server-renderable with separator ARIA bounds', () => {
   const html = renderToStaticMarkup(React.createElement(Resizable, { defaultSizes: { left: 40, right: 60 } }, React.createElement(ResizablePanel, { id: 'left', minSize: 20 }), React.createElement(ResizableHandle, { id: 'split', before: 'left', after: 'right', 'aria-label': 'Resize panes' }), React.createElement(ResizablePanel, { id: 'right', minSize: 20 })));
@@ -1621,10 +1634,10 @@ test('TextEditor links an address in inserted text only by the rule its commands
       await t.execute({ type: 'text', text: `${address} ` });
     }
     assert.deepEqual(t.links(), [
-      ['https://example.com', 'https://example.com'],
-      ['www.example.com', 'http://www.example.com'],
+      ['https://example.com', 'https://example.com/'],
+      ['www.example.com', 'http://www.example.com/'],
       ['team@example.com', 'mailto:team@example.com'],
-    ], 'addresses the rule accepts still link, with or without a scheme, and a bare IPv4 address does not, as before');
+    ], 'addresses the rule accepts still link, in the form the rule gives them, with or without a scheme, and a bare IPv4 address does not');
   } finally {
     await t.close();
   }
@@ -1765,6 +1778,11 @@ test('normalizeTextEditorUrl applies the rule that the link and image commands e
     ['https://example.com/\u009f', null, null],
     ['https://user:secret@example.com', null, null],
     ['mailto:user:secret@example.com', null, null],
+    // A line separator between the colon and the @ is escaped in the normalized address, which then names a user, so the
+    // rule refuses it at once rather than keeping it once.
+    ['mailto:a:\u2028b@example.com', null, null],
+    ['mailto:a:\u2029@example.com', null, null],
+    ['mailto:a\u2028b@example.com', 'mailto:a%E2%80%A8b@example.com', null],
     ['javascript:alert(1)', null, null],
     ['data:image/png;base64,AAAA', null, null],
     ['example.com', null, null],
@@ -1784,11 +1802,64 @@ test('normalizeTextEditorUrl applies the rule that the link and image commands e
       assert.equal(await t.execute({ type: 'image', src: value }), image !== null, `the image command agrees on ${label}`);
       // Each image goes in straight after the paragraph, ahead of the ones before it.
       if (image !== null) assert.deepEqual(t.json().content[1], { type: 'image', attrs: { src: image } });
+      // What the rule keeps, it keeps as it is.
+      for (const [kind, kept] of [['link', link], ['image', image]]) if (kept !== null) assert.equal(normalizeTextEditorUrl(kept, kind), kept, `${label} as a ${kind} normalizes once`);
     }
     assert.equal(normalizeTextEditorUrl('https://example.com', 'video'), null, 'an unknown kind');
   } finally {
     await t.close();
   }
+});
+
+test('TextEditor reports no change for the paragraph it adds after a final block, and holds a controlled value without it as it is', async () => {
+  const codeOnly = { type: 'doc', content: [{ type: 'codeBlock', content: [text('x')] }] };
+  const withParagraph = (...content) => ({ type: 'doc', content: [codeOnly.content[0], paragraph(...content)] });
+  const counting = (t) => {
+    const resets = [];
+    t.editor.on('transaction', ({ transaction }) => { if (transaction.getMeta('muxuiExternalValue')) resets.push(transaction); });
+    return resets;
+  };
+  // The first transaction, even one that changes nothing, adds an empty paragraph after a final block that is not one.
+  const t = await mountCommandEditor({ defaultValue: codeOnly });
+  try {
+    await act(async () => { t.pm.focus(); t.editor.view.dispatch(t.editor.state.tr); });
+    assert.deepEqual(t.json(), withParagraph());
+    assert.deepEqual(t.changes, [], 'the editor\'s own paragraph is no edit');
+    await t.select(t.editor.state.doc.content.size - 1);
+    await t.type('y');
+    assert.deepEqual(t.changes, [withParagraph(text('y'))], 'typing in it is');
+  } finally {
+    await t.close();
+  }
+  function Kept(props) {
+    return React.createElement(TextEditor, { ...props, value: codeOnly });
+  }
+  const kept = await mountCommandEditor({}, Kept);
+  try {
+    const resets = counting(kept);
+    await act(async () => { kept.pm.focus(); kept.editor.view.dispatch(kept.editor.state.tr); });
+    await kept.select(kept.editor.state.doc.content.size - 1);
+    const caret = kept.selection();
+    await kept.render();
+    await kept.render();
+    assert.deepEqual(kept.changes, []);
+    assert.deepEqual(resets, [], 'a value without the paragraph is the editor\'s own');
+    assert.deepEqual(kept.selection(), caret, 'the caret stays in the paragraph');
+    assert.equal(kept.undoSteps(), 0);
+  } finally {
+    await kept.close();
+  }
+});
+
+test('normalizeTextEditorUrl looks for a user name in a mailto address with linear work', async (context) => {
+  await assertLinearWork('mailto', EDITOR, (size) => {
+    const href = `mailto:${':'.repeat(size)}`;
+    return [['normalizeTextEditorUrl', href, 'link'], ['normalizeTextEditorUrl', `${href}@example.com`, 'link']];
+  }, 2_000, { log: (line) => context.diagnostic(line) });
+  const href = `mailto:${':'.repeat(1_000_000)}`;
+  assert.equal(normalizeTextEditorUrl(href, 'link'), href);
+  // With an @ after them, the colons read as a user name and password, and the address is refused.
+  assert.equal(normalizeTextEditorUrl(`${href}@example.com`, 'link'), null);
 });
 
 // Mounts a TextEditor with a selection bar in its own jsdom. The editor text is
