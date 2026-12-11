@@ -74,6 +74,11 @@ test('paragraphs join soft line breaks with a space and lose the spaces at their
   roundTrip('a&#9;\nb', doc(p(t('a\t b'))), 'a\t b');
   roundTrip('a&#32;&#32;\nb', doc(p(t('a   b'))), 'a   b');
   roundTrip('a&#32; \nb&#32;  \nc', doc(p(t('a  b '), br, t('c'))), 'a  b \\\nc');
+  // At a block's edges and after a hard break a reference goes too: the editor's document keeps no such space, so a
+  // round trip needs no reference to write one back.
+  roundTrip('a&#9;', doc(p(t('a'))), 'a');
+  roundTrip('&#32;a&#32;\n\nb', doc(p(t('a')), p(t('b'))), 'a\n\nb');
+  roundTrip('a\\\n&#9;b', doc(p(t('a'), br, t('b'))), 'a\\\nb');
 });
 
 test('nested bullet and ordered lists keep their structure and start numbers', () => {

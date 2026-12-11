@@ -20,7 +20,8 @@
  *
  * What the round trip normalizes or drops (once; a second round trip changes nothing):
  * - Reading: soft line breaks become spaces; spaces and tabs at the start of a line go, and so do those written at its
- *   end, though a character reference for one there stays text; a hard break that ends a block goes and one in a
+ *   end, though a character reference for one there stays text, except at the start or end of a block or after a hard
+ *   break, where writing it back would take a reference for every such space; a hard break that ends a block goes and one in a
  *   heading becomes a space; link and image titles go; an image is a block, so one inside a paragraph splits it and one
  *   inside a link or heading becomes its description; a description is plain text of at
  *   most 1,000 characters; inline code takes no other formatting; a fence's info string keeps its first word as the
