@@ -6,7 +6,6 @@ import { renderCatalogExamples } from '../support/catalog-example-renders.mjs';
 import { contrastRatio, requiredContrast } from '../support/contrast.mjs';
 import { readStylingFacts, stylingFor } from '../support/styling-reference.mjs';
 import { launchBrowser, packageRoot, repositoryRoot, withDeadline } from './harness.mjs';
-import { answerPlaceholderImages } from './placeholder-images.mjs';
 
 // The generated recipe, run in Chromium: the authority for the recipe. The static cascade model that picks the steps cannot be
 // complete against an arbitrary stylesheet, so the styling-recipes-*.test.mjs files are what hold it to the stylesheet that ships:
@@ -145,12 +144,6 @@ export const families = fixtures.flatMap(([, list]) => list);
 export let browser;
 before(async () => { browser = await launchBrowser(); });
 after(async () => { await browser?.close(); });
-// A page for example markup: the Image example's remote picture is answered on the page, so `setContent` never waits on the network.
-export const newPage = async () => {
-  const page = await browser.newPage();
-  await answerPlaceholderImages(page);
-  return page;
-};
 assert.equal(families.length, 18);
 
 export const renders = await renderCatalogExamples(families.map(({ slug }) => slug));
