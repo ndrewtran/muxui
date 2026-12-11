@@ -184,7 +184,8 @@ for (const engine of browserEngines()) {
             document.getElementById('frame').style.inlineSize = '380px';
             await until(() => new Set(window.__snapshot().rows.map((row) => Math.round(row.left))).size < before, 'the narrower container never reflowed');
             await window.__settled();
-            const { min: lowest } = await watching;
+            const { min: lowest, frames } = await watching;
+            if (frames < 3) throw new Error(`no frames during the watch (${frames} seen)`);
             return { focus: window.__focus(), away: scrolled, min: lowest, inView: window.__focusInView() };
           }, [1500, 600, columns]), 20_000, 'the key, wheel and reflow sequence');
           assert.ok(min !== null && min >= away - 2, `the view stays where the wheel left it (lowest ${min}px after passing ${away}px)`);
@@ -202,7 +203,8 @@ for (const engine of browserEngines()) {
           const watching = ltr.tab.evaluate(([from, milliseconds]) => window.__watchScroll(from, milliseconds), [away - 2, 800]);
           await ltr.tab.keyboard.press('Shift');
           await ltr.tab.evaluate(() => { document.getElementById('frame').style.inlineSize = '380px'; });
-          const { min } = await watching;
+          const { min, frames } = await watching;
+          assert.ok(frames >= 3, `no frames during the watch (${frames} seen)`);
           assert.ok(min !== null && min >= away - 2, `Shift and a reflow leave the view alone (lowest ${min}px, from ${away}px)`);
         });
       }

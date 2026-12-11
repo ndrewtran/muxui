@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { canonicalJson } from '@muxui/schema';
 import { ASSISTIVE_TECHNOLOGY } from './assistive-technology.mjs';
 import { runtimeSourceFor } from './runtime-sources.mjs';
 
-// The upstream the R1.0 registry snapshot was taken from, which the R1.5 closure records. It does not follow the live
+// The upstream the R1.0 family snapshot was taken from, which the R1.5 closure records. It does not follow the live
 // `react-aria-components` pin in package.json, so a dependency upgrade does not change it.
 const EXPECTED_UPSTREAM = Object.freeze({
   version: '1.20.0',
@@ -59,6 +60,8 @@ function r15BindingId(slug) {
 export function assertReactR15GeneratedContracts({
   closure,
   snapshot,
+  snapshotBytes,
+  snapshotIdentity,
   componentArtifacts,
   descriptor,
   release,
@@ -100,6 +103,11 @@ export function assertReactR15GeneratedContracts({
     || closure.agentDiscovery?.claim !== 'no support or release gate'
     || !same(closure.exceptions, [])
     || !same(closure.advisories, [])) failR15('CLOSURE_SOURCE_INVALID');
+
+  // The family snapshot is the immutable file its .identity.json records, byte for byte.
+  if (!snapshotBytes || snapshotIdentity?.algorithm !== 'sha256'
+    || snapshotBytes.byteLength !== snapshotIdentity.byteLength
+    || `sha256:${createHash('sha256').update(snapshotBytes).digest('hex')}` !== snapshotIdentity.digest) failR15('SNAPSHOT_IDENTITY_INVALID');
 
   if (!Array.isArray(snapshot?.families) || snapshot.families.length !== 53
     || !Array.isArray(componentArtifacts) || componentArtifacts.length !== 53

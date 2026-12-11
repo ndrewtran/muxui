@@ -128,10 +128,11 @@ window.__blank = (hitTest) => {
   return { longest, columns: centers.size, rowGap: parseFloat(getComputedStyle(grid()).rowGap), hittable: getComputedStyle(grid().firstElementChild).pointerEvents !== 'none' };
 };
 // Resolves once the scroll position, the scroll extents, and the mounted row keys have not changed for six frames in a
-// row, or for five timer readings 50 ms apart, so a page that stops producing frames still settles (#588). A browser
-// runs a late interval once, not once per missed turn, so a stalled main thread does not count as quiet. A reading that
-// differs restarts both counts. It rejects after giveUp ms, checked on the timer too, with what kept changing;
-// window.__settleProgress holds the latest readings for the Node side to report.
+// row, or for five timer readings 50 ms apart, so a page that stops producing frames still settles (#588). A timer
+// reading counts only once no frame has arrived for 250 ms, and a frame restarts the timer count, so slow frames settle
+// by the frame rule. A browser runs a late interval once, not once per missed turn, so a stalled main thread does not
+// count as quiet. A reading that differs restarts both counts. It rejects after giveUp ms, checked on the timer too,
+// with what kept changing; window.__settleProgress holds the latest readings for the Node side to report.
 window.__settled = ({ giveUp = 6000 } = {}) => new Promise((resolve, reject) => {
   const stableFrames = 6;
   const stableTicks = 5;
@@ -153,8 +154,8 @@ window.__settled = ({ giveUp = 6000 } = {}) => new Promise((resolve, reject) => 
     const current = sample();
     if (current !== last) { last = current; stable = 0; ticks = 0; unchangedSince = now; }
     else if (fromFrame) stable += 1;
-    else ticks += 1;
-    if (fromFrame) { frames += 1; lastFrame = now; }
+    else if (lastFrame === null || now - lastFrame > 250) ticks += 1;
+    if (fromFrame) { frames += 1; lastFrame = now; ticks = 0; }
     const progress = { frames, stable, ticks, msSinceFrame: lastFrame === null ? null : Math.round(now - lastFrame), msUnchanged: Math.round(now - unchangedSince), last: current.slice(0, 300) };
     window.__settleProgress = progress;
     if (stable >= stableFrames || ticks >= stableTicks) finish();
@@ -176,18 +177,25 @@ window.__settled = ({ giveUp = 6000 } = {}) => new Promise((resolve, reject) => 
 });
 // Samples the scroll position every frame for a while. min is the lowest position seen once
 // the view first reached the from position, or null if it never did, so it shows whether a scroll was undone.
-// A timer ends the watch too, so it ends on time if frames stop.
+// A timer ends the watch, so it ends on time if frames stop; frames counts the animation frames seen, and a
+// caller fails a watch that saw too few ("no frames during the watch"), since it then watched nothing.
 window.__watchScroll = (from, milliseconds) => new Promise((resolve) => {
   let min = null;
+  let frames = 0;
   let done = false;
-  const tick = () => {
-    if (done) return;
+  const sample = () => {
     const position = window.__scrollPosition();
     if (position >= from || min !== null) min = Math.min(min ?? position, position);
+  };
+  const tick = () => {
+    if (done) return;
+    frames += 1;
+    sample();
     requestAnimationFrame(tick);
   };
-  setTimeout(() => { done = true; resolve({ min }); }, milliseconds);
-  tick();
+  setTimeout(() => { done = true; resolve({ min, frames }); }, milliseconds);
+  sample();
+  requestAnimationFrame(tick);
 });
 
 const cards = Array.from({ length: count }, (_, index) => {

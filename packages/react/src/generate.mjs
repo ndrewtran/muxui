@@ -83,7 +83,10 @@ const typeScriptBuild = await emitTypeScript();
 const derivedApis = await deriveApis({ packageRoot, repositoryRoot, declarationRoot: typeScriptBuild?.outDir });
 // The exact React Aria Components pin; the generated compatibility record and README follow it.
 const racVersion = manifest.dependencies['react-aria-components'];
-const familySnapshot = JSON.parse(await readFile(resolve(repositoryRoot, 'catalog/react-r1-0/react-aria-1.20.0-family-evaluation.snapshot.json'), 'utf8'));
+const familySnapshotPath = resolve(repositoryRoot, 'catalog/react-r1-0/react-aria-1.20.0-family-evaluation.snapshot.json');
+const familySnapshotBytes = await readFile(familySnapshotPath);
+const familySnapshot = JSON.parse(familySnapshotBytes.toString('utf8'));
+const familySnapshotIdentity = JSON.parse(await readFile(`${familySnapshotPath}.identity.json`, 'utf8'));
 const r15ClosureSource = JSON.parse(await readFile(resolve(repositoryRoot, 'catalog/react-r1-5/closure.json'), 'utf8'));
 const r16SupplementalComponents = readSupplementalMapping(repositoryRoot);
 const r11Slugs = ['button', 'breadcrumbs', 'checkbox', 'disclosure', 'disclosure-group', 'group', 'link', 'meter', 'progress-bar', 'separator', 'toggle-button'];
@@ -922,6 +925,8 @@ const layeredApcaThemeCss = `${cssLayerOrder}\n\n${cssLayer('muxui.tokens', apca
 assertReactR15GeneratedContracts({
   closure: r15ClosureSource,
   snapshot: familySnapshot,
+  snapshotBytes: familySnapshotBytes,
+  snapshotIdentity: familySnapshotIdentity,
   componentArtifacts,
   descriptor: currentDescriptorRecord,
   release: currentReleaseRecord,

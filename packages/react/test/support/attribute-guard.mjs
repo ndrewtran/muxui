@@ -133,7 +133,10 @@ export const reviewedAriaImports = Object.freeze([
   'react-aria/private/interactions/PressResponder:ClearPressResponder', 'react-aria/private/interactions/useFocusable:FocusableProvider',
   'react-aria/private/interactions/useFocusVisible:getInteractionModality', 'react-aria/private/utils/isFocusable:isFocusable',
   'react-aria/private/utils/isFocusable:isTabbable', 'react-aria/private/utils/runAfterTransition:runAfterTransition',
-  'react-aria/useInteractOutside:useInteractOutside', 'react-aria/usePress:usePress',
+  'react-aria/useInteractOutside:useInteractOutside',
+  // Allowed only because Menu passes no ref and discards what it returns: in react-aria 3.54.0 usePress returns
+  // data-react-aria-pressable in its props, and given a ref it adds a style element.
+  'react-aria/usePress:usePress',
   'react-aria/usePreviewTrigger:usePreviewTrigger', 'react-aria:UNSAFE_PortalProvider', 'react-aria:useField',
 ]);
 

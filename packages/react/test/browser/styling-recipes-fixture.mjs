@@ -192,7 +192,7 @@ export async function measure(page, { html, rules, steps, scheme, css, wrapperSt
     await settle();
     take('unavailable');
     return results;
-  }, steps.map(({ target, property, scope }) => ({ target, property, scope }))), 60_000, 'reading the styling steps once settled');
+  }, steps.map(({ target, property, scope }) => ({ target, property, scope }))), 12_000, 'reading the styling steps once settled');
 }
 
 /**

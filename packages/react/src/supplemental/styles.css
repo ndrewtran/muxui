@@ -657,7 +657,7 @@
 }
 
 .muxui-command-palette__popup--lg {
-  width: min(94vw, 50rem);
+  width: min(92vw, 50rem);
 }
 
 .muxui-command-palette__backdrop--transparent {

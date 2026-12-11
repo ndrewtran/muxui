@@ -215,8 +215,10 @@ test('RangeCalendar\'s Controlled story keeps its range object in step with its 
 test('A Controlled story passes a change from Controls to a prop outside its controlled pairs to the canvas', async () => {
   await withControlled('r1-2-switch', async ({ host, controls }) => {
     const input = () => host.querySelector('input[type="checkbox"]');
-    assert.equal(input().disabled, false);
+    const before = input();
+    assert.equal(before.disabled, false);
     await controls({ disabled: true });
+    assert.equal(input(), before, 'the Switch updates in place rather than remounting');
     assert.equal(input().disabled, true, 'disabled from Controls reaches the Switch');
     await controls({ disabled: false });
     assert.equal(input().disabled, false);
