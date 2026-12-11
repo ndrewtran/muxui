@@ -316,7 +316,7 @@ const CommandPaletteRoot = /*#__PURE__*/ React.forwardRef<HTMLDivElement, Comman
   const setRootRef = React.useCallback((node: HTMLDivElement | null) => { rootRef.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }, [ref]);
   const currentOpen = controlled ? open : internalOpen;
   const setOpen = (next: boolean) => { if (!controlled) setInternalOpen(next); onOpenChange?.(next); };
-  return h(CommandPaletteContext.Provider, { value: { open: currentOpen, setOpen, size: resolvedSize, closeOnSelect, triggerRef, rootRef } }, h('div', { ...props, ref: setRootRef, className: cx('muxui-command-palette', resolvedSize !== 'md' && `muxui-command-palette--${resolvedSize}`, className), 'data-muxui-size': resolvedSize, 'data-muxui-state-open': dataState(currentOpen) }, children));
+  return h(CommandPaletteContext.Provider, { value: { open: currentOpen, setOpen, size: resolvedSize, closeOnSelect, triggerRef, rootRef } }, h('div', { ...props, ref: setRootRef, className: cx('muxui-command-palette', className), 'data-muxui-size': resolvedSize, 'data-muxui-state-open': dataState(currentOpen) }, children));
 });
 const CommandPaletteTrigger = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, CommandPaletteTriggerProps>(function CommandPaletteTrigger({ disabled = false, onActivate, className, ...props }, ref) {
   const { setOpen, size, triggerRef } = useCommandPart('Trigger');
@@ -329,8 +329,10 @@ const CommandPaletteBackdrop = /*#__PURE__*/ React.forwardRef<HTMLDivElement, Co
 });
 const CommandPalettePopup = /*#__PURE__*/ React.forwardRef<HTMLElement, CommandPalettePopupProps>(function CommandPalettePopup({ translucent = false, className, children, ...props }, ref) {
   // className reaches the dialog inside the popup, so the translucent modifier is the popup's own prop. A translucent
-  // popup opens and closes at full opacity: a fade would show the page through it unblurred.
-  return h(MotionModalPopupForwardRef, { className: cx('muxui-command-palette__popup', translucent && 'muxui-command-palette__popup--translucent'), fade: !translucent }, h(AriaDialog, { ...(props as AriaDialogProps), ref, className: cx('muxui-command-palette__dialog', className) }, children));
+  // popup opens and closes at full opacity: a fade would show the page through it unblurred. The popup is portalled out
+  // of the Root, so the width the size sets is a modifier on the popup itself.
+  const { size } = useCommandPart('Popup');
+  return h(MotionModalPopupForwardRef, { className: cx('muxui-command-palette__popup', size !== 'md' && `muxui-command-palette__popup--${size}`, translucent && 'muxui-command-palette__popup--translucent'), fade: !translucent }, h(AriaDialog, { ...(props as AriaDialogProps), ref, className: cx('muxui-command-palette__dialog', className) }, children));
 });
 const CommandPaletteTitle = /*#__PURE__*/ React.forwardRef<HTMLHeadingElement, CommandPaletteTitleProps>(function CommandPaletteTitle({ className, ...props }, ref) {
   return h(AriaHeading, { ...props, ref, slot: 'title', className: cx('muxui-command-palette__title', className) });
