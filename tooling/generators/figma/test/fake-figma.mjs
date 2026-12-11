@@ -12,7 +12,8 @@
  * records which), a cloned page is a new page, clones copy plugin data under
  * a new node ID, instances and their sublayers read their main component's
  * plugin data until they set their own (probed in Figma, October 2026),
- * resize() fixes both auto-layout axes, and `figma.fileKey` is the file's key.
+ * resize() fixes both auto-layout axes and moves or stretches children by
+ * their constraints, and `figma.fileKey` is the file's key.
  *
  * Component properties, modelled on the Plugin API documentation and the
  * library's earlier slot scripts rather than probed: they live on a set or a
@@ -154,6 +155,14 @@ export function createFakeFigma(source, options = {}) {
       findAll,
       resize(width, height) {
         write();
+        // Children follow their constraints, as in Figma.
+        const grow = { horizontal: ['x', 'width', width - target.width], vertical: ['y', 'height', height - target.height] };
+        for (const child of target.children) {
+          for (const [axis, [position, size, delta]] of Object.entries(grow)) {
+            if (child.constraints?.[axis] === 'STRETCH') child.raw[size] += delta;
+            if (child.constraints?.[axis] === 'MAX') child.raw[position] += delta;
+          }
+        }
         target.width = width;
         target.height = height;
         if (target.layoutMode !== 'NONE') Object.assign(target, { layoutSizingHorizontal: 'FIXED', layoutSizingVertical: 'FIXED' });
