@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { canonicalJson, parseJsonStrict } from '@muxui/schema';
 import { compileScalePresetTheme, composedChannels } from '../src/authoring.mjs';
+import { cssValue } from '../src/core.mjs';
 import { compileTokenGraph, compileWebTheme } from '../src/index.mjs';
 import { FIGMA_NAME_SEGMENT, FIGMA_STAND_INS, compileFigmaExport, figmaTokenMap } from '../src/figma.mjs';
 
@@ -57,12 +58,11 @@ test('the nine library collections keep their names, modes and variable counts',
     ['Icon colour', ['Default', 'Primary', 'Neutral', 'Ghost', 'Danger', 'Danger neutral', 'Danger ghost', 'Inverse']],
     ['Icon size', ['Default', 'Small', 'Medium and large']],
   ]);
-  // Counts per collection in the library's variable spec of 11 December 2026
-  // (figma-sync-85029078/spec/spec.json, 1,343 variables). A token added or
-  // removed since changes them: update them with the library sync.
+  // Counts per collection in the Figma library as last synced (1,343 variables).
   assert.deepEqual(document.report.summary.variablesByCollection, {
     primitives: 538, 'theme-monochrome': 59, theme: 59, color: 502, size: 56, typography: 65, motion: 61, 'icon-colour': 1, 'icon-size': 2,
-  });
+  }, 'The library variable counts changed. If you added or removed a token, update these counts; '
+    + 'the Figma library then needs a sync (packages/tokens/README.md, "Export to Figma").');
   for (const variable of document.variables) {
     assert.deepEqual(Object.keys(variable.values), modesOf.get(variable.collection), variable.key);
   }
@@ -79,8 +79,8 @@ test('Colour variables resolve to the compiled colour in every scheme and Scale 
   for (const colorScheme of ['light', 'dark']) {
     const color = colorScheme === 'light' ? 'Light' : 'Dark';
     contexts.push({ assignment: { color, theme: 'Base' }, tokens: compileTokenGraph(source, { modes: { colorScheme } }).tokens });
-    // One standard and one monochrome preset keep the test fast; the export compiles all of them.
-    for (const [collection, preset] of [['standard', source.theme.scale.standardPresets[1]], ['monochrome', source.theme.scale.monochromePresets[2]]]) {
+    const { standardPresets, monochromePresets } = source.theme.scale;
+    for (const [collection, preset] of [...standardPresets.map((preset) => ['standard', preset]), ...monochromePresets.map((preset) => ['monochrome', preset])]) {
       const { tokens } = compileScalePresetTheme({ source, collection, presetId: preset.id, modes: { colorScheme, contrast: 'standard' } }).compiled;
       const assignment = collection === 'standard'
         ? { color, theme: preset.name }
@@ -95,6 +95,52 @@ test('Colour variables resolve to the compiled colour in every scheme and Scale 
       sameColour(resolve(variable.key, assignment), { r: r / 255, g: g / 255, b: b / 255, a }, `${variable.key} ${JSON.stringify(assignment)}`);
     }
   }
+});
+
+test('Size and Motion variables resolve to the compiled value in every density and motion mode', () => {
+  const curves = { ease: [0.25, 0.1, 0.25, 1], 'ease-in': [0.42, 0, 1, 1], 'ease-out': [0, 0, 0.58, 1], 'ease-in-out': [0.42, 0, 0.58, 1] };
+  const easing = (value) => {
+    if (value.kind === 'keyword' && value.value === 'linear') return { type: 'LINEAR', easingFunctionCubicBezier: { x1: 0, y1: 0, x2: 1, y2: 1 } };
+    const [x1, y1, x2, y2] = value.kind === 'cubic-bezier' ? [value.x1, value.y1, value.x2, value.y2] : curves[value.value];
+    return { type: 'CUSTOM_CUBIC_BEZIER', easingFunctionCubicBezier: { x1, y1, x2, y2 } };
+  };
+  // The value CSS gives a token, or one CSS part of a transition, in Figma units.
+  const expected = (tokens, id) => {
+    const token = tokens[id];
+    if (token?.type === 'dimension') return token.relative ? token.relative.value * 16 : token.value;
+    if (token?.type === 'duration') return token.value / 1000;
+    if (token?.type === 'easing') return easing(token.value);
+    if (token?.type === 'transition') return cssValue(token);
+    const [, transitionId, part] = /^(.+?)-(spring-visual-duration|spring-bounce|duration|easing)$/u.exec(id);
+    const { value } = tokens[transitionId];
+    if (!value.spring) return part === 'duration' ? value.duration / 1000 : easing(value.easing);
+    const [settle, curve] = cssValue(tokens[transitionId]).split(/ (.*)/u);
+    return { duration: Number.parseFloat(settle) / 1000, easing: curve, 'spring-bounce': value.spring.bounce, 'spring-visual-duration': value.spring.visualDuration / 1000 }[part];
+  };
+  for (const [collection, axis, values] of [['size', 'density', ['comfortable', 'compact']], ['motion', 'motion', ['full', 'reduced']]]) {
+    values.forEach((mode, index) => {
+      const { tokens } = compileTokenGraph(source, { modes: { [axis]: mode } });
+      for (const variable of document.variables.filter((candidate) => candidate.collection === collection && candidate.tokenId)) {
+        const actual = resolve(variable.key, { [collection]: modesOf.get(collection)[index] });
+        const want = expected(tokens, variable.tokenId);
+        const subject = `${variable.key} ${mode}`;
+        if (typeof want === 'number') assert.ok(Math.abs(actual - want) < 1e-6, `${subject}: ${actual} != ${want}`);
+        else assert.deepEqual(actual, want, subject);
+      }
+    });
+  }
+});
+
+test('derived helper names do not depend on the order tokens are visited', () => {
+  // A token visited before semantic.content.muted that reaches the helper it
+  // shares with semantic.field.label through field.label first.
+  const extended = structuredClone(source);
+  const label = { ...extended.tokens['semantic.field.label'], layer: 'component', meaning: 'Test label.', alias: 'semantic.field.label' };
+  delete label.modes;
+  extended.tokens['component.button.aaa-label'] = label;
+  const derivedKeys = ({ variables }) => variables.filter(({ key }) => key.includes(':derived/')).map(({ key }) => key);
+  assert.deepEqual(derivedKeys(compileFigmaExport({ source: extended })), derivedKeys(document));
+  assert.ok(byKey.has('theme:derived/dark-content-muted'));
 });
 
 test('composed colours are an alias plus opacity over a plain opaque colour', () => {
@@ -215,12 +261,18 @@ test('values the library cannot select are reported', () => {
   const changed = structuredClone(source);
   changed.tokens['semantic.layout.dense-gap'].modes = { 'motion.reduced': { value: 3 } };
   delete changed.tokens['reference.dimension.section-space-l'].fluid.default;
+  changed.tokens['reference.color.brand-50'].modes = { 'colorScheme.dark': { value: '#123456' } };
   const { variables, report } = compileFigmaExport({ source: changed });
   const variable = (id) => variables.find(({ tokenId }) => tokenId === id);
   assert.deepEqual(variable('semantic.layout.dense-gap').values, { Comfortable: { raw: 2 }, Compact: { raw: 2 } });
   assert.ok(report.lossy.some(({ subject, code }) => subject === 'semantic.layout.dense-gap' && code === 'axis-not-exported'));
   assert.deepEqual(variable('reference.dimension.section-space-l').values, { Value: { raw: 158.3 } });
   assert.ok(report.lossy.some(({ subject, code }) => subject === 'reference.dimension.section-space-l' && code === 'fluid-value-fallback'));
+  // Theme has no scheme axis: Base keeps the light value and reports the dark one.
+  assert.deepEqual(variable('reference.color.brand-50').values.Base, { alias: 'primitives:color/bluegreen-50' });
+  const baseScheme = ({ subject, code, detail }) => subject === 'reference.color.brand-50' && code === 'theme-scheme-differs' && detail.startsWith('Base ');
+  assert.ok(report.lossy.some(baseScheme));
+  assert.ok(!document.report.lossy.some(baseScheme));
 });
 
 test('variable and style names are valid, grouped, and unique', () => {

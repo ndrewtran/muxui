@@ -331,7 +331,7 @@ export function compileFigmaExport({ source }) {
     assertFigmaName(variable.name, variable.tokenId ?? variable.name);
     const key = `${variable.collection}:${variable.name}`;
     if (variables.has(key)) fail('MUXUI_FIGMA_NAME_COLLISION', `${key} is defined twice`, { key });
-    variables.set(key, { key, ...variable });
+    variables.set(key, { ...variable, key });
     return key;
   };
   // `extra` carries scopes and description for transition parts, which are not source tokens.
@@ -425,6 +425,9 @@ export function compileFigmaExport({ source }) {
     const matches = primitiveByHex.get(hex.slice(0, 7)) ?? [];
     const match = opaque(hex) && (matches.find((candidate) => step(candidate) === step(id)) ?? matches[0]);
     variable.values.Base = match ? { alias: keyOf.get(match) } : raw(baseGraph.tokens[id]);
+    if (graph({ colorScheme: 'dark' }).tokens[id].value !== graph({ colorScheme: 'light' }).tokens[id].value) {
+      note(id, 'theme-scheme-differs', 'Base sets this step differently per scheme; Theme has no scheme axis, so the light value is exported.');
+    }
     const mono = variables.get(`theme-monochrome:${variable.name}`);
     for (const context of presetContexts) {
       const value = context.tokens[id].value;
@@ -491,11 +494,17 @@ export function compileFigmaExport({ source }) {
     }
     return token.mix ? composedRaw(context, id) : raw(token, id);
   };
-  // Tokens with the same value under every preset share one derived variable,
-  // named after the first of them by token ID.
+  // Tokens with the same value under every preset share one derived variable.
+  // It is created under the first member visited; `nameDerivedVariables`
+  // renames it after the member whose name sorts first once all are known.
   const derivedByValues = new Map();
+  const derivedName = (id, colorScheme) => `derived/${colorScheme === 'dark' ? 'dark-' : ''}${figmaVariableName(id).replaceAll('/', '-')}`;
+  const derivedDescriptions = (name, id, colorScheme) => ({
+    mono: `Monochrome preset values for theme:${name}.`,
+    theme: `${colorScheme === 'dark' ? 'Dark' : 'Light'} ${id} per Scale preset, for Colour variables whose recipe differs by preset.`,
+  });
   const derived = (id, colorScheme) => {
-    const name = `derived/${colorScheme === 'dark' ? 'dark-' : ''}${figmaVariableName(id).replaceAll('/', '-')}`;
+    const name = derivedName(id, colorScheme);
     const values = {};
     const monoValues = {};
     for (const context of contextsFor(colorScheme)) {
@@ -503,19 +512,42 @@ export function compileFigmaExport({ source }) {
       else values[context.name] = themeForm(context, id, 'theme');
     }
     const shared = JSON.stringify([values, monoValues]);
-    if (derivedByValues.has(shared)) return derivedByValues.get(shared);
-    const label = colorScheme === 'dark' ? 'Dark' : 'Light';
+    if (derivedByValues.has(shared)) {
+      const group = derivedByValues.get(shared);
+      group.members.push([name, id, colorScheme]);
+      return group.key;
+    }
+    const descriptions = derivedDescriptions(name, id, colorScheme);
     const monoKey = addVariable({
       collection: 'theme-monochrome', name, type: 'COLOR', tokenId: null, hidden: true, scopes: [], codeSyntax: {},
-      description: `Monochrome preset values for theme:${name}.`, values: monoValues,
+      description: descriptions.mono, values: monoValues,
     });
     const key = addVariable({
       collection: 'theme', name, type: 'COLOR', tokenId: null, hidden: true, scopes: [], codeSyntax: {},
-      description: `${label} ${id} per Scale preset, for Colour variables whose recipe differs by preset.`,
-      values: { ...values, Monochrome: { alias: monoKey } },
+      description: descriptions.theme, values: { ...values, Monochrome: { alias: monoKey } },
     });
-    derivedByValues.set(shared, key);
+    derivedByValues.set(shared, { key, monoKey, members: [[name, id, colorScheme]] });
     return key;
+  };
+  // Rename each shared derived pair after its first member by name and point
+  // every alias at the new keys, so a name never depends on visiting order.
+  const nameDerivedVariables = () => {
+    const renamed = new Map();
+    for (const { key, monoKey, members } of derivedByValues.values()) {
+      const [name, id, colorScheme] = members.sort(([left], [right]) => compareText(left, right))[0];
+      if (`theme:${name}` === key) continue;
+      const descriptions = derivedDescriptions(name, id, colorScheme);
+      for (const [oldKey, description] of [[key, descriptions.theme], [monoKey, descriptions.mono]]) {
+        const variable = variables.get(oldKey);
+        variables.delete(oldKey);
+        renamed.set(oldKey, addVariable({ ...variable, name, description }));
+      }
+    }
+    for (const variable of variables.values()) {
+      for (const value of Object.values(variable.values)) {
+        if (renamed.has(value.alias)) value.alias = renamed.get(value.alias);
+      }
+    }
   };
   const sameHex = (left, right) => left === right || (left.length === 7 ? `${left}ff` : left) === (right.length === 7 ? `${right}ff` : right);
   const colourForm = (id, colorScheme) => {
@@ -622,6 +654,8 @@ export function compileFigmaExport({ source }) {
       description: 'Figma-led stand-in with no React token yet (issue #532).', values,
     });
   }
+  // Every Colour variable has its forms now, so every derived group is complete.
+  nameDerivedVariables();
 
   // Text styles: one per typography role and size, bound to its family, size and weight variables.
   const textStyles = [];

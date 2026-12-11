@@ -201,7 +201,10 @@ is the checkout's HEAD, `+dirty` when a tracked file differs from it, or
 
 The export describes the Figma library's variables, text styles and effect
 styles. Change values in the token source, not in Figma: Figma is a
-projection, and the export is what a library sync writes.
+projection, and a library sync writes what the export lists. A sync never
+deletes a style or variable the export does not list, so the library's
+Figma-only text styles (Expressive, and the Underline, Italic and
+Strikethrough variants) stay as they are.
 
 ```sh
 pnpm --filter @muxui/tokens figma:export report     # counts and lossy notes (JSON)
