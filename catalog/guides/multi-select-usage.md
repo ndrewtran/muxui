@@ -1,6 +1,6 @@
 # MultiSelect usage
 
-Give MultiSelect a label or an accessible name. Items have serializable IDs, and the selection is a set of those IDs, or all of them.
+Give MultiSelect a label or an accessible name. The trigger announces its value text before that name, such as 2 selected Technologies. Items have serializable IDs, and the selection is a set of those IDs, or all of them.
 
 ## Search, bulk controls, and the summary
 
