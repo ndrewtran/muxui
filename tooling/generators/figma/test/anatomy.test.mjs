@@ -226,15 +226,16 @@ test('the records not yet reshaped plan exactly what v1 planned', async () => {
   const digest = (value) => createHash('sha256').update(canonicalJson(value)).digest('hex').slice(0, 16);
   const { source } = await loadTokenSource();
   // The fixture was recorded before the export gained the spring bounce variables.
-  const exported = exportedTokenIds(compileFigmaExport({ source }));
-  const ids = { ...exported, FLOAT: exported.FLOAT.filter((id) => !id.endsWith('-spring-bounce')) };
+  const exported = compileFigmaExport({ source });
+  const all = exportedTokenIds(exported);
+  const ids = { ...all, FLOAT: all.FLOAT.filter((id) => !id.endsWith('-spring-bounce')) };
   const measurements = unchanged.map(({ key, anatomy, variants }) => seededMeasurement({
     family: key,
     variants,
     seed: (variant) => toV1(variant.key),
     parts: anatomy.parts.map((part) => ({ part, longhands: partLonghands(part), present: (variant) => partPresent(part, variant), text: part.node === 'TEXT', glyph: (variant) => glyphName(part, variant) })),
   }, ids));
-  const spec = compileComponentSpec({ resolvedSets: unchanged, measurements, source });
+  const spec = compileComponentSpec({ resolvedSets: unchanged, measurements, source, exported });
   assert.deepEqual(spec.glyphs.map(({ id }) => id), recorded.glyphs);
   const plan = ({ anatomy }, variant) => ({
     fixture: variant.props,
