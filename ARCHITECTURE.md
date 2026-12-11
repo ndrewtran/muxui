@@ -116,7 +116,7 @@ with no routing, data fetching or business state, distributed by copy and paste.
 
 - A package version names a tarball; a version unit names a contract. Current
   units: `schemaVersion` 4.0.0 (`packages/schema/src/index.mjs`), query API
-  3.0.0 (`packages/catalog/catalog-sources.json`), `tokenContractVersion` 9.0.0
+  3.0.0 (`packages/catalog/catalog-sources.json`), `tokenContractVersion` 10.0.0
   (`catalog/tokens/default-theme.json`). The catalog package version is
   `catalogVersion`.
 - The resolver (`packages/tooling/src/local-resolver.mjs`) reads the

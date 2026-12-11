@@ -290,7 +290,7 @@ test('Scale rejects a 7.0.0 document with both versions and the guide, and impor
   assert.notEqual(current.overrides['semantic.color.neutral-60-fg'].value, light);
   const before = structuredClone(written);
 
-  assert.throws(() => validateScaleDocument(written), { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 9.0.0. See the token contract migration guide.' });
+  assert.throws(() => validateScaleDocument(written), { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 10.0.0. See the token contract migration guide.' });
   assert.throws(() => settingsFromDocument({ ...written, tokenContractVersion: source.tokenContractVersion }), /MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: semantic\.color\.neutral-60-fg/u);
   assert.deepEqual(written, before, 'rejecting a document does not rewrite it');
 
@@ -313,7 +313,7 @@ test('Scale rejects a 7.0.0 Harbour document with muxui-oklch-v1 palettes, and i
   }
   const before = structuredClone(written);
 
-  assert.throws(() => validateScaleDocument(written), { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 9.0.0. See the token contract migration guide.' });
+  assert.throws(() => validateScaleDocument(written), { message: 'MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 10.0.0. See the token contract migration guide.' });
   assert.throws(() => settingsFromDocument({ ...written, tokenContractVersion: source.tokenContractVersion }), /MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: reference\.color\.brand-5/u);
   assert.deepEqual(written, before, 'rejecting a document does not rewrite it');
 

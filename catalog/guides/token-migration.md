@@ -5,12 +5,14 @@ id: muxui:guide:token-migration
 # Token contract migration
 
 The current versions are `schemaVersion` and `tokenContractVersion` in the
-`muxui:token:default-theme` source. Token contract `9.0.0` renamed the semibold
+`muxui:token:default-theme` source. Token contract `10.0.0` put every
+dimension of the default theme on a 4px grid and gave each type size a fixed
+line height, `9.0.0` renamed the semibold
 weight token and the Monochrome Terracotta preset, added the strong typography
 role, made the hover, pressed, raised, subtle and track surfaces translucent and added an opaque raised surface and a faint surface, `8.0.0` replaced the
 source's single Scale contrast algorithm with a list and a default, `7.0.0`
 replaced the TagGroup colour tokens, and `6.0.0` changed the meaning of the
-spring-bearing transition tokens; all four are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
+spring-bearing transition tokens; all five are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
 existing status accents, `5.1.0` added the separate CodeBlock change
 backgrounds, and `5.0.0`
 added typed easing and transition compositions while retaining the `4.0.0`
@@ -42,6 +44,62 @@ settings:
 }
 ```
 
+Token contract `10.0.0` is a breaking change to the dimension tokens: every
+spacing, size, radius, text size and line height of the default theme is now a
+multiple of 4px, and text sizes below 24px are even. Hairline gaps (`micro-gap`
+1px, `dense-gap` 2px), `editor-mark-radius` (2px) and the 9999px pill radius
+stay as they were. A `@muxui/tokens` test fails when a value leaves the grid or
+a literal disagrees with its rem value.
+
+Spacing: `space-4xs` 5.2 to 4, `space-3xs` 7 to 8, `space-2xs` 9.9 to 12,
+`space-xs` 14 to 16, `space-s` 19.8 to 20, `space-l` 39.6 to 40, `space-2xl`
+79.2 to 80, `space-3xl` 111.9 to 112, `space-4xl` 158.3 to 160, and
+`section-space-xs` to `-xl` 40, 80, 112, 160 and 224. Each fluid recipe keeps
+its viewports and ends at the new value; `space-4xs` and `text-xs` are flat,
+since their minimum was above their maximum. `semantic.layout.shortcut-gap` is
+4, `navigation-inset-inline` 12 and `navigation-search-inset` 36. Control side
+padding follows `space-xs`, so each Button is 4px wider; control heights stay
+32, 36 and 40.
+
+Type: `text-*` and `font-size-*` are 12, 14, 16, 20, 22, 24, 28, 32, 36, 40, 44
+and 48px from `xs` to `8xl`. `semantic.typography.title-l-font-size` and
+`title-s-font-size` are aliases of `text-2xl` and `text-l` (24 and 20px)
+instead of formulas, and `badge-size` is 12px.
+
+Line heights are fixed lengths. The new `reference.dimension.line-height-xs` to
+`line-height-8xl` hold 16, 20, 24, 28, 28, 32, 36, 40, 44, 48, 52 and 56px, one
+per `text-*` step, and each typography role has one line height per size,
+`semantic.typography.<role>-<size>-line-height`, such as `text-s-line-height`.
+`theme.typography.roles` variants point at them, and a variant's `lineHeight`
+is now a `dimension` in `px`. `body-line-height` (24px) is a length, and
+`small-line-height` (20px), `tiny-line-height` (16px) and `badge-line-height`
+(16px) pair with `small-size`, `tiny-size` and `badge-size`.
+`compact-line-height` is now a fixed 20px line for single-line text at the
+body size. Removed: `reference.number.line-height-relaxed`, the shared
+`semantic.typography.display-line-height`, `heading-line-height`,
+`title-line-height`, `label-line-height`, `strong-line-height`,
+`text-line-height` and `mono-line-height`, and `supporting-line-height` and
+`prose-line-height`. Pair each size with the line height of the same role and
+size: replace `line-height: var(--muxui-semantic-typography-text-line-height)`
+beside `font-size: var(--muxui-semantic-typography-text-s-font-size)` with
+`var(--muxui-semantic-typography-text-s-line-height)`. Text that inherits its
+size inherits its line, and a calculation that multiplied a unitless line
+height by a font size now reads the length or `1lh`. Scale shows each role's
+line height beside its size and no longer edits leading.
+
+Radii: `reference.dimension.radius-s` (6px) is removed, and with it the `s`
+multiplier of `theme.scale.radius`; `semantic.shape.radius-s` and
+`option-radius` alias `radius-m` (8px). `navigation-radius` is 8px and
+`navigation-surface-radius` 12px. A custom Scale curvature may still land
+between grid steps.
+
+Authoring documents declare `10.0.0`. A document that declares `9.0.0` is
+rejected with `MUXUI_THEME_CONTRACT_INVALID`, and one that overrides a removed
+token is rejected as an unknown token (`MUXUI_THEME_OVERRIDE_UNKNOWN`, or
+`MUXUI_TOKEN_OVERRIDE_UNKNOWN` from the compiler): move a line-height override
+to the per-size tokens as a `px` length, and a `radius-s` override to
+`radius-m`.
+
 Token contract `9.0.0` is a breaking change to the typography tokens.
 `semantic.typography.label-weight` is now
 `semantic.typography.strong-font-weight`, the weight of the new `strong`
@@ -55,9 +113,9 @@ rejected as an unknown token (`MUXUI_THEME_OVERRIDE_UNKNOWN`, or
 `semantic.typography.strong-font-family`, `strong-xs-font-size`,
 `strong-s-font-size`, `strong-m-font-size`, `strong-line-height` and
 `strong-letter-spacing`, and the source's `theme.typography.roles` now requires
-`strong`. Authoring documents declare `9.0.0`. A document that declares `8.0.0`
-is rejected with `MUXUI_THEME_CONTRACT_INVALID`; one that does not override the
-renamed token needs only the new version.
+`strong`. Authoring documents for that contract declared `9.0.0`. A document that declared `8.0.0`
+was rejected with `MUXUI_THEME_CONTRACT_INVALID`; one that did not override the
+renamed token needed only the new version.
 
 Token contract `9.0.0` also renames the Monochrome Terracotta preset to Sienna,
 so no two presets share a name. Its theme ID `monochrome-terracotta` is now
@@ -273,7 +331,7 @@ adoption. The change map below lists them.
 | `semantic.layout.tight-inset` | Use `semantic.layout.inset-tight` for the compact options and transient-control inset. The resolved 4xs spacing value and theme override policy are unchanged. |
 | `semantic.action.selection-pressed` | Use `semantic.action.background-pressed` for the pressed primary-action background in both schemes. It resolves to `semantic.color.color-80`, two scale steps from the rest fill and away from the label. `semantic.action.selection-background-pressed` remains only for compatibility; no component uses it. |
 | `semantic.shape.micro-radius` | Use `semantic.shape.radius-xs`. The semantic role now resolves to the 4px `reference.dimension.radius-xs` value instead of the former 5.2px spacing alias. |
-| `semantic.shape.compact-radius` | Use `semantic.shape.radius-s`. The semantic role now resolves to the 6px `reference.dimension.radius-s` value instead of the former 7px spacing alias. |
+| `semantic.shape.compact-radius` | Use `semantic.shape.radius-s`. The semantic role now resolves to the 8px `reference.dimension.radius-m` value instead of the former 7px spacing alias. |
 | `semantic.shape.thumb-radius`, `wheel-radius` | Move the explicit value to component-owned geometry after identifying the consuming control. No token replacement is provided. |
 | `semantic.effect.scrim-subtle`, `scrim-strong` | Choose supported `semantic.effect.scrim` or `semantic.overlay.scrim` by modal layering intent. No strength alias is provided. |
 | `semantic.control.min-height` | Use `semantic.control.size-md` for the shared default target. `component.button.min-height` remains the Button-specific role. |
@@ -308,5 +366,6 @@ roles and preserving each explicit override and mode branch deliberately.
 
 Scale's private Typography role matrix remains a projection over the canonical
 source. It derives eight roles, seven metric groups, and 28 size variants. Bulk
-Weight, Leading, and Tracking edits are explicit typed semantic overrides;
-expressive content keeps its own family while sharing the text metric tokens.
+Weight and Tracking edits are explicit typed semantic overrides, and each
+role's fixed line height shows beside its size; expressive content keeps its
+own family while sharing the text metric tokens.
