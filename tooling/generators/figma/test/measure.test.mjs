@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assertModeConsistency, modeInconsistencies } from '../src/audit.mjs';
-import { resolveProperty } from '../src/css.mjs';
-import { MODES, layerOrders, styleContext } from '../src/measure.mjs';
+import { resolveProperty, transformScaleRotation } from '../src/css.mjs';
+import { MODES, hasMotionStates, layerOrders, sampleVariants, styleContext } from '../src/measure.mjs';
 import { tokens } from './support.mjs';
 
 // A canned `CSS.getMatchedStylesForNode` payload, shaped as Chrome returns it.
@@ -176,4 +176,50 @@ test('a dark @scope override of a token custom property fails the mode audit', (
   const [finding] = modeInconsistencies(measurements);
   assert.match(finding.modes['dark+comfortable'], /^semantic\.surface\.strong by \.muxui-x .* via --muxui-semantic-surface-raised from @scope \(\.muxui-x\) :scope /u);
   assert.throws(() => assertModeConsistency(measurements), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
+});
+
+test('a transform resolves through its custom properties, and a state rule changes them', () => {
+  const thumb = rule('.muxui-x', { '--x': '0px', '--sx': '1', transform: 'translate(var(--x), -50%) scaleX(var(--sx))', 'transform-origin': 'center' });
+  const pressed = rule('.muxui-x[data-muxui-motion-pressed]', { '--sx': '1.08' });
+  const context = styleContext(payload([thumb, pressed]), { depth: 1, sources });
+  const transform = resolveProperty(context, 'transform', tokens);
+  assert.deepEqual([transform.kind, transform.value], ['expression', 'translate(0px, -50%) scaleX(1.08)']);
+  assert.match(transform.via.at(-1).rule, /^\.muxui-x\[data-muxui-motion-pressed\] /u);
+  assert.equal(resolveProperty(context, 'transform-origin', tokens).value, 'center');
+  assert.equal(resolveProperty(context, 'rotate', tokens).kind, 'none');
+});
+
+test('computed transforms become a scale and a clockwise rotation; translation is left out', () => {
+  assert.deepEqual(transformScaleRotation({ transform: 'matrix(1.08, 0, 0, 0.92, 18, -7)' }), { scaleX: 1.08, scaleY: 0.92, rotation: 0 });
+  assert.deepEqual(transformScaleRotation({ transform: 'none', scale: 'none', rotate: 'none' }), { scaleX: 1, scaleY: 1, rotation: 0 });
+  // rotate(90deg) scale(2, 3), then the standalone properties on top.
+  assert.deepEqual(transformScaleRotation({ transform: 'matrix(0, 2, -3, 0, 0, 0)', scale: '0.5', rotate: 'z 0.25turn' }), { scaleX: 1, scaleY: 1.5, rotation: 180 });
+  assert.deepEqual(transformScaleRotation({ transform: 'matrix3d(1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)', rotate: '-45deg' }), { scaleX: 1, scaleY: 2, rotation: -45 });
+  assert.throws(() => transformScaleRotation({ transform: 'matrix(1, 0, 1, 1, 0, 0)' }), /MUXUI_FIGMA_COMPONENTS_TRANSFORM: .* skews/u);
+  assert.throws(() => transformScaleRotation({ rotate: 'x 45deg' }), /MUXUI_FIGMA_COMPONENTS_TRANSFORM: rotate x 45deg is not a rotation about z/u);
+  // A mirror or a zero scale would give Figma a negative or empty size.
+  for (const computed of [{ transform: 'matrix(-1, 0, 0, 1, 0, 0)' }, { transform: 'matrix(1, 0, 0, -1, 0, 0)' }, { scale: '1 -1' }, { scale: '0' }, { transform: 'matrix(0, 0, 0, 1, 0, 0)' }]) {
+    assert.throws(() => transformScaleRotation(computed), /MUXUI_FIGMA_COMPONENTS_TRANSFORM: .* mirrors or collapses the part/u, JSON.stringify(computed));
+  }
+  // A half turn is a rotation, not a mirror.
+  assert.deepEqual(transformScaleRotation({ transform: 'matrix(-1, 0, 0, -1, 0, 0)' }), { scaleX: 1, scaleY: 1, rotation: 180 });
+});
+
+test('the test sample keeps every state of the base combination, one-axis changes at rest, a diagonal of states over them, and the preview', () => {
+  const variants = [];
+  for (const size of ['sm', 'md']) for (const tone of ['a', 'b', 'c']) for (const state of ['idle', 'hovered', 'pressed']) {
+    const parts = state === 'pressed' ? [{ part: 'thumb', attributes: ['data-muxui-motion-pressed'] }] : [];
+    variants.push({ key: `size=${size},tone=${tone},state=${state}`, axes: { size, tone }, state, effect: { pseudo: [], attributes: [], parts } });
+  }
+  const resolved = { anatomy: { rest: 'idle', preview: ['size=md,tone=a,state=idle', 'size=sm,tone=c,state=pressed'] }, variants };
+  assert.deepEqual(sampleVariants(resolved).variants.map(({ key }) => key), [
+    'size=sm,tone=a,state=idle',
+    'size=sm,tone=c,state=pressed',
+    'size=md,tone=a,state=idle', 'size=md,tone=a,state=hovered', 'size=md,tone=a,state=pressed',
+    // The neighbours are sm (size), then b and c (tone); the last state takes the last neighbour.
+    'size=md,tone=b,state=idle', 'size=md,tone=b,state=hovered',
+    'size=md,tone=c,state=idle', 'size=md,tone=c,state=pressed',
+  ]);
+  assert.equal(hasMotionStates(resolved), true);
+  assert.equal(hasMotionStates({ variants: variants.filter(({ state }) => state !== 'pressed') }), false);
 });

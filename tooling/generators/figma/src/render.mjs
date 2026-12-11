@@ -54,9 +54,16 @@ export async function launchBrowser() {
   return chromium.launch({ executablePath: await chromePath(), headless: true });
 }
 
-/** HTML shell that loads the published stylesheet and one module entry. */
-export function pageShell({ attributes, entry }) {
-  return `<!doctype html><html ${attributes}><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="${STYLESHEET_PATH}"></head><body><div id="root"></div><script type="module" src="${entry}"></script></body></html>`;
+/**
+ * Measurement-only rule for a page that allows motion: every transition and
+ * animation stops, so the page shows each state's end values at once. It sets
+ * no measured property, so it never wins a measurement.
+ */
+const STILL_MOTION = '<style>*, *::before, *::after { transition: none !important; animation: none !important; }</style>';
+
+/** HTML shell that loads the published stylesheet and one module entry; `stillMotion` adds the rule above. */
+export function pageShell({ attributes, entry, stillMotion = false }) {
+  return `<!doctype html><html ${attributes}><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="${STYLESHEET_PATH}">${stillMotion ? STILL_MOTION : ''}</head><body><div id="root"></div><script type="module" src="${entry}"></script></body></html>`;
 }
 
 /**

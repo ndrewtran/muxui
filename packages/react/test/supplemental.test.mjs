@@ -420,8 +420,11 @@ test('MultiSelect gives its trigger stable accessible naming and finite state cl
   )));
   const label = labelled.window.document.querySelector('.muxui-multi-select__label');
   const trigger = labelled.window.document.querySelector('.muxui-multi-select__trigger');
+  const value = labelled.window.document.querySelector('.muxui-multi-select__value');
   assert.ok(label?.id);
-  assert.equal(trigger?.getAttribute('aria-labelledby'), label?.id);
+  assert.ok(value?.id);
+  // The value text, then the label, as React Aria names a Select trigger.
+  assert.equal(trigger?.getAttribute('aria-labelledby'), `${value?.id} ${label?.id}`);
   assert.equal(trigger?.getAttribute('aria-label'), null);
   assert.ok(trigger?.classList.contains('muxui-multi-select__trigger--invalid'));
 
@@ -430,8 +433,9 @@ test('MultiSelect gives its trigger stable accessible naming and finite state cl
     { label: 'Technologies', 'aria-label': 'Choose technologies', 'aria-labelledby': 'external-label' },
   )));
   const namedTrigger = named.window.document.querySelector('.muxui-multi-select__trigger');
+  const namedValue = named.window.document.querySelector('.muxui-multi-select__value');
   assert.equal(namedTrigger?.getAttribute('aria-label'), 'Choose technologies');
-  assert.equal(namedTrigger?.getAttribute('aria-labelledby'), 'external-label');
+  assert.equal(namedTrigger?.getAttribute('aria-labelledby'), `${namedValue?.id} external-label`);
 
   const dom = new JSDOM('<!doctype html><div id="root"></div>');
   const restore = installDom(dom);

@@ -17,7 +17,7 @@ Component tokens are theme-scope roles: assign them on `:root` or on a theme sco
 }
 ```
 
-When a family paints a part differently in light and dark, its component role carries the dark branch, for example `component.tabs.tab-foreground` or `component.checkbox.indicator-border`. CSS and exported Figma variables then use one token per part and state instead of switching tokens under a colour-scheme selector. Component roles resolve at the scheme or theme scope, so restyle a subtree through the component token or its own scheme attribute, not by overriding a semantic variable on a nested element.
+When a family paints a part differently in light and dark, its component role carries the dark branch, for example `component.tabs.tab-foreground` or `component.checkbox.indicator-border`. CSS and the Colour collection's variables then use one token per part and state instead of switching tokens under a colour-scheme selector. Component roles resolve at the scheme or theme scope, so restyle a subtree through the component token or its own scheme attribute, not by overriding a semantic variable on a nested element.
 
 The explorer groups every source-declared component token by owner, shows its semantic alias chain, and previews the visual property it controls. Component roles inherit the theme's supported colour, contrast, density, motion, and direction modes through their semantic dependencies.
 

@@ -1,6 +1,7 @@
-import { compilePureTokenGraph, cssDeclaration, cssName, cssValue, mixColor, validatePureLiteral } from './core.mjs';
+import { channelsHex, compilePureTokenGraph, composedChannels, cssDeclaration, cssName, cssValue, hexChannels, mixChannels, validatePureLiteral } from './core.mjs';
 import { BLACKEN_WEIGHT, NAMED_SHADES, NEUTRAL_SHADES, blackenHex, generatePalette, generateMonochromePalette, getApcaContrast, getContrastRatio as contrastRatio } from './scale-palette.mjs';
 export { NAMED_SHADES, NEUTRAL_SHADES, randomScaleBaseColor } from './scale-palette.mjs';
+export { composedChannels } from './core.mjs';
 export { getApcaContrast as getScaleApcaContrast, getContrastRatio as getScaleContrastRatio } from './scale-palette.mjs';
 
 /*
@@ -221,22 +222,22 @@ export function assertScaleSurfaces(source) {
   }
 }
 
-function scaleAssignments(document, source) {
-  if (document.scale === undefined) return null;
-  return generateScaleTheme({ source, ...document.scale }).assignments;
-}
-
 function sameValue(left, right) {
   return JSON.stringify(canonicalize(left)) === JSON.stringify(canonicalize(right));
 }
 
-export function validateThemeAuthoringDocument(document, { source } = {}) {
+// A document's own fields and its source, checked on every call, cached or not.
+function checkHeader(document, source) {
   assertKeys(document, DOCUMENT_KEYS, 'document');
   if (document.schema !== 'muxui-theme-authoring-v1') throw new TypeError('MUXUI_THEME_SCHEMA_INVALID');
   if (typeof document.id !== 'string' || !/^muxui:theme:[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(document.id)) throw new TypeError('MUXUI_THEME_ID_INVALID');
   if (document.source !== 'muxui:token:default-theme') throw new TypeError('MUXUI_THEME_SOURCE_INVALID');
   if (document.tokenContractVersion !== TOKEN_CONTRACT_VERSION) throw contractError('document', document.tokenContractVersion, TOKEN_CONTRACT_VERSION, '. See the token contract migration guide.');
   assertSource(source, document);
+}
+
+// The checks past the header a document must pass before it is compiled; returns its Scale generation, or null without Scale inputs.
+function checkDocument(document, source, scale) {
   assertKeys(document.modes, MODE_AXES, 'document.modes');
   for (const axis of MODE_AXES) {
     if (!Array.isArray(document.modes[axis]) || document.modes[axis].length < 1 || new Set(document.modes[axis]).size !== document.modes[axis].length || document.modes[axis].some((value) => typeof value !== 'string')) throw new TypeError(`MUXUI_THEME_MODES_INVALID: ${axis}`);
@@ -263,50 +264,160 @@ export function validateThemeAuthoringDocument(document, { source } = {}) {
     if (document.scale.contrastAlgorithm !== undefined) assertContrastAlgorithm(document.scale.contrastAlgorithm);
     if (typeof document.scale.curvature !== 'number' || !Number.isFinite(document.scale.curvature) || document.scale.curvature < 0 || document.scale.curvature > 2) throw new TypeError('MUXUI_THEME_SCALE_CURVATURE_INVALID');
   }
-  const generated = scaleAssignments(document, source);
+  const generated = document.scale === undefined ? null : scale ?? generateScaleTheme({ source, ...document.scale });
   if (generated) {
-    for (const [id, expected] of Object.entries(generated)) {
+    for (const [id, expected] of Object.entries(generated.assignments)) {
       if (!sameValue(document.overrides[id], expected)) throw new TypeError(`MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: ${id}`);
     }
     for (const [id, value] of Object.entries(document.overrides)) {
-      if (SCALE_OVERRIDE_ID.test(id) && !sameValue(value, generated[id])) throw new TypeError(`MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: ${id}`);
+      if (SCALE_OVERRIDE_ID.test(id) && !sameValue(value, generated.assignments[id])) throw new TypeError(`MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: ${id}`);
     }
   }
   for (const [id, token] of Object.entries(tokens)) {
-    if (token.overridePolicy === 'fixed' && Object.hasOwn(document.overrides, id) && !generated?.[id]) throw new TypeError(`MUXUI_THEME_FIXED_TOKEN: ${id}`);
+    if (token.overridePolicy === 'fixed' && Object.hasOwn(document.overrides, id) && !generated?.assignments[id]) throw new TypeError(`MUXUI_THEME_FIXED_TOKEN: ${id}`);
   }
   // A layer's opaque token is always derived from the layer, so a document overrides the layer instead.
   for (const { opaque } of Object.values(source.theme.scale.surfaces.layers)) {
     if (opaque !== undefined && Object.hasOwn(document.overrides, opaque)) throw new TypeError(`MUXUI_THEME_DERIVED_TOKEN: ${opaque}`);
   }
-  compilePureTokenGraph(source, {
-    overrides: document.overrides,
-    allowReferenceOverrides: (id) => generated !== null && Object.hasOwn(generated, id),
-    fail: (code, message) => { throw new TypeError(`${code}: ${message}`); },
-  });
-  assertGroundAcyclic(source, document.overrides);
-  return document;
+  return generated;
+}
+
+// Every combination of the given mode values, in their order.
+function modeCombinations(modes) {
+  return MODE_AXES.reduce((combinations, axis) => combinations.flatMap((prior) => modes[axis].map((value) => ({ ...prior, [axis]: value }))), [{}]);
+}
+
+// The branch every source token takes in a combination: two combinations with one signature compile to one graph.
+function branchSignatures(source) {
+  const branched = Object.values(source.tokens).filter((definition) => isRecord(definition.modes) && Object.keys(definition.modes).length > 0);
+  return (modes) => branched.map((definition) => MODE_AXES.map((axis) => `${axis}.${modes[axis]}`).find((key) => Object.hasOwn(definition.modes, key)) ?? '').join('|');
+}
+
+// The mode values of a combination that differ from the source's defaults.
+function changedModes(source, modes) {
+  return MODE_AXES.filter((axis) => modes[axis] !== source.theme.defaultModes[axis]).map((axis) => `${axis}.${modes[axis]}`);
+}
+// Where a failure was found, or nothing in the default modes.
+function inModes(source, modes) {
+  const named = changedModes(source, modes);
+  return named.length === 0 ? '' : ` in ${named.join(', ')}`;
+}
+
+// The compiler's failure, naming the combination it was found in. A cycle is reported as its loop alone, starting at the
+// page colour where the loop passes through it, and says which token in it is derived from the page colour.
+function graphFail(source, modes) {
+  const { ground } = source.theme.scale.surfaces;
+  return (code, message, details) => {
+    let text = message;
+    if (code === 'MUXUI_TOKEN_ALIAS_CYCLE' && Array.isArray(details?.cycle)) {
+      const loop = details.cycle.slice(details.cycle.indexOf(details.cycle.at(-1)), -1);
+      const start = Math.max(0, loop.indexOf(ground));
+      const path = [...loop.slice(start), ...loop.slice(0, start)];
+      text = `token alias cycle: ${[...path, path[0]].join(' -> ')}`;
+      if (details.derived) text += ` (${details.derived} is fitted over the page colour)`;
+    }
+    throw new TypeError(`${code}: ${text}${inModes(source, modes)}`);
+  };
 }
 
 /*
- * The composed surfaces are fitted over the page colour, so a page colour that reads one, through any reference in any
- * mode, is circular. The token graph cannot see it, since the surfaces read the page colour only once they are fitted,
- * so it is refused here with the graph's own cycle code, naming the path back to the page colour.
+ * Preparing compiles every combination, and an editor validates, serializes and previews one document per change, often
+ * as copies that differ only in id. So the last few documents prepared against each source are kept, matched by value
+ * apart from the id (which nothing prepared reads), and only a document that prepared without error is kept. The header,
+ * id included, is checked on every call. A source is matched by identity, so a caller edits a copy of a source, never the
+ * source it has already compiled against. A hit returns the same prepared object, so callers treat results as read-only.
+ * A document that cannot be copied (a Proxy, for one) is prepared every time.
  */
-function assertGroundAcyclic(source, overrides) {
-  const { ground, solids, layers } = source.theme.scale.surfaces;
-  const composed = new Set([...Object.keys(solids), ...Object.entries(layers).flatMap(([id, { opaque }]) => (opaque === undefined ? [id] : [id, opaque]))]);
-  const references = (branch) => [branch.alias, branch.mix?.token, branch.mix?.color, branch.formula?.token].filter((id) => typeof id === 'string' && TOKEN_REFERENCE.test(id));
+const preparedDocuments = new WeakMap();
+const PREPARED_LIMIT = 4;
+function prepareDocument(document, source, scale) {
+  checkHeader(document, source);
+  const recent = preparedDocuments.get(source) ?? [];
+  const hit = recent.find((entry) => sameDocument(entry.document, document));
+  if (hit) return hit.prepared;
+  const prepared = prepareCombinations(document, source, scale);
+  // A copy, so a caller that edits its document in place afterwards misses rather than reading a stale result.
+  let kept;
+  try { kept = structuredClone(document); } catch { return prepared; }
+  preparedDocuments.set(source, [{ document: kept, prepared }, ...recent].slice(0, PREPARED_LIMIT));
+  return prepared;
+}
+function sameDocument(kept, document) {
+  const keys = Object.keys(document);
+  return keys.length === Object.keys(kept).length && keys.every((key) => key === 'id' || (Object.hasOwn(kept, key) && identical(kept[key], document[key])));
+}
+// Deep equality of plain JSON-like values, with every own key counted, so a key whose value is undefined still differs.
+function identical(left, right) {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every((key) => Object.hasOwn(right, key) && identical(left[key], right[key]));
+}
+
+/*
+ * The one pipeline that compiles a document: Scale generation once, the surface fit once per colour scheme, then the
+ * token graph for every combination of the document's modes, one compile per distinct branch choice. Validation is
+ * this pipeline, so a document validates exactly when every combination it declares compiles.
+ *
+ * A fitted surface reads the page colour by value even where its recipe does not (a layer is a tint over transparent),
+ * so a page colour that reads one, in a combination's compiled graph, is a cycle too.
+ */
+function prepareCombinations(document, source, scale) {
+  const generated = checkDocument(document, source, scale);
+  const signature = branchSignatures(source);
+  const { ground } = source.theme.scale.surfaces;
+  const allowReferenceOverrides = (id) => generated !== null && Object.hasOwn(generated.assignments, id);
+  const schemes = new Map();
+  const compiled = new Map();
+  const combinations = new Map();
+  for (const modes of modeCombinations(document.modes)) {
+    let scheme = schemes.get(modes.colorScheme);
+    if (!scheme) {
+      const scaleOverrides = generated?.assignmentsByMode[modes.colorScheme] ?? {};
+      const assigned = generated === null ? document.overrides : {
+        ...document.overrides,
+        ...Object.fromEntries(Object.keys(generated.assignments).map((id) => [id, scaleOverrides[id] ?? document.overrides[id]])),
+      };
+      // Surfaces are fitted to the theme's own steps, Scale or not, and sit under the document's overrides; every other
+      // generated value sits over them. The fit reads the scheme in its default other modes, as it ships.
+      const fitFail = graphFail(source, { ...source.theme.defaultModes, colorScheme: modes.colorScheme });
+      // A document that sets nothing beyond its Scale assignments has the surfaces Scale generation already fitted.
+      const surfaces = generated !== null && Object.keys(document.overrides).every((id) => Object.hasOwn(generated.assignments, id))
+        ? generated.surfacesByMode[modes.colorScheme] : composedSurfaces(source, assigned, modes.colorScheme, fitFail);
+      scheme = { assigned, fitted: { ...surfaces, ...assigned } };
+      schemes.set(modes.colorScheme, scheme);
+    }
+    const key = `${modes.colorScheme} ${signature(modes)}`;
+    if (!compiled.has(key)) {
+      const fail = graphFail(source, modes);
+      const options = { modes, allowReferenceOverrides, fail };
+      const overrides = { ...scheme.fitted, ...documentOpaqueLayers(source, scheme.fitted, scheme.assigned, options) };
+      const graph = compilePureTokenGraph(source, { ...options, overrides });
+      assertPageReadsNoDerived(graph, ground, Object.keys(overrides).filter((id) => !Object.hasOwn(scheme.assigned, id)), fail);
+      compiled.set(key, { overrides, graph });
+    }
+    combinations.set(modeKey(modes), { modes, ...compiled.get(key) });
+  }
+  return { generated, combinations, signature };
+}
+
+function modeKey(modes) { return MODE_AXES.map((axis) => modes[axis]).join('.'); }
+
+function assertPageReadsNoDerived(graph, ground, derived, fail) {
   const visited = new Set();
   const walk = (id, path) => {
-    if (composed.has(id)) throw new TypeError(`MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: ${[...path, id, ground].join(' -> ')}`);
+    if (derived.includes(id)) fail('MUXUI_TOKEN_ALIAS_CYCLE', '', { cycle: [...path, id, ground], derived: id });
     if (visited.has(id)) return;
     visited.add(id);
-    const definition = source.tokens[id];
-    const branches = Object.hasOwn(overrides, id) ? [overrides[id]] : [definition, ...Object.values(definition.modes ?? {})];
-    for (const next of branches.flatMap(references)) walk(next, [...path, id]);
+    for (const next of graph.dependencies[id] ?? []) walk(next, [...path, id]);
   };
   walk(ground, []);
+}
+
+export function validateThemeAuthoringDocument(document, { source } = {}) {
+  prepareDocument(document, source);
+  return document;
 }
 
 export function serializeThemeAuthoringDocument(document, options) {
@@ -370,28 +481,6 @@ function modePalettes(named, neutral) {
 }
 
 function channels(hex) { return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)); }
-function hexChannels(hex) { return [...channels(hex), hex.length === 9 ? Number.parseInt(hex.slice(7, 9), 16) / 255 : 1]; }
-const TOKEN_REFERENCE = /^(?:reference|semantic|component)\./u;
-
-/**
- * A compiled colour token as the browser composes it: nested srgb mixes are
- * followed without rounding between them, as color-mix keeps fractional
- * channels. Returns [red, green, blue] on 0..255 and alpha on 0..1.
- *
- * @param {Record<string, { value: string, mix?: { token: string, color: string, weight: number } }>} tokens compiled tokens
- * @param {string} id
- */
-export function composedChannels(tokens, id) {
-  const { value, mix } = tokens[id];
-  if (!mix) return hexChannels(value);
-  const left = composedChannels(tokens, mix.token);
-  const right = TOKEN_REFERENCE.test(mix.color) ? composedChannels(tokens, mix.color) : hexChannels(mix.color);
-  const { weight } = mix;
-  // Premultiplied, as mixColor and color-mix do; two opaque colours stay exactly opaque.
-  const alpha = left[3] === 1 && right[3] === 1 ? 1 : left[3] * weight + right[3] * (1 - weight);
-  const mixed = [0, 1, 2].map((index) => alpha === 0 ? 0 : (left[index] * left[3] * weight + right[index] * right[3] * (1 - weight)) / alpha);
-  return [...mixed, alpha];
-}
 
 // WCAG 2 contrast between two opaque colours given as unrounded 0..255 channels.
 function channelContrast(left, right) {
@@ -403,6 +492,15 @@ function channelContrast(left, right) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+// The lowest contrast against the ground of a tint at `weight` over it: the exact composite, that composite rounded to
+// bytes as it is painted, and the composite of a hex that carries the weight as its alpha byte (a layer's native value).
+// These three paint models are what the track's contrast floor guarantees. A 2D canvas in Chromium, Firefox and WebKit
+// composites in premultiplied bytes, a fourth model that can land a byte nearer the page colour, under the floor.
+function paintedContrast(tint, ground, weight) {
+  const composite = (alpha) => [0, 1, 2].map((index) => tint[index] * alpha + ground[index] * (1 - alpha));
+  return Math.min(...[composite(weight), composite(weight).map(Math.round), composite(Math.round(weight * 255) / 255).map(Math.round)].map((color) => channelContrast(color, ground)));
+}
+
 /**
  * Fit one composed surface: the tint and weight (in thousandths, at most
  * `maxWeight`, a number from 0 to 1 floored to thousandths) whose srgb mix over the ground lands nearest the solid colour, by
@@ -411,7 +509,8 @@ function channelContrast(left, right) {
  * tint over an opaque ground is a candidate, so the mix is always opaque; the
  * same tint at the same weight over transparent composites to the same colour
  * on the ground. With `minContrast`, only a mix with at least that WCAG contrast
- * against the ground is a candidate. Returns null when no tint qualifies.
+ * against the ground, exactly and as it is painted (rounded to bytes, and with
+ * the weight as an alpha byte), is a candidate. Returns null when no tint qualifies.
  *
  * @param {{ ground: number[], solid: string, tints: Record<string, number[]>, maxWeight?: number, minContrast?: number }} colors ground and tints as `composedChannels` gives them; the solid an opaque hex; tints keyed by token id
  */
@@ -439,7 +538,7 @@ export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContra
     for (let step = low; step <= high; step += 1) {
       const weight = step / 1000;
       const mixed = [0, 1, 2].map((index) => tintChannels[index] * weight + ground[index] * (1 - weight));
-      if (minContrast !== undefined && channelContrast(mixed, ground) < minContrast) continue;
+      if (minContrast !== undefined && paintedContrast(tintChannels, ground, weight) < minContrast) continue;
       const differences = mixed.map((value, index) => Math.abs(value - solidChannels[index]));
       const drift = Math.max(...differences);
       const total = differences[0] + differences[1] + differences[2];
@@ -447,16 +546,15 @@ export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContra
     }
   }
   if (!best) return null;
-  const hex = `#${best.mixed.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
-  return { tint: best.tint, weight: best.weight, hex, drift: best.drift };
+  return { tint: best.tint, weight: best.weight, hex: channelsHex([...best.mixed, 1]), drift: best.drift };
 }
 
 /*
  * Each surface in `theme.scale.surfaces.solids` is the page colour with a
  * neutral tint over it, fitted to the solid step it stands for in this
  * palette. A surface no opaque tint can reach within SURFACE_DRIFT_LIMIT, any
- * surface over a translucent page colour, and a scheme a surface does not list
- * keep the source's own alias, which is that solid step.
+ * surface over a translucent page colour or on a translucent step, and a scheme
+ * a surface does not list keep the source's own alias, which is that step.
  *
  * Each surface in `theme.scale.surfaces.layers` is one tint over transparent,
  * so it tints whatever it sits on. Its tint is one of the scale tints or the
@@ -465,41 +563,48 @@ export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContra
  * `contrastFloor` (the track) also keeps at least its step's contrast against
  * the page colour: where the nearest fit falls short, it takes the nearest fit
  * that reaches it. A layer is a tint only within SURFACE_LAYER_MATCH_LIMIT of its
- * colour; where no tint qualifies, or the page colour is translucent, it is the
- * solid step itself.
+ * colour; where no tint qualifies, or the page colour or the step is translucent,
+ * it is the step itself.
  *
  * Only fitted surfaces are returned. A palette whose page colour, tints, steps
  * and layer tints all equal the source's returns nothing, so it keeps the
  * source's own definitions exactly. Surfaces neither table lists, such as hover
  * and pressed, always keep the source's own definition.
  */
-function composedSurfaces(source, overrides, colorScheme) {
+function composedSurfaces(source, overrides, colorScheme, fail) {
   const { ground, tints, solids, layers } = source.theme.scale.surfaces;
   const layerTint = (id) => (source.tokens[id].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[id]).mix.token;
   const steps = [...Object.values(solids), ...Object.values(layers)].flatMap((step) => step[colorScheme] ?? []);
-  const { tokens } = compilePureTokenGraph(source, { modes: { colorScheme }, overrides, allowReferenceOverrides: true });
+  const graph = compilePureTokenGraph(source, { modes: { colorScheme }, overrides, allowReferenceOverrides: true, fail });
+  const { tokens } = graph;
   const { tokens: sourceTokens } = compilePureTokenGraph(source, { modes: { colorScheme } });
   if ([ground, ...tints, ...steps, ...Object.keys(layers).map(layerTint)].every((id) => sameValue(composedChannels(tokens, id), composedChannels(sourceTokens, id)))) return {};
+  // A layer the document sets keeps its own value, and its opaque token follows it (documentOpaqueLayers). Every other
+  // layer and every opaque token is replaced below and composed on the page colour, so a page colour that reads one
+  // cannot be fitted under.
+  const fitted = Object.entries(layers).filter(([id]) => !Object.hasOwn(overrides, id));
+  assertPageReadsNoDerived(graph, ground, Object.entries(layers).flatMap(([id, { opaque }]) => [...(Object.hasOwn(overrides, id) ? [] : [id]), ...(opaque === undefined ? [] : [opaque])]), fail);
   const groundChannels = composedChannels(tokens, ground);
   const channelsOf = (ids) => Object.fromEntries([...new Set(ids)].map((id) => [id, composedChannels(tokens, id)]));
   const tintChannels = channelsOf(tints);
   const output = {};
+  // A fit matches colour only, so a translucent step keeps its own definition: the solid its alias, the layer the step.
+  const translucent = (stepId) => composedChannels(tokens, stepId)[3] !== 1;
   for (const [id, step] of Object.entries(solids)) {
-    if (step[colorScheme] === undefined) continue;
+    if (step[colorScheme] === undefined || translucent(step[colorScheme])) continue;
     const fit = fitScaleSurface({ ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: tintChannels });
     if (fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1) output[id] = { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } };
   }
-  for (const [id, step] of Object.entries(layers)) {
+  for (const [id, step] of fitted) {
     const request = { ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: channelsOf([...tints, layerTint(id)]), maxWeight: SURFACE_LAYER_MAX_WEIGHT };
-    let fit = fitScaleSurface(request);
+    let fit = translucent(step[colorScheme]) ? null : fitScaleSurface(request);
     if (fit && step.contrastFloor) {
       const floor = channelContrast(channels(request.solid), groundChannels);
-      const mixed = [0, 1, 2].map((index) => request.tints[fit.tint][index] * fit.weight + groundChannels[index] * (1 - fit.weight));
-      if (channelContrast(mixed, groundChannels) < floor) fit = fitScaleSurface({ ...request, minContrast: floor });
+      if (paintedContrast(request.tints[fit.tint], groundChannels, fit.weight) < floor) fit = fitScaleSurface({ ...request, minContrast: floor });
     }
     // A weight of 0 is no tint at all, so it counts as none.
     output[id] = fit && fit.weight > 0 && fit.drift <= SURFACE_LAYER_MATCH_LIMIT
-      ? { ...typedColor(mixColor(tokens[fit.tint].value, TRANSPARENT, fit.weight)), mix: { space: 'srgb', token: fit.tint, color: TRANSPARENT, weight: fit.weight } }
+      ? { ...typedColor(channelsHex(mixChannels(composedChannels(tokens, fit.tint), hexChannels(TRANSPARENT), fit.weight))), mix: { space: 'srgb', token: fit.tint, color: TRANSPARENT, weight: fit.weight } }
       // The solid step itself, as an opaque composed surface paints it: at weight 1 the ground does not show.
       : { ...typedColor(request.solid), mix: { space: 'srgb', token: step[colorScheme], color: ground, weight: 1 } };
     if (step.opaque !== undefined) output[step.opaque] = opaqueLayer({ ...tokens, [id]: output[id] }, id, ground);
@@ -516,7 +621,7 @@ function composedSurfaces(source, overrides, colorScheme) {
 function opaqueLayer(tokens, id, ground) {
   const { value, mix } = tokens[id];
   if (mix?.color === TRANSPARENT && composedChannels(tokens, mix.token)[3] === 1) {
-    return { ...typedColor(mixColor(tokens[mix.token].value, tokens[ground].value, mix.weight)), mix: { ...mix, color: ground } };
+    return { ...typedColor(channelsHex(mixChannels(composedChannels(tokens, mix.token), composedChannels(tokens, ground), mix.weight))), mix: { ...mix, color: ground } };
   }
   const layer = composedChannels(tokens, id);
   if (layer[3] === 1) return { ...typedColor(value), ...(mix ? { mix: structuredClone(mix) } : {}) };
@@ -524,8 +629,7 @@ function opaqueLayer(tokens, id, ground) {
   const page = composedChannels(tokens, ground);
   const alpha = layer[3] + page[3] * (1 - layer[3]);
   const composite = [0, 1, 2].map((index) => (alpha === 0 ? 0 : (layer[index] * layer[3] + page[index] * page[3] * (1 - layer[3])) / alpha));
-  const encoded = [...composite, alpha * 255].map((channel) => Math.round(channel).toString(16).padStart(2, '0'));
-  return typedColor(`#${encoded.slice(0, alpha === 1 ? 3 : 4).join('')}`);
+  return typedColor(channelsHex([...composite, alpha]));
 }
 
 // Where a document sets a layer itself, its opaque token follows that value rather than the fitted one.
@@ -605,7 +709,8 @@ export function generateScaleTheme(inputs) {
     if (!dark.safe) diagnostics.push(unsafeForeground(token, shade, dark, { ...options, colorScheme: 'dark' }));
   });
   // Surfaces stay out of `assignments`: a document need not record them, and its own value wins.
-  const surfacesByMode = { light: composedSurfaces(source, assignments, 'light'), dark: composedSurfaces(source, darkAssignments, 'dark') };
+  const fitFail = (colorScheme) => graphFail(source, { ...source.theme.defaultModes, colorScheme });
+  const surfacesByMode = { light: composedSurfaces(source, assignments, 'light', fitFail('light')), dark: composedSurfaces(source, darkAssignments, 'dark', fitFail('dark')) };
   return {
     mode,
     presetId: inputs.presetId,
@@ -645,34 +750,29 @@ function nativeTheme(tokens, target, rootFontSizePx) {
   return { tokens: Object.freeze(output), diagnostics: Object.freeze(diagnostics) };
 }
 
-export function compileThemeAuthoringDocument(document, { source, target = 'web.css', selector = ':root', modes, responsive = false, rootFontSizePx } = {}) {
-  validateThemeAuthoringDocument(document, { source });
+export function compileThemeAuthoringDocument(document, options = {}) {
+  return compileDocument(document, options);
+}
+
+// `scale` is the document's own Scale generation where the caller already has it.
+function compileDocument(document, { source, target = 'web.css', selector = ':root', modes, responsive = false, rootFontSizePx } = {}, scale) {
+  const prepared = prepareDocument(document, source, scale);
   if (!['web.css', 'native.ios', 'native.android'].includes(target)) throw new TypeError(`MUXUI_THEME_TARGET_UNSUPPORTED: ${target}`);
   if (typeof selector !== 'string' || !/^:root$|^(?:\.[a-z][a-z0-9_-]*)+$/u.test(selector)) throw new TypeError('MUXUI_THEME_SELECTOR_INVALID');
-  if (!isRecord(source) || !isRecord(source.tokens)) throw new TypeError('MUXUI_THEME_SOURCE_REQUIRED');
-  const generated = document.scale === undefined ? null : generateScaleTheme({ source, ...document.scale });
-  const selectedModes = selectModes(document, source, modes);
-  const diagnostics = generated?.diagnostics.filter(({ colorScheme = 'light' }) => colorScheme === selectedModes.colorScheme) ?? [];
-  const scaleOverrides = generated?.assignmentsByMode?.[selectedModes.colorScheme] ?? generated?.assignments ?? {};
-  const assigned = generated === null ? document.overrides : {
-    ...document.overrides,
-    ...Object.fromEntries(Object.keys(generated.assignments).map((id) => [id, scaleOverrides[id] ?? document.overrides[id]])),
-  };
-  // Surfaces are fitted to the theme's own steps, Scale or not, and sit under the document's overrides;
-  // every other generated value sits over them.
-  const fitted = { ...composedSurfaces(source, assigned, selectedModes.colorScheme), ...assigned };
-  const options = {
-    modes: selectedModes,
-    responsive,
-    allowReferenceOverrides: (id) => generated !== null && Object.hasOwn(generated.assignments, id),
-    fail: (code, message) => { throw new TypeError(`${code}: ${message}`); },
-  };
-  const overrides = { ...fitted, ...documentOpaqueLayers(source, fitted, assigned, options) };
-  const graph = compilePureTokenGraph(source, { ...options, overrides });
+  return compiledDocument(prepared, source, selectModes(document, source, modes), { target, selector, responsive, rootFontSizePx });
+}
+
+// One combination of a prepared document, as compileThemeAuthoringDocument returns it.
+function compiledDocument({ generated, combinations }, source, modes, { target = 'web.css', selector = ':root', responsive = false, rootFontSizePx } = {}) {
+  const { overrides, graph: fixed } = combinations.get(modeKey(modes));
+  const graph = responsive ? compilePureTokenGraph(source, { modes, responsive, overrides, allowReferenceOverrides: true, fail: graphFail(source, modes) }) : fixed;
+  const diagnostics = generated?.diagnostics.filter(({ colorScheme = 'light' }) => colorScheme === modes.colorScheme) ?? [];
   const tokens = graph.tokens;
-  if (target === 'web.css') return { css: `${selector} {\n${Object.values(tokens).sort((left, right) => left.id.localeCompare(right.id)).map((token) => cssDeclaration(token, graph.dependencies)).join('\n')}\n}`, tokens, modes: graph.modes, diagnostics };
+  // Combinations that take the same branches share one graph, so the modes are the selection's own.
+  const selected = Object.freeze({ ...modes });
+  if (target === 'web.css') return { css: `${selector} {\n${Object.values(tokens).sort((left, right) => left.id.localeCompare(right.id)).map((token) => cssDeclaration(token, graph.dependencies)).join('\n')}\n}`, tokens, modes: selected, diagnostics };
   const native = nativeTheme(tokens, target, rootFontSizePx);
-  return { tokens: native.tokens, modes: graph.modes, diagnostics: [...diagnostics, ...native.diagnostics] };
+  return { tokens: native.tokens, modes: selected, diagnostics: [...diagnostics, ...native.diagnostics] };
 }
 
 /**
@@ -716,7 +816,7 @@ export function compileScalePresetTheme({ source, collection = 'standard', prese
     overrides: generated.assignments,
     scale: inputs,
   };
-  const compiled = compileThemeAuthoringDocument(document, { source, target, selector, modes });
+  const compiled = compileDocument(document, { source, target, selector, modes }, generated);
   const primary = generated.palettes.named.find(({ shade }) => shade === 60)?.hex;
   const secondary = generated.palettes.neutral.find(({ shade }) => shade === 20)?.hex;
   if (!primary || !secondary) throw new TypeError('MUXUI_THEME_SCALE_PRESET_INVALID');
@@ -770,16 +870,62 @@ function dependentClosure(seeds, graphs) {
   return closure;
 }
 
+// Whether two compiled tokens declare different CSS: the declaration, or an unrounded part of it such as a spring bounce.
+function differs(left, right) { return cssValue(left) !== cssValue(right) || !sameValue(left.value, right.value); }
+
+// Every token a graph reads for `id`, directly or through others.
+function readsOf(graph, id, found = new Set()) {
+  for (const next of graph.dependencies[id] ?? []) if (!found.has(next)) { found.add(next); readsOf(graph, next, found); }
+  return found;
+}
+
+/**
+ * The tokens each mode block of the default stylesheet (`styles.css`) declares, keyed `axis.value` and `responsive`. Per
+ * value of each axis: the tokens whose declaration that value changes from the default modes (the first value takes every
+ * other value's changes, so switching back resets them), and every token that reads one in any of the axis's graphs. The
+ * responsive block: the tokens responsive sizing changes, and what reads them. A block declares them from the default
+ * theme's recipes on any element carrying its attribute. packages/react/src/generate.mjs writes the blocks from this, and
+ * compileThemeStylesheet reads it to find the tokens those blocks would override.
+ *
+ * @param {object} source the canonical token source
+ * @param {(modes: object, responsive: boolean) => { tokens: object, dependencies: object }} graphOf the source compiled in a full set of modes
+ * @param {string[]} [axes] the axes that have blocks
+ * @returns {Map<string, Set<string>>}
+ */
+export function modeBlockTokens(source, graphOf, axes = ['motion', 'density']) {
+  const { modeAxes, defaultModes } = source.theme;
+  const base = graphOf(defaultModes, false);
+  const declarations = (graph, id) => cssDeclaration(graph.tokens[id], graph.dependencies);
+  const changes = (graph) => Object.keys(base.tokens).filter((id) => declarations(graph, id) !== declarations(base, id));
+  const blocks = new Map();
+  for (const axis of axes) {
+    const variants = modeAxes[axis].map((value) => [value, graphOf({ ...defaultModes, [axis]: value }, false)]);
+    const rest = variants.slice(1).flatMap(([, graph]) => changes(graph));
+    const graphs = [base, ...variants.map(([, graph]) => graph)];
+    for (const [index, [value, graph]] of variants.entries()) blocks.set(`${axis}.${value}`, dependentClosure(index === 0 ? rest : changes(graph), graphs));
+  }
+  const responsive = graphOf(defaultModes, true);
+  blocks.set('responsive', dependentClosure(changes(responsive), [base, responsive]));
+  return blocks;
+}
+
 /**
  * Compile one theme document into the stylesheet Mux ships for a preset: four
  * blocks in `@layer muxui.tokens` under `scope`, light and dark by standard
  * and more contrast, with values resolved, so the scope paints the theme on
  * its own. The two dark blocks sit in a dark `@scope`, so a scope without a
- * scheme of its own follows the scheme around it. The blocks declare every token that differs from the default theme
- * in any of the four (a colour, a radius, a weight), every colour the
- * document's Scale inputs assign, and every token that reads one of those.
- * A token that a motion, density, direction or responsive block changes is
- * refused rather than frozen at one value.
+ * scheme of its own follows the scheme around it.
+ *
+ * Every decision comes from the document compiled in each combination of its
+ * modes, responsive or not, against the default theme in the same
+ * combination. The blocks declare every token that differs from the default in
+ * any combination, every colour the document's Scale inputs assign, and every
+ * token that reads one of those in that combination. A declared token is
+ * refused as hidden where its block's value is not the document's in some
+ * combination of the other modes, or where a mode block of the default
+ * stylesheet would declare it with another value. A refused token is named with
+ * the first combination it was found hidden in and, where the document does not
+ * set it, the tokens the document set that it reads.
  * `scope` defaults to `[data-muxui-theme='<slug>']` from the document id.
  * Returns the layered `css`, the bare `body` of four blocks, the declared
  * `tokenIds` and the compiler's `diagnostics` for every state.
@@ -788,34 +934,63 @@ function dependentClosure(seeds, graphs) {
  * @param {{ source: object, scope?: string }} options the canonical token source; the selector the blocks scope to
  */
 export function compileThemeStylesheet(document, { source, scope } = {}) {
-  validateThemeAuthoringDocument(document, { source });
+  const prepared = prepareDocument(document, source);
   const selector = scope ?? `[data-muxui-theme='${document.id.slice('muxui:theme:'.length)}']`;
   if (typeof selector !== 'string' || !STYLESHEET_SCOPE.test(selector)) throw new TypeError('MUXUI_THEME_STYLESHEET_SCOPE_INVALID');
-  const fluid = Object.keys(document.overrides).filter((id) => document.overrides[id].fluid !== undefined);
-  if (fluid.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${fluid.join(',')}`);
   const states = STYLESHEET_STATES.map(([colorScheme, contrast, suffix]) => ({
-    suffix,
-    defaults: compilePureTokenGraph(source, { modes: { colorScheme, contrast } }),
-    ...compileThemeAuthoringDocument(document, { source, modes: { colorScheme, contrast } }),
+    colorScheme, contrast, suffix,
+    ...compiledDocument(prepared, source, selectModes(document, source, { colorScheme, contrast })),
   }));
-  // The default theme in every other mode value and responsive: what styles.css's mode blocks declare.
-  const { modeAxes, defaultModes } = source.theme;
-  const modeGraphs = [
-    ...['motion', 'density', 'direction'].flatMap((axis) => modeAxes[axis].filter((value) => value !== defaultModes[axis])
-      .map((value) => compilePureTokenGraph(source, { modes: { [axis]: value } }))),
-    compilePureTokenGraph(source, { responsive: true }),
-  ];
-  const base = states[0].defaults.tokens;
-  const modeBound = new Set(Object.keys(base).filter((id) => modeGraphs.some(({ tokens }) => cssValue(tokens[id]) !== cssValue(base[id]))));
-  const generated = document.scale === undefined ? null : generateScaleTheme({ source, ...document.scale });
-  const seeds = [
-    ...Object.keys(generated?.assignments ?? {}).filter((id) => source.tokens[id]?.type === 'color'),
-    ...Object.keys(base).filter((id) => states.some(({ tokens, defaults }) => cssValue(tokens[id]) !== cssValue(defaults.tokens[id]))),
-  ];
-  const tokenIds = [...dependentClosure(seeds, [...states.map(({ defaults }) => defaults), ...modeGraphs])].sort((left, right) => left.localeCompare(right));
-  // A token the document sets is hidden in a mode block even where it equals the default, which the seeds leave out.
-  const hidden = [...new Set([...Object.keys(document.overrides), ...tokenIds])].filter((id) => modeBound.has(id)).sort((left, right) => left.localeCompare(right));
-  if (hidden.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${hidden.join(',')}`);
+  // Graphs are compiled once per distinct branch choice: the default theme's, and the document's responsive ones.
+  const cache = new Map();
+  const cached = (key, compile) => { if (!cache.has(key)) cache.set(key, compile()); return cache.get(key); };
+  const defaultGraph = (modes, responsive) => cached(`default ${responsive} ${prepared.signature(modes)}`, () => compilePureTokenGraph(source, { modes, responsive }));
+  const documentGraph = (combination, responsive) => (responsive
+    ? cached(`document ${combination.modes.colorScheme} ${prepared.signature(combination.modes)}`, () => compilePureTokenGraph(source, { modes: combination.modes, responsive, overrides: combination.overrides, allowReferenceOverrides: true }))
+    : combination.graph);
+  const modeBlocks = modeBlockTokens(source, defaultGraph);
+  const activeBlocks = (modes, responsive) => new Set([
+    ...modeBlocks.get(`motion.${modes.motion}`), ...modeBlocks.get(`density.${modes.density}`), ...(responsive ? modeBlocks.get('responsive') : []),
+  ]);
+  const cases = [...prepared.combinations.values()].flatMap((combination) => [false, true].map((responsive) => ({
+    ...combination, responsive, defaults: defaultGraph(combination.modes, responsive), document: documentGraph(combination, responsive),
+    state: states.find(({ colorScheme, contrast }) => colorScheme === combination.modes.colorScheme && contrast === combination.modes.contrast),
+  })));
+  // Declared: per combination, what the document changes and the Scale colours, with what reads them in that combination.
+  const scaleColors = Object.keys(prepared.generated?.assignments ?? {}).filter((id) => source.tokens[id]?.type === 'color');
+  const declared = new Set();
+  for (const { defaults, document: compiled } of cases) {
+    const changed = Object.keys(defaults.tokens).filter((id) => differs(compiled.tokens[id], defaults.tokens[id]));
+    for (const id of dependentClosure([...scaleColors, ...changed], [defaults])) declared.add(id);
+  }
+  const tokenIds = [...declared].sort((left, right) => left.localeCompare(right));
+  // Hidden: a declared token whose frozen block value, or a default mode block's own value, is not the document's.
+  const hidden = new Map();
+  for (const item of cases) {
+    const active = activeBlocks(item.modes, item.responsive);
+    const blockSet = tokenIds.filter((id) => active.has(id));
+    const reset = Object.keys(item.overrides).filter((id) => active.has(id));
+    const inBlock = blockSet.length > 0 && reset.length > 0 ? compilePureTokenGraph(source, {
+      modes: item.modes, responsive: item.responsive, allowReferenceOverrides: true,
+      overrides: Object.fromEntries(Object.entries(item.overrides).filter(([id]) => !active.has(id))),
+    }) : item.document;
+    for (const id of tokenIds) {
+      if (hidden.has(id)) continue;
+      const expected = item.document.tokens[id];
+      if (differs(expected, item.state.tokens[id]) || (active.has(id) && differs(expected, inBlock.tokens[id]))) hidden.set(id, item);
+    }
+  }
+  if (hidden.size > 0) {
+    // Name a hidden token only where it does not read another hidden one, with the tokens the document set that it reads
+    // and the first combination it was found hidden in.
+    const named = [...hidden].filter(([id, { document: graph }]) => ![...readsOf(graph, id)].some((read) => hidden.has(read)))
+      .map(([id, { document: graph, modes, responsive }]) => {
+        const set = Object.hasOwn(document.overrides, id) ? [] : [...readsOf(graph, id)].filter((read) => Object.hasOwn(document.overrides, read)).sort();
+        const where = [...changedModes(source, modes), ...(responsive ? ['responsive'] : [])];
+        return `${id}${set.length > 0 ? ` (reads ${set.join(', ')})` : ''} in ${where.length > 0 ? where.join(', ') : 'the default modes'}`;
+      }).sort((left, right) => left.localeCompare(right));
+    throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${named.join('; ')}`);
+  }
   // A transition is several declarations, which this one-declaration-per-token form cannot carry.
   const unsupported = tokenIds.filter((id) => source.tokens[id].type === 'transition');
   if (unsupported.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_TOKEN_UNSUPPORTED: ${unsupported.join(',')}`);

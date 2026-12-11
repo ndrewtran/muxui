@@ -5,32 +5,53 @@ import { loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
 import { modeInconsistencies } from '../src/audit.mjs';
 import { planComponentBatches } from '../src/batches.mjs';
 import { resolveProperty } from '../src/css.mjs';
-import { layerOrders, loadTokenSource, measureFamilies, styleContext } from '../src/measure.mjs';
+import { layerOrders, loadTokenSource, measureFamilies, sampleVariants, settleAnimations, styleContext } from '../src/measure.mjs';
 import { launchBrowser } from '../src/render.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
-import { applyAll, createFakeFigma } from './fake-figma.mjs';
+import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, tokenExport } from './fake-figma.mjs';
 
 // Opt-in, unlike the repository's other browser checks, which find an installed
 // Chrome and fail without one: this runs only when MUXUI_CHROME_EXECUTABLE is set.
-test('Button measures mode-consistently in Chrome and applies idempotently', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 180_000 }, async () => {
-  const resolved = resolveAnatomy(button, await loadAnatomySources(button));
+// A sample of Button's variants (see sampleVariants); the CLI measures them all.
+test('Button measures mode-consistently in Chrome and applies idempotently', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 60_000 }, async () => {
+  const resolved = sampleVariants(resolveAnatomy(button, await loadAnatomySources(button))[0]);
   const measurements = await measureFamilies([resolved]);
   assert.deepEqual(modeInconsistencies(measurements), []);
-  const rest = measurements[0].variants.find(({ key }) => key === 'variant=primary,size=md,state=rest');
+  const rest = measurements[0].variants.find(({ key }) => key === 'variant=primary,size=md,state=idle');
   const fill = rest.parts.root.properties['background-color'];
   assert.deepEqual(Object.values(fill).map(({ kind, token }) => `${kind}:${token}`), Array(4).fill('token:component.button.background'));
   assert.match(fill['dark+compact'].rule, /\.muxui-button.*\(packages\/react\/generated\/styles\.css:\d+\)$/u);
 
   const { source } = await loadTokenSource();
-  const spec = compileComponentSpec({ resolvedFamilies: [resolved], measurements, source });
+  const spec = compileComponentSpec({ resolvedSets: [resolved], measurements, source });
   assert.deepEqual(bindingCoverageErrors(spec), []);
   const { figma, state } = createFakeFigma(source);
-  const plan = planComponentBatches(spec);
+  const plan = planComponentBatches(spec, { exported: tokenExport(source), fileKey: SANDBOX_FILE_KEY });
   const first = await applyAll(figma, plan);
   assert.deepEqual([first.errors, first.orphans], [[], []]);
   const writes = state.writes;
   const second = await applyAll(figma, plan);
   assert.deepEqual([second.created, second.updated, state.writes], [0, 0, writes]);
+});
+
+// Settling waits out finite animations, leaves infinite ones running, and gives up on one that outlasts its limit.
+test('settling names an animation that outlasts the limit, and its target\'s class', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 30_000 }, async () => {
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<style>
+@keyframes spin { to { rotate: 1turn; } }
+@keyframes fade { to { opacity: 0; } }
+.forever { animation: spin 1s infinite; }
+.short { animation: fade 50ms; }
+.long { animation: fade 60s; }
+</style><div class="forever"></div><div class="short"></div>`);
+    assert.equal(await settleAnimations(page, { milliseconds: 2000 }), undefined);
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div class="long muxui-x"></div>'));
+    assert.deepEqual(await settleAnimations(page, { milliseconds: 200 }), { name: 'fade', target: 'long muxui-x' });
+  } finally {
+    await browser.close();
+  }
 });
 
 // Chrome's own cascade is the reference for the layer and origin model. The

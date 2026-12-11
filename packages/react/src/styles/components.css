@@ -1370,6 +1370,7 @@
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toggle-button[data-muxui-state-selected] {
     border-color: var(--muxui-semantic-color-neutral-80);
+    /* neutral-80-fg, not content.on-solid: it follows Scale's contrast pivot, as the group's label copies and focus ring do. */
     color: var(--muxui-semantic-color-neutral-80-fg);
   }
 }

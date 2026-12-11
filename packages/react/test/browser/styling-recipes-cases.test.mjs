@@ -8,7 +8,7 @@ import { cascadeCases, claimsStep } from '../support/cascade-cases.mjs';
 import { requiredContrast } from '../support/contrast.mjs';
 import { stylingFor } from '../support/styling-reference.mjs';
 import { awaitFontsAndFrames, pageShell, repositoryRoot, startServer } from './harness.mjs';
-import { basicHtml, browser, computedOf, contrasts, facts, fixtures, measure, newPage, observations, ratiosOf, readRecord, recipeOf, stylesheet } from './styling-recipes-fixture.mjs';
+import { basicHtml, browser, computedOf, contrasts, facts, fixtures, measure, observations, ratiosOf, readRecord, recipeOf, stylesheet } from './styling-recipes-fixture.mjs';
 
 // The recipes of the 18 chosen families in Chromium, the control, the cascade model's hypothetical stylesheets, the
 // contrast guard, portals and the previously empty recipes (the fixtures and their rationale are in
@@ -16,7 +16,7 @@ import { basicHtml, browser, computedOf, contrasts, facts, fixtures, measure, ne
 
 for (const [category, list] of fixtures) {
   test(`recipes work in Chromium, light and dark: ${category}`, { timeout: 120_000 }, async () => {
-    const page = await newPage();
+    const page = await browser.newPage();
     try {
       for (const fixture of list) {
         const recipe = await recipeOf(fixture.slug);
@@ -71,7 +71,7 @@ test('control: the three Button roles change a primary Button on the real styles
   // The default Button is primary, which is the variant these roles drive; the Basic example's danger Button is not.
   const html = renderToString(React.createElement(Button, null, 'Save'));
   assert.match(html, /data-muxui-variant="primary"/u);
-  const page = await newPage();
+  const page = await browser.newPage();
   try {
     const real = await measure(page, { html, rules: '', steps, scheme: 'light', wrapperStyle });
     const mutant = await measure(page, { html, rules: '', steps, scheme: 'light', css: removed, wrapperStyle });
@@ -93,7 +93,7 @@ test('control: the three Button roles change a primary Button on the real styles
 
 test('the cascade model agrees with Chromium on orders, conditions, fallbacks, shadows and shorthands: it claims a step only where the role changes the target', { timeout: 120_000 }, async () => {
   const artifacts = new Map(await Promise.all(['button', 'checkbox', 'text-field'].map(async (slug) => [slug, await readRecord(slug)])));
-  const page = await newPage();
+  const page = await browser.newPage();
   try {
     // The unmutated stylesheet: the role moves the radius of the Basic example's danger Button, and the generator claims it.
     const [real] = await measure(page, { html: basicHtml('button'), rules: '', steps: [{ target: '.muxui-button', property: 'border-top-left-radius', scope: 'wrapper' }], scheme: 'light', wrapperStyle: '--muxui-component-button-radius: 24px' });
@@ -304,7 +304,7 @@ test('previously empty recipes: three reachable wrapper targets and four visible
   const rendered = await renderCatalogExamples(seven);
   const all = rendered.map(({ family, source, html }) => ({ family, source, html }));
   const recipeFor = async (slug) => stylingFor({ slug, artifact: await readRecord(slug), examples: all.filter(({ family }) => family === slug).map(({ source }) => ({ source: { content: source } })), facts, observations: all }).recipe;
-  const page = await newPage();
+  const page = await browser.newPage();
   try {
     for (const slug of ['alert-dialog', 'menu', 'popover']) {
       const recipe = await recipeFor(slug);

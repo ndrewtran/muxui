@@ -48,6 +48,7 @@ import {
   previewCss,
   previewTheme,
   previewSwatches,
+  presetName,
   presetSettings,
   randomScaleSettings,
   radiusValue,
@@ -731,7 +732,6 @@ export default function App({ embedded = false, loadTheme = null, saveTheme = nu
     'data-muxui-density': compiled.modes.density,
     'data-muxui-direction': compiled.modes.direction,
   };
-  const presetName = [...STANDARD_PRESETS, ...MONO_PRESETS].find(([id]) => id === settings.presetId)?.[1] ?? 'Custom';
   const selectSection = (next) => { setSection(next); setPreviewTab(next === 'typography' ? 'typography' : 'components'); };
   const AppRoot = embedded ? 'div' : 'main';
   return <AppRoot aria-labelledby={embedded ? undefined : 'theme-playground-title'} className={`scale-app muxui-scale-preview${embedded ? ' is-embedded' : ''}`} data-mobile-view={mobileView} data-preview-background={settings.background} {...(previewUnavailable ? {} : { 'data-muxui-color-scheme': compiled.modes.colorScheme, 'data-muxui-contrast': compiled.modes.contrast, 'data-muxui-motion': compiled.modes.motion, 'data-muxui-density': compiled.modes.density, 'data-muxui-direction': compiled.modes.direction })}>
@@ -776,7 +776,7 @@ export default function App({ embedded = false, loadTheme = null, saveTheme = nu
         <div className="inspector-status">{embedded && appliedError ? <p className="status status-error" role="alert">{appliedError}</p> : null}<p className={`status status-${status.tone}`} role={exportOpen ? undefined : 'status'}>{status.text}</p></div>
       </aside>
       <section className="preview-workspace" aria-labelledby="component-preview-title">
-        <div className="preview-toolbar scale-chrome" {...chromeAttributes}><h2 id="component-preview-title">Preview</h2><span className="preview-caption">{presetName} / {settings.colorMode === 'light' ? 'Light' : 'Dark'}</span></div>
+        <div className="preview-toolbar scale-chrome" {...chromeAttributes}><h2 id="component-preview-title">Preview</h2><span className="preview-caption">{presetName(settings)} / {settings.colorMode === 'light' ? 'Light' : 'Dark'}</span></div>
         <Tabs className="preview-tabs scale-chrome" {...chromeAttributes} aria-label="Preview content" variant="underline" value={previewTab} onChange={setPreviewTab} items={[
           { id: 'components', label: 'Components', panel: previewUnavailable ? <section className="preview-unavailable"><h3>Component Preview unavailable</h3><p>This draft does not provide the site’s requested {previewState.unsupported.join(', ')} mode. Apply will be rejected until the draft supports it.</p></section> : <div className="preview-surface muxui-scale-preview" data-preview-panel="components" {...themeModeAttributes(compiled)}><ComponentPreview compiled={compiled} /></div> },
           { id: 'typography', label: 'Typography', panel: previewUnavailable ? <TypographySpecimens settings={settings} previewAvailable={false} /> : <div className="preview-surface muxui-scale-preview" data-preview-panel="typography" {...themeModeAttributes(compiled)}><TypographySpecimens settings={settings} /></div> },

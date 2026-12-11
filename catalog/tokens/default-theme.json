@@ -932,7 +932,7 @@
             "space": "srgb",
             "token": "semantic.color.neutral-60",
             "color": "#00000000",
-            "weight": 0.798
+            "weight": 0.799
           }
         }
       }
@@ -12597,6 +12597,71 @@
         "token": "semantic.feedback.invalid",
         "color": "#00000000",
         "weight": 0.1
+      }
+    },
+    "component.banner.neutral-edge": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "1px edge of an inline neutral Banner: its icon colour at 20%.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.content.secondary",
+        "color": "#00000000",
+        "weight": 0.2
+      }
+    },
+    "component.banner.brand-edge": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "1px edge of an inline brand Banner: its icon colour at 20%.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "component.taggroup.brand-foreground",
+        "color": "#00000000",
+        "weight": 0.2
+      }
+    },
+    "component.banner.success-edge": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "1px edge of an inline success Banner: its icon colour at 20%.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "component.taggroup.success-foreground",
+        "color": "#00000000",
+        "weight": 0.2
+      }
+    },
+    "component.banner.warning-edge": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "1px edge of an inline warning Banner: its icon colour at 20%.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "component.taggroup.warning-foreground",
+        "color": "#00000000",
+        "weight": 0.2
+      }
+    },
+    "component.banner.danger-edge": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "1px edge of an inline danger Banner: its icon colour at 20%.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "component.taggroup.error-foreground",
+        "color": "#00000000",
+        "weight": 0.2
       }
     }
   }

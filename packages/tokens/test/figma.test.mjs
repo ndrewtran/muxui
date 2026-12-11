@@ -59,11 +59,12 @@ test('the nine library collections keep their names, modes and variable counts',
     ['Icon size', ['Default', 'Small', 'Medium and large']],
   ]);
   // Counts per collection in the Figma library as last synced (1,343 variables),
-  // plus the 4 px grid (#531): Primitives gains twelve pixel line heights and
-  // loses radius-s and the relaxed multiplier (+10); Typography swaps nine
-  // unitless role line heights for 27 per-size pixel ones (+18).
+  // plus the five Banner edge colours (#614, +5 in Color) and the 4 px grid (#531):
+  // Primitives gains twelve pixel line heights and loses radius-s and the relaxed
+  // multiplier (+10); Typography swaps nine unitless role line heights for 27
+  // per-size pixel ones (+18).
   assert.deepEqual(document.report.summary.variablesByCollection, {
-    primitives: 548, 'theme-monochrome': 59, theme: 59, color: 502, size: 56, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
+    primitives: 548, 'theme-monochrome': 59, theme: 59, color: 507, size: 56, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
   }, 'The library variable counts changed. If you added or removed a token, update these counts; '
     + 'the Figma library then needs a sync (packages/tokens/README.md, "Export to Figma").');
   for (const variable of document.variables) {
@@ -165,6 +166,12 @@ test('composed colours are an alias plus opacity over a plain opaque colour', ()
   for (const variable of document.variables.filter(({ values }) => Object.values(values).some(({ opacity }) => opacity !== undefined))) {
     for (const assignment of assignments) resolve(variable.key, assignment);
   }
+});
+
+test('a mixed colour held per preset keeps its unrounded channels, as CSS composes them', () => {
+  const { r } = byKey.get('theme-monochrome:derived/dark-color-neutral-5').values.Antique.raw;
+  // One byte of red would be 32 / 255 = 0.12549.
+  assert.equal(r, 0.126667);
 });
 
 test('Theme holds the ramp per preset and the other collections keep source aliases', () => {

@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { anatomies } from '../src/anatomy/index.mjs';
+import { loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
+import { LIBRARY_EXCEPTIONS, exceptionProblems } from '../src/library-exceptions.mjs';
+import { applyExceptions, compareStructure, reduceLibraryExport, structureFromSets, unidentifiedReferences } from '../src/library-snapshot.mjs';
+import { catalogRecord, reactTypes, syntheticAnatomy } from './support.mjs';
+
+// Flip to true once the records describe the library: a family with a record then fails on any difference.
+const PARITY_ENFORCED = false;
+
+const readJson = async (name) => JSON.parse(await readFile(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
+const sample = await readJson('library-export-sample.json');
+
+test('the comparison lists each structural difference, and exceptions excuse only what they name', () => {
+  const snapshot = reduceLibraryExport(sample, { Button: 'button', Tabs: 'tabs' });
+  const anatomy = syntheticAnatomy();
+  Object.assign(anatomy.components[0], {
+    axes: [{ prop: 'variant', name: 'Kind' }],
+    rest: 'idle',
+    states: ['idle', 'hovered'],
+    preview: [],
+    properties: [{ name: 'Label', type: 'TEXT', part: 'label' }, { name: 'Show leading icon', type: 'BOOLEAN', part: 'icon', default: true }],
+  });
+  anatomy.components[0].parts[1] = { ...anatomy.components[0].parts[1], name: 'plus', of: 'lucide/plus' };
+  const plan = structureFromSets(resolveAnatomy(anatomy, { catalogRecord, reactTypes }));
+  assert.deepEqual(plan.families.button[0].instances, [{ path: ['plus'], of: 'lucide/plus' }]);
+  const differences = compareStructure(plan, snapshot);
+  assert.deepEqual(differences.map(({ family, set, field }) => `${family} ${set} ${field}`), [
+    'button Button variantCount',
+    'button Button instances',
+    'button Button modes',
+    'button Button propertyReferences',
+    'button Button componentProperty:Show leading icon',
+    'button Button componentProperty:Leading content',
+    'button Button componentProperty:Icon',
+    'button Button componentProperty:Busy icon',
+    'button Button componentProperty:Primary action',
+    'button Button componentProperty:Secondary action',
+  ]);
+  assert.deepEqual([differences[0].library, differences[0].generator], [3, 4]);
+  // TEXT layers are named by index on both sides, so only the slot and swap references differ.
+  assert.deepEqual(differences[3].generator, [
+    { path: ['plus'], node: 'INSTANCE', references: { visible: 'Show leading icon' } },
+    { path: ['text[0]'], node: 'TEXT', references: { characters: 'Label' } },
+  ]);
+  assert.deepEqual(differences[4], { family: 'button', set: 'Button', field: 'componentProperty:Show leading icon', library: { name: 'Show leading icon', type: 'BOOLEAN', default: false }, generator: { name: 'Show leading icon', type: 'BOOLEAN', default: true } });
+  // Families without a record are compared only when asked: every library set is then missing, a repeated name once per occurrence.
+  assert.deepEqual(compareStructure(plan, snapshot, { families: ['tabs'] }).map(({ set, field, library, generator }) => [set, field, library, generator]), [
+    ['.Tabs overflow arrow', 'set', '.Tabs overflow arrow', null],
+    ['Structural icon / close', 'set', 'Structural icon / close', null],
+    ['Structural icon / close [2]', 'set', 'Structural icon / close [2]', null],
+    ['Tabs', 'set', 'Tabs', null],
+  ]);
+  // An exception pins both values, so it stops matching once the difference changes; list fields need a set.
+  const modes = differences.find(({ field }) => field === 'modes');
+  const exceptions = [
+    { family: 'button', set: 'Button', field: 'modes', library: modes.library, generator: modes.generator, reason: 'Icon colour modes wait for the icon slot work.', issue: 534 },
+    { family: 'button', set: 'Button', field: 'variantCount', library: 3, generator: 5, reason: 'Pinned before the plan dropped a variant.', issue: 534 },
+    { family: 'button', set: 'Other', field: 'instances', library: null, generator: null, reason: 'Names a set the comparison never reports.', issue: 534 },
+  ];
+  const { remaining, unused } = applyExceptions(differences, exceptions);
+  assert.equal(remaining.length, 9);
+  assert.ok(remaining.some(({ field }) => field === 'variantCount'));
+  assert.deepEqual(unused, [exceptions[1], exceptions[2]]);
+  assert.deepEqual(exceptionProblems(exceptions), []);
+  assert.deepEqual(exceptionProblems([{ family: 'Button', field: 'colour', reason: 'short', issue: 0 }, { family: 'button', field: 'modes', library: null, reason: 'Modes wait for the icon slot work.', issue: 534 }]), [
+    'exception 0 (Button colour): family must be a catalog slug',
+    'exception 0 (Button colour): field colour is not a compared field',
+    'exception 0 (Button colour): library must pin the accepted value (null when absent)',
+    'exception 0 (Button colour): generator must pin the accepted value (null when absent)',
+    'exception 0 (Button colour): reason must say why the difference stands',
+    'exception 0 (Button colour): issue must be the follow-up GitHub issue number',
+    'exception 1 (button modes): modes needs a set',
+    'exception 1 (button modes): generator must pin the accepted value (null when absent)',
+  ]);
+});
+
+test('a plan with two sets of one name in a family throws, since the library numbers repeats by page order', () => {
+  const resolved = resolveAnatomy(syntheticAnatomy(), { catalogRecord, reactTypes });
+  assert.throws(() => structureFromSets([...resolved, ...resolved]), /button: the plan has more than one set named Button/u);
+});
+
+test('the plan numbers TEXT layers by document order under parents with the same path', () => {
+  const anatomy = syntheticAnatomy();
+  const [root, icon, label] = anatomy.components[0].parts;
+  const text = (id, parent) => ({ id, parent, node: 'TEXT', selector: `.${id}`, bind: ['text'] });
+  // Two frames share a name with a slash; the second frame's text is listed before the first frame's.
+  anatomy.components[0].parts = [
+    root, icon, label,
+    { id: 'first', parent: 'root', name: 'Margin / Actions', node: 'FRAME', selector: '.first', bind: [] },
+    { id: 'second', parent: 'root', name: 'Margin / Actions', node: 'FRAME', selector: '.second', bind: [] },
+    text('third-action', 'second'), text('first-action', 'first'), text('second-action', 'first'),
+  ];
+  anatomy.components[0].properties = [['First', 'first-action'], ['Second', 'second-action'], ['Third', 'third-action'], ['Label', 'label']].map(([name, part]) => ({ name, type: 'TEXT', part }));
+  const [button] = structureFromSets(resolveAnatomy(anatomy, { catalogRecord, reactTypes })).families.button;
+  assert.deepEqual(button.propertyReferences.map(({ path, references }) => [path, references.characters]), [
+    [['Margin / Actions', 'text[0]'], 'First'],
+    [['Margin / Actions', 'text[1]'], 'Second'],
+    [['Margin / Actions', 'text[2]'], 'Third'],
+    [['text[0]'], 'Label'],
+  ]);
+  // A present TEXT part under an absent parent keeps its place in document order.
+  anatomy.components[0].parts[3] = { ...anatomy.components[0].parts[3], when: () => false };
+  const [gated] = structureFromSets(resolveAnatomy(anatomy, { catalogRecord, reactTypes })).families.button;
+  assert.deepEqual(gated.propertyReferences.map(({ path }) => path.at(-1)), ['text[0]', 'text[1]', 'text[2]', 'text[0]']);
+});
+
+test('repeated layer paths are numbered by document order the same way in the plan and the snapshot', () => {
+  const anatomy = syntheticAnatomy();
+  const [root, , label] = anatomy.components[0].parts;
+  const icon = (id) => ({ id, parent: 'actions', name: 'plus', node: 'INSTANCE', of: 'lucide/plus', selector: `.${id}`, bind: ['size'] });
+  anatomy.components[0].parts = [root, label, { id: 'actions', parent: 'root', name: 'Actions', node: 'FRAME', selector: '.actions', bind: [] }, icon('previous'), icon('next')];
+  // Properties listed against document order: numbering follows the layers, not the properties.
+  anatomy.components[0].properties = [['Next icon', 'next'], ['Previous icon', 'previous']].map(([name, part]) => ({ name, type: 'INSTANCE_SWAP', part, default: 'lucide/plus' }));
+  const [button] = structureFromSets(resolveAnatomy(anatomy, { catalogRecord, reactTypes })).families.button;
+  // Lists are sorted by content, which puts `plus [2]` first.
+  const instances = [{ path: ['Actions', 'plus [2]'], of: 'lucide/plus' }, { path: ['Actions', 'plus'], of: 'lucide/plus' }];
+  const references = [
+    { path: ['Actions', 'plus [2]'], node: 'INSTANCE', references: { mainComponent: 'Next icon' } },
+    { path: ['Actions', 'plus'], node: 'INSTANCE', references: { mainComponent: 'Previous icon' } },
+  ];
+  assert.deepEqual(button.instances, instances);
+  assert.deepEqual(button.propertyReferences.filter(({ node }) => node === 'INSTANCE'), references);
+  // The export lists the same layers in document order; a mode list counts per collection.
+  const [entry] = sample.components;
+  const layer = { path: ['Actions', 'plus'], name: 'plus', componentId: '90:1', component: { name: 'Lucide/plus', page: 'Lucide Icons', type: 'COMPONENT' }, exposed: false };
+  const reduced = reduceLibraryExport({ components: [{
+    ...entry,
+    instances: [layer, layer],
+    propertyReferences: [{ path: layer.path, node: 'INSTANCE', references: { mainComponent: 'Previous icon#1:2' } }, { path: layer.path, node: 'INSTANCE', references: { mainComponent: 'Next icon#1:3' } }],
+    explicitModes: [{ path: ['Actions'], collection: 'Icon colour', mode: 'Primary', node: 'FRAME' }, { path: ['Actions'], collection: 'Icon size', mode: 'Small', node: 'FRAME' }, { path: layer.path, collection: 'Icon size', mode: 'Small', node: 'INSTANCE' }, { path: layer.path, collection: 'Icon size', mode: 'Large', node: 'INSTANCE' }],
+    nestedExplicitModes: [],
+  }] }, { Button: 'button' }).families.button[0];
+  assert.deepEqual(reduced.instances, instances);
+  assert.deepEqual(reduced.propertyReferences, references);
+  assert.deepEqual(reduced.modes.map(({ path, collection }) => [path.join(' > '), collection]), [
+    ['Actions > plus [2]', 'Icon size'], ['Actions > plus', 'Icon size'], ['Actions', 'Icon colour'], ['Actions', 'Icon size'],
+  ]);
+});
+
+const snapshot = await readJson('library-structure.json').catch((error) => {
+  if (error.code === 'ENOENT') return undefined;
+  throw error;
+});
+
+test('the generator plans the library structure snapshot', { skip: snapshot ? false : 'no library snapshot yet (test/fixtures/library-structure.json)' }, async (t) => {
+  assert.deepEqual(exceptionProblems(LIBRARY_EXCEPTIONS), []);
+  const resolvedSets = [];
+  for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
+  const plan = structureFromSets(resolvedSets);
+  const families = [...new Set([...Object.keys(snapshot.families), ...Object.keys(plan.families)])].sort();
+  const { remaining, unused } = applyExceptions(compareStructure(plan, snapshot, { families }), LIBRARY_EXCEPTIONS);
+  assert.deepEqual(unused, []);
+  // Swap defaults the export could not tie to one Foundations helper: a later export's `defaultId` resolves them.
+  const unidentified = unidentifiedReferences(snapshot);
+  await t.test(`${unidentified.length} library references name no single Foundations helper`, { todo: unidentified.length > 0 }, () => assert.deepEqual(unidentified, []));
+  for (const family of families) {
+    const gaps = remaining.filter((difference) => difference.family === family);
+    const pending = !PARITY_ENFORCED || !plan.families[family];
+    await t.test(`${family}: ${gaps.length} differences`, { todo: pending && gaps.length > 0 }, () => assert.deepEqual(gaps, []));
+  }
+});

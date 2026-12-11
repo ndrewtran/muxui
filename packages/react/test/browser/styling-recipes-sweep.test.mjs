@@ -5,7 +5,7 @@ import test from 'node:test';
 import { renderCatalogExamples } from '../support/catalog-example-renders.mjs';
 import { stylingFor } from '../support/styling-reference.mjs';
 import { repositoryRoot } from './harness.mjs';
-import { contrasts, facts, measure, newPage, readRecord, shortfalls } from './styling-recipes-fixture.mjs';
+import { browser, contrasts, facts, measure, readRecord, shortfalls } from './styling-recipes-fixture.mjs';
 
 // The sweep: every step the generator makes, for every family, applied to the real stylesheet in light and dark
 // (the fixtures and their rationale are in styling-recipes-fixture.mjs).
@@ -23,7 +23,7 @@ test('every family\'s recipe changes what it says it changes, in light and dark'
   const unreadable = [];
   const kinds = { text: 0, mark: 0, fill: 0 };
   let steps = 0;
-  const page = await newPage();
+  const page = await browser.newPage();
   try {
     for (const slug of slugs) {
       const examples = all.filter(({ family }) => family === slug).map(({ source }) => ({ source: { content: source } }));
