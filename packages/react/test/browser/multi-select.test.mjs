@@ -24,6 +24,7 @@ function MultiSelectContractFixture() {
       onReset: () => note('reset'),
       onSelectAll: () => note('selectAll'),
     }, renderItem),
+    React.createElement(MultiSelect.Root, { label: 'Owners', items, defaultSelectedKeys: new Set(['alpha', 'beta']), supportingText: 'of 5' }, renderItem),
     React.createElement('output', { 'data-testid': 'log' }, log.join(',')));
 }
 
@@ -163,6 +164,7 @@ test('MultiSelect names its trigger by its value text, then its label, as React 
       const popup = page.locator('.muxui-multi-select__popup');
       assert.equal(await trigger('Choose colours Colours').count(), 1, `${engine}: placeholder, then label`);
       assert.equal(await trigger('2 selected Tags').count(), 1, `${engine}: several selected`);
+      assert.equal(await trigger('2 selected of 5 Owners').count(), 1, `${engine}: a space before the supporting text`);
       assert.equal(await trigger('Select Filters').count(), 1, `${engine}: default placeholder, then aria-label`);
 
       await trigger('Choose colours Colours').click();
