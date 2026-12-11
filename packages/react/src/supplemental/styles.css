@@ -431,14 +431,16 @@
 }
 
 
+/* The indicator's width, its two borders and the gap, so the text starts under the label's. Engines draw the 1.5px
+   borders 1px wide (WebKit at 2x keeps 1.5px, half a pixel off). */
 .muxui-checkbox-field__description,
 .muxui-checkbox-field__error {
-  margin-left: calc(1.5rem + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1.25rem + 2px + var(--muxui-semantic-layout-control-gap));
 }
 
 .muxui-checkbox-field--sm .muxui-checkbox-field__description,
 .muxui-checkbox-field--sm .muxui-checkbox-field__error {
-  margin-left: calc(1.25rem + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1rem + 2px + var(--muxui-semantic-layout-control-gap));
 }
 
 
@@ -1601,9 +1603,9 @@ header.muxui-header-nav.muxui-header-nav--background {
   min-block-size: var(--muxui-control-size-lg);
   font-size: var(--muxui-semantic-typography-text-l-font-size);
   line-height: var(--muxui-semantic-typography-text-l-line-height);
-  /* The large text input owns a fractional 1.5lh line box. Keep the group
-     target exact and center that line box rather than accumulating subpixels
-     in vertical padding. It still grows naturally when content wraps. */
+  /* The large text input owns its fixed line box. Keep the group target
+     exact and center that line box rather than adding vertical padding.
+     It still grows naturally when content wraps. */
   padding-block: 0;
   padding-inline: var(--muxui-semantic-layout-inset-medium);
 }
@@ -2296,14 +2298,16 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 
+/* The indicator's width, its two borders and the gap, so the text starts under the label's. Engines draw the 1.5px
+   borders 1px wide (WebKit at 2x keeps 1.5px, half a pixel off). */
 .muxui-radio-field__description,
 .muxui-radio-field__error {
-  margin-left: calc(1.5rem + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1.25rem + 2px + var(--muxui-semantic-layout-control-gap));
 }
 
 .muxui-radio-field--sm .muxui-radio-field__description,
 .muxui-radio-field--sm .muxui-radio-field__error {
-  margin-left: calc(var(--muxui-semantic-layout-icon-size) + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(var(--muxui-semantic-layout-icon-size) + 2px + var(--muxui-semantic-layout-control-gap));
 }
 
 

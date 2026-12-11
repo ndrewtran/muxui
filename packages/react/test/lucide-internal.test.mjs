@@ -113,9 +113,11 @@ test('Lucide stays an exact internal, tree-shakeable dependency with no public l
     xIconClasses.push(...xIcons.classes);
   }
   assert.ok(lucideImports > 0, 'renderer sources import Lucide icons');
-  // base.css draws the shapes of exactly the X icons the sources render at 1.5px, so a new X icon joins its list.
+  // base.css draws the shapes of exactly the X icons the sources render, and the pinned chevrons, at 1.5px, so a new X icon
+  // joins its list.
   assert.ok(xIconClasses.length >= 13, 'the sources render X icons');
-  assert.deepEqual(xIconStrokeList(await readFile(resolve(sourceRoot, 'styles/base.css'), 'utf8')), [...new Set(xIconClasses)].sort());
+  const pinnedChevrons = ['muxui-combo-box__arrow', 'muxui-select__arrow', 'muxui-tree__toggle-icon'];
+  assert.deepEqual(xIconStrokeList(await readFile(resolve(sourceRoot, 'styles/base.css'), 'utf8')), [...new Set([...xIconClasses, ...pinnedChevrons])].sort());
 
   const generatedRoot = resolve(packageRoot, 'generated');
   const generatedFiles = await readdir(generatedRoot);
