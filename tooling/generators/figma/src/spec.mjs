@@ -35,6 +35,9 @@ const LITERAL_PAINT_REASONS = Object.freeze({});
 /** The layer field each component property type references. */
 const REFERENCE_FIELDS = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
+/** The coverage reason of a root size taken from the rendered fixture. */
+export const RENDERED_SIZE = 'A frame without auto layout cannot hug its content; Figma takes the rendered size, which depends on the fixture\'s sample text.';
+
 /** Token facts the spec compiler needs from the canonical source and its token export. */
 function tokenContext(source, exported) {
   const graph = compileTokenGraph(source);
@@ -494,6 +497,15 @@ function compileSet(resolved, measured, tokens) {
             resolvedSize.value = round(resolvedSize.value + added);
           }
           if (resolvedSize && !('value' in resolvedSize && resolvedSize.value === 0)) node[field] = resolvedSize;
+        }
+      }
+      // A root without auto layout cannot hug its content, so it takes React's rendered size.
+      if (!parentLayout && !direction) {
+        const rect = record.parts[id]?.rect?.[DEFAULT_MODE];
+        for (const field of ['width', 'height']) {
+          if (node[field] !== undefined || !rect?.[field]) continue;
+          node[field] = { value: round(rect[field]) };
+          note(id, field, 'literal', RENDERED_SIZE, `${round(rect[field])}px`);
         }
       }
       if (has('transform')) {

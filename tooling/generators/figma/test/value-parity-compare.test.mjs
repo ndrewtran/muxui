@@ -4,17 +4,18 @@ import { compileFigmaExport } from '@muxui/tokens/figma';
 import { exceptionProblems } from '../src/library-exceptions/index.mjs';
 import { auditEntries, auditModes, compareValues, familyParity, shardItems, valuesFromSpec } from '../src/library-values.mjs';
 import { DEFAULT_MODE, MODES, loadTokenSource } from '../src/measure.mjs';
+import { RENDERED_SIZE } from '../src/spec.mjs';
 
 const { source } = await loadTokenSource();
 const exported = compileFigmaExport({ source });
 const key = 'state=idle';
 const fill = [{ token: 'component.button.background' }];
 
-/** The plan for one default variant drawn as `node`, rendered at `rect`. */
-function planFor(node, rect = { width: 300, height: 40 }) {
+/** The plan for one default variant drawn as `node`, rendered at `rect`, with the spec's coverage `exceptions`. */
+function planFor(node, rect = { width: 300, height: 40 }, exceptions = []) {
   return valuesFromSpec({
     resolvedSets: [{ key: 'button', family: 'button', name: 'Button', defaultVariant: { key }, anatomy: { parts: [{ id: 'root' }] } }],
-    spec: { families: [{ family: 'button', variants: [{ key, node }] }] },
+    spec: { families: [{ family: 'button', variants: [{ key, node }] }], coverage: { button: { exceptions } } },
     measurements: [{ family: 'button', variants: [{ key, parts: { root: { rect: { [DEFAULT_MODE]: rect } } } }] }],
     exported,
   });
@@ -30,7 +31,7 @@ test('repeated layer paths are numbered among the layers with bindings, as the e
   assert.deepEqual(Object.keys(planFor(root([row(fill), row(fill)])).families.button[0].bindings), ['', 'Row', 'Row [2]']);
 });
 
-test('a root without auto layout has no size unless the spec fixes one, as the applier draws it', () => {
+test('a root without auto layout has the spec\'s size, as the applier draws it', () => {
   const node = { type: 'FRAME', name: 'root', layout: { mode: 'NONE' }, fills: fill };
   const [set] = planFor(node).families.button;
   assert.deepEqual(set.layout, { direction: 'NONE', sizing: ['FIXED', 'FIXED'], width: undefined, height: undefined, rendered: { width: false } });
@@ -38,6 +39,11 @@ test('a root without auto layout has no size unless the spec fixes one, as the a
   assert.deepEqual(compareValues(planFor(node), snapshot).map(({ field, library, generator }) => [field, library, generator]), [['layout.width', 320, null], ['layout.height', 120, null]]);
   // A fixed spec size is the size.
   assert.deepEqual(compareValues(planFor({ ...node, width: { value: 320 }, height: { value: 120 } }), snapshot), []);
+  // A rendered width depends on the sample text, so a hand-fixed library width is not compared with it; the height is.
+  const rendered = ['width', 'height'].map((field) => ({ part: 'root', field, status: 'literal', reason: RENDERED_SIZE }));
+  const [renderedSet] = planFor({ ...node, width: { value: 90 }, height: { value: 46 } }, undefined, rendered).families.button;
+  assert.deepEqual(renderedSet.layout.rendered, { width: true });
+  assert.deepEqual(compareValues(planFor({ ...node, width: { value: 90 }, height: { value: 46 } }, undefined, rendered), snapshot).map(({ field, library, generator }) => [field, library, generator]), [['layout.height', 120, 46]]);
 });
 
 test('a set the library lacks is left to structure parity, and its family does not fail', () => {

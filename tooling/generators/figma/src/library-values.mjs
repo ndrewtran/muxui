@@ -26,7 +26,7 @@ import { groupOf } from './library-exceptions/groups.mjs';
 import { LIBRARY_EXCEPTIONS, isValueField } from './library-exceptions/index.mjs';
 import { applyExceptions } from './library-snapshot.mjs';
 import { DEFAULT_MODE, loadTokenSource, measureFamilies, sampleVariants, unifyModes } from './measure.mjs';
-import { bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
+import { RENDERED_SIZE, bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
 
 // Flip to true once the records draw the library: a family with a record then fails on any value difference.
 export const VALUE_PARITY_ENFORCED = false;
@@ -129,7 +129,8 @@ function numberPaths(layers) {
  * root `layout` and per-layer `bindings` (keyed by path, joined with ` > `;
  * the root's key is empty). Bound numbers take the variable's value in
  * Figma's first mode; an auto-layout root without a fixed size takes the
- * rendered size, and a root without auto layout has no size unless fixed.
+ * rendered size, and a root without auto layout has the size the spec gives
+ * it (its rendered size, unless bound).
  * @param {{ resolvedSets: ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>, spec: any, measurements: any[], exported: any }} input
  */
 export function valuesFromSpec({ resolvedSets, spec, measurements, exported }) {
@@ -144,9 +145,10 @@ export function valuesFromSpec({ resolvedSets, spec, measurements, exported }) {
     const rect = measured.parts[resolved.anatomy.parts[0].id]?.rect?.[DEFAULT_MODE];
     const number = (field) => (field?.token ? variableValue(exported, field.token) : field?.value);
     const direction = node.layout.mode;
-    // A frame without auto layout keeps the size the applier gives it: the spec's, else none (Figma's default).
+    // A frame without auto layout has the spec's size, which it may take from the rendered fixture.
     const none = direction === 'NONE';
     const fixed = (field) => none || node[field] !== undefined;
+    const renderedRoot = (field) => (spec.coverage?.[resolved.key]?.exceptions ?? []).some((entry) => entry.part === resolved.anatomy.parts[0].id && entry.field === field && entry.reason === RENDERED_SIZE);
     const layout = {
       direction,
       ...(none ? {} : { gap: round(number(node.gap) ?? 0), padding: SIDES.map((side) => round(number(node.padding?.[side]) ?? 0)) }),
@@ -154,7 +156,7 @@ export function valuesFromSpec({ resolvedSets, spec, measurements, exported }) {
       width: round(number(node.width) ?? (none ? undefined : rect?.width)),
       height: round(number(node.height) ?? (none ? undefined : rect?.height)),
       // A width taken from the rendered fixture depends on the length of its sample text.
-      rendered: { width: !none && node.width === undefined },
+      rendered: { width: none ? renderedRoot('width') : node.width === undefined },
     };
     const bindings = Object.fromEntries(layerBindings(node, context).map(({ path, bindings }) => [path.join(' > '), bindings]));
     (families[resolved.family] ??= []).push({ name: resolved.name, layout, bindings });

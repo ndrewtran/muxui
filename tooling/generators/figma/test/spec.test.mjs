@@ -4,7 +4,7 @@ import { canonicalJson } from '@muxui/schema';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { resolveAnatomy } from '../src/anatomy.mjs';
 import { MODES, loadTokenSource, unifyModes } from '../src/measure.mjs';
-import { bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
+import { RENDERED_SIZE, bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
 const { source } = await loadTokenSource();
@@ -251,4 +251,18 @@ test('a pinned modeConsistency exception lets a refused property bind its defaul
   // A pin of other values, or of another set, does not govern it.
   assert.throws(() => compiled([{ ...pin, generator: { ...generator, 'dark+compact': 'semantic.color.neutral-90' } }]), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
   assert.throws(() => compiled([{ ...pin, set: 'Other' }]), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
+});
+
+test('a root without auto layout and without a bound size takes its rendered size', () => {
+  // Popover's surface: the library draws it without auto layout, and React sizes it to its content.
+  const anatomy = syntheticAnatomy();
+  const [root, ...rest] = anatomy.components[0].parts;
+  anatomy.components[0].parts = [{ ...root, bind: root.bind.filter((group) => group !== 'size'), layout: {} }, ...rest];
+  const [free] = resolveAnatomy(anatomy, { catalogRecord, reactTypes });
+  const measured = syntheticMeasurement(free);
+  for (const variant of measured.variants) variant.parts.root.rect = { [MODES[0].key]: { width: 90.4, height: 45.8 } };
+  const compiled = compileComponentSpec({ resolvedSets: [free], measurements: [measured], source, exported });
+  const { node } = compiled.families[0].variants[0];
+  assert.deepEqual([node.layout.mode, node.width, node.height], ['NONE', { value: 90.4 }, { value: 45.8 }]);
+  assert.deepEqual(compiled.coverage.button.exceptions.filter(({ reason }) => reason === RENDERED_SIZE).map(({ part, field, value }) => `${part} ${field} ${value}`), ['root height 45.8px', 'root width 90.4px']);
 });
