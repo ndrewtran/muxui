@@ -4,6 +4,10 @@
  * prints the coverage report, the batch plan, or one ready-to-run applier
  * script. Nothing is written to disk and nothing touches Figma.
  *
+ * `plan` and `batch` build scripts, which run only in one sandbox file: they
+ * need its key in MUXUI_FIGMA_SANDBOX_FILE_KEY (never committed; the library
+ * file's key must never be used or written in this repository).
+ *
  *   pnpm --filter @muxui/figma figma:components report
  *   pnpm --filter @muxui/figma figma:components plan
  *   pnpm --filter @muxui/figma figma:components batch <n>
@@ -14,6 +18,7 @@
 import { anatomies } from './anatomy/index.mjs';
 import { loadAnatomySources, resolveAnatomy } from './anatomy.mjs';
 import { assertModeConsistency, auditSummary } from './audit.mjs';
+import { compileFigmaExport } from '@muxui/tokens/figma';
 import { planComponentBatches } from './batches.mjs';
 import { loadTokenSource, measureFamilies } from './measure.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
@@ -22,6 +27,11 @@ const usage = 'usage: figma:components report | plan | batch <n>';
 const [command = 'report', argument] = process.argv.slice(2);
 if (!['report', 'plan', 'batch'].includes(command)) {
   console.error(usage);
+  process.exit(2);
+}
+const fileKey = process.env.MUXUI_FIGMA_SANDBOX_FILE_KEY;
+if (command !== 'report' && !fileKey) {
+  console.error('MUXUI_FIGMA_SANDBOX_FILE_KEY is not set: scripts are built only for a sandbox file, named by its key');
   process.exit(2);
 }
 
@@ -35,7 +45,8 @@ try {
   process.exit(1);
 }
 const { source } = await loadTokenSource();
-const spec = compileComponentSpec({ resolvedSets, measurements, source });
+const exported = compileFigmaExport({ source });
+const spec = compileComponentSpec({ resolvedSets, measurements, source, exported });
 const unbound = bindingCoverageErrors(spec);
 if (unbound.length) {
   console.error(`MUXUI_FIGMA_BINDING_COVERAGE: ${unbound.length} painted fields are unbound\n${JSON.stringify(unbound, null, 2)}`);
@@ -45,7 +56,7 @@ if (unbound.length) {
 if (command === 'report') {
   console.log(JSON.stringify({ provenance: spec.provenance, audit: auditSummary(measurements), coverage: spec.coverage }, null, 2));
 } else {
-  const batches = planComponentBatches(spec);
+  const batches = planComponentBatches(spec, { exported, fileKey });
   if (command === 'plan') {
     console.log(JSON.stringify({ provenance: spec.provenance, batches: batches.map(({ script, ...batch }) => batch) }, null, 2));
   } else {
