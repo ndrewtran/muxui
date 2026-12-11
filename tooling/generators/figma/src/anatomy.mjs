@@ -111,12 +111,14 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   | { prop: string, name?: string, values?: string[], default?: string }
  *   | { name: string, values: Record<string, Record<string, unknown>>, default?: string }} AxisSpec
  *   A catalog prop (its name capitalised unless `name` is given; `values`
- *   picks and orders a subset; `default` names the default variant's value,
- *   which without `values` leads and must be given when the catalog states
- *   no default), or a record axis mapping each value to fixture props. With
- *   `values`, the default is `default`, else the catalog default when listed,
- *   else the first value: the library lists Size as sm, md, lg with md as the
- *   default variant's.
+ *   picks and orders a subset and must include the catalog default; `default`
+ *   names the default variant's value, which without `values` leads, and is
+ *   given only when the catalog states no default), or a record axis mapping
+ *   each value to fixture props. With `values`, the default is the catalog
+ *   default, else `default`, else the first value: the library lists Size as
+ *   sm, md, lg with md as the default variant's. A library default that
+ *   differs from React's is a `defaultVariant` exception, never a record
+ *   default.
  */
 /**
  * @typedef {{
@@ -159,6 +161,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 /** @typedef {{ family: string, components: Component[] }} Anatomy */
 
 const NODE_KINDS = Object.freeze(['FRAME', 'TEXT', 'INSTANCE']);
+const DIRECTIONS = Object.freeze(['HORIZONTAL', 'VERTICAL']);
 const BIND_GROUPS = Object.freeze(['fill', 'overlay', 'stroke', 'radius', 'padding', 'margin', 'gap', 'size', 'shadow', 'text', 'inset', 'transform']);
 const PROPERTY_TYPES = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
@@ -447,6 +450,8 @@ function validateParts(component, fail) {
     }
     if (part.when !== undefined && typeof part.when !== 'function') fail(`${part.id}.when`, 'must be a function of the variant');
     if (part.measureFrom !== undefined && typeof part.measureFrom !== 'function') fail(`${part.id}.measureFrom`, 'must be a function of the variant');
+    const direction = part.layout?.direction;
+    if (direction !== undefined && typeof direction !== 'function' && !DIRECTIONS.includes(direction)) fail(`${part.id}.layout.direction`, `must be ${DIRECTIONS.join(' or ')}, or a function of the variant`);
     const previewWidth = part.layout?.previewWidth;
     if (previewWidth !== undefined && !(Number.isFinite(previewWidth) && previewWidth > 0)) fail(`${part.id}.layout.previewWidth`, 'must be a positive number of pixels');
     if (part.layout?.marginAsPadding !== undefined && (part.layout.marginAsPadding !== true || !part.bind.includes('margin') || !part.layout.direction)) fail(`${part.id}.layout.marginAsPadding`, 'must be true on an auto-layout frame that binds margin');
@@ -539,13 +544,15 @@ export function resolveAxes(family, component, { catalogRecord, reactTypes }) {
       fail(`axes.${prop}`, `${typeName}.${prop} has no finite string values in ${derived ? 'its derived API' : 'the React types'}`);
     }
     const figmaName = name ?? prop[0].toUpperCase() + prop.slice(1);
+    const catalogDefault = api.defaults?.[prop];
     if (listed) {
       const unknown = listed.filter((value) => !values.includes(value));
       if (unknown.length) fail(`axes.${prop}.values`, `${unknown.join(', ')} is not a React value (${values.join(', ')})`);
-      const catalogListed = listed.includes(api.defaults?.[prop]) ? api.defaults[prop] : undefined;
-      return { key: prop, prop, name: figmaName, values: listed, default: named ?? catalogListed ?? listed[0] };
+      // The default variant is React's: a library default that differs shows as a pinnable defaultVariant difference.
+      if (catalogDefault !== undefined && !listed.includes(catalogDefault)) fail(`axes.${prop}.values`, `must include the catalog default ${catalogDefault}`);
+      if (catalogDefault !== undefined && named !== undefined && named !== catalogDefault) fail(`axes.${prop}.default`, `${named} differs from the catalog default ${catalogDefault}; pin the library's defaultVariant as an exception instead`);
+      return { key: prop, prop, name: figmaName, values: listed, default: catalogDefault ?? named ?? listed[0] };
     }
-    const catalogDefault = api.defaults?.[prop];
     if (catalogDefault !== undefined && named !== undefined) fail(`axes.${prop}.default`, 'restates a default the catalog record states');
     const fallback = catalogDefault ?? named;
     if (typeof fallback !== 'string') fail(`axes.${prop}`, 'has no string default in the catalog record or the anatomy');
@@ -661,6 +668,8 @@ export function resolveAnatomy(anatomy, sources) {
           const name = typeof mode === 'function' ? mode(variant) : mode;
           if (name !== undefined && (typeof name !== 'string' || !name)) fail(`${part.id}.modes`, `returned no ${collection} mode name for ${variant.key}`);
         }
+        // A function that returns nothing would draw a frame without auto layout.
+        if (typeof part.layout?.direction === 'function' && !DIRECTIONS.includes(part.layout.direction(variant))) fail(`${part.id}.layout.direction`, `returned no ${DIRECTIONS.join(' or ')} for ${variant.key}`);
         const sources = part.measureFrom?.(variant) ?? {};
         for (const [longhand, from] of Object.entries(sources)) {
           if (!partLonghands(part).includes(longhand)) fail(`${part.id}.measureFrom`, `${longhand} is not a bound longhand`);

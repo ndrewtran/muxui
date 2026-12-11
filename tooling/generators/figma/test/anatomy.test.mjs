@@ -138,6 +138,11 @@ test('a fixture may render a compound part or a component per variant, and a BOO
   validateAnatomyShape(margin({ direction: 'VERTICAL', marginAsPadding: true }));
   rejects(margin({ direction: 'VERTICAL', marginAsPadding: true }, []), /content\.layout\.marginAsPadding: must be true on an auto-layout frame that binds margin/u);
   rejects(margin({ marginAsPadding: true }), /content\.layout\.marginAsPadding/u);
+  // A direction is HORIZONTAL or VERTICAL in every variant; a function returning nothing fails rather than drawing a frame without auto layout.
+  rejects(margin({ direction: 'ROW' }), /content\.layout\.direction: must be HORIZONTAL or VERTICAL, or a function of the variant/u);
+  const directed = (direction) => resolveOne(withComponent(({ parts }) => ({ parts: [...parts, { ...content, layout: { direction } }], preview: [] })));
+  assert.equal(directed((variant) => (variant.axes.variant === 'ghost' ? 'VERTICAL' : 'HORIZONTAL')).variants.length, 8);
+  assert.throws(() => directed((variant) => (variant.axes.variant === 'ghost' ? 'VERTICAL' : undefined)), isAnatomyError(/content\.layout\.direction: returned no HORIZONTAL or VERTICAL for variant=primary,state=rest/u));
 });
 
 test('axes come from the catalog record and its derived API or React types, named and narrowed by the record', () => {
@@ -145,9 +150,12 @@ test('axes come from the catalog record and its derived API or React types, name
   const axes = (axisSpecs, record = catalogRecord, types = reactTypes) => resolveAxes('button', { ...component, axes: axisSpecs }, { catalogRecord: record, reactTypes: types });
   const axisError = (axisSpecs, pattern, record, types) => assert.throws(() => axes(axisSpecs, record, types), isAnatomyError(pattern));
   assert.deepEqual(axes(['variant']), [{ key: 'variant', prop: 'variant', name: 'Variant', values: ['primary', 'ghost'], default: 'primary' }]);
-  // A Figma name and a value subset in the record's order; the catalog default stays the default when listed, else the first value.
+  // A Figma name and a value subset in the record's order; the catalog default stays the default and must be listed.
   assert.deepEqual(axes([{ prop: 'variant', name: 'Kind', values: ['ghost', 'primary'] }]), [{ key: 'variant', prop: 'variant', name: 'Kind', values: ['ghost', 'primary'], default: 'primary' }]);
-  assert.deepEqual(axes([{ prop: 'variant', name: 'Kind', values: ['ghost'] }])[0].default, 'ghost');
+  assert.equal(axes([{ prop: 'variant', values: ['ghost', 'primary'], default: 'primary' }])[0].default, 'primary');
+  axisError([{ prop: 'variant', name: 'Kind', values: ['ghost'] }], /button\.Button\.axes\.variant\.values: must include the catalog default primary/u);
+  // A library default other than React's is a defaultVariant exception, never a record default.
+  axisError([{ prop: 'variant', values: ['ghost', 'primary'], default: 'ghost' }], /button\.Button\.axes\.variant\.default: ghost differs from the catalog default primary/u);
   // A record axis maps its values to fixture props and is keyed by its lower-case name; `default` names another default.
   assert.deepEqual(axes([{ name: 'Show label', values: { false: {}, true: { label: 'Label' } } }]), [{ key: 'show-label', name: 'Show label', values: ['false', 'true'], default: 'false', props: { false: {}, true: { label: 'Label' } } }]);
   assert.equal(axes([{ name: 'Show label', values: { false: {}, true: { label: 'Label' } }, default: 'true' }])[0].default, 'true');
@@ -178,6 +186,7 @@ test('an axis the catalog states no default for leads with the record\'s default
   const axes = (spec, record = inherited) => resolveAxes('button', { ...component, axes: [spec] }, { catalogRecord: record, reactTypes });
   const error = (spec, pattern, record) => assert.throws(() => axes(spec, record), isAnatomyError(pattern));
   assert.deepEqual(axes({ prop: 'variant', default: 'ghost' })[0].values, ['ghost', 'primary']);
+  assert.equal(axes({ prop: 'variant', values: ['primary', 'ghost'], default: 'ghost' })[0].default, 'ghost');
   error('variant', /button\.Button\.axes\.variant: has no string default in the catalog record or the anatomy/u);
   error({ prop: 'variant', default: 'danger' }, /button\.Button\.axes\.variant: anatomy default danger is not a React value/u);
   error({ prop: 'variant', default: 'ghost' }, /button\.Button\.axes\.variant\.default: restates a default the catalog record states/u, catalogRecord);
