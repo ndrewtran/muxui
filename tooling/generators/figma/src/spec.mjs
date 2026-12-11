@@ -15,9 +15,9 @@
  */
 import { canonicalDigest } from '@muxui/schema';
 import { compileTokenGraph } from '@muxui/tokens';
-import { compileFigmaExport } from '@muxui/tokens/figma';
+import { FIGMA_STAND_IN_KEYS, compileFigmaExport } from '@muxui/tokens/figma';
 import { glyphName, instanceOf, instanceValues, partModes, partPresent, propertyParts, selectorFor } from './anatomy.mjs';
-import { DEFAULT_MODE } from './measure.mjs';
+import { DEFAULT_MODE, unifyModes } from './measure.mjs';
 import { comparable, RELATIVE_LENGTH } from './audit.mjs';
 import { transformScaleRotation } from './css.mjs';
 
@@ -35,11 +35,13 @@ const LITERAL_PAINT_REASONS = Object.freeze({});
 const REFERENCE_FIELDS = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
 /** Token facts the spec compiler needs from the canonical source and its token export. */
-function tokenContext(source, exported = compileFigmaExport({ source })) {
+function tokenContext(source, exported) {
   const graph = compileTokenGraph(source);
+  const standIns = new Set(FIGMA_STAND_IN_KEYS);
   return {
     exportDigest: exported.provenance.exportDigest,
-    variableTypes: new Map(exported.variables.map(({ tokenId, type }) => [tokenId, type])),
+    // Bindable variables: tokens by ID, stand-ins by key.
+    variableTypes: new Map(exported.variables.filter(({ tokenId, key }) => tokenId || standIns.has(key)).map(({ tokenId, key, type }) => [tokenId ?? key, type])),
     effectStyles: new Set(exported.effectStyles.map(({ tokenId }) => tokenId)),
     textStyles: exported.textStyles.map(({ id, bindings }) => ({ id, bindings })),
     graph,
@@ -75,7 +77,7 @@ function isTransparent(measured) {
 
 /**
  * Compile one resolved set. `measured` is that set's measurement document
- * after the mode audit, so the default mode stands for every mode.
+ * after `unifyModes`, so the default mode stands for every mode.
  */
 function compileSet(resolved, measured, tokens) {
   const { key, anatomy, axes, states, variants } = resolved;
@@ -108,14 +110,20 @@ function compileSet(resolved, measured, tokens) {
   const compiled = variants.map((variant) => {
     const record = byKey.get(variant.key);
     if (!record) throw new Error(`MUXUI_FIGMA_COMPONENTS_MEASUREMENT_MISSING: ${key} ${variant.key}`);
+    const unified = new Set();
     const value = (partId, longhand) => {
       const byMode = record.parts[partId]?.properties[longhand];
       if (!byMode) throw new Error(`MUXUI_FIGMA_COMPONENTS_MEASUREMENT_MISSING: ${key} ${variant.key} ${partId} ${longhand}`);
       const measuredValue = byMode[DEFAULT_MODE];
       for (const other of Object.values(byMode)) {
         if (comparable(other) !== comparable(measuredValue)) {
-          throw new Error(`MUXUI_FIGMA_MODE_INCONSISTENT: ${key} ${variant.key} ${partId} ${longhand}; run the mode audit first`);
+          throw new Error(`MUXUI_FIGMA_MODE_INCONSISTENT: ${key} ${variant.key} ${partId} ${longhand}; run unifyModes first`);
         }
+      }
+      if (measuredValue.modeTokens && !unified.has(`${partId} ${longhand}`)) {
+        unified.add(`${partId} ${longhand}`);
+        const tokensByMode = Object.entries(measuredValue.modeTokens).map(([mode, token]) => `${mode} ${token}`).join(', ');
+        note(partId, longhand, 'derived', `CSS uses a different token per mode (${tokensByMode}); one variable carries them all.`, measuredValue.token);
       }
       return measuredValue;
     };
@@ -605,11 +613,22 @@ function summarizeCoverage(entries) {
  * Compile the component spec for resolved sets and their measurements, which
  * are keyed by set key in their `family` field. `exported`, the source's
  * token export, saves compiling it again when the caller has it.
- * Throws when a set's measurements are missing or a binding has the wrong type.
+ * Throws when a set's measurements are missing, a binding has the wrong type,
+ * or a property differs by mode in a way no one variable can carry
+ * (`unifyModes`).
  */
-export function compileComponentSpec({ resolvedSets, measurements, source, exported }) {
+export function compileComponentSpec({ resolvedSets, measurements, source, exported = compileFigmaExport({ source }) }) {
   const tokens = tokenContext(source, exported);
-  const bySet = new Map(measurements.map((measurement) => [measurement.family, measurement]));
+  const { measurements: unified, refusals } = unifyModes(measurements, { source, exported });
+  if (refusals.length) {
+    const lines = refusals.slice(0, 20).map(({ family, variant, part, property, modes, reason }) => [
+      `${family} ${part} ${property} (${variant}): ${reason}`,
+      ...Object.entries(modes).map(([mode, token]) => `  ${mode}: ${token}`),
+    ].join('\n'));
+    const more = refusals.length > 20 ? `\n...and ${refusals.length - 20} more` : '';
+    throw new Error(`MUXUI_FIGMA_MODE_INCONSISTENT: ${refusals.length} part properties cannot bind one variable in every mode\n${lines.join('\n')}${more}`);
+  }
+  const bySet = new Map(unified.map((measurement) => [measurement.family, measurement]));
   const families = [];
   const coverage = {};
   const glyphs = new Map();

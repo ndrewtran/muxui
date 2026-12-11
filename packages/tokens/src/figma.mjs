@@ -759,15 +759,21 @@ export function compileFigmaExport({ source }) {
   return { ...body, provenance: { ...body.provenance, exportDigest: canonicalDigest(body) } };
 }
 
+/** Keys (`<collection key>:<name>`) of the stand-in variables, which a binding names in place of a token ID. */
+export const FIGMA_STAND_IN_KEYS = Object.freeze(FIGMA_STAND_INS.map(([collection, name]) => `${collection}:${name}`));
+
 /**
- * Token ID to library variable, `{ collection, name }` with the collection's
- * Figma name, for every token (and transition part) that is a variable. Effect
- * tokens are effect styles, not variables, and are not in the map.
+ * Binding reference to library variable, `{ collection, name }` with the
+ * collection's Figma name: every token (and transition part) that is a
+ * variable by token ID, and every stand-in by its key (a key holds a `:`,
+ * which no token ID does). Effect tokens are effect styles, not variables,
+ * and are not in the map.
  */
 export function figmaTokenMap(document) {
   const names = new Map(document.collections.map(({ key, name }) => [key, name]));
+  const standIns = new Set(FIGMA_STAND_IN_KEYS);
   return Object.fromEntries(document.variables
-    .filter(({ tokenId }) => tokenId)
-    .map(({ tokenId, collection, name }) => [tokenId, { collection: names.get(collection), name }])
+    .filter(({ tokenId, key }) => tokenId || standIns.has(key))
+    .map(({ tokenId, key, collection, name }) => [tokenId ?? key, { collection: names.get(collection), name }])
     .sort(([left], [right]) => compareText(left, right)));
 }
