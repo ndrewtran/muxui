@@ -7,7 +7,8 @@
  * then each set's components in that order; the next-to-last script reports
  * orphans and lays out every set, and the last builds the Light/Dark/Compact
  * previews. Every script stays within the byte budget and refuses to run
- * unless `figma.fileKey` is the sandbox file's key.
+ * unless `figma.fileKey` is the sandbox file's key and the file carries the
+ * sandbox marker (`muxui` / `sandbox` = `1` on `figma.root`).
  */
 import { figmaTokenMap } from '@muxui/tokens/figma';
 import { applierCode } from './applier.mjs';
@@ -239,6 +240,8 @@ function batchScript(payload, job, fileKey) {
     `// Mux UI Figma components batch ${payload.batch}/${payload.total} (${payload.specDigest.slice(0, 19)}), ${job}. Generated from measured components; do not edit.`,
     // First: nothing below may run in any file but the sandbox this script was built for.
     `if (figma.fileKey !== ${JSON.stringify(fileKey)}) throw new Error('MUXUI_FIGMA_WRONG_FILE: this script writes only to the sandbox file it was built for, and figma.fileKey does not match it');`,
+    // Second: the marker an operator sets by hand once in the sandbox (see AGENTS.md).
+    `if (figma.root.getSharedPluginData('muxui', 'sandbox') !== '1') throw new Error('MUXUI_FIGMA_NOT_SANDBOX: this file has no muxui sandbox marker; set it by hand only in the sandbox');`,
     `const payload = ${JSON.stringify({ ...payload, defs, sets })};`,
     applierCode(job),
     'return await apply(figma, payload);',
