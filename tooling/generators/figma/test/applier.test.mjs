@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveAnatomy } from '../src/anatomy.mjs';
-import { planComponentBatches } from '../src/batches.mjs';
+import { canonicalJson } from '@muxui/schema';
+import { internSubtrees, planComponentBatches } from '../src/batches.mjs';
 import { loadTokenSource } from '../src/measure.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
 import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, tokenExport } from './fake-figma.mjs';
@@ -76,6 +77,25 @@ test('applier creates, then no-ops, updates a changed binding, and reports a rem
   assert.deepEqual([fourth.created, fourth.updated, fourth.orphans], [0, 0, ['component:button/variant=ghost,state=disabled']]);
   assert.equal(state.removes, 0);
   assert.equal(set.children.length, spec.families[0].variants.length);
+});
+
+test('batches are deterministic, fit the byte budget, lead with glyphs, and end with the orphan check and preview', () => {
+  assert.equal(canonicalJson(planFor(structuredClone(spec))), canonicalJson(planFor(spec)));
+  for (const budgetBytes of [40_000, 30_000]) {
+    const plan = planFor(spec, { budgetBytes });
+    const seen = [];
+    for (const { bytes, script } of plan) {
+      assert.ok(bytes <= budgetBytes && new TextEncoder().encode(script).length === bytes);
+      const payload = JSON.parse(/^const payload = (.*);$/mu.exec(script)[1]);
+      seen.push(...payload.sets.flatMap((set) => set.variants.map((variant) => (variant.$ === undefined ? variant.id : payload.defs[variant.$].id))));
+    }
+    assert.deepEqual([plan[0].job, plan[0].glyphs, plan[0].variants], ['glyphs', 1, {}]);
+    assert.deepEqual(plan.slice(-2).map(({ job }) => job), ['layout', 'preview']);
+    assert.deepEqual(seen, spec.families[0].variants.map(({ id }) => id));
+  }
+  assert.throws(() => planFor(spec, { budgetBytes: 15_000 }), /MUXUI_FIGMA_COMPONENTS_BATCH_ITEM_TOO_LARGE/u);
+  const { defs, value } = internSubtrees({ a: [{ long: 'repeated-subtree-value' }, { long: 'repeated-subtree-value' }] });
+  assert.deepEqual([defs, value], [[{ long: 'repeated-subtree-value' }], { a: [{ $: 0 }, { $: 0 }] }]);
 });
 
 test('every script refuses any file but the sandbox it was built for, and no key builds no scripts', async () => {

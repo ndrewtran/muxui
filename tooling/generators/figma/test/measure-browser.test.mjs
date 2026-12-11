@@ -8,7 +8,7 @@ import { resolveProperty } from '../src/css.mjs';
 import { layerOrders, loadTokenSource, measureFamilies, styleContext } from '../src/measure.mjs';
 import { launchBrowser } from '../src/render.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
-import { applyAll, createFakeFigma } from './fake-figma.mjs';
+import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, tokenExport } from './fake-figma.mjs';
 
 // Opt-in, unlike the repository's other browser checks, which find an installed
 // Chrome and fail without one: this runs only when MUXUI_CHROME_EXECUTABLE is set.
@@ -25,7 +25,7 @@ test('Button measures mode-consistently in Chrome and applies idempotently', { s
   const spec = compileComponentSpec({ resolvedSets: [resolved], measurements, source });
   assert.deepEqual(bindingCoverageErrors(spec), []);
   const { figma, state } = createFakeFigma(source);
-  const plan = planComponentBatches(spec);
+  const plan = planComponentBatches(spec, { exported: tokenExport(source), fileKey: SANDBOX_FILE_KEY });
   const first = await applyAll(figma, plan);
   assert.deepEqual([first.errors, first.orphans], [[], []]);
   const writes = state.writes;

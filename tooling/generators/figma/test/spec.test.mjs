@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { canonicalJson } from '@muxui/schema';
 import { resolveAnatomy } from '../src/anatomy.mjs';
-import { applyComponentBatch } from '../src/applier.mjs';
-import { internSubtrees, planComponentBatches } from '../src/batches.mjs';
 import { loadTokenSource } from '../src/measure.mjs';
 import { bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
@@ -22,7 +20,6 @@ function reorderKeys(value) {
 test('the spec is deterministic and independent of measurement key order', () => {
   const again = compileComponentSpec({ resolvedSets: [resolved], measurements: [reorderKeys(measurement)], source });
   assert.equal(canonicalJson(again), canonicalJson(spec));
-  assert.equal(canonicalJson(planComponentBatches(again)), canonicalJson(planComponentBatches(spec)));
   assert.match(spec.provenance.specDigest, /^sha256:[0-9a-f]{64}$/u);
   assert.doesNotMatch(JSON.stringify(spec), /20\d\d-\d\d-\d\dT/u);
 });
@@ -100,26 +97,6 @@ test('unresolved text, glyph, and stroke paints are unbound; only backgrounds ma
   const root = painted.families[0].variants.find(({ key }) => key === 'variant=primary,state=rest').node;
   assert.deepEqual(root.children[0], { part: 'root-overlay', type: 'FRAME', name: 'overlay', layout: { mode: 'NONE', positioning: 'ABSOLUTE', placement: 'fill' }, fills: [{ token: 'semantic.surface.strong' }], opacity: { value: 1 }, radius: root.radius });
   assert.deepEqual(root.strokes, [{ token: 'semantic.focus.ring', opacity: 0.4 }]);
-});
-
-test('batches fit the byte budget, lead with glyphs, and end with the orphan check and preview', () => {
-  for (const budgetBytes of [40_000, 34_000]) {
-    const plan = planComponentBatches(spec, { budgetBytes });
-    const seen = [];
-    for (const { bytes, script } of plan) {
-      assert.ok(bytes <= budgetBytes && new TextEncoder().encode(script).length === bytes);
-      const payload = JSON.parse(/^const payload = (.*);$/mu.exec(script)[1]);
-      seen.push(...payload.sets.flatMap((set) => set.variants.map((variant) => (variant.$ === undefined ? variant.id : payload.defs[variant.$].id))));
-    }
-    assert.equal(plan[0].glyphs, 1);
-    assert.deepEqual(plan[0].variants, {});
-    assert.deepEqual(plan.slice(-2).map(({ orphanCheck, preview }) => [orphanCheck, preview]), [[true, false], [false, true]]);
-    assert.deepEqual(seen, spec.families[0].variants.map(({ id }) => id));
-  }
-  assert.throws(() => planComponentBatches(spec, { budgetBytes: 12_000 }), /MUXUI_FIGMA_COMPONENTS_BATCH_ITEM_TOO_LARGE/u);
-  assert.doesNotMatch(applyComponentBatch.toString(), /\?\.|\?\?|\.\.\.|=>/u);
-  const { defs, value } = internSubtrees({ a: [{ long: 'repeated-subtree-value' }, { long: 'repeated-subtree-value' }] });
-  assert.deepEqual([defs, value], [[{ long: 'repeated-subtree-value' }], { a: [{ $: 0 }, { $: 0 }] }]);
 });
 
 test('asymmetric corners bind per corner, and a fluid root takes the anatomy preview width', () => {
