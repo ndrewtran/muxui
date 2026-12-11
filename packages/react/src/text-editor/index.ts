@@ -230,10 +230,10 @@ const FONT_FAMILIES = new Set(['Inter', 'Comic Sans MS, Comic Sans', 'serif', 'm
 const FONT_SIZE_LINE_HEIGHTS: ReadonlyMap<string, string> = new Map([
   ['12px', '16px'], ['14px', '20px'], ['16px', '24px'], ['18px', '28px'], ['20px', '28px'], ['24px', '32px'], ['28px', '36px'], ['32px', '40px'],
 ]);
-const FONT_SIZES: ReadonlySet<string> = new Set(FONT_SIZE_LINE_HEIGHTS.keys());
+const FONT_SIZES: ReadonlySet<string> = new Set(/*#__PURE__*/ FONT_SIZE_LINE_HEIGHTS.keys());
 // Tiptap's font size, rendered with its paired line height. Tiptap's line-height extension is off, so the written line
 // height never parses back into the document.
-const pairedFontSize = FontSize.extend({
+const pairedFontSize = /*#__PURE__*/ FontSize.extend({
   addGlobalAttributes() {
     return (this.parent?.() ?? []).map((group) => {
       const fontSize = group.attributes.fontSize;

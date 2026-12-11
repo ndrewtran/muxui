@@ -8731,7 +8731,7 @@
       "layer": "semantic",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for body text at size l.",
+      "meaning": "Fixed line height for body and supporting text at size l.",
       "overridePolicy": "theme",
       "alias": "reference.dimension.line-height-l",
       "equivalence": "semantic-equivalence"
@@ -8740,7 +8740,7 @@
       "layer": "semantic",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for body text at size m.",
+      "meaning": "Fixed line height for body and supporting text at size m.",
       "overridePolicy": "theme",
       "alias": "reference.dimension.line-height-m",
       "equivalence": "semantic-equivalence"
@@ -8749,7 +8749,7 @@
       "layer": "semantic",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for body text at size s.",
+      "meaning": "Fixed line height for body and supporting text at size s.",
       "overridePolicy": "theme",
       "alias": "reference.dimension.line-height-s",
       "equivalence": "semantic-equivalence"
@@ -8758,7 +8758,7 @@
       "layer": "semantic",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for body text at size xs.",
+      "meaning": "Fixed line height for body and supporting text at size xs.",
       "overridePolicy": "theme",
       "alias": "reference.dimension.line-height-xs",
       "equivalence": "semantic-equivalence"

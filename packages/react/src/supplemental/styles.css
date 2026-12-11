@@ -432,7 +432,7 @@
 
 
 /* The indicator's width, its two borders and the gap, so the text starts under the label's. Engines draw the 1.5px
-   borders 1px wide (WebKit at 2x keeps 1.5px, half a pixel off). */
+   borders 1px wide, except WebKit at 2x, which keeps 1.5px and leaves the description 1px left of the label. */
 .muxui-checkbox-field__description,
 .muxui-checkbox-field__error {
   margin-left: calc(1.25rem + 2px + var(--muxui-semantic-layout-control-gap));
@@ -2299,7 +2299,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 /* The indicator's width, its two borders and the gap, so the text starts under the label's. Engines draw the 1.5px
-   borders 1px wide (WebKit at 2x keeps 1.5px, half a pixel off). */
+   borders 1px wide, except WebKit at 2x, which keeps 1.5px and leaves the description 1px left of the label. */
 .muxui-radio-field__description,
 .muxui-radio-field__error {
   margin-left: calc(1.25rem + 2px + var(--muxui-semantic-layout-control-gap));
