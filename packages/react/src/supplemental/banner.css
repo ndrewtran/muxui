@@ -8,6 +8,7 @@
   --muxui-banner-tint: transparent;
   --muxui-banner-foreground: var(--muxui-semantic-content-default);
   --muxui-banner-icon: var(--muxui-semantic-content-secondary);
+  --muxui-banner-edge: var(--muxui-component-banner-neutral-edge);
   display: flex;
   align-items: center;
   gap: var(--muxui-semantic-layout-group-gap);
@@ -45,21 +46,25 @@
 .muxui-banner[data-muxui-tone='brand'] {
   --muxui-banner-tint: var(--muxui-component-taggroup-brand-tint-weak);
   --muxui-banner-icon: var(--muxui-component-taggroup-brand-foreground);
+  --muxui-banner-edge: var(--muxui-component-banner-brand-edge);
 }
 
 .muxui-banner[data-muxui-tone='success'] {
   --muxui-banner-tint: var(--muxui-component-taggroup-success-tint-weak);
   --muxui-banner-icon: var(--muxui-component-taggroup-success-foreground);
+  --muxui-banner-edge: var(--muxui-component-banner-success-edge);
 }
 
 .muxui-banner[data-muxui-tone='warning'] {
   --muxui-banner-tint: var(--muxui-component-taggroup-warning-tint-weak);
   --muxui-banner-icon: var(--muxui-component-taggroup-warning-foreground);
+  --muxui-banner-edge: var(--muxui-component-banner-warning-edge);
 }
 
 .muxui-banner[data-muxui-tone='danger'] {
   --muxui-banner-tint: var(--muxui-component-taggroup-error-tint-weak);
   --muxui-banner-icon: var(--muxui-component-taggroup-error-foreground);
+  --muxui-banner-edge: var(--muxui-component-banner-danger-edge);
 }
 
 /* A custom colour tints at the tag tint strengths, 10% in light and 25% in dark; its icon is the text colour, which always reads. */
@@ -159,12 +164,12 @@
   flex: none;
 }
 
-/* Inline: a block inside the content. A 1px edge mixed lightly from the tone's icon colour and the container radius hold it apart
+/* Inline: a block inside the content. A 1px edge, the tone's icon colour at 20%, and the container radius hold it apart
    on any ground. The icon sits on the first line, the title on a line of its own, the message is a block that can hold
    paragraphs and lists, and the actions go under the text. The dismiss button stays at the end of the first line. */
 .muxui-banner[data-muxui-placement='inline'] {
   align-items: start;
-  border: 1px solid color-mix(in srgb, var(--muxui-banner-icon) 20%, transparent);
+  border: 1px solid var(--muxui-banner-edge);
   border-radius: var(--muxui-semantic-shape-container-radius);
 }
 
