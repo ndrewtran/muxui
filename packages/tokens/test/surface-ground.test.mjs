@@ -514,3 +514,18 @@ test('faint follows raised wherever a consumer theme moves it, and a document ma
   }
   assert.match(compileThemeStylesheet(own, { source }).css, /--muxui-semantic-surface-faint: #abcdef20;/u);
 });
+
+test('a translucent neutral step stays as it is in the fit, and raised-opaque composites it on the page colour', () => {
+  // canvas is a solid and raised a layer on neutral-10, so both would otherwise be fitted to its colour without its alpha.
+  const document = { ...emptyDocument('clear-step'), overrides: { 'semantic.color.neutral-10': { type: 'color', unit: 'hex', value: '#c5c2bf00' } } };
+  for (const colorScheme of ['light', 'dark']) {
+    const { tokens } = compileThemeAuthoringDocument(document, { source, modes: { colorScheme } });
+    const page = tokens['semantic.surface.background'].value;
+    assert.equal(tokens['semantic.surface.canvas'].value, '#c5c2bf00', `${colorScheme} canvas`);
+    assert.equal(composedChannels(tokens, 'semantic.surface.canvas')[3], 0, `${colorScheme} canvas is transparent`);
+    assert.deepEqual(tokens['semantic.surface.raised'].mix, { space: 'srgb', token: 'semantic.color.neutral-10', color: 'semantic.surface.background', weight: 1 }, `${colorScheme} raised`);
+    assert.equal(composedChannels(tokens, 'semantic.surface.raised')[3], 0, `${colorScheme} raised is transparent`);
+    // Nothing is painted over the page colour, so the opaque surface is the page colour.
+    assert.equal(tokens['semantic.surface.raised-opaque'].value, page, `${colorScheme} raised-opaque`);
+  }
+});

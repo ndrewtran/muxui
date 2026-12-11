@@ -455,8 +455,8 @@ export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContra
  * Each surface in `theme.scale.surfaces.solids` is the page colour with a
  * neutral tint over it, fitted to the solid step it stands for in this
  * palette. A surface no opaque tint can reach within SURFACE_DRIFT_LIMIT, any
- * surface over a translucent page colour, and a scheme a surface does not list
- * keep the source's own alias, which is that solid step.
+ * surface over a translucent page colour or on a translucent step, and a scheme
+ * a surface does not list keep the source's own alias, which is that step.
  *
  * Each surface in `theme.scale.surfaces.layers` is one tint over transparent,
  * so it tints whatever it sits on. Its tint is one of the scale tints or the
@@ -465,8 +465,8 @@ export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContra
  * `contrastFloor` (the track) also keeps at least its step's contrast against
  * the page colour: where the nearest fit falls short, it takes the nearest fit
  * that reaches it. A layer is a tint only within SURFACE_LAYER_MATCH_LIMIT of its
- * colour; where no tint qualifies, or the page colour is translucent, it is the
- * solid step itself.
+ * colour; where no tint qualifies, or the page colour or the step is translucent,
+ * it is the step itself.
  *
  * Only fitted surfaces are returned. A palette whose page colour, tints, steps
  * and layer tints all equal the source's returns nothing, so it keeps the
@@ -484,14 +484,16 @@ function composedSurfaces(source, overrides, colorScheme) {
   const channelsOf = (ids) => Object.fromEntries([...new Set(ids)].map((id) => [id, composedChannels(tokens, id)]));
   const tintChannels = channelsOf(tints);
   const output = {};
+  // A fit matches colour only, so a translucent step keeps its own definition: the solid its alias, the layer the step.
+  const translucent = (stepId) => composedChannels(tokens, stepId)[3] !== 1;
   for (const [id, step] of Object.entries(solids)) {
-    if (step[colorScheme] === undefined) continue;
+    if (step[colorScheme] === undefined || translucent(step[colorScheme])) continue;
     const fit = fitScaleSurface({ ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: tintChannels });
     if (fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1) output[id] = { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } };
   }
   for (const [id, step] of Object.entries(layers)) {
     const request = { ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: channelsOf([...tints, layerTint(id)]), maxWeight: SURFACE_LAYER_MAX_WEIGHT };
-    let fit = fitScaleSurface(request);
+    let fit = translucent(step[colorScheme]) ? null : fitScaleSurface(request);
     if (fit && step.contrastFloor) {
       const floor = channelContrast(channels(request.solid), groundChannels);
       const mixed = [0, 1, 2].map((index) => request.tints[fit.tint][index] * fit.weight + groundChannels[index] * (1 - fit.weight));
