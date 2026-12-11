@@ -186,3 +186,78 @@ test('MultiSelect names its trigger by its value text, then its label, as React 
     await close();
   }
 });
+
+function MultiSelectNameFixture() {
+  const items = [{ id: 'alpha', label: 'Alpha' }, { id: 'beta', label: 'Beta' }];
+  const renderItem = (item) => React.createElement(MultiSelect.Item, { id: item.id, textValue: item.label }, item.label);
+  const field = (key, props) => React.createElement('div', { 'data-case': key }, React.createElement(MultiSelect.Root, { items, ...props }, renderItem));
+  return React.createElement(React.Fragment, null,
+    React.createElement('span', { id: 'multi-select-external' }, 'External'),
+    field('label', { label: 'Colours' }),
+    field('required', { label: 'Stack', required: true }),
+    field('labelledby', { label: 'Tags', 'aria-labelledby': 'multi-select-external' }),
+    field('aria-label', { 'aria-label': 'Filters' }),
+    field('both', { label: 'Region', 'aria-label': 'Area' }),
+    field('none', {}),
+    field('empty-aria-label', { 'aria-label': '' }),
+    field('label-empty-aria-label', { label: 'Teams', 'aria-label': '' }),
+    field('supporting', { label: 'Owners', defaultSelectedKeys: new Set(['alpha', 'beta']), supportingText: 'of 5' }));
+}
+
+const nameEntry = `import React from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { MultiSelect } from '/src/supplemental/multi-select.ts';
+${MultiSelectNameFixture.toString()}
+hydrateRoot(document.getElementById('root'), React.createElement(MultiSelectNameFixture));
+document.documentElement.dataset.ready = 'true';
+`;
+
+const nameHtml = pageShell({ attributes: 'data-muxui-color-scheme="light"', head: '<link rel="stylesheet" href="/generated/styles.css">', body: `<div id="root">${renderToString(React.createElement(MultiSelectNameFixture))}</div>`, entry: '/multi-select-name-entry.mjs' });
+
+// Playwright's getByRole computes names itself; this reads the names Chromium exposes. While the popup is open
+// React Aria makes the rest of the page inert, and Chromium then takes no text from a label outside the popup.
+test('MultiSelect names its trigger and popup in Chromium\'s accessibility tree', { timeout: 60_000 }, async () => {
+  const { url, close } = await startServer({
+    entries: ['src/supplemental/multi-select.ts'],
+    pages: { '/multi-select.html': nameHtml },
+    modules: { '/multi-select-name-entry.mjs': nameEntry },
+  });
+  let browser;
+  try {
+    browser = await launchBrowser();
+    const { page, errors } = await openPage(browser, url);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Accessibility.enable');
+    const axNames = async (role) => (await cdp.send('Accessibility.getFullAXTree')).nodes.filter((node) => node.role?.value === role).map((node) => node.name?.value ?? '');
+    const popup = page.locator('.muxui-multi-select__popup');
+    const cases = [
+      ['label', 'Select Colours', 'Colours'],
+      ['required', 'Select Stack', 'Stack'],
+      ['labelledby', 'Select External', 'Tags'],
+      ['aria-label', 'Select Filters', 'Filters'],
+      ['both', 'Select Area', 'Region'],
+      ['none', 'Select', ''],
+      ['empty-aria-label', 'Select', ''],
+      ['label-empty-aria-label', 'Select Teams', 'Teams'],
+      ['supporting', '2 selected of 5 Owners', 'Owners'],
+    ];
+    const triggers = await axNames('button');
+    const dialogs = [];
+    for (const [key] of cases) {
+      await page.locator(`[data-case="${key}"] .muxui-multi-select__trigger`).click();
+      await popup.waitFor();
+      dialogs.push(`${key}: ${(await axNames('dialog')).join()}`);
+      await page.keyboard.press('Escape');
+      await popup.waitFor({ state: 'detached' });
+    }
+    assert.deepEqual(dialogs, cases.map(([key, , dialog]) => `${key}: ${dialog}`));
+    assert.deepEqual(triggers, cases.map(([, trigger]) => trigger));
+    // The space between the count and the supporting text stays inline: no block inside the button, and copied text keeps one line.
+    assert.equal(await page.locator('.muxui-multi-select__trigger div').count(), 0);
+    assert.equal(await page.locator('[data-case="supporting"] .muxui-multi-select__value').innerText(), '2 selected of 5');
+    assert.deepEqual(errors, [], errors.join('\n'));
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
