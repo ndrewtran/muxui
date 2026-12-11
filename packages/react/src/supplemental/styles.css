@@ -652,12 +652,12 @@
   transform: translateX(-50%) translateY(var(--muxui-modal-y, 0px)) scale(var(--muxui-modal-scale, 1));
 }
 
-.muxui-command-palette--sm .muxui-command-palette__popup {
+.muxui-command-palette__popup--sm {
   width: min(92vw, 30rem);
 }
 
-.muxui-command-palette--lg .muxui-command-palette__popup {
-  width: min(94vw, 50rem);
+.muxui-command-palette__popup--lg {
+  width: min(92vw, 50rem);
 }
 
 .muxui-command-palette__backdrop--transparent {

@@ -3,7 +3,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { ToggleButtonGroupFocusFixture } from '../fixtures/toggle-button-group-focus-fixture.mjs';
 import { ToggleButtonGroupMotionFixture } from '../fixtures/toggle-button-group-motion-fixture.mjs';
-import { pageShell } from './harness.mjs';
+import { pageShell, withDeadline } from './harness.mjs';
 
 // The pages and readers that the toggle-button-group-motion-*.test.mjs files share. Each test file picks its own engines.
 
@@ -167,16 +167,16 @@ export function recordFillTransitions(page, root) {
 
 // The durations recorded since the last call: once one is (or 120 frames pass), or after two frames when `expectOne` is false.
 export function takeFillTransitions(page, root, expectOne = true) {
-  return page.locator(`${root} .muxui-toggle-button-group__motion-indicator`).evaluate(async (indicator, wait) => {
+  return withDeadline(page.locator(`${root} .muxui-toggle-button-group__motion-indicator`).evaluate(async (indicator, wait) => {
     const frame = () => new Promise((done) => requestAnimationFrame(done));
     for (let count = 0; wait ? indicator.fillTransitions.length === 0 && count < 120 : count < 2; count += 1) await frame();
     return indicator.fillTransitions.splice(0);
-  }, expectOne);
+  }, expectOne), 10_000, `the fill transitions of ${root}`);
 }
 
 export function settleFill(page, root) {
-  return page.locator(`${root} .muxui-toggle-button-group__motion-indicator`)
-    .evaluate((indicator) => Promise.all(indicator.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+  return withDeadline(page.locator(`${root} .muxui-toggle-button-group__motion-indicator`)
+    .evaluate((indicator) => Promise.all(indicator.getAnimations().map((animation) => animation.finished.catch(() => undefined)))), 10_000, `the fill of ${root} finishing`);
 }
 
 /**

@@ -12,7 +12,7 @@ import { deriveApis, syncDerivedApis, withDerivedApi } from '../api-extraction/d
 import { compileCatalog } from '../../catalog/src/compiler.mjs';
 import { synchronizedSourceManifest } from '../../catalog/src/completeness.mjs';
 import { syncDeclarationReference } from '../reference-reader/sync.mjs';
-import { assertReactR10SourceContracts, assertReactR15GeneratedContracts, carriesUpstreamPropName, compatibilityUpstream } from './r1-contracts.mjs';
+import { assertReactR15GeneratedContracts, carriesUpstreamPropName, compatibilityUpstream } from './r1-contracts.mjs';
 import { assertFlatImports, flatModuleName, flattenImports } from './flat-modules.mjs';
 import { ASSISTIVE_TECHNOLOGY } from './assistive-technology.mjs';
 import { buildRendererDescriptor } from './renderer-descriptor.mjs';
@@ -83,11 +83,10 @@ const typeScriptBuild = await emitTypeScript();
 const derivedApis = await deriveApis({ packageRoot, repositoryRoot, declarationRoot: typeScriptBuild?.outDir });
 // The exact React Aria Components pin; the generated compatibility record and README follow it.
 const racVersion = manifest.dependencies['react-aria-components'];
-const upstreamSnapshot = JSON.parse(await readFile(resolve(repositoryRoot, 'catalog/react-r1-0/upstream-snapshot.json'), 'utf8'));
-const upstreamExportsRaw = await readFile(resolve(repositoryRoot, 'catalog/react-r1-0/upstream-exports.json'));
-const upstreamExports = JSON.parse(upstreamExportsRaw);
-assertReactR10SourceContracts({ snapshot: upstreamSnapshot, upstreamExports, upstreamExportsBytes: upstreamExportsRaw });
-const familySnapshot = JSON.parse(await readFile(resolve(repositoryRoot, 'catalog/react-r1-0/react-aria-1.20.0-family-evaluation.snapshot.json'), 'utf8'));
+const familySnapshotPath = resolve(repositoryRoot, 'catalog/react-r1-0/react-aria-1.20.0-family-evaluation.snapshot.json');
+const familySnapshotBytes = await readFile(familySnapshotPath);
+const familySnapshot = JSON.parse(familySnapshotBytes.toString('utf8'));
+const familySnapshotIdentity = JSON.parse(await readFile(`${familySnapshotPath}.identity.json`, 'utf8'));
 const r15ClosureSource = JSON.parse(await readFile(resolve(repositoryRoot, 'catalog/react-r1-5/closure.json'), 'utf8'));
 const r16SupplementalComponents = readSupplementalMapping(repositoryRoot);
 const r11Slugs = ['button', 'breadcrumbs', 'checkbox', 'disclosure', 'disclosure-group', 'group', 'link', 'meter', 'progress-bar', 'separator', 'toggle-button'];
@@ -780,7 +779,7 @@ const r15ClosureRecord = {
   compatibility: r15ClosureSource.compatibility,
   performance: r15ClosureSource.performance,
 };
-const supplementalStylesSource = await readFile(resolve(packageRoot, 'src/supplemental/styles.css'), 'utf8').catch(() => '');
+const supplementalStylesSource = await readFile(resolve(packageRoot, 'src/supplemental/styles.css'), 'utf8');
 const currentMappedRecords = (await Promise.all(r16SupplementalComponents.map(async (entry) => {
   const style = await readFile(resolve(repositoryRoot, entry.styleSource), 'utf8');
   const artifact = allCatalogArtifactsBySlug.get(entry.slug);
@@ -926,6 +925,8 @@ const layeredApcaThemeCss = `${cssLayerOrder}\n\n${cssLayer('muxui.tokens', apca
 assertReactR15GeneratedContracts({
   closure: r15ClosureSource,
   snapshot: familySnapshot,
+  snapshotBytes: familySnapshotBytes,
+  snapshotIdentity: familySnapshotIdentity,
   componentArtifacts,
   descriptor: currentDescriptorRecord,
   release: currentReleaseRecord,
