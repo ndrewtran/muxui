@@ -17,6 +17,7 @@ import {
   previewPalette,
   previewTheme,
   previewSwatches,
+  presetName,
   presetSettings,
   rootCssFromPreview,
   settingsFromDocument,
@@ -439,4 +440,12 @@ test('reused settings work matches fresh documents and root CSS compiles', () =>
   }
   assert.throws(() => draftScaleDocument(DEFAULT_SETTINGS, '../escape'), /SLUG_INVALID/u);
   assert.throws(() => rootCssFromPreview(previewCss(DEFAULT_SETTINGS, { selector: ':root' })), /CSS_PROJECTION_INVALID/u);
+});
+
+test("a preset's name comes from its own family's list, and an id that list lacks is Custom", () => {
+  assert.equal(presetName({ family: 'standard', presetId: 'terracotta' }), 'Terracotta');
+  assert.equal(presetName({ family: 'mono', presetId: 'sienna' }), 'Sienna');
+  // terracotta is a Standard preset only, so a Monochrome document that still names it is not that preset.
+  assert.equal(presetName({ family: 'mono', presetId: 'terracotta' }), 'Custom');
+  assert.equal(presetName({ family: 'standard', presetId: 'custom' }), 'Custom');
 });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, launchBrowser, pageShell, startServer, withDeadline } from './harness.mjs';
 import { pollUntil, settleMotion, warmUpServer } from './grid-list-probes.mjs';
 
 // The fixture and the start-up that the virtualizer-grid-*.test.mjs files share. Each test file picks its own engines.
@@ -127,41 +127,75 @@ window.__blank = (hitTest) => {
   }
   return { longest, columns: centers.size, rowGap: parseFloat(getComputedStyle(grid()).rowGap), hittable: getComputedStyle(grid().firstElementChild).pointerEvents !== 'none' };
 };
-// Resolves once the scroll position, the scroll extents, and the mounted row keys have
-// not changed for several frames in a row, and rejects with what kept changing if
-// they never settle.
-window.__settled = () => new Promise((resolve, reject) => {
+// Resolves once the scroll position, the scroll extents, and the mounted row keys have not changed for six frames in a
+// row, or for five timer readings 50 ms apart, so a page that stops producing frames still settles (#588). A timer
+// reading counts only once no frame has arrived for 250 ms, and a frame restarts the timer count, so slow frames settle
+// by the frame rule. A browser runs a late interval once, not once per missed turn, so a stalled main thread does not
+// count as quiet. A reading that differs restarts both counts. It rejects after giveUp ms, checked on the timer too,
+// with what kept changing; window.__settleProgress holds the latest readings for the Node side to report.
+window.__settled = ({ giveUp = 6000 } = {}) => new Promise((resolve, reject) => {
   const stableFrames = 6;
+  const stableTicks = 5;
   const started = performance.now();
-  let last = '';
+  let last = null;
   let stable = 0;
+  let ticks = 0;
+  let unchangedSince = started;
+  let frames = 0;
+  let lastFrame = null;
+  let done = false;
   const sample = () => JSON.stringify({
     scrollTop: [grid().scrollTop, scrollY],
     scrollHeight: [grid().scrollHeight, document.scrollingElement.scrollHeight],
     rows: [...document.querySelectorAll('[role="row"]')].map((row) => row.getAttribute('data-key')),
   });
-  const tick = () => {
+  const read = (fromFrame) => {
+    const now = performance.now();
     const current = sample();
-    stable = current === last ? stable + 1 : 0;
-    last = current;
-    if (stable >= stableFrames) resolve();
-    else if (performance.now() - started > 6000) reject(new Error('the grid never settled; ' + stable + ' of ' + stableFrames + ' stable frames, last sample ' + current.slice(0, 300)));
-    else requestAnimationFrame(tick);
+    if (current !== last) { last = current; stable = 0; ticks = 0; unchangedSince = now; }
+    else if (fromFrame) stable += 1;
+    else if (lastFrame === null || now - lastFrame > 250) ticks += 1;
+    if (fromFrame) { frames += 1; lastFrame = now; ticks = 0; }
+    const progress = { frames, stable, ticks, msSinceFrame: lastFrame === null ? null : Math.round(now - lastFrame), msUnchanged: Math.round(now - unchangedSince), last: current.slice(0, 300) };
+    window.__settleProgress = progress;
+    if (stable >= stableFrames || ticks >= stableTicks) finish();
+    else if (now - started > giveUp) finish(new Error('the grid never settled in ' + giveUp + ' ms: ' + JSON.stringify(progress)));
   };
-  tick();
+  const timer = setInterval(() => read(false), 50);
+  const finish = (error) => {
+    done = true;
+    clearInterval(timer);
+    if (error) reject(error); else resolve();
+  };
+  const tick = () => {
+    if (done) return;
+    read(true);
+    if (!done) requestAnimationFrame(tick);
+  };
+  read(false);
+  requestAnimationFrame(tick);
 });
 // Samples the scroll position every frame for a while. min is the lowest position seen once
 // the view first reached the from position, or null if it never did, so it shows whether a scroll was undone.
+// A timer ends the watch, so it ends on time if frames stop; frames counts the animation frames seen, and a
+// caller fails a watch that saw too few ("no frames during the watch"), since it then watched nothing.
 window.__watchScroll = (from, milliseconds) => new Promise((resolve) => {
-  const started = performance.now();
   let min = null;
-  const tick = () => {
+  let frames = 0;
+  let done = false;
+  const sample = () => {
     const position = window.__scrollPosition();
     if (position >= from || min !== null) min = Math.min(min ?? position, position);
-    if (performance.now() - started >= milliseconds) resolve({ min });
-    else requestAnimationFrame(tick);
   };
-  tick();
+  const tick = () => {
+    if (done) return;
+    frames += 1;
+    sample();
+    requestAnimationFrame(tick);
+  };
+  setTimeout(() => { done = true; resolve({ min, frames }); }, milliseconds);
+  sample();
+  requestAnimationFrame(tick);
 });
 
 const cards = Array.from({ length: count }, (_, index) => {
@@ -267,7 +301,16 @@ export async function withGrid(engine, t, run) {
           await api.settle();
           await settleMotion(api.root());
         },
-        settle: () => tab.evaluate(() => window.__settled()),
+        // The page side always ends (see window.__settled); the deadline covers a page that stops running script.
+        async settle() {
+          try {
+            await withDeadline(tab.evaluate(() => window.__settled()), 10_000, 'window.__settled (the grid settling)');
+          } catch (error) {
+            if (!/did not finish within/u.test(error.message)) throw error;
+            const progress = await withDeadline(tab.evaluate(() => window.__settleProgress), 1000, 'reading window.__settleProgress').catch((reason) => reason.message);
+            assert.fail(`${error.message}; the page last read ${JSON.stringify(progress)}`);
+          }
+        },
         snapshot: () => tab.evaluate(() => window.__snapshot()),
         async analysis(overscan) { return analyze(await api.snapshot(), overscan); },
         root: () => tab.locator('[role="grid"]'),

@@ -652,12 +652,12 @@
   transform: translateX(-50%) translateY(var(--muxui-modal-y, 0px)) scale(var(--muxui-modal-scale, 1));
 }
 
-.muxui-command-palette--sm .muxui-command-palette__popup {
+.muxui-command-palette__popup--sm {
   width: min(92vw, 30rem);
 }
 
-.muxui-command-palette--lg .muxui-command-palette__popup {
-  width: min(94vw, 50rem);
+.muxui-command-palette__popup--lg {
+  width: min(92vw, 50rem);
 }
 
 .muxui-command-palette__backdrop--transparent {
@@ -1781,6 +1781,11 @@ header.muxui-header-nav.muxui-header-nav--background {
 .muxui-multi-select__value--selected {
   color: var(--muxui-field-color);
   font-weight: var(--muxui-semantic-typography-control-weight);
+}
+
+/* The space between the count and the supporting text, kept for the accessible name and copied text, takes no width. */
+.muxui-multi-select__separator {
+  font-size: 0;
 }
 
 .muxui-multi-select__supporting-text {

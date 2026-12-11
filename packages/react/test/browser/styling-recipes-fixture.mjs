@@ -5,8 +5,7 @@ import { after, before } from 'node:test';
 import { renderCatalogExamples } from '../support/catalog-example-renders.mjs';
 import { contrastRatio, requiredContrast } from '../support/contrast.mjs';
 import { readStylingFacts, stylingFor } from '../support/styling-reference.mjs';
-import { launchBrowser, packageRoot, repositoryRoot } from './harness.mjs';
-import { answerPlaceholderImages } from './placeholder-images.mjs';
+import { launchBrowser, packageRoot, repositoryRoot, withDeadline } from './harness.mjs';
 
 // The generated recipe, run in Chromium: the authority for the recipe. The static cascade model that picks the steps cannot be
 // complete against an arbitrary stylesheet, so the styling-recipes-*.test.mjs files are what hold it to the stylesheet that ships:
@@ -145,12 +144,6 @@ export const families = fixtures.flatMap(([, list]) => list);
 export let browser;
 before(async () => { browser = await launchBrowser(); });
 after(async () => { await browser?.close(); });
-// A page for example markup: the Image example's remote picture is answered on the page, so `setContent` never waits on the network.
-export const newPage = async () => {
-  const page = await browser.newPage();
-  await answerPlaceholderImages(page);
-  return page;
-};
 assert.equal(families.length, 18);
 
 export const renders = await renderCatalogExamples(families.map(({ slug }) => slug));
@@ -175,7 +168,7 @@ export const documentOf = ({ html, rules, css = stylesheet, scheme, wrapperStyle
  */
 export async function measure(page, { html, rules, steps, scheme, css, wrapperStyle }) {
   await page.setContent(documentOf({ html, rules, scheme, css, wrapperStyle }));
-  return page.evaluate(async (list) => {
+  return withDeadline(page.evaluate(async (list) => {
     // A change that starts a transition is read once the transition ends; a second frame lets styles that depend on it recompute.
     const settle = async () => {
       await Promise.race([Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))), new Promise((done) => setTimeout(done, 1000))]);
@@ -199,7 +192,7 @@ export async function measure(page, { html, rules, steps, scheme, css, wrapperSt
     await settle();
     take('unavailable');
     return results;
-  }, steps.map(({ target, property, scope }) => ({ target, property, scope })));
+  }, steps.map(({ target, property, scope }) => ({ target, property, scope }))), 12_000, 'reading the styling steps once settled');
 }
 
 /**
@@ -225,7 +218,7 @@ export const underlays = [{ part: '.muxui-switch__indicator', host: '.muxui-swit
 
 export async function contrasts(page, { html, rules, steps, scheme }) {
   await page.setContent(documentOf({ html, rules, scheme }));
-  return page.evaluate(async ({ list, behind }) => {
+  return withDeadline(page.evaluate(async ({ list, behind }) => {
     await Promise.race([Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))), new Promise((done) => setTimeout(done, 1000))]);
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -304,7 +297,7 @@ export async function contrasts(page, { html, rules, steps, scheme }) {
       });
       return { readings, unseen };
     });
-  }, { list: steps.map(({ target, property }) => ({ target, property })), behind: underlays });
+  }, { list: steps.map(({ target, property }) => ({ target, property })), behind: underlays }), 15_000, 'reading the styling contrasts once settled');
 }
 
 /** The room a generated step keeps over the rule for text: the palette is tuned to one theme, and a drift in its colors is caught before a step crosses the rule. */

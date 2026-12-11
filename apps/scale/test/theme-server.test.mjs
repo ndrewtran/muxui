@@ -108,3 +108,22 @@ test('Scale endpoint validates, atomically persists, and rejects stale writes', 
     await rm(outsideRoot, { recursive: true, force: true });
   }
 });
+
+test('Scale refuses to save a stock theme whose dark mode loops through its generated foreground', async () => {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'muxui-scale-loop-'));
+  const { port, server } = await listen((activePort) => createScaleThemeMiddleware({ workspaceRoot, allowedHost: `127.0.0.1:${activePort}`, allowedOrigin: `http://127.0.0.1:${activePort}` }));
+  try {
+    // neutral-10 reads canvas and canvas reads neutral-100-fg. Light stores that foreground as a literal; in dark, Scale
+    // generates it from neutral-10, so only dark closes the loop.
+    const mix = (token) => ({ type: 'color', unit: 'hex', value: '#000000', mix: { space: 'srgb', token, color: '#000000', weight: 1 } });
+    const document = createScaleDocument(DEFAULT_SETTINGS, { slug: 'dark-loop' });
+    Object.assign(document.overrides, { 'semantic.color.neutral-10': mix('semantic.surface.canvas'), 'semantic.surface.canvas': mix('semantic.color.neutral-100-fg') });
+    const saved = await httpRequest(port, 'PUT', '/__muxui/scale/themes/dark-loop', JSON.stringify(document), { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` });
+    assert.equal(saved.status, 422);
+    assert.match(saved.body.error, /^MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: .*semantic\.color\.neutral-10 .* in colorScheme\.dark$/u);
+    await assert.rejects(readFile(join(workspaceRoot, 'catalog/tokens/themes/dark-loop.json')), { code: 'ENOENT' });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:f9a4203871b246c958a9006440b3dfd2e717255ad1246759089f775807b10512 -->
+<!-- @generated-content-sha256: sha256:2d0eb20292bd9320ccf73518c39f79f731bd95e6754d4d6dc60f81803722a453 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -411,7 +411,7 @@ Public parts: `root`, `label`, `input`, `clear`, `description`, `error`.
 - Search and collection navigation preserve React Aria keyboard semantics.
 - Escape closes the palette.
 - closeOnSelect controls whether activating an item closes the palette.
-- Trigger, Backdrop, Close, Input, ListBox, and Item throw outside Root, because they read its context; Root renders without any of them.
+- Trigger, Backdrop, Popup, Close, Input, ListBox, and Item throw outside Root, because they read its context; Root renders without any of them.
 - Input is a native input. It takes value, defaultValue, onChange, and keyboard, paste, composition, and selection handlers.
 - The ref on Input resolves to an HTMLInputElement for focus and cursor restoration.
 - The application controls the query on Input and supplies the Item results to ListBox.
