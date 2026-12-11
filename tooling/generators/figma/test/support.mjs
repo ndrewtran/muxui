@@ -142,6 +142,24 @@ export function exportedTokenIds(exported) {
 }
 
 /**
+ * A token export with stand-in variables and effect styles added, and the
+ * stand-in IDs by Figma type for `seededMeasurement` to pick from: its picks
+ * then never move with the theme's token list, and no stand-in has a value.
+ */
+export function seedTokens(exported) {
+  const standIns = (type, count) => Array.from({ length: count }, (_, index) => `seed.${type.toLowerCase()}-${index}`);
+  const ids = { COLOR: standIns('COLOR', 64), FLOAT: standIns('FLOAT', 32), EFFECT: standIns('EFFECT', 8) };
+  return {
+    ids,
+    exported: {
+      ...exported,
+      variables: [...exported.variables, ...['COLOR', 'FLOAT'].flatMap((type) => ids[type].map((tokenId) => ({ tokenId, type })))],
+      effectStyles: [...exported.effectStyles, ...ids.EFFECT.map((tokenId) => ({ tokenId }))],
+    },
+  };
+}
+
+/**
  * A measurement for any resolved set whose every value is a stable function of
  * `seed(variant)`, the part and the longhand: tokens, literals, mixes,
  * overlays, shadows and expressions in turn. It makes no claim about real CSS;

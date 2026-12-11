@@ -12,7 +12,7 @@ import {
 } from '../src/anatomy.mjs';
 import { loadTokenSource, sampleVariants } from '../src/measure.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
-import { catalogRecord, exportedTokenIds, reactTypes, seededMeasurement, syntheticAnatomy } from './support.mjs';
+import { catalogRecord, reactTypes, seededMeasurement, seedTokens, syntheticAnatomy } from './support.mjs';
 
 // Flip to true once every catalog family has a record: the coverage test then fails on any gap.
 const EVERY_FAMILY_HAS_A_RECORD = false;
@@ -236,13 +236,17 @@ test('every catalog family has an anatomy record, and every record file names a 
 /*
  * The port to spec format v2 kept the v1 records' output; Button, Checkbox,
  * Switch and TextField have since been reshaped toward the library, and the
- * check stands for the records not yet reshaped (delete it with them). The fixture was
- * recorded with the v1 model before the port: per variant, a digest of the
- * compiled spec variant (from a seeded measurement) and of what measurement
- * does (fixture props, state target, forced pseudo-classes and attributes,
- * and each present part's selector, pseudo-element, longhands, measureFrom
- * and glyph). V2 output is put back into v1 names before hashing; the only
- * renames are the generator's interaction `hovered`, which v1 called `hover`.
+ * check stands for the records not yet reshaped (delete it with them). The
+ * fixture holds, per variant, a digest of the compiled spec variant (from a
+ * seeded measurement) and of what measurement does (fixture props, state
+ * target, forced pseudo-classes and attributes, and each present part's
+ * selector, pseudo-element, longhands, measureFrom and glyph). The seed binds
+ * stand-in tokens, so the digests do not follow the theme. It was recorded
+ * from the v1 generator at 12ad22c0 (its spec compiler patched only to take
+ * the export with stand-ins), whose harness first reproduced the digests
+ * recorded before the port. V2 output is put back into v1 names before
+ * hashing; the only renames are the generator's interaction `hovered`, which
+ * v1 called `hover`.
  */
 test('the records not yet reshaped plan exactly what v1 planned', async () => {
   const recorded = JSON.parse(await readFile(new URL('fixtures/anatomy-v1-plan.json', import.meta.url), 'utf8'));
@@ -256,10 +260,7 @@ test('the records not yet reshaped plan exactly what v1 planned', async () => {
   const statesToV1 = (properties) => properties.map(({ name, values }) => ({ name, values: name === 'State' ? values.map((value) => (value === 'hovered' ? 'hover' : value)) : values }));
   const digest = (value) => createHash('sha256').update(canonicalJson(value)).digest('hex').slice(0, 16);
   const { source } = await loadTokenSource();
-  // The fixture was recorded before the export gained the spring bounce variables.
-  const exported = compileFigmaExport({ source });
-  const all = exportedTokenIds(exported);
-  const ids = { ...all, FLOAT: all.FLOAT.filter((id) => !id.endsWith('-spring-bounce')) };
+  const { exported, ids } = seedTokens(compileFigmaExport({ source }));
   const measurements = unchanged.map(({ key, anatomy, variants }) => seededMeasurement({
     family: key,
     variants,
