@@ -308,3 +308,35 @@ test('GridList hover overlay travels between rows and falls back for motion pref
     await close();
   }
 });
+
+test('GridList hover overlay drops its travel transform when the pointer leaves mid-flight', { timeout: 60_000 }, async () => {
+  const { url, close } = await startServer({ entries: ['test/fixtures/grid-list-motion-browser-entry.mjs'], pages: { '/grid-list-motion.html': documentHtml() } });
+  let browser;
+  try {
+    browser = await launchBrowser();
+    const page = await browser.newPage({ viewport: { width: 900, height: 640 } });
+    await page.goto(`${url}/grid-list-motion.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.gridListMotionHydrated === 'true');
+    const layer = '#primary-list .muxui-grid-list__hover';
+    await moveToRow(page, 'One');
+    await page.waitForFunction((selector) => Number(getComputedStyle(document.querySelector(selector)).opacity) >= 0.99, layer);
+    // Long enough that leaving lands mid-flight.
+    await page.evaluate(() => {
+      const root = document.querySelector('#primary-list');
+      root.style.setProperty('--muxui-semantic-motion-state-transition-duration', '4000ms');
+      root.style.setProperty('--muxui-semantic-motion-state-transition-spring-visual-duration', '4000ms');
+    });
+    await moveToRow(page, 'Two');
+    await page.waitForFunction((selector) => getComputedStyle(document.querySelector(selector)).transform !== 'none', layer);
+    await page.mouse.move(800, 580);
+    await page.waitForFunction((selector) => document.querySelector(selector).style.opacity === '0', layer);
+    // Three frames, so a write Motion leaves for its next frame has landed.
+    const transform = await page.evaluate((selector) => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.querySelector(selector).style.transform))));
+    }), layer);
+    assert.equal(transform, 'none', 'the fading overlay keeps the box it was measured at, with no travel transform');
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});

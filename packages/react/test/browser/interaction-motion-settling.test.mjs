@@ -176,6 +176,14 @@ test('Disclosure soft reveal preserves initial paint, focus, resizing and reduce
     }, contentSelector);
     await waitForDisclosureOpen(page, controlledPanel);
     await waitForSettledVisual(page, contentSelector);
+    // A leftover inline transform would give the open content a stacking context.
+    await page.waitForFunction((selector) => {
+      const { style } = document.querySelector(selector);
+      return style.opacity === '' && style.transform === '';
+    }, contentSelector, { timeout: 5000 });
+    assert.deepEqual(await page.locator(contentSelector).evaluate((node) => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve([node.style.opacity, node.style.transform])));
+    })), ['', ''], 'settled content keeps no inline opacity or transform');
     await controlledTrigger.press('Space');
     await waitForDisclosureClosed(page, controlledPanel);
 

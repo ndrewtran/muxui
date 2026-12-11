@@ -33,15 +33,15 @@ function withinBudget(sources) {
   return true;
 }
 
+// A failed load is kept, so later CodeBlocks show plain code without trying again: Shiki's
+// engine keeps a failed WebAssembly load anyway. The loader function means that kept failure
+// never starts an import that nothing awaits.
 function getHighlighter() {
   highlighterPromise ??= Promise.all([
     import('shiki/core'), import('shiki/engine/oniguruma'),
   ]).then(async ([{ createHighlighterCore }, { createOnigurumaEngine }]) => createHighlighterCore({
-    themes: [theme], langs: [], engine: createOnigurumaEngine(import('shiki/wasm')),
-  })).catch((error) => {
-    highlighterPromise = undefined;
-    throw error;
-  });
+    themes: [theme], langs: [], engine: createOnigurumaEngine(() => import('shiki/wasm')),
+  }));
   return highlighterPromise;
 }
 
