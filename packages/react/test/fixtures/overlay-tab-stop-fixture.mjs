@@ -11,19 +11,38 @@ function paragraphs(count) {
   return Array.from({ length: count }, (_, index) => h('p', { key: index }, `${index + 1}. ${SENTENCE} ${SENTENCE}`));
 }
 
+/** Fills a shadow root with a field and a scroller of four paragraphs, 80px tall, once. */
+function attachShadowContent(host) {
+  if (!host || host.shadowRoot) return;
+  const root = host.attachShadow({ mode: 'open' });
+  const text = Array.from({ length: 4 }, (_, index) => `<p>${index + 1}. ${SENTENCE}</p>`).join('');
+  root.innerHTML = `<input id="field" aria-label="Shadow note"><div id="scroller" tabindex="0" style="height: 80px; overflow-y: auto">${text}</div>`;
+}
+
 /**
  * A Popover named Details whose content is `text` (30 paragraphs), `text-short` (8, which fit a tall window), or the
  * tall text plus one link (`link`), a textarea (`textarea`), a disabled button and a span with tabIndex -1
  * (`disabled`), a button that counts its presses in window.presses (`button`), a scrolling region with its own Tab stop
- * (`inner`), or a line too wide for the surface and one that scrolls sideways in `dir`, on a page as wide (`wide`),
- * with an optional `colorScheme`. Fixed #before and #after buttons sit either side of the trigger, in view, with
- * tabindex 0 so WebKit's default Tab reaches them; the page below is taller than the window.
+ * (`inner`), a line too wide for the surface and one that scrolls sideways in `dir`, on a page as wide (`wide`),
+ * one short paragraph and a line too wide for the surface (`wide-short`, which fits the surface's height), a column
+ * scrolled from its bottom (`reverse`, a flex column-reverse scroller ahead of the text), or a shadow root holding a
+ * field and a scroller (`shadow`), with an optional `colorScheme`. Fixed #before and #after buttons sit either side of
+ * the trigger, in view, with tabindex 0 so WebKit's default Tab reaches them; the page below is taller than the
+ * window. window.setModal(boolean) changes the Popover's mode while it is open.
  */
-export function OverlayTabStopFixture({ content = 'text', modal = false, colorScheme, dir }) {
+export function OverlayTabStopFixture({ content = 'text', modal: initialModal = false, colorScheme, dir }) {
+  const [modal, setModal] = React.useState(initialModal);
   React.useEffect(() => {
+    window.setModal = setModal;
     document.documentElement.dataset.ready = 'true';
   }, []);
-  const body = content === 'text-short' ? paragraphs(8) : [
+  const body = content === 'text-short' ? paragraphs(8) : content === 'wide-short' ? [
+    h('p', { key: 'short' }, SENTENCE),
+    h('p', { key: 'wide', style: { whiteSpace: 'nowrap' } }, `${SENTENCE} ${SENTENCE} ${SENTENCE}`),
+  ] : content === 'reverse' ? [
+    h('div', { key: 'reverse', id: 'reverse', tabIndex: 0, role: 'region', 'aria-label': 'Log', style: { display: 'flex', flexDirection: 'column-reverse', height: '80px', overflowY: 'auto' } }, paragraphs(4)),
+    ...paragraphs(30),
+  ] : [
     ...paragraphs(30),
     content === 'link' && h('a', { key: 'link', id: 'link', href: '#details' }, 'Read the full report'),
     content === 'textarea' && h('textarea', { key: 'textarea', id: 'note', 'aria-label': 'Note', rows: 2 }),
@@ -33,6 +52,7 @@ export function OverlayTabStopFixture({ content = 'text', modal = false, colorSc
     content === 'inner' && h('div', { key: 'inner', id: 'inner', tabIndex: 0, role: 'region', 'aria-label': 'History', style: { height: '80px', overflowY: 'auto' } }, paragraphs(4)),
     content === 'wide' && h('p', { key: 'wide', style: { whiteSpace: 'nowrap' } }, `${SENTENCE} ${SENTENCE} ${SENTENCE}`),
     content === 'wide' && h('pre', { key: 'code', id: 'code', tabIndex: 0, dir, style: { overflowX: 'auto' } }, `${SENTENCE} ${SENTENCE} ${SENTENCE}`),
+    content === 'shadow' && h('div', { key: 'shadow', id: 'shadow-host', ref: attachShadowContent }),
   ];
   return h('main', null,
     h('header', { style: { position: 'fixed', top: 0, insetInline: 0, display: 'flex', gap: '16px', padding: '8px 16px' } },

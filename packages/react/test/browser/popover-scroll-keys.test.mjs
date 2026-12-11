@@ -43,6 +43,15 @@ function trackScrolling(page) {
 
 const settled = (page) => page.waitForFunction(() => !window.surfaceScrolling, undefined, WAIT);
 
+/**
+ * Dispatches an untrusted keydown, which has no default action, on `selector` and returns whether the component cancelled
+ * it. A selector starting `shadow:` is looked up in #shadow-host's shadow root.
+ */
+const keyPrevented = (page, selector, init) => page.evaluate(([selector, init]) => {
+  const node = selector.startsWith('shadow:') ? document.querySelector('#shadow-host').shadowRoot.querySelector(selector.slice(7)) : document.querySelector(selector);
+  return !node.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, ...init }));
+}, [selector, init]);
+
 const pageScroll = (page) => page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
 const expanded = (page) => page.locator('#trigger').getAttribute('aria-expanded');
 
@@ -134,6 +143,30 @@ for (const engine of browserEngines()) {
         { key: 'ArrowDown', target: 'inner', prevented: true },
         { key: 'Home', target: 'inner', prevented: false },
       ]);
+    }));
+
+    await t.test('Shift with a key other than Space passes at the end, and Shift+Space at the top stays', () => withPage(async (page) => {
+      await openPopover(page, 'content=button');
+      await scrollTo(page, '.muxui-popover', 'end');
+      const atEnd = {
+        arrow: await keyPrevented(page, '#inside', { key: 'ArrowDown', shiftKey: true }),
+        end: await keyPrevented(page, '#inside', { key: 'End', shiftKey: true }),
+        pageDown: await keyPrevented(page, '#inside', { key: 'PageDown', shiftKey: true }),
+      };
+      await scrollTo(page, '.muxui-popover', 'start');
+      const space = await keyPrevented(page, '.muxui-popover', { key: ' ', shiftKey: true });
+      assert.deepEqual({ ...atEnd, space }, { arrow: false, end: false, pageDown: false, space: true });
+    }));
+
+    await t.test('a field and a scroller inside a shadow root keep the keys they use', () => withPage(async (page) => {
+      await openPopover(page, 'content=shadow');
+      await scrollTo(page, '.muxui-popover', 'end');
+      assert.deepEqual({
+        fieldSpace: await keyPrevented(page, 'shadow:#field', { key: ' ' }),
+        fieldArrow: await keyPrevented(page, 'shadow:#field', { key: 'ArrowDown' }),
+        scroller: await keyPrevented(page, 'shadow:#scroller', { key: 'ArrowDown' }),
+        host: await keyPrevented(page, '#shadow-host', { key: 'ArrowDown' }),
+      }, { fieldSpace: false, fieldArrow: false, scroller: false, host: true });
     }));
   });
 

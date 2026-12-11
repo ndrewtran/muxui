@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { browserEngines, launchBrowser, startServer } from './harness.mjs';
-import { ENTRY, WAIT, documentHtml, openPopover as openPopoverAt } from './overlay-tab-stop-support.mjs';
+import { ENTRY, WAIT, documentHtml, openPopover as openPopoverAt, waitForTabIndex } from './overlay-tab-stop-support.mjs';
 
 // A wheel gesture that starts at the end of a scrolling non-modal Popover stays in it. Firefox passes such a gesture to
 // the page despite overscroll containment, and React Aria then closes the Popover. A wheel the surface or a scroller
@@ -34,6 +34,21 @@ const recordWheels = (page) => page.evaluate(() => {
   window.addEventListener('wheel', (event) => {
     window.wheels.push({ target: event.target.closest('#inner') ? 'inner' : 'surface', ctrl: event.ctrlKey, prevented: event.defaultPrevented });
   }, { passive: true });
+});
+
+/**
+ * Dispatches an untrusted wheel event, which has no default action, on `selector` and returns whether the component
+ * cancelled it. A selector starting `shadow:` is looked up in #shadow-host's shadow root.
+ */
+const wheelPrevented = (page, selector, init) => page.evaluate(([selector, init]) => {
+  const node = selector.startsWith('shadow:') ? document.querySelector('#shadow-host').shadowRoot.querySelector(selector.slice(7)) : document.querySelector(selector);
+  return !node.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, ...init }));
+}, [selector, init]);
+
+/** The surface's scroll range on each axis. */
+const surfaceRange = (page) => page.evaluate(() => {
+  const surface = document.querySelector('.muxui-popover');
+  return { vertical: surface.scrollHeight - surface.clientHeight, horizontal: surface.scrollWidth - surface.clientWidth };
 });
 
 /** Waits two frames, by which a scroll chained to the page has started. */
@@ -95,6 +110,59 @@ for (const engine of browserEngines()) {
         { target: 'inner', ctrl: false, prevented: true },
         { target: 'inner', ctrl: true, prevented: false },
       ]);
+    }));
+
+    await t.test('a wheel follows its main axis: content that fits that way is the page\'s, whatever overflows the other way', () => withPage('content=wide-short', async (page) => {
+      const range = await surfaceRange(page);
+      assert.ok(range.vertical <= 1 && range.horizontal > 1, `the surface fits its height and clips its width: ${JSON.stringify(range)}`);
+      assert.equal(await wheelPrevented(page, '.muxui-popover p', { deltaY: 120 }), false, 'a vertical wheel over content that fits vertically');
+    }));
+
+    await t.test('at the end of a tall surface, a sideways, Shift or Cmd wheel passes and a plain one stays', () => withPage('content=text', async (page) => {
+      await scrollToEnd(page, '.muxui-popover');
+      assert.deepEqual({
+        sideways: await wheelPrevented(page, '.muxui-popover p', { deltaX: 120 }),
+        shift: await wheelPrevented(page, '.muxui-popover p', { deltaY: 120, shiftKey: true }),
+        meta: await wheelPrevented(page, '.muxui-popover p', { deltaY: 120, metaKey: true }),
+        plain: await wheelPrevented(page, '.muxui-popover p', { deltaY: 120 }),
+      }, { sideways: false, shift: false, meta: false, plain: true });
+    }));
+
+    await t.test('a column-reverse scroller resting at its bottom takes a wheel up, and passes none at its top', () => withPage('content=reverse', async (page) => {
+      assert.equal(await page.evaluate(() => document.querySelector('.muxui-popover').scrollTop), 0, 'the surface is at its top');
+      const up = await wheelPrevented(page, '#reverse p', { deltaY: -120 });
+      await page.evaluate(() => {
+        const reverse = document.querySelector('#reverse');
+        reverse.scrollTo({ top: -reverse.scrollHeight, behavior: 'instant' });
+      });
+      await page.waitForFunction(() => {
+        const reverse = document.querySelector('#reverse');
+        return reverse.scrollTop <= -(reverse.scrollHeight - reverse.clientHeight - 2);
+      }, undefined, WAIT);
+      assert.deepEqual({ up, atTop: await wheelPrevented(page, '#reverse p', { deltaY: -120 }) }, { up: false, atTop: true });
+    }));
+
+    await t.test('a scroller inside a shadow root takes a wheel it can', () => withPage('content=shadow', async (page) => {
+      await scrollToEnd(page, '.muxui-popover');
+      assert.deepEqual({
+        scroller: await wheelPrevented(page, 'shadow:#scroller p', { deltaY: 120 }),
+        field: await wheelPrevented(page, 'shadow:#field', { deltaY: 120 }),
+      }, { scroller: false, field: true });
+    }));
+
+    await t.test('the guard follows the mode while open: a modal surface takes none and keeps its stop', () => withPage('content=text', async (page) => {
+      await waitForTabIndex(page, '0');
+      await scrollToEnd(page, '.muxui-popover');
+      const nonModal = await wheelPrevented(page, '.muxui-popover p', { deltaY: 120 });
+      await page.evaluate(() => window.setModal(true));
+      await page.waitForSelector('.muxui-popover__positioner[data-muxui-modal="true"] > .muxui-popover[tabindex="0"]', WAIT);
+      const modal = await wheelPrevented(page, '.muxui-popover p', { deltaY: 120 });
+      await page.evaluate(() => window.setModal(false));
+      await page.waitForSelector('.muxui-popover__positioner[data-muxui-modal="false"] > .muxui-popover[tabindex="0"]', WAIT);
+      await scrollToEnd(page, '.muxui-popover');
+      const back = await wheelPrevented(page, '.muxui-popover p', { deltaY: 120 });
+      assert.deepEqual({ nonModal, modal, back }, { nonModal: true, modal: false, back: true });
+      assert.equal(await page.locator('#trigger').getAttribute('aria-expanded'), 'true', 'the Popover stayed open');
     }));
   });
 

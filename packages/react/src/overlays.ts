@@ -821,7 +821,8 @@ function useScrollTabStop(surfaceRef: RefObject<HTMLElement | null>, contentRef:
 // Which way each key scrolls a focused scroller, along which axis, and the one modifier (or none, '') it still scrolls
 // with: Cmd or Option with Up or Down on macOS (to an end, by a page), Ctrl with Home or End elsewhere. Any other
 // combination, such as Alt+Left (history), Alt+Home (home page) or Ctrl+Page Down (next tab), is not a scroll key.
-// Space scrolls down, and up with Shift; Shift is ignored on the other keys. Left and Right are physical directions.
+// Space scrolls down, and up with Shift; Shift with any other key extends a selection, and passes. Left and Right are
+// physical directions.
 const SCROLL_KEYS = new Map([
   ['ArrowDown', { vertical: true, direction: 1, modifiers: ['', 'Alt', 'Meta'] }],
   ['ArrowUp', { vertical: true, direction: -1, modifiers: ['', 'Alt', 'Meta'] }],
@@ -836,10 +837,27 @@ const SCROLL_KEYS = new Map([
 
 /** How far `element` scrolls along an axis: its range, and where it is in it, from 0 at the top or left. */
 function scrollPosition(element: Element, vertical: boolean) {
-  if (vertical) return { range: element.scrollHeight - element.clientHeight, at: element.scrollTop };
-  const range = element.scrollWidth - element.clientWidth;
-  // Right to left, scrollLeft runs from 0 at the start (the right) down to minus the range.
-  return { range, at: getComputedStyle(element).direction === 'rtl' ? range + element.scrollLeft : element.scrollLeft };
+  const style = getComputedStyle(element);
+  const flex = /flex/u.test(style.display);
+  // Where the scroll origin is at the bottom or right, the offset runs from 0 there down to minus the range: a
+  // column-reverse flex column, and sideways right to left or in a row-reverse flex row, but not both.
+  const range = vertical ? element.scrollHeight - element.clientHeight : element.scrollWidth - element.clientWidth;
+  const offset = vertical ? element.scrollTop : element.scrollLeft;
+  const reversed = vertical ? flex && style.flexDirection === 'column-reverse' : (style.direction === 'rtl') !== (flex && style.flexDirection === 'row-reverse');
+  return { range, at: reversed ? range + offset : offset };
+}
+
+// The element an event went down on, inside any open shadow root, and the next element up from one, out of a shadow
+// root to its host.
+const composedTarget = (event: Event) => event.composedPath()[0];
+const parentOf = (node: Element) => node.parentElement ?? (node.parentNode instanceof ShadowRoot ? node.parentNode.host : null);
+
+/** Whether a scroller from `target` up to `surface`, the surface included, can move `direction` along an axis. */
+function canScrollBetween(target: Element, surface: Element, vertical: boolean, direction: number) {
+  for (let node: Element | null = target; node; node = node === surface ? null : parentOf(node)) {
+    if (canScroll(node, vertical, direction)) return true;
+  }
+  return false;
 }
 
 /** Whether `element` scrolls along an axis and has room to move `direction` (1 down or right, -1 up or left). */
@@ -868,38 +886,36 @@ function keyUsedByTarget(target: Element, key: string) {
  */
 function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
   const surface = event.currentTarget.closest('.muxui-popover, .muxui-preview-trigger');
-  const target = event.target;
+  // React retargets a key from inside a shadow root to its host, so the field the key went down on is read from the path.
+  const target = composedTarget(event.nativeEvent);
   const scrollKey = SCROLL_KEYS.get(event.key);
   // Two or more held modifiers concatenate to a name no key lists.
   const modifier = `${event.ctrlKey ? 'Control' : ''}${event.altKey ? 'Alt' : ''}${event.metaKey ? 'Meta' : ''}`;
-  if (!surface || !(target instanceof Element) || !surface.contains(target) || event.defaultPrevented || !scrollKey?.modifiers.includes(modifier)) return;
-  if (keyUsedByTarget(target, event.key)) return;
+  if (!surface || !(event.target instanceof Element) || !(target instanceof Element) || !surface.contains(event.target) || event.defaultPrevented || !scrollKey?.modifiers.includes(modifier)) return;
+  if ((event.shiftKey && event.key !== ' ') || keyUsedByTarget(target, event.key)) return;
   const { vertical } = scrollKey;
   const direction = event.key === ' ' && event.shiftKey ? -1 : scrollKey.direction;
   // Content that fits is left alone, as the page's own to scroll.
-  if (scrollPosition(surface, vertical).range <= 1) return;
-  for (let node: Element | null = target; node; node = node === surface ? null : node.parentElement) {
-    if (canScroll(node, vertical, direction)) return;
-  }
+  if (scrollPosition(surface, vertical).range <= 1 || canScrollBetween(target, surface, vertical, direction)) return;
   event.preventDefault();
 }
 
 /**
  * Firefox passes a wheel gesture that starts at the end of a scroller to the page despite overscroll containment, which
  * closes a non-modal Popover as a scroll key does, so a wheel that nothing from its target to the surface can take is
- * cancelled. A zoom gesture (Ctrl, or a trackpad pinch) and content that fits are left to the page.
+ * cancelled. The gesture counts along its main axis, sideways for a Shift wheel with no sideways delta. A zoom gesture
+ * (Ctrl or Cmd, or a trackpad pinch) and content that fits along that axis are left to the page.
  */
 function containWheel(event: WheelEvent) {
   const surface = event.currentTarget;
-  const target = event.target;
-  if (event.ctrlKey || event.defaultPrevented || !(surface instanceof Element) || !(target instanceof Element) || !surface.contains(target)) return;
-  if (scrollPosition(surface, true).range <= 1 && scrollPosition(surface, false).range <= 1) return;
-  for (const [vertical, delta] of [[true, event.deltaY], [false, event.deltaX]] as const) {
-    if (delta === 0) continue;
-    for (let node: Element | null = target; node; node = node === surface ? null : node.parentElement) {
-      if (canScroll(node, vertical, Math.sign(delta))) return;
-    }
-  }
+  const target = composedTarget(event);
+  if (event.ctrlKey || event.metaKey || event.defaultPrevented || !(surface instanceof Element) || !(event.target instanceof Element) || !(target instanceof Element) || !surface.contains(event.target)) return;
+  const shifted = event.shiftKey && event.deltaX === 0;
+  const deltaX = shifted ? event.deltaY : event.deltaX;
+  const deltaY = shifted ? 0 : event.deltaY;
+  const vertical = Math.abs(deltaY) >= Math.abs(deltaX);
+  const delta = vertical ? deltaY : deltaX;
+  if (delta === 0 || scrollPosition(surface, vertical).range <= 1 || canScrollBetween(target, surface, vertical, Math.sign(delta))) return;
   event.preventDefault();
 }
 
@@ -1074,17 +1090,19 @@ export const Popover: ForwardRefExoticComponent<PopoverProps & RefAttributes<HTM
   // Focus stays on the trigger of a non-modal popover, outside RAC's Escape handling.
   const dismissNonModal = triggerState.isOpen && !normalizedModal && dismissable ? triggerState.close : undefined;
   // React Aria stops every key on a control whose keydown handler runs unless the handler passes it on, so a key this
-  // handler leaves alone goes on to the overlays and controls around the trigger, as it would with no handler.
+  // handler leaves alone goes on to the overlays and controls around the trigger, as it would with no handler. A
+  // trigger with its own handler leaves that choice to it.
+  const ownKeyDown = trigger.props.onKeyDown;
   const onTriggerKeyDown = (event: KeyboardEvent & { continuePropagation?: () => void }) => {
     if (event.key !== 'Escape' || !dismissNonModal) {
-      event.continuePropagation?.();
+      if (!ownKeyDown) event.continuePropagation?.();
       return;
     }
     event.preventDefault();
     event.stopPropagation();
     dismissNonModal();
   };
-  const dismissibleTrigger = React.cloneElement(trigger, { onKeyDown: composeEventHandlers(trigger.props.onKeyDown, onTriggerKeyDown) });
+  const dismissibleTrigger = React.cloneElement(trigger, { onKeyDown: composeEventHandlers(ownKeyDown, onTriggerKeyDown) });
   const content = React.createElement(PopupContent, { ...props, ref, geometry, className, dismissable, anchorRef, modal: normalizedModal, colorScheme, onDismissOutside: dismissNonModal, explicitClose: triggerState.close }, children);
   return React.createElement(AriaDialogTrigger, { isOpen: triggerState.isOpen, onOpenChange: triggerState.onOpenChange, children: CHILDREN_FOLLOW }, pressableTrigger(dismissibleTrigger, false, 'muxui-popover__trigger'), content);
 });
