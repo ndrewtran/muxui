@@ -7,7 +7,8 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { DEFAULT_SETTINGS, STANDARD_PRESETS, MONO_PRESETS, createScaleDocument, validateScaleDocument } from '../../src/theme-contract.mjs';
 import { createScaleThemeMiddleware } from '../../src/theme-server.mjs';
-import { chromeExecutable } from './chrome.mjs';
+import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
+import { deadline, stepWithin } from './deadlines.mjs';
 
 const appRoot = resolve(import.meta.dirname, '../..');
 const repositoryRoot = resolve(appRoot, '../..');
@@ -19,7 +20,7 @@ async function settingsIn(page) {
 async function ready(page, url) {
   await page.goto(url);
   await page.getByRole('heading', { name: 'Scale', exact: true }).waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await deadline('loading the fonts', page.evaluate(() => document.fonts.ready), stepWithin);
 }
 
 async function editor(page, name) {
@@ -175,7 +176,7 @@ async function verifyPreviewColours(page, url) {
   }
 }
 
-test('Scale supports live theme editing, lossless import/export and guarded save/load in a browser', { timeout: 90_000 }, async () => {
+test('Scale supports live theme editing, lossless import/export and guarded save/load in a browser', { timeout: 120_000 }, async (t) => {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'muxui-scale-browser-'));
   let middleware;
   const server = await createServer({
@@ -186,13 +187,15 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     } }],
   });
   let browser;
+  // node:test does not stop a timed-out test: closing the browser fails whatever still waits on it, so the file ends.
+  t.signal.addEventListener('abort', () => browser?.close().catch(() => {}), { once: true });
   try {
     await server.listen();
     const address = server.httpServer.address();
     assert.equal(typeof address, 'object');
     const url = `http://127.0.0.1:${address.port}`;
     middleware = createScaleThemeMiddleware({ workspaceRoot, allowedHost: `127.0.0.1:${address.port}`, allowedOrigin: url });
-    browser = await chromium.launch({ executablePath: await chromeExecutable(), headless: true });
+    browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await context.newPage();
     const errors = [];

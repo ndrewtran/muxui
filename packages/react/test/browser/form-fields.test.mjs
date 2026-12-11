@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { after, before, test } from 'node:test';
 import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // Each case renders one Form; submit, change, and select events are logged to
@@ -10,7 +10,7 @@ const entry = `import React from 'react';
   import { RadioGroup } from '/src/collections.mjs';
   import { RadioField } from '/src/supplemental/radio-field.ts';
   import { Autocomplete, CheckboxGroup, DateField, Form, NumberField, SearchField, Switch, TextField, TimeField } from '/src/fields.ts';
-  import { ColorField } from '/src/collections.mjs';
+  import { ColorField, ComboBox, Select } from '/src/collections.mjs';
   import '/generated/styles.css';
   const h = React.createElement;
   window.events = [];
@@ -19,6 +19,16 @@ const entry = `import React from 'react';
     event.preventDefault();
     log('submit', Object.fromEntries([...new FormData(event.currentTarget)].map(([key]) => [key, new FormData(event.currentTarget).getAll(key).join(',')])));
   };
+  // Select, ComboBox and ColorField with errorMessage in a native form, which writes what it submitted to #submitted.
+  function ErrorMessageFixture({ valid }) {
+    const [submitted, setSubmitted] = React.useState('');
+    return h('form', { id: 'form', onSubmit: (event) => { event.preventDefault(); setSubmitted(JSON.stringify([...new FormData(event.currentTarget).entries()])); } },
+      h(Select, { label: 'Select', name: 'select', required: true, items: [{ id: 'red', label: 'Red' }], errorMessage: 'Pick a colour', defaultValue: valid ? 'red' : undefined }),
+      h(ComboBox, { label: 'Combo', name: 'combo', required: true, items: [{ id: 'red', label: 'Red' }], errorMessage: 'Pick a city', defaultSelectedId: valid ? 'red' : undefined }),
+      h(ColorField, { label: 'Colour', name: 'colour', required: true, errorMessage: 'Enter a colour', defaultValue: valid ? '#ff0000' : undefined }),
+      h('button', { type: 'submit', id: 'submit' }, 'Submit'),
+      h('output', { id: 'submitted' }, submitted));
+  }
   const cases = {
     'checkbox-group': () => h(Form, { onSubmit: submit },
       h(CheckboxGroup, { label: 'Alerts', name: 'alerts', required: true },
@@ -79,22 +89,34 @@ const entry = `import React from 'react';
         h('button', { type: 'submit' }, 'Submit'));
     },
     'color-field-standalone': () => h(ColorField, { label: 'Accent', defaultValue: '#336699', onChange: (next) => log('change', next) }),
+    'field-error-valid': () => h(ErrorMessageFixture, { valid: true }),
+    'field-error-empty': () => h(ErrorMessageFixture, { valid: false }),
   };
   const name = new URLSearchParams(location.search).get('case');
   createRoot(document.getElementById('root')).render(h(cases[name]));
   document.documentElement.dataset.ready = name;`;
 
-async function withPage(run) {
+// One server and one browser serve every test in this file; each test opens a page of its own.
+let server;
+let browser;
+before(async () => {
   const html = pageShell({ body: '<div id="root"></div>', entry: '/form-fields-entry.mjs' });
-  const { url, close } = await startServer({
+  server = await startServer({
     entries: ['src/components.ts', 'src/fields.ts', 'src/collections.mjs', 'src/supplemental/radio-field.ts'],
     pages: { '/form-fields.html': html },
     modules: { '/form-fields-entry.mjs': entry },
   });
-  let browser;
+  browser = await launchBrowser();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+async function withPage(run) {
+  const { url } = server;
+  const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
   try {
-    browser = await launchBrowser();
-    const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
     page.setDefaultTimeout(10_000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -108,8 +130,7 @@ async function withPage(run) {
     await run({ page, open, events });
     assert.deepEqual(errors, [], errors.join('\n'));
   } finally {
-    await browser?.close();
-    await close();
+    await page.close();
   }
 }
 
@@ -249,6 +270,25 @@ test('errorMessage submits while valid and replaces the built-in message when va
     await page.getByRole('button', { name: 'Submit' }).click();
     assert.deepEqual(await events(), [['submit', { email: 'a@b.co', name: 'Andrew' }]]);
     assert.equal(await name.locator('.muxui-field-error').count(), 0);
+  });
+});
+
+test('errorMessage stays hidden for valid Select, ComboBox and ColorField and replaces their failed required messages', { timeout: 90_000 }, async () => {
+  await withPage(async ({ page, open }) => {
+    const shown = () => page.locator('.muxui-field-error').allTextContents();
+
+    await open('field-error-valid');
+    await page.locator('#submit').click();
+    assert.equal(await page.locator('#submitted').textContent(), JSON.stringify([['select', 'red'], ['combo', 'red'], ['colour', '#FF0000']]));
+    assert.deepEqual(await shown(), []);
+    assert.equal(await page.locator('[data-muxui-state-invalid]').count(), 0);
+
+    await open('field-error-empty');
+    await page.locator('#submit').click();
+    // ColorField shows its message a moment after the other two.
+    await page.locator('.muxui-color-field .muxui-field-error').waitFor();
+    assert.equal(await page.locator('#submitted').textContent(), '');
+    assert.deepEqual((await shown()).sort(), ['Enter a colour', 'Pick a city', 'Pick a colour']);
   });
 });
 

@@ -1,8 +1,8 @@
 # Repository policy audit
 
-This package owns Mux UI's deterministic repository-policy checks: the toolchain
-pins, generated output, and artifact naming (`src/cli.mjs`), the root task
-runner, and release preparation and publication.
+This package owns Mux UI's repository policy: generated-output markers and
+generation identity, the root task runner, and release preparation and
+publication.
 
 ## Root tasks
 
@@ -39,20 +39,23 @@ check; a full check runs the forced full Storybook audit.
 ## CI
 
 `.github/workflows/ci.yml` runs the same fixed jobs on every pull request, push
-to `main`, manual dispatch, and weekly schedule. Each job installs, generates
-every package in dependency order, then runs its own commands:
+to `main`, and manual dispatch. One `generate` job installs, generates every
+package in dependency order, fails unless the tree is still clean (`git diff
+--exit-code` and an empty `git status --porcelain --untracked-files=all`), and
+uploads the git-ignored output as one tar. Every other job needs it: each
+installs, unpacks that tar, then runs its own commands:
 
 | Job | Commands |
 |---|---|
-| `packages` | schema, tokens, catalog, and tooling `check`, then the Tailwind consumer fixture's isolated install and `check` |
+| `packages` | schema, tokens, catalog, and tooling `test`, then the Tailwind consumer fixture's isolated install and `check` |
 | `apps` | docs, react-playground, and scale `check`, then root `pnpm generate:check` as its own step |
 | `tooling` | repository-policy and figma `check` |
-| `react` | the `@muxui/react` check: unit tests and `tsc` |
+| `react` | the `@muxui/react` `test`: unit tests and `tsc` |
 | `browser <engine> <n>/2` | the cross-engine React browser tests in Chromium, Firefox, or WebKit |
 | `browser chromium-only <n>/3` | every other React browser test |
 | `browser scale` | Scale's `check:browser` and `check:browser:docs` |
-| `storybook-a11y` | `test/storybook-a11y.test.mjs`, the full audit |
-| `storybook` | Storybook `generate:check`, then every other top-level Storybook test |
+| `storybook-a11y` | `test/storybook-a11y.test.mjs`, the audit of every family |
+| `storybook` | every other top-level Storybook test, the Block page and typed reference audits among them |
 | `node-26-consumer` | `src/release-prepare.mjs` packs the release candidate on the toolchain's Node 24, then on Node 26.13.1 `src/release-node-consumer.mjs` installs the four tarballs with React into clean npm and pnpm projects, engine-strict, imports every entry, server-renders React, and runs `muxui --help` |
 
 `src/browser-test-files.mjs` lists the React browser tests: a file that calls
@@ -61,16 +64,116 @@ Chromium-only. Each job passes its list to `node --test --test-concurrency=1
 --test-shard=<n>/<total>`, which sorts the files and keeps every n-th, so the
 shards of a list never overlap and together run all of it. Chromium uses the
 runner's Chrome; Firefox and WebKit run in Playwright's container image, which
-has their builds and system libraries, inside a 30-minute job, and a test holds
-the image tag to the `playwright-core` version `packages/react` pins. The
-Storybook jobs run with `MUXUI_STORYBOOK_AUDIT_EVENT=check:all`,
-`MUXUI_STORYBOOK_AUDIT_FORCE=1`, and no family or story selection. Check steps
-are limited to 20 minutes.
+has their builds and system libraries, and a test holds the image tag to the
+`playwright-core` version `packages/react` pins. The Storybook jobs run with
+`MUXUI_STORYBOOK_AUDIT_EVENT=check:all`, `MUXUI_STORYBOOK_AUDIT_FORCE=1`, and no
+family or story selection.
 
-The aggregate `check` job passes only when every job passed; a failed,
-cancelled, or skipped job fails it. The job names are `CI_JOBS` in
-`src/release-lineage.mjs`, which the release dry run requires (see below), and a
-test holds that list to the workflow.
+Each job's time limit is its slowest time less its Generate step, times 1.25,
+rounded up to a whole minute, with a floor of 3 minutes. The sample is the last
+40 successful runs of the workflow (26 pull requests and 14 pushes to `main`,
+2026-12-06 to 2026-12-10, each job's latest attempt), when every job still
+generated for itself and restored a pnpm store cache. The `generate` job takes
+the slowest time from a job's start to the end of its Generate step.
+`node-26-consumer` leaves out one run, whose branch had an extra eight-minute
+step the workflow does not have. The `storybook` job's limit is not from the
+sample: the Block page and typed reference audits moved into it from
+`storybook-a11y`, where they took about 200 s, so its 9 minutes is 1.25 times an
+estimated 6 to 7 (its own time in the sample, those audits, and the Storybook
+starts they add). These are interim limits: they fall to two minutes when the
+jobs are split.
+
+The aggregate `check` job passes only when `verified` (see "The gate"),
+`generate` and every other job passed; a failed, cancelled, or skipped job
+fails it. The job names other than `verified` and `generate` are `CI_JOBS` in
+`src/release-lineage.mjs`, which the release dry run requires (see below), and
+a test holds that list to the workflow.
+
+## The local full run
+
+`pnpm verify` (`src/run-ci.mjs`) runs every task `src/ci-jobs.mjs` finds: each
+test file in each browser engine it supports, each shard of a file that carries
+`// ci-shards: n`, and the named commands (type tests, the docs check, the
+builds, the Tailwind consumer, generation identity, the release pack with the
+Node 26 consumer). It tests the committed HEAD in one reused worktree under
+`~/Library/Caches/muxui-verify`, behind a machine-wide lock; the lock, the
+ledger of passed trees and the run logs live in `muxui-verify` under the git
+common directory.
+
+- Each task is its own process group with a limit of twice its CI limit, at
+  most two minutes; at the limit the group is stopped and the task named. No
+  task is retried.
+- The release pack and the syntax highlighter's time budget run alone before
+  the pool. A file that carries `// ci-needs: docs-dist` or
+  `// ci-needs: storybook` gets the one docs build or the one Storybook the
+  run starts.
+- A full pass appends the tree to the ledger and adds an empty
+  `Verified locally` commit with a `Verified-tree:` trailer, unless
+  `--no-record` is given or HEAD moved during the run.
+- `--only <task,...>` runs named tasks in the current checkout and never
+  records; `--list` prints every task; `--jobs <n>` sets the pool size;
+  `--job <name>` runs one CI job's tasks (not used by CI yet).
+
+CI still runs the jobs above. The job matrices `ci-jobs.mjs` can print are not
+used by the workflow yet.
+
+## The gate
+
+Every test passes on this machine before a pull request runs CI. Two checks
+read what a full `pnpm verify` pass leaves:
+
+- `tooling/git-hooks/pre-push` refuses to push a branch unless its tip's
+  `Verified-tree` trailer names the tip's tree, that tree is in this clone's
+  ledger (`muxui-verify/passed` under the git common directory, shared by
+  every worktree), and the last fetched `main` of the remote being pushed to
+  is an ancestor of the tip. It does not fetch. `main` is treated like any
+  other branch; tags and deletes pass. Each refusal prints one line naming
+  what is missing and pointing here. `pnpm verify` puts its proof on the
+  branch checked out, so when the pushed branch is another one, the line says
+  to check that branch out and run `pnpm verify` there; on a detached HEAD, or
+  for a pushed commit that is not a branch, it says to check out a branch.
+- CI's first job, `verified`, checks out a pull request's head commit (not
+  the merge commit) and fails unless its trailer names its tree, printing one
+  line that points here. It reads one commit, so its limit is two minutes,
+  not one from the sample above. `generate` needs it, so an unverified head
+  runs nothing else and `check` fails. On a push or a manual run its steps
+  are skipped and it passes. It is a signal: a red `check` blocks a merge only
+  if `check` is made a required status in the repository's settings, which is
+  the owner's to change.
+
+The hook is installed as a copy. The root `prepare` script runs
+`tooling/git-hooks/install.sh` on every `pnpm install`, and `pnpm verify` runs
+`pnpm install` in its run tree, so a run refreshes the copy unless the tree
+had already passed (that run stops before it installs). The installer
+writes `pre-push` into the hooks folder of the git common directory (a
+temporary file beside it, then a rename), so the hook applies to every
+worktree of the clone, and is a snapshot of the source at install time:
+checking out a branch never runs that branch's hook files. The installer
+never fails an install, and does nothing when it is not run from the top level
+of a git work tree (so a copy of this source inside another repository never
+installs there). It leaves these alone, printing one line: a clone with
+`core.hooksPath` set (git then ignores the hooks folder), and an existing
+`pre-push` hook it did not write. A folder it cannot write prints one line.
+
+`git config muxui.gate off` turns the gate off for this clone: the hook passes
+every push and the installer installs nothing. `git config --unset muxui.gate`
+turns it back on; a clone that has no copy yet gets one at the next
+`pnpm install`.
+
+The hook refuses a push to a bare URL, which has no fetched `main` to compare
+with. It checks nothing in a clone that never installed it (no `pnpm install`
+since the gate landed, a hooks path of its own, a `pre-push` of its own), with
+the gate turned off, or for `git push --no-verify`; CI then checks only the
+trailer. Neither check can stop commits or pull requests made in the web
+interface, a hand-typed trailer (the gate stops forgetting, not lying),
+`gh pr create` on a branch already pushed, `main` moving after the push,
+failures that happen only on Linux, or a flaky test that happened to pass.
+
+When `pnpm verify` cannot pass because of a task the change does not touch,
+fix that task first in its own pull request, then merge `main` and run again.
+`git push --no-verify` is only for backing up a branch that has no pull
+request. `test/pre-push.test.mjs` runs the hook, the installer and the
+`verified` job's script in scratch repositories.
 
 ## Release preparation and lineage
 

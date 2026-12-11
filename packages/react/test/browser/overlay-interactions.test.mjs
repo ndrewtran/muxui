@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { waitOutDialogRefocus } from './dialog-refocus.mjs';
 import { holdFileChooserInterception, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // One client-rendered fixture per scenario, selected by `?scenario=`.
@@ -299,6 +300,7 @@ test('Dialog locks scroll, dismisses on backdrop press, and closes nested overla
     const changes = () => page.evaluate(() => window.openChanges.splice(0));
     await page.locator('#dialog-trigger').click();
     await dialog.waitFor({ state: 'visible' });
+    await waitOutDialogRefocus(page);
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden', 'page scroll is locked');
     await page.mouse.wheel(0, 600);
     await page.waitForTimeout(100);

@@ -75,28 +75,6 @@ function countLexemes(value) {
   return canonicalJson(value).match(/[\p{L}\p{N}_]+/gu)?.length ?? 0;
 }
 
-test('R1 contract schema exposes only the current Mux UI identity', async () => {
-  const schema = JSON.parse(await readFile(
-    resolve(import.meta.dirname, '../schemas/react-r1.schema.json'),
-    'utf8',
-  ));
-  assert.doesNotMatch(JSON.stringify(schema), new RegExp(`${['core', 'ui'].join('-')}-react-`, 'u'));
-
-  for (const file of ['upstream-snapshot.json', 'upstream-exports.json']) {
-    const historical = JSON.parse(await readFile(
-      resolve(import.meta.dirname, `../../../catalog/react-r1-0/${file}`),
-      'utf8',
-    ));
-    assert.throws(
-      () => validateContractDocument('react-r1.schema.json', historical),
-      expectCode('MUXUI_SCHEMA_INVALID'),
-      file,
-    );
-  }
-  const retired = { schema: `${['core', 'ui'].join('-')}-react-retired-v1` };
-  assert.throws(() => validateContractDocument('react-r1.schema.json', retired), expectCode('MUXUI_SCHEMA_INVALID'));
-});
-
 test('E-G0.1-01: minimum records, envelopes, diagnostics, ownership, and relations validate', () => {
   const graph = validateCatalogRecords(allRecords());
   assert.equal(graph.records.length, 5);

@@ -1,9 +1,8 @@
 // What a pattern variant must render for its packed SSR and hydration proof to
-// mean anything. A variant that server-renders nothing hydrates "cleanly", so the
-// packed proof (`pattern-variant-proof.mjs`) and release preparation both assert
-// these counts after hydration. The counts are `[role="row"]` elements the
-// hydration tool reports for the server markup and for the hydrated tree under a
-// measured layout. Each bound is an inclusive `[min, max]`; an omitted one is not
+// mean anything. A variant that server-renders nothing hydrates "cleanly", so
+// release preparation asserts these counts after hydration. The counts are
+// `[role="row"]` elements the hydration tool reports for the server markup and
+// for the hydrated tree under a measured layout. Each bound is an inclusive `[min, max]`; an omitted one is not
 // checked.
 const rowExpectations = {
   // All 12 cards render on the server and hydrate in place.

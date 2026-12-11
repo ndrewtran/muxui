@@ -26,12 +26,6 @@ export function selectedStorybookFamilies(environment = process.env) {
   return [...new Set(values.map((value) => byKey.get(value.toLowerCase()).family))].sort();
 }
 
-export function filterStorybookEntries(entries, families = selectedStorybookFamilies()) {
-  if (!families) return entries;
-  const selected = new Set(families);
-  return entries.filter((entry) => selected.has(entry.title?.split('/').at(-1) ?? entry.id));
-}
-
 export function storybookSelectionLabel(families = selectedStorybookFamilies()) {
   return families ? `focused families: ${families.join(', ')}` : 'all manifest families';
 }

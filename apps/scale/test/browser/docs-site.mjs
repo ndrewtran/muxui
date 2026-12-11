@@ -1,15 +1,28 @@
 // What the docs browser proofs (docs-*.test.mjs) share: the built site served over HTTP, the Chrome that opens it, and the waits and the pool the
-// Styling proofs use. Run `pnpm --filter @muxui/docs build` first; the proofs read `apps/docs/dist`.
+// Styling proofs use. Run `pnpm --filter @muxui/docs build` first; the proofs read `apps/docs/dist`, or the build in MUXUI_DOCS_DIST when it is
+// set (the `// ci-needs: docs-dist` files, which one build serves).
 import assert from 'node:assert/strict';
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, isAbsolute, join, normalize, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
-import { chromeExecutable } from './chrome.mjs';
+import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { deadline, step } from './deadlines.mjs';
 
-export const docsRoot = resolve(import.meta.dirname, '../../../docs/dist');
+export { reservedHeights } from './docs-lists.mjs';
+export const docsRoot = docsDist();
+
+/**
+ * The built docs site: MUXUI_DOCS_DIST when it is set, otherwise `apps/docs/dist`. The proofs never build it themselves. The variable must be an
+ * absolute path (a relative one would mean another folder in each process) to a folder that holds a docs build, or this fails naming it.
+ */
+export function docsDist(value = process.env.MUXUI_DOCS_DIST) {
+	if (!value) return resolve(import.meta.dirname, '../../../docs/dist');
+	if (!isAbsolute(value)) throw new Error(`MUXUI_DOCS_DIST must be an absolute path, not "${value}".`);
+	if (!existsSync(join(value, 'index.html'))) throw new Error(`MUXUI_DOCS_DIST is ${value}, which holds no docs build (no index.html).`);
+	return resolve(value);
+}
 const mimeTypes = { '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff2': 'font/woff2' };
 
 function staticDocsServer() {
@@ -32,9 +45,10 @@ function staticDocsServer() {
 
 /**
  * Serves the built docs and launches headless Chrome. `ready` is a page the build must have written (`blocks/index.html`). `close` closes both,
- * the server even when the browser fails to launch or to close, and may be called more than once.
+ * the server even when the browser fails to launch or to close, and may be called more than once. Pass the test's `signal` and its timeout
+ * closes them too: node:test does not stop a timed-out test, so a wait the browser never answers would hold the file open.
  */
-export async function openSite(ready) {
+export async function openSite(ready, signal) {
 	await access(join(docsRoot, ready));
 	const server = staticDocsServer();
 	await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
@@ -45,18 +59,16 @@ export async function openSite(ready) {
 	};
 	let browser;
 	try {
-		browser = await chromium.launch({ executablePath: await chromeExecutable(), headless: true });
+		browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
 	} catch (error) {
 		await closeServer();
 		throw error;
 	}
 	let closing;
-	return {
-		origin,
-		browser,
-		// Playwright kills a browser that has not closed within its own timeout, so this ends.
-		close: () => (closing ??= browser.close().finally(closeServer)),
-	};
+	// Playwright kills a browser that has not closed within its own timeout, so this ends.
+	const close = () => (closing ??= browser.close().finally(closeServer));
+	signal?.addEventListener('abort', close, { once: true });
+	return { origin, browser, close };
 }
 
 // The Image example's picture comes from placehold.co and a Markdown example's from example.com. Every page answers them itself, as those
@@ -106,9 +118,6 @@ export async function withSite(ready, run, { colorScheme: defaultScheme = 'dark'
 		await site.close();
 	}
 }
-
-/** The families whose page has previews, and the heights their previews reserve. */
-export const reservedHeights = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../docs/src/lib/preview-heights.json'), 'utf8'));
 
 /** Waits until the previews have hydrated and the computed table holds a measurement in every cell the page can measure. */
 export async function measured(page, timeout = 15000) {

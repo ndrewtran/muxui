@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { UNSAFE_PortalProvider } from 'react-aria';
-import { OverlayTriggerStateContext, PopoverContext } from 'react-aria-components';
+import { OverlayTriggerStateContext } from 'react-aria-components';
 import { AriaModal } from './substrate.ts';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
 
@@ -533,8 +533,6 @@ function useSheetMotion({ node, host, isOpen, triggerRef, draggable, onDismiss, 
  */
 export function DialogMotion({ children, originRef, sheet = false, draggable = true, onExitComplete }) {
   const state = React.useContext(OverlayTriggerStateContext);
-  const popoverContext = React.useContext(PopoverContext);
-  const triggerRef = popoverContext?.triggerRef;
   const isOpen = Boolean(state?.isOpen);
   const [modalNode, setModalNode] = React.useState(null);
   const [layer, setLayer] = React.useState(null);
@@ -544,7 +542,7 @@ export function DialogMotion({ children, originRef, sheet = false, draggable = t
   useModalMotion({
     node: sheet ? null : panel,
     isOpen,
-    triggerRef: triggerRef ?? originRef,
+    triggerRef: originRef,
     onExitComplete,
   });
   // A drag dismisses through the overlay's own close, the path Escape and an outside press take.
@@ -552,7 +550,7 @@ export function DialogMotion({ children, originRef, sheet = false, draggable = t
     node: sheet ? panel : null,
     host: sheet ? modalNode : null,
     isOpen,
-    triggerRef: triggerRef ?? originRef,
+    triggerRef: originRef,
     draggable,
     onDismiss: state?.close,
     onExitComplete,

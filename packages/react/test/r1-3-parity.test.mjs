@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import React, { act } from 'react';
@@ -15,6 +14,7 @@ import {
 } from '../src/collections.mjs';
 import { ToggleButton } from '../src/components.ts';
 import { readRuntimeSources, runtimeSourceFor } from '../src/runtime-sources.mjs';
+import { runChild } from './support/child-process.mjs';
 import { hasClassToken } from './support/class-tokens.mjs';
 import { createDom } from './support/dom.mjs';
 
@@ -960,7 +960,7 @@ test('R1.3 errorMessage shows only while Select, ComboBox, or ColorField is inva
     assert.deepEqual(errors(), []);
     assert.equal(container.querySelectorAll('[data-muxui-state-invalid]').length, 0);
 
-    // The failed required direction is proven in test/browser/field-error-message.test.mjs;
+    // The failed required direction is proven in test/browser/form-fields.test.mjs;
     // native invalid events do not commit React Aria validation in this jsdom setup.
     // invalid still shows the message without a validation failure.
     await act(async () => root.render(fields({ select: { key: 'i', invalid: true, defaultValue: 'red' }, combo: { key: 'i', invalid: true }, color: { key: 'i', invalid: true } })));
@@ -2897,7 +2897,7 @@ test('R1.3 Tree hands React no unkeyed children to warn about', () => {
     }));
     console.log(JSON.stringify(logged));
   `;
-  const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: resolve(import.meta.dirname, '..'), encoding: 'utf8' });
+  const run = runChild(process.execPath, ['--input-type=module', '-e', script], { cwd: resolve(import.meta.dirname, '..'), encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(JSON.parse(run.stdout), []);
 });

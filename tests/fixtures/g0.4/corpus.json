@@ -1,24 +1,24 @@
 {
-  "schema": "core-ui-resolver-fixture-corpus-v1",
+  "schema": "muxui-resolver-fixture-corpus-v1",
   "packageManager": {
     "name": "pnpm",
     "version": "10.33.0",
     "lockfileVersion": "9.0"
   },
   "errorPrecedence": [
-    "CORE_PROJECT_NOT_FOUND",
-    "CORE_CATALOG_NOT_DECLARED",
-    "CORE_CATALOG_NOT_INSTALLED",
-    "CORE_CATALOG_DECLARATION_DRIFT",
-    "CORE_CATALOG_INTEGRITY_MISMATCH",
-    "CORE_CATALOG_RESOLUTION_AMBIGUOUS",
-    "CORE_QUERY_API_VERSION_UNSUPPORTED",
-    "CORE_CATALOG_INCOMPATIBLE"
+    "MUXUI_PROJECT_NOT_FOUND",
+    "MUXUI_CATALOG_NOT_DECLARED",
+    "MUXUI_CATALOG_NOT_INSTALLED",
+    "MUXUI_CATALOG_DECLARATION_DRIFT",
+    "MUXUI_CATALOG_INTEGRITY_MISMATCH",
+    "MUXUI_CATALOG_RESOLUTION_AMBIGUOUS",
+    "MUXUI_QUERY_API_VERSION_UNSUPPORTED",
+    "MUXUI_CATALOG_INCOMPATIBLE"
   ],
   "catalogs": [
     {
       "id": "catalog-compatible",
-      "name": "@core-ui/catalog",
+      "name": "@muxui/catalog",
       "version": "1.0.0",
       "catalogVersion": "1.0.0",
       "catalogDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -32,20 +32,20 @@
       },
       "releaseManifest": "release-compatible",
       "tokenRequirementSets": {
-        "core:component:button#native.react-native:native.android": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "core:component:button#native.react-native:native.ios": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "core:component:button#web.react:web.react": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        "muxui:component:button#native.react-native:native.android": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "muxui:component:button#native.react-native:native.ios": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "muxui:component:button#web.react:web.react": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
       },
       "platformSafetyRequirementSets": {
-        "core:component:button#native.react-native:android": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "core:component:button#native.react-native:ios": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "core:component:button#native.react-native:native.react-native-web": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "core:component:button#web.react:web.react": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        "muxui:component:button#native.react-native:android": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "muxui:component:button#native.react-native:ios": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "muxui:component:button#native.react-native:native.react-native-web": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "muxui:component:button#web.react:web.react": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
       }
     },
     {
       "id": "catalog-newer",
-      "name": "@core-ui/catalog",
+      "name": "@muxui/catalog",
       "version": "1.1.0",
       "catalogVersion": "1.1.0",
       "catalogDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -59,10 +59,10 @@
       },
       "releaseManifest": "release-newer",
       "tokenRequirementSets": {
-        "core:component:button#web.react:web.react": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
+        "muxui:component:button#web.react:web.react": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
       },
       "platformSafetyRequirementSets": {
-        "core:component:button#web.react:web.react": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
+        "muxui:component:button#web.react:web.react": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
       }
     }
   ],
@@ -70,14 +70,14 @@
     {
       "id": "renderer-native-compatible",
       "descriptorVersion": "1.0.0",
-      "package": "@core-ui/react-native",
+      "package": "@muxui/react-native",
       "version": "1.0.0",
       "bindingSchemaRange": "^4.0.0",
       "tokenContractRange": "^1.1.0",
       "bindings": {
-        "core:component:button#native.react-native": {
+        "muxui:component:button#native.react-native": {
           "specRevision": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-          "export": "@core-ui/react-native/button#Button",
+          "export": "@muxui/react-native/button#Button",
           "lifecycle": "experimental",
           "strategy": "direct",
           "tokenRequirementSetDigests": {
@@ -95,14 +95,14 @@
     {
       "id": "renderer-react-compatible",
       "descriptorVersion": "1.0.0",
-      "package": "@core-ui/react",
+      "package": "@muxui/react",
       "version": "1.0.0",
       "bindingSchemaRange": "^4.0.0",
       "tokenContractRange": "^1.1.0",
       "bindings": {
-        "core:component:button#web.react": {
+        "muxui:component:button#web.react": {
           "specRevision": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "export": "@core-ui/react/button#Button",
+          "export": "@muxui/react/button#Button",
           "lifecycle": "experimental",
           "strategy": "direct",
           "tokenRequirementSetDigests": {
@@ -117,14 +117,14 @@
     {
       "id": "renderer-react-incompatible",
       "descriptorVersion": "1.0.0",
-      "package": "@core-ui/react",
+      "package": "@muxui/react",
       "version": "1.1.0",
       "bindingSchemaRange": "^5.0.0",
       "tokenContractRange": "^2.0.0",
       "bindings": {
-        "core:component:button#web.react": {
+        "muxui:component:button#web.react": {
           "specRevision": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
-          "export": "@core-ui/react/button#Button",
+          "export": "@muxui/react/button#Button",
           "lifecycle": "experimental",
           "strategy": "direct",
           "tokenRequirementSetDigests": {
@@ -153,8 +153,8 @@
       "bindings": [
         {
           "descriptor": "renderer-native-compatible",
-          "binding": "core:component:button#native.react-native",
-          "package": "@core-ui/react-native",
+          "binding": "muxui:component:button#native.react-native",
+          "package": "@muxui/react-native",
           "versionRange": "^1.0.0-0",
           "exportName": "Button",
           "specRevision": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
@@ -170,8 +170,8 @@
         },
         {
           "descriptor": "renderer-react-compatible",
-          "binding": "core:component:button#web.react",
-          "package": "@core-ui/react",
+          "binding": "muxui:component:button#web.react",
+          "package": "@muxui/react",
           "versionRange": "^1.0.0-0",
           "exportName": "Button",
           "specRevision": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
@@ -199,8 +199,8 @@
       "bindings": [
         {
           "descriptor": "renderer-react-incompatible",
-          "binding": "core:component:button#web.react",
-          "package": "@core-ui/react",
+          "binding": "muxui:component:button#web.react",
+          "package": "@muxui/react",
           "versionRange": "^1.1.0-0",
           "exportName": "Button",
           "specRevision": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
@@ -236,7 +236,7 @@
       "lockfile": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "integrity": "sha512:catalog-compatible"
         }
@@ -244,29 +244,29 @@
       "installed": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "kind": "catalog",
           "fixture": "catalog-newer",
-          "relativePath": "apps/consumer/node_modules/@core-ui/catalog",
+          "relativePath": "apps/consumer/node_modules/@muxui/catalog",
           "observedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         }
       ],
       "caches": [],
       "request": {
         "bindings": [
-          "core:component:button#web.react"
+          "muxui:component:button#web.react"
         ],
         "cache": null
       },
       "expected": {
         "type": "error",
-        "code": "CORE_CATALOG_DECLARATION_DRIFT",
+        "code": "MUXUI_CATALOG_DECLARATION_DRIFT",
         "secondaryCodes": [
-          "CORE_CATALOG_INCOMPATIBLE"
+          "MUXUI_CATALOG_INCOMPATIBLE"
         ],
         "nextCommand": {
-          "command": "pnpm --dir apps/consumer why @core-ui/catalog",
+          "command": "pnpm --dir apps/consumer why @muxui/catalog",
           "effect": "read-only",
           "requiresConfirmation": false
         }
@@ -293,13 +293,13 @@
       "lockfile": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "integrity": "sha512:catalog-compatible"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react",
+          "name": "@muxui/react",
           "version": "1.1.0",
           "integrity": "sha512:renderer-react-incompatible"
         }
@@ -307,36 +307,36 @@
       "installed": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "kind": "catalog",
           "fixture": "catalog-compatible",
-          "relativePath": "apps/consumer/node_modules/@core-ui/catalog",
+          "relativePath": "apps/consumer/node_modules/@muxui/catalog",
           "observedDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react",
+          "name": "@muxui/react",
           "version": "1.1.0",
           "kind": "renderer",
           "fixture": "renderer-react-incompatible",
-          "relativePath": "apps/consumer/node_modules/@core-ui/react",
+          "relativePath": "apps/consumer/node_modules/@muxui/react",
           "observedDigest": null
         }
       ],
       "caches": [],
       "request": {
         "bindings": [
-          "core:component:button#web.react"
+          "muxui:component:button#web.react"
         ],
         "cache": null
       },
       "expected": {
         "type": "error",
-        "code": "CORE_CATALOG_INCOMPATIBLE",
+        "code": "MUXUI_CATALOG_INCOMPATIBLE",
         "secondaryCodes": [],
         "nextCommand": {
-          "command": "pnpm --dir apps/consumer why @core-ui/react",
+          "command": "pnpm --dir apps/consumer why @muxui/react",
           "effect": "read-only",
           "requiresConfirmation": false
         }
@@ -363,7 +363,7 @@
       "lockfile": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "integrity": "sha512:catalog-compatible"
         }
@@ -371,27 +371,27 @@
       "installed": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "kind": "catalog",
           "fixture": "catalog-compatible",
-          "relativePath": "apps/consumer/node_modules/@core-ui/catalog",
+          "relativePath": "apps/consumer/node_modules/@muxui/catalog",
           "observedDigest": "sha256:7777777777777777777777777777777777777777777777777777777777777777"
         }
       ],
       "caches": [],
       "request": {
         "bindings": [
-          "core:component:button#web.react"
+          "muxui:component:button#web.react"
         ],
         "cache": null
       },
       "expected": {
         "type": "error",
-        "code": "CORE_CATALOG_INTEGRITY_MISMATCH",
+        "code": "MUXUI_CATALOG_INTEGRITY_MISMATCH",
         "secondaryCodes": [],
         "nextCommand": {
-          "command": "pnpm --dir apps/consumer why @core-ui/catalog",
+          "command": "pnpm --dir apps/consumer why @muxui/catalog",
           "effect": "read-only",
           "requiresConfirmation": false
         }
@@ -424,7 +424,7 @@
       "lockfile": [
         {
           "workspace": "apps/sibling",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "integrity": "sha512:catalog-newer"
         }
@@ -432,27 +432,27 @@
       "installed": [
         {
           "workspace": "apps/sibling",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "kind": "catalog",
           "fixture": "catalog-newer",
-          "relativePath": "apps/sibling/node_modules/@core-ui/catalog",
+          "relativePath": "apps/sibling/node_modules/@muxui/catalog",
           "observedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         }
       ],
       "caches": [],
       "request": {
         "bindings": [
-          "core:component:button#web.react"
+          "muxui:component:button#web.react"
         ],
         "cache": null
       },
       "expected": {
         "type": "error",
-        "code": "CORE_CATALOG_NOT_DECLARED",
+        "code": "MUXUI_CATALOG_NOT_DECLARED",
         "secondaryCodes": [],
         "nextCommand": {
-          "command": "pnpm --dir apps/consumer why @core-ui/catalog",
+          "command": "pnpm --dir apps/consumer why @muxui/catalog",
           "effect": "read-only",
           "requiresConfirmation": false
         }
@@ -479,13 +479,13 @@
       "lockfile": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "integrity": "sha512:catalog-compatible"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react",
+          "name": "@muxui/react",
           "version": "1.0.0",
           "integrity": "sha512:renderer-react-compatible"
         }
@@ -493,11 +493,11 @@
       "installed": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react",
+          "name": "@muxui/react",
           "version": "1.0.0",
           "kind": "renderer",
           "fixture": "renderer-react-compatible",
-          "relativePath": "apps/consumer/node_modules/@core-ui/react",
+          "relativePath": "apps/consumer/node_modules/@muxui/react",
           "observedDigest": null
         }
       ],
@@ -506,22 +506,22 @@
           "catalog": "catalog-newer",
           "version": "1.1.0",
           "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "relativePath": ".cache/core-ui/catalog-newer",
+          "relativePath": ".cache/muxui/catalog-newer",
           "provenanceVerified": true
         }
       ],
       "request": {
         "bindings": [
-          "core:component:button#web.react"
+          "muxui:component:button#web.react"
         ],
         "cache": null
       },
       "expected": {
         "type": "error",
-        "code": "CORE_CATALOG_NOT_INSTALLED",
+        "code": "MUXUI_CATALOG_NOT_INSTALLED",
         "secondaryCodes": [],
         "nextCommand": {
-          "command": "pnpm --dir apps/consumer why @core-ui/catalog",
+          "command": "pnpm --dir apps/consumer why @muxui/catalog",
           "effect": "read-only",
           "requiresConfirmation": false
         }
@@ -548,13 +548,13 @@
       "lockfile": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "integrity": "sha512:catalog-compatible"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "integrity": "sha512:catalog-newer"
         }
@@ -562,36 +562,36 @@
       "installed": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "kind": "catalog",
           "fixture": "catalog-compatible",
-          "relativePath": "apps/consumer/node_modules/.pnpm/catalog-compatible/node_modules/@core-ui/catalog",
+          "relativePath": "apps/consumer/node_modules/.pnpm/catalog-compatible/node_modules/@muxui/catalog",
           "observedDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "kind": "catalog",
           "fixture": "catalog-newer",
-          "relativePath": "apps/consumer/node_modules/.pnpm/catalog-newer/node_modules/@core-ui/catalog",
+          "relativePath": "apps/consumer/node_modules/.pnpm/catalog-newer/node_modules/@muxui/catalog",
           "observedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         }
       ],
       "caches": [],
       "request": {
         "bindings": [
-          "core:component:button#web.react"
+          "muxui:component:button#web.react"
         ],
         "cache": null
       },
       "expected": {
         "type": "error",
-        "code": "CORE_CATALOG_RESOLUTION_AMBIGUOUS",
+        "code": "MUXUI_CATALOG_RESOLUTION_AMBIGUOUS",
         "secondaryCodes": [],
         "nextCommand": {
-          "command": "pnpm --dir apps/consumer why @core-ui/catalog",
+          "command": "pnpm --dir apps/consumer why @muxui/catalog",
           "effect": "read-only",
           "requiresConfirmation": false
         }
@@ -618,13 +618,13 @@
       "lockfile": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "integrity": "sha512:catalog-compatible"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react",
+          "name": "@muxui/react",
           "version": "1.0.0",
           "integrity": "sha512:renderer-react-compatible"
         }
@@ -632,11 +632,11 @@
       "installed": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react",
+          "name": "@muxui/react",
           "version": "1.0.0",
           "kind": "renderer",
           "fixture": "renderer-react-compatible",
-          "relativePath": "apps/consumer/node_modules/@core-ui/react",
+          "relativePath": "apps/consumer/node_modules/@muxui/react",
           "observedDigest": null
         }
       ],
@@ -645,20 +645,20 @@
           "catalog": "catalog-compatible",
           "version": "1.0.0",
           "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "relativePath": ".cache/core-ui/catalog-compatible",
+          "relativePath": ".cache/muxui/catalog-compatible",
           "provenanceVerified": true
         },
         {
           "catalog": "catalog-newer",
           "version": "1.1.0",
           "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "relativePath": ".cache/core-ui/catalog-newer",
+          "relativePath": ".cache/muxui/catalog-newer",
           "provenanceVerified": true
         }
       ],
       "request": {
         "bindings": [
-          "core:component:button#web.react"
+          "muxui:component:button#web.react"
         ],
         "cache": {
           "version": "1.0.0",
@@ -689,13 +689,13 @@
       "caches": [],
       "request": {
         "bindings": [
-          "core:component:button#web.react"
+          "muxui:component:button#web.react"
         ],
         "cache": null
       },
       "expected": {
         "type": "error",
-        "code": "CORE_PROJECT_NOT_FOUND",
+        "code": "MUXUI_PROJECT_NOT_FOUND",
         "secondaryCodes": [],
         "nextCommand": {
           "command": "pnpm --dir . list --depth 0",
@@ -725,7 +725,7 @@
       "lockfile": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "integrity": "sha512:catalog-newer"
         }
@@ -733,11 +733,11 @@
       "installed": [
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "kind": "catalog",
           "fixture": "catalog-newer",
-          "relativePath": "apps/consumer/node_modules/@core-ui/catalog",
+          "relativePath": "apps/consumer/node_modules/@muxui/catalog",
           "observedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         }
       ],
@@ -749,10 +749,10 @@
       },
       "expected": {
         "type": "error",
-        "code": "CORE_QUERY_API_VERSION_UNSUPPORTED",
+        "code": "MUXUI_QUERY_API_VERSION_UNSUPPORTED",
         "secondaryCodes": [],
         "nextCommand": {
-          "command": "pnpm --dir apps/consumer why @core-ui/catalog",
+          "command": "pnpm --dir apps/consumer why @muxui/catalog",
           "effect": "read-only",
           "requiresConfirmation": false
         }
@@ -785,31 +785,31 @@
       "lockfile": [
         {
           "workspace": ".",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "integrity": "sha512:catalog-newer"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "integrity": "sha512:catalog-compatible"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react",
+          "name": "@muxui/react",
           "version": "1.0.0",
           "integrity": "sha512:renderer-react-compatible"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react-native",
+          "name": "@muxui/react-native",
           "version": "1.0.0",
           "integrity": "sha512:renderer-native-compatible"
         },
         {
           "workspace": "apps/sibling",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "integrity": "sha512:catalog-newer"
         }
@@ -817,47 +817,47 @@
       "installed": [
         {
           "workspace": ".",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "kind": "catalog",
           "fixture": "catalog-newer",
-          "relativePath": "node_modules/@core-ui/catalog",
+          "relativePath": "node_modules/@muxui/catalog",
           "observedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.0.0",
           "kind": "catalog",
           "fixture": "catalog-compatible",
-          "relativePath": "apps/consumer/node_modules/@core-ui/catalog",
+          "relativePath": "apps/consumer/node_modules/@muxui/catalog",
           "observedDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react",
+          "name": "@muxui/react",
           "version": "1.0.0",
           "kind": "renderer",
           "fixture": "renderer-react-compatible",
-          "relativePath": "apps/consumer/node_modules/@core-ui/react",
+          "relativePath": "apps/consumer/node_modules/@muxui/react",
           "observedDigest": null
         },
         {
           "workspace": "apps/consumer",
-          "name": "@core-ui/react-native",
+          "name": "@muxui/react-native",
           "version": "1.0.0",
           "kind": "renderer",
           "fixture": "renderer-native-compatible",
-          "relativePath": "apps/consumer/node_modules/@core-ui/react-native",
+          "relativePath": "apps/consumer/node_modules/@muxui/react-native",
           "observedDigest": null
         },
         {
           "workspace": "apps/sibling",
-          "name": "@core-ui/catalog",
+          "name": "@muxui/catalog",
           "version": "1.1.0",
           "kind": "catalog",
           "fixture": "catalog-newer",
-          "relativePath": "apps/sibling/node_modules/@core-ui/catalog",
+          "relativePath": "apps/sibling/node_modules/@muxui/catalog",
           "observedDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         }
       ],
@@ -866,14 +866,14 @@
           "catalog": "catalog-newer",
           "version": "1.1.0",
           "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "relativePath": ".cache/core-ui/catalog-newer",
+          "relativePath": ".cache/muxui/catalog-newer",
           "provenanceVerified": true
         }
       ],
       "request": {
         "bindings": [
-          "core:component:button#native.react-native",
-          "core:component:button#web.react"
+          "muxui:component:button#native.react-native",
+          "muxui:component:button#web.react"
         ],
         "cache": null
       },

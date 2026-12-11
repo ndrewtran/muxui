@@ -143,7 +143,8 @@ export function useMotionLifecycle({ isOpen, placement, triggerRef, property = '
     // RAC builds collections in a disconnected template copy. That copy must
     // not animate or complete the visible component's retained exit.
     if (!node || node.nodeType !== 1 || !node.isConnected) return undefined;
-    const disconnect = observeReducedMotion(node, triggerRef?.current, (reduced) => {
+    // The ref, so an open popup follows a trigger that is replaced or moved.
+    const disconnect = observeReducedMotion(node, triggerRef, (reduced) => {
       node.toggleAttribute('data-muxui-motion-reduced', reduced);
       if (!reduced) return;
       const controls = controlsRef.current;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import { runChild } from './support/child-process.mjs';
 
 test('client effects discard stale source, language, mode, and unmount completions and keep failures plain', () => {
   const script = `
@@ -44,7 +44,7 @@ test('client effects discard stale source, language, mode, and unmount completio
       assert.equal(document.querySelector('#root').textContent, '');
     } finally { restore(); }
   `;
-  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', script], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+  const result = runChild(process.execPath, ['--input-type=module', '--eval', script], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
@@ -61,6 +61,6 @@ test('Shiki loading failure returns plain output and retries the engine on a lat
     assert.equal(await highlightCodeDocuments(['const x = 1;'], 'typescript'), null);
     assert.ok(await highlightCodeDocuments(['const x = 1;'], 'typescript'));
   `;
-  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', script], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+  const result = runChild(process.execPath, ['--input-type=module', '--eval', script], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });

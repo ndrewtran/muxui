@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { browserEngines, launchBrowser } from './harness.mjs';
 import { focusedStop, measureBox, measurePageFit, openBlock, pageWidths, patternVariant, ringWalk, startVariantServer } from './pattern-probes.mjs';
+import { waitOutDialogRefocus } from './dialog-refocus.mjs';
 import { pollUntil, warmUpServer } from './grid-list-probes.mjs';
 
 // Cross-engine proof that the workspace navigation block, loaded from its canonical
@@ -430,6 +431,7 @@ for (const engine of browserEngines()) {
           // The workspace menu opens above the drawer, and choosing an item leaves the drawer open.
           await open.click();
           await dialog.waitFor();
+          await waitOutDialogRefocus(tab);
           const trigger = dialog.getByRole('button', { name: 'Sample workspace' });
           await trigger.click();
           const menu = tab.getByRole('menu');

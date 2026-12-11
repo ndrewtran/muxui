@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import manifest from '../.storybook/generated/manifest.mjs';
 import { selectedStorybookFamilies } from './storybook-family-selection.mjs';
 
-const proofModes = new Set(['story', 'component', 'theme', 'chrome', 'full']);
+const proofModes = new Set(['story', 'component', 'theme', 'full']);
 const pageIndex = manifest.pageIndex;
 
 function selectedStoryIds(environment) {
@@ -35,7 +35,6 @@ function selectionLabel({ proof, families, pages }) {
     const scope = families.length ? families.join(', ') : 'all consumer families';
     return `theme colour and contrast proof for ${scope} (${pages.length} pages)`;
   }
-  if (proof === 'chrome') return 'Storybook manager and docs chrome';
   if (proof === 'component') return `component families: ${families.join(', ')}`;
   return `story pages: ${pages.map(({ id }) => id).join(', ')}`;
 }
@@ -113,10 +112,6 @@ export function resolveStorybookPageSelection(environment = process.env) {
     }
     if (!pages.length) throw new Error('MUXUI_STORYBOOK_THEME_SELECTION_EMPTY: selected theme scope has no consumer pages');
     if (!families.length) families = [...new Set(pages.map(({ family }) => family))];
-  } else if (proof === 'chrome') {
-    if (familySelection !== null || requestedIds !== null) {
-      throw new Error('MUXUI_STORYBOOK_CHROME_FILTER_UNEXPECTED: chrome proof does not select stories');
-    }
   } else if (proof === 'full') {
     if (familySelection !== null || requestedIds !== null) {
       throw new Error('MUXUI_STORYBOOK_FULL_FILTER_UNEXPECTED: full package proof does not accept page filters');

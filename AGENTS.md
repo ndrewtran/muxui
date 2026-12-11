@@ -18,8 +18,9 @@ Read the nearest local `AGENTS.md` when one exists.
 
 - Author a fact once in its owner, then run `pnpm generate`. Never hand-edit
   generated output; fix the source the drift message names.
-- Path, generated-marker, slug and alias rules live in
-  `tooling/audits/repository-policy/repository-policy.json`.
+- Path and generated-marker rules live in
+  `tooling/audits/repository-policy/repository-policy.json`; the catalog
+  compiler keeps each component and pattern in its slug's directory.
 - Prerelease compatibility is current-only: remove superseded names and formats
   outright and update every caller. No aliases, coercions or migrators.
 - Shipped dependencies are pinned exactly; name a dependency by purpose, never
@@ -27,20 +28,39 @@ Read the nearest local `AGENTS.md` when one exists.
 
 ## Verification
 
-- `pnpm check`: changed packages plus dependents, with scoped generation. Narrow
-  it with `--package <name|path>`, `--component <family-or-slug>` or
-  `--files <path[,path]>`; `--dry-run` prints the plan.
+- `pnpm verify`: every test task, on this machine, against the committed HEAD
+  in a separate worktree. One run at a time per machine; a tree that already
+  passed returns at once. A pass records the tree and adds an empty
+  `Verified locally` commit. `pnpm verify --only <task>` runs named tasks in
+  this checkout and never records a pass; `--list` prints every task.
+- `pnpm check`: changed packages plus dependents, with scoped generation, for
+  the edit loop. Narrow it with `--package <name|path>`, `--component
+  <family-or-slug>` or `--files <path[,path]>`; `--dry-run` prints the plan.
 - `pnpm --filter <package> check`: one package's complete check.
 - `pnpm generate` and `pnpm generate:check` (repeated generation is a no-op).
 - `pnpm check:all`: the full graph. Use it for workspace configuration,
   dependency or release changes.
 - `pnpm release:prepare`: release preparation; never publishes.
 
-## CI habits
+## Before a pull request
 
-- Before a push, run one scoped check for what changed. CI runs every job on
-  every browser engine, so do not repeat that locally by habit.
-- Widen local proof only to reproduce a CI failure.
+- Every test passes on this machine before a pull request is opened or
+  updated: the session that pushes commits, merges `origin/main` and runs
+  `pnpm verify`, and every task passes in that one run. No task is retried.
+- A pass adds a `Verified locally` commit; the pre-push hook (copied into
+  the clone's hooks folder at `pnpm install`) refuses a tip without it or the
+  last fetched `main`, and CI's first job fails a pull request head without
+  it. Any new commit, a merge of main included, needs a new run.
+- When `pnpm verify` cannot pass, fix the failing task first in its own pull
+  request. `git push --no-verify` only backs up a branch with no PR.
+  `git config muxui.gate off` turns the gate off for a clone; see
+  `tooling/audits/repository-policy/README.md`, "The gate".
+- Lanes and subagents never run it. While working they run one scoped check
+  for what changed: `pnpm check`, or `pnpm verify --only <task>`.
+- Every test file or shard answers within two minutes; `pnpm verify` stops and
+  names one that does not. Reaching a limit is a failure: split the file, or
+  give a long list a `// ci-shards: n` header. Its summary lists the files over
+  target, the next to split.
 - Compare a failing job with the latest `main` run. A failure `main` already has
   is baseline: report it and keep its fix out of the change.
 - Browser tests wait on page state, never `networkidle`.
