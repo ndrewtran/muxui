@@ -93,7 +93,7 @@ test('a theme stylesheet refuses a token a density, motion or responsive block c
   assert.throws(() => compileThemeStylesheet(padded, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: .*semantic\.control\.padding-block/u);
   // Set to its comfortable default, the override still holds compact density at that value, so it is refused too.
   const comfortable = themeDocument('example-comfortable', { 'semantic.control.padding-inline': { type: 'dimension', unit: 'px', value: 14, relative: { value: 0.875, unit: 'rem' } } });
-  assert.throws(() => compileThemeStylesheet(comfortable, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.control\.padding-inline$/u);
+  assert.throws(() => compileThemeStylesheet(comfortable, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.control\.padding-inline in responsive$/u);
 });
 
 // #579: the stylesheet decides what it declares and what a mode block hides from the document compiled in every
@@ -148,7 +148,7 @@ test('a refusal for a token that reads what the document changed names the chang
   readsRing.tokens['semantic.surface.muted'].modes = { 'motion.reduced': { alias: 'semantic.focus.neutral-ring' } };
   validateFamily('token-source', readsRing);
   const ring = themeDocument('example-ring', { 'semantic.focus.neutral-ring': { type: 'color', unit: 'hex', value: '#6222aa' } });
-  assert.throws(() => compileThemeStylesheet(ring, { source: readsRing }), { message: 'MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic.surface.muted (reads semantic.focus.neutral-ring)' });
+  assert.throws(() => compileThemeStylesheet(ring, { source: readsRing }), { message: 'MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic.surface.muted (reads semantic.focus.neutral-ring) in motion.reduced' });
 });
 
 test('a valid focus colour edit compiles where a token reads the changed one only in a combination that does not change it', () => {

@@ -226,14 +226,18 @@ function sameValue(left, right) {
   return JSON.stringify(canonicalize(left)) === JSON.stringify(canonicalize(right));
 }
 
-// The checks a document must pass before it is compiled; returns its Scale generation, or null without Scale inputs.
-function checkDocument(document, source, scale) {
+// A document's own fields and its source, checked on every call, cached or not.
+function checkHeader(document, source) {
   assertKeys(document, DOCUMENT_KEYS, 'document');
   if (document.schema !== 'muxui-theme-authoring-v1') throw new TypeError('MUXUI_THEME_SCHEMA_INVALID');
   if (typeof document.id !== 'string' || !/^muxui:theme:[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(document.id)) throw new TypeError('MUXUI_THEME_ID_INVALID');
   if (document.source !== 'muxui:token:default-theme') throw new TypeError('MUXUI_THEME_SOURCE_INVALID');
   if (document.tokenContractVersion !== TOKEN_CONTRACT_VERSION) throw contractError('document', document.tokenContractVersion, TOKEN_CONTRACT_VERSION, '. See the token contract migration guide.');
   assertSource(source, document);
+}
+
+// The checks past the header a document must pass before it is compiled; returns its Scale generation, or null without Scale inputs.
+function checkDocument(document, source, scale) {
   assertKeys(document.modes, MODE_AXES, 'document.modes');
   for (const axis of MODE_AXES) {
     if (!Array.isArray(document.modes[axis]) || document.modes[axis].length < 1 || new Set(document.modes[axis]).size !== document.modes[axis].length || document.modes[axis].some((value) => typeof value !== 'string')) throw new TypeError(`MUXUI_THEME_MODES_INVALID: ${axis}`);
@@ -290,16 +294,21 @@ function branchSignatures(source) {
   return (modes) => branched.map((definition) => MODE_AXES.map((axis) => `${axis}.${modes[axis]}`).find((key) => Object.hasOwn(definition.modes, key)) ?? '').join('|');
 }
 
-// Where a failure was found: the mode values that differ from the source's defaults.
+// The mode values of a combination that differ from the source's defaults.
+function changedModes(source, modes) {
+  return MODE_AXES.filter((axis) => modes[axis] !== source.theme.defaultModes[axis]).map((axis) => `${axis}.${modes[axis]}`);
+}
+// Where a failure was found, or nothing in the default modes.
 function inModes(source, modes) {
-  const named = MODE_AXES.filter((axis) => modes[axis] !== source.theme.defaultModes[axis]).map((axis) => `${axis}.${modes[axis]}`);
+  const named = changedModes(source, modes);
   return named.length === 0 ? '' : ` in ${named.join(', ')}`;
 }
 
 // The compiler's failure, naming the combination it was found in. A cycle is reported as its loop alone, starting at the
-// page colour where the loop passes through it.
+// page colour where the loop passes through it, and says which token in it is derived from the page colour.
 function graphFail(source, modes) {
-  const { ground } = source.theme.scale.surfaces;
+  const { ground, layers } = source.theme.scale.surfaces;
+  const opaques = Object.values(layers).map(({ opaque }) => opaque);
   return (code, message, details) => {
     let text = message;
     if (code === 'MUXUI_TOKEN_ALIAS_CYCLE' && Array.isArray(details?.cycle)) {
@@ -307,9 +316,41 @@ function graphFail(source, modes) {
       const start = Math.max(0, loop.indexOf(ground));
       const path = [...loop.slice(start), ...loop.slice(0, start)];
       text = `token alias cycle: ${[...path, path[0]].join(' -> ')}`;
+      if (details.derived) text += ` (${details.derived} is ${opaques.includes(details.derived) ? 'composed on' : 'fitted over'} the page colour)`;
     }
     throw new TypeError(`${code}: ${text}${inModes(source, modes)}`);
   };
+}
+
+/*
+ * Preparing compiles every combination, and an editor validates, serializes and previews one document per change, often
+ * as copies that differ only in id. So the last few documents prepared against each source are kept, matched by value
+ * apart from the id (which nothing prepared reads), and only a document that prepared without error is kept. The header,
+ * id included, is checked on every call. A source is matched by identity, so a caller edits a copy of a source, never the
+ * source it has already compiled against.
+ */
+const preparedDocuments = new WeakMap();
+const PREPARED_LIMIT = 4;
+function prepareDocument(document, source, scale) {
+  checkHeader(document, source);
+  const recent = preparedDocuments.get(source) ?? [];
+  const hit = recent.find((entry) => sameDocument(entry.document, document));
+  if (hit) return hit.prepared;
+  const prepared = prepareCombinations(document, source, scale);
+  // A copy, so a caller that edits its document in place afterwards misses rather than reading a stale result.
+  preparedDocuments.set(source, [{ document: structuredClone(document), prepared }, ...recent].slice(0, PREPARED_LIMIT));
+  return prepared;
+}
+function sameDocument(kept, document) {
+  const keys = Object.keys(document);
+  return keys.length === Object.keys(kept).length && keys.every((key) => key === 'id' || (Object.hasOwn(kept, key) && identical(kept[key], document[key])));
+}
+// Deep equality of plain JSON-like values, with every own key counted, so a key whose value is undefined still differs.
+function identical(left, right) {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every((key) => Object.hasOwn(right, key) && identical(left[key], right[key]));
 }
 
 /*
@@ -320,7 +361,7 @@ function graphFail(source, modes) {
  * A fitted surface reads the page colour by value even where its recipe does not (a layer is a tint over transparent),
  * so a page colour that reads one, in a combination's compiled graph, is a cycle too.
  */
-function prepareDocument(document, source, scale) {
+function prepareCombinations(document, source, scale) {
   const generated = checkDocument(document, source, scale);
   const signature = branchSignatures(source);
   const { ground } = source.theme.scale.surfaces;
@@ -364,7 +405,7 @@ function modeKey(modes) { return MODE_AXES.map((axis) => modes[axis]).join('.');
 function assertPageReadsNoDerived(graph, ground, derived, fail) {
   const visited = new Set();
   const walk = (id, path) => {
-    if (derived.includes(id)) fail('MUXUI_TOKEN_ALIAS_CYCLE', '', { cycle: [...path, id, ground] });
+    if (derived.includes(id)) fail('MUXUI_TOKEN_ALIAS_CYCLE', '', { cycle: [...path, id, ground], derived: id });
     if (visited.has(id)) return;
     visited.add(id);
     for (const next of graph.dependencies[id] ?? []) walk(next, [...path, id]);
@@ -451,6 +492,8 @@ function channelContrast(left, right) {
 
 // The lowest contrast against the ground of a tint at `weight` over it: the exact composite, that composite rounded to
 // bytes as it is painted, and the composite of a hex that carries the weight as its alpha byte (a layer's native value).
+// These three paint models are what the track's contrast floor guarantees. A 2D canvas in Chromium, Firefox and WebKit
+// composites in premultiplied bytes, a fourth model that can land a byte nearer the page colour, under the floor.
 function paintedContrast(tint, ground, weight) {
   const composite = (alpha) => [0, 1, 2].map((index) => tint[index] * alpha + ground[index] * (1 - alpha));
   return Math.min(...[composite(weight), composite(weight).map(Math.round), composite(Math.round(weight * 255) / 255).map(Math.round)].map((color) => channelContrast(color, ground)));
@@ -834,30 +877,34 @@ function readsOf(graph, id, found = new Set()) {
   return found;
 }
 
-/*
- * The tokens each mode block of the default stylesheet (styles.css, from packages/react/src/generate.mjs) declares,
- * mirroring that generator: per motion and density value, the tokens whose declaration that value changes (the first
- * value takes every other value's changes) and everything that reads them, and the responsive block's tokens. A block
- * declares them from the default theme's recipes on any element carrying its attribute.
+/**
+ * The tokens each mode block of the default stylesheet (`styles.css`) declares, keyed `axis.value` and `responsive`. Per
+ * value of each axis: the tokens whose declaration that value changes from the default modes (the first value takes every
+ * other value's changes, so switching back resets them), and every token that reads one in any of the axis's graphs. The
+ * responsive block: the tokens responsive sizing changes, and what reads them. A block declares them from the default
+ * theme's recipes on any element carrying its attribute. packages/react/src/generate.mjs writes the blocks from this, and
+ * compileThemeStylesheet reads it to find the tokens those blocks would override.
+ *
+ * @param {object} source the canonical token source
+ * @param {(modes: object, responsive: boolean) => { tokens: object, dependencies: object }} graphOf the source compiled in a full set of modes
+ * @param {string[]} [axes] the axes that have blocks
+ * @returns {Map<string, Set<string>>}
  */
-function modeBlockTokens(source, graphOf) {
-  const { modeAxes } = source.theme;
-  const base = graphOf(source.theme.defaultModes, false);
+export function modeBlockTokens(source, graphOf, axes = ['motion', 'density']) {
+  const { modeAxes, defaultModes } = source.theme;
+  const base = graphOf(defaultModes, false);
   const declarations = (graph, id) => cssDeclaration(graph.tokens[id], graph.dependencies);
   const changes = (graph) => Object.keys(base.tokens).filter((id) => declarations(graph, id) !== declarations(base, id));
   const blocks = new Map();
-  for (const axis of ['motion', 'density']) {
-    const variants = modeAxes[axis].map((value) => [value, graphOf({ ...source.theme.defaultModes, [axis]: value }, false)]);
+  for (const axis of axes) {
+    const variants = modeAxes[axis].map((value) => [value, graphOf({ ...defaultModes, [axis]: value }, false)]);
     const rest = variants.slice(1).flatMap(([, graph]) => changes(graph));
     const graphs = [base, ...variants.map(([, graph]) => graph)];
     for (const [index, [value, graph]] of variants.entries()) blocks.set(`${axis}.${value}`, dependentClosure(index === 0 ? rest : changes(graph), graphs));
   }
-  const responsive = graphOf(source.theme.defaultModes, true);
+  const responsive = graphOf(defaultModes, true);
   blocks.set('responsive', dependentClosure(changes(responsive), [base, responsive]));
-  return (modes, isResponsive) => new Set([
-    ...(blocks.get(`motion.${modes.motion}`) ?? []), ...(blocks.get(`density.${modes.density}`) ?? []),
-    ...(isResponsive ? blocks.get('responsive') : []),
-  ]);
+  return blocks;
 }
 
 /**
@@ -874,8 +921,9 @@ function modeBlockTokens(source, graphOf) {
  * token that reads one of those in that combination. A declared token is
  * refused as hidden where its block's value is not the document's in some
  * combination of the other modes, or where a mode block of the default
- * stylesheet would declare it with another value; a refused token the document
- * does not set names the tokens it set that it reads.
+ * stylesheet would declare it with another value. A refused token is named with
+ * the first combination it was found hidden in and, where the document does not
+ * set it, the tokens the document set that it reads.
  * `scope` defaults to `[data-muxui-theme='<slug>']` from the document id.
  * Returns the layered `css`, the bare `body` of four blocks, the declared
  * `tokenIds` and the compiler's `diagnostics` for every state.
@@ -898,7 +946,10 @@ export function compileThemeStylesheet(document, { source, scope } = {}) {
   const documentGraph = (combination, responsive) => (responsive
     ? cached(`document ${combination.modes.colorScheme} ${prepared.signature(combination.modes)}`, () => compilePureTokenGraph(source, { modes: combination.modes, responsive, overrides: combination.overrides, allowReferenceOverrides: true }))
     : combination.graph);
-  const activeBlocks = modeBlockTokens(source, defaultGraph);
+  const modeBlocks = modeBlockTokens(source, defaultGraph);
+  const activeBlocks = (modes, responsive) => new Set([
+    ...modeBlocks.get(`motion.${modes.motion}`), ...modeBlocks.get(`density.${modes.density}`), ...(responsive ? modeBlocks.get('responsive') : []),
+  ]);
   const cases = [...prepared.combinations.values()].flatMap((combination) => [false, true].map((responsive) => ({
     ...combination, responsive, defaults: defaultGraph(combination.modes, responsive), document: documentGraph(combination, responsive),
     state: states.find(({ colorScheme, contrast }) => colorScheme === combination.modes.colorScheme && contrast === combination.modes.contrast),
@@ -924,17 +975,19 @@ export function compileThemeStylesheet(document, { source, scope } = {}) {
     for (const id of tokenIds) {
       if (hidden.has(id)) continue;
       const expected = item.document.tokens[id];
-      if (differs(expected, item.state.tokens[id]) || (active.has(id) && differs(expected, inBlock.tokens[id]))) hidden.set(id, item.document);
+      if (differs(expected, item.state.tokens[id]) || (active.has(id) && differs(expected, inBlock.tokens[id]))) hidden.set(id, item);
     }
   }
   if (hidden.size > 0) {
-    // Name a hidden token only where it does not read another hidden one, with the tokens the document set that it reads.
-    const named = [...hidden].filter(([id, graph]) => ![...readsOf(graph, id)].some((read) => hidden.has(read)))
-      .map(([id, graph]) => {
+    // Name a hidden token only where it does not read another hidden one, with the tokens the document set that it reads
+    // and the first combination it was found hidden in.
+    const named = [...hidden].filter(([id, { document: graph }]) => ![...readsOf(graph, id)].some((read) => hidden.has(read)))
+      .map(([id, { document: graph, modes, responsive }]) => {
         const set = Object.hasOwn(document.overrides, id) ? [] : [...readsOf(graph, id)].filter((read) => Object.hasOwn(document.overrides, read)).sort();
-        return set.length > 0 ? `${id} (reads ${set.join(', ')})` : id;
+        const where = [...changedModes(source, modes), ...(responsive ? ['responsive'] : [])];
+        return `${id}${set.length > 0 ? ` (reads ${set.join(', ')})` : ''} in ${where.length > 0 ? where.join(', ') : 'the default modes'}`;
       }).sort((left, right) => left.localeCompare(right));
-    throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${named.join(',')}`);
+    throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${named.join('; ')}`);
   }
   // A transition is several declarations, which this one-declaration-per-token form cannot carry.
   const unsupported = tokenIds.filter((id) => source.tokens[id].type === 'transition');

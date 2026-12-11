@@ -482,7 +482,7 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     assert.deepEqual(await settingsIn(page), importedSettings, 'a rejected import changes nothing');
     // A page colour that reads raised, which is fitted over the page colour, is circular: the import is refused by name.
     const circularPage = { 'semantic.surface.background': { type: 'color', unit: 'hex', value: '#ffffff', mix: { space: 'srgb', token: 'semantic.surface.raised', color: '#000000', weight: 1 } } };
-    const cycle = 'MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> semantic.surface.raised -> semantic.surface.background';
+    const cycle = 'MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> semantic.surface.raised -> semantic.surface.background (semantic.surface.raised is fitted over the page colour)';
     await page.locator('input[type=file]').setInputFiles({ name: 'circular.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, overrides: { ...document.overrides, ...circularPage } })) });
     await page.getByRole('status').filter({ hasText: `Import rejected: ${cycle}` }).waitFor();
     assert.deepEqual(await settingsIn(page), importedSettings, 'a circular import changes nothing');

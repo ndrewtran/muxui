@@ -135,8 +135,9 @@ canonical source through `{ source }`:
   resolved. A declared token whose block value is not the document's in some
   combination, or that a motion, density or responsive block of `styles.css`
   would declare with another value, is refused
-  (`MUXUI_THEME_STYLESHEET_MODE_HIDDEN`, naming for a token the document does
-  not set the tokens it set that it reads). Returns `{ css, body, tokenIds,
+  (`MUXUI_THEME_STYLESHEET_MODE_HIDDEN`, naming the combination each token was
+  found hidden in and, for a token the document does not set, the tokens it set
+  that it reads). Returns `{ css, body, tokenIds,
   diagnostics }`; React's build joins each preset's light blocks and gathers
   every preset's dark blocks into one dark scope.
 
