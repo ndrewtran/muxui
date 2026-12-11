@@ -18,8 +18,9 @@ Read the nearest local `AGENTS.md` when one exists.
 
 - Author a fact once in its owner, then run `pnpm generate`. Never hand-edit
   generated output; fix the source the drift message names.
-- Path, generated-marker, slug and alias rules live in
-  `tooling/audits/repository-policy/repository-policy.json`.
+- Path and generated-marker rules live in
+  `tooling/audits/repository-policy/repository-policy.json`; the catalog
+  compiler keeps each component and pattern in its slug's directory.
 - Prerelease compatibility is current-only: remove superseded names and formats
   outright and update every caller. No aliases, coercions or migrators.
 - Shipped dependencies are pinned exactly; name a dependency by purpose, never

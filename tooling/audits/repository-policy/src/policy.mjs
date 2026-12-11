@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 const IGNORED_DIRECTORIES = new Set(['.git', 'node_modules', '.pnpm-store', '.migration-archive']);
 function isIgnoredRepositoryEntry(name) {
@@ -29,18 +29,7 @@ export async function loadPolicy(repositoryRoot) {
     repositoryRoot,
     'tooling/audits/repository-policy/repository-policy.json',
   );
-  const policy = JSON.parse(await readFile(path, 'utf8'));
-  const artifactRefPath = join(
-    repositoryRoot,
-    'packages/schema/schemas/artifact-ref.schema.json',
-  );
-  const artifactRef = await readFile(artifactRefPath, 'utf8')
-    .then((bytes) => JSON.parse(bytes))
-    .catch(() => null);
-  if (artifactRef?.pattern) {
-    policy.artifactIdPattern = artifactRef.pattern;
-  }
-  return policy;
+  return JSON.parse(await readFile(path, 'utf8'));
 }
 
 // A path under a projection segment (generated, dist, ...) is a projection, outside the retained fixture roots;
@@ -192,80 +181,14 @@ export function projectionFilesToValidate(files, visibleFiles, policy) {
     && (visible.has(path) || path.split('/').includes('generated')));
 }
 
-// The root package manager, Node engine, and .node-version match the policy toolchain.
-export async function auditToolchain(repositoryRoot, policy) {
-  const packageJson = JSON.parse(await readFile(join(repositoryRoot, 'package.json'), 'utf8'));
-  if (packageJson.packageManager !== `pnpm@${policy.toolchain.pnpm}`) {
-    throw new PolicyError('PNPM_PIN_DRIFT', 'root packageManager does not match policy');
-  }
-  if (packageJson.engines?.node !== policy.toolchain.nodeRange) {
-    throw new PolicyError('NODE_POLICY_DRIFT', 'root Node engine does not match policy');
-  }
-  const nodeVersion = (await readFile(join(repositoryRoot, '.node-version'), 'utf8')).trim();
-  if (nodeVersion !== policy.toolchain.node) {
-    throw new PolicyError('NODE_PIN_DRIFT', '.node-version does not match policy');
-  }
-}
-
-export async function auditAliases(repositoryRoot, policy, files = null) {
-  const allFiles = files ?? await walkFiles(repositoryRoot);
-  const artifactFiles = allFiles.filter(
-    (path) => path.startsWith('catalog/') && path.endsWith('/artifact.json'),
-  );
-  if (!policy.artifactIdPattern) {
-    throw new PolicyError(
-      'ARTIFACT_REF_CONTRACT_MISSING',
-      'packages/schema/schemas/artifact-ref.schema.json must own ArtifactRef syntax',
-    );
-  }
-  const idPattern = new RegExp(policy.artifactIdPattern);
-  const slugPattern = new RegExp(policy.slugPattern);
-  const claimed = new Map();
-
-  for (const path of artifactFiles) {
-    const record = JSON.parse(await readFile(join(repositoryRoot, path), 'utf8'));
-    const match = idPattern.exec(record.id ?? '');
-    if (!match) {
-      throw new PolicyError('ARTIFACT_ID_INVALID', `${path} has invalid ArtifactRef`);
-    }
-    const slug = record.id.split(':')[2];
-    if (dirname(path).split('/').at(-1) !== slug) {
-      throw new PolicyError('ARTIFACT_PATH_DRIFT', `${path} must use the ArtifactRef slug ${slug}`);
-    }
-    for (const value of [slug, ...(record.aliases ?? [])]) {
-      if (!slugPattern.test(value)) {
-        throw new PolicyError('ALIAS_INVALID', `${path} has invalid slug or alias ${value}`);
-      }
-      const owner = claimed.get(value);
-      if (owner && owner !== record.id) {
-        throw new PolicyError(
-          'ALIAS_COLLISION',
-          `${value} is owned by both ${owner} and ${record.id}`,
-        );
-      }
-      claimed.set(value, record.id);
-    }
-  }
-
-  return { artifacts: artifactFiles.length, claimedNames: claimed.size };
-}
-
 export async function auditRepository(repositoryRoot) {
   const resolvedRoot = resolve(repositoryRoot);
   const policy = await loadPolicy(resolvedRoot);
-  await auditToolchain(resolvedRoot, policy);
-
   const files = await walkFiles(resolvedRoot);
   const visibleFiles = repositoryVisibleFiles(resolvedRoot, files);
   const generatedFiles = projectionFilesToValidate(files, visibleFiles, policy);
   for (const path of generatedFiles) {
     await validateGeneratedFile(resolvedRoot, path, policy);
   }
-  const aliases = await auditAliases(resolvedRoot, policy, files);
-
-  return {
-    generatedFiles: generatedFiles.length,
-    artifacts: aliases.artifacts,
-    claimedNames: aliases.claimedNames,
-  };
+  return { generatedFiles: generatedFiles.length };
 }

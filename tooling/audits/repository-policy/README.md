@@ -1,8 +1,8 @@
 # Repository policy audit
 
-This package owns Mux UI's deterministic repository-policy checks: the toolchain
-pins, generated output, and artifact naming (`src/cli.mjs`), the root task
-runner, and release preparation and publication.
+This package owns Mux UI's repository policy: generated-output markers and
+generation identity, the root task runner, and release preparation and
+publication.
 
 ## Root tasks
 
@@ -39,20 +39,23 @@ check; a full check runs the forced full Storybook audit.
 ## CI
 
 `.github/workflows/ci.yml` runs the same fixed jobs on every pull request, push
-to `main`, manual dispatch, and weekly schedule. Each job installs, generates
-every package in dependency order, then runs its own commands:
+to `main`, and manual dispatch. One `generate` job installs, generates every
+package in dependency order, fails unless the tree is still clean (`git diff
+--exit-code` and an empty `git status --porcelain --untracked-files=all`), and
+uploads the git-ignored output as one tar. Every other job needs it: each
+installs, unpacks that tar, then runs its own commands:
 
 | Job | Commands |
 |---|---|
-| `packages` | schema, tokens, catalog, and tooling `check`, then the Tailwind consumer fixture's isolated install and `check` |
+| `packages` | schema, tokens, catalog, and tooling `test`, then the Tailwind consumer fixture's isolated install and `check` |
 | `apps` | docs, react-playground, and scale `check`, then root `pnpm generate:check` as its own step |
 | `tooling` | repository-policy and figma `check` |
-| `react` | the `@muxui/react` check: unit tests and `tsc` |
+| `react` | the `@muxui/react` `test`: unit tests and `tsc` |
 | `browser <engine> <n>/2` | the cross-engine React browser tests in Chromium, Firefox, or WebKit |
 | `browser chromium-only <n>/3` | every other React browser test |
 | `browser scale` | Scale's `check:browser` and `check:browser:docs` |
 | `storybook-a11y` | `test/storybook-a11y.test.mjs`, the full audit |
-| `storybook` | Storybook `generate:check`, then every other top-level Storybook test |
+| `storybook` | every other top-level Storybook test |
 | `node-26-consumer` | `src/release-prepare.mjs` packs the release candidate on the toolchain's Node 24, then on Node 26.13.1 `src/release-node-consumer.mjs` installs the four tarballs with React into clean npm and pnpm projects, engine-strict, imports every entry, server-renders React, and runs `muxui --help` |
 
 `src/browser-test-files.mjs` lists the React browser tests: a file that calls
@@ -61,16 +64,25 @@ Chromium-only. Each job passes its list to `node --test --test-concurrency=1
 --test-shard=<n>/<total>`, which sorts the files and keeps every n-th, so the
 shards of a list never overlap and together run all of it. Chromium uses the
 runner's Chrome; Firefox and WebKit run in Playwright's container image, which
-has their builds and system libraries, inside a 30-minute job, and a test holds
-the image tag to the `playwright-core` version `packages/react` pins. The
-Storybook jobs run with `MUXUI_STORYBOOK_AUDIT_EVENT=check:all`,
-`MUXUI_STORYBOOK_AUDIT_FORCE=1`, and no family or story selection. Check steps
-are limited to 20 minutes.
+has their builds and system libraries, and a test holds the image tag to the
+`playwright-core` version `packages/react` pins. The Storybook jobs run with
+`MUXUI_STORYBOOK_AUDIT_EVENT=check:all`, `MUXUI_STORYBOOK_AUDIT_FORCE=1`, and no
+family or story selection.
 
-The aggregate `check` job passes only when every job passed; a failed,
-cancelled, or skipped job fails it. The job names are `CI_JOBS` in
-`src/release-lineage.mjs`, which the release dry run requires (see below), and a
-test holds that list to the workflow.
+Each job's time limit is its slowest time less its Generate step, times 1.25,
+rounded up to a whole minute, with a floor of 3 minutes. The sample is the last
+40 successful runs of the workflow (26 pull requests and 14 pushes to `main`,
+2026-12-06 to 2026-12-10, each job's latest attempt), when every job still
+generated for itself and restored a pnpm store cache. The `generate` job takes
+the slowest time from a job's start to the end of its Generate step.
+`node-26-consumer` leaves out one run, whose branch had an extra eight-minute
+step the workflow does not have. These are interim limits: they fall to two
+minutes when the jobs are split.
+
+The aggregate `check` job passes only when `generate` and every other job
+passed; a failed, cancelled, or skipped job fails it. The job names other than
+`generate` are `CI_JOBS` in `src/release-lineage.mjs`, which the release dry run
+requires (see below), and a test holds that list to the workflow.
 
 ## Release preparation and lineage
 

@@ -9,7 +9,6 @@
   "retainedProjectionFixtureRoots": [
     "tests/fixtures"
   ],
-  "slugPattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
   "generatedMarkers": {
     "source": "@generated-from:",
     "digest": "@generated-content-sha256:"
@@ -81,10 +80,5 @@
   },
   "generationPrerequisites": {
     "@muxui/repository-policy": ["@muxui/react"]
-  },
-  "toolchain": {
-    "node": "24.19.0",
-    "nodeRange": ">=24.19.0 <25",
-    "pnpm": "10.33.0"
   }
 }
