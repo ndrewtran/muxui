@@ -349,7 +349,7 @@ function compileSet(resolved, measured, tokens) {
       }
       const has = (group) => part.bind.includes(group);
       let borders;
-      const direction = layout.direction;
+      const direction = typeof layout.direction === 'function' ? layout.direction(variant) : layout.direction;
       node.layout = {
         mode: direction ?? 'NONE',
         ...(direction ? {
@@ -387,7 +387,9 @@ function compileSet(resolved, measured, tokens) {
           }));
         }
       }
-      if ((has('padding') || layout.paddingFrom) && direction) {
+      // A margin wrapper pads by the element's margins.
+      const box = layout.marginAsPadding ? 'margin' : 'padding';
+      if ((has(box) || layout.paddingFrom) && direction) {
         const padding = {};
         for (const side of ['top', 'right', 'bottom', 'left']) {
           const field = `padding${side[0].toUpperCase()}${side.slice(1)}`;
@@ -412,8 +414,8 @@ function compileSet(resolved, measured, tokens) {
             note(id, field, 'derived', 'CSS derives vertical padding from the bound min height; Figma centres content within that min height instead.');
             continue;
           }
-          if (!has('padding')) continue;
-          const resolvedPadding = number(id, field, value(id, `padding-${side}`));
+          if (!has(box)) continue;
+          const resolvedPadding = number(id, field, value(id, `${box}-${side}`));
           if (resolvedPadding && !('value' in resolvedPadding && resolvedPadding.value === 0)) padding[side] = resolvedPadding;
         }
         if (Object.keys(padding).length) node.padding = padding;
@@ -453,7 +455,9 @@ function compileSet(resolved, measured, tokens) {
           }
           // A fluid root has no container in Figma; it gets the anatomy's fixed
           // preview width, never a measured one, which depends on text shaping.
-          if (measuredSize.kind === 'literal' && measuredSize.value === '100%' && field === 'width') {
+          // A block root with no declared width fills its container too.
+          const autoWidth = !parentLayout && layout.previewWidth && (measuredSize.kind === 'none' || (measuredSize.kind === 'literal' && measuredSize.value === 'auto'));
+          if (field === 'width' && (autoWidth || (measuredSize.kind === 'literal' && measuredSize.value === '100%'))) {
             if (!layout.previewWidth) throw new Error(`MUXUI_FIGMA_COMPONENTS_FLUID_WIDTH: ${key} ${id} fills its container; declare layout.previewWidth in the anatomy`);
             note(id, field, 'literal', 'CSS fills its container at 100% width; Figma uses the anatomy\'s fixed preview width.', `${layout.previewWidth}px`);
             node.width = { value: layout.previewWidth };

@@ -7,7 +7,7 @@ import { loadAnatomySources, partPresent, resolveAnatomy } from '../src/anatomy.
 import { LIBRARY_EXCEPTIONS, isValueField } from '../src/library-exceptions/index.mjs';
 import { applyExceptions } from '../src/library-snapshot.mjs';
 import { compareValues, valuesFromSpec } from '../src/library-values.mjs';
-import { loadTokenSource, measureFamilies } from '../src/measure.mjs';
+import { DEFAULT_MODE, loadTokenSource, measureFamilies } from '../src/measure.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
 
 // Flip to true once the records draw the library: a family with a record then fails on any value difference.
@@ -27,7 +27,8 @@ test('the generator draws the library\'s default variants', { skip: !process.env
       sets.push({ ...resolved, anatomy: { ...resolved.anatomy, properties, preview: [] }, variants: [variant] });
     }
   }
-  const measurements = await measureFamilies(sets, { isolate: true });
+  // Figma's default modes only: whether other modes agree is the mode audit's question.
+  const measurements = await measureFamilies(sets, { isolate: true, modes: [DEFAULT_MODE] });
   const { source } = await loadTokenSource();
   const exported = compileFigmaExport({ source });
   const failures = new Map();

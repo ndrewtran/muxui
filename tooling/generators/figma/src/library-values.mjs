@@ -131,6 +131,8 @@ export function valuesFromSpec({ resolvedSets, spec, measurements, exported }) {
       sizing: [fixed('width') ? 'FIXED' : 'HUG', fixed('height') ? 'FIXED' : 'HUG'],
       width: round(number(node.width) ?? rect?.width),
       height: round(number(node.height) ?? rect?.height),
+      // Sizes taken from the rendered fixture depend on its sample text.
+      rendered: { width: node.width === undefined, height: node.height === undefined },
     };
     const bindings = Object.fromEntries(layerBindings(node, context).filter(({ bindings }) => bindings).map(({ path, bindings }) => [path.join(' > '), bindings]));
     (families[resolved.family] ??= []).push({ name: resolved.name, layout, bindings });
@@ -150,7 +152,9 @@ function librarySet(set) {
 /**
  * Value differences per set present on both sides: `layout.direction`,
  * `layout.gap`, `layout.padding`, `layout.sizing`, `layout.width` and
- * `layout.height` (sizes within 1 px, reported to the whole pixel), then
+ * `layout.height` (sizes within 1 px, reported to the whole pixel; a size
+ * the generator takes from the rendered sample text is compared only with a
+ * library size that hugs too), then
  * `bindings` for the root layer and `bindings:<path>` for each other layer,
  * with each side's value (null when absent). Sets only one side has are
  * structure differences, left out here.
@@ -172,7 +176,9 @@ export function compareValues(plan, snapshot, { families = Object.keys(plan.fami
       const padding = [wantLayout.padding ?? [], haveLayout.padding ?? []];
       if (padding[0].length !== padding[1].length || padding[0].some((value, index) => !near(value, padding[1][index], 0.01))) add('layout.padding', wantLayout.padding, haveLayout.padding);
       if (JSON.stringify(wantLayout.sizing ?? null) !== JSON.stringify(haveLayout.sizing ?? null)) add('layout.sizing', wantLayout.sizing, haveLayout.sizing);
-      for (const field of ['width', 'height']) {
+      for (const [axis, field] of ['width', 'height'].entries()) {
+        // A size the library fixes by hand and the generator only renders from sample text is not compared: sizing differs, or the frame has no auto layout.
+        if (haveLayout.rendered?.[field] && wantLayout.sizing?.[axis] === 'FIXED') continue;
         if (!near(wantLayout[field], haveLayout[field], 1)) add(`layout.${field}`, wantLayout[field] === undefined ? null : Math.round(wantLayout[field]), haveLayout[field] === undefined ? null : Math.round(haveLayout[field]));
       }
       for (const path of [...new Set([...Object.keys(want.bindings), ...Object.keys(generated.bindings)])].sort()) {

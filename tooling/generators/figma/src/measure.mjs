@@ -234,7 +234,7 @@ export function styleContext(matched, { depth, pseudo, sources, at = 'part', lay
  * Returns their measurement records in order and the glyphs they draw.
  * @param {import('playwright-core').CDPSession} cdp
  */
-async function measureVariants(cdp, resolved, variants, tokens, sources) {
+async function measureVariants(cdp, resolved, variants, tokens, sources, modes) {
   const { key: setKey, anatomy } = resolved;
   const rootPart = anatomy.parts[0];
   const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
@@ -248,24 +248,28 @@ async function measureVariants(cdp, resolved, variants, tokens, sources) {
   // mode. `matched` keeps one matched-styles payload per element for the
   // variant and mode: the call is slow, as it carries the whole theme.
   const measureElement = async (wrapper, selector, pseudo, longhands, at, matched) => {
-    const nodeId = await query(wrapper, selector);
-    if (!nodeId) throw new Error(`MUXUI_FIGMA_COMPONENTS_PART_MISSING: ${at.family} ${at.variant} part ${at.part} matches nothing for ${selector}`);
+    const found = await query(wrapper, selector);
+    if (!found) throw new Error(`MUXUI_FIGMA_COMPONENTS_PART_MISSING: ${at.family} ${at.variant} part ${at.part} matches nothing for ${selector}`);
+    // An input's placeholder is an element in its user-agent shadow root, which CDP does not list as a pseudo-element.
+    const nodeId = pseudo === 'placeholder' ? await placeholderNode(found, at) : found;
+    if (pseudo === 'placeholder') pseudo = undefined;
     const { object } = await cdp.send('DOM.resolveNode', { nodeId });
     const facts = await cdp.send('Runtime.callFunctionOn', {
       objectId: object.objectId,
       returnByValue: true,
       arguments: [{ value: longhands }, { value: pseudo ? `::${pseudo}` : null }],
       functionDeclaration: `function (longhands, pseudo) {
-        // A portalled part's ancestors up to the body count as the component's.
+        // A portalled part's ancestors up to the body count as the component's; a shadow root's host is its parent.
+        const up = (node) => node.parentElement ?? (node.parentNode instanceof ShadowRoot ? node.parentNode.host : null);
         let depth = 0;
-        for (let node = this.parentElement; node && node !== document.body && !node.hasAttribute('data-fixture'); node = node.parentElement) depth += 1;
+        for (let node = up(this); node && node !== document.body && !node.hasAttribute('data-fixture'); node = up(node)) depth += 1;
         const style = getComputedStyle(this, pseudo);
         const px = (name) => parseFloat(style.getPropertyValue(name)) || 0;
         const edges = (sides) => (style.boxSizing === 'content-box' ? sides.reduce((total, side) => total + px('padding-' + side) + px('border-' + side + '-width'), 0) : 0);
         return {
           depth,
           computed: Object.fromEntries(longhands.map((name) => [name, style.getPropertyValue(name)])),
-          text: pseudo === '::placeholder' ? this.placeholder : 'value' in this && typeof this.value === 'string' ? this.value : this.textContent.trim(),
+          text: 'value' in this && typeof this.value === 'string' ? this.value : this.textContent.trim(),
           svg: this instanceof SVGElement ? this.outerHTML : null,
           strokeWidth: style.getPropertyValue('stroke-width'),
           // The untransformed border box, which a transform scales.
@@ -288,13 +292,22 @@ async function measureVariants(cdp, resolved, variants, tokens, sources) {
     return { resolutions, text, svg, strokeWidth, box, rect };
   };
 
+  // The placeholder element in an input's user-agent shadow root.
+  const placeholderNode = async (nodeId, at) => {
+    const { node } = await cdp.send('DOM.describeNode', { nodeId, depth: 2, pierce: true });
+    const holder = (node.shadowRoots ?? []).flatMap((shadow) => shadow.children ?? []).find((child) => child.pseudoIdentifier === 'placeholder' || child.attributes?.includes('-webkit-input-placeholder'));
+    if (!holder) throw new Error(`MUXUI_FIGMA_COMPONENTS_PART_MISSING: ${at.family} ${at.variant} part ${at.part} has no placeholder`);
+    const { nodeIds: [placeholder] } = await cdp.send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds: [holder.backendNodeId] });
+    return placeholder;
+  };
+
   // Attributes a state effect names that an element does not already carry.
   const missingAttributes = async (nodeId, attributes) => {
     const present = new Set((await cdp.send('DOM.getAttributes', { nodeId })).attributes.filter((_, index) => index % 2 === 0));
     return attributes.filter((attribute) => !present.has(attribute));
   };
 
-  for (const mode of MODES) {
+  for (const mode of modes) {
     await cdp.send('DOM.setAttributeValue', { nodeId: html, name: 'data-muxui-color-scheme', value: mode.colorScheme });
     await cdp.send('DOM.setAttributeValue', { nodeId: html, name: 'data-muxui-density', value: mode.density });
     for (const [index, variant] of variants.entries()) {
@@ -460,11 +473,14 @@ const absentRoots = ({ roots, portal }) => roots.filter(({ key, selector }) => !
  * Render and measure resolved anatomies. One server serves every set; each set
  * renders into its own document, measured in slices on `parallelPages` pages.
  * With `isolate`, a set that fails gives `{ family, error }` in its place and
- * the others are still measured.
+ * the others are still measured. `modes` limits the measured modes (value
+ * parity reads only the default one); the mode audit needs them all.
  * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedFamilies
- * @param {{ parallelPages?: number, isolate?: boolean }} [options]
+ * @param {{ parallelPages?: number, isolate?: boolean, modes?: string[] }} [options]
  */
-export async function measureFamilies(resolvedFamilies, { parallelPages = PARALLEL_PAGES, isolate = false } = {}) {
+export async function measureFamilies(resolvedFamilies, { parallelPages = PARALLEL_PAGES, isolate = false, modes: keys = MODES.map(({ key }) => key) } = {}) {
+  const modes = MODES.filter(({ key }) => keys.includes(key));
+  if (!modes.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_MODES: modes must name measured modes (${MODES.map(({ key }) => key).join(', ')})`);
   if (!Number.isInteger(parallelPages) || parallelPages < 1) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGES: parallelPages must be a positive integer, not ${parallelPages}`);
   const { tokens } = await loadTokenSource();
   const pages = {};
@@ -536,7 +552,7 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
       await browserPage.evaluate(() => document.fonts.ready.then(() => undefined));
       const stuck = await settleAnimations(browserPage);
       if (stuck) throw new Error(`MUXUI_FIGMA_COMPONENTS_SETTLE: ${resolved.key}: ${stuck.name} on the element of class ${stuck.target} is still running after 20 rounds or 5 s`);
-      const measured = await measureVariants(cdp, resolved, slice, tokens, sources);
+      const measured = await measureVariants(cdp, resolved, slice, tokens, sources, modes);
       if (errors.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGE_ERROR: ${resolved.key}: ${errors.join('\n')}`);
       return measured;
     };
@@ -556,7 +572,7 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
         if (glyphs[glyph] !== undefined && glyphs[glyph] !== svg) throw new Error(`MUXUI_FIGMA_COMPONENTS_GLYPH_CONFLICT: ${glyph} renders differently within ${resolved.key}`);
         glyphs[glyph] = svg;
       }
-      return { family: resolved.key, modes: MODES.map(({ key }) => key), glyphs: sortKeys(glyphs), variants: measured.flatMap((slice) => slice.variants) };
+      return { family: resolved.key, modes: modes.map(({ key }) => key), glyphs: sortKeys(glyphs), variants: measured.flatMap((slice) => slice.variants) };
     };
     const results = [];
     for (const resolved of resolvedFamilies) {

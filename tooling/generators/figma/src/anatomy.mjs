@@ -15,7 +15,7 @@ import { parseAst } from 'vite';
 export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 
 /** @typedef {'FRAME' | 'TEXT' | 'INSTANCE'} NodeKind */
-/** @typedef {'fill' | 'overlay' | 'stroke' | 'radius' | 'padding' | 'gap' | 'size' | 'shadow' | 'text' | 'inset' | 'transform'} BindGroup */
+/** @typedef {'fill' | 'overlay' | 'stroke' | 'radius' | 'padding' | 'margin' | 'gap' | 'size' | 'shadow' | 'text' | 'inset' | 'transform'} BindGroup */
 /** @typedef {'hovered' | 'pressed' | 'focus-visible' | 'focused'} Interaction */
 /**
  * @typedef {string | string[]} StateSpec
@@ -41,7 +41,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  */
 /**
  * @typedef {{
- *   direction?: 'HORIZONTAL' | 'VERTICAL',
+ *   direction?: 'HORIZONTAL' | 'VERTICAL' | ((variant: Variant) => 'HORIZONTAL' | 'VERTICAL'),
  *   align?: 'MIN' | 'CENTER' | 'MAX',
  *   justify?: 'MIN' | 'CENTER' | 'MAX' | 'SPACE_BETWEEN' | ((variant: Variant) => 'MIN' | 'CENTER' | 'MAX'),
  *   centerInMinHeight?: boolean,
@@ -49,15 +49,19 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   previewWidth?: number,
  *   expressionTokens?: { itemSpacing: string, from?: string },
  *   paddingFrom?: { part: string, longhand: 'left' | 'top' },
+ *   marginAsPadding?: boolean,
  *   ignore?: Record<string, string>,
  * }} Layout
  *   `centerInMinHeight`: vertical padding is a calc() of the bound min height;
  *   Figma centres content instead. `placement: 'bottom-bar'` positions an
  *   absolute indicator along the parent's bottom edge; `'fill'` stretches an
  *   absolute layer over its parent. `previewWidth` is the fixed Figma width
- *   of a root that fills its container in CSS. `expressionTokens`
+ *   of a root that fills its container in CSS (100% wide, or a block with no
+ *   declared width). `expressionTokens`
  *   binds a Figma field to a token that a measured calc() names.
  *   `paddingFrom` takes horizontal padding from a child's measured inset.
+ *   `marginAsPadding` draws the element's margins as this frame's padding:
+ *   the library wraps a part in a `Margin / <part>` frame for its margin.
  *   `ignore` maps a Figma field to the reason it is intentionally not set.
  */
 /**
@@ -155,7 +159,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 /** @typedef {{ family: string, components: Component[] }} Anatomy */
 
 const NODE_KINDS = Object.freeze(['FRAME', 'TEXT', 'INSTANCE']);
-const BIND_GROUPS = Object.freeze(['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size', 'shadow', 'text', 'inset', 'transform']);
+const BIND_GROUPS = Object.freeze(['fill', 'overlay', 'stroke', 'radius', 'padding', 'margin', 'gap', 'size', 'shadow', 'text', 'inset', 'transform']);
 const PROPERTY_TYPES = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
 /** The interactions the generator owns: forced pseudo-classes and React Aria data attributes on the state target. */
@@ -176,6 +180,7 @@ const BIND_LONGHANDS = Object.freeze({
   ],
   radius: ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'],
   padding: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
+  margin: ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'],
   gap: ['column-gap', 'row-gap'],
   size: ['width', 'height', 'min-width', 'min-height', 'box-sizing'],
   shadow: ['box-shadow'],
@@ -444,6 +449,7 @@ function validateParts(component, fail) {
     if (part.measureFrom !== undefined && typeof part.measureFrom !== 'function') fail(`${part.id}.measureFrom`, 'must be a function of the variant');
     const previewWidth = part.layout?.previewWidth;
     if (previewWidth !== undefined && !(Number.isFinite(previewWidth) && previewWidth > 0)) fail(`${part.id}.layout.previewWidth`, 'must be a positive number of pixels');
+    if (part.layout?.marginAsPadding !== undefined && (part.layout.marginAsPadding !== true || !part.bind.includes('margin') || !part.layout.direction)) fail(`${part.id}.layout.marginAsPadding`, 'must be true on an auto-layout frame that binds margin');
     const from = part.layout?.paddingFrom;
     if (from && !component.parts.some((candidate) => candidate.parent === part.id && candidate.id === from.part && candidate.bind.includes('inset'))) {
       fail(`${part.id}.layout.paddingFrom`, `${from.part} must be a child that binds inset`);

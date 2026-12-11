@@ -210,12 +210,12 @@ test('value parity compares the default variant\'s root layout and each own laye
     measurements: [{ family: 'button', variants: [{ key, parts: { root: { rect: { [DEFAULT_MODE]: { width: 300, height: 40.4 } } } } }] }],
     exported,
   });
-  assert.deepEqual(plan.families.button[0].layout, { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320, height: 40.4 });
+  assert.deepEqual(plan.families.button[0].layout, { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320, height: 40.4, rendered: { width: false, height: true } });
   assert.deepEqual(Object.keys(plan.families.button[0].bindings), ['', 'item > text[0]', 'item > text[1]']);
   const paint = (bound) => ({ type: 'SOLID', bound });
   const snapshot = { families: { button: [{
     name: 'Button',
-    layout: { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'FIXED'], width: 320.4, height: 42 },
+    layout: { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320.4, height: 42 },
     bindings: {
       fills: [paint('Colour/component/button/background')], itemSpacing: 'Size/layout/control-gap',
       layers: [
@@ -224,8 +224,11 @@ test('value parity compares the default variant\'s root layout and each own laye
       ],
     },
   }] } };
+  // A rendered height is compared with a hugging library height, never with a fixed one.
+  const fixed = structuredClone(snapshot);
+  fixed.families.button[0].layout.sizing = ['FIXED', 'FIXED'];
+  assert.deepEqual(compareValues(plan, fixed).filter(({ field }) => field.startsWith('layout.')).map(({ field }) => field), ['layout.sizing']);
   assert.deepEqual(compareValues(plan, snapshot).map(({ field, library, generator }) => [field, library, generator]), [
-    ['layout.sizing', ['FIXED', 'FIXED'], ['FIXED', 'HUG']],
     ['layout.height', 42, 40],
     ['bindings:item > text[0]', { fills: ['Colour/content/default'], textStyle: 'Text/S' }, { fills: ['Colour/component/button/background'], textStyle: 'Text/S' }],
     ['bindings:item > text[1]', null, { textStyle: 'Text/S' }],
