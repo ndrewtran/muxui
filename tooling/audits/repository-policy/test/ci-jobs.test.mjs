@@ -665,7 +665,7 @@ test('the run tree reset refuses a plain folder or a worktree with a branch at i
 });
 
 test('the run tree reset moves only the run tree, even with an inherited GIT_DIR', (t) => {
-  const caller = repository(t, { 'a.txt': 'a\n' });
+  const caller = repository(t, { 'a.txt': 'a\n', 'package.json': '{}\n', 'app/package.json': '{}\n' });
   const other = repository(t, { 'o.txt': 'o\n' });
   write(other, 'staged.txt', 'staged\n');
   git(other, 'add', 'staged.txt');
@@ -687,10 +687,15 @@ test('the run tree reset moves only the run tree, even with an inherited GIT_DIR
   const second = git(caller, 'rev-parse', 'HEAD');
   write(tree, 'left.txt', 'x\n');
   write(tree, 'node_modules/kept.txt', 'x\n');
+  // Vite's and Storybook's dependency caches go, in the root and in each package, so no run starts warm.
+  const caches = ['node_modules/.vite', 'node_modules/.cache', 'app/node_modules/.vite'];
+  for (const cache of caches) write(tree, `${cache}/deps/_metadata.json`, 'x\n');
+  write(tree, 'app/node_modules/kept.txt', 'x\n');
   assert.equal(withEnv(hook, () => resetRunTree(caller, second, { cacheRoot })), tree);
   assert.equal(snapshot(), before);
   assert.equal(git(tree, 'rev-parse', 'HEAD'), second);
-  assert.deepEqual([existsSync(join(tree, 'left.txt')), existsSync(join(tree, 'node_modules/kept.txt'))], [false, true]);
+  assert.deepEqual([existsSync(join(tree, 'left.txt')), existsSync(join(tree, 'node_modules/kept.txt')), existsSync(join(tree, 'app/node_modules/kept.txt'))], [false, true, true]);
+  assert.deepEqual(caches.filter((cache) => existsSync(join(tree, cache))), []);
   assert.equal(git(caller, 'symbolic-ref', 'HEAD'), 'refs/heads/main');
 
   // A purged cache leaves the tree registered but missing; the next reset adds it again.

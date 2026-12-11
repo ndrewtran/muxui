@@ -29,6 +29,8 @@ test('the recipe lowers nothing a preview paints under the contrast rule, in lig
 			for (const colorScheme of ['light', 'dark']) await withPage({ colorScheme }, async (page) => {
 				await step(`${slug} ${colorScheme}: opening the page`, page.goto(`${origin}/components/${slug}/`), 45_000);
 				await step(`${slug} ${colorScheme}: measuring the previews`, measured(page), 30_000);
+				// A CodeBlock paints its tokens only once its client highlighter settles; read colours after that.
+				await step(`${slug} ${colorScheme}: highlighting code`, page.waitForFunction(() => document.querySelector('#styling [data-styling-pane] .muxui-code-block[data-muxui-highlight="pending"]') === null), 30_000);
 				const found = await step(`${slug} ${colorScheme}: reading what the previews paint`, page.evaluate(() => {
 					const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 					const rgba = (css) => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = '#000'; canvas.fillStyle = css; canvas.fillRect(0, 0, 1, 1); const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
@@ -106,12 +108,15 @@ test('the recipe lowers nothing a preview paints under the contrast rule, in lig
 					const plain = measure('default');
 					const recipe = measure('recipe');
 					return {
+						highlight: ['default', 'recipe'].map((pane) => [...document.querySelectorAll(`#styling [data-styling-pane="${pane}"] .muxui-code-block`)].map((block) => block.dataset.muxuiHighlight).join(' ')),
 						count: recipe.length,
 						same: plain.length === recipe.length && plain.every(({ label }, index) => label === recipe[index].label),
 						// Nothing lowered under the rule, and nothing lowered at all where it was already under it.
 						worse: recipe.flatMap((entry, index) => (plain[index] !== undefined && entry.ratio + 0.005 < Math.min(entry.required, plain[index].ratio) ? [`${entry.label} ${entry.ratio.toFixed(2)}:1, needs ${Math.min(entry.required, plain[index].ratio).toFixed(2)}:1 (${plain[index].ratio.toFixed(2)}:1 without the recipe)`] : [])),
 					};
 				}));
+				// "plain" beside "highlighted": one preview's highlighter ran past its 500 ms budget.
+				assert.equal(found.highlight[1], found.highlight[0], `${slug} ${colorScheme}: both previews' code blocks settle alike`);
 				assert.ok(found.same, `${slug} ${colorScheme}: the two previews paint the same elements`);
 				painted.set(slug, (painted.get(slug) ?? 0) + found.count);
 				for (const entry of found.worse) worse.push(`${slug} ${colorScheme} ${entry}`);

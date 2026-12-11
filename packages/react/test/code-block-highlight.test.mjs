@@ -14,6 +14,8 @@ const theme = {
     { scope: ['keyword', 'storage', 'entity.name.function', 'support.function', 'constant.numeric', 'constant.language'], settings: { foreground: '#333333' } },
   ],
 };
+// No time budget: load never turns these correctness checks into a fallback. The last test proves the budget.
+const highlight = (sources, language) => highlightCodeDocuments(sources, language, Infinity);
 const samples = [
   ['typescript', 'const value = `start\r\n${1 + 2}\r\nend`;\r\n/* open\r\nconst ignored = 3;\r\n*/\r\nexport function next() {}\r\n'],
   ['python', 'text = """first\nsecond\nlast"""\n# comment\nprint(text)\n'],
@@ -30,7 +32,7 @@ test('ordered grammar state matches complete documents, including embedded gramm
   });
   try {
     for (const [language, source] of samples) {
-      const [actual] = await highlightCodeDocuments([source], language) ?? [];
+      const [actual] = await highlight([source], language) ?? [];
       assert.ok(actual, `${language} highlights within the workload budget`);
       assert.equal(actual.map((line) => line.map((token) => token.text).join('')).join('\n'), source);
       const expected = reference.codeToTokens(source, { lang: language, theme: 'reference' }).tokens;
@@ -45,22 +47,22 @@ test('ordered grammar state matches complete documents, including embedded gramm
 
 test('aliases are safe, whitespace is exact, and unsupported languages and complete-input bounds fall back', async () => {
   const source = '\tconst value = "<script>&text</script>";\r\n\n  trailing  \n\r\u2028';
-  const canonical = await highlightCodeDocuments([source], 'typescript');
-  assert.deepEqual(await highlightCodeDocuments([source], ' TS '), canonical);
+  const canonical = await highlight([source], 'typescript');
+  assert.deepEqual(await highlight([source], ' TS '), canonical);
   assert.equal(canonical[0].map((line) => line.map((token) => token.text).join('')).join('\n'), source);
   for (const language of [undefined, '', 'plain', 'text', 'txt', 'plaintext', 'none', 'ansi', '__proto__', 'constructor', '../../typescript', 'missing-language']) {
-    assert.equal(await highlightCodeDocuments([source], language), null, String(language));
+    assert.equal(await highlight([source], language), null, String(language));
   }
   for (const documents of [['x'.repeat(2_001)], ['\n'.repeat(500)], Array(26).fill('x'.repeat(2_000))]) {
-    assert.equal(await highlightCodeDocuments(documents, 'typescript'), null);
+    assert.equal(await highlight(documents, 'typescript'), null);
   }
-  assert.ok(await highlightCodeDocuments(['x'.repeat(2_000)], 'typescript'));
-  assert.ok(await highlightCodeDocuments(['\n'.repeat(499)], 'typescript'));
-  assert.equal(await highlightCodeDocuments(['const x = 1;', '"x";'.repeat(499) + '\n' + '"x";'.repeat(499)].concat(Array(20).fill('"x";'.repeat(499))), 'typescript'), null, 'token output cap applies across both documents');
+  assert.ok(await highlight(['x'.repeat(2_000)], 'typescript'));
+  assert.ok(await highlight(['\n'.repeat(499)], 'typescript'));
+  assert.equal(await highlight(['const x = 1;', '"x";'.repeat(499) + '\n' + '"x";'.repeat(499)].concat(Array(20).fill('"x";'.repeat(499))), 'typescript'), null, 'token output cap applies across both documents');
   const crlfTokens = Array(20).fill('"x";'.repeat(499)).concat('"x";'.repeat(10)).join('\r\n') + '\r\n';
-  assert.equal(await highlightCodeDocuments([crlfTokens], 'typescript'), null, 'restored CR spans count toward the output cap');
+  assert.equal(await highlight([crlfTokens], 'typescript'), null, 'restored CR spans count toward the output cap');
   const fenced = Array.from({ length: 9 }, (_, i) => '```' + ['js', 'ts', 'python', 'ruby', 'go', 'rust', 'java', 'css', 'html'][i] + '\nx\n```').join('\n');
-  assert.equal(await highlightCodeDocuments([fenced], 'markdown'), null, 'optional embedded grammar loads are bounded');
+  assert.equal(await highlight([fenced], 'markdown'), null, 'optional embedded grammar loads are bounded');
 });
 
 test('cooperative aggregate cutoff discards all partial output before another line starts', async (context) => {
@@ -69,4 +71,6 @@ test('cooperative aggregate cutoff discards all partial output before another li
   context.mock.method(performance, 'now', () => reads++ < 2 ? 0 : 501);
   assert.equal(await highlightCodeDocuments(['const first = 1;\nconst second = 2;'], 'typescript'), null);
   assert.equal(reads, 3, 'one elapsed check before and after the first line');
+  reads = 0;
+  assert.ok(await highlightCodeDocuments(['const first = 1;\nconst second = 2;'], 'typescript', Infinity), 'no budget, no cutoff');
 });

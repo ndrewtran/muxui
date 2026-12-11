@@ -57,8 +57,11 @@ function loadLanguage(highlighter, getter) {
   return languageLoads.get(getter);
 }
 
-/** Private client-effect helper. Whole documents fall back together on any failure. */
-export async function highlightCodeDocuments(sources, language) {
+/**
+ * Private client-effect helper. Whole documents fall back together on any failure, and when tokenizing takes over
+ * `budgetMs` of wall-clock time. CodeBlock keeps the default; tests pass Infinity so load never changes their result.
+ */
+export async function highlightCodeDocuments(sources, language, budgetMs = 500) {
   const lang = typeof language === 'string' ? language.trim().toLowerCase() : '';
   if (!lang || plainLanguages.has(lang) || !withinBudget(sources)) return null;
   try {
@@ -78,16 +81,17 @@ export async function highlightCodeDocuments(sources, language) {
       const document = [];
       let grammarState;
       for (let index = 0; index < lines.length; index++) {
-        if (performance.now() - started > 500) return null;
+        if (performance.now() - started > budgetMs) return null;
         // Carry full-document context through ordered lines, never diff rows.
         // Include the real delimiter so CRLF is tokenized exactly as a full source.
         const result = highlighter.codeToTokens(lines[index] + (index < lines.length - 1 ? '\n' : ''), {
           lang, theme: theme.name, grammarState,
-          tokenizeTimeLimit: 600, tokenizeMaxLineLength: 2_001,
+          // Shiki's own per-line limit sits just above the budget; 0 turns it off with the budget.
+          tokenizeTimeLimit: Number.isFinite(budgetMs) ? budgetMs + 100 : 0, tokenizeMaxLineLength: 2_001,
         });
         // The aggregate cutoff is below the cooperative per-line timeout: discard
         // potentially partial tokens and stop before starting another slow line.
-        if (performance.now() - started > 500) return null;
+        if (performance.now() - started > budgetMs) return null;
         grammarState = result.grammarState;
         const tokens = result.tokens[0];
         tokenCount += tokens.length;
