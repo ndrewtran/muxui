@@ -375,3 +375,14 @@ test('a record axis of one value plans a component set of one variant, as the li
   // batches.mjs plans a standalone component only for a set without variant properties.
   assert.equal(spec.families[0].properties.length, 1);
 });
+
+test('statePosition puts the State property among the variant properties, as MultiSelect\'s library set does', async () => {
+  rejects(withComponent(() => ({ statePosition: 2 })), /button\.Button\.statePosition: must be an index among the variant properties, 0 to 1/u);
+  rejects(withComponent(() => ({ statePosition: 0, states: undefined, rest: undefined, semantics: undefined, stateTarget: undefined })), /button\.Button\.statePosition: needs states/u);
+  const set = resolveOne(withComponent(() => ({ statePosition: 0, preview: [] })));
+  assert.deepEqual([set.variants[0].key, set.variants[0].name], ['state=rest,variant=primary', 'State=rest, Variant=primary']);
+  assert.deepEqual(structureFromSets([set]).families.button[0].variantProperties.map(({ name }) => name), ['State', 'Variant']);
+  const { source } = await loadTokenSource();
+  const spec = compileComponentSpec({ resolvedSets: [set], measurements: [syntheticMeasurement(set)], source, exported: compileFigmaExport({ source }) });
+  assert.deepEqual(spec.families[0].properties.map(({ name }) => name), ['State', 'Variant']);
+});

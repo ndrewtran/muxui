@@ -24,7 +24,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseJsonStrict } from '@muxui/schema';
-import { instanceOf, partModes, partPresent, propertyParts, repositoryRoot } from './anatomy.mjs';
+import { instanceOf, partModes, partPresent, propertyParts, repositoryRoot, statePosition } from './anatomy.mjs';
 
 export const SNAPSHOT_FORMAT = 'muxui-figma-library-snapshot-v1';
 const LUCIDE_PAGE = 'Lucide Icons';
@@ -357,7 +357,8 @@ export function structureFromSets(resolvedSets) {
       }
     }
     const referenced = documentOrder.filter((part) => references.has(part));
-    const variantProperties = [...axes.map((axis) => ({ name: axis.name, values: [...axis.values] })), ...(states.length ? [{ name: 'State', values: [...states] }] : [])];
+    const variantProperties = axes.map((axis) => ({ name: axis.name, values: [...axis.values] }));
+    if (states.length) variantProperties.splice(statePosition(anatomy, axes), 0, { name: 'State', values: [...states] });
     const kind = variantProperties.length ? 'set' : 'component';
     (families[family] ??= []).push({
       name,

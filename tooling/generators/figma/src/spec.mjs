@@ -16,7 +16,7 @@
 import { canonicalDigest } from '@muxui/schema';
 import { compileTokenGraph } from '@muxui/tokens';
 import { FIGMA_STAND_IN_KEYS, compileFigmaExport } from '@muxui/tokens/figma';
-import { glyphName, instanceOf, instanceValues, partModes, partPresent, propertyParts, selectorFor } from './anatomy.mjs';
+import { glyphName, instanceOf, instanceValues, partModes, partPresent, propertyParts, selectorFor, statePosition } from './anatomy.mjs';
 import { DEFAULT_MODE, unifyModes } from './measure.mjs';
 import { comparable, pinnedValue, RELATIVE_LENGTH } from './audit.mjs';
 import { LIBRARY_EXCEPTIONS } from './library-exceptions/index.mjs';
@@ -594,16 +594,15 @@ function compileSet(resolved, measured, tokens) {
     return { name: property.name, type: property.type, ...(fallback === undefined ? {} : { default: fallback }), ...(property.preferred ? { preferred: property.preferred } : {}) };
   });
 
+  const properties = axes.map(({ name, values }) => ({ name, values }));
+  if (states.length) properties.splice(statePosition(anatomy, axes), 0, { name: 'State', values: states });
   return {
     set: {
       id: `component-set:${key}`,
       family: key,
       name: anatomy.name,
       ...(resolved.private ? { private: true } : {}),
-      properties: [
-        ...axes.map(({ name, values }) => ({ name, values })),
-        ...(states.length ? [{ name: 'State', values: states }] : []),
-      ],
+      properties,
       ...(componentProperties.length ? { componentProperties } : {}),
       variants: compiled,
       preview: (anatomy.preview ?? []).map((previewKey) => {

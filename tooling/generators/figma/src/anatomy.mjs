@@ -129,6 +129,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   axes: AxisSpec[],
  *   rest?: string,
  *   states?: StateSpec[],
+ *   statePosition?: number,
  *   semantics?: Record<string, Record<string, unknown>>,
  *   targets?: Record<string, string | ((variant: Variant) => string)>,
  *   scenarios?: Record<string, Record<string, unknown>>,
@@ -157,7 +158,9 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   in the catalog record's `states`), `targets` names elements an interaction
  *   may apply to instead of `stateTarget`, `scenarios` gives fixture props for
  *   record-only situations, and `partEffects` adds data attributes to named
- *   parts whenever a state has that segment. `preview` lists the variant keys
+ *   parts whenever a state has that segment. `statePosition` puts the State
+ *   property at that index among the variant properties (last by default),
+ *   as the library orders them, in each variant's key and name too. `preview` lists the variant keys
  *   the Light/Dark/Compact preview shows, in order.
  */
 /** @typedef {{ family: string, components: Component[] }} Anatomy */
@@ -381,7 +384,7 @@ function validateComponent(component, fail) {
 
 function validateStates(component, fail) {
   if (component.states === undefined) {
-    for (const field of ['rest', 'semantics', 'targets', 'scenarios', 'partEffects', 'stateTarget']) {
+    for (const field of ['rest', 'statePosition', 'semantics', 'targets', 'scenarios', 'partEffects', 'stateTarget']) {
       if (component[field] !== undefined) fail(field, 'needs states');
     }
     return;
@@ -389,6 +392,9 @@ function validateStates(component, fail) {
   if (!Array.isArray(component.states) || component.states.length === 0) fail('states', 'must list at least the rest state');
   if (typeof component.rest !== 'string' || !SLUG.test(component.rest)) fail('rest', 'must name the rest state');
   if (!component.states.includes(component.rest)) fail('states', `must list the rest state ${component.rest}`);
+  if (component.statePosition !== undefined && !(Number.isInteger(component.statePosition) && component.statePosition >= 0 && component.statePosition <= component.axes.length)) {
+    fail('statePosition', `must be an index among the variant properties, 0 to ${component.axes.length}`);
+  }
   if (!isSelector(component.stateTarget)) fail('stateTarget', 'must be a selector or a function of the variant');
   for (const field of ['semantics', 'scenarios']) {
     if (component[field] !== undefined && (!isObject(component[field]) || Object.values(component[field]).some((props) => !isObject(props)))) fail(field, 'must map segments to fixture props');
@@ -595,6 +601,9 @@ function stateEffect(component, segments) {
   return effect;
 }
 
+/** Where the State property goes among a component's `axes` (listed in axis order): `statePosition`, else last. */
+export const statePosition = (component, axes) => component.statePosition ?? axes.length;
+
 /** The key of a component's set: the family slug for the set named like the catalog record, else `<family>/<name>`. */
 function setKey(family, component, catalogRecord) {
   return component.name === catalogRecord.name ? family : `${family}/${component.name}`;
@@ -633,7 +642,7 @@ export function resolveAnatomy(anatomy, sources) {
         for (const axis of axes) Object.assign(props, axis.props ? axis.props[combination[axis.key]] : { [axis.prop]: combination[axis.key] });
         Object.assign(props, effect.props);
         const segments = axes.map((axis) => [axis.key, axis.name, combination[axis.key]]);
-        if (state) segments.push(['state', 'State', state.name]);
+        if (state) segments.splice(statePosition(component, segments), 0, ['state', 'State', state.name]);
         variants.push(Object.assign(variant, {
           key: segments.map(([key, , value]) => `${key}=${value}`).join(','),
           name: segments.map(([, name, value]) => `${name}=${value}`).join(', '),
