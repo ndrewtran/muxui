@@ -1,5 +1,5 @@
 /*
- * Figma component export CLI. Measures the admitted families in headless
+ * Figma component export CLI. Measures every recorded family in headless
  * Chrome, runs the mode-consistency audit, compiles the component spec, and
  * prints the coverage report, the batch plan, or one ready-to-run applier
  * script. Nothing is written to disk and nothing touches Figma.
