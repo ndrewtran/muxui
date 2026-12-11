@@ -166,40 +166,55 @@ is the checkout's HEAD, `+dirty` when a tracked file differs from it, or
 
 ## Export to Figma
 
-The export writes Figma variables, text styles and effect styles and never
-imports. Figma content is never canonical; rerun the export after token changes
-instead of editing Figma.
+The export describes the Figma library's variables, text styles and effect
+styles. Change values in the token source, not in Figma: Figma is a
+projection, and a library sync writes what the export lists. A sync never
+deletes a style or variable the export does not list, so the library's
+Figma-only text styles (Expressive, and the Underline, Italic and
+Strikethrough variants) stay as they are.
 
 ```sh
-pnpm --filter @muxui/tokens figma:export report     # lossy/unsupported report (JSON)
-pnpm --filter @muxui/tokens figma:export plan       # collections, modes, batch sizes
-pnpm --filter @muxui/tokens figma:export batch 1    # one ready-to-run applier script
-pnpm --filter @muxui/tokens figma:export scripts    # every script, in order
+pnpm --filter @muxui/tokens figma:export report     # counts and lossy notes (JSON)
+pnpm --filter @muxui/tokens figma:export document   # the whole library document
+pnpm --filter @muxui/tokens figma:export map        # token ID to library variable
 ```
 
-`compileFigmaExport({ source })` in `src/figma.mjs` builds the document from
-the canonical graph resolver. Collections are fixed by layer and type:
-`Reference` (unscoped), `Semantic color`, `Semantic dimension`, and
-`Semantic number and string`, with component tokens joining the semantic
-collection for their type. Each collection's modes are the union of the axes
-its tokens vary on (at most four modes), and the first mode follows
-`theme.defaultModes`. Motion and direction are not exported. Aliases stay Figma
-aliases; color-mix and formula recipes are resolved per mode, fluid sizes use
-their static defaults, and dimensions are pixels at a 16px root. Each variable
-carries its token ID and meaning in its description and
-`codeSyntax.WEB = var(--muxui-…)`. Typography roles become text styles bound
-to font-size and font-weight variables; effect tokens become effect styles.
-Durations, easings, and transitions are listed as unsupported.
-Other workspace tools import the compiler from `@muxui/tokens/figma`.
+`compileFigmaExport({ source })` in `src/figma.mjs` builds the document, and
+`figmaTokenMap(document)` maps each token ID to `{ collection, name }` with
+the collection's Figma name. Other workspace tools import both from
+`@muxui/tokens/figma`.
 
-Run the scripts in order through a Plugin API runner such as the Figma MCP
-`use_figma` tool. Each script is at most 40,000 bytes and self-contained: it
-ensures every collection and mode, then upserts its slice. Variables come
-first, with alias targets before aliases, then text and effect styles; the
-last script reports orphans. Items are matched by the Mux ID in shared plugin
-data (`muxui`/`id`). The applier creates missing items, updates changed ones,
-leaves unchanged ones alone, never deletes, and returns a compact summary:
-created/updated/unchanged counts, orphaned items, orphaned modes
-(`modeOrphans`), `errorCount`, and a capped error list. When a collection
-gains an axis, a stale default mode is renamed to the new default rather than
-duplicated.
+The library has nine collections:
+
+| Collection | Modes | Holds |
+| --- | --- | --- |
+| Primitives | Value | reference tokens (palette, dimensions, numbers, font families as Figma family names, durations, easings) and one variable per non-zero shadow layer field |
+| Theme monochrome | one per monochrome Scale preset | hidden copies of the Theme variables for the monochrome presets |
+| Theme | Base, each standard Scale preset, Monochrome | the brand and neutral ramp steps, and hidden `derived/*` colours |
+| Colour | Light, Dark | semantic and component colours |
+| Size | Comfortable, Compact | semantic and component dimensions |
+| Typography | Value | `typography/*` sizes, weights, families and line heights |
+| Motion | Full, Reduced | semantic and component durations, easings and transitions, with each transition's CSS parts (`-duration`, `-easing`, and for a spring `-spring-bounce`, `-spring-visual-duration`) |
+| Icon colour | Default, Primary, Neutral, Ghost, Danger, Danger neutral, Danger ghost, Inverse | the icon colour a Button kind selects |
+| Icon size | Default, Small, Medium and large | the icon size and stroke a Button size selects |
+
+A mode value is a literal, an alias to another variable, or a composed colour:
+an alias plus an opacity in percent, which is how Figma holds a translucent
+token (`color-mix` with transparent). Composed colours do not nest, so a
+composed colour's alias always reaches an opaque colour through plain aliases.
+A Colour variable keeps its source recipe when that recipe gives its colour
+under every Scale preset; when it does not (a surface whose weight each preset
+fits, or a blend of two colours), it aliases a hidden `derived/*` Theme
+variable that holds the value per preset. Scale presets are compiled at
+standard contrast; the library has no contrast or direction modes, and a
+token that differs on an axis its collection does not select is reported.
+
+Library variables with no React token yet are stand-ins named
+`component/<family>/<role>` (plus the icon and Tag opacity helpers), listed in
+`FIGMA_STAND_INS`. Each is hidden and Figma-led until React gains the token
+(issue #532); then its row is removed and the token takes its place.
+
+Typography roles become text styles bound to their family, size and weight
+variables, with a percent line height. Effect tokens become effect styles
+whose non-zero layer fields bind the Primitives `shadow/<name>/<layer>/<field>`
+variables; effect tokens are styles, not variables, so they are not in the map.
