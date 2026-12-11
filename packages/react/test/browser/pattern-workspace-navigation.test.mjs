@@ -10,8 +10,8 @@ import { pollUntil, warmUpServer } from './grid-list-probes.mjs';
 // below it, the workspace menu (the checked workspace, the button named after it, focus back on the button), the
 // menu as the topmost layer beside a folded rail and above the drawer, a forced-colors outline on the restyled
 // workspace button, one keyboard order with a visible focus ring in light and dark, and no horizontal page scroll.
-// Sidebar's own fold, chord, tooltips, drawer focus trap and handoffs are in the sidebar-*.test.mjs
-// files.
+// Sidebar's own fold, chord, tooltips and handoffs are in the sidebar-*.test.mjs files, and the drawer's focus trap
+// (Tab and Shift+Tab wrap inside it, Escape returns focus after a fold) in sidebar-rail-drawer-motion.test.mjs.
 
 const variant = await patternVariant('workspace-navigation', 'foldable');
 

@@ -5,7 +5,8 @@ import { pollUntil, warmUpServer } from './grid-list-probes.mjs';
 import { entry, page, sampleWidths, withRail } from './sidebar-fixture.mjs';
 
 // Cross-engine proof for the Sidebar rail's responsive drawer, where consumer CSS swaps the column and the drawer
-// by width and focus follows whichever stays rendered, and for Root's width transition under full and reduced motion.
+// by width and focus follows whichever stays rendered, for the drawer's focus trap after the rail was folded, and for
+// Root's width transition under full and reduced motion.
 // The fold's text and rows on one clock follow, below.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
@@ -119,6 +120,29 @@ for (const engine of browserEngines()) {
           assert.ok(await folded.tab.locator('aside').evaluate((node) => node.hasAttribute('data-muxui-collapsed')), `${engine}: the hidden column stays folded`);
           assert.ok(await drawer.getByRole('textbox', { name: 'Search' }).isVisible(), `${engine}: the drawer shows the unfolded Search field`);
           assert.equal(await drawer.locator('[data-muxui-collapsed]').count(), 0, `${engine}: the drawer is not folded`);
+
+          // The drawer traps focus: Tab wraps from its last control to its first, Shift+Tab the other way, and every
+          // step stays inside it. Escape then returns focus to the menu button.
+          await pollUntil(folded.tab, () => document.querySelector('[role="dialog"]')?.contains(document.activeElement), undefined, { message: `${engine}: the drawer takes focus`, report: () => document.activeElement?.outerHTML.slice(0, 120) });
+          const order = ['Close navigation', 'Workspaces', 'Search', 'Home', 'Overview'];
+          const walk = async (key, count) => {
+            const seen = [];
+            for (let step = 0; step < count; step += 1) {
+              await folded.tab.keyboard.press(key);
+              const stop = await folded.tab.evaluate(() => {
+                const active = document.activeElement;
+                return active.closest('[role="dialog"]') ? active.getAttribute('aria-label') ?? active.textContent.trim() : `outside: ${active.outerHTML.slice(0, 80)}`;
+              });
+              seen.push(stop);
+            }
+            return seen;
+          };
+          await folded.tab.locator('.muxui-sidebar__mobile-close-btn').focus();
+          assert.deepEqual(await walk('Tab', order.length), [...order.slice(1), order[0]], `${engine}: Tab walks the drawer and wraps to its first control`);
+          assert.deepEqual(await walk('Shift+Tab', order.length), [...order].reverse(), `${engine}: Shift+Tab wraps to the last control and walks back`);
+          await folded.tab.keyboard.press('Escape');
+          await drawer.waitFor({ state: 'detached', timeout: 5000 });
+          await pollUntil(folded.tab, () => document.activeElement === document.querySelector('.muxui-sidebar__mobile-trigger'), undefined, { message: `${engine}: Escape returns focus to the menu button`, report: () => document.activeElement?.outerHTML.slice(0, 120) });
         } finally {
           await folded.context.close();
         }

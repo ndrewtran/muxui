@@ -63,7 +63,13 @@ for (const engine of browserEngines()) {
         const followingBefore = await following.boundingBox();
         await input.click();
         await input.fill('');
-        await popover.waitFor({ state: 'visible' });
+        try {
+          await popover.waitFor({ state: 'visible', timeout: 1000 });
+        } catch {
+          // React Aria may handle the click's focus after the closed state is read; ArrowDown opens the suggestions as a user would.
+          await input.press('ArrowDown');
+          await popover.waitFor({ state: 'visible', timeout: 5000 });
+        }
         await settle(page);
 
         const [inputBox, popoverBox, followingAfter] = await Promise.all([input.boundingBox(), popover.boundingBox(), following.boundingBox()]);

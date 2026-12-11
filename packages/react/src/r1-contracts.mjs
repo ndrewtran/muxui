@@ -279,6 +279,15 @@ export function assertReactR15GeneratedContracts({
     || currentContract.components?.filter(({ tranche }) => tranche !== 'R1.6').length !== 53) {
     failR15('PROJECTION_COUNTS_INVALID');
   }
+  // The R1.6 components are exactly the supplemental mapping, none carries a donor, and the descriptor binds and exports
+  // exactly the contract's components.
+  const contractBindings = currentContract.components.map(({ binding }) => binding).sort();
+  if (!same(currentContract.components.filter(({ tranche }) => tranche === 'R1.6').map(({ slug }) => slug).sort(), supplementalComponents.map(({ slug }) => slug).sort())
+    || currentContract.components.some((component) => 'donor' in component)
+    || !same(descriptor.bindings.map(({ binding }) => binding).sort(), contractBindings)
+    || !same(descriptor.exports.map(({ binding }) => binding).sort(), contractBindings)) {
+    failR15('PROJECTION_MEMBERS_INVALID');
+  }
 
   for (const source of familySources) {
     const artifact = artifactsBySlug.get(source.slug);
