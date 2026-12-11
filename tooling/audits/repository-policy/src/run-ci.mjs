@@ -551,8 +551,15 @@ function assertRunTree(caller, tree) {
 }
 
 /**
+ * Dependency caches inside each package's node_modules: Vite's own and Storybook's (`.cache/storybook/<version>/<hash>/sb-vite`).
+ * A warm one skips Vite's dependency scan, so an import it lacks (a new deep import) re-optimises mid-run and reloads
+ * every open Storybook page; without them each run starts cold, as every CI job does.
+ */
+const DEPENDENCY_CACHES = Object.freeze(['node_modules/.vite', 'node_modules/.cache']);
+
+/**
  * Moves the run worktree (under `cacheRoot`) to `commit` and removes everything untracked, keeping node_modules while
- * the lockfile is unchanged. Refuses any path that is not that worktree. Returns its path.
+ * the lockfile is unchanged, less its dependency caches. Refuses any path that is not that worktree. Returns its path.
  */
 export function resetRunTree(caller, commit, { cacheRoot } = {}) {
   const tree = runTreeDir(caller, cacheRoot);
@@ -572,6 +579,9 @@ export function resetRunTree(caller, commit, { cacheRoot } = {}) {
   // Installs stay between runs only while the lockfile is the same: an install over another lockfile's node_modules
   // once left a package out.
   git(['clean', '-ffdxq', ...(lockBefore === lockfile() ? ['-e', 'node_modules'] : [])], { cwd: tree });
+  const packageFolders = git(['ls-files', '-z', '--', '*package.json'], { cwd: tree }).split('\0')
+    .filter((path) => path.split('/').at(-1) === 'package.json').map((path) => dirname(path));
+  for (const folder of packageFolders) for (const cache of DEPENDENCY_CACHES) rmSync(join(tree, folder, cache), { recursive: true, force: true });
   return tree;
 }
 

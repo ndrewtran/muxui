@@ -124,7 +124,11 @@ Scale build, the release pack with the Node 26 consumer). It picks the tasks HEA
 only. It tests the committed HEAD in one reused worktree under
 `~/Library/Caches/muxui-verify`, behind a machine-wide lock; the lock, the
 ledger of passed trees and the run logs live in `muxui-verify` under the git
-common directory.
+common directory. The worktree keeps its `node_modules` while the lockfile is
+the same, less Vite's and Storybook's dependency caches (`node_modules/.vite`
+and `node_modules/.cache` in each package): a warm cache skips Vite's
+dependency scan, so a new import re-optimises mid-run and reloads every open
+Storybook page, and CI always starts cold.
 
 A run is one of three:
 
