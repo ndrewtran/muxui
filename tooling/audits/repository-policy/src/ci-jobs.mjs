@@ -20,8 +20,10 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 /** Kill limits in CI, in milliseconds. Locally each is multiplied by LOCAL_FACTOR, so a local pass predicts CI. */
 export const LIMITS = Object.freeze({
   task: 35_000,
-  // A command that is a CI job on its own (generation identity measures 40-67 s; the docs check until it reuses the build).
+  // A command that is a CI job on its own (generation identity measures 40-67 s).
   single: 75_000,
+  // The Figma Chrome measurements (about 75 s). They run only where MUXUI_CHROME_EXECUTABLE is given, today the local run.
+  figmaMeasure: 120_000,
   storybookStart: 35_000,
   docsBuild: 90_000,
   // The release pack and the Node 26 consumer, inside a 4-minute job (a named exception).
@@ -43,12 +45,23 @@ export const MATRIX_CAP = 256;
 
 /** Tracked test files no task runs, with the reason. */
 export const SKIPPED_TEST_FILES = Object.freeze({});
+/** Test files with a limit of their own instead of LIMITS.task. */
+const FILE_LIMITS = Object.freeze({ 'tooling/generators/figma/test/measure-browser.test.mjs': LIMITS.figmaMeasure });
 
-/** Environment that only the runner sets; an inherited value must never narrow a task. */
+/** Environment that only the runner sets; an inherited value must never narrow a task or point it elsewhere. */
 export const RUNNER_ONLY_ENV = Object.freeze([
   'MUXUI_TEST_SHARD', 'MUXUI_DOCS_DIST', 'MUXUI_STORYBOOK_URL', 'MUXUI_BROWSER_ENGINES',
   'MUXUI_STORYBOOK_AUDIT_PROOF', 'MUXUI_STORYBOOK_FAMILIES', 'MUXUI_STORYBOOK_STORY_IDS', 'MUXUI_STORYBOOK_FAMILY_FILTER', 'MUXUI_STORYBOOK_FAMILY',
+  'MUXUI_STORYBOOK_UI_PROOF', 'MUXUI_STORYBOOK_A11Y_PORT', 'MUXUI_REPOSITORY_ROOT', 'MUXUI_TASK_REPOSITORY_ROOT',
 ]);
+
+// Variables that point git at another repository, index or config. Git exports GIT_DIR (and GIT_INDEX_FILE) to hooks, so
+// a run started from a hook would otherwise read and reset the caller's repository instead of the one in its cwd.
+const GIT_REDIRECT = /^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|CONFIG_PARAMETERS|CONFIG_COUNT|CONFIG_KEY_\d+|CONFIG_VALUE_\d+|PREFIX|NAMESPACE)$/u;
+/** `env` (default: this process's) without the variables that redirect git. */
+export function withoutGitRedirects(env = process.env) {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !GIT_REDIRECT.test(name)));
+}
 // The full Storybook audit, as CI's storybook jobs run it.
 const storybookEnv = { MUXUI_STORYBOOK_AUDIT_EVENT: 'check:all', MUXUI_STORYBOOK_AUDIT_FORCE: '1', MUXUI_STORYBOOK_A11Y_WORKERS: '2', MUXUI_STORYBOOK_COLORS_WORKERS: '2' };
 
@@ -56,7 +69,7 @@ const isTestFile = (path) => /\.test\.[cm]?[jt]sx?$/u.test(path);
 
 /** Tracked paths under `root`, from git's index. */
 export function trackedFiles(root = repositoryRoot) {
-  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, env: withoutGitRedirects(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (listed.status !== 0) throw new Error(`git ls-files failed in ${root}: ${listed.stderr}`);
   return listed.stdout.split('\0').filter(Boolean);
 }
@@ -127,7 +140,7 @@ export function discoverTasks(root = repositoryRoot) {
     try { markers = readMarkers(read(path)); } catch (error) { throw new Error(`${path}: ${error.message}`); }
     const needs = [...new Set([...markers.needs, ...(docsReaders.has(path) ? ['docs-dist'] : [])])].sort();
     const cwd = packageOf(path);
-    const base = { kind: 'file', cwd, file: posix.relative(cwd === '.' ? '' : cwd, path), path, needs, env: {}, limitMs: LIMITS.task };
+    const base = { kind: 'file', cwd, file: posix.relative(cwd === '.' ? '' : cwd, path), path, needs, env: {}, limitMs: FILE_LIMITS[path] ?? LIMITS.task };
     const variants = [];
     if (path.startsWith('packages/react/test/browser/')) {
       if (crossEngine.has(path)) for (const engine of ['chromium', 'firefox', 'webkit']) variants.push({ group: `browser ${engine}`, engine, env: { MUXUI_BROWSER_ENGINES: engine } });
@@ -155,7 +168,8 @@ export function discoverTasks(root = repositoryRoot) {
       }
     }
   }
-  for (const task of tasks) if (task.needs.includes('docs-dist') && !task.covers) task.matrix = 'built';
+  // CI's run-built jobs download the docs build; the Node 26 consumer alone keeps its explicit `matrix: null`.
+  for (const task of tasks) if (task.needs.includes('docs-dist') && task.matrix === undefined) task.matrix = 'built';
   return tasks.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
@@ -164,14 +178,18 @@ const unitArea = (path) => (path.startsWith('packages/react/') ? 'react' : path.
 /** The named commands. Each is a CI job of its own; `covers` lists the test files it runs. */
 function namedCommands(root, tracked, read) {
   const command = (name, cwd, commandLine, extra = {}) => ({ name, group: name, kind: 'command', cwd, command: commandLine, needs: [], env: {}, limitMs: LIMITS.single, single: true, ...extra });
-  // The docs check runs the test files its script names, in its own order.
+  // The docs check runs the test files its script passes to `node --test` (comment lines are not code).
   const docsCheck = 'apps/docs/scripts/check.mjs';
-  const docsTests = [...new Set(read(docsCheck).match(/test\/[\w.-]+\.test\.mjs/gu) ?? [])].map((file) => `apps/docs/${file}`).filter((path) => tracked.includes(path)).sort();
-  const typeTests = tracked.filter((path) => /^packages\/react\/test\/[^/]+\.test\.tsx$/u.test(path));
+  const docsCode = read(docsCheck).split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
+  const docsTests = [...docsCode.matchAll(/'--test',\s*resolve\(docsRoot,\s*'(test\/[\w.-]+\.test\.mjs)'\)/gu)].map((match) => `apps/docs/${match[1]}`).filter((path) => tracked.includes(path)).sort();
+  // `tsc -p test/tsconfig.json` checks only the files its `include` names (`./name.tsx` or `./*.suffix.tsx` patterns).
+  const typeConfig = 'packages/react/test/tsconfig.json';
+  const typeIncludes = JSON.parse(read(typeConfig)).include.map((pattern) => new RegExp(`^packages/react/test/${pattern.replace(/^\.\//u, '').replace(/[.]/gu, '\\.').replace(/\*/gu, '[^/]*')}$`, 'u'));
+  const typeTests = tracked.filter((path) => isTestFile(path) && typeIncludes.some((pattern) => pattern.test(path)));
   return [
     command('react types', 'packages/react', 'tsc --noEmit -p test/tsconfig.json', { covers: typeTests }),
-    // Astro type check, the docs contracts and a build of its own; never beside the shared docs build.
-    command('docs check', 'apps/docs', 'node scripts/check.mjs', { covers: docsTests, mutex: 'astro' }),
+    // Astro type check, the docs tests and the contracts of the shared docs build (its `ci-needs` marker), passed as MUXUI_DOCS_DIST.
+    command('docs check', 'apps/docs', 'node scripts/check.mjs', { covers: docsTests, needs: readMarkers(read(docsCheck)).needs }),
     command('scale build', 'apps/scale', 'out=$(mktemp -d) && { vite build --logLevel warn --outDir "$out" --emptyOutDir; status=$?; rm -rf "$out"; exit $status; }'),
     command('playground build', 'apps/react-playground', 'node scripts/build.mjs'),
     command('tailwind consumer', '.', 'pnpm --dir tests/fixtures/tailwind-consumer install --ignore-workspace --frozen-lockfile && pnpm --dir tests/fixtures/tailwind-consumer run check'),
@@ -194,7 +212,7 @@ function namedCommands(root, tracked, read) {
 
 /** The docs build that `ci-needs: docs-dist` tasks read, at apps/docs/dist (where the Scale docs proofs look). */
 export function docsBuildTask() {
-  return { name: 'docs build', group: 'docs build', kind: 'build', cwd: 'apps/docs', command: 'astro build', needs: [], env: {}, limitMs: LIMITS.docsBuild, mutex: 'astro' };
+  return { name: 'docs build', group: 'docs build', kind: 'build', cwd: 'apps/docs', command: 'astro build', needs: [], env: {}, limitMs: LIMITS.docsBuild };
 }
 
 /** The CI matrix a group's jobs belong to, its lanes, and how many tasks one job holds. */

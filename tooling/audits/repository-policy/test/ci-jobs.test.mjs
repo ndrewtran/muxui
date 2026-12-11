@@ -1,40 +1,48 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, readMarkers, repositoryRoot, trackedFiles } from '../src/ci-jobs.mjs';
-import { addProofCommit, recordPass, runTask, runTasks, takeLock, treePassed, verifiedTrailer } from '../src/run-ci.mjs';
+import { pathToFileURL } from 'node:url';
+import { LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
+import { addProofCommit, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir, takeLock, treePassed, verifiedTrailer } from '../src/run-ci.mjs';
 
 const tasks = discoverTasks();
 const tracked = trackedFiles();
 
 /** A temporary folder that only this test removes. */
 function scratch(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'muxui-ci-jobs-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'muxui-ci-jobs-')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 const write = (root, path, text) => { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); };
+// Scrubbed like the runner's own git calls, so a run from a git hook never writes into the caller's repository.
 const git = (cwd, ...args) => {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const result = spawnSync('git', args, { cwd, env: withoutGitRedirects(), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 };
 function repository(t, files) {
   const root = scratch(t);
   for (const [path, text] of Object.entries(files)) write(root, path, text);
-  git(root, 'init', '--quiet');
+  git(root, 'init', '--quiet', '--initial-branch=main');
   git(root, 'config', 'user.name', 'Repository Owner');
   git(root, 'config', 'user.email', 'owner@example.com');
   git(root, 'add', '.');
   git(root, 'commit', '--quiet', '-m', 'fixture');
   return root;
 }
+/** Runs `run` with `values` in process.env (undefined deletes), then restores the environment. */
+function withEnv(values, run) {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]));
+  const apply = (entries) => { for (const [name, value] of Object.entries(entries)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; } };
+  apply(values);
+  try { return run(); } finally { apply(saved); }
+}
 
 test('every tracked test file runs in exactly its tasks, or is on the skip list', () => {
-  const crossEngine = new Set(tasks.filter((task) => task.engine && task.name.includes(' [')).map((task) => task.path));
   for (const path of tracked.filter((file) => /\.test\.[cm]?[jt]sx?$/u.test(file))) {
     const commands = tasks.filter((task) => task.covers?.includes(path));
     const own = tasks.filter((task) => task.path === path);
@@ -46,16 +54,14 @@ test('every tracked test file runs in exactly its tasks, or is on the skip list'
       assert.deepEqual([commands.length, own.length], [1, 0], `${path} runs in more than one task`);
       continue;
     }
-    const { shards } = readMarkers(readFileSync(join(repositoryRoot, path), 'utf8'));
-    assert.equal(own.length, (crossEngine.has(path) ? 3 : 1) * shards, `${path} has ${own.length} tasks`);
-  }
-});
-
-test('the browser lists come from tracked files', () => {
-  const browser = tracked.filter((path) => /^packages\/react\/test\/browser\/[^/]+\.test\.mjs$/u.test(path));
-  assert.deepEqual([...new Set(tasks.filter((task) => task.group.startsWith('browser ') && task.path.startsWith('packages/react/')).map((task) => task.path))].sort(), browser);
-  for (const engine of ['chromium', 'firefox', 'webkit']) {
-    assert.ok(tasks.filter((task) => task.group === `browser ${engine}`).every((task) => task.env.MUXUI_BROWSER_ENGINES === engine));
+    const source = readFileSync(join(repositoryRoot, path), 'utf8');
+    const { shards } = readMarkers(source);
+    // Read from the file itself, not from discoverTasks or its list: a React browser file that calls browserEngines()
+    // runs in all three engines, any other in Chromium alone.
+    const engines = !path.startsWith('packages/react/test/browser/') ? [undefined]
+      : /\bbrowserEngines\(\)/u.test(source) ? ['chromium', 'firefox', 'webkit'] : [''];
+    assert.equal(own.length, engines.length * shards, `${path} has ${own.length} tasks`);
+    assert.deepEqual([...new Set(own.map((task) => task.env.MUXUI_BROWSER_ENGINES))].sort(), engines, `${path} runs in the wrong engines`);
   }
 });
 
@@ -68,7 +74,6 @@ test('only harness.mjs defines or wraps browserEngines()', () => {
 
 test('CI jobs: no empty group, unique names, matrices within GitHub’s cap', () => {
   const jobs = ciJobs(tasks);
-  assert.ok(jobs.every((job) => job.tasks.length > 0));
   assert.throws(() => ciJobs(tasks.filter((task) => task.group !== 'apps unit')), /CI_GROUP_EMPTY: no tasks in apps unit/u);
   const names = ciJobNames(jobs);
   assert.equal(new Set(names).size, names.length);
@@ -78,6 +83,13 @@ test('CI jobs: no empty group, unique names, matrices within GitHub’s cap', ()
   for (const job of jobs) assert.ok(job.tasks.length <= (job.group === 'storybook served' || job.tasks[0].single ? 1 : 2 * job.lanes), job.name);
   // A browser job runs one engine, so it restores one browser cache.
   for (const job of jobs.filter((entry) => entry.matrix === 'browser')) assert.equal(new Set(job.tasks.map((task) => task.engine)).size, 1, job.name);
+  // The docs check reads the shared docs build, so CI runs it where the build is downloaded.
+  assert.deepEqual(jobs.filter((job) => job.name === 'docs check').map((job) => [job.matrix, job.tasks[0].needs]), [['built', ['docs-dist']]]);
+});
+
+test('the Figma Chrome measurements have a limit of their own', () => {
+  const measure = tasks.find((task) => task.path === 'tooling/generators/figma/test/measure-browser.test.mjs');
+  assert.equal(measure.limitMs, LIMITS.figmaMeasure);
 });
 
 test('ci-jobs.mjs imports only node builtins and the browser file list', () => {
@@ -104,10 +116,14 @@ test('markers make shard tasks, docs-dist and Storybook tasks', (t) => {
     'packages/react/test/browser/harness.mjs': 'export function browserEngines() {}\n',
     'packages/react/test/browser/wide.test.mjs': '// ci-shards: 2\nimport { browserEngines } from "./harness.mjs";\nfor (const engine of browserEngines()) {}\n',
     'packages/react/test/browser/plain.test.mjs': 'export {};\n',
+    'packages/react/test/tsconfig.json': '{"include":["./types.test.tsx","./*.types.test.tsx"]}',
     'packages/react/test/types.test.tsx': 'export {};\n',
+    'packages/react/test/button.types.test.tsx': 'export {};\n',
+    'packages/react/test/unchecked.test.tsx': 'export {};\n',
     'apps/docs/package.json': '{"name":"docs"}',
-    'apps/docs/scripts/check.mjs': "run(['--test', 'test/one.test.mjs']);\n",
+    'apps/docs/scripts/check.mjs': "// ci-needs: docs-dist\n// Not run: test/comment.test.mjs\nrunNode('One', ['--test', resolve(docsRoot, 'test/one.test.mjs')]);\n",
     'apps/docs/test/one.test.mjs': 'export {};\n',
+    'apps/docs/test/comment.test.mjs': 'export {};\n',
     'apps/scale/package.json': '{"name":"scale","scripts":{"check:browser:docs":"pnpm --filter @muxui/docs build && node --test test/browser/old-reader.test.mjs"}}',
     'apps/scale/test/browser/old-reader.test.mjs': 'export {};\n',
     'apps/scale/test/browser/reader.test.mjs': '// ci-needs: docs-dist\nexport {};\n',
@@ -137,9 +153,13 @@ test('markers make shard tasks, docs-dist and Storybook tasks', (t) => {
   assert.deepEqual([served.group, served.needs, served.env.MUXUI_TEST_SHARD, served.mutex], ['storybook served', ['storybook'], '3/3', undefined]);
   assert.deepEqual([pick('apps/react-storybook/test/own.test.mjs').group, pick('apps/react-storybook/test/own.test.mjs').mutex], ['storybook', 'storybook']);
   assert.equal(pick('tooling/x/test/unit.test.mjs').group, 'tooling unit');
-  assert.deepEqual(found.get('docs check').covers, ['apps/docs/test/one.test.mjs']);
-  assert.deepEqual(found.get('react types').covers, ['packages/react/test/types.test.tsx']);
+  // The docs check claims only what it passes to `node --test`, and reads the shared build its marker names.
+  assert.deepEqual([found.get('docs check').covers, found.get('docs check').needs, found.get('docs check').matrix], [['apps/docs/test/one.test.mjs'], ['docs-dist'], 'built']);
   assert.ok(!found.has('apps/docs/test/one.test.mjs'));
+  assert.ok(found.has('apps/docs/test/comment.test.mjs'));
+  // `react types` claims only the files its tsconfig includes; any other .tsx test is left to run as its own task.
+  assert.deepEqual(found.get('react types').covers, ['packages/react/test/button.types.test.tsx', 'packages/react/test/types.test.tsx']);
+  assert.ok(found.has('packages/react/test/unchecked.test.tsx'));
 });
 
 test('a task past its limit is stopped with its whole process group', async (t) => {
@@ -155,6 +175,18 @@ test('a task past its limit is stopped with its whole process group', async (t) 
   assert.match(readFileSync(join(root, 'stuck.log'), 'utf8'), /limit of .* reached: stopping process group/u);
 });
 
+test('a hung test is named by node’s own timeout before the kill', async (t) => {
+  const root = scratch(t);
+  write(root, 'hung.test.mjs', "import test from 'node:test';\ntest('waits for a frame that never comes', () => new Promise(() => setInterval(() => {}, 1_000)));\n");
+  const result = await runTask({ name: 'hung', kind: 'file', cwd: '.', file: 'hung.test.mjs', needs: [], env: {}, limitMs: 8_000 }, { root, logFile: join(root, 'hung.log') });
+  const log = readFileSync(join(root, 'hung.log'), 'utf8');
+  assert.equal(result.timedOut, true);
+  assert.match(result.stoppedBy, /node's test timeout/u);
+  assert.match(log, /waits for a frame that never comes/u);
+  assert.match(log, /timed out after/u);
+  assert.doesNotMatch(log, /stopping process group/u);
+});
+
 test('at the job deadline the running task is stopped and the rest are named as never started', async (t) => {
   const root = scratch(t);
   const sleeper = (name) => ({ name, group: 'probe', kind: 'command', cwd: '.', command: 'sleep 30', needs: [], env: {}, limitMs: 30_000 });
@@ -163,7 +195,7 @@ test('at the job deadline the running task is stopped and the rest are named as 
   const results = await runTasks([sleeper('first'), sleeper('second')], { root, logDir: join(root, 'logs'), size: 1, signal: controller.signal });
   assert.deepEqual(results.map(({ name, timedOut, stoppedBy, notRun }) => ({ name, timedOut, stoppedBy, notRun })), [
     { name: 'first', timedOut: true, stoppedBy: 'job deadline reached', notRun: undefined },
-    { name: 'second', timedOut: false, stoppedBy: undefined, notRun: 'never started before the job deadline' },
+    { name: 'second', timedOut: false, stoppedBy: undefined, notRun: 'never started: job deadline reached' },
   ]);
 });
 
@@ -180,9 +212,7 @@ test('a pass is recorded in the ledger, and the proof commit lands only on the t
   // Staged work stays staged and out of the commit; an inherited identity is never used.
   write(repo, 'b.txt', 'b\n');
   git(repo, 'add', 'b.txt');
-  process.env.GIT_AUTHOR_NAME = 'Someone Else';
-  t.after(() => { delete process.env.GIT_AUTHOR_NAME; });
-  const proof = addProofCommit(repo, tested);
+  const { commit: proof } = withEnv({ GIT_AUTHOR_NAME: 'Someone Else', GIT_CONFIG_PARAMETERS: "'user.name'='Someone Else'" }, () => addProofCommit(repo, tested));
   assert.equal(git(repo, 'rev-parse', 'HEAD'), proof);
   assert.equal(git(repo, 'rev-parse', 'HEAD^'), tested);
   assert.equal(git(repo, 'rev-parse', 'HEAD^{tree}'), tree);
@@ -190,22 +220,170 @@ test('a pass is recorded in the ledger, and the proof commit lands only on the t
   assert.equal(verifiedTrailer(repo), tree);
   assert.equal(git(repo, 'diff', '--cached', '--name-only'), 'b.txt');
   // HEAD has moved past the tested commit, so nothing is added.
-  assert.equal(addProofCommit(repo, tested), null);
+  assert.deepEqual(addProofCommit(repo, tested), { reason: 'HEAD moved during the run' });
   assert.equal(git(repo, 'rev-parse', 'HEAD'), proof);
+});
+
+test('no proof commit on a detached HEAD or during a merge', (t) => {
+  const repo = repository(t, { 'a.txt': 'a\n' });
+  const tested = git(repo, 'rev-parse', 'HEAD');
+  git(repo, 'checkout', '--quiet', '--detach');
+  assert.match(addProofCommit(repo, tested).reason, /detached/u);
+  assert.equal(git(repo, 'rev-parse', 'HEAD'), tested);
+
+  git(repo, 'checkout', '--quiet', '-b', 'side');
+  write(repo, 'a.txt', 'side\n');
+  git(repo, 'commit', '--quiet', '-am', 'side');
+  git(repo, 'checkout', '--quiet', 'main');
+  write(repo, 'a.txt', 'main\n');
+  git(repo, 'commit', '--quiet', '-am', 'main');
+  const head = git(repo, 'rev-parse', 'HEAD');
+  assert.notEqual(spawnSync('git', ['merge', 'side'], { cwd: repo, env: withoutGitRedirects() }).status, 0);
+  assert.match(addProofCommit(repo, head).reason, /in progress \(MERGE_HEAD\)/u);
+  assert.equal(git(repo, 'rev-parse', 'HEAD'), head);
+});
+
+test('a full run refuses uncommitted runner code or Node pin', (t) => {
+  const repo = repository(t, { '.node-version': '24.0.0\n', 'tooling/audits/repository-policy/src/run-ci.mjs': 'export {};\n', 'other.txt': 'x\n' });
+  requireCommittedRunner(repo);
+  write(repo, 'other.txt', 'changed\n');
+  requireCommittedRunner(repo);
+  write(repo, 'tooling/audits/repository-policy/src/new.mjs', 'export {};\n');
+  assert.throws(() => requireCommittedRunner(repo), /commit these changes first[\s\S]*new\.mjs/u);
+  git(repo, 'add', '.');
+  git(repo, 'commit', '--quiet', '-m', 'runner');
+  write(repo, '.node-version', '26.0.0\n');
+  assert.throws(() => requireCommittedRunner(repo), /\.node-version/u);
 });
 
 test('the lock is taken atomically and a dead holder’s lock is cleared', async (t) => {
   const dir = scratch(t);
   mkdirSync(join(dir, 'lock'));
   // A process id that cannot be running.
-  writeFileSync(join(dir, 'lock', 'owner'), '2147483646 /nowhere 2026-01-01T00:00:00.000Z\n');
-  const release = await takeLock(dir, { pollMs: 10 });
-  assert.match(readFileSync(join(dir, 'lock', 'owner'), 'utf8'), new RegExp(`^${process.pid} `, 'u'));
+  writeFileSync(join(dir, 'lock', 'owner'), '{"pid":2147483646,"started":"","token":"dead"}\n');
+  const first = await takeLock(dir, { pollMs: 10 });
+  assert.equal(JSON.parse(readFileSync(join(dir, 'lock', 'owner'), 'utf8')).pid, process.pid);
+  assert.equal(first.held(), true);
   let second = false;
-  const waiting = takeLock(dir, { pollMs: 10 }).then((releaseSecond) => { second = true; releaseSecond(); });
+  const waiting = takeLock(dir, { pollMs: 10 }).then((lock) => { second = true; lock.release(); });
   await new Promise((resolveWait) => setTimeout(resolveWait, 50));
   assert.equal(second, false, 'a second run waits for a live holder');
-  release();
+  first.release();
   await waiting;
   assert.equal(second, true);
+  assert.deepEqual(readdirSync(dir), []);
+});
+
+test('a lock whose pid now names a later process is cleared', async (t) => {
+  const dir = scratch(t);
+  mkdirSync(join(dir, 'lock'));
+  // This process is alive, but it did not start at that time, so the pid was reused.
+  writeFileSync(join(dir, 'lock', 'owner'), `${JSON.stringify({ pid: process.pid, started: 'Thu Jan  1 00:00:00 1970', token: 'old' })}\n`);
+  const lock = await takeLock(dir, { pollMs: 10 });
+  assert.equal(lock.held(), true);
+  lock.release();
+});
+
+test('a holder whose lock was taken from it knows', async (t) => {
+  const dir = scratch(t);
+  const lock = await takeLock(dir, { pollMs: 10 });
+  renameSync(join(dir, 'lock'), join(dir, 'gone'));
+  mkdirSync(join(dir, 'lock'));
+  writeFileSync(join(dir, 'lock', 'owner'), '{"pid":1,"token":"other"}\n');
+  assert.equal(lock.held(), false);
+  // Releasing leaves the other holder's lock alone.
+  lock.release();
+  assert.ok(existsSync(join(dir, 'lock', 'owner')));
+});
+
+test('waiters clearing one stale lock at once hold it one at a time', async (t) => {
+  const dir = scratch(t);
+  mkdirSync(join(dir, 'lock'));
+  writeFileSync(join(dir, 'lock', 'owner'), '{"pid":2147483646,"started":"","token":"dead"}\n');
+  const log = join(dir, 'log');
+  const script = join(scratch(t), 'waiter.mjs');
+  writeFileSync(script, [
+    `import { appendFileSync } from 'node:fs';`,
+    `import { takeLock } from ${JSON.stringify(pathToFileURL(join(repositoryRoot, 'tooling/audits/repository-policy/src/run-ci.mjs')).href)};`,
+    'const [dir, log, name] = process.argv.slice(2);',
+    'const lock = await takeLock(dir, { pollMs: 5 });',
+    'appendFileSync(log, `enter ${name}\\n`);',
+    'await new Promise((resolve) => setTimeout(resolve, 200));',
+    'appendFileSync(log, `leave ${name}\\n`);',
+    'lock.release();',
+  ].join('\n'));
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const names = ['a', 'b', 'c', 'd'];
+  const codes = await Promise.all(names.map((name) => new Promise((done) => {
+    spawn(process.execPath, [script, dir, log, name], { env, stdio: 'ignore' }).on('close', done);
+  })));
+  assert.deepEqual(codes, [0, 0, 0, 0]);
+  const lines = readFileSync(log, 'utf8').trim().split('\n');
+  assert.equal(lines.length, 8);
+  // Each enter is followed by the same waiter's leave: no two ever held it together.
+  for (let index = 0; index < lines.length; index += 2) assert.equal(lines[index + 1], lines[index].replace('enter', 'leave'), lines.join(', '));
+  assert.deepEqual(readdirSync(dir).filter((name) => name !== 'log'), []);
+});
+
+test('the run tree must be an absolute folder outside every worktree', (t) => {
+  const caller = repository(t, { 'a.txt': 'a\n' });
+  const commit = git(caller, 'rev-parse', 'HEAD');
+  assert.throws(() => resetRunTree(caller, commit, { cacheRoot: 'Library/Caches' }), /not an absolute path/u);
+  // An empty HOME makes the default cache folder relative.
+  assert.throws(() => withEnv({ HOME: '', XDG_CACHE_HOME: undefined }, () => runTreeDir(caller)), /not an absolute path/u);
+  assert.throws(() => resetRunTree(caller, commit, { cacheRoot: join(caller, 'cache') }), /overlaps the worktree/u);
+  assert.equal(git(caller, 'worktree', 'list').split('\n').length, 1);
+});
+
+test('the run tree reset refuses a plain folder or a worktree with a branch at its path', (t) => {
+  const caller = repository(t, { 'a.txt': 'a\n' });
+  const commit = git(caller, 'rev-parse', 'HEAD');
+  const plainRoot = scratch(t);
+  const plain = runTreeDir(caller, plainRoot);
+  write(plain, 'keep.txt', 'mine\n');
+  assert.throws(() => resetRunTree(caller, commit, { cacheRoot: plainRoot }), /refusing to reset .*not the top of a git worktree/u);
+  assert.equal(readFileSync(join(plain, 'keep.txt'), 'utf8'), 'mine\n');
+
+  const branchRoot = scratch(t);
+  const branched = runTreeDir(caller, branchRoot);
+  git(caller, 'worktree', 'add', '--quiet', '-b', 'work', branched);
+  write(branched, 'draft.txt', 'draft\n');
+  assert.throws(() => resetRunTree(caller, commit, { cacheRoot: branchRoot }), /has a branch checked out/u);
+  assert.equal(readFileSync(join(branched, 'draft.txt'), 'utf8'), 'draft\n');
+});
+
+test('the run tree reset moves only the run tree, even with an inherited GIT_DIR', (t) => {
+  const caller = repository(t, { 'a.txt': 'a\n' });
+  const other = repository(t, { 'o.txt': 'o\n' });
+  write(other, 'staged.txt', 'staged\n');
+  git(other, 'add', 'staged.txt');
+  write(other, 'o.txt', 'edited\n');
+  const snapshot = () => [git(other, 'symbolic-ref', 'HEAD'), git(other, 'rev-parse', 'HEAD'), git(other, 'diff', '--cached', '--name-only'), git(other, 'status', '--porcelain'), git(other, 'for-each-ref'), git(other, 'worktree', 'list', '--porcelain')].join('\n');
+  const before = snapshot();
+  const cacheRoot = scratch(t);
+  const first = git(caller, 'rev-parse', 'HEAD');
+  // As a git hook exports them.
+  const hook = { GIT_DIR: join(other, '.git'), GIT_INDEX_FILE: join(other, '.git/index'), GIT_WORK_TREE: other };
+  const tree = withEnv(hook, () => resetRunTree(caller, first, { cacheRoot }));
+  assert.equal(snapshot(), before);
+  assert.equal(git(tree, 'rev-parse', 'HEAD'), first);
+  assert.equal(readFileSync(join(tree, 'a.txt'), 'utf8'), 'a\n');
+
+  // A later reset moves it to the new commit and removes what a run left, keeping node_modules for the same lockfile.
+  write(caller, 'a.txt', 'second\n');
+  git(caller, 'commit', '--quiet', '-am', 'second');
+  const second = git(caller, 'rev-parse', 'HEAD');
+  write(tree, 'left.txt', 'x\n');
+  write(tree, 'node_modules/kept.txt', 'x\n');
+  assert.equal(withEnv(hook, () => resetRunTree(caller, second, { cacheRoot })), tree);
+  assert.equal(snapshot(), before);
+  assert.equal(git(tree, 'rev-parse', 'HEAD'), second);
+  assert.deepEqual([existsSync(join(tree, 'left.txt')), existsSync(join(tree, 'node_modules/kept.txt'))], [false, true]);
+  assert.equal(git(caller, 'symbolic-ref', 'HEAD'), 'refs/heads/main');
+
+  // A purged cache leaves the tree registered but missing; the next reset adds it again.
+  rmSync(tree, { recursive: true, force: true });
+  assert.equal(resetRunTree(caller, second, { cacheRoot }), tree);
+  assert.equal(git(tree, 'rev-parse', 'HEAD'), second);
 });

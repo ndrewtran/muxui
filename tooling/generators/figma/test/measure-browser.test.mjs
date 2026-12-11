@@ -11,11 +11,8 @@ import { bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
 import { applyAll, createFakeFigma } from './fake-figma.mjs';
 
 // Opt-in, unlike the repository's other browser checks, which find an installed
-// Chrome and fail without one: this runs only when MUXUI_FIGMA_MEASURE_BROWSER=1.
-// Its own variable, not MUXUI_CHROME_EXECUTABLE (which `pnpm verify` always
-// sets), so local runs and CI run the same tests.
-const skip = process.env.MUXUI_FIGMA_MEASURE_BROWSER !== '1';
-test('Button measures mode-consistently in Chrome and applies idempotently', { skip, timeout: 180_000 }, async () => {
+// Chrome and fail without one: this runs only when MUXUI_CHROME_EXECUTABLE is set.
+test('Button measures mode-consistently in Chrome and applies idempotently', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 180_000 }, async () => {
   const resolved = resolveAnatomy(button, await loadAnatomySources(button));
   const measurements = await measureFamilies([resolved]);
   assert.deepEqual(modeInconsistencies(measurements), []);
@@ -44,7 +41,7 @@ test('Button measures mode-consistently in Chrome and applies idempotently', { s
 // autofilled input's background from the important user-agent rule over its
 // important style attribute. An important font-family keeps its escaped and
 // commented value text.
-test('layered rules resolve as Chrome cascades them', { skip, timeout: 60_000 }, async () => {
+test('layered rules resolve as Chrome cascades them', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 60_000 }, async () => {
   const browser = await launchBrowser();
   try {
     const page = await browser.newPage();

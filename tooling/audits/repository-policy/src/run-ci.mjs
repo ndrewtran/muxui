@@ -10,42 +10,43 @@
 // No task is ever retried. Off CI every limit is multiplied by LOCAL_FACTOR, and Chromium is Playwright's headless
 // shell (MUXUI_CHROME_EXECUTABLE) unless one is already set.
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { availableParallelism, homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { CONSUMER_NODE, LIMITS, LOCAL_FACTOR, RUNNER_ONLY_ENV, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, repositoryRoot } from './ci-jobs.mjs';
+import { CONSUMER_NODE, LIMITS, LOCAL_FACTOR, RUNNER_ONLY_ENV, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
 
 const local = !process.env.CI;
 const HEARTBEAT_MS = 30_000;
 const KILL_GRACE_MS = 5_000;
 const SETUP_LIMIT_MS = 300_000;
+// node's own --test-timeout fires this long before the kill, so a hung test is named in the log before its group dies.
+const TEST_TIMEOUT_MARGIN_MS = 3_000;
 const stamp = () => new Date().toTimeString().slice(0, 8);
 const seconds = (ms) => `${(ms / 1000).toFixed(1)}s`;
 const say = (line) => console.log(`${stamp()} ${line}`);
 export const limitOf = (task) => Math.round(task.limitMs * (local ? LOCAL_FACTOR : 1));
+const testTimeoutOf = (task) => Math.max(1_000, limitOf(task) - TEST_TIMEOUT_MARGIN_MS);
+/** Why `signal` stopped a task: the string it was aborted with, or the job deadline. */
+const reasonOf = (signal) => (typeof signal?.reason === 'string' ? signal.reason : 'job deadline reached');
+
+/** Runs git with no inherited variable that would point it at another repository (a hook exports GIT_DIR). */
+function gitResult(args, cwd, env = withoutGitRedirects()) {
+  return spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+}
+function git(args, { cwd, env } = {}) {
+  const result = gitResult(args, cwd, env);
+  if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed in ${cwd}: ${result.stderr?.trim() || result.error?.message}`);
+  return result.stdout.trim();
+}
 
 /** The calling checkout's git directory shared by every worktree. */
 const gitCommonDir = (cwd) => realpathSync(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd }));
-/** Where the lock, the ledger, the run tree and the logs live; MUXUI_VERIFY_DIR moves them (tests). */
-export const verifyDir = (cwd = repositoryRoot) => process.env.MUXUI_VERIFY_DIR || join(gitCommonDir(cwd), 'muxui-verify');
-/**
- * The one reused run worktree. Not under the git directory: Vite refuses to serve any path with a `.git` segment
- * (its default `server.fs.deny`), so it lives in the user's cache folder, one per repository.
- */
-function runTreeDir(cwd) {
-  if (process.env.MUXUI_VERIFY_DIR) return join(process.env.MUXUI_VERIFY_DIR, 'tree');
-  const cache = process.platform === 'darwin' ? join(homedir(), 'Library/Caches') : process.env.XDG_CACHE_HOME || join(homedir(), '.cache');
-  return join(cache, 'muxui-verify', createHash('sha256').update(gitCommonDir(cwd)).digest('hex').slice(0, 12), 'tree');
-}
-
-function git(args, { cwd, env } = {}) {
-  const result = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed in ${cwd}: ${result.stderr.trim()}`);
-  return result.stdout.trim();
-}
+/** Where the lock, the ledger and the logs live. */
+const verifyDir = (cwd) => join(gitCommonDir(cwd), 'muxui-verify');
 
 /** The newest Playwright headless shell in the user's browser cache, if one is installed. */
 function newestHeadlessShell() {
@@ -67,14 +68,35 @@ const consumerNodeDir = () => join(homedir(), 'Library/Caches/muxui-local-ci', `
 const live = new Set();
 const stopGroup = (child, signal) => { try { process.kill(-child.pid, signal); } catch { /* already gone */ } };
 
-/** A task's environment: the runner's own variables replace anything inherited, so nothing narrows a task. */
-function taskEnv(task, root, shared) {
-  const env = { ...process.env };
+/** SIGTERM to the child's group, SIGKILL after the grace; resolves once the child has exited and its group is gone. */
+function endGroup(child) {
+  return new Promise((done) => {
+    let timer;
+    const finish = () => { clearTimeout(timer); stopGroup(child, 'SIGKILL'); live.delete(child); done(); };
+    if (child.exitCode !== null || child.signalCode !== null) return finish();
+    child.once('exit', finish);
+    stopGroup(child, 'SIGTERM');
+    timer = setTimeout(() => stopGroup(child, 'SIGKILL'), KILL_GRACE_MS);
+  });
+}
+
+/**
+ * The environment every child starts from: no variable that redirects git, none that only the runner sets (so nothing
+ * inherited narrows or redirects a task), and none of the runner's own `node --test` or package-script context.
+ */
+function baseEnv() {
+  const env = withoutGitRedirects();
   for (const name of RUNNER_ONLY_ENV) delete env[name];
   // Set when the runner itself runs under `node --test`; a task's own `node --test` must report as a top-level run.
   delete env.NODE_TEST_CONTEXT;
   // What `pnpm verify` adds as a package script, so a task sees the same environment however the runner started.
   for (const name of Object.keys(env)) if (/^(?:npm_|PNPM_SCRIPT_SRC_DIR$|INIT_CWD$)/iu.test(name)) delete env[name];
+  return env;
+}
+
+/** A task's environment: the base, with the runner's own variables and the task's. */
+function taskEnv(task, root, shared) {
+  const env = baseEnv();
   const cwd = join(root, task.cwd);
   // As `pnpm run` would: the package's and the workspace's bins, and this Node ahead of any version shim.
   env.PATH = [join(cwd, 'node_modules/.bin'), join(root, 'node_modules/.bin'), dirname(process.execPath), env.PATH].join(':');
@@ -87,13 +109,13 @@ function taskEnv(task, root, shared) {
 
 /** The process a task starts: `node --test` for a file, bash for a command. */
 function taskArgv(task) {
-  if (task.kind === 'file') return [process.execPath, ['--test', `--test-timeout=${limitOf(task)}`, '--test-force-exit', task.file]];
+  if (task.kind === 'file') return [process.execPath, ['--test', `--test-timeout=${testTimeoutOf(task)}`, '--test-force-exit', task.file]];
   return ['bash', ['-c', task.command]];
 }
 
 /**
  * Runs one task in its own process group, logging to `logFile`. At its limit the group gets SIGTERM, then SIGKILL
- * after a grace, and the result is a timeout. `signal` aborts it the same way (the job deadline).
+ * after a grace, and the result is a timeout. `signal` stops it the same way (the job deadline or an interrupt).
  */
 export function runTask(task, { root, logFile, shared = {}, signal }) {
   return new Promise((done) => {
@@ -121,8 +143,9 @@ export function runTask(task, { root, logFile, shared = {}, signal }) {
       setTimeout(() => stopGroup(child, 'SIGKILL'), KILL_GRACE_MS).unref();
     };
     const timer = setTimeout(() => stop(`limit of ${seconds(limitOf(task))} reached`), limitOf(task));
-    const onAbort = () => stop('job deadline reached');
-    signal?.addEventListener('abort', onAbort, { once: true });
+    const onAbort = () => stop(reasonOf(signal));
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
     child.on('error', (error) => log.write(`\n[run-ci] could not start: ${error.message}\n`));
     child.on('close', (exitCode) => {
       clearTimeout(timer);
@@ -133,9 +156,9 @@ export function runTask(task, { root, logFile, shared = {}, signal }) {
       const ms = Date.now() - started;
       maxSilenceMs = Math.max(maxSilenceMs, Date.now() - lastOutput);
       log.end();
-      // node's own --test-timeout equals the limit, so a file can fail by itself a moment before the kill: still a timeout.
-      const atLimit = !stopped && exitCode !== 0 && ms >= limitOf(task) - 1_000;
-      done({ name: task.name, exitCode, ms, maxSilenceMs, timedOut: Boolean(stopped) || atLimit, stoppedBy: stopped ?? (atLimit ? `node's test timeout at the ${seconds(limitOf(task))} limit` : undefined), logFile });
+      // A file that fails once node's own test timeout has passed most likely hit it: still a timeout, named in its log.
+      const atTestTimeout = !stopped && task.kind === 'file' && exitCode !== 0 && ms >= testTimeoutOf(task);
+      done({ name: task.name, exitCode, ms, maxSilenceMs, timedOut: Boolean(stopped) || atTestTimeout, stoppedBy: stopped ?? (atTestTimeout ? `node's test timeout of ${seconds(testTimeoutOf(task))}` : undefined), logFile });
     });
   });
 }
@@ -152,26 +175,28 @@ const freePort = () => new Promise((resolvePort, reject) => {
 });
 
 /** Starts one Storybook dev server for the `ci-needs: storybook` tasks. Resolves { url, stop } or throws by its limit. */
-async function startStorybook(root, logFile) {
+async function startStorybook(root, logFile, signal) {
   const appRoot = join(root, 'apps/react-storybook');
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
   const log = createWriteStream(logFile);
+  const env = { ...baseEnv(), MUXUI_PREREQUISITES_READY: '1' };
+  env.PATH = [dirname(process.execPath), env.PATH].join(':');
   const child = spawn(join(appRoot, 'node_modules/.bin/storybook'), ['dev', '--ci', '--host', '127.0.0.1', '--port', String(port)], {
-    cwd: appRoot, env: { ...process.env, MUXUI_PREREQUISITES_READY: '1' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: appRoot, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
   });
   live.add(child);
   child.stdout.pipe(log);
   child.stderr.pipe(log);
-  const stop = () => { stopGroup(child, 'SIGTERM'); setTimeout(() => stopGroup(child, 'SIGKILL'), KILL_GRACE_MS).unref(); live.delete(child); };
+  const stop = () => endGroup(child);
   const deadline = Date.now() + limitOf({ limitMs: LIMITS.storybookStart });
-  while (Date.now() < deadline) {
+  while (Date.now() < deadline && !signal?.aborted) {
     if (child.exitCode !== null) break;
     try { if ((await fetch(`${url}/index.json`)).ok) return { url, stop }; } catch { /* not up yet */ }
-    await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+    await delay(250);
   }
-  stop();
-  throw new Error(`Storybook did not answer at ${url} within ${seconds(limitOf({ limitMs: LIMITS.storybookStart }))} (log: ${logFile})`);
+  await stop();
+  throw new Error(signal?.aborted ? `Storybook start stopped: ${reasonOf(signal)}` : `Storybook did not answer at ${url} within ${seconds(limitOf({ limitMs: LIMITS.storybookStart }))} (log: ${logFile})`);
 }
 
 // ---------- the pool ----------
@@ -218,11 +243,11 @@ async function runPool(tasks, { size, root, logDir, shared, signal, onStart = ()
     };
     pump();
   });
-  for (const task of pending) results.push({ name: task.name, exitCode: null, ms: 0, maxSilenceMs: 0, timedOut: false, notRun: 'never started before the job deadline' });
+  for (const task of pending) results.push({ name: task.name, exitCode: null, ms: 0, maxSilenceMs: 0, timedOut: false, notRun: `never started: ${reasonOf(signal)}` });
   return results;
 }
 
-/** START, finish and heartbeat lines around a pool. */
+/** START, finish and heartbeat lines around a pool or a setup step. */
 function reporter() {
   const running = new Map();
   const timer = setInterval(() => {
@@ -243,8 +268,8 @@ function reporter() {
 
 const failedResult = (result) => result.notRun || result.timedOut || result.exitCode !== 0;
 
-/** The end summary; returns whether every task passed. */
-function summarize(results, { wallMs }) {
+/** The end summary; `problems` are run-level failures that are not tasks. Returns whether everything passed. */
+function summarize(results, { wallMs, problems = [] }) {
   const failed = results.filter(failedResult);
   const timedOut = failed.filter((result) => result.timedOut);
   console.log(`\n== ${results.length} tasks: ${results.length - failed.length} passed, ${failed.length - timedOut.length} failed, ${timedOut.length} timed out`);
@@ -255,6 +280,7 @@ function summarize(results, { wallMs }) {
       console.log(`   log: ${result.logFile}`);
     }
   }
+  for (const problem of problems) console.log(`\n-- FAIL ${problem}`);
   const ran = results.filter((result) => !result.notRun);
   console.log('\nslowest:');
   for (const result of [...ran].sort((a, b) => b.ms - a.ms).slice(0, 10)) console.log(`  ${seconds(result.ms).padStart(7)}  ${result.name}`);
@@ -265,7 +291,7 @@ function summarize(results, { wallMs }) {
   const quietest = [...ran].sort((a, b) => b.maxSilenceMs - a.maxSilenceMs)[0];
   if (quietest) console.log(`\nlongest silence: ${seconds(quietest.maxSilenceMs)} in ${quietest.name}`);
   console.log(`wall time ${seconds(wallMs)}, machine time ${seconds(ran.reduce((sum, result) => sum + result.ms, 0))}`);
-  return failed.length === 0;
+  return failed.length === 0 && problems.length === 0;
 }
 
 /** Runs `tasks` in `root`: the docs build first where a task reads it, Storybook once where a task needs it. */
@@ -273,18 +299,19 @@ export async function runTasks(tasks, { root, logDir, size, signal }) {
   mkdirSync(logDir, { recursive: true });
   const shared = {};
   if (tasks.some((task) => task.needs.includes('docs-dist'))) {
-    // CI downloads the build and names it; otherwise it is built here, where the Scale docs proofs read it.
-    if (process.env.MUXUI_DOCS_DIST) shared.docsDist = process.env.MUXUI_DOCS_DIST;
+    // CI downloads the build and names it; otherwise it is built here from the tree under test. Readers get an absolute
+    // path, since each resolves it from its own folder.
+    if (process.env.MUXUI_DOCS_DIST) shared.docsDist = resolve(process.env.MUXUI_DOCS_DIST);
     else {
       shared.docsDist = join(root, 'apps/docs/dist');
       tasks = [docsBuildTask(), ...tasks];
     }
   }
   let storybook;
-  if (tasks.some((task) => task.needs.includes('storybook'))) {
+  if (tasks.some((task) => task.needs.includes('storybook')) && !signal?.aborted) {
     say('START Storybook');
     try {
-      storybook = await startStorybook(root, join(logDir, 'storybook-server.log'));
+      storybook = await startStorybook(root, join(logDir, 'storybook-server.log'), signal);
       shared.storybookUrl = storybook.url;
       say(`Storybook at ${storybook.url}`);
     } catch (error) {
@@ -296,7 +323,8 @@ export async function runTasks(tasks, { root, logDir, size, signal }) {
     return await runPool(tasks, { size, root, logDir, shared, signal, onStart: report.onStart, onEnd: report.onEnd });
   } finally {
     report.stop();
-    storybook?.stop();
+    // Awaited, so a Storybook slow to stop never serves from a tree the next run is already cleaning.
+    await storybook?.stop();
   }
 }
 
@@ -306,7 +334,7 @@ const treeStatus = (root) => git(['status', '--porcelain', '--untracked-files=al
 
 /** CI's guard after Generate: nothing tracked changed and nothing untracked that .gitignore does not cover. */
 function requireCleanTree(root) {
-  const diff = spawnSync('git', ['diff', '--exit-code', '--stat'], { cwd: root, encoding: 'utf8' });
+  const diff = gitResult(['diff', '--exit-code', '--stat'], root);
   const status = treeStatus(root);
   if (diff.status !== 0 || status !== '') throw new Error(`the tree is not clean after Generate:\n${diff.stdout}${status}`);
 }
@@ -317,38 +345,90 @@ function writtenFiles(root, before) {
   return treeStatus(root).split('\n').filter((line) => line && !seen.has(line));
 }
 
+/** A recorded pass must come from the committed runner: uncommitted job rules or Node pin would decide what it covers. */
+export function requireCommittedRunner(repo) {
+  const changed = git(['status', '--porcelain', '--untracked-files=all', '--', 'tooling/audits/repository-policy', '.node-version'], { cwd: repo });
+  if (changed) throw new Error(`commit these changes first: a verified pass must come from the committed runner and job list\n${changed}`);
+}
+
 // ---------- lock, ledger and proof commit ----------
 
 let heldLock;
 const processAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } };
+/** A process's start time as ps prints it, or '' when there is no such process; with the pid it names one process. */
+const processStart = (pid) => spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } }).stdout?.trim() ?? '';
+const readOwner = (lock) => { try { return JSON.parse(readFileSync(join(lock, 'owner'), 'utf8')); } catch { return undefined; } };
+// A reused pid runs a process that started later, so the start time tells a dead owner from a live one.
+const ownerAlive = (owner) => processAlive(owner.pid) && processStart(owner.pid) === owner.started;
 
-/** Takes the machine-wide lock (an atomic mkdir with a pid file), waiting while a live process holds it. */
-export async function takeLock(dir, { pollMs = 5_000 } = {}) {
+/** Moves `path` aside under a unique name and removes it there; a rename is atomic, a recursive removal is not. */
+function removeAside(path) {
+  const aside = `${path}.removed-${randomUUID()}`;
+  try { renameSync(path, aside); } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  rmSync(aside, { recursive: true, force: true });
+  return true;
+}
+
+/**
+ * Clears the lock of a holder that is gone, inside a short mutex of its own (`lock.clearing`), and only while the lock
+ * still names that holder (`token`; undefined for a lock with no readable owner), so a waiter never removes a lock
+ * another waiter took after it looked.
+ */
+function clearStaleLock(lock, token) {
+  const clearing = `${lock}.clearing`;
+  try { mkdirSync(clearing); } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    // A clearer that died inside its few milliseconds here.
+    try { if (Date.now() - statSync(clearing).mtimeMs > 60_000) rmSync(clearing, { recursive: true, force: true }); } catch { /* just removed */ }
+    return false;
+  }
+  try {
+    return existsSync(lock) && readOwner(lock)?.token === token && removeAside(lock);
+  } finally {
+    rmSync(clearing, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Takes the machine-wide lock, waiting while a live process holds it. The lock is a folder with an owner file, made
+ * whole beside it and renamed into place, so it never exists without its owner.
+ * Resolves { release, held }: `held()` says whether the lock still names this acquisition.
+ */
+export async function takeLock(dir, { pollMs = 5_000, signal } = {}) {
   const lock = join(dir, 'lock');
   mkdirSync(dir, { recursive: true });
-  let announced = false;
+  const me = { pid: process.pid, started: processStart(process.pid), token: randomUUID(), cwd: process.cwd(), at: new Date().toISOString() };
+  const held = () => readOwner(lock)?.token === me.token;
+  let lastSaid = 0;
   for (;;) {
+    if (signal?.aborted) throw new Error(`stopped while waiting for the verify lock: ${reasonOf(signal)}`);
+    const fresh = `${lock}.new-${me.token}`;
+    mkdirSync(fresh, { recursive: true });
+    writeFileSync(join(fresh, 'owner'), `${JSON.stringify(me)}\n`);
     try {
-      mkdirSync(lock);
-      writeFileSync(join(lock, 'owner'), `${process.pid} ${process.cwd()} ${new Date().toISOString()}\n`);
-      heldLock = () => { rmSync(lock, { recursive: true, force: true }); heldLock = undefined; };
-      return heldLock;
+      renameSync(fresh, lock);
+      const release = () => {
+        if (heldLock === release) heldLock = undefined;
+        if (held()) removeAside(lock);
+      };
+      heldLock = release;
+      return { release, held };
     } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
+      rmSync(fresh, { recursive: true, force: true });
+      if (error.code !== 'ENOTEMPTY' && error.code !== 'EEXIST') throw error;
     }
-    let owner = '';
-    try { owner = readFileSync(join(lock, 'owner'), 'utf8').trim(); } catch { /* being written or removed */ }
-    const pid = Number(owner.split(' ')[0]);
-    // A lock with no owner after a minute was left by a run that died between taking it and naming itself.
-    let ownerless = false;
-    try { ownerless = !owner && Date.now() - statSync(lock).mtimeMs > 60_000; } catch { /* just removed */ }
-    if ((owner && !processAlive(pid)) || ownerless) {
-      say(`clearing the lock of ${owner ? `process ${pid}, which is no longer running` : 'a run that never named itself'}`);
-      rmSync(lock, { recursive: true, force: true });
+    const owner = readOwner(lock);
+    let unreadable = false;
+    try { unreadable = !owner && Date.now() - statSync(lock).mtimeMs > 60_000; } catch { continue; /* just released */ }
+    if (((owner && !ownerAlive(owner)) || unreadable) && clearStaleLock(lock, owner?.token)) {
+      say(`cleared the lock of ${owner ? `process ${owner.pid}, which is no longer running` : 'a run with no readable owner'}`);
       continue;
     }
-    if (!announced) { say(`waiting for the verify lock, held by ${owner || 'a process starting up'}`); announced = true; }
-    await new Promise((resolveWait) => setTimeout(resolveWait, pollMs));
+    if (Date.now() - lastSaid >= HEARTBEAT_MS) {
+      say(`waiting for the verify lock, held by ${owner ? `process ${owner.pid} in ${owner.cwd} since ${owner.at}` : 'a process starting up'}`);
+      lastSaid = Date.now();
+    }
+    try { await delay(pollMs, undefined, { signal }); } catch { /* aborted: the loop's first line says so */ }
   }
 }
 
@@ -360,48 +440,104 @@ export const recordPass = (dir, tree, ms) => appendFileSync(ledgerFile(dir), `${
 /** The tree a commit's `Verified-tree` trailer names, or ''. */
 export const verifiedTrailer = (repo, rev = 'HEAD') => git(['log', '-1', '--format=%(trailers:key=Verified-tree,valueonly,separator=)', rev], { cwd: repo });
 
+// Present in the git directory while an operation that rewrites or joins history is stopped part way.
+const IN_PROGRESS = ['MERGE_HEAD', 'REBASE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'sequencer'];
+
 /**
- * Adds the empty proof commit on top of `tested` in `repo`, only while HEAD is still `tested`: same tree, staged work
- * untouched, the repository's own configured identity. Returns the new commit, or null when HEAD moved.
+ * Adds the empty proof commit on top of `tested` in `repo`, only while a branch's HEAD is still `tested` and no merge,
+ * rebase, cherry-pick or revert is under way: same tree, staged work untouched, the repository's own configured
+ * identity. Returns { commit } or { reason } saying why none was added.
  */
 export function addProofCommit(repo, tested) {
-  if (git(['rev-parse', 'HEAD'], { cwd: repo }) !== tested) return null;
+  if (git(['rev-parse', 'HEAD'], { cwd: repo }) !== tested) return { reason: 'HEAD moved during the run' };
+  if (gitResult(['symbolic-ref', '-q', 'HEAD'], repo).status !== 0) return { reason: 'HEAD is detached, so no branch would keep it' };
+  const gitDir = git(['rev-parse', '--absolute-git-dir'], { cwd: repo });
+  const busy = IN_PROGRESS.find((name) => existsSync(join(gitDir, name)));
+  if (busy) return { reason: `a merge, rebase, cherry-pick or revert is in progress (${busy})` };
   const tree = git(['rev-parse', `${tested}^{tree}`], { cwd: repo });
-  const env = { ...process.env };
+  const env = withoutGitRedirects();
   for (const name of Object.keys(env)) if (/^GIT_(AUTHOR|COMMITTER)_/u.test(name)) delete env[name];
   const commit = git(['commit-tree', tree, '-p', tested, '-m', 'Verified locally', '-m', `Verified-tree: ${tree}`], { cwd: repo, env });
   git(['update-ref', '-m', 'verify: proof commit', 'HEAD', commit, tested], { cwd: repo });
-  return commit;
+  return { commit };
 }
 
 // ---------- the reused run tree ----------
 
-/** Moves the one reused run worktree to `commit`, installs and generates. Throws with the step that failed. */
-export async function prepareRunTree(caller, tree, commit, logDir) {
-  if (!existsSync(tree)) git(['worktree', 'add', '--detach', tree, commit], { cwd: caller });
-  // Only ever reset the runner's own tree, never the checkout that called it.
-  const top = realpathSync(git(['rev-parse', '--show-toplevel'], { cwd: tree }));
-  if (top !== realpathSync(tree) || top === realpathSync(git(['rev-parse', '--show-toplevel'], { cwd: caller }))) {
-    throw new Error(`refusing to reset ${tree}: it is not the run worktree (${top})`);
+const defaultCacheRoot = () => (process.platform === 'darwin' ? join(homedir(), 'Library/Caches') : process.env.XDG_CACHE_HOME || join(homedir(), '.cache'));
+
+/**
+ * The one reused run worktree, one per repository. Not under the git directory: Vite refuses to serve any path with a
+ * `.git` segment (its default `server.fs.deny`), so it lives in the user's cache folder (`cacheRoot`).
+ */
+export function runTreeDir(caller, cacheRoot = defaultCacheRoot()) {
+  // An empty HOME makes the default relative, which would put the tree inside whatever folder the run started in.
+  if (!isAbsolute(cacheRoot)) throw new Error(`refusing a run tree under ${JSON.stringify(cacheRoot)}: not an absolute path (is HOME set?)`);
+  mkdirSync(cacheRoot, { recursive: true });
+  return join(realpathSync(cacheRoot), 'muxui-verify', createHash('sha256').update(gitCommonDir(caller)).digest('hex').slice(0, 12), 'tree');
+}
+
+const realOr = (path) => { try { return realpathSync(path); } catch { return path; } };
+const within = (path, folder) => path === folder || path.startsWith(`${folder}${sep}`);
+const worktreePaths = (caller) => git(['worktree', 'list', '--porcelain'], { cwd: caller }).split('\n')
+  .filter((line) => line.startsWith('worktree ')).map((line) => realOr(line.slice('worktree '.length)));
+
+/** Throws unless `tree` is the run worktree: a detached worktree of the caller's repository, at its own path. */
+function assertRunTree(caller, tree) {
+  const refuse = (why) => { throw new Error(`refusing to reset ${tree}: ${why}`); };
+  if (realpathSync(tree) !== tree) refuse('it is reached through a link');
+  if (tree === realpathSync(git(['rev-parse', '--show-toplevel'], { cwd: caller }))) refuse('it is the calling checkout');
+  const top = gitResult(['rev-parse', '--show-toplevel'], tree);
+  if (top.status !== 0 || realOr(top.stdout.trim()) !== tree) refuse('it is not the top of a git worktree');
+  const gitDir = realOr(git(['rev-parse', '--absolute-git-dir'], { cwd: tree }));
+  if (dirname(gitDir) !== join(gitCommonDir(caller), 'worktrees')) refuse(`it is not a worktree registered with ${gitCommonDir(caller)} (${gitDir})`);
+  if (gitResult(['symbolic-ref', '-q', 'HEAD'], tree).status === 0) refuse('it has a branch checked out, and the run tree is always detached');
+}
+
+/**
+ * Moves the run worktree (under `cacheRoot`) to `commit` and removes everything untracked, keeping node_modules while
+ * the lockfile is unchanged. Refuses any path that is not that worktree. Returns its path.
+ */
+export function resetRunTree(caller, commit, { cacheRoot } = {}) {
+  const tree = runTreeDir(caller, cacheRoot);
+  const registered = worktreePaths(caller);
+  for (const other of registered.filter((path) => path !== tree)) {
+    if (within(tree, other) || within(other, tree)) throw new Error(`refusing a run tree at ${tree}: it overlaps the worktree ${other}`);
   }
-  const lockfile = () => spawnSync('git', ['rev-parse', 'HEAD:pnpm-lock.yaml'], { cwd: tree, encoding: 'utf8' }).stdout.trim();
+  // A purged cache leaves the tree registered but missing; -f re-adds it at exactly that registered path.
+  if (!existsSync(tree)) git(['worktree', 'add', ...(registered.includes(tree) ? ['-f'] : []), '--detach', tree, commit], { cwd: caller });
+  assertRunTree(caller, tree);
+  const lockfile = () => gitResult(['rev-parse', 'HEAD:pnpm-lock.yaml'], tree).stdout.trim();
   const lockBefore = lockfile();
   git(['checkout', '--quiet', '--force', '--detach', commit], { cwd: tree });
   // Installs stay between runs only while the lockfile is the same: an install over another lockfile's node_modules
   // once left a package out.
   git(['clean', '-ffdxq', ...(lockBefore === lockfile() ? ['-e', 'node_modules'] : [])], { cwd: tree });
+  return tree;
+}
+
+/** Resets the run tree to `commit`, installs and generates. Returns the tree; throws with the step that failed. */
+async function prepareRunTree(caller, commit, logDir, signal) {
+  const tree = resetRunTree(caller, commit);
   mkdirSync(logDir, { recursive: true });
   const steps = [
     { name: 'install', command: 'pnpm install --frozen-lockfile --prefer-offline' },
     { name: 'generate', command: 'pnpm --recursive --sort --workspace-concurrency=1 --if-present run generate' },
   ];
-  for (const step of steps) {
-    say(`START ${step.name}`);
-    const result = await runTask({ ...step, kind: 'command', cwd: '.', needs: [], env: {}, limitMs: SETUP_LIMIT_MS / (local ? LOCAL_FACTOR : 1) }, { root: tree, logFile: join(logDir, `00-${step.name}.log`) });
-    say(`${failedResult(result) ? 'FAIL' : 'PASS'} ${step.name} ${seconds(result.ms)}`);
-    if (failedResult(result)) throw new Error(`${step.name} failed; log: ${result.logFile}\n${readFileSync(result.logFile, 'utf8').trimEnd().split('\n').slice(-40).join('\n')}`);
+  const report = reporter();
+  try {
+    for (const step of steps) {
+      const task = { ...step, kind: 'command', cwd: '.', needs: [], env: {}, limitMs: SETUP_LIMIT_MS / (local ? LOCAL_FACTOR : 1) };
+      report.onStart(task);
+      const result = await runTask(task, { root: tree, logFile: join(logDir, `00-${step.name}.log`), signal });
+      report.onEnd(task, result);
+      if (failedResult(result)) throw new Error(`${step.name} failed; log: ${result.logFile}\n${readFileSync(result.logFile, 'utf8').trimEnd().split('\n').slice(-40).join('\n')}`);
+    }
+  } finally {
+    report.stop();
   }
   requireCleanTree(tree);
+  return tree;
 }
 
 // ---------- modes ----------
@@ -422,20 +558,21 @@ function pruneRunLogs(base, keep = 10) {
   for (const name of readdirSync(runs).sort().slice(0, -keep)) rmSync(join(runs, name), { recursive: true, force: true });
 }
 
-async function runJob(name) {
+async function runJob(name, signal) {
   const job = ciJobs().find((entry) => entry.name === name);
   if (!job) throw new Error(`no CI job named ${JSON.stringify(name)}; see --list`);
   if (job.tasks.length === 0) throw new Error(`CI job ${name} has no tasks`);
   const logDir = join(process.env.RUNNER_TEMP || tmpdir(), 'run-ci-logs', name.replace(/[^\w.-]+/gu, '_'));
-  const controller = new AbortController();
-  const deadline = setTimeout(() => { say(`job deadline of ${seconds(job.deadlineMs)} reached`); controller.abort(); }, job.deadlineMs);
+  const deadline = new AbortController();
+  const timer = setTimeout(() => { say(`job deadline of ${seconds(job.deadlineMs)} reached`); deadline.abort('job deadline reached'); }, job.deadlineMs);
   const started = Date.now();
-  const results = await runTasks(job.tasks, { root: repositoryRoot, logDir, size: job.lanes, signal: controller.signal });
-  clearTimeout(deadline);
+  const results = await runTasks(job.tasks, { root: repositoryRoot, logDir, size: job.lanes, signal: AbortSignal.any([signal, deadline.signal]) });
+  clearTimeout(timer);
   return summarize(results, { wallMs: Date.now() - started });
 }
 
-async function runOnly(names, size) {
+async function runOnly(names, size, signal) {
+  if (names.length === 0) throw new Error('--only needs at least one task name; see --list');
   const all = discoverTasks();
   const unknown = names.filter((name) => !all.some((task) => task.name === name));
   if (unknown.length > 0) throw new Error(`no task named ${unknown.map((name) => JSON.stringify(name)).join(', ')}; see --list`);
@@ -446,58 +583,63 @@ async function runOnly(names, size) {
   const logDir = runLogDir(logBase, 'only');
   mkdirSync(logDir, { recursive: true });
   pruneRunLogs(logBase);
-  const results = await runTasks(tasks, { root: repositoryRoot, logDir, size });
-  const passed = summarize(results, { wallMs: Date.now() - started });
+  const results = await runTasks(tasks, { root: repositoryRoot, logDir, size, signal });
   const written = writtenFiles(repositoryRoot, before);
-  if (written.length > 0) console.log(`\nthe tasks changed the tree:\n${written.join('\n')}`);
+  const passed = summarize(results, { wallMs: Date.now() - started, problems: written.length > 0 ? [`the tasks changed the tree:\n${written.join('\n')}`] : [] });
   console.log('no pass recorded (--only)');
-  return passed && written.length === 0;
+  return passed;
 }
 
-async function runFull({ size, record }) {
-  const pinned = readFileSync(join(repositoryRoot, '.node-version'), 'utf8').trim();
-  if (process.version !== `v${pinned}`) throw new Error(`this is Node ${process.version}, but the repository pins ${pinned}: run \`pnpm verify\` from the repository root`);
+async function runFull({ size, record, signal }) {
   const caller = repositoryRoot;
+  requireCommittedRunner(caller);
+  const pinned = readFileSync(join(caller, '.node-version'), 'utf8').trim();
+  if (process.version !== `v${pinned}`) throw new Error(`this is Node ${process.version}, but the repository pins ${pinned}: run \`pnpm verify\` from the repository root`);
   const base = verifyDir(caller);
-  const release = await takeLock(base);
+  const lock = await takeLock(base, { signal });
   try {
     const commit = git(['rev-parse', 'HEAD'], { cwd: caller });
-    const tree = git(['rev-parse', 'HEAD^{tree}'], { cwd: caller });
+    // From the commit, not HEAD again: HEAD may move between the two reads.
+    const tree = git(['rev-parse', `${commit}^{tree}`], { cwd: caller });
     if (treePassed(base, tree)) {
       say(`tree ${tree} has already passed`);
+      // An amend, a reset or another branch with the same tree can leave HEAD without its proof.
+      if (record && verifiedTrailer(caller, commit) !== tree) {
+        const proof = addProofCommit(caller, commit);
+        console.log(proof.commit ? `proof commit ${proof.commit}` : `no proof commit: ${proof.reason}`);
+      }
       return true;
     }
     const logDir = runLogDir(base, commit.slice(0, 12));
     mkdirSync(logDir, { recursive: true });
     pruneRunLogs(base);
     say(`verifying ${commit} (tree ${tree}); logs in ${logDir}`);
-    const runTree = runTreeDir(caller);
     const started = Date.now();
-    await prepareRunTree(caller, runTree, commit, logDir);
+    const runTree = await prepareRunTree(caller, commit, logDir, signal);
     const before = treeStatus(runTree);
     const tasks = discoverTasks(runTree);
     // The release pack measures an import time against a budget, so it runs alone first.
     const exclusive = tasks.filter((task) => task.exclusive);
-    const results = [...await runTasks(exclusive, { root: runTree, logDir, size: 1 })];
-    results.push(...await runTasks(heaviestFirst(tasks.filter((task) => !task.exclusive)), { root: runTree, logDir, size }));
+    const results = [...await runTasks(exclusive, { root: runTree, logDir, size: 1, signal })];
+    results.push(...await runTasks(heaviestFirst(tasks.filter((task) => !task.exclusive)), { root: runTree, logDir, size, signal }));
     const written = writtenFiles(runTree, before);
-    if (written.length > 0) results.push({ name: 'clean tree after the run', exitCode: 1, ms: 0, maxSilenceMs: 0, timedOut: false, notRun: `tasks wrote ${written.join(', ')}` });
-    const passed = summarize(results, { wallMs: Date.now() - started });
+    const passed = summarize(results, { wallMs: Date.now() - started, problems: written.length > 0 ? [`the tasks changed the tree:\n${written.join('\n')}`] : [] });
     if (!passed) { console.log('no pass recorded: not every task passed'); return false; }
     if (!record) { console.log('no pass recorded (--no-record)'); return true; }
+    if (!lock.held()) { console.log('no pass recorded: the verify lock was taken from this run, so another run may have reset its tree'); return false; }
     recordPass(base, tree, Date.now() - started);
     const proof = addProofCommit(caller, commit);
-    console.log(`pass recorded for tree ${tree}; ${proof ? `proof commit ${proof}` : 'no proof commit: HEAD moved during the run'}`);
+    console.log(`pass recorded for tree ${tree}; ${proof.commit ? `proof commit ${proof.commit}` : `no proof commit: ${proof.reason}`}`);
     return true;
   } finally {
-    release();
+    lock.release();
   }
 }
 
 /** Once per machine: Playwright's headless shell, Firefox and WebKit at the pinned driver, and the consumer Node. */
 async function setup() {
   const install = spawnSync('pnpm', ['--filter', '@muxui/react', 'exec', 'playwright-core', 'install', 'chromium-headless-shell', 'firefox', 'webkit'], {
-    cwd: repositoryRoot, stdio: 'inherit', env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_GC: '1' },
+    cwd: repositoryRoot, stdio: 'inherit', env: { ...withoutGitRedirects(), PLAYWRIGHT_SKIP_BROWSER_GC: '1' },
   });
   if (install.status !== 0) throw new Error('the Playwright browser install failed');
   const target = consumerNodeDir();
@@ -536,32 +678,48 @@ if (import.meta.main) {
       list: { type: 'boolean' }, setup: { type: 'boolean' }, 'no-record': { type: 'boolean' },
     },
   });
-  // An interrupted run stops every task's group and gives up the lock.
+  // An empty value must not fall through to the recorded full run.
+  for (const name of ['job', 'only', 'jobs']) {
+    if (values[name] !== undefined && values[name].trim() === '') {
+      console.error(`--${name} needs a value`);
+      process.exit(2);
+    }
+  }
+  // A first interrupt stops starting tasks and ends every running group with its grace; a second, or a run that
+  // has not finished by then, exits at once. Any exit, a crash included, kills what is left and gives up the lock.
+  const interrupt = new AbortController();
   for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.on(name, () => {
-      for (const child of live) stopGroup(child, 'SIGTERM');
-      setTimeout(() => { for (const child of live) stopGroup(child, 'SIGKILL'); heldLock?.(); process.exit(130); }, KILL_GRACE_MS);
+      if (interrupt.signal.aborted) process.exit(130);
+      say(`${name}: stopping every task`);
+      interrupt.abort('interrupted');
+      setTimeout(() => process.exit(130), KILL_GRACE_MS + 2_000);
     });
   }
+  process.on('exit', () => {
+    for (const child of live) stopGroup(child, 'SIGKILL');
+    heldLock?.();
+  });
   // Only a CI job is handed a docs build (the downloaded one); every other run builds its own from the tree it tests.
-  if (!values.job) delete process.env.MUXUI_DOCS_DIST;
+  if (values.job === undefined) delete process.env.MUXUI_DOCS_DIST;
   if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= newestHeadlessShell() ?? '';
   if (!process.env.MUXUI_CHROME_EXECUTABLE) delete process.env.MUXUI_CHROME_EXECUTABLE;
-  const size = values.jobs ? Number(values.jobs) : defaultPool();
-  if (!Number.isInteger(size) || size < 1) throw new Error(`--jobs must be a whole number of 1 or more, got ${values.jobs}`);
+  const size = values.jobs !== undefined ? Number(values.jobs) : defaultPool();
   let ok = true;
   try {
+    if (!Number.isInteger(size) || size < 1) throw new Error(`--jobs must be a whole number of 1 or more, got ${values.jobs}`);
+    const signal = interrupt.signal;
     if (values.list) list();
     else if (values.setup) await setup();
     else {
       if (local) say(`chromium: ${process.env.MUXUI_CHROME_EXECUTABLE ?? 'an installed Chrome'}`);
-      if (values.job) ok = await runJob(values.job);
-      else if (values.only) ok = await runOnly(values.only.split(',').map((name) => name.trim()).filter(Boolean), size);
-      else ok = await runFull({ size, record: !values['no-record'] });
+      if (values.job !== undefined) ok = await runJob(values.job, signal);
+      else if (values.only !== undefined) ok = await runOnly(values.only.split(',').map((name) => name.trim()).filter(Boolean), size, signal);
+      else ok = await runFull({ size, record: !values['no-record'], signal });
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     ok = false;
   }
-  process.exit(ok ? 0 : 1);
+  process.exit(interrupt.signal.aborted ? 130 : ok ? 0 : 1);
 }
