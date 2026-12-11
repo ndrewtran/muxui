@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconButton, Button } from '@muxui/react';
+import { Dialog, IconButton, Button, Popover } from '@muxui/react';
 
 const e = React.createElement;
 const icon = e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor' }, e('path', { d: 'm6 6 12 12M18 6 6 18' }));
@@ -26,5 +26,11 @@ export function IconButtonFixture() {
       setSubmitted(new FormData(event.currentTarget, event.nativeEvent.submitter).get('action'));
     } }, e(IconButton, { id: 'submit', 'aria-label': 'Save form', type: 'submit', name: 'action', value: 'save' }, icon)),
     e('output', { id: 'submitted' }, submitted),
+    // Overlays opened from a reduced-motion scope: their portalled panels sit outside it and carry the reflected marker.
+    e('div', { 'data-muxui-motion': 'reduced' },
+      e(Popover, { 'aria-label': 'Pending popover', trigger: e(Button, { id: 'open-popover' }, 'Open popover') },
+        e(IconButton, { id: 'popover-pending', 'aria-label': 'Popover pending', pending: true }, icon)),
+      e(Dialog, { title: 'Pending dialog', trigger: e(Button, { id: 'open-dialog' }, 'Open dialog') },
+        e(IconButton, { id: 'dialog-pending', 'aria-label': 'Dialog pending', pending: true }, icon))),
   );
 }

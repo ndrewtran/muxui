@@ -23,6 +23,13 @@ The PreviewTrigger on a link or a separate control example shows both.
 
 - Lead the preview with what the user would learn by opening the item, such as Revenue by region, 4 pages.
 - Name a separate preview control for its item, such as Preview Annual report, not just Preview.
+- Keep a preview short. A preview never grows past the visible viewport, and content taller than the room on its side scrolls inside it.
+
+## Overlays inside the preview
+
+A preview can hold controls that open overlays of their own, such as links with tooltips, a Menu, or a nested preview. Opening one does not close the preview, and neither does a tooltip elsewhere on the page. The preview stays open while focus is in such an overlay or a nested preview is open. Escape closes the inner overlay first, then the preview. Once nothing inside holds it, and the pointer and focus are off the preview and its trigger, the preview closes after its close delay. A tooltip inside the preview waits for its own delay.
+
+Only one preview is open at a time, apart from previews opened from inside it. In a row of preview links, moving from one link to the next closes the first preview and opens the next at once.
 
 ## Common mistake
 
@@ -34,4 +41,4 @@ Opening the preview does not move focus: a keyboard user stays on the trigger, a
 
 ## Disabled previews
 
-A disabled preview does not open, and an open one closes. Its trigger is not disabled: it stays operable and gets no disabled attribute. The [Behavior](#behavior) section lists the details.
+A disabled preview does not open, and an open one closes. Hovering or focusing its trigger leaves other previews open. Its trigger is not disabled: it stays operable and gets no disabled attribute. The [Behavior](#behavior) section lists the details.

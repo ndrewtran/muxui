@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { compileScalePresetTheme } from '@muxui/tokens/authoring';
+import { compileScalePresetTheme, compileThemeStylesheet } from '@muxui/tokens/authoring';
 import { cssName, cssValue } from '@muxui/tokens/core';
 import source from '../../../../catalog/tokens/default-theme.json' with { type: 'json' };
 import { Button, Meter, TextField } from '../../generated/index.mjs';
 import { MUXUI_THEME_PRESETS, MUXUI_THEME_PRESETS_BY_ID } from '../../generated/themes.mjs';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+// Every theme's solid surface colours from before surfaces were composed.
+import surfaceSolids from '../../../../tests/fixtures/g1.0/surface-solids.json' with { type: 'json' };
+import { awaitFontsAndFrames, launchBrowser, packageRoot, pageShell, startServer } from './harness.mjs';
 
 const themeModes = [
   ['light', 'standard'],
@@ -296,15 +300,15 @@ test('Mux preset themes resolve compiler colors and live React scopes in Chrome'
     );
 
     const nestedMeters = await readMeterNesting();
-    assert.equal(normalizeColor(nestedMeters.outer), normalizeColor(await resolvedRoleColor(expectedHarbourDark, 'semantic.color.neutral-default-5')));
-    assert.equal(normalizeColor(nestedMeters.inner), normalizeColor(await resolvedRoleColor(expectedLagoonLight, 'semantic.color.neutral-default-100')));
-    assert.equal(normalizeColor(nestedMeters.deep), normalizeColor(await resolvedRoleColor(expectedVioletDarkMore, 'semantic.color.neutral-default-5')));
+    assert.equal(normalizeColor(nestedMeters.outer), normalizeColor(await resolvedRoleColor(expectedHarbourDark, 'semantic.surface.contrast')));
+    assert.equal(normalizeColor(nestedMeters.inner), normalizeColor(await resolvedRoleColor(expectedLagoonLight, 'semantic.surface.contrast')));
+    assert.equal(normalizeColor(nestedMeters.deep), normalizeColor(await resolvedRoleColor(expectedVioletDarkMore, 'semantic.surface.contrast')));
 
     await page.evaluate(() => document.getElementById('mode-inner-light')?.setAttribute('data-muxui-color-scheme', 'dark'));
     await settleThemeTransitions('mode-inner-light');
     const inverseMeters = await readMeterNesting();
     assert.equal(normalizeColor(inverseMeters.outer), normalizeColor(nestedMeters.outer), 'outer dark scope remains authoritative');
-    assert.equal(normalizeColor(inverseMeters.inner), normalizeColor(await resolvedRoleColor(expectedLagoonDarkStandard, 'semantic.color.neutral-default-5')), 'inner dark scope overrides outer dark by proximity');
+    assert.equal(normalizeColor(inverseMeters.inner), normalizeColor(await resolvedRoleColor(expectedLagoonDarkStandard, 'semantic.surface.contrast')), 'inner dark scope overrides outer dark by proximity');
     assert.equal(normalizeColor(inverseMeters.deep), normalizeColor(nestedMeters.deep), 'deep dark scope remains authoritative');
 
     await page.evaluate(() => document.getElementById('mode-inner-light')?.setAttribute('data-muxui-color-scheme', 'light'));
@@ -409,5 +413,227 @@ test('Mux preset themes resolve compiler colors and live React scopes in Chrome'
   } finally {
     await browser?.close();
     await close();
+  }
+});
+
+// Each listed surface as painted under its probe: its colour filled over a transparent pixel, so alpha shows too, or with
+// `onPage` over the probe's page colour, as the surface shows on the page.
+function paintSurfaces(page, namesByProbe, { onPage = false } = {}) {
+  return page.evaluate(({ names, onPage }) => {
+    const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    return Object.fromEntries([...document.querySelectorAll('[data-probe]')].map((probe) => [probe.dataset.probe, Object.fromEntries(names[probe.dataset.probe].map((name) => {
+      const colorOf = (surface) => {
+        const sample = document.createElement('span');
+        sample.style.backgroundColor = `var(--muxui-semantic-surface-${surface})`;
+        probe.append(sample);
+        const color = getComputedStyle(sample).backgroundColor;
+        sample.remove();
+        return color;
+      };
+      context.clearRect(0, 0, 1, 1);
+      for (const surface of onPage ? ['background', name] : [name]) {
+        context.fillStyle = colorOf(surface);
+        context.fillRect(0, 0, 1, 1);
+      }
+      return [name, [...context.getImageData(0, 0, 1, 1).data]];
+    }))]));
+  }, { names: namesByProbe, onPage });
+}
+const hexChannels = (hex) => [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
+// A computed colour, color(srgb ...) or rgb()/rgba(), as 0..255 channels and alpha, or null for any other form.
+const srgbChannels = (value) => {
+  const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(value);
+  if (srgb) return [...srgb.slice(1, 4).map((channel) => Number(channel) * 255), srgb[4] === undefined ? 1 : Number(srgb[4])];
+  const rgb = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/u.exec(value);
+  return rgb ? [...rgb.slice(1, 4).map(Number), rgb[4] === undefined ? 1 : Number(rgb[4])] : null;
+};
+// Raised and faint as Chrome computes them under each probe.
+function computeRaisedAndFaint(page) {
+  return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-probe]')].map((probe) => [probe.dataset.probe, ['raised', 'faint'].map((name) => {
+    const sample = document.createElement('span');
+    sample.style.backgroundColor = `var(--muxui-semantic-surface-${name})`;
+    probe.append(sample);
+    const value = getComputedStyle(sample).backgroundColor;
+    sample.remove();
+    return value;
+  })])));
+}
+// Faint is raised at half strength: raised's colour at half raised's alpha.
+const faintFailures = (probe, raised, faint) => {
+  const [layer, half] = [srgbChannels(raised), srgbChannels(faint)];
+  const exact = layer && half && half.slice(0, 3).every((channel, index) => Math.abs(channel - layer[index]) <= 0.01) && Math.abs(half[3] - layer[3] / 2) <= 1e-6;
+  return exact ? [] : [`${probe} faint: computed ${faint} against raised ${raised} at half alpha`];
+};
+
+// Raised, subtle and track are translucent layers that land as near their former colours on the page as a tint at up to
+// 90% reaches: within 2 of 255, but a few steps for dark subtle and tracks, and 10.7 for Monochrome Mauve's dark track. A
+// track no tint matches at its former contrast stays solid, exactly its former colour, as most monochrome dark tracks do.
+// packages/tokens/test/surface-ground.test.mjs bounds the unrounded fits; painted, 8-bit alpha can add a step.
+const layerSurfaces = ['raised', 'subtle', 'track'];
+const layerDrift = (id, colorScheme, name) => (id === 'monochrome-mauve' && colorScheme === 'dark' && name === 'track' ? 12
+  : { 'light track': 3, 'dark subtle': 4, 'dark track': 5 }[`${colorScheme} ${name}`] ?? 2);
+
+test('every shipped theme paints its surfaces on the page near its former solid colours in Chrome', { timeout: 120_000 }, async (t) => {
+  assert.deepEqual(Object.keys(surfaceSolids).sort(), ['default', ...MUXUI_THEME_PRESETS.map(({ id }) => id)].sort());
+  const css = (await Promise.all(['generated/styles.css', 'generated/themes.css'].map((path) => readFile(resolve(packageRoot, path), 'utf8')))).join('\n');
+  const probes = Object.keys(surfaceSolids).flatMap((id) => ['light', 'dark'].map((colorScheme) => (
+    `<div data-probe="${id}/${colorScheme}"${id === 'default' ? '' : ` data-muxui-theme="${id}"`} data-muxui-color-scheme="${colorScheme}"></div>`
+  ))).join('');
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html><head><style>${css}</style></head><body>${probes}</body></html>`);
+    // Hover and pressed are not fitted: every theme keeps the source's own recipe for them.
+    const names = Object.fromEntries(Object.entries(surfaceSolids).flatMap(([id, schemes]) => (
+      Object.entries(schemes).map(([colorScheme, solids]) => [`${id}/${colorScheme}`, Object.keys(solids).filter((name) => !['hover', 'pressed'].includes(name))])
+    )));
+    const [alone, painted] = await Promise.all([paintSurfaces(page, names), paintSurfaces(page, names, { onPage: true })]);
+    const failures = [];
+    for (const [probe, surfaces] of Object.entries(painted)) {
+      const [id, colorScheme] = probe.split('/');
+      let largest = 0;
+      for (const [name, [red, green, blue]] of Object.entries(surfaces)) {
+        const solid = surfaceSolids[id][colorScheme][name];
+        const drift = Math.max(...[red, green, blue].map((value, index) => Math.abs(value - hexChannels(solid)[index])));
+        const alpha = alone[probe][name][3];
+        const layer = layerSurfaces.includes(name) && !(name === 'track' && alpha === 255);
+        const bound = layer ? layerDrift(id, colorScheme, name) : name === 'track' ? 0 : 2;
+        largest = Math.max(largest, drift);
+        if ((layer ? alpha === 255 || alpha === 0 : alpha !== 255) || drift > bound) {
+          failures.push(`${probe} ${name}: alpha ${alpha}, painted on the page rgb(${red}, ${green}, ${blue}) against ${solid}`);
+        }
+      }
+      t.diagnostic(`${probe}: largest painted drift ${largest}`);
+    }
+    // Faint is raised at half strength in every theme: raised's colour at half raised's alpha, as Chrome computes them.
+    for (const [probe, [raised, faint]] of Object.entries(await computeRaisedAndFaint(page))) {
+      failures.push(...faintFailures(probe, raised, faint));
+    }
+    assert.deepEqual(failures, [], failures.join('\n'));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a raw CSS rule that swaps only the neutral reference colours paints the default surfaces exactly at the swapped steps in Chrome', { timeout: 60_000 }, async () => {
+  // An invented cool ramp: each default neutral step's average lightness, shifted towards blue.
+  const ramp = Object.fromEntries(Object.entries(source.tokens).filter(([id]) => /^reference\.color\.neutral-\d+$/u.test(id)).map(([id, { value }]) => {
+    const average = hexChannels(value).reduce((sum, channel) => sum + channel, 0) / 3;
+    return [id, `#${[-6, -2, 3].map((shift) => Math.min(255, Math.max(0, Math.round(average + shift))).toString(16).padStart(2, '0')).join('')}`];
+  }));
+  const branchOf = (id, colorScheme) => ({ ...source.tokens[id], ...source.tokens[id].modes?.[`colorScheme.${colorScheme}`] });
+  // The reference step a surface aliases in a scheme, or null where the chain meets a mix.
+  const referenceStep = (id, colorScheme) => {
+    const branch = branchOf(id, colorScheme);
+    if (branch.mix) return null;
+    return branch.alias ? referenceStep(branch.alias, colorScheme) : id;
+  };
+  // A translucent layer, a surface mixed with transparency (hover and pressed over neutral-50): the step it follows and its weight.
+  const layerOf = (id, colorScheme) => {
+    const { mix } = branchOf(id, colorScheme);
+    const step = mix?.color === '#00000000' ? referenceStep(mix.token, colorScheme) : null;
+    return step ? { step, weight: mix.weight } : null;
+  };
+  const surfaceIds = Object.keys(source.tokens).filter((id) => id.startsWith('semantic.surface.'));
+  const surfaceName = (id) => id.slice('semantic.surface.'.length);
+  const expected = Object.fromEntries(['light', 'dark'].map((colorScheme) => [colorScheme, Object.fromEntries(surfaceIds
+    .flatMap((id) => { const step = referenceStep(id, colorScheme); return step ? [[surfaceName(id), step]] : []; }))]));
+  const layers = Object.fromEntries(['light', 'dark'].map((colorScheme) => [colorScheme, Object.fromEntries(surfaceIds
+    .flatMap((id) => { const layer = layerOf(id, colorScheme); return layer ? [[surfaceName(id), layer]] : []; }))]));
+  for (const colorScheme of ['light', 'dark']) {
+    assert.deepEqual(Object.keys(layers[colorScheme]).sort(), ['hover', 'pressed', 'raised', 'subtle', 'track'], `${colorScheme}: the translucent layers`);
+    // Raised-opaque is raised over the page colour and faint is raised at 50%, so both are checked against raised.
+    const unchecked = surfaceIds.map(surfaceName).filter((name) => !['raised-opaque', 'faint'].includes(name) && !Object.hasOwn(expected[colorScheme], name) && !Object.hasOwn(layers[colorScheme], name));
+    assert.deepEqual(unchecked, colorScheme === 'dark' ? ['background'] : [], `${colorScheme}: every surface but the dark page colour is checked`);
+  }
+  const swap = `:root {\n${Object.entries(ramp).map(([id, value]) => `  ${cssName(id)}: ${value};`).join('\n')}\n}`;
+  const css = await readFile(resolve(packageRoot, 'generated/styles.css'), 'utf8');
+  const probes = ['light', 'dark'].map((colorScheme) => `<div data-probe="${colorScheme}" data-muxui-color-scheme="${colorScheme}"></div>`).join('');
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html><head><style>${css}</style><style>${swap}</style></head><body>${probes}</body></html>`);
+    const painted = await paintSurfaces(page, Object.fromEntries(Object.entries(expected).map(([colorScheme, steps]) => [colorScheme, Object.keys(steps)])));
+    // A translucent colour loses precision on a canvas, so the layers are read as Chrome computes them: srgb channels and alpha.
+    const computed = await page.evaluate((names) => Object.fromEntries(Object.entries(names).map(([colorScheme, list]) => [colorScheme, Object.fromEntries(list.map((name) => {
+      const sample = document.createElement('span');
+      sample.style.backgroundColor = `var(--muxui-semantic-surface-${name})`;
+      document.querySelector(`[data-probe="${colorScheme}"]`).append(sample);
+      const value = getComputedStyle(sample).backgroundColor;
+      sample.remove();
+      return [name, value];
+    }))])), Object.fromEntries(Object.entries(layers).map(([colorScheme, list]) => [colorScheme, Object.keys(list)])));
+    const failures = [];
+    for (const [colorScheme, steps] of Object.entries(expected)) {
+      for (const [name, step] of Object.entries(steps)) {
+        assert.notEqual(ramp[step], source.tokens[step].value, `${step} is swapped`);
+        const actual = painted[colorScheme][name];
+        if (actual.join() !== [...hexChannels(ramp[step]), 255].join()) failures.push(`${colorScheme} ${name}: painted rgba(${actual.join(', ')}) against ${step} ${ramp[step]}`);
+      }
+    }
+    for (const [colorScheme, list] of Object.entries(layers)) {
+      for (const [name, { step, weight }] of Object.entries(list)) {
+        assert.notEqual(ramp[step], source.tokens[step].value, `${step} is swapped`);
+        const value = computed[colorScheme][name];
+        const match = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+) \/ ([\d.e-]+)\)$/u.exec(value);
+        const channels = match?.slice(1, 4).map((channel) => Number(channel) * 255);
+        const alpha = Number(match?.[4]);
+        const exact = channels?.every((channel, index) => Math.abs(channel - hexChannels(ramp[step])[index]) < 0.01) && Math.abs(alpha - weight) < 1e-6;
+        if (!exact) failures.push(`${colorScheme} ${name}: computed ${value} against ${step} ${ramp[step]} at ${weight}`);
+      }
+    }
+    // Raised-opaque follows the swapped neutrals and page colour: it paints what raised paints on the page, within rounding.
+    const both = { light: ['raised-opaque'], dark: ['raised-opaque'] };
+    const opaque = await paintSurfaces(page, both);
+    const onPage = await paintSurfaces(page, { light: ['raised'], dark: ['raised'] }, { onPage: true });
+    for (const colorScheme of ['light', 'dark']) {
+      const [actual, raised] = [opaque[colorScheme]['raised-opaque'], onPage[colorScheme].raised];
+      if (actual[3] !== 255 || actual.some((channel, index) => Math.abs(channel - raised[index]) > 1)) failures.push(`${colorScheme} raised-opaque: painted rgba(${actual.join(', ')}) against raised on the page rgba(${raised.join(', ')})`);
+    }
+    // Faint follows the swapped neutrals through raised: raised's colour at half raised's alpha.
+    for (const [probe, [raised, faint]] of Object.entries(await computeRaisedAndFaint(page))) {
+      failures.push(...faintFailures(probe, raised, faint));
+    }
+    assert.deepEqual(failures, [], failures.join('\n'));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('faint resolves against the raised of its own scope in Chrome: nested schemes, presets, a consumer theme and a preview', { timeout: 60_000 }, async () => {
+  const css = (await Promise.all(['generated/styles.css', 'generated/themes.css'].map((path) => readFile(resolve(packageRoot, path), 'utf8')))).join('\n');
+  // A consumer theme with its own opaque raised, compiled as a theme stylesheet, and a Scale-style preview compiled per scheme.
+  const consumer = compileThemeStylesheet({
+    schema: 'muxui-theme-authoring-v1', id: 'muxui:theme:own-raised', source: source.id, tokenContractVersion: source.tokenContractVersion,
+    modes: structuredClone(source.theme.modeAxes), overrides: { 'semantic.surface.raised': { type: 'color', unit: 'hex', value: '#123456' } },
+  }, { source }).css;
+  const previews = ['light', 'dark'].map((colorScheme) => compileScalePresetTheme({ source, collection: 'standard', presetId: 'harbour', selector: `.preview-${colorScheme}`, modes: { colorScheme } }).compiled.css);
+  const probes = [
+    '<div data-probe="page" data-muxui-color-scheme="light"><div data-probe="nested dark" data-muxui-color-scheme="dark"><div data-probe="nested light in dark" data-muxui-color-scheme="light"></div></div></div>',
+    // A theme's blocks match the element that names the theme, so a nested scheme names it too.
+    '<div data-probe="harbour light" data-muxui-theme="standard-harbour" data-muxui-color-scheme="light"><div data-probe="harbour nested dark" data-muxui-theme="standard-harbour" data-muxui-color-scheme="dark"></div></div>',
+    '<div data-probe="consumer light" data-muxui-theme="own-raised" data-muxui-color-scheme="light"><div data-probe="consumer nested dark" data-muxui-theme="own-raised" data-muxui-color-scheme="dark"><div data-probe="inside consumer dark"></div></div></div>',
+    '<div data-probe="preview light" class="preview-light"></div><div data-probe="preview dark" class="preview-dark"></div>',
+  ].join('');
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html><head><style>${css}</style><style>${consumer}</style><style>${previews.join('\n')}</style></head><body>${probes}</body></html>`);
+    const computed = await computeRaisedAndFaint(page);
+    const failures = Object.entries(computed).flatMap(([probe, [raised, faint]]) => faintFailures(probe, raised, faint));
+    assert.deepEqual(failures, [], failures.join('\n'));
+    // Each scope has a raised of its own, so the checks above are against different colours.
+    const raisedOf = (probe) => computed[probe][0];
+    assert.notEqual(raisedOf('nested dark'), raisedOf('page'));
+    assert.equal(raisedOf('nested light in dark'), raisedOf('page'));
+    assert.notEqual(raisedOf('harbour nested dark'), raisedOf('harbour light'));
+    assert.notEqual(raisedOf('harbour light'), raisedOf('page'));
+    assert.notEqual(raisedOf('preview dark'), raisedOf('preview light'));
+    assert.equal(raisedOf('consumer light'), 'rgb(18, 52, 86)');
+    assert.equal(raisedOf('consumer nested dark'), 'rgb(18, 52, 86)');
+    assert.equal(raisedOf('inside consumer dark'), 'rgb(18, 52, 86)');
+    assert.deepEqual(srgbChannels(computed['consumer nested dark'][1]).map((channel) => Math.round(channel * 1000) / 1000), [18, 52, 86, 0.5]);
+  } finally {
+    await browser.close();
   }
 });

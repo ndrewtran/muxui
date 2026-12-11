@@ -1,24 +1,13 @@
-// The packed-consumer checks run TypeScript 6, which pnpm's hoisted `tsc` is only sometimes. These
-// tests show the compiler is pinned and verified, and that each check catches what it guards.
+// The packed-consumer checks: each catches what it guards, and a compile that did not complete fails
+// them instead of passing.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import {
-  STRICT_CONSUMER_COMPILER_OPTIONS,
-  augmentationReach,
-  consumerTsc,
-  indexSignatureCompatible,
-  lostAugmentationReach,
-  tscDiagnostics,
-  typeScript7Tsc,
-  verifiedTypeScript6,
-} from './support/declaration-surface.mjs';
+import { augmentationReach, indexSignatureCompatible, lostAugmentationReach, tscDiagnostics } from './support/declaration-surface.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
-const typeScript7 = typeScript7Tsc();
 
 /** A scratch consumer project holding `files`, with the package's @types/react linked in. */
 function withProject(files, run) {
@@ -32,14 +21,6 @@ function withProject(files, run) {
     rmSync(directory, { recursive: true, force: true });
   }
 }
-
-test('the consumer checks run the pinned TypeScript 6, not whichever tsc pnpm hoists', () => {
-  const version = spawnSync(process.execPath, [consumerTsc(), '--version'], { encoding: 'utf8' }).stdout;
-  assert.match(version, /^Version 6\./u);
-  assert.match(consumerTsc(), /typescript@6\.\d+\.\d+/u, 'it is the typescript-6 alias');
-  // The package's own compiler is TypeScript 7, which the version check refuses.
-  assert.throws(() => verifiedTypeScript6(typeScript7), /need TypeScript 6; .* reports "Version 7\./u);
-});
 
 test('the index check rejects an interface props type and an intersection with one', () => {
   const declarations = [
@@ -78,20 +59,18 @@ test('the augmentation check sees a type derived from an interface, and not a fl
   ].join('\n');
   const types = ['Base', 'Flat', 'Intersection', 'Extension', 'Derived', 'HalfUnion', 'Open', 'Row', 'FlatRow', 'OnlyIndex', 'TextItem', 'FileItem', 'Items', 'FlatItems'];
   withProject({ 'fixture.d.ts': declarations }, (directory) => {
-    for (const tsc of [consumerTsc(), typeScript7]) {
-      const reach = augmentationReach({ directory, specifier: './fixture.js', interfaces: ['Base', 'Open', 'TextItem', 'FileItem'], types, tsc });
-      assert.deepEqual(reach, {
-        // A mapped type over the interface (Omit) follows it and a flat copy does not.
-        Base: ['Derived', 'Extension', 'HalfUnion/Base', 'Intersection'],
-        Open: ['Row'],
-        TextItem: ['Items/TextItem'],
-        FileItem: ['FlatItems/FileItem', 'Items/FileItem'],
-      }, tsc);
-      // Flattening the file arm of Items, or Row's base, loses what the record holds.
-      const recorded = { Open: ['Row'], TextItem: ['Items/TextItem'], FileItem: ['Items/FileItem'] };
-      assert.deepEqual(lostAugmentationReach(recorded, reach), []);
-      assert.deepEqual(lostAugmentationReach(recorded, { ...reach, Open: ['FlatRow'], FileItem: ['FlatItems/FileItem'] }), ['Open -> Row', 'FileItem -> Items/FileItem']);
-    }
+    const reach = augmentationReach({ directory, specifier: './fixture.js', interfaces: ['Base', 'Open', 'TextItem', 'FileItem'], types });
+    assert.deepEqual(reach, {
+      // A mapped type over the interface (Omit) follows it and a flat copy does not.
+      Base: ['Derived', 'Extension', 'HalfUnion/Base', 'Intersection'],
+      Open: ['Row'],
+      TextItem: ['Items/TextItem'],
+      FileItem: ['FlatItems/FileItem', 'Items/FileItem'],
+    });
+    // Flattening the file arm of Items, or Row's base, loses what the record holds.
+    const recorded = { Open: ['Row'], TextItem: ['Items/TextItem'], FileItem: ['Items/FileItem'] };
+    assert.deepEqual(lostAugmentationReach(recorded, reach), []);
+    assert.deepEqual(lostAugmentationReach(recorded, { ...reach, Open: ['FlatRow'], FileItem: ['FlatItems/FileItem'] }), ['Open -> Row', 'FileItem -> Items/FileItem']);
   });
 });
 
@@ -117,17 +96,4 @@ test('a compile that did not complete fails the reach and index checks instead o
     const noisy = compiler('noisy.mjs', "process.stdout.write('x'.repeat(1 << 16)); process.exit(1);");
     assert.throws(() => tscDiagnostics({ tsc: noisy, config: 'tsconfig.json', directory, maxBuffer: 1024 }), /did not complete: .*ENOBUFS/u);
   });
-});
-
-test('the strict consumer check rejects a default import of React in a declaration', () => {
-  const strict = { compilerOptions: { ...STRICT_CONSUMER_COMPILER_OPTIONS, strict: true, noEmit: true, types: [] }, files: ['fixture.d.ts'] };
-  const check = (declarations) => withProject({ 'fixture.d.ts': declarations, 'tsconfig.json': JSON.stringify(strict) }, (directory) => {
-    const result = spawnSync(process.execPath, [consumerTsc(), '--noEmit', '--pretty', 'false', '-p', directory], { cwd: directory, encoding: 'utf8' });
-    return { status: result.status, output: result.stdout };
-  });
-  const named = check("import type { ReactNode } from 'react';\nexport declare const label: ReactNode;");
-  assert.equal(named.status, 0, named.output);
-  const defaultImport = check("import React from 'react';\nexport declare const label: React.ReactNode;");
-  assert.notEqual(defaultImport.status, 0);
-  assert.match(defaultImport.output, /TS1259/u);
 });

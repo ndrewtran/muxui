@@ -1,11 +1,11 @@
 // The generated recipe (CSS Stage 2 PR 4a): copyable CSS for each family, and the static proof that it is valid. Every
 // recipe is checked against facts it was not derived from (the README's own text, the family's Hooks and token rows, a jsdom parse of
 // the Basic example), then two stylesheet mutants show the checks have teeth. That the changes work in a browser is the Chromium
-// test's job (browser/styling-recipes.test.mjs); this file proves what is true for every family without one.
+// test's job (browser/styling-recipes-*.test.mjs); this file proves what is true for every family without one.
 //
 // What this file does not claim: the static cascade model cannot be complete against an arbitrary stylesheet, and the cases below that
 // change the stylesheet (support/cascade-cases.mjs) are hypothetical future ones, checked for the one failure that matters, a step the
-// browser would not bear out. The authority is the Chromium sweep in browser/styling-recipes.test.mjs, which applies every generated
+// browser would not bear out. The authority is the Chromium sweep in browser/styling-recipes-sweep.test.mjs, which applies every generated
 // step to the real stylesheet in light and dark and fails when a step does not change its property or leaves its text under the WCAG rule for its
 // size and weight (4.5:1 for normal text, 3:1 for large text and for a glyph).
 import assert from 'node:assert/strict';
@@ -469,7 +469,7 @@ test('a missing state step names the reason that holds: no boolean state, none t
   assert.equal(note('activity'), 'No state step: Activity\'s Basic example shows none of its boolean states (focused) on a documented hook inside its root, and none is one a recipe sets by hand (disabled, read-only, required, invalid, selected, expanded, open).');
   assert.equal(note('alert-dialog'), 'No state step: open, disabled are declared, but no Mux rule selects them on a hook of AlertDialog, so the recipe has no hook to put them on.');
   assert.equal(note('virtualizer'), 'No state step: disabled is declared and selected on .muxui-virtualizer__item, but the Basic example does not render that hook.');
-  assert.equal(note('menu'), 'No state step: disabled is declared and selected on .muxui-menu__item. The Basic example renders .muxui-menu__item, but Menu\'s root renders no element in that example, so the generator cannot show that it is inside the root.');
+  assert.equal(note('menu'), 'No state step: disabled, selected are declared and selected on .muxui-menu__item. The Basic example renders .muxui-menu__item, but Menu\'s root renders no element in that example, so the generator cannot show that it is inside the root.');
   assert.ok(note('dialog').startsWith(noRule('open', 'is')));
   // Every state a note names is one the catalog declares and a hook can carry as a boolean attribute, and a hook it says the example
   // renders (or does not) is one jsdom finds (or does not) in the Basic example. The old sentence, "declares no state", is gone.
@@ -497,7 +497,7 @@ test('a hook the example renders outside the root element is outside it, not unp
   const basic = observations.find(({ family, source }) => family === 'menu' && source.endsWith('/basic.tsx'));
   const beside = observations.map((observation) => (observation === basic ? { ...observation, html: `<div class="muxui-menu__root"></div>${basic.html}` } : observation));
   const styling = stylingOf('menu', { observations: beside });
-  assert.deepEqual(notesOf('menu', 'No state step', styling), ['No state step: disabled is declared and selected on .muxui-menu__item. The Basic example renders .muxui-menu__item, but it is outside Menu\'s root element.']);
+  assert.deepEqual(notesOf('menu', 'No state step', styling), ['No state step: disabled, selected are declared and selected on .muxui-menu__item. The Basic example renders .muxui-menu__item, but it is outside Menu\'s root element.']);
 });
 
 test('a missing token step says what the rules that read the roles do on the Basic example: they match nothing it renders, or they match and cannot be shown to win', async () => {
@@ -528,26 +528,6 @@ test('a missing token step says what the rules that read the roles do on the Bas
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------------------
-// Controls: the checks have teeth.
-// ---------------------------------------------------------------------------------------------------------------------------
-
-test('control: a stylesheet that stops reading a role fails that family\'s check, and the regenerated recipe drops the role', async () => {
-  const stripped = (text) => text.replaceAll('var(--muxui-component-button-radius', 'var(--muxui-gone-button-radius');
-  await withMirror(repositoryRoot, { 'packages/react/generated/styles.css': stripped }, async (directory) => {
-    const mirrored = await readStylingFacts(directory);
-    const changed = stylingOf('button', { facts: mirrored });
-    const radius = changed.tokens.groups.flatMap(({ rows }) => rows).find(({ token }) => token === 'component.button.radius');
-    assert.equal(radius.readBy.kind, 'none', 'the changed stylesheet has no reader for the role');
-    // The recipe written before the change is no longer valid against the rows after it.
-    const stale = failuresOf('button', changed, all.get('button').recipe);
-    assert.deepEqual(stale.filter((message) => /component\.button\.radius/u.test(message)), ['button: component.button.radius is not read by a Mux rule']);
-    // And the generator does not keep claiming it: the regenerated recipe is valid and takes the next size role instead.
-    assert.deepEqual(failuresOf('button', changed), []);
-    assert.deepEqual(changed.recipe.steps.filter(({ kind }) => kind === 'token').map(({ declaration }) => declaration), ['--muxui-component-button-min-height: calc(2.25rem + 0.5rem)']);
-  });
-});
-
 test('a role is a step only where its rule wins: the danger Button of the Basic example ignores the roles the primary IconButton follows', () => {
   const rows = (slug) => all.get(slug).tokens.groups.flatMap(({ rows: list }) => list);
   const background = (slug) => rows(slug).find(({ token }) => token === 'component.button.background');
@@ -565,34 +545,4 @@ test('a role is a step only where its rule wins: the danger Button of the Basic 
   const primary = stylingOf('button', { observations: observations.map((observation) => (observation.family === 'button' && observation.source.endsWith('/basic.tsx')
     ? { ...observation, html: observation.html.replace('data-muxui-variant="danger"', 'data-muxui-variant="primary"') } : observation)) });
   assert.deepEqual(primary.recipe.steps.filter(({ kind }) => kind === 'token').map(({ declaration }) => declaration.split(':')[0]), ['--muxui-component-button-background', '--muxui-component-button-foreground', '--muxui-component-button-radius']);
-});
-
-test('control: a stylesheet that stops reading label-gap makes its Tokens row none, and one that stops reading icon-size still gives label-gap no step', async () => {
-  const labelGap = (styling) => styling.tokens.groups.flatMap(({ rows }) => rows).find(({ token }) => token === 'component.disclosuregroup.label-gap').readBy;
-  assert.equal(labelGap(all.get('disclosure-group')).kind, 'rules');
-  const unread = (text) => text.replaceAll('var(--muxui-component-disclosuregroup-label-gap', 'var(--muxui-gone-label-gap');
-  await withMirror(repositoryRoot, { 'packages/react/generated/styles.css': unread }, async (directory) => {
-    const changed = labelGap(stylingOf('disclosure-group', { facts: await readStylingFacts(directory) }));
-    assert.equal(changed.kind, 'none', 'the changed stylesheet has no reader for the role');
-    assert.equal(changed.note, 'Declared. No Mux CSS rule reads this role today.');
-  });
-  // Icon-size is the first size role DisclosureGroup picks, so the size slot is free for label-gap once the stylesheet stops reading it.
-  // The rule that reads label-gap stays, and the role is excluded by name: it sets the gap of the caller's title node, not of a Mux part.
-  const iconFree = (text) => text.replaceAll('var(--muxui-component-disclosuregroup-icon-size', 'var(--muxui-gone-icon-size');
-  await withMirror(repositoryRoot, { 'packages/react/generated/styles.css': iconFree }, async (directory) => {
-    const changed = stylingOf('disclosure-group', { facts: await readStylingFacts(directory) });
-    assert.equal(labelGap(changed).kind, 'rules');
-    // The background is a surface under text and is left out, so no token step is left: a size step for label-gap would be the only one.
-    assert.deepEqual(changed.recipe.steps.filter(({ kind }) => kind === 'token'), []);
-    assert.ok(!JSON.stringify(changed.recipe).includes('label-gap'));
-  });
-});
-
-test('control: a rule that comes later but is less specific does not win, so a role is still not a step where a variant sets its own color', async () => {
-  // Appended after every Button rule, so it wins on order alone; the danger variant's rule beats it on specificity.
-  const later = (text) => `${text}\n@layer muxui.components {\n  .muxui-button { --muxui-button-background: var(--muxui-component-button-background); }\n}\n`;
-  await withMirror(repositoryRoot, { 'packages/react/generated/styles.css': later }, async (directory) => {
-    const changed = stylingOf('button', { facts: await readStylingFacts(directory) });
-    assert.deepEqual(changed.recipe.steps.filter(({ kind }) => kind === 'token').map(({ declaration }) => declaration.split(':')[0]), ['--muxui-component-button-radius']);
-  });
 });

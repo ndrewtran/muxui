@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { launchBrowser, pageShell, startServer } from './harness.mjs';
+import { waitOutDialogRefocus } from './dialog-refocus.mjs';
+import { holdFileChooserInterception, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // One client-rendered fixture per scenario, selected by `?scenario=`.
 const entry = `import React from 'react';
@@ -299,6 +300,7 @@ test('Dialog locks scroll, dismisses on backdrop press, and closes nested overla
     const changes = () => page.evaluate(() => window.openChanges.splice(0));
     await page.locator('#dialog-trigger').click();
     await dialog.waitFor({ state: 'visible' });
+    await waitOutDialogRefocus(page);
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden', 'page scroll is locked');
     await page.mouse.wheel(0, 600);
     await page.waitForTimeout(100);
@@ -480,11 +482,16 @@ test('FileTrigger opens from the keyboard and accepts the same file twice', { ti
   try {
     const file = { name: 'same.txt', mimeType: 'text/plain', buffer: Buffer.from('same') };
     await page.locator('#browse').focus();
-    for (const expected of [1, 2]) {
-      const chooser = page.waitForEvent('filechooser');
-      await page.keyboard.press(expected === 1 ? 'Enter' : 'Space');
-      await (await chooser).setFiles(file);
-      await page.waitForFunction((count) => window.selections.length === count, expected);
+    const releaseChooser = await holdFileChooserInterception(page);
+    try {
+      for (const expected of [1, 2]) {
+        const chooser = page.waitForEvent('filechooser');
+        await page.keyboard.press(expected === 1 ? 'Enter' : 'Space');
+        await (await chooser).setFiles(file);
+        await page.waitForFunction((count) => window.selections.length === count, expected);
+      }
+    } finally {
+      releaseChooser();
     }
     assert.deepEqual(await page.evaluate(() => window.selections), [['same.txt'], ['same.txt']]);
     assert.deepEqual(errors, [], errors.join('\n'));

@@ -19,10 +19,12 @@
  * in its normalized form. Any other address, relative and fragment-only ones included, is dropped and its text kept.
  *
  * What the round trip normalizes or drops (once; a second round trip changes nothing):
- * - Reading: soft line breaks become spaces; spaces and tabs at the start and end of a line go; a hard break that ends
- *   a block goes and one in a heading becomes a space; link and image titles go; an image is a block, so one inside a
- *   paragraph splits it and one inside a link or heading becomes its description; a description is plain text of at
- *   most 1,000 characters; inline code takes no other formatting; a fence's info string keeps its first word as the
+ * - Reading: soft line breaks become spaces; spaces and tabs at the start of a line go, and so do those written at its
+ *   end, though a character reference for one there stays text, except at the start or end of a block or after a hard
+ *   break, where writing it back would take a reference for every such space; a hard break that ends a block goes and
+ *   one in a heading becomes a space; link and image titles go; an image is a block, so one inside a paragraph splits
+ *   it and one inside a link or heading becomes its description; a description is plain text of at most 1,000
+ *   characters; inline code takes no other formatting; a fence's info string keeps its first word as the
  *   language; indented code has no language; an ordered list from 0 starts at 1; tight and loose lists read alike; a
  *   list item that starts with another block gets an empty first paragraph; raw HTML stays literal text, an HTML
  *   block or a table keeping its lines as hard breaks; other syntax outside the subset (footnotes, task lists,
@@ -38,8 +40,11 @@
  * - Both ways, formatting edges: bold, italic or strike that starts or ends on a space, or on punctuation that a letter
  *   touches from outside, gives up that space or punctuation, as Markdown cannot open or close it there. Where a
  *   paragraph still would not read back as written, each stretch between the spaces of its plain text that would not
- *   is written with the marks that go on past others closed and opened again around them, and failing that drops its
- *   italic, then strike, then bold, until it does, so the rest of the paragraph keeps its formatting.
+ *   is written with the marks that go on past others closed and opened again around them, or inside a link they go on
+ *   around, or with strike placed the other way, and failing that drops its italic, then strike, then bold, until it
+ *   does, so the rest of the paragraph keeps its formatting. So italic and strike that start together right after a
+ *   letter lose the italic, inside a link as outside one, as when `[&#97;~~*b*~~](…)` reads its character reference as
+ *   a letter.
  */
 import type { TextEditorBlockNode, TextEditorDocument, TextEditorInlineNode, TextEditorListItemNode, TextEditorMark } from './index.ts';
 import { normalizeAddress } from './text-editor-address.ts';
@@ -252,6 +257,8 @@ function parseInline(source: string, images: boolean): Piece[] {
   // Link openers below this index are inactive: a link cannot contain another.
   let linkFloor = 0;
   let pos = 0;
+  // Where the current line's text starts, after the spaces and tabs that start it.
+  let lineStart = 0;
 
   const flush = () => {
     if (chunks.length === 0) return;
@@ -415,23 +422,30 @@ function parseInline(source: string, images: boolean): Piece[] {
   while (pos < source.length) {
     const code = source.charCodeAt(pos);
     if (code === 10) {
-      // Two or more spaces before a line end make a hard break; otherwise the line end is a space.
+      // Two or more spaces right before a line end make a hard break; otherwise the line end is a space. Either way the
+      // spaces and tabs written at the end of the line go, as do those that start the next. They are counted in the
+      // source, so a character reference for one stays text; written ones are always the last text read, as no other
+      // syntax ends in a space or tab.
+      let blanks = 0;
       let spaces = 0;
-      while (chunks.length > 0) {
+      while (pos - blanks > lineStart && isBlank(source.charCodeAt(pos - blanks - 1))) {
+        if (source.charCodeAt(pos - blanks - 1) === 32 && spaces === blanks) spaces += 1;
+        blanks += 1;
+      }
+      while (blanks > 0 && chunks.length > 0) {
         const chunk = chunks[chunks.length - 1];
-        let index = chunk.length;
-        while (index > 0 && chunk.charCodeAt(index - 1) === 32) index -= 1;
-        spaces += chunk.length - index;
-        if (index > 0) {
-          if (index < chunk.length) chunks[chunks.length - 1] = chunk.slice(0, index);
+        if (chunk.length > blanks) {
+          chunks[chunks.length - 1] = chunk.slice(0, chunk.length - blanks);
           break;
         }
+        blanks -= chunk.length;
         chunks.pop();
       }
       if (spaces >= 2) push(ATOM_BREAK, '');
       else chunks.push(' ');
       pos += 1;
-      while (source.charCodeAt(pos) === 32) pos += 1;
+      while (isBlank(source.charCodeAt(pos))) pos += 1;
+      lineStart = pos;
     } else if (code === 92) {
       const next = source.charCodeAt(pos + 1);
       if (next === 10) {
@@ -662,25 +676,27 @@ function lastWritten(runs: readonly Run[], unit: Unit): string {
  * Where a mark can be written over units. An opening delimiter must be followed by something other than a space, and
  * by punctuation only when a letter does not touch it from outside; a closing one likewise mirrored. So a span gives up
  * (cuts) the spaces and such punctuation at its edges, and a link at an edge that a letter touches from outside is
- * demoted: the mark is then written inside the link's text. `outside` is the character before and after the units.
+ * demoted: the mark is then written inside the link's text. `outside` is the character before and after the units. With
+ * `apart`, no span reaches over a link, so every link holds its own marks.
  */
-function markRanges(runs: readonly Run[], units: readonly Unit[], mark: EmphasisMark, outside: readonly [string, string]): Ranges {
+function markRanges(runs: readonly Run[], units: readonly Unit[], mark: EmphasisMark, outside: readonly [string, string], apart = false): Ranges {
   const ranges: [number, number][] = [];
   const demoted = new Set<number>();
   const cuts = new Map<number, [number, number]>();
   const before = (index: number) => (index === 0 ? outside[0] : lastWritten(runs, units[index - 1]));
   const after = (index: number) => (index === units.length - 1 ? outside[1] : firstWritten(runs, units[index + 1]));
+  const carried = (unit: Unit) => (apart && unit.kind === 'link' ? false : carries(runs, unit, mark));
   let index = 0;
   while (index < units.length) {
-    if (carries(runs, units[index], mark) !== true) {
+    if (carried(units[index]) !== true) {
       index += 1;
       continue;
     }
     let last = index;
     for (let next = index + 1; next < units.length; next += 1) {
-      const carried = carries(runs, units[next], mark);
-      if (carried === false) break;
-      if (carried) last = next;
+      const holds = carried(units[next]);
+      if (holds === false) break;
+      if (holds) last = next;
     }
     let start = index;
     let end = last;
@@ -798,25 +814,37 @@ function canonicalRuns(input: readonly Run[], heading: boolean): Run[] {
 // ---------------------------------------------------------------------------------------------------------------------
 // Writing inline content
 
-type Style = { readonly bold: string; readonly italic: string; readonly strike: string; readonly alternate: boolean; readonly reopen: boolean };
-// `reopens` notes a boundary where a reopening style would differ, so that one is tried only where it can differ.
-type WriteState = { readonly out: string[]; lineStart: boolean; readonly style: Style; reopens: boolean };
+type Style = { readonly bold: string; readonly italic: string; readonly strike: string; readonly alternate: boolean; readonly reopen: boolean; readonly apart: boolean };
+// `reopens` notes a boundary where a reopening style would differ, so that one is tried only where it can differ, and
+// `ties` one where strike opens and closes with another mark and `flip` would place it the other way, so that `flip` is
+// tried only where it can differ.
+type WriteState = { readonly out: string[]; lineStart: boolean; readonly style: Style; readonly flip: boolean; reopens: boolean; ties: boolean };
 // `**` and `*` by default; `__` or `_` where a delimiter would otherwise fuse with a closing one beside it. An underscore
 // cannot open or close inside a word, so the fourth style keeps the asterisks side by side, which CommonMark can still
 // part, as in `**b***c*`. Each is tried again reopening: where several delimiters would open after a letter or close
-// before one, the marks that go on there close first and open again, as in `*a*~~***b***~~`.
+// before one, the marks that go on there close first and open again, as in `*a*~~***b***~~`. A mark open around a link
+// cannot close inside it, so last each reopening style is tried with every link holding its own marks, as in
+// `[**a**~~***b***~~](…)**c**`.
 const STYLES: readonly Style[] = [
-  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: false },
-  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: false },
-  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: false },
-  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: false },
+  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: false, apart: false },
+  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: false, apart: false },
+  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: false, apart: false },
+  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: false, apart: false },
 ];
-// The same styles, reopening, in the same order.
+// The same styles, reopening, in the same order. Written out, as work at module scope would keep a bundler from
+// dropping the module.
 const REOPENING: readonly Style[] = [
-  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: true },
-  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: true },
-  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: true },
-  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: true },
+  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: true, apart: false },
+  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: true, apart: false },
+  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: true, apart: false },
+  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: true, apart: false },
+];
+// The reopening styles with links apart, in the same order.
+const APART: readonly Style[] = [
+  { bold: '**', italic: '*', strike: '~~', alternate: true, reopen: true, apart: true },
+  { bold: '**', italic: '_', strike: '~~', alternate: true, reopen: true, apart: true },
+  { bold: '__', italic: '*', strike: '~~', alternate: true, reopen: true, apart: true },
+  { bold: '**', italic: '*', strike: '~~', alternate: false, reopen: true, apart: true },
 ];
 const DROPS: readonly (readonly EmphasisMark[])[] = [[], ['italic'], ['italic', 'strike'], ['italic', 'strike', 'bold']];
 
@@ -832,7 +860,7 @@ function escapeText(text: string, lineStart: boolean): string {
   const ordered = /^(\d{1,9})([.)])(?=[ \t]|$)/.exec(escaped);
   if (ordered) return `${ordered[1]}\\${escaped.slice(ordered[1].length)}`;
   // ATX headings, quotes, bullets, setext underlines, thematic breaks, and the `:::` containers of extensions.
-  return /^(?:#{1,6}(?=[ \t]|$)|>|[-+](?=[ \t]|$)|:::|=+[ \t]*$|-+[ \t]*$|(?:-[ \t]*){3,}$)/.test(escaped) ? `\\${escaped}` : escaped;
+  return /^(?:#{1,6}(?=[ \t]|$)|>|[-+](?=[ \t]|$)|:::|=+[ \t]*$|-+[ \t]*$|-[ \t]*-[ \t]*-[- \t]*$)/.test(escaped) ? `\\${escaped}` : escaped;
 }
 
 /** Inline code with a fence longer than any backtick run inside, padded where CommonMark would trim or fuse it. */
@@ -878,21 +906,52 @@ function delimiterRuns(delimiters: string): number {
 
 /** Writes units with the marks given, opening the mark that runs furthest outermost and reopening one that a closing mark interrupts. */
 function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonly EmphasisMark[], outside: readonly [string, string], state: WriteState) {
-  const plans = marks.map((mark) => ({ mark, ranges: markRanges(runs, units, mark, outside).ranges }));
+  const plans = marks.map((mark) => ({ mark, ranges: markRanges(runs, units, mark, outside, state.style.apart).ranges }));
   const ends = plans.map(({ ranges }) => {
     const reach = new Int32Array(units.length).fill(-1);
     for (const [start, end] of ranges) for (let unit = start; unit <= end; unit += 1) reach[unit] = end;
     return reach;
   });
   const stack: { plan: number; delimiter: string }[] = [];
+  // The marks that open at `index` and are not in `open`, the one that runs furthest outermost. Of marks that open together
+  // and end together, strike opens first, so bold and italic keep their delimiters in one run inside it, `~~***b*c**~~`
+  // rather than `**~~*b*c~~**`, which one widely used renderer (marked) leaves literal. Strike opens inside the other mark
+  // where that renderer misreads the strike-first form instead: after italic of the same delimiter character, which keeps
+  // `***~~` in one run, and inside bold where italic opens with them, closes before punctuation or a link, and is open
+  // again at their end, as in `**~~*b*,*d*~~**`. Each choice is checked against the renderer in the tests. `flip` places
+  // strike the other way, for a word that reads back only so.
+  const order = (index: number, open: readonly number[]) => {
+    const opening = plans.map((_, plan) => plan).filter((plan) => ends[plan][index] >= 0 && !open.includes(plan));
+    // Plans are in mark order, so strike sorts last of the marks that end with it.
+    opening.sort((a, b) => ends[b][index] - ends[a][index] || a - b);
+    const at = opening.findIndex((plan) => plans[plan].mark === 'strike');
+    const end = at < 0 ? -1 : ends[opening[at]][index];
+    let first = at;
+    while (first > 0 && ends[opening[first - 1]][index] === end) first -= 1;
+    if (first === at) return opening;
+    const character = (plan: number) => state.style[plans[plan].mark].charAt(0);
+    const other = opening[first];
+    const italic = plans.findIndex(({ mark }) => mark === 'italic');
+    const inside = at - first === 1 && (
+      (first > 0 && plans[opening[first - 1]].mark === 'italic' && character(opening[first - 1]) === character(other))
+      || (plans[other].mark === 'bold' && italic >= 0 && !open.includes(italic) && ends[italic][index] >= 0 && ends[italic][index] < end && ends[italic][end] >= 0
+        && classOf(firstWritten(runs, units[ends[italic][index] + 1])) !== OTHER)
+    );
+    // Placed the other way, strike opens inside bold, or inside italic where no bold is open or opening around them: there
+    // the renderer can leave `*~~` literal, as in `d***e*, *~~.~~***`.
+    const bold = plans.findIndex(({ mark }) => mark === 'bold');
+    const inward = at - first === 1 && (plans[other].mark === 'bold' || (first === 0 && !open.includes(bold)));
+    state.ties ||= inside || inward;
+    if (!(state.flip ? !inside && inward : inside)) opening.splice(first, 0, ...opening.splice(at, 1));
+    return opening;
+  };
   // Between two letters, delimiters flank only where a closing one comes first and an opening one last. True where with
   // the stack closed down to `lowest` several runs of delimiters would open after a letter, or close before one.
   const unflanked = (index: number, lowest: number) => {
     const opens = lowest === stack.length;
     if (!opens && stack.length - lowest < 2) return false;
-    const opening = plans.map((_, plan) => plan).filter((plan) => ends[plan][index] >= 0 && !stack.slice(0, lowest).some((entry) => entry.plan === plan));
+    const opening = order(index, stack.slice(0, lowest).map(({ plan }) => plan));
     if (opens) {
-      opening.sort((a, b) => ends[b][index] - ends[a][index] || a - b);
       return delimiterRuns(opening.map((plan) => state.style[plans[plan].mark]).join('')) > 1 && classOf(lastWritten(runs, units[index - 1])) === OTHER;
     }
     return opening.length === 0 && delimiterRuns(stack.slice(lowest).map(({ delimiter }) => delimiter).join('')) > 1 && classOf(firstWritten(runs, units[index])) === OTHER;
@@ -909,9 +968,7 @@ function writeUnits(runs: readonly Run[], units: readonly Unit[], marks: readonl
     while (stack.length > lowest) closers += stack.pop()?.delimiter ?? '';
     let openers = '';
     if (index < units.length) {
-      const opening = plans.map((_, plan) => plan).filter((plan) => ends[plan][index] >= 0 && !stack.some((entry) => entry.plan === plan));
-      opening.sort((a, b) => ends[b][index] - ends[a][index] || a - b);
-      for (const plan of opening) {
+      for (const plan of order(index, stack.map((entry) => entry.plan))) {
         const preferred = state.style[plans[plan].mark];
         const delimiter = state.style.alternate && closers.includes(preferred.charAt(0)) ? alternate(preferred) : preferred;
         stack.push({ plan, delimiter });
@@ -965,9 +1022,10 @@ function readsAs(markdown: string, runs: readonly Run[], heading: boolean): bool
 }
 
 /**
- * The runs as Markdown in each delimiter style, then in each again reopening, then with italic, strike and bold dropped
- * in turn from `drops`, until one reads back as written, and the runs it holds; links and code always hold, so the last
- * attempt, with no emphasis left, is the fallback.
+ * The runs as Markdown in each delimiter style, then in each again reopening, then reopening with links apart where a
+ * link holds a mark, all of them again with strike placed the other way where it opens and closes with another mark,
+ * then with italic, strike and bold dropped in turn from `drops`, until one reads back as written, and the runs it
+ * holds; links and code always hold, so the last attempt, with no emphasis left, is the fallback.
  */
 function writeRuns(runs: readonly Run[], heading: boolean, lineStart: boolean, drops: readonly (readonly EmphasisMark[])[]): { markdown: string; written: readonly Run[] } {
   let fallback: { markdown: string; written: readonly Run[] } = { markdown: '', written: runs };
@@ -975,16 +1033,24 @@ function writeRuns(runs: readonly Run[], heading: boolean, lineStart: boolean, d
     const target = drop.length === 0 ? runs : merge(runs.map((run): Run => (run.kind === 'text'
       ? { ...run, bold: run.bold && !drop.includes('bold'), italic: run.italic && !drop.includes('italic'), strike: run.strike && !drop.includes('strike') }
       : run)));
-    // Each style that reopens follows the others, tried where its own style met a boundary at which it writes otherwise.
-    const reopening: Style[] = [];
-    for (const style of drop.length === 0 ? [...STYLES, ...REOPENING] : STYLES.slice(0, 1)) {
-      if (style.reopen && !reopening.includes(style)) continue;
-      const state: WriteState = { out: [], lineStart, style, reopens: false };
-      writeUnits(target, topUnits(target), EMPHASIS, ['', ''], state);
-      const markdown = state.out.join('');
-      fallback = { markdown, written: target };
-      if (readsAs(markdown, target, heading)) return fallback;
-      if (state.reopens && !style.reopen) reopening.push(REOPENING[STYLES.indexOf(style)]);
+    const apart = drop.length === 0 && target.some((run) => run.kind === 'text' && run.link !== null && (run.bold || run.italic || run.strike));
+    const styles = drop.length === 0 ? [...STYLES, ...REOPENING, ...(apart ? APART : [])] : STYLES.slice(0, 1);
+    // Every style again with strike placed the other way, where some style could place it so.
+    let ties = false;
+    for (const flip of [false, true]) {
+      if (flip && !ties) break;
+      // Each style that reopens follows the others, tried where its own style met a boundary at which it writes otherwise.
+      const reopening: Style[] = [];
+      for (const style of styles) {
+        if (style.reopen && !style.apart && !reopening.includes(style)) continue;
+        const state: WriteState = { out: [], lineStart, style, flip, reopens: false, ties: false };
+        writeUnits(target, topUnits(target), EMPHASIS, ['', ''], state);
+        const markdown = state.out.join('');
+        fallback = { markdown, written: target };
+        if (readsAs(markdown, target, heading)) return fallback;
+        if (state.reopens && !style.reopen) reopening.push(REOPENING[STYLES.indexOf(style)]);
+        ties ||= state.ties;
+      }
     }
   }
   return fallback;
@@ -1034,7 +1100,7 @@ function writeInline(runs: readonly Run[], heading: boolean): string {
   const parts = stretches(runs);
   if (parts.length === 1) return writeRuns(runs, heading, !heading, DROPS).markdown;
   for (const style of STYLES.filter(({ alternate }) => alternate)) {
-    const state: WriteState = { out: [], lineStart: !heading, style, reopens: false };
+    const state: WriteState = { out: [], lineStart: !heading, style, flip: false, reopens: false, ties: false };
     writeUnits(runs, topUnits(runs), EMPHASIS, ['', ''], state);
     const markdown = state.out.join('');
     if (readsAs(markdown, runs, heading)) return markdown;
@@ -1744,7 +1810,9 @@ function writeBlock(node: TextEditorBlockNode, depth: number, variant: number): 
         if (run > longest) longest = run;
       }
       const marker = fence.repeat(Math.max(3, longest + 1));
-      return [`${marker}${language.replace(/[\\&]/g, '\\$&')}`, ...(code === '' ? [] : code.split('\n')), marker];
+      // A language that starts with the fence character would lengthen the fence, so a space parts them.
+      const info = `${language.startsWith(fence) ? ' ' : ''}${language.replace(/[\\&]/g, '\\$&')}`;
+      return [`${marker}${info}`, ...(code === '' ? [] : code.split('\n')), marker];
     }
     case 'image': {
       const src = typeof node.attrs?.src === 'string' ? normalizeAddress(node.attrs.src, 'image') : null;

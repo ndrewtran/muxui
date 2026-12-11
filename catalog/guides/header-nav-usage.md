@@ -28,7 +28,7 @@ The Responsive HeaderNav example moves the links and a Sign in action into the d
 
 ## Labels
 
-The drawer's open button, dialog, and close button use fixed English labels, and HeaderNav offers no way to change them.
+The drawer's open button, dialog, and close button are named by the `headerNavOpenNavigation`, `headerNavNavigationName`, and `headerNavCloseNavigation` labels. Replace them through `MuxProvider`, because a HeaderNav instance cannot set them.
 
 ## Content
 

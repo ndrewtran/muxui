@@ -4,10 +4,14 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
+import { Markdown } from '../src/markdown/index.ts';
 import { fromMarkdown, toMarkdown } from '../src/text-editor/text-editor-markdown.ts';
 import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normalizeTextEditorUrl } from '../src/text-editor/index.ts';
 import { installDom } from './support/dom.mjs';
+import { assertLinearWork } from './support/linear-work.mjs';
+import { closerUnit, documentInputs, markdownInputs, mixedUnit, tableRows } from './support/markdown-inputs.mjs';
 
 // Document builders, in the shape the editor reports: marks in its schema order (link, bold, italic, strike).
 const doc = (...content) => ({ type: 'doc', content });
@@ -65,6 +69,17 @@ test('headings 1 to 6 round trip, setext headings read as ATX, and a closing seq
 
 test('paragraphs join soft line breaks with a space and lose the spaces at their edges', () => {
   roundTrip('one\ntwo\n\n  three  \n\n   four\n\n\tcode', doc(p(t('one two')), p(t('three')), p(t('four')), code('code')), 'one two\n\nthree\n\nfour\n\n```\ncode\n```');
+  // Tabs at a line end go too; only two or more spaces right before it make a hard break.
+  roundTrip('a\t\nb \t\nc  \t\nd\t  \ne', doc(p(t('a b c d'), br, t('e'))), 'a b c d\\\ne');
+  // Only the spaces and tabs written at a line end go: a character reference for one is text, and makes no hard break.
+  roundTrip('a&#9;\nb', doc(p(t('a\t b'))), 'a\t b');
+  roundTrip('a&#32;&#32;\nb', doc(p(t('a   b'))), 'a   b');
+  roundTrip('a&#32; \nb&#32;  \nc', doc(p(t('a  b '), br, t('c'))), 'a  b \\\nc');
+  // At a block's edges and after a hard break a reference goes too: the editor's document keeps no such space, so a
+  // round trip needs no reference to write one back.
+  roundTrip('a&#9;', doc(p(t('a'))), 'a');
+  roundTrip('&#32;a&#32;\n\nb', doc(p(t('a')), p(t('b'))), 'a\n\nb');
+  roundTrip('a\\\n&#9;b', doc(p(t('a'), br, t('b'))), 'a\\\nb');
 });
 
 test('nested bullet and ordered lists keep their structure and start numbers', () => {
@@ -102,6 +117,9 @@ test('fenced code keeps its language and text, with a fence longer than any run 
   roundTrip('```js\nconst a = `x`;\n```', doc(code('const a = `x`;', 'js')));
   roundTrip('````\n```\n````', doc(code('```')));
   roundTrip('~~~a`b\nx\n~~~', doc(code('x', 'a`b')));
+  // A language that starts with a tilde would join a tilde fence, so a space parts them.
+  roundTrip('~~~ ~a`b\nx\n~~~', doc(code('x', '~a`b')));
+  roundTrip('```~a\nx\n```', doc(code('x', '~a')));
   roundTrip('```js title="x"\ny\n```', doc(code('y', 'js')), '```js\ny\n```');
   roundTrip('```\n\n\n```', doc(code('\n')));
   roundTrip('```\n```', doc(code('')));
@@ -148,14 +166,14 @@ test('bold, italic, strike, code and links round trip, alone and together', () =
   roundTrip('**bold** *italic* ~~strike~~ `code` [link](https://example.com/)',
     doc(p(t('bold', bold), t(' '), t('italic', italic), t(' '), t('strike', strike), t(' '), t('code', mono), t(' '), t('link', link('https://example.com/')))));
   roundTrip('__bold__ _italic_', doc(p(t('bold', bold), t(' '), t('italic', italic))), '**bold** *italic*');
-  roundTrip('***both*** **a *b* c** ~~*x*~~', doc(p(t('both', bold, italic), t(' '), t('a ', bold), t('b', bold, italic), t(' c', bold), t(' '), t('x', italic, strike))), '***both*** **a *b* c** *~~x~~*');
+  roundTrip('***both*** **a *b* c** ~~*x*~~', doc(p(t('both', bold, italic), t(' '), t('a ', bold), t('b', bold, italic), t(' c', bold), t(' '), t('x', italic, strike))));
   roundTrip('[**a** b](https://example.com/) **[c](https://example.com/)**',
     doc(p(t('a', link('https://example.com/'), bold), t(' b', link('https://example.com/')), t(' '), t('c', link('https://example.com/'), bold))));
   // Only a pair of tildes strikes.
   roundTrip('~a~ ~~~b~~~', doc(p(t('~a~ ~~~b~~~'))), '\\~a\\~ \\~\\~\\~b\\~\\~\\~');
-  roundTrip('<https://example.com> <a@example.com> [w](https://en.wikipedia.org/wiki/A_(b))',
-    doc(p(t('https://example.com', link('https://example.com/')), t(' '), t('a@example.com', link('mailto:a@example.com')), t(' '), t('w', link('https://en.wikipedia.org/wiki/A_(b)')))),
-    '<https://example.com> <a@example.com> [w](<https://en.wikipedia.org/wiki/A_(b)>)');
+  roundTrip('<https://example.com> <a@example.com> [w](https://example.org/wiki/A_(b))',
+    doc(p(t('https://example.com', link('https://example.com/')), t(' '), t('a@example.com', link('mailto:a@example.com')), t(' '), t('w', link('https://example.org/wiki/A_(b)')))),
+    '<https://example.com> <a@example.com> [w](<https://example.org/wiki/A_(b)>)');
   roundTrip('[t](https://example.com/?a=1&b=2 "title")', doc(p(t('t', link('https://example.com/?a=1&b=2')))), '[t](https://example.com/?a=1&b=2)');
 });
 
@@ -182,11 +200,6 @@ const ADDRESSES = [
   'relative.html', '#fragment', '?query', ' https://example.com', 'https://example.com ', 'https://user@example.com', 'https://:pass@example.com', '',
 ];
 
-// A mailto address with a line separator between a colon and its @: the rule reads the separator as ending a user name
-// and keeps the address, escaped, but the escaped address names one, so the rule refuses it normalized. A known defect,
-// held: such a link normalizes, and reads back, once only.
-const separatedUserName = (address) => /^mailto:[^/?#]*:[^@]*[\u2028\u2029][^]*@/iu.test(address);
-
 test('link and image addresses follow normalizeTextEditorUrl exactly, both ways', () => {
   let seed = 7;
   const random = () => ((seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648);
@@ -197,7 +210,6 @@ test('link and image addresses follow normalizeTextEditorUrl exactly, both ways'
     const shown = normalizeTextEditorUrl(address, 'image');
     assert.deepEqual(fromMarkdown(`[x](${destinationOf(address)})`), doc(p(linked === null ? t('x') : t('x', link(linked)))), JSON.stringify(address));
     assert.deepEqual(fromMarkdown(`![x](${destinationOf(address)})`), doc(shown === null ? p(t('x')) : image(shown, 'x')), JSON.stringify(address));
-    if (separatedUserName(address)) continue;
     // A normalized address normalizes to itself, so written in its normalized form it reads back as that form.
     for (const [kind, once] of [['link', linked], ['image', shown]]) {
       if (once !== null) assert.equal(normalizeTextEditorUrl(once, kind), once, `${JSON.stringify(address)} as ${kind} normalizes once`);
@@ -229,7 +241,7 @@ test('the link and image commands keep and refuse exactly the addresses the conv
       await act(async () => { linked = handle.current.execute({ type: 'link', href: address }); });
       const read = fromMarkdown(`[word](${destinationOf(address)})`);
       assert.equal(linked, read.content[0].content[0].marks !== undefined, `the link command and the converter agree on ${label}`);
-      if (linked && !separatedUserName(address)) assert.deepEqual(normalizeTextEditorDocument(editor.getJSON()), read, label);
+      if (linked) assert.deepEqual(normalizeTextEditorDocument(editor.getJSON()), read, label);
       await act(async () => { editor.commands.setContent(doc(p(t('word')))); editor.commands.setTextSelection(5); });
       let shown;
       await act(async () => { shown = handle.current.execute({ type: 'image', src: address, alt: 'word' }); });
@@ -275,7 +287,7 @@ test('text that would read as syntax is escaped wherever it sits, so it reads ba
   const texts = [
     '*not bold*', '_not italic_', '__x__', '`not code`', '# not heading', '###### six', '> not quote', '- not item', '+ not item', '* not item',
     '1. not item', '2) not item', '123456789. big', '[not](link)', '![not](image)', 'back\\slash \\*', 'a | b', '~~not strike~~', '<b>not html</b>',
-    '<https://not.link>', '&amp; &#35; &copy; &bogus;', '===', '---', '- - -', '***', '::: not container', 'x^2^', 'snake_case_name', '_lead', 'trail_',
+    '<https://not.invalid>', '&amp; &#35; &copy; &bogus;', '===', '---', '- - -', '***', '::: not container', 'x^2^', 'snake_case_name', '_lead', 'trail_',
     '**', '!', 'end!', '\\', '1.5 apples', '#hashtag', 'a  b', '\u00a0nbsp', 'ünïcödé_wörd', '😀*😀', 'a\tb', '[^1]: note', '<!-- c -->',
   ];
   for (const text of texts) {
@@ -324,8 +336,75 @@ test('bold that closes where italic opens keeps both, and the italic elsewhere i
 
 test('a mark that goes on where others open is closed and opened again around them, rather than dropped', () => {
   // Italic that goes on where bold and strike open after a letter: the delimiters there would have a letter before them.
-  roundTrip('*old*~~***new***~~', doc(p(t('old', italic), t('new', bold, italic, strike))), '*old*___~~new~~___');
+  roundTrip('*old*~~***new***~~', doc(p(t('old', italic), t('new', bold, italic, strike))), '*old*~~___new___~~');
   roundTrip('a ***b**~~c~~* d', doc(p(t('a '), t('b', bold, italic), t('c', italic, strike), t(' d'))), 'a ***b**~~c~~* d');
+});
+
+test('marks that open together and end together open strike first, so bold and italic share one delimiter run inside it', () => {
+  // With strike between them, as in `__a__**~~*b*c~~**`, one widely used renderer (marked) leaves the outer asterisks
+  // literal, though CommonMark reads both forms alike.
+  roundTrip('__a__~~***b*c**~~`x`', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', bold, strike), t('x', mono))));
+  roundTrip('_a_~~***b**c*~~`x`', doc(p(t('a', italic), t('b', bold, italic, strike), t('c', italic, strike), t('x', mono))));
+  roundTrip('__a__~~***b**c*~~`x`', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', italic, strike), t('x', mono))));
+  roundTrip('~~***a***~~', doc(p(t('a', bold, italic, strike))));
+});
+
+/**
+ * A paragraph's characters, each with its bold, italic, code and link, as the document holds them or as Mux UI's Markdown
+ * renders the paragraph written. That renderer reads no strike, so it shows `~~` as text: those are left out.
+ */
+function styled(value) {
+  return value.content[0].content.flatMap((node) => {
+    const has = (type) => node.marks?.some((mark) => mark.type === type) ?? false;
+    const href = node.marks?.find((mark) => mark.type === 'link')?.attrs.href ?? null;
+    return [...node.text].map((character) => [character, has('bold'), has('italic'), has('code'), href].join());
+  }).join('|');
+}
+function rendered(markdown) {
+  const characters = [];
+  const visit = (node, bold, italic, code, href) => {
+    if (node.nodeType === 3) for (const character of node.textContent.replaceAll('~~', '')) characters.push([character, bold, italic, code, href].join());
+    for (const child of node.childNodes) visit(child, bold || child.nodeName === 'STRONG', italic || child.nodeName === 'EM', code || child.nodeName === 'CODE', child.nodeName === 'A' ? child.getAttribute('href') : href);
+  };
+  visit(JSDOM.fragment(renderToStaticMarkup(React.createElement(Markdown, { source: markdown }))).querySelector('p'), false, false, false, null);
+  return characters.join('|');
+}
+
+test('strike opens inside bold or italic where Mux UI\'s Markdown would misread it outside, so every mark reads back and renders', () => {
+  const href = 'https://example.org/';
+  const cases = [
+    // Strike that ends with bold opens inside it where italic inside both is open again at their end.
+    ['__a__**~~*b*c*d*~~**', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', bold, strike), t('d', bold, italic, strike)))],
+    ['_a_*~~**b**c**d**~~*', doc(p(t('a', italic), t('b', bold, italic, strike), t('c', italic, strike), t('d', bold, italic, strike)))],
+    ['[__a__**~~*b*c*d*~~**](https://example.org/)__e__`x`', doc(p(t('a', link(href), bold), t('b', link(href), bold, italic, strike), t('c', link(href), bold, strike), t('d', link(href), bold, italic, strike), t('e', bold), t('x', mono)))],
+    ['**~~*a*[b](https://example.org/)*c*~~**', doc(p(t('a', bold, italic, strike), t('b', link(href), bold, strike), t('c', bold, italic, strike)))],
+    // Italic that goes on past bold and strike keeps its `***` together, outside strike.
+    ['***~~[a](https://example.org/)b~~***_c_', doc(p(t('a', link(href), bold, italic, strike), t('b', bold, italic, strike), t('c', italic)))],
+    // Elsewhere strike opens first, where outside it the renderer would leave `**~~` literal.
+    ['__a__~~***b*c**~~', doc(p(t('a', bold), t('b', bold, italic, strike), t('c', bold, strike)))],
+    ['**~~*a*~~[b](https://example.org/)*c***', doc(p(t('a', bold, italic, strike), t('b', link(href), bold), t('c', bold, italic)))],
+    // With italic outside, strike opens first even where bold opens with them and again at their end: the renderer leaves
+    // `*~~` literal before a link there.
+    ['~~***a**b[c](https://example.org/)**d***~~', doc(p(t('a', bold, italic, strike), t('b', italic, strike), t('c', link(href), italic, strike), t('d', bold, italic, strike)))],
+    // Where the usual placement does not read back, strike goes the other way before any mark is dropped: here outside
+    // the italic that `***` would otherwise keep in one run, in a link too.
+    ['*~~**a**~~,**~~c~~***__d__', doc(p(t('a', bold, italic, strike), t(',', italic), t('c', bold, italic, strike), t('d', bold)))],
+    ['[*~~**a**~~,**~~c~~***__d__](https://example.org/)', doc(p(t('a', link(href), bold, italic, strike), t(',', link(href), italic), t('c', link(href), bold, italic, strike), t('d', link(href), bold)))],
+  ];
+  for (const [markdown, value] of cases) {
+    roundTrip(markdown, value);
+    assert.equal(rendered(markdown), styled(value), markdown);
+  }
+  // Placed the other way, strike never opens inside italic that opens with it inside bold, as `d***e*, *~~.~~***`, which
+  // the renderer leaves with `*` literal: the word loses its italic instead, and renders as it reads.
+  for (const [value, markdown] of [
+    [doc(p(t('d'), t('e', bold, italic), t(', ', bold), t('.', bold, italic, strike))), 'd**e, ~~.~~**'],
+    [doc(p(t('d'), t('e', bold, italic), t(' ', bold), t(',', bold, italic, strike), t('.'))), 'd**e ~~,~~**.'],
+    [doc(p(t('a'), t('b', bold, italic), t(' ', bold), t('b', link(href), bold, italic, strike))), 'a**b ~~[b](https://example.org/)~~**'],
+  ]) {
+    assert.equal(toMarkdown(value), markdown);
+    assert.equal(rendered(markdown), styled(fromMarkdown(markdown)), markdown);
+  }
 });
 
 test('every word of two or three runs that share bold, italic or strike with their neighbours reads back with every mark', () => {
@@ -339,6 +418,34 @@ test('every word of two or three runs that share bold, italic or strike with the
     const value = doc(p(...word.map((marks, index) => t('abc'[index], ...marks))));
     assert.deepEqual(fromMarkdown(toMarkdown(value)), value, toMarkdown(value));
   }
+});
+
+test('the same words with a link over any of their runs read back with every mark, also before inline code', () => {
+  const sets = [[bold], [italic], [strike], [bold, italic], [bold, strike], [italic, strike], [bold, italic, strike]];
+  const shares = (a, b) => a !== b && a.some((mark) => b.includes(mark));
+  const words = sets.flatMap((first) => sets.filter((second) => shares(first, second)).flatMap((second) => [
+    [first, second], ...sets.filter((third) => shares(second, third)).map((third) => [first, second, third]),
+  ]));
+  assert.equal(words.length, 168);
+  let count = 0;
+  for (const word of words) {
+    // The link over every run from `from` up to `to`, so over one run, an edge or all of them.
+    for (let from = 0; from < word.length; from += 1) {
+      for (let to = from + 1; to <= word.length; to += 1) {
+        const runs = word.map((marks, index) => t('abc'[index], ...(index >= from && index < to ? [link('https://example.org/'), ...marks] : marks)));
+        for (const value of [doc(p(...runs)), doc(p(...runs, t('x', mono)))]) {
+          assert.deepEqual(fromMarkdown(toMarkdown(value)), value, toMarkdown(value));
+          count += 1;
+        }
+      }
+    }
+  }
+  assert.equal(count, 1_836);
+  // Bold that goes on past a link whose runs hold strike and italic: inside the link, strike and italic cannot open after
+  // its first letter while bold stays open around it, so bold closes before the link and opens again inside it.
+  const value = doc(p(t('a', link('https://example.org/'), bold), t('b', link('https://example.org/'), bold, italic, strike), t('c', bold), t('x', mono)));
+  assert.deepEqual(fromMarkdown('[**a**~~***b***~~](https://example.org/)**c**`x`'), value);
+  assert.deepEqual(fromMarkdown(toMarkdown(value)), value, toMarkdown(value));
 });
 
 test('random adjacent and nested bold, italic and strike: a paragraph reads back as its space-separated words do alone', () => {
@@ -502,7 +609,7 @@ test('random documents of any content keep their words and settle after one roun
 
 const TOKENS = [
   'a', 'b c', 'word', ' ', '  ', '\t', '\n', '\n\n', '*', '**', '***', '_', '__', '~~', '~', '`', '``', '```', '~~~', '[', ']', '(', ')',
-  '](https://example.com/)', '](/rel)', '](<https://example.com/a b>)', '![', '<', '>', '<https://example.com>', '<a@b.co>', '<span>', '</span>',
+  '](https://example.com/)', '](/rel)', '](<https://example.com/a b>)', '![', '<', '>', '<https://example.com>', '<a@b.test>', '<span>', '</span>',
   '<div>', '<!--', '-->', '&amp;', '&copy;', '&#42;', '&bogus;', '\\', '\\*', '#', '## ', '- ', '* ', '+ ', '1. ', '2) ', '> ', '---', '===', '|',
   '| a | b |', '|---|---|', '    ', '!', '^', ':::', '"', "'", 'é', '😀', '\u00a0', '  \n', '\\\n', 'https://x.test', ' "t")',
 ];
@@ -519,67 +626,50 @@ test('random Markdown reads into a valid document that a round trip leaves uncha
   }
 });
 
-test('a megabyte of Markdown, ordinary or pathological, converts in linear time', () => {
-  const size = 1_000_000;
-  const fill = (unit) => unit.repeat(Math.ceil(size / unit.length));
-  const cases = {
-    prose: fill('Some *emphasis*, **strong**, ~~struck~~, `code` and [a link](https://example.com/).\n\n- item\n  1. nested\n\n> a quote\n\n```js\nconst x = 1;\n```\n\n'),
-    stars: fill('*a'), underscores: fill('_a'), tildes: fill('~~a'), ticks: fill('`a'), links: fill('[a]('), images: fill('!['), brackets: fill('['),
-    closers: fill(']'), tags: fill('<a b="'), comments: fill('<!--'), declarations: fill('<!a'), instructions: fill('<?'), entities: fill('&amp;'),
-    escapes: fill('\\*'), spaces: `a${' '.repeat(size)}b`, tabs: `a${'\t'.repeat(size)}b`, mailto: `[x](mailto:${':'.repeat(size)})`, lines: fill('a\n'),
-    breaks: fill('a  \n'), pipes: fill('| a '), quotes: fill('> '), dashes: fill('- '), hashes: fill('#'), headings: fill('# a #\n'), fences: fill('```\n'),
-    // The patterns with neighbouring quantifiers over one class: an email autolink's labels, a tag's spaces and attributes,
-    // and an HTML block's first line, each with no end.
-    labels: `<a@${'b.'.repeat(size / 2)}!`, tagSpaces: `<a${' '.repeat(size)}x`, attributes: `<a${' b'.repeat(size / 2)}`, block: `<a${' b'.repeat(size / 2)} x`,
-  };
-  // The same patterns on writing: a line start that almost reads as a rule or an underline, link text that almost reads as
-  // an email address, and a heading that almost ends in a closing sequence.
-  const documents = {
-    rule: doc(p(t(`${'- '.repeat(size / 2)}x`))), underline: doc(p(t(`${'='.repeat(size)} x`))),
-    email: doc(p(t(`a@${'b.'.repeat(size / 2)}!`, link('mailto:a@example.com')))), closing: doc(h(1, t(`a ${'#'.repeat(size)}x`))),
-  };
-  for (const [name, source] of [...Object.entries(cases), ...Object.entries(documents)]) {
-    const started = performance.now();
-    const value = typeof source === 'string' ? fromMarkdown(source) : source;
-    const written = toMarkdown(value);
-    const elapsed = performance.now() - started;
-    // A quadratic step would take minutes here; linear work takes a second at most.
-    assert.ok(elapsed < 5_000, `${name} took ${Math.round(elapsed)} ms`);
-    assert.deepEqual(fromMarkdown(written), typeof source === 'string' ? value : settle(value), name);
+// The converters' module, which the work counts below load in processes of their own.
+const CONVERTERS = new URL('../src/text-editor/text-editor-markdown.ts', import.meta.url);
+
+/** Runs `run` once, reporting its elapsed time as information only: no check depends on it. */
+function timed(context, label, run) {
+  const started = performance.now();
+  const result = run();
+  context.diagnostic(`${label}: ${Math.round(performance.now() - started)} ms`);
+  return result;
+}
+
+test('Markdown, ordinary or pathological, converts with work linear in its length', async (context) => {
+  // A quadratic step, a search over the rest of the text from every position or a pattern that tries every split of a
+  // run, adds four times as much work from 4,000 to 8,000 characters as from 2,000 to 4,000.
+  await Promise.all([
+    ...Object.entries(markdownInputs).map(([name, make]) => assertLinearWork(name, CONVERTERS, (size) => [['fromMarkdown', make(size)], ['toMarkdown']], 2_000, { log: (line) => context.diagnostic(line) })),
+    ...Object.entries(documentInputs).map(([name, make]) => assertLinearWork(name, CONVERTERS, (size) => [['toMarkdown', make(size)]], 2_000, { log: (line) => context.diagnostic(line) })),
+  ]);
+  // At 100 kB, each converts and reads back as it should; `text-editor-markdown-megabyte.test.mjs` does so at a megabyte.
+  for (const [name, make] of Object.entries(markdownInputs)) {
+    const value = timed(context, `${name} at 100 kB`, () => fromMarkdown(make(100_000)));
+    assert.deepEqual(fromMarkdown(toMarkdown(value)), value, name);
+  }
+  for (const [name, make] of Object.entries(documentInputs)) {
+    const value = make(100_000);
+    assert.deepEqual(fromMarkdown(timed(context, `${name} at 100 kB`, () => toMarkdown(value))), settle(value), name);
   }
 });
 
-test('emphasis whose closers find no opener reads in linear time, also where a match takes away the delimiter a search stopped at', () => {
-  // Each word leaves an opening `_` that nothing closes, and its first `**` finds no opener, so the next `**` searches only
-  // down to the delimiter below it. The word's closing `_` then matches, which takes that delimiter out of the list; a
-  // search that stopped only on meeting it went back to the start of the paragraph every time.
-  const unit = '_~~def~~_bc_bc**~~bc~~**_ ';
-  for (const size of [100_000, 1_000_000]) {
-    const count = Math.ceil(size / unit.length);
-    const started = performance.now();
-    const value = fromMarkdown(unit.repeat(count));
-    const elapsed = performance.now() - started;
-    assert.ok(elapsed < (size === 100_000 ? 1_000 : 5_000), `${size} characters took ${Math.round(elapsed)} ms`);
-    assert.equal(value.content[0].content.filter((node) => node.marks?.some((mark) => mark.type === 'strike')).length, 2 * count);
-  }
+test('emphasis whose closers find no opener reads with linear work, also where a match takes away the delimiter a search stopped at', async (context) => {
+  await Promise.all([closerUnit, mixedUnit].map((word) => assertLinearWork(JSON.stringify(word), CONVERTERS, (size) => [['fromMarkdown', word.repeat(Math.ceil(size / word.length))]], 2_000, { log: (line) => context.diagnostic(line) })));
+  const count = Math.ceil(100_000 / closerUnit.length);
+  const value = timed(context, 'closers at 100 kB', () => fromMarkdown(closerUnit.repeat(count)));
+  assert.equal(value.content[0].content.filter((node) => node.marks?.some((mark) => mark.type === 'strike')).length, 2 * count);
+  const read = timed(context, 'mixed at 100 kB', () => fromMarkdown(mixedUnit.repeat(100_000 / mixedUnit.length)));
+  assert.deepEqual(fromMarkdown(toMarkdown(read)), read);
 });
 
-test('a malformed table delimiter row reads in linear time, at 100 kB and at a megabyte', () => {
-  // Second lines of a one-line paragraph with a pipe, each almost a delimiter row: spaces or tabs before a stray character,
-  // many cells, one long cell.
-  const rows = {
-    spaces: (size) => `|-${' '.repeat(size)}x`, tabs: (size) => `|-${'\t'.repeat(size)}x`, cells: (size) => `${'| - '.repeat(size / 4)}x`,
-    aligned: (size) => `${'|:-: '.repeat(size / 5)}x`, dashes: (size) => `|${'-'.repeat(size)}x`,
-  };
-  for (const size of [100_000, 1_000_000]) {
-    for (const [name, row] of Object.entries(rows)) {
-      const started = performance.now();
-      const value = fromMarkdown(`a|b\n${row(size)}`);
-      const elapsed = performance.now() - started;
-      // A pattern that tries every split of the spaces took seconds at 100 kB and minutes at a megabyte.
-      assert.ok(elapsed < (size === 100_000 ? 1_000 : 5_000), `${name} at ${size} characters took ${Math.round(elapsed)} ms`);
-      assert.deepEqual(fromMarkdown(toMarkdown(value)), value, name);
-    }
+test('a malformed table delimiter row reads with linear work', async (context) => {
+  // A pattern that tries every split of the spaces took seconds at 100 kB and minutes at a megabyte.
+  await Promise.all(Object.entries(tableRows).map(([name, row]) => assertLinearWork(name, CONVERTERS, (size) => [['fromMarkdown', `a|b\n${row(size)}`]], 2_000, { log: (line) => context.diagnostic(line) })));
+  for (const [name, row] of Object.entries(tableRows)) {
+    const value = timed(context, `${name} at 100 kB`, () => fromMarkdown(`a|b\n${row(100_000)}`));
+    assert.deepEqual(fromMarkdown(toMarkdown(value)), value, name);
   }
   // A delimiter row of as many cells as the line above still makes a table, kept as its literal lines.
   assert.deepEqual(fromMarkdown('| a | b |\n| :- | -: |'), doc(p(t('| a | b |'), br, t('| :- | -: |'))));
@@ -587,20 +677,24 @@ test('a malformed table delimiter row reads in linear time, at 100 kB and at a m
   assert.deepEqual(fromMarkdown('| a | b |\n| - - | - |'), doc(p(t('| a | b | | - - | - |'))));
 });
 
-test('a paragraph in which every word must drop a mark writes in linear time, at 100 kB and at a megabyte', () => {
+test('a paragraph in which every word must drop a mark writes with linear work', async (context) => {
   // Italic and strike, then plain, italic, and all three: italic and strike cannot both close before a letter, as the
   // outer delimiter would have the inner one's punctuation before it, and nothing goes on to reopen around them. Of the
-  // words of up to four runs, this one takes longest.
-  const word = [t('def', italic, strike), t('bc'), t('bc', italic), t('bc', bold, italic, strike), t(' ')];
-  for (const size of [100_000, 1_000_000]) {
-    const value = { type: 'doc', content: [{ type: 'paragraph', content: Array.from({ length: size / 10 }, () => word).flat() }] };
-    const started = performance.now();
-    const markdown = toMarkdown(value);
-    const elapsed = performance.now() - started;
-    // Every word is tried whole, then alone in each style, reopening too, then with its marks dropped: more work than a
-    // word that writes at once, but no more for a longer paragraph.
-    assert.ok(elapsed < (size === 100_000 ? 2_000 : 15_000), `${size} characters took ${Math.round(elapsed)} ms`);
-    assert.ok(markdown.startsWith('defbcbc**bc** defbcbc**bc** '), markdown.slice(0, 40));
+  // words of up to four runs, this one takes longest without a link, and with a link over all of it, which is tried with
+  // its marks inside the link too, longest of all.
+  const linked = link('https://example.org/');
+  const words = {
+    plain: [[t('def', italic, strike), t('bc'), t('bc', italic), t('bc', bold, italic, strike), t(' ')], 'defbcbc**bc** defbcbc**bc** '],
+    linked: [[t('def', linked, italic, strike), t('bc', linked), t('bc', linked, italic), t('bc', linked, bold, italic, strike), t(' ')], '[defbcbc**bc**](https://example.org/) [defbcbc**bc**]'],
+  };
+  const paragraph = (word, size) => doc({ type: 'paragraph', content: Array.from({ length: size / 10 }, () => word).flat() });
+  // Every word is tried whole, then alone in each style, reopening too, with strike placed both ways, then with its marks
+  // dropped: more work than a word that writes at once, but no more for a longer paragraph.
+  await Promise.all(Object.entries(words).map(([name, [word]]) => assertLinearWork(name, CONVERTERS, (size) => [['toMarkdown', paragraph(word, size)]], 500, { log: (line) => context.diagnostic(line) })));
+  for (const [name, [word, start]] of Object.entries(words)) {
+    const value = paragraph(word, 100_000);
+    const markdown = timed(context, `${name} at 100 kB`, () => toMarkdown(value));
+    assert.ok(markdown.startsWith(start), markdown.slice(0, 60));
   }
 });
 
@@ -645,6 +739,22 @@ test('nesting and descriptions stop where the editor\'s own grammar stops', () =
   assert.deepEqual(fromMarkdown(`${'> '.repeat(33)}x`), quotes(32, '> x'));
   assert.deepEqual(fromMarkdown(`${'- '.repeat(16)}x`), lists(16));
   assert.deepEqual(fromMarkdown(`${'- '.repeat(17)}x`), lists(16, '- x'));
+  // Every leaf at the deepest level holds its content there, the text of code as the text of a paragraph does.
+  const nested = (leaf, count, wrap) => {
+    let value = leaf;
+    for (let index = 0; index < count; index += 1) value = wrap(value);
+    return doc(value);
+  };
+  // A list item starts with a paragraph, so a paragraph is the innermost item's own and any other leaf follows an empty one.
+  const deepest = [[32, quote], [16, (value) => ul(value.type === 'paragraph' ? li(value) : li(p(), value))]];
+  for (const leaf of [p(t('x'), br, t('y')), h(2, t('x')), code('hello', 'js'), image('https://example.com/a.png', 'a'), hr]) {
+    for (const [count, wrap] of deepest) {
+      const value = nested(leaf, count, wrap);
+      assertEditorDocument(value);
+      assert.deepEqual(fromMarkdown(toMarkdown(value)), value, toMarkdown(value));
+    }
+  }
+  assert.deepEqual(fromMarkdown(`${'> '.repeat(32)}\`\`\`\n${'> '.repeat(32)}hello`), nested(code('hello'), 32, quote));
   // A description keeps the 1,000 characters the editor keeps.
   const long = fromMarkdown(`![${'a'.repeat(1500)}](https://example.com/a.png)`);
   assert.deepEqual(long, doc(image('https://example.com/a.png', 'a'.repeat(1000))));

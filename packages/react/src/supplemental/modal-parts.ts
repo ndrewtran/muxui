@@ -3,8 +3,8 @@ import type { ForwardRefExoticComponent, ForwardedRef, HTMLAttributes, RefAttrib
 import { OverlayTriggerStateContext, PopoverContext } from 'react-aria-components';
 import { AriaModal, AriaModalOverlay } from '../substrate.ts';
 import type { ModalOverlayProps as AriaModalOverlayProps } from 'react-aria-components';
-import { useModalMotion } from '../dialog-motion.mjs';
-import { observeReducedMotion } from '../motion.mjs';
+import { modalStyleSnapshot, useModalMotion } from '../dialog-motion.mjs';
+import { endAnimation, observeReducedMotion } from '../motion.mjs';
 import { h, useIsomorphicLayoutEffect } from './part-utils.ts';
 
 /* AlertDialog */
@@ -15,13 +15,15 @@ type ModalMotion = {
   onExitComplete: () => void;
 };
 const ModalMotionContext = React.createContext<ModalMotion | null>(null);
-const DIALOG_REDUCED_ATTRIBUTE = 'data-muxui-dialog-reduced';
+const REDUCED_MARKER = 'data-muxui-motion-reduced';
 
 export type MotionModalBackdropProps = HTMLAttributes<HTMLDivElement> & {
   isOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
   isDismissable?: boolean;
   triggerRef?: RefObject<Element | null>;
+  /** The family's class for the hidden span that marks where the Backdrop is declared. */
+  originClassName: string;
 };
 // fade: whether the popup fades as it slides and scales; true unless set.
 export type MotionModalPopupProps = HTMLAttributes<HTMLDivElement> & { isExiting?: boolean; fade?: boolean };
@@ -29,10 +31,16 @@ export type MotionModalPopupProps = HTMLAttributes<HTMLDivElement> & { isExiting
 // PopoverContext is slotted, and a popover's value carries its trigger: the only member read from it.
 type PopoverTrigger = { triggerRef?: RefObject<Element | null> } | null | undefined;
 
-function MotionModalBackdrop({ children, className, onOpenChange, triggerRef: providedTriggerRef, ...props }: MotionModalBackdropProps, ref: ForwardedRef<HTMLDivElement>) {
+function MotionModalBackdrop({ children, className, originClassName, onOpenChange, triggerRef: providedTriggerRef, ...props }: MotionModalBackdropProps, ref: ForwardedRef<HTMLDivElement>) {
   const state = React.useContext(OverlayTriggerStateContext);
   const popoverContext = React.useContext(PopoverContext) as PopoverTrigger;
   const triggerRef = providedTriggerRef ?? popoverContext?.triggerRef;
+  // A modal with no trigger in the page (a controlled AlertDialog or CommandPalette with no Trigger part) takes motion
+  // from where its Backdrop is declared, marked by a hidden span while it is open or exiting.
+  const declarationRef = React.useRef<HTMLSpanElement>(null);
+  const originRef = React.useMemo(() => ({
+    get current(): Element | null { return triggerRef?.current ?? declarationRef.current; },
+  }), [triggerRef]);
   const isOpen = props.isOpen ?? state?.isOpen ?? false;
   const [backdropNode, setBackdropNode] = React.useState<HTMLDivElement | null>(null);
   const [phase, setPhase] = React.useState({ open: Boolean(isOpen), exiting: false });
@@ -45,41 +53,35 @@ function MotionModalBackdrop({ children, className, onOpenChange, triggerRef: pr
     if (typeof ref === 'function') ref(node);
     else if (ref) ref.current = node;
   }, [ref]);
+  // The stylesheet settles a reduced backdrop from the marker alone, so its inline styles stay React Aria's, which hides
+  // the backdrop with them until it is ready. Its running fade is finished first: React Aria unmounts an exiting backdrop
+  // only once that ends, and a translucent palette's marker changes the exit's end colour, which cancels the fade.
   useIsomorphicLayoutEffect(() => {
     if (!backdropNode) return undefined;
-    const originalOpacity = backdropNode.style.opacity;
-    const originalOpacityPriority = backdropNode.style.getPropertyPriority('opacity');
-    const originalTransition = backdropNode.style.transition;
-    const originalTransitionPriority = backdropNode.style.getPropertyPriority('transition');
-    const restoreStyle = () => {
-      if (originalOpacity) backdropNode.style.setProperty('opacity', originalOpacity, originalOpacityPriority);
-      else backdropNode.style.removeProperty('opacity');
-      if (originalTransition) backdropNode.style.setProperty('transition', originalTransition, originalTransitionPriority);
-      else backdropNode.style.removeProperty('transition');
-    };
-    const disconnect = observeReducedMotion(backdropNode, triggerRef?.current, (reduced) => {
-      backdropNode.toggleAttribute(DIALOG_REDUCED_ATTRIBUTE, reduced);
-      if (reduced) {
-        backdropNode.style.setProperty('opacity', '1', 'important');
-        backdropNode.style.setProperty('transition', 'none', 'important');
-      } else {
-        restoreStyle();
+    const disconnect = observeReducedMotion(backdropNode, originRef.current, (reduced) => {
+      const CSSTransition = backdropNode.ownerDocument.defaultView?.CSSTransition;
+      if (reduced && CSSTransition && typeof backdropNode.getAnimations === 'function') {
+        for (const animation of backdropNode.getAnimations()) {
+          if (animation instanceof CSSTransition && (animation.transitionProperty === 'opacity' || animation.transitionProperty === 'background-color')) endAnimation(animation);
+        }
       }
+      backdropNode.toggleAttribute(REDUCED_MARKER, reduced);
     });
     return () => {
       disconnect();
-      backdropNode.removeAttribute(DIALOG_REDUCED_ATTRIBUTE);
-      restoreStyle();
+      backdropNode.removeAttribute(REDUCED_MARKER);
     };
-  }, [backdropNode, triggerRef]);
+  }, [backdropNode, originRef]);
   // The div's native attributes reach React Aria's overlay and modal, whose props type names only their own.
-  return h(AriaModalOverlay, {
-    ...(props as AriaModalOverlayProps),
-    ref: setBackdropRef,
-    onOpenChange,
-    isExiting: !isOpen && phase.exiting,
-    className,
-  }, h(ModalMotionContext.Provider, { value: { isOpen: Boolean(isOpen), isExiting: !isOpen && phase.exiting, triggerRef, onExitComplete: releaseExit } }, children));
+  return h(React.Fragment, null,
+    isOpen || phase.exiting ? h('span', { ref: declarationRef, className: originClassName, hidden: true, 'aria-hidden': 'true' }) : null,
+    h(AriaModalOverlay, {
+      ...(props as AriaModalOverlayProps),
+      ref: setBackdropRef,
+      onOpenChange,
+      isExiting: !isOpen && phase.exiting,
+      className,
+    }, h(ModalMotionContext.Provider, { value: { isOpen: Boolean(isOpen), isExiting: !isOpen && phase.exiting, triggerRef: originRef, onExitComplete: releaseExit } }, children)));
 }
 
 export const MotionModalBackdropForwardRef: ForwardRefExoticComponent<MotionModalBackdropProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ React.forwardRef(MotionModalBackdrop);
@@ -90,15 +92,19 @@ function MotionModalPopup({ children, className, fade, ...props }: MotionModalPo
   const popoverContext = React.useContext(PopoverContext) as PopoverTrigger;
   const isOpen = motion?.isOpen ?? state?.isOpen ?? true;
   const [popupNode, setPopupNode] = React.useState<HTMLDivElement | null>(null);
+  // React Aria hides the modal node with inline styles until it is ready, from a layout effect that runs after this ref,
+  // so the styles the motion settles back to are read in the ref, once for each node.
+  const snapshotRef = React.useRef<{ node: HTMLDivElement; styles: ReturnType<typeof modalStyleSnapshot> } | null>(null);
   useModalMotion({
     node: popupNode,
+    snapshot: snapshotRef.current?.node === popupNode ? snapshotRef.current.styles : undefined,
     isOpen,
     triggerRef: motion?.triggerRef ?? popoverContext?.triggerRef,
-    reducedAttribute: 'data-muxui-motion-reduced',
     fade,
     onExitComplete: motion?.onExitComplete,
   });
   const setRef = React.useCallback((node: HTMLDivElement | null) => {
+    if (node && snapshotRef.current?.node !== node) snapshotRef.current = { node, styles: modalStyleSnapshot(node) };
     setPopupNode(node);
     if (typeof ref === 'function') ref(node);
     else if (ref) ref.current = node;

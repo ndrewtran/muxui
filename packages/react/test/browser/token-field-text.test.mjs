@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { after, before, test } from 'node:test';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 function TokenFieldTextFixture() {
   const h = React.createElement;
@@ -21,18 +21,39 @@ function TokenFieldTextFixture() {
       h('output', { id: 'tokens' }, tokens.join('|'))));
 }
 
-test('real browser TokenField keeps typed text, reconciles controlled tokens, and survives IME re-renders', { timeout: 90_000 }, async () => {
-  const entry = `import React from 'react';
-    import { createRoot } from 'react-dom/client';
-    import { TokenField } from '/src/collections.mjs';
-    import '/generated/styles.css';
-    ${TokenFieldTextFixture.toString()}
-    createRoot(document.getElementById('root')).render(React.createElement(TokenFieldTextFixture));`;
-  const { url, close } = await startServer({
+const textEntry = `import React from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { TokenField } from '/src/collections.mjs';
+  import '/generated/styles.css';
+  ${TokenFieldTextFixture.toString()}
+  createRoot(document.getElementById('root')).render(React.createElement(TokenFieldTextFixture));`;
+const selectionEntry = `import React from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { TokenField } from '/src/collections.mjs';
+  import '/generated/styles.css';
+  createRoot(document.getElementById('root')).render(React.createElement(TokenField, { label: 'Tags', defaultValue: ['alpha', 'beta'] }));`;
+
+// The IME case drives a composition through the Chrome DevTools Protocol, so it runs only when Chromium is among the engines.
+const engines = browserEngines();
+const chromiumSkip = !engines.includes('chromium') && 'runs in Chromium only, which MUXUI_BROWSER_ENGINES leaves out';
+
+let server;
+before(async () => {
+  server = await startServer({
     entries: ['src/collections.mjs'],
-    pages: { '/token-field-text.html': pageShell({ body: '<div id="root"></div>', entry: '/token-field-text-entry.mjs' }) },
-    modules: { '/token-field-text-entry.mjs': entry },
+    pages: {
+      '/token-field-text.html': pageShell({ body: '<div id="root"></div>', entry: '/token-field-text-entry.mjs' }),
+      '/token-field-selection.html': pageShell({ body: '<div id="root"></div>', entry: '/token-field-selection-entry.mjs' }),
+    },
+    modules: { '/token-field-text-entry.mjs': textEntry, '/token-field-selection-entry.mjs': selectionEntry },
   });
+});
+after(async () => {
+  await server?.close();
+});
+
+test('real browser TokenField keeps typed text, reconciles controlled tokens, and survives IME re-renders', { timeout: 90_000, skip: chromiumSkip }, async () => {
+  const { url } = server;
   let browser;
   try {
     browser = await launchBrowser();
@@ -116,6 +137,72 @@ test('real browser TokenField keeps typed text, reconciles controlled tokens, an
     assert.deepEqual(errors, [], errors.join('\n'));
   } finally {
     await browser?.close();
-    await close();
   }
 });
+
+// The browser's own selection highlight is hidden on a token, so a token inside the text selection draws the selected state
+// itself, without moving, and drops it once the selection leaves it. Forced colours are emulated in Chromium only.
+for (const engine of engines) {
+  test(`real browser TokenField draws a token inside the text selection as selected in ${engine}`, { timeout: 90_000 }, async () => {
+    const { url } = server;
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+      page.setDefaultTimeout(10_000);
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+      await page.goto(`${url}/token-field-selection.html`, { waitUntil: 'load' });
+      const field = page.locator('[role="textbox"]');
+      await field.waitFor();
+      await awaitFontsAndFrames(page);
+      // Each token's selected state, its fill (a colour and the layers over it), and its box.
+      const tokens = () => page.locator('.muxui-token-field__token').evaluateAll((nodes) => nodes.map((node) => {
+        const style = getComputedStyle(node);
+        const { width, height } = node.getBoundingClientRect();
+        return { selected: node.hasAttribute('data-muxui-state-selected'), fill: `${style.backgroundColor} ${style.backgroundImage}`, box: `${width}x${height}` };
+      }));
+      // The selected state follows a selectionchange event, so wait for the expected tokens to carry it.
+      const untilSelected = (expected) => page.waitForFunction((want) => JSON.stringify([...document.querySelectorAll('.muxui-token-field__token')].map((node) => node.hasAttribute('data-muxui-state-selected'))) === want, JSON.stringify(expected));
+
+      const rest = await tokens();
+      assert.deepEqual(rest.map(({ selected }) => selected), [false, false]);
+      assert.equal(rest[0].fill, rest[1].fill, 'unselected tokens share one fill');
+      await field.click();
+      await page.keyboard.press('End');
+      await page.keyboard.press('Shift+ArrowLeft');
+      await untilSelected([false, true]);
+      await awaitFontsAndFrames(page);
+      const selected = await tokens();
+      assert.notEqual(selected[1].fill, selected[0].fill, 'the selected token\'s fill differs from the unselected one\'s');
+      assert.equal(selected[1].box, rest[1].box, 'the selected token keeps its size');
+
+      await page.keyboard.press('ArrowRight');
+      await untilSelected([false, false]);
+      await awaitFontsAndFrames(page);
+      assert.deepEqual(await tokens(), rest, 'a collapsed selection gives every token its unselected fill again');
+
+      if (engine === 'chromium') {
+        await page.emulateMedia({ forcedColors: 'active' });
+        await field.click();
+        await page.keyboard.press('End');
+        await page.keyboard.press('Shift+ArrowLeft');
+        await untilSelected([false, true]);
+        await awaitFontsAndFrames(page);
+        const [highlight, highlightText] = await page.evaluate(() => ['Highlight', 'HighlightText'].map((color) => {
+          const probe = document.body.appendChild(document.createElement('span'));
+          probe.style.color = color;
+          const value = getComputedStyle(probe).color;
+          probe.remove();
+          return value;
+        }));
+        const forced = await page.locator('.muxui-token-field__token').nth(1).evaluate((node) => [getComputedStyle(node).backgroundColor, getComputedStyle(node).color]);
+        assert.deepEqual(forced, [highlight, highlightText], 'forced colours draw the selected token in Highlight and HighlightText');
+      }
+      assert.deepEqual(errors, [], errors.join('\n'));
+    } finally {
+      await browser?.close();
+    }
+  });
+}

@@ -11,7 +11,7 @@ const moduleEnvironment = installDom();
 const { Dialog } = await import('../src/overlays.ts');
 moduleEnvironment.restore();
 
-// The browser proof (test/browser/dialog-sheet.test.mjs) covers the sheet's geometry, motion, drag and paint; these
+// The browser proof (test/browser/dialog-sheet-*.test.mjs) covers the sheet's geometry, motion, drag and paint; these
 // cases cover what the markup says before and after hydration.
 
 test('Dialog presentation is center or sheet', () => {

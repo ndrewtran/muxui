@@ -9,6 +9,7 @@ import { normalizeChoiceControlSize } from '../choice-context.mjs';
 import { PopoverMotion } from '../popover-motion.mjs';
 import { h, cx, dataState } from './part-utils.ts';
 import { defaultItemLabel, useItemRenderer } from './item-renderer.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /** An item MultiSelect lists: a key, and whatever else the caller keeps on it. */
 export type MultiSelectItem = { id: Key; [key: string]: unknown };
@@ -24,7 +25,7 @@ type MultiSelectOwnProps<T extends MultiSelectItem = MultiSelectItem> = {
   size?: 'sm' | 'md' | 'lg';
   /** The visible label, which also names the list. */
   label?: ReactNode;
-  /** The text shown while nothing is selected. */
+  /** The text shown while nothing is selected. Defaults to the `multiSelectPlaceholder` label (Select). */
   placeholder?: string;
   /** Supporting text shown below the control. */
   description?: ReactNode;
@@ -38,9 +39,9 @@ type MultiSelectOwnProps<T extends MultiSelectItem = MultiSelectItem> = {
   invalid?: boolean;
   /** Text shown beside the count of selected items. */
   supportingText?: ReactNode;
-  /** The title shown when no item matches the search. */
+  /** The title shown when no item matches the search. Defaults to the `multiSelectEmptyTitle` label (No results found). */
   emptyStateTitle?: string;
-  /** The message shown when no item matches the search. */
+  /** The message shown when no item matches the search. Defaults to the `multiSelectEmptyDescription` label (Please try a different search term.). */
   emptyStateDescription?: string;
   /** The items to choose from. */
   items?: Iterable<T>;
@@ -58,7 +59,7 @@ type MultiSelectOwnProps<T extends MultiSelectItem = MultiSelectItem> = {
   onReset?: () => void;
   /** Called after Select all selects every item. */
   onSelectAll?: () => void;
-  /** Formats the count of selected items shown in the trigger. */
+  /** Formats the count of selected items shown in the trigger, in place of the `multiSelectSelectedCount` label. */
   selectedCountFormatter?: (count: number) => ReactNode;
 };
 
@@ -126,8 +127,10 @@ const MultiSelectItemPart: ForwardRefExoticComponent<MultiSelectItemProps & RefA
   });
 });
 
-const MultiSelectRoot: MultiSelectRootComponent = /*#__PURE__*/ React.forwardRef<HTMLDivElement, MultiSelectProps>(function MultiSelectRoot({ size = 'md', label, placeholder = 'Select', description, errorMessage, disabled = false, required = false, invalid = false, items, children, selectedKeys, defaultSelectedKeys, onSelectionChange, showSearch = true, showFooter = true, onReset, onSelectAll, selectedCountFormatter, supportingText, emptyStateTitle = 'No results found', emptyStateDescription = 'Please try a different search term.', className, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...props }, ref) {
+const MultiSelectRoot: MultiSelectRootComponent = /*#__PURE__*/ React.forwardRef<HTMLDivElement, MultiSelectProps>(function MultiSelectRoot({ size = 'md', label, placeholder: suppliedPlaceholder, description, errorMessage, disabled = false, required = false, invalid = false, items, children, selectedKeys, defaultSelectedKeys, onSelectionChange, showSearch = true, showFooter = true, onReset, onSelectAll, selectedCountFormatter, supportingText, emptyStateTitle, emptyStateDescription, className, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...props }, ref) {
   const resolvedSize = normalizeChoiceControlSize(size, 'MultiSelect');
+  const labels = useMuxLabels();
+  const placeholder = suppliedPlaceholder === undefined ? labels.multiSelectPlaceholder : suppliedPlaceholder;
   const [query, setQuery] = React.useState('');
   const [popoverWidth, setPopoverWidth] = React.useState('');
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -141,7 +144,7 @@ const MultiSelectRoot: MultiSelectRootComponent = /*#__PURE__*/ React.forwardRef
   const errorId = `muxui-multi-select-error-${instanceId}`;
   const showDescription = Boolean(description) && !invalid;
   const showError = invalid && Boolean(errorMessage);
-  const status = [required && 'Required', invalid && 'Invalid'].filter(Boolean).join(', ');
+  const status = !required && !invalid ? '' : labels.multiSelectStatus({ required, invalid });
   const describedBy = [status && statusId, showDescription && descriptionId, showError && errorId].filter(Boolean).join(' ') || undefined;
   const { contains } = useFilter({ sensitivity: 'base' });
   const controlled = selectedKeys !== undefined;
@@ -158,14 +161,14 @@ const MultiSelectRoot: MultiSelectRootComponent = /*#__PURE__*/ React.forwardRef
   const selectedCount = selectsAll ? enabledCount : selected.size;
   const [open, setOpen] = React.useState(false);
   const clearSearch = () => setQuery('');
-  const search = showSearch && h('div', { className: 'muxui-multi-select__search-wrapper' }, h(AriaSearchField, { 'aria-label': 'Search', value: query, onChange: setQuery, autoFocus: true, className: 'muxui-multi-select__search' }, h(SearchIcon, { className: 'muxui-multi-select__search-icon', size: 16, 'aria-hidden': true, focusable: 'false' }), h(AriaInput, { placeholder: 'Search', className: 'muxui-multi-select__search-input' })));
-  const empty = h('div', { className: 'muxui-multi-select__empty' }, h('p', { className: 'muxui-multi-select__empty-title' }, emptyStateTitle), h('p', { className: 'muxui-multi-select__empty-description' }, emptyStateDescription), query && h('button', { type: 'button', className: 'muxui-multi-select__empty-clear', onClick: clearSearch }, 'Clear search'));
+  const search = showSearch && h('div', { className: 'muxui-multi-select__search-wrapper' }, h(AriaSearchField, { 'aria-label': labels.multiSelectSearch, value: query, onChange: setQuery, autoFocus: true, className: 'muxui-multi-select__search' }, h(SearchIcon, { className: 'muxui-multi-select__search-icon', size: 16, 'aria-hidden': true, focusable: 'false' }), h(AriaInput, { placeholder: labels.multiSelectSearch, className: 'muxui-multi-select__search-input' })));
+  const empty = h('div', { className: 'muxui-multi-select__empty' }, h('p', { className: 'muxui-multi-select__empty-title' }, emptyStateTitle === undefined ? labels.multiSelectEmptyTitle : emptyStateTitle), h('p', { className: 'muxui-multi-select__empty-description' }, emptyStateDescription === undefined ? labels.multiSelectEmptyDescription : emptyStateDescription), query && h('button', { type: 'button', className: 'muxui-multi-select__empty-clear', onClick: clearSearch }, labels.multiSelectClearSearch));
   // Reset and Select all change the selection like a click on an item; the callbacks only notify.
   const reset = () => { updateSelection(new Set()); onReset?.(); };
   const selectAll = () => { updateSelection('all'); onSelectAll?.(); };
-  const footer = showFooter && h('div', { className: 'muxui-multi-select__footer' }, h('button', { type: 'button', className: 'muxui-multi-select__footer-btn', onClick: reset }, 'Reset'), h('button', { type: 'button', className: 'muxui-multi-select__footer-btn', onClick: selectAll }, 'Select all'));
-  const popup = h(PopoverMotion, { placement: 'bottom', offset: 4, containerPadding: 0, className: cx('muxui-multi-select__popup', resolvedSize !== 'md' && `muxui-multi-select__popup--${resolvedSize}`), ...{ 'data-muxui-size': resolvedSize }, style: { width: popoverWidth || undefined } }, h(AriaDialog, { className: 'muxui-multi-select__dialog' }, h(AriaAutocomplete, { filter: contains, inputValue: query, onInputChange: setQuery, children: CHILDREN_FOLLOW }, search, h(AriaListBox<MultiSelectItem>, { items: allItems, selectionMode: 'multiple', selectedKeys: selected as Selection, onSelectionChange: updateSelection as (keys: Selection) => void, escapeKeyBehavior: 'none', 'aria-label': typeof label === 'string' ? label : 'Options', renderEmptyState: () => empty, className: cx('muxui-multi-select__listbox', resolvedSize !== 'md' && `muxui-multi-select__listbox--${resolvedSize}`), ...{ 'data-muxui-size': resolvedSize }, children: CHILDREN_FOLLOW }, renderItem as ReactNode)), footer));
-  const trigger = h(AriaButton, { ref: triggerRef, isDisabled: disabled, onClick: () => setPopoverWidth(`${triggerRef.current?.getBoundingClientRect().width ?? 0}px`), className: cx('muxui-multi-select__trigger', invalid && 'muxui-multi-select__trigger--invalid'), 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby ?? (ariaLabel === undefined && labelId ? labelId : undefined), 'aria-describedby': describedBy }, h('span', { className: cx('muxui-multi-select__trigger-inner', `muxui-multi-select__trigger-inner--${resolvedSize}`) }, h('span', { className: cx('muxui-multi-select__value', selectedCount ? 'muxui-multi-select__value--selected' : 'muxui-multi-select__value--placeholder') }, selectedCount ? h(React.Fragment, null, selectedCountFormatter?.(selectedCount) ?? `${selectedCount} selected`, supportingText && h('span', { className: 'muxui-multi-select__supporting-text' }, supportingText)) : placeholder), h('span', { className: 'muxui-multi-select__icon', 'aria-hidden': true }, h(ChevronDownIcon, { className: 'muxui-multi-select__chevron', size: 16, focusable: 'false' }))));
+  const footer = showFooter && h('div', { className: 'muxui-multi-select__footer' }, h('button', { type: 'button', className: 'muxui-multi-select__footer-btn', onClick: reset }, labels.multiSelectReset), h('button', { type: 'button', className: 'muxui-multi-select__footer-btn', onClick: selectAll }, labels.multiSelectSelectAll));
+  const popup = h(PopoverMotion, { placement: 'bottom', offset: 4, containerPadding: 0, className: cx('muxui-multi-select__popup', resolvedSize !== 'md' && `muxui-multi-select__popup--${resolvedSize}`), ...{ 'data-muxui-size': resolvedSize }, style: { width: popoverWidth || undefined } }, h(AriaDialog, { className: 'muxui-multi-select__dialog' }, h(AriaAutocomplete, { filter: contains, inputValue: query, onInputChange: setQuery, children: CHILDREN_FOLLOW }, search, h(AriaListBox<MultiSelectItem>, { items: allItems, selectionMode: 'multiple', selectedKeys: selected as Selection, onSelectionChange: updateSelection as (keys: Selection) => void, escapeKeyBehavior: 'none', 'aria-label': typeof label === 'string' ? label : labels.multiSelectOptions, renderEmptyState: () => empty, className: cx('muxui-multi-select__listbox', resolvedSize !== 'md' && `muxui-multi-select__listbox--${resolvedSize}`), ...{ 'data-muxui-size': resolvedSize }, children: CHILDREN_FOLLOW }, renderItem as ReactNode)), footer));
+  const trigger = h(AriaButton, { ref: triggerRef, isDisabled: disabled, onClick: () => setPopoverWidth(`${triggerRef.current?.getBoundingClientRect().width ?? 0}px`), className: cx('muxui-multi-select__trigger', invalid && 'muxui-multi-select__trigger--invalid'), 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby ?? (ariaLabel === undefined && labelId ? labelId : undefined), 'aria-describedby': describedBy }, h('span', { className: cx('muxui-multi-select__trigger-inner', `muxui-multi-select__trigger-inner--${resolvedSize}`) }, h('span', { className: cx('muxui-multi-select__value', selectedCount ? 'muxui-multi-select__value--selected' : 'muxui-multi-select__value--placeholder') }, selectedCount ? h(React.Fragment, null, selectedCountFormatter?.(selectedCount) ?? labels.multiSelectSelectedCount(selectedCount), supportingText && h('span', { className: 'muxui-multi-select__supporting-text' }, supportingText)) : placeholder), h('span', { className: 'muxui-multi-select__icon', 'aria-hidden': true }, h(ChevronDownIcon, { className: 'muxui-multi-select__chevron', size: 16, focusable: 'false' }))));
   const select = h(AriaDialogTrigger, { isOpen: open, onOpenChange: setOpen } as AriaDialogTriggerProps, trigger, popup);
   return h(MultiSelectContext.Provider, { value: { size: resolvedSize, close: () => setOpen(false) } }, h('div', { ...props, ref, className: cx('muxui-multi-select', `muxui-multi-select--${resolvedSize}`, className), 'data-muxui-size': resolvedSize, 'data-muxui-state-disabled': dataState(disabled), 'data-muxui-state-invalid': dataState(invalid) }, label && h('span', { id: labelId, className: 'muxui-multi-select__label' }, label, required && h('span', { className: 'muxui-multi-select__required', 'aria-hidden': true }, ' *')), select, status && h('span', { id: statusId, className: 'muxui-multi-select__status', hidden: true }, status), showDescription && h('span', { id: descriptionId, className: 'muxui-multi-select__description' }, description), showError && h('span', { id: errorId, className: 'muxui-multi-select__error' }, errorMessage)));
 }) as MultiSelectRootComponent;

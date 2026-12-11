@@ -6,7 +6,7 @@ import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } 
 
 const DATE_POPOVER_INITIAL_Y = -4;
 const DATE_POPOVER_SETTLED_Y = 0;
-const DATE_POPOVER_REDUCED_ATTRIBUTE = 'data-muxui-date-popover-reduced';
+const REDUCED_MARKER = 'data-muxui-motion-reduced';
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 
 function datePopoverTransform(y) {
@@ -74,7 +74,7 @@ export function DatePopoverMotion({ children, placement, triggerRef: requestedTr
     if (!node || node.nodeType !== 1) return undefined;
     const triggerNode = triggerRef?.current;
     const disconnect = observeReducedMotion(node, triggerNode, (reduced) => {
-      node.toggleAttribute(DATE_POPOVER_REDUCED_ATTRIBUTE, reduced);
+      node.toggleAttribute(REDUCED_MARKER, reduced);
       if (!reduced) return;
       const controls = controlsRef.current;
       if (controls) {
@@ -86,7 +86,7 @@ export function DatePopoverMotion({ children, placement, triggerRef: requestedTr
     });
     return () => {
       disconnect();
-      node.removeAttribute(DATE_POPOVER_REDUCED_ATTRIBUTE);
+      node.removeAttribute(REDUCED_MARKER);
     };
   }, [finishExit, node, settle, triggerRef]);
 

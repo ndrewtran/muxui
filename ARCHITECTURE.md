@@ -41,13 +41,13 @@ projection agrees.
 | `@muxui/catalog` | Compiled immutable catalog bundle, search index, pure query API | npm, `-rc.N` on `next` |
 | `@muxui/tooling` | `muxui` CLI, local resolver, renderers, command registry | npm, `-rc.N` on `next` |
 | `@muxui/tokens` | Token graph validation and web, native and Figma transforms | private build input |
-| catalog compiler, tooling authoring entry | Compile the bundle; scaffolds, diagnostics, semantic diff | workspace only |
-| `@muxui/docs`, `@muxui/react-storybook`, `@muxui/scale`, `@muxui/react-playground`, `@muxui/figma` | Docs site, Storybook, theme authoring, dev fixture, Figma export | private apps |
+| catalog compiler, tooling authoring entry | Compile the bundle; pattern scaffolds, diagnostics | workspace only |
+| `@muxui/docs`, `@muxui/react-storybook`, `@muxui/scale`, `@muxui/figma` | Docs site, Storybook, theme authoring, Figma export | private apps |
 | `@muxui/web`, `@muxui/foundation`, `@muxui/react-native` | Removed from the workspace | parked |
 
 Runtime edges between published packages: catalog depends on schema; tooling
-depends on schema and on catalog through a version range bound to the query API
-major it reads; React has no Mux UI runtime dependency. Token data reaches
+depends on schema and on catalog through a caret range on the catalog package
+version it is released with; React has no Mux UI runtime dependency. Token data reaches
 consumers inside the catalog bundle. A packed manifest never holds a
 `workspace:` specifier, `@muxui/tokens` or a parked package, and a tarball holds
 only its declared public entries. The publish order is schema, catalog, tooling,
@@ -116,7 +116,7 @@ with no routing, data fetching or business state, distributed by copy and paste.
 
 - A package version names a tarball; a version unit names a contract. Current
   units: `schemaVersion` 4.0.0 (`packages/schema/src/index.mjs`), query API
-  3.0.0 (`packages/catalog/catalog-sources.json`), `tokenContractVersion` 8.0.0
+  3.0.0 (`packages/catalog/catalog-sources.json`), `tokenContractVersion` 9.0.0
   (`catalog/tokens/default-theme.json`). The catalog package version is
   `catalogVersion`.
 - The resolver (`packages/tooling/src/local-resolver.mjs`) reads the
@@ -133,23 +133,29 @@ with no routing, data fetching or business state, distributed by copy and paste.
 
 - Generators compile projections and never discover truth by heuristics.
   Generated files carry a marker naming their source and a digest
-  (`repository-policy.json` owns the marker, slug and alias rules).
+  (`repository-policy.json` owns the marker rules). The catalog compiler keeps
+  each component and pattern record in its slug's directory.
 - Every generator supports `--check`, stable ordering and no wall-clock fields.
-  `pnpm generate:check` proves repeated generation is a no-op.
+  CI's `generate` job fails when `pnpm generate` changes a tracked file or
+  leaves an untracked one; git-ignored generated folders are not compared.
 - Bulky generated output is not committed; a fresh checkout runs `pnpm generate`.
 
 ## Release
 
-- Every release publishes all four packages at their next rc. npm provenance
-  names each release's source commit; no release ledger is kept.
+- Every release publishes all four packages, all at their next rc or all at an
+  explicit non-rc `X.Y.Z`. npm provenance names each release's source commit; no
+  release ledger is kept.
 - Each candidate is built once by the publish workflow's dry run. The publish run
   promotes that exact artifact after re-verifying its bytes; it never rebuilds.
-- Publishes go to `next` with npm provenance over OIDC. `latest` is never
-  claimed or promoted, and no stable version exists. After publishing, the run
-  installs the set from the registry and verifies its integrity and signed
-  provenance.
-- A bad version is deprecated and fixed forward with the next rc. Unpublishing
-  is only for a security or legal problem.
+- The dist-tag follows from the versions and is part of the verified bytes: an
+  rc release publishes to `next` and never moves `latest`; a non-rc release
+  publishes to `latest` and needs Andrew's explicit yes for that exact release.
+  Neither is a stable support claim. Every publish carries npm provenance over
+  OIDC, and the run then installs the set from the registry and verifies its
+  integrity and signed provenance.
+- A bad version is deprecated and fixed forward with the next rc, or the next
+  patch version for a non-rc release. Unpublishing is only for a security or
+  legal problem.
 - No assistive-technology support is claimed. The manual and
   assistive-technology proof such a claim needs does not exist; automated proof
   is axe in one browser plus package keyboard and focus tests. The published

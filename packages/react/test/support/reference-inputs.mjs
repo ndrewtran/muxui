@@ -111,7 +111,7 @@ export declare function functionComponent(props: { c?: boolean }): ReactElement;
 export declare function hook(): { size: Size };
 export type Picked = Pick<Own, 'label' | 'size'> & Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'className'>;
 export declare const PickedComponent: FC<Picked>;
-export type Dup = { size?: Size; flag?: boolean } & { size: 'sm' | 'md' | 'lg'; flag: boolean };
+export type Dup = { size?: Size; flag?: boolean; run?: (value: string) => void } & { size: 'sm' | 'md' | 'lg'; flag: boolean; run: {} };
 export declare const DupComponent: FC<Dup>;
 export type Agree = Omit<{ a: string; mode: 'x' } | { a: string; mode: 'y' }, 'mode'>;
 export declare const AgreeComponent: FC<Agree>;

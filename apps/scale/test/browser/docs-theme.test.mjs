@@ -1,27 +1,37 @@
+// ci-needs: docs-dist
+// Browser proof that a theme applied in the docs' embedded Scale editor reaches the whole site. Run after `pnpm --filter @muxui/docs build`,
+// or with MUXUI_DOCS_DIST set to a build.
+//
+// Most waits here have Playwright's own timeouts but page.evaluate has none, so each test has a deadline, and its timeout closes the site
+// (openSite's `signal`) so that a page that stops answering ends the file.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createScaleDocument, DEFAULT_SETTINGS } from '../../src/theme-contract.mjs';
+import { deadline, stepWithin } from './deadlines.mjs';
 import { openSite } from './docs-site.mjs';
 
 async function waitForScale(page) {
   await page.locator('#theme-playground-title').waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await deadline('loading the fonts', page.evaluate(() => document.fonts.ready), stepWithin);
 }
 
 // Docs examples hydrate lazily inside Suspense after their Astro island loads,
 // so a visible trigger can still be inert server markup. Wait until React has
-// hydrated the node and the page is idle before interacting with it.
+// hydrated the node: that is the signal. The idle callback after it is best
+// effort, since a page under load can stop sending them: it falls back to a 1s
+// timeout (as Starlight does), so the page may still be busy. The whole wait has
+// a deadline, so a stalled page fails here by name.
 async function waitForHydrated(locator) {
   await locator.waitFor();
-  await locator.evaluate((node) => new Promise((resolveReady) => {
+  await deadline(`hydrating ${locator}`, locator.evaluate((node) => new Promise((resolveReady) => {
     const check = () => {
-      if (Object.keys(node).some((key) => key.startsWith('__reactProps$'))) requestIdleCallback(() => resolveReady());
+      if (Object.keys(node).some((key) => key.startsWith('__reactProps$'))) requestIdleCallback(() => resolveReady(), { timeout: 1000 });
       else requestAnimationFrame(check);
     };
     check();
-  }));
+  })), stepWithin);
   return locator;
 }
 
@@ -94,6 +104,7 @@ async function inspectSearch(page, screenshotName) {
 			mux: {
 				canvas: resolve('background-color', '--muxui-semantic-surface-canvas'),
 				raised: resolve('background-color', '--muxui-semantic-surface-raised'),
+				raisedOpaque: resolve('background-color', '--muxui-semantic-surface-raised-opaque'),
 				background: resolve('background-color', '--muxui-semantic-surface-background'),
 				border: resolve('border-color', '--muxui-semantic-border-default'),
 				focusBorder: resolve('border-color', '--muxui-semantic-content-link'),
@@ -114,8 +125,8 @@ async function inspectSearch(page, screenshotName) {
 	return values;
 }
 
-test('docs Scale respects manual reduced motion when the draft cannot preview that mode', { timeout: 60_000 }, async () => {
-  const { origin: url, browser, close } = await openSite('scale/index.html');
+test('docs Scale respects manual reduced motion when the draft cannot preview that mode', { timeout: 120_000 }, async (t) => {
+  const { origin: url, browser, close } = await openSite('scale/index.html', t.signal);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' });
   try {
     await context.addInitScript(() => localStorage.setItem('muxui-scale:mode-preferences:v1', JSON.stringify({ motion: 'reduced' })));
@@ -168,8 +179,8 @@ test('docs Scale respects manual reduced motion when the draft cannot preview th
   }
 });
 
-test('docs Scale applies one validated theme across shell, islands and portals', { timeout: 300_000 }, async () => {
-  const { origin: url, browser, close } = await openSite('scale/index.html');
+test('docs Scale applies one validated theme across shell, islands and portals', { timeout: 300_000 }, async (t) => {
+  const { origin: url, browser, close } = await openSite('scale/index.html', t.signal);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   // Starlight mounts Pagefind UI from a requestIdleCallback that Chromium may never run on a slow runner, so the search input never appears.
@@ -383,7 +394,7 @@ test('docs Scale applies one validated theme across shell, islands and portals',
     assert.equal(paginationStyles.shadow, await resolveToken(page, 'box-shadow', '--muxui-semantic-elevation-floating'));
     const darkSearch = await inspectSearch(page, 'theme-b-search-dark');
     assert.ok(darkSearch.resultCount > 0, 'Pagefind returned no real search results');
-    assert.equal(darkSearch.dialogBackground, darkSearch.mux.raised);
+    assert.equal(darkSearch.dialogBackground, darkSearch.mux.raisedOpaque);
     assert.equal(darkSearch.dialogBorder, darkSearch.mux.border);
     assert.equal(darkSearch.dialogRadius, darkSearch.mux.overlayRadius);
     assert.equal(darkSearch.dialogShadow, await resolveToken(page, 'box-shadow', '--muxui-semantic-elevation-modal'));
@@ -516,11 +527,11 @@ test('docs Scale applies one validated theme across shell, islands and portals',
     assert.equal(await page.locator('html').evaluate((node) => node.classList.contains('muxui-applied-theme')), false);
 
     // A site theme stored for the previous contract is reported with both versions and the guide, and stays in storage.
-    const previousContract = JSON.stringify({ ...createScaleDocument({ ...DEFAULT_SETTINGS }, { slug: 'previous-contract' }), tokenContractVersion: '7.0.0' });
+    const previousContract = JSON.stringify({ ...createScaleDocument({ ...DEFAULT_SETTINGS }, { slug: 'previous-contract' }), tokenContractVersion: '8.0.0' });
     await page.evaluate((value) => localStorage.setItem('muxui-scale:applied:v1', value), previousContract);
     await page.reload();
     await waitForScale(page);
-    await page.getByRole('alert').filter({ hasText: 'Saved site theme rejected: MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 7.0.0, required 8.0.0. See the token contract migration guide.' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: 'Saved site theme rejected: MUXUI_THEME_CONTRACT_INVALID: document declares tokenContractVersion 8.0.0, required 9.0.0. See the token contract migration guide.' }).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('muxui-scale:applied:v1')), previousContract);
     await page.evaluate(() => localStorage.removeItem('muxui-scale:applied:v1'));
     await page.reload();

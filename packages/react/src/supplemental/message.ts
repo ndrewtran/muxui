@@ -3,6 +3,7 @@ import type { ForwardRefExoticComponent, HTMLAttributes, ReactNode, RefAttribute
 import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.mjs';
 import ArrowUpRight from 'lucide-react/dist/esm/icons/arrow-up-right.mjs';
 import { useCandidateMotion } from './candidate-motion.mjs';
+import { useMuxLabels } from '../mux-labels.ts';
 
 export type MessageAction = { id: string; label: string; icon?: ReactNode; onAction: () => void; disabled?: boolean; pressed?: boolean };
 export type MessageSource = { id: string; label: string; href: string; description?: string };
@@ -35,7 +36,7 @@ type MessageOwnProps = {
   onFollowUp?: (item: MessageFollowUp) => void;
   /** Adds the streaming status text while the caller updates the content. */
   streaming?: boolean;
-  /** The status text announced while streaming. */
+  /** The status text announced while streaming. Defaults to the `messageStreaming` label (Response in progress.). */
   streamingLabel?: string;
 };
 
@@ -51,10 +52,11 @@ function safeHref(href: unknown) {
 export const Message: ForwardRefExoticComponent<MessageProps & RefAttributes<HTMLElement>> = React.forwardRef<HTMLElement, MessageProps>(function Message({
   sender = 'assistant', author, children, actions = [],
   sources = [], sourcesExpanded, defaultSourcesExpanded = false, onSourcesExpandedChange,
-  followUps = [], onFollowUp, streaming = false, streamingLabel = 'Response in progress.',
+  followUps = [], onFollowUp, streaming = false, streamingLabel,
   // Untyped callers' HTML never reaches the article.
   className, dangerouslySetInnerHTML: _html, ...props
 }: MessageProps & { dangerouslySetInnerHTML?: unknown }, ref) {
+  const labels = useMuxLabels();
   const [localExpanded, setLocalExpanded] = React.useState(defaultSourcesExpanded);
   // Controlled while sourcesExpanded is set. A conditional, not ??: extraction reads a fallback
   // on an owned prop as an executed default, and the local state is no default.
@@ -69,16 +71,16 @@ export const Message: ForwardRefExoticComponent<MessageProps & RefAttributes<HTM
     author && e('header', { className: 'muxui-message__author' }, author),
     e('div', { className: 'muxui-message__content' }, children),
     (actions.length > 0 || sources.length > 0) && e('div', { className: 'muxui-message__toolbar' },
-      actions.length > 0 && e('div', { className: 'muxui-message__actions', role: 'group', 'aria-label': 'Message actions' },
+      actions.length > 0 && e('div', { className: 'muxui-message__actions', role: 'group', 'aria-label': labels.messageActions },
         actions.map((action) => e('button', { key: action.id, 'data-muxui-size': 'sm', 'data-muxui-variant': 'ghost', type: 'button', className: ['muxui-button', action.pressed !== undefined && 'muxui-toggle-button', action.icon && 'muxui-icon-button', 'muxui-message__action'].filter(Boolean).join(' '), 'data-muxui-icon-button': action.icon ? '' : undefined, 'aria-label': action.label, disabled: action.disabled, 'data-muxui-state-disabled': action.disabled || undefined, 'aria-pressed': action.pressed, 'data-muxui-state-selected': action.pressed || undefined, onClick: action.onAction }, action.icon ? e('span', { className: 'muxui-icon-button__icon', 'aria-hidden': true }, action.icon) : action.label))),
-      sources.length > 0 && e('button', { 'data-muxui-size': 'sm', 'data-muxui-variant': 'ghost', type: 'button', className: 'muxui-button muxui-message__sources-trigger', 'aria-expanded': expanded, 'aria-controls': `${id}-sources`, onClick: toggle }, `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`, e(ChevronDown, { ref: chevron, className: 'muxui-message__sources-chevron', size: 16, 'aria-hidden': true, focusable: 'false' }))),
+      sources.length > 0 && e('button', { 'data-muxui-size': 'sm', 'data-muxui-variant': 'ghost', type: 'button', className: 'muxui-button muxui-message__sources-trigger', 'aria-expanded': expanded, 'aria-controls': `${id}-sources`, onClick: toggle }, labels.messageSourceCount(sources.length), e(ChevronDown, { ref: chevron, className: 'muxui-message__sources-chevron', size: 16, 'aria-hidden': true, focusable: 'false' }))),
     sources.length > 0 && e('ul', { ref: sourcePanel, id: `${id}-sources`, className: 'muxui-message__sources', hidden: !expanded }, sources.map((source, index) => {
       const href = safeHref(source.href);
       return e('li', { key: source.id, className: 'muxui-message__source' }, e('span', { className: 'muxui-message__source-index', 'aria-hidden': true }, index + 1),
         e('div', { className: 'muxui-message__source-body' }, href ? e('a', { href, className: 'muxui-link' }, source.label) : e('span', { className: 'muxui-message__source-label' }, source.label), source.description && e('span', { className: 'muxui-message__source-description' }, source.description)));
     })),
-    followUps.length > 0 && onFollowUp && e('div', { className: 'muxui-message__follow-ups', role: 'group', 'aria-label': 'Follow-ups' }, e('span', { className: 'muxui-message__follow-up-label' }, 'Follow-ups'),
+    followUps.length > 0 && onFollowUp && e('div', { className: 'muxui-message__follow-ups', role: 'group', 'aria-label': labels.messageFollowUps }, e('span', { className: 'muxui-message__follow-up-label' }, labels.messageFollowUps),
       followUps.map((item) => e('button', { key: item.id, 'data-muxui-size': 'sm', 'data-muxui-variant': 'neutral', className: 'muxui-button', type: 'button', onClick: () => onFollowUp(item) }, item.label, e(ArrowUpRight, { className: 'muxui-message__follow-up-icon', size: 16, 'aria-hidden': true, focusable: 'false' })))),
-    e('span', { className: 'muxui-message__status', role: 'status', 'aria-live': 'polite', 'aria-atomic': true }, streaming ? streamingLabel : ''));
+    e('span', { className: 'muxui-message__status', role: 'status', 'aria-live': 'polite', 'aria-atomic': true }, streaming ? streamingLabel === undefined ? labels.messageStreaming : streamingLabel : ''));
 });
 Message.displayName = 'Message';

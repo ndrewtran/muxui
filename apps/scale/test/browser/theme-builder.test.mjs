@@ -7,7 +7,8 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { DEFAULT_SETTINGS, STANDARD_PRESETS, MONO_PRESETS, createScaleDocument, validateScaleDocument } from '../../src/theme-contract.mjs';
 import { createScaleThemeMiddleware } from '../../src/theme-server.mjs';
-import { chromeExecutable } from './chrome.mjs';
+import { requireChrome } from '../../../../tests/fixtures/chrome-path.mjs';
+import { deadline, stepWithin } from './deadlines.mjs';
 
 const appRoot = resolve(import.meta.dirname, '../..');
 const repositoryRoot = resolve(appRoot, '../..');
@@ -19,7 +20,7 @@ async function settingsIn(page) {
 async function ready(page, url) {
   await page.goto(url);
   await page.getByRole('heading', { name: 'Scale', exact: true }).waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await deadline('loading the fonts', page.evaluate(() => document.fonts.ready), stepWithin);
 }
 
 async function editor(page, name) {
@@ -119,11 +120,13 @@ async function verifyPreviewColours(page, url) {
           ['.muxui-switch[data-muxui-state-selected]', '::before', 'backgroundColor', '--muxui-semantic-selection-track'],
           ['.muxui-grid-list__item[data-muxui-state-selected]', null, 'backgroundColor', '--muxui-semantic-selection-track'],
           ['.muxui-calendar', null, 'backgroundColor', '--muxui-semantic-surface-raised'],
-          ['.muxui-menu', null, 'backgroundColor', '--muxui-semantic-surface-raised'],
+          // A menu floats, so it paints the opaque raised surface with no image over it.
+          ['.muxui-menu', null, 'backgroundColor', '--muxui-semantic-surface-raised-opaque'],
+          ['.muxui-menu', null, 'backgroundImage', null],
         ].map(([selector, pseudo, property, token]) => {
           const node = canvas.querySelector(selector);
           if (!node) throw new Error(`Missing colour proof target: ${selector}`);
-          return { selector, actual: getComputedStyle(node, pseudo)[property], expected: resolveColour(token) };
+          return { selector: `${selector} ${property}`, actual: getComputedStyle(node, pseudo)[property], expected: token === null ? 'none' : resolveColour(token) };
         });
         // Exercise the endpoint/outside-month cascade using the renderer's exact state hooks.
         for (const endpoint of ['data-muxui-state-selection-start', 'data-muxui-state-selection-end']) {
@@ -173,7 +176,7 @@ async function verifyPreviewColours(page, url) {
   }
 }
 
-test('Scale supports live theme editing, lossless import/export and guarded save/load in a browser', { timeout: 90_000 }, async () => {
+test('Scale supports live theme editing, lossless import/export and guarded save/load in a browser', { timeout: 120_000 }, async (t) => {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'muxui-scale-browser-'));
   let middleware;
   const server = await createServer({
@@ -184,13 +187,15 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     } }],
   });
   let browser;
+  // node:test does not stop a timed-out test: closing the browser fails whatever still waits on it, so the file ends.
+  t.signal.addEventListener('abort', () => browser?.close().catch(() => {}), { once: true });
   try {
     await server.listen();
     const address = server.httpServer.address();
     assert.equal(typeof address, 'object');
     const url = `http://127.0.0.1:${address.port}`;
     middleware = createScaleThemeMiddleware({ workspaceRoot, allowedHost: `127.0.0.1:${address.port}`, allowedOrigin: url });
-    browser = await chromium.launch({ executablePath: await chromeExecutable(), headless: true });
+    browser = await chromium.launch({ executablePath: requireChrome(), headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await context.newPage();
     const errors = [];
@@ -307,6 +312,14 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     assert.deepEqual(await translucent.locator('.contrast-method-score').allTextContents(), ['7.86:1 · AAA', 'Lc 89 · 75+'], 'other shades keep their scores');
     assert.deepEqual(translucentErrors, []);
     await translucent.close();
+    // A theme with its own page colour previews its translucent surfaces on that colour, in both schemes.
+    const ownPage = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const ownPagePage = await ownPage.newPage();
+    for (const colorMode of ['light', 'dark']) {
+      await ready(ownPagePage, `${url}/?own-page=${colorMode}#${encodeURIComponent(JSON.stringify({ ...DEFAULT_SETTINGS, colorMode, background: colorMode, additionalOverrides: { 'semantic.surface.background': { type: 'color', unit: 'hex', value: '#2b1d3a' } } }))}`);
+      assert.equal(await ownPagePage.locator('.preview-surface').evaluate((node) => getComputedStyle(node).backgroundColor), 'rgb(43, 29, 58)', `${colorMode}: the preview backdrop is the theme's page colour`);
+    }
+    await ownPage.close();
     await wcagMethod.click();
     assert.equal(await compiledText(40), '#001c23');
     assert.match(await pivotSwatches.getAttribute('aria-label'), /^Copy Named 50,.*Automatic foreground boundary$/u);
@@ -315,8 +328,8 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     await editor(page, 'Typography');
     await assertMotionOff(page);
     await page.getByRole('button', { name: 'Individual role metrics', exact: true }).click();
-    assert.equal(await page.locator('.typography-selection-row').count(), 7);
-    assert.equal(await page.locator('.typography-matrix-row').count(), 8);
+    assert.equal(await page.locator('.typography-selection-row').count(), 8);
+    assert.equal(await page.locator('.typography-matrix-row').count(), 9);
     for (const [key, label] of [['fontWeight', 'Weight'], ['lineHeight', 'Leading'], ['letterSpacing', 'Tracking']]) {
       const metricLabel = page.locator(`label[for="typography-display-${key}"]`);
       assert.equal(await metricLabel.locator('.typography-metric-label').textContent(), label);
@@ -463,10 +476,25 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     await page.locator('input[type=file]').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, unknown: true })) });
     await page.getByRole('status').filter({ hasText: 'Import rejected' }).waitFor();
     assert.deepEqual(await settingsIn(page), importedSettings);
-    const previousContract = 'document declares tokenContractVersion 7.0.0, required 8.0.0. See the token contract migration guide.';
-    await page.locator('input[type=file]').setInputFiles({ name: 'previous-contract.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, tokenContractVersion: '7.0.0' })) });
+    const previousContract = 'document declares tokenContractVersion 8.0.0, required 9.0.0. See the token contract migration guide.';
+    await page.locator('input[type=file]').setInputFiles({ name: 'previous-contract.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, tokenContractVersion: '8.0.0' })) });
     await page.getByRole('status').filter({ hasText: `Import rejected: MUXUI_THEME_CONTRACT_INVALID: ${previousContract}` }).waitFor();
     assert.deepEqual(await settingsIn(page), importedSettings, 'a rejected import changes nothing');
+    // A page colour that reads raised, which is fitted over the page colour, is circular: the import is refused by name.
+    const circularPage = { 'semantic.surface.background': { type: 'color', unit: 'hex', value: '#ffffff', mix: { space: 'srgb', token: 'semantic.surface.raised', color: '#000000', weight: 1 } } };
+    const cycle = 'MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> semantic.surface.raised -> semantic.surface.background';
+    await page.locator('input[type=file]').setInputFiles({ name: 'circular.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...document, overrides: { ...document.overrides, ...circularPage } })) });
+    await page.getByRole('status').filter({ hasText: `Import rejected: ${cycle}` }).waitFor();
+    assert.deepEqual(await settingsIn(page), importedSettings, 'a circular import changes nothing');
+    // The same draft from a link reports the cycle and opens the default theme instead of breaking the preview.
+    const circular = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const circularTab = await circular.newPage();
+    const circularErrors = [];
+    circularTab.on('pageerror', (error) => circularErrors.push(error.message));
+    await ready(circularTab, `${url}/#${encodeURIComponent(JSON.stringify({ ...DEFAULT_SETTINGS, additionalOverrides: circularPage }))}`);
+    await circularTab.getByRole('status').filter({ hasText: `Saved settings rejected: ${cycle}` }).waitFor();
+    assert.deepEqual(circularErrors, []);
+    await circular.close();
     // FileTrigger resets its picker before each press, so the same file can be imported again.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await page.getByRole('button', { name: 'Copy CSS', exact: true }).click();
@@ -491,7 +519,7 @@ test('Scale supports live theme editing, lossless import/export and guarded save
     assert.deepEqual(JSON.parse(await readFile(savedPath, 'utf8')), document);
     // A saved file from the previous contract is reported with both versions, and Load leaves it as it is.
     const stalePath = join(workspaceRoot, 'catalog/tokens/themes/previous-contract.json');
-    const staleText = `${JSON.stringify({ ...document, id: 'muxui:theme:previous-contract', tokenContractVersion: '7.0.0' })}\n`;
+    const staleText = `${JSON.stringify({ ...document, id: 'muxui:theme:previous-contract', tokenContractVersion: '8.0.0' })}\n`;
     await writeFile(stalePath, staleText);
     await page.getByRole('textbox', { name: 'Theme slug', exact: true }).fill('previous-contract');
     await page.getByRole('button', { name: 'Load', exact: true }).click();

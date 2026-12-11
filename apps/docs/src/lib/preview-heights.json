@@ -40,8 +40,8 @@
 		"wide": 64
 	},
 	"checkbox-group": {
-		"narrow": 102,
-		"wide": 102
+		"narrow": 105,
+		"wide": 105
 	},
 	"code-block": {
 		"narrow": 167,
@@ -52,16 +52,16 @@
 		"wide": 122
 	},
 	"color-field": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"color-mode-toggle": {
 		"narrow": 38,
 		"wide": 38
 	},
 	"color-picker": {
-		"narrow": 255,
-		"wide": 255
+		"narrow": 261,
+		"wide": 261
 	},
 	"color-slider": {
 		"narrow": 31,
@@ -80,8 +80,8 @@
 		"wide": 194
 	},
 	"combo-box": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"command-palette": {
 		"narrow": 38,
@@ -92,24 +92,24 @@
 		"wide": 413
 	},
 	"date-field": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"date-picker": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"date-range-picker": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"disclosure": {
 		"narrow": 38,
 		"wide": 38
 	},
 	"disclosure-group": {
-		"narrow": 584,
-		"wide": 453
+		"narrow": 575,
+		"wide": 447
 	},
 	"drop-zone": {
 		"narrow": 126,
@@ -120,8 +120,8 @@
 		"wide": 38
 	},
 	"form": {
-		"narrow": 130,
-		"wide": 130
+		"narrow": 132,
+		"wide": 132
 	},
 	"grid-list": {
 		"narrow": 156,
@@ -144,12 +144,12 @@
 		"wide": 182
 	},
 	"input": {
-		"narrow": 106,
-		"wide": 86
+		"narrow": 109,
+		"wide": 89
 	},
 	"input-tags": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"lightbox": {
 		"narrow": 38,
@@ -168,24 +168,24 @@
 		"wide": 81
 	},
 	"message": {
-		"narrow": 258,
-		"wide": 258
+		"narrow": 255,
+		"wide": 255
 	},
 	"meter": {
 		"narrow": 45,
 		"wide": 45
 	},
 	"multi-select": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"number-field": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"payment-input": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"progress-bar": {
 		"narrow": 45,
@@ -200,12 +200,12 @@
 		"wide": 47
 	},
 	"radio-field": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"radio-group": {
-		"narrow": 143,
-		"wide": 143
+		"narrow": 146,
+		"wide": 146
 	},
 	"range-calendar": {
 		"narrow": 281,
@@ -216,16 +216,16 @@
 		"wide": 26
 	},
 	"search-field": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"select": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"select-native": {
-		"narrow": 86,
-		"wide": 86
+		"narrow": 89,
+		"wide": 89
 	},
 	"separator": {
 		"narrow": 3,
@@ -236,8 +236,8 @@
 		"wide": 482
 	},
 	"slider": {
-		"narrow": 55,
-		"wide": 55
+		"narrow": 48,
+		"wide": 48
 	},
 	"switch": {
 		"narrow": 64,
@@ -252,36 +252,36 @@
 		"wide": 216
 	},
 	"tabs": {
-		"narrow": 122,
-		"wide": 122
+		"narrow": 120,
+		"wide": 120
 	},
 	"tag-group": {
 		"narrow": 82,
 		"wide": 52
 	},
 	"tag-select": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"text": {
 		"narrow": 182,
 		"wide": 158
 	},
 	"text-area": {
-		"narrow": 158,
-		"wide": 158
+		"narrow": 161,
+		"wide": 161
 	},
 	"text-editor": {
-		"narrow": 262,
-		"wide": 262
+		"narrow": 266,
+		"wide": 266
 	},
 	"text-field": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"time-field": {
-		"narrow": 61,
-		"wide": 61
+		"narrow": 64,
+		"wide": 64
 	},
 	"toggle-button": {
 		"narrow": 38,
@@ -292,8 +292,8 @@
 		"wide": 40
 	},
 	"token-field": {
-		"narrow": 87,
-		"wide": 61
+		"narrow": 89,
+		"wide": 64
 	},
 	"toolbar": {
 		"narrow": 51,

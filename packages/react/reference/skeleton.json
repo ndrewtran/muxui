@@ -17,7 +17,7 @@
               "name": "label",
               "optional": true,
               "type": "string",
-              "doc": "The loading status assistive technology reads for the whole group, such as Loading comments."
+              "doc": "The loading status assistive technology reads for the whole group, such as Loading comments. Defaults to the `skeletonLoading` label (Loading)."
             }
           ],
           "ref": { "type": "HTMLDivElement" },
@@ -223,7 +223,7 @@
           "name": "label",
           "optional": true,
           "type": "string",
-          "doc": "The loading status assistive technology reads for the whole group, such as Loading comments."
+          "doc": "The loading status assistive technology reads for the whole group, such as Loading comments. Defaults to the `skeletonLoading` label (Loading)."
         }
       ]
     },

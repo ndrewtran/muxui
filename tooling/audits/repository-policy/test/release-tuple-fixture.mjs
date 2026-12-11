@@ -8,7 +8,7 @@ import { after } from 'node:test';
 import { canonicalJson } from '../src/canonical-json.mjs';
 import { deterministicArchive } from '../src/release-archive.mjs';
 import { buildPortfolioManifest, releaseIdFor, sha256 } from '../src/release-manifest.mjs';
-import { readPublishSet } from '../src/release-set.mjs';
+import { readPublishSet, releaseDistTag, rendererVersionRange } from '../src/release-set.mjs';
 
 export const publishSet = readPublishSet(resolve(import.meta.dirname, '../../../..'));
 const scratch = mkdtempSync(join(tmpdir(), 'muxui-release-tuple-'));
@@ -120,21 +120,27 @@ export function catalogFiles({ version, reactRange = '^0.1.0-0', sourceRevision 
  * `reactRange` the ranges it declares, `descriptorDigest` and `catalogTokenDigest` the token requirement digests the
  * descriptor and the catalog carry, and `exceptions` the React package's active exceptions.
  */
-export function tupleFixture({ versions = {}, commits = {}, descriptorDigest = tokenDigests, catalogTokenDigest, catalogRange = '^3.0.0-rc.1', reactRange = '^0.1.0-0', exceptions = [], extra = {} } = {}) {
+export function tupleFixture({ versions = {}, commits = {}, descriptorDigest = tokenDigests, catalogTokenDigest, catalogRange: givenCatalogRange, reactRange: givenReactRange, exceptions = [], extra = {} } = {}) {
   const at = { '@muxui/schema': '0.6.0-rc.1', '@muxui/catalog': '3.0.0-rc.1', '@muxui/tooling': '1.1.0-rc.1', '@muxui/react': '0.1.0-rc.5', ...versions };
+  // By default the tuple declares the ranges release preparation writes: tooling on the catalog's version, and the
+  // catalog's bindings on the range its compile derives from React's version.
+  const catalogRange = givenCatalogRange ?? `^${at['@muxui/catalog']}`;
+  const reactRange = givenReactRange ?? rendererVersionRange(at['@muxui/react']);
   const gitHead = (name) => commits[name] ?? commit;
+  // Every packed manifest carries the dist-tag its release's versions publish to, as release preparation writes it.
+  const publishConfig = { access: 'public', tag: releaseDistTag(new Map(Object.entries(at))).distTag, registry: 'https://registry.npmjs.org' };
   const files = {
     '@muxui/schema': {
-      'package.json': { name: '@muxui/schema', version: at['@muxui/schema'], gitHead: gitHead('@muxui/schema') },
+      'package.json': { name: '@muxui/schema', version: at['@muxui/schema'], gitHead: gitHead('@muxui/schema'), publishConfig },
       'src/index.mjs': "export const SCHEMA_VERSION = '4.0.0';\nexport const API_VERSION = '3.0.0';\n",
     },
     '@muxui/catalog': {
-      'package.json': { name: '@muxui/catalog', version: at['@muxui/catalog'], gitHead: gitHead('@muxui/catalog'), dependencies: { '@muxui/schema': `^${at['@muxui/schema']}` } },
+      'package.json': { name: '@muxui/catalog', version: at['@muxui/catalog'], gitHead: gitHead('@muxui/catalog'), publishConfig, dependencies: { '@muxui/schema': `^${at['@muxui/schema']}` } },
       ...catalogFiles({ version: at['@muxui/catalog'], reactRange, tokenDigest: catalogTokenDigest }),
     },
     '@muxui/tooling': {
       'package.json': {
-        name: '@muxui/tooling', version: at['@muxui/tooling'], gitHead: gitHead('@muxui/tooling'),
+        name: '@muxui/tooling', version: at['@muxui/tooling'], gitHead: gitHead('@muxui/tooling'), publishConfig,
         dependencies: { '@muxui/catalog': catalogRange, '@muxui/schema': `^${at['@muxui/schema']}` },
       },
     },
@@ -143,6 +149,7 @@ export function tupleFixture({ versions = {}, commits = {}, descriptorDigest = t
         name: '@muxui/react',
         version: at['@muxui/react'],
         gitHead: gitHead('@muxui/react'),
+        publishConfig,
         muxUi: { rendererDescriptor: './generated/renderer-descriptor.json' },
         exports: { '.': './generated/index.mjs', './markdown': './generated/markdown.js' },
         dependencies: { 'lucide-react': lucideVersion },
@@ -201,10 +208,3 @@ export const readCommitted = committedStore().read;
 export const manifestOf = (artifacts, options = {}) => buildPortfolioManifest({
   publishSet, artifacts, source: { revision: commit, tree }, readCommitted, preparation: { mode: 'full-checks' }, ...options,
 });
-
-/** A release: the tuple, its tarballs, and its manifest, all published from `commit`. */
-export function releaseFixture(options = {}) {
-  const tuple = tupleFixture(options);
-  const artifacts = artifactsOf(tuple);
-  return { tuple, artifacts, manifest: manifestOf(artifacts) };
-}

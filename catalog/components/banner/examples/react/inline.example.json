@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:banner-inline-react",
+  "kind": "example",
+  "name": "Inline React Banner",
+  "summary": "Report a form error inline above the fields with a title, a list and a Link, and confirm a saved form with a status Banner and a Button that posts without script.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:banner#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "generation",
+      "explanation",
+      "validation"
+    ],
+    "preference": 2
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/banner/examples/react/inline.tsx"
+}

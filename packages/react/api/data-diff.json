@@ -22,10 +22,8 @@
       "apply"
     ],
     "defaults": {
-      "description": "Select changes to apply",
       "pending": false,
-      "disabled": false,
-      "emptyMessage": "No rows to review."
+      "disabled": false
     },
     "propDetails": {
       "label": {
@@ -40,7 +38,7 @@
           "kind": "string"
         },
         "required": false,
-        "description": "What Apply will do, shown under the heading."
+        "description": "What Apply will do, shown under the heading. Defaults to the `dataDiffDescription` label (Select changes to apply)."
       },
       "columns": {
         "type": {
@@ -114,7 +112,7 @@
           "kind": "string"
         },
         "required": false,
-        "description": "The text shown when there are no rows."
+        "description": "The text shown when there are no rows. Defaults to the `dataDiffEmpty` label (No rows to review.)."
       }
     },
     "eventDetails": {

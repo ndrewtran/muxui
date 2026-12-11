@@ -5,10 +5,12 @@ id: muxui:guide:token-migration
 # Token contract migration
 
 The current versions are `schemaVersion` and `tokenContractVersion` in the
-`muxui:token:default-theme` source. Token contract `8.0.0` replaced the
+`muxui:token:default-theme` source. Token contract `9.0.0` renamed the semibold
+weight token and the Monochrome Terracotta preset, added the strong typography
+role, made the hover, pressed, raised, subtle and track surfaces translucent and added an opaque raised surface and a faint surface, `8.0.0` replaced the
 source's single Scale contrast algorithm with a list and a default, `7.0.0`
 replaced the TagGroup colour tokens, and `6.0.0` changed the meaning of the
-spring-bearing transition tokens; all three are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
+spring-bearing transition tokens; all four are described below. Token contract `5.2.0` added two component-owned DataDiff change backgrounds derived from
 existing status accents, `5.1.0` added the separate CodeBlock change
 backgrounds, and `5.0.0`
 added typed easing and transition compositions while retaining the `4.0.0`
@@ -40,6 +42,142 @@ settings:
 }
 ```
 
+Token contract `9.0.0` is a breaking change to the typography tokens.
+`semantic.typography.label-weight` is now
+`semantic.typography.strong-font-weight`, the weight of the new `strong`
+typography role: the label role at semibold, in sizes `xs`, `s` and `m`. Its
+value is unchanged. An authoring document that overrides the old name is
+rejected as an unknown token (`MUXUI_THEME_OVERRIDE_UNKNOWN`, or
+`MUXUI_TOKEN_OVERRIDE_UNKNOWN` from the compiler); move the override to
+`semantic.typography.strong-font-weight`, and replace
+`--muxui-semantic-typography-label-weight` in CSS with
+`--muxui-semantic-typography-strong-font-weight`. The new tokens are
+`semantic.typography.strong-font-family`, `strong-xs-font-size`,
+`strong-s-font-size`, `strong-m-font-size`, `strong-line-height` and
+`strong-letter-spacing`, and the source's `theme.typography.roles` now requires
+`strong`. Authoring documents declare `9.0.0`. A document that declares `8.0.0`
+is rejected with `MUXUI_THEME_CONTRACT_INVALID`; one that does not override the
+renamed token needs only the new version.
+
+Token contract `9.0.0` also renames the Monochrome Terracotta preset to Sienna,
+so no two presets share a name. Its theme ID `monochrome-terracotta` is now
+`monochrome-sienna`, and its colour reference
+`reference.color.preset-terracotta-color` is now
+`reference.color.preset-sienna-color`, with the same value. Replace the old ID
+in `data-muxui-theme` attributes and saved choices, and the old reference in
+authoring documents. A Scale document saved from the preset also stores
+`"presetId": "terracotta"` in its `scale` inputs: change it to `"sienna"` as
+well. The old value still validates, since the document's colours are its own,
+but Scale then names the theme Terracotta, the Standard preset's name, and marks
+no Monochrome preset as current. The Standard Terracotta (`standard-terracotta`)
+keeps its name, ID and tokens.
+
+ThemePicker changes with it. Its presets are one grid with no collection
+headings, and Random is a toggle after them instead of a radio option.
+`value`, `defaultValue` and `onChange` carry a preset's theme ID only: the
+`random` value and the `ThemePickerValue` type are removed, so type them with
+`MuxUIThemeId`. The Random toggle shows when `onRandomChange` is passed, and
+`onRandomChange(on)` reports each change. `random` now says whether Random is on
+when the page controls it, and `defaultRandom` whether it starts on. Where a
+page passed `random` to show the option and handled `onChange('random')`, pass
+`onRandomChange` instead: when it reports `true`, roll a preset and set it as
+`value`; when it reports `false`, keep the value. Picking a preset while Random
+is on reports the preset and turns Random off.
+
+Token contract `9.0.0` is also a breaking change to the meaning of
+`semantic.surface.hover` and `semantic.surface.pressed`. Both were opaque
+neutral steps (hover was `semantic.color.neutral-14`; pressed was
+`reference.color.neutral-20` in light and `reference.color.neutral-70` in dark).
+Both are now translucent layers of the theme's mid neutral,
+`semantic.color.neutral-50`, over transparency: hover at 16% in light and 12% in
+dark, pressed at 30% in light and 76% in dark. They tint the surface behind
+them, so `--muxui-semantic-surface-hover` and `--muxui-semantic-surface-pressed`
+hold a `color-mix()` with alpha. The Figma export writes each as a per-mode
+literal colour with alpha, no longer as an alias of `semantic.color.neutral-14`
+or the neutral references. In the default theme both land within 1/255 of
+their former colours over `semantic.surface.background` in both schemes.
+Presets shift more, since each keeps the default strengths over its own
+neutrals: across the shipped themes, schemes and the two states, 52 of 64 move
+by more than 1/255, up to 18/255 (dark Monochrome Mountain Meadow pressed goes
+from `#176753` to `#056752`). Over `surface.raised` or `surface.subtle` they
+follow that surface, so they differ from the page by scheme: slightly darker
+in light and slightly lighter in dark (default dark hover paints `#1b1a18`
+over the page, `#1d1c1a` over raised and `#22201e` over subtle). Both now follow
+`semantic.color.neutral-50`, not `semantic.color.neutral-14` or the neutral
+references: a document that changed only neutral-14 no longer moves the hover
+surface, and an override of neutral-50, or a Scale neutral palette, moves both.
+No token was added or removed. A fill that must hide what is behind it, such as
+a pinned or overlapping element, now layers the token over an opaque surface on
+the same element, such as `semantic.surface.raised-opaque` (described below),
+for example
+`background: linear-gradient(var(--muxui-semantic-surface-hover), var(--muxui-semantic-surface-hover)) var(--muxui-semantic-surface-raised-opaque)`.
+`semantic.surface.raised` is translucent too, so it does not hide what is under
+it.
+A theme document that overrides either token with an opaque colour keeps that
+opaque colour.
+
+Token contract `9.0.0` also makes `semantic.surface.raised`,
+`semantic.surface.subtle` and `semantic.surface.track` translucent. They were
+opaque neutral steps (raised `semantic.color.neutral-10`, subtle
+`semantic.color.neutral-12`, track `reference.color.neutral-22` in light and
+`reference.color.neutral-60` in dark). Each is now a neutral step over
+transparency at the strength that paints the former step on
+`semantic.surface.background`: `semantic.color.neutral-30` at 12.6% in light
+and 4.7% in dark for raised, 21.1% and 14.4% for subtle, 65.2% in light for
+track, and `semantic.color.neutral-60` at 79.8% for the dark track, which keeps
+at least the former track's contrast against the page. On the page they land
+within 4/255 of their former colours in the default theme; on canvas, inside a subtle or
+raised panel, or on a strong surface they tint what is under them. Their CSS
+variables hold a `color-mix()` with alpha, and the Figma export writes each as a
+per-mode literal colour with alpha. The source's `theme.scale.surfaces` table
+is new: it names the page colour (`ground`, `semantic.surface.background`), the
+neutral steps a preset may tint with (`tints`), the opaque surfaces a preset
+paints as the page colour with a tint over it (`solids`: canvas, disabled and
+emphasis, each within 2/255 of its step or else the step itself), and these three translucent surfaces
+(`layers`), which presets fit as a tint over transparency. The default theme
+keeps canvas, disabled and emphasis as plain aliases of their steps. Each layer
+is a tint only within
+12/255 of its former colour, and a track only at or above its former solid
+step's contrast against the page; where no neutral tint does that, it stays
+that solid step. On a tint over a strong
+surface in dark, `semantic.content.on-strong` reaches about 3:1, for large text
+and UI only. A theme that swaps only the
+neutral colours in raw CSS no longer lands these three exactly on the swapped
+neutral-10, neutral-12 and neutral-22 steps: each is the swapped neutral-30 (or
+neutral-60) at the default strength.
+It adds `semantic.surface.raised-opaque` (`--muxui-semantic-surface-raised-opaque`),
+the opaque colour raised paints on `semantic.surface.background`: raised's tint
+at raised's strength over the page colour, or raised's solid step where raised
+is solid. A floating or pinned element that covered what is under it with the
+former opaque raised now paints
+`background-color: var(--muxui-semantic-surface-raised-opaque)`; Mux UI's
+popups, menus, list boxes, dialogs, toasts and pinned cells do, and
+`--muxui-popup-bg` now holds it and is painted as it is, with no page colour
+under it, so a value you give it must be opaque. Keep `semantic.surface.raised` for a fill that
+may tint what it sits on. The new token is derived from raised in every theme:
+an authoring document cannot override it (`MUXUI_THEME_DERIVED_TOKEN`), and an
+override of raised, its neutrals or the page colour moves it. In raw CSS the
+generated value reads the neutral and the page colour, not raised, so CSS that
+overrides `--muxui-semantic-surface-raised` always sets
+`--muxui-semantic-surface-raised-opaque` too, at any scope including the root;
+raw CSS that redeclares the page colour or a neutral on a nested scope
+redeclares the new token there too. It is opaque wherever the page colour is.
+The source's
+`theme.scale.surfaces.layers` names it as raised's `opaque` token, and the source
+must author it as raised's recipe over the page colour.
+It also adds `semantic.surface.faint` (`--muxui-semantic-surface-faint`), a
+translucent surface for a panel that should sit more quietly than raised:
+quieter than raised, half its tint, so it lands halfway between the page colour
+and raised. Its default is `semantic.surface.raised` at 50% over transparency,
+so it follows raised in every theme, and a document may override it on its
+own. No Mux UI component paints it yet. In raw CSS it reads
+`--muxui-semantic-surface-raised` where it is declared, on `:root` and on every
+colour-scheme and preset theme scope, so CSS that overrides raised on one of those
+elements moves it; CSS that overrides raised on any other element redeclares
+`--muxui-semantic-surface-faint` beside it.
+A theme document that overrides raised, subtle or track with an opaque colour
+keeps that opaque colour.
+
 Token contract `8.0.0` is a breaking change to the source's Scale contrast
 metadata, to neutral Auto, and to the generated palettes.
 `theme.scale.contrast.algorithm` is removed.
@@ -63,27 +201,9 @@ or removed.
 
 Authoring documents declare `8.0.0`. A document that declares `7.0.0` is
 rejected with `MUXUI_THEME_CONTRACT_INVALID`, and its message names the version
-found and the version required. Changing the version alone is not enough for a
-document that carries Scale inputs: its palette overrides were generated under
-`muxui-oklch-v1`, and under `contrastPivot: "auto"` some neutral foregrounds
-differ as well, so it fails with `MUXUI_THEME_SCALE_ASSIGNMENT_INVALID`, naming
-the first assignment its own inputs no longer produce (`reference.color.brand-5`
-for a Harbour document). Regenerate the Scale-owned assignments, palettes and
-foregrounds alike, from the document's `scale` inputs and keep every other
-override and the modes:
-
-```js
-import { generateScaleTheme, validateThemeAuthoringDocument } from '@muxui/tokens/authoring';
-
-const { assignments } = generateScaleTheme({ source, ...document.scale });
-const kept = Object.fromEntries(Object.entries(document.overrides).filter(([id]) => !Object.hasOwn(assignments, id)));
-const migrated = { ...document, tokenContractVersion: source.tokenContractVersion, overrides: { ...kept, ...assignments } };
-validateThemeAuthoringDocument(migrated, { source });
-```
-
-`source` is the `muxui:token:default-theme` record at `8.0.0`. Scale's Import and
-Load apply the same checks, so they reject a `7.0.0` file until it has been
-migrated this way.
+found and the version required. Scale's Import and Load apply the same checks,
+so they reject an `8.0.0` file until it declares `9.0.0` and moves any override
+of the renamed tokens, as the `9.0.0` section above describes.
 
 Token contract `7.0.0` is a breaking change to the TagGroup component tokens.
 Tags take a colour (neutral, brand, the status colours, and 17 hue families) and
@@ -187,6 +307,6 @@ Regenerate or update a document by choosing current
 roles and preserving each explicit override and mode branch deliberately.
 
 Scale's private Typography role matrix remains a projection over the canonical
-source. It derives seven roles, six metric groups, and 25 size variants. Bulk
+source. It derives eight roles, seven metric groups, and 28 size variants. Bulk
 Weight, Leading, and Tracking edits are explicit typed semantic overrides;
 expressive content keeps its own family while sharing the text metric tokens.

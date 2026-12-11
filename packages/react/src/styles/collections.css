@@ -59,7 +59,7 @@
 }
 
 .muxui-calendar__cell:hover:not([data-muxui-state-selected], [data-muxui-state-outside-month], [data-muxui-state-disabled], [data-muxui-state-unavailable]) {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
 }
 
 .muxui-calendar__cell[data-muxui-state-selected] {
@@ -194,8 +194,9 @@
     box-shadow var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
 }
 
-.muxui-color-field .muxui-field-input::placeholder {
-  color: var(--muxui-semantic-content-faint);
+/* A disabled ColorField keeps its own placeholder colour, fixed neutral step 60 in both schemes. */
+.muxui-color-field .muxui-field-input:is(:disabled, [data-muxui-state-disabled])::placeholder {
+  color: var(--muxui-semantic-color-neutral-default-60);
 }
 
 .muxui-color-field .muxui-field-input[data-muxui-state-focused] {
@@ -212,7 +213,7 @@
 }
 
 .muxui-color-field .muxui-field-input[data-muxui-state-invalid]:is(:focus, [data-muxui-state-focused]) {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-color-field .muxui-field-input[data-muxui-state-disabled] {
@@ -309,7 +310,7 @@
   width: 1.25rem;
   height: 1.25rem;
   border-radius: var(--muxui-component-color-swatch-radius, var(--muxui-semantic-shape-radius-xs));
-  border: 1px solid var(--muxui-semantic-border-default);
+  border: 1px solid var(--muxui-semantic-border-divider);
   /* Stop the fill at the border: under it, the fill leaks through the antialiased edge of a rounded border. */
   background-clip: padding-box;
   flex-shrink: 0;
@@ -406,10 +407,7 @@
   flex-direction: column;
   min-width: var(--trigger-width);
   margin-block-start: -1px;
-  box-shadow:
-    0 4px 4px -10px rgb(0 0 0 / 4%),
-    0 13px 13px -10px rgb(0 0 0 / 6%),
-    0 40px 60px -10px rgb(0 0 0 / 8%);
+  box-shadow: var(--muxui-semantic-elevation-overlay);
 }
 
 :where(
@@ -467,7 +465,7 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  border: 1px solid var(--muxui-semantic-border-default);
+  border: 1px solid var(--muxui-semantic-border-divider);
   border-radius: var(--muxui-semantic-shape-radius-xs);
   overflow: hidden;
   outline: none;
@@ -504,10 +502,7 @@
 }
 
 .muxui-grid-list__item[data-muxui-state-hovered]:not([data-muxui-state-selected], [data-muxui-state-disabled], [data-muxui-state-dragging], [data-muxui-state-drop-target]) {
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent),
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent)
-  );
+  background-image: linear-gradient(var(--muxui-semantic-action-neutral-background-subtle), var(--muxui-semantic-action-neutral-background-subtle));
 }
 
 .muxui-grid-list__item[data-muxui-state-hovered]:not([data-muxui-state-selected], [data-muxui-state-drop-target]):where([data-muxui-state-disabled], [data-muxui-state-dragging]) {
@@ -646,10 +641,7 @@
   display: none;
   border-radius: var(--muxui-semantic-shape-radius-xs);
   transform-origin: 0 0;
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent),
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent)
-  );
+  background-image: linear-gradient(var(--muxui-semantic-action-neutral-background-subtle), var(--muxui-semantic-action-neutral-background-subtle));
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
@@ -870,7 +862,7 @@
 
 .muxui-list-box .muxui-list-box__item:hover:not([data-muxui-state-selected]):not([aria-selected='true']):not([data-muxui-state-disabled]):not([aria-disabled='true']),
 .muxui-list-box .muxui-list-box__item[data-muxui-state-hovered]:not([data-muxui-state-selected]):not([aria-selected='true']):not([data-muxui-state-disabled]):not([aria-disabled='true']) {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
   color: var(--muxui-item-focus-color);
 }
 
@@ -968,7 +960,7 @@
   width: max-content;
   position: relative;
   isolation: isolate;
-  background-color: var(--muxui-semantic-surface-raised);
+  background-color: var(--muxui-popup-bg);
   border-color: var(--muxui-semantic-border-strong);
   color: var(--muxui-semantic-content-default);
 }
@@ -1001,7 +993,22 @@
   color: var(--muxui-item-focus-color);
 }
 
-/* A shortcut sits at the item's end as small key caps, clear of the label. */
+/* An item of a checkable list leads with a fixed slot for its check mark, so checked and unchecked labels align. */
+.muxui-menu__item-indicator {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.muxui-menu__item-check {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* A shortcut sits at the item's end as small key caps, clear of the label and the check mark. */
 .muxui-menu__shortcut {
   display: inline-flex;
   flex-shrink: 0;
@@ -1011,7 +1018,7 @@
   color: var(--muxui-semantic-content-muted);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-label-xs-font-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .muxui-menu__shortcut-key {
@@ -1045,6 +1052,16 @@
   .muxui-menu__item[data-muxui-state-focused]:not([data-muxui-state-disabled]):not([aria-disabled='true']) {
     background-color: Highlight;
     color: HighlightText;
+  }
+
+  /* The check mark shows a checked item, so it keeps the menu's colours and only the focused item is highlighted; a
+     disabled one keeps GrayText. */
+  .muxui-menu__item[data-muxui-state-selected]:not([data-muxui-state-focused]) {
+    background: Canvas;
+  }
+
+  .muxui-menu__item[data-muxui-state-selected]:not([data-muxui-state-focused], [data-muxui-state-disabled], [aria-disabled='true']) {
+    color: CanvasText;
   }
 
   .muxui-menu__shortcut,
@@ -1083,7 +1100,7 @@
   height: 1.125rem;
   border-radius: 50%;
   border: 1.5px solid var(--muxui-semantic-border-indicator);
-  background-color: var(--muxui-semantic-surface-raised);
+  background-color: var(--muxui-semantic-surface-subtle);
   outline: none;
   transition:
     background-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),
@@ -1124,7 +1141,7 @@
 
 .muxui-radio-group__radio[data-muxui-state-selected] .muxui-radio-group__indicator {
   border-color: var(--muxui-semantic-selection-track);
-  background-color: var(--muxui-semantic-surface-raised);
+  background-color: var(--muxui-semantic-surface-subtle);
 }
 
 .muxui-radio-group__radio[data-muxui-state-selected][data-muxui-state-hovered]:not([data-muxui-state-disabled]) .muxui-radio-group__indicator {
@@ -1190,7 +1207,7 @@
 }
 
 .muxui-range-calendar__cell:hover:not([data-muxui-state-selected], [data-muxui-state-selection-start], [data-muxui-state-selection-end], [data-muxui-state-outside-month], [data-muxui-state-disabled], [data-muxui-state-unavailable]) {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
 }
 
 .muxui-range-calendar__cell[data-muxui-state-today] {
@@ -1433,6 +1450,44 @@
   max-inline-size: 100%;
 }
 
+/* The rail's padding as a typed length, so a theme's unitless zero still adds to the lengths below. */
+@property --muxui-tabs-rail-inset {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* A vertical pill or overflow rail takes the corners its horizontal rail renders with: half that rail's height, which is
+   one tab row from the tokens that size it plus the rail's padding on both sides, capped at the pill radius so a smaller
+   theme radius is unchanged. The pill radius alone rounds a vertical rail to half its width, a capsule a selected first
+   or last tab pokes past. A label taller than a text line makes a taller row than these tokens describe, and the
+   vertical rail keeps the token corners. The padding is clamped at zero, as the list's own padding is, before it sizes
+   the corners, the arrow gutter and the arrows' places. The rail is never narrower than a tab's minimum and its padding,
+   so a long panel beside it cannot squeeze the tabs past its sides. */
+.muxui-tabs__motion[data-muxui-state-orientation='vertical']:is([data-muxui-tabs-variant='pill'], [data-muxui-tabs-variant='overflow']) {
+  --muxui-tabs-rail-inset: var(--muxui-semantic-layout-inset-tiny);
+  --muxui-tabs-rail-padding: max(0px, var(--muxui-tabs-rail-inset));
+  --muxui-tabs-rail-size: calc(
+    max(var(--muxui-control-target-size, var(--muxui-control-size-md)), var(--muxui-semantic-typography-text-line-height) * var(--muxui-semantic-typography-body-size))
+      + var(--muxui-tabs-rail-padding) * 2
+  );
+  --muxui-tabs-rail-radius: min(var(--muxui-semantic-shape-pill-radius), var(--muxui-tabs-rail-size) / 2);
+  min-inline-size: calc(var(--muxui-tabs-tab-min-inline-size) + var(--muxui-tabs-rail-padding) * 2);
+  border-radius: var(--muxui-tabs-rail-radius);
+}
+
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='pill'] > .muxui-tabs__list,
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='overflow'] .muxui-tabs__motion-overflow-viewport {
+  border-radius: var(--muxui-tabs-rail-radius);
+}
+
+/* A vertical rail's list counts its padding inside the rail's width, so a tab is set in from both sides of the rail and
+   no wider than it. Child combinators keep a horizontal Tabs nested in a vertical one's panel out of this. */
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='pill'] > .muxui-tabs__list,
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='overflow'] > .muxui-tabs__motion-overflow-viewport > .muxui-tabs__motion-overflow-content > .muxui-tabs__list {
+  box-sizing: border-box;
+}
+
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] {
   inline-size: fit-content;
   max-inline-size: 100%;
@@ -1512,7 +1567,7 @@
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='underline'] .muxui-tabs__tab:is(:hover, [data-muxui-state-hovered]):not([data-muxui-state-selected], [aria-selected='true'], [data-muxui-state-disabled], [aria-disabled='true'], :active, [data-muxui-state-pressed]) {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
 }
 
 /* Once the hover layer is live it paints hover, so the tab's own hover fill clears. The
@@ -1613,8 +1668,8 @@
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] {
-  /* The room a round scroll control takes at each end of the rail. */
-  --muxui-tabs-edge-gutter: calc(var(--muxui-control-target-size, var(--muxui-control-size-md)) + var(--muxui-semantic-layout-inset-tiny));
+  /* The room a round scroll control takes at each end of the rail. A vertical rail supplies its clamped padding. */
+  --muxui-tabs-edge-gutter: calc(var(--muxui-control-target-size, var(--muxui-control-size-md)) + var(--muxui-tabs-rail-padding, var(--muxui-semantic-layout-inset-tiny)));
   max-inline-size: 100%;
   min-inline-size: 0;
   overflow: hidden;
@@ -1712,11 +1767,11 @@
 }
 
 .muxui-tabs__motion-edge--before {
-  inset-block-start: var(--muxui-semantic-layout-inset-tiny);
+  inset-block-start: var(--muxui-tabs-rail-padding);
 }
 
 .muxui-tabs__motion-edge--after {
-  inset-block-end: var(--muxui-semantic-layout-inset-tiny);
+  inset-block-end: var(--muxui-tabs-rail-padding);
 }
 
 .muxui-tabs__motion-edge:focus-visible {
@@ -1754,6 +1809,11 @@
 
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion[data-muxui-tabs-overflow] .muxui-tabs__motion-overflow-viewport {
   clip-path: inset(var(--muxui-tabs-edge-gutter) 0);
+}
+
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='overflow'] > .muxui-tabs__motion-overflow-viewport {
+  /* Scrolling runs along the block axis only, so the horizontal rail's inline scroll padding must not shift it sideways. */
+  scroll-padding-inline: 0;
 }
 
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion-overflow-content {
@@ -1833,7 +1893,7 @@
 
 .muxui-select[data-muxui-state-invalid] > .muxui-select__trigger:is(:focus-visible, [data-muxui-state-focus-visible], [data-muxui-state-open]),
 .muxui-select__trigger[data-muxui-state-invalid]:is(:focus-visible, [data-muxui-state-focus-visible], [data-muxui-state-open]) {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-select__value {
@@ -1886,15 +1946,16 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  margin-bottom: var(--muxui-semantic-layout-group-gap);
   position: relative;
   top: 1px;
 }
 
+/* At the maximum a vertical thumb rises half its size above the track, so the header keeps a gap above it. */
 .muxui-slider[data-muxui-state-orientation='vertical'] .muxui-slider__header {
   width: max-content;
   justify-content: flex-start;
   gap: var(--muxui-semantic-layout-control-content-gap);
+  margin-bottom: var(--muxui-semantic-layout-group-gap);
 }
 
 .muxui-slider__control {
@@ -2031,34 +2092,25 @@
   border-color: var(--muxui-semantic-border-indicator);
 }
 
+/* The value takes the label's line height, so the two sit level in the header. */
 .muxui-slider__output {
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
 }
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
   :scope .muxui-slider > .muxui-slider__header > .muxui-field-label {
-    color: var(--muxui-semantic-color-neutral-default-70);
+    color: var(--muxui-semantic-content-label-muted);
   }
 }
 
-@scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
+/* The value is text, so it keeps 4.5:1 on every surface: muted-dim's dimmer dark step falls short on a preset's container
+   surfaces (subtle, raised and faint). */
+@scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
   :scope .muxui-slider > .muxui-slider__header > .muxui-slider__output {
     color: var(--muxui-semantic-content-muted);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-slider > .muxui-slider__header > .muxui-field-label {
-    color: var(--muxui-semantic-color-neutral-default-70);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-slider > .muxui-slider__header > .muxui-slider__output {
-    color: var(--muxui-semantic-color-neutral-default-50);
   }
 }
 
@@ -2068,23 +2120,6 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-slider__thumb-face {
-    background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-default-100) 85%, black);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-slider[data-muxui-state-disabled] .muxui-slider__fill {
-    background-color: var(--muxui-semantic-color-neutral-default-70);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-slider[data-muxui-state-disabled] .muxui-slider__thumb-face {
-    border-color: var(--muxui-semantic-color-neutral-default-70);
-  }
-}
 /* MuxUI component source: table.css */
 /* Positioned, so absolutely placed content in a cell, such as a visually hidden column label, is placed in the table
    and scrolls with it inside a scrolling wrapper, rather than widening the page. */
@@ -2106,7 +2141,7 @@
 }
 
 .muxui-table__header {
-  --muxui-table-header-separator: var(--muxui-semantic-border-default);
+  --muxui-table-header-separator: var(--muxui-semantic-border-divider);
   border-bottom: 0;
   box-shadow: inset 0 -2px var(--muxui-table-header-separator);
 }
@@ -2173,7 +2208,7 @@
 }
 
 .muxui-table__row[data-muxui-state-hovered] {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
 }
 
 .muxui-table__row[data-muxui-state-selected] {
@@ -2206,6 +2241,11 @@
     0 0 0 4px var(--muxui-semantic-focus-ring);
 }
 /* MuxUI component source: tabs.css */
+/* A tab's minimum width, which a vertical rail also keeps room for. */
+:where(.muxui-tabs, .muxui-tabs__tab) {
+  --muxui-tabs-tab-min-inline-size: 5rem;
+}
+
 .muxui-tabs {
   display: flex;
   flex-direction: column;
@@ -2252,7 +2292,7 @@
   white-space: nowrap;
   position: relative;
   gap: var(--muxui-semantic-layout-control-gap);
-  min-inline-size: 5rem;
+  min-inline-size: var(--muxui-tabs-tab-min-inline-size);
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
 }
 
@@ -2264,6 +2304,12 @@
 .muxui-tabs__tab:hover:not([data-muxui-state-disabled], [data-muxui-state-selected]) {
   color: var(--muxui-semantic-content-default);
   background-color: var(--muxui-semantic-surface-subtle);
+}
+
+/* A link can carry the tab class, as in a list of navigation tabs, and Mux Link's own colours outrank the labels above.
+   An unselected, enabled tab names its label in every state: this ties Link's state rules and wins as the later file. */
+.muxui-tabs__tab:not([data-muxui-state-selected], [aria-selected='true']):not([data-muxui-state-disabled], [aria-disabled='true']) {
+  color: var(--muxui-semantic-content-default);
 }
 
 .muxui-tabs__tab:focus-visible:not([data-muxui-state-selected], [aria-selected='true']) {
@@ -2288,7 +2334,7 @@
   color: var(--muxui-component-tabs-panel-foreground);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-prose-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
   outline: none;
 }
 
@@ -2354,7 +2400,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: 1;
+  line-height: var(--muxui-semantic-typography-label-line-height);
   outline: none;
   cursor: default;
   user-select: none;
@@ -2670,8 +2716,8 @@
 
 /* Neutral steps its strong fill up one weight from the neutral action background. */
 .muxui-tag-group__tag[data-muxui-color='neutral'][data-muxui-variant='strong'] {
-  --muxui-tag-fill: color-mix(in srgb, var(--muxui-semantic-surface-strong) 12%, transparent);
-  --muxui-tag-fill-hover: color-mix(in srgb, var(--muxui-semantic-surface-strong) 16%, transparent);
+  --muxui-tag-fill: var(--muxui-semantic-action-neutral-background-hover);
+  --muxui-tag-fill-hover: var(--muxui-semantic-action-neutral-background-pressed);
   --muxui-tag-fill-pressed: color-mix(in srgb, var(--muxui-semantic-surface-strong) 20%, transparent);
 }
 
@@ -2743,7 +2789,7 @@
 }
 
 .muxui-tag-group__remove:hover:not([data-muxui-state-disabled]) {
-  background: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
+  background: var(--muxui-semantic-action-neutral-background);
 }
 
 .muxui-tag-group__remove:focus-visible {
@@ -2780,7 +2826,7 @@
   gap: var(--muxui-semantic-layout-tight-gap);
   padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-tiny);
   background-color: var(--muxui-semantic-surface-subtle);
-  border: 1px solid var(--muxui-semantic-border-subtle);
+  border: 1px solid var(--muxui-semantic-border-popup);
   border-radius: var(--muxui-semantic-shape-container-radius);
 }
 
@@ -2827,12 +2873,12 @@
 }
 
 .muxui-toolbar > .muxui-button:hover:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-  background: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
+  background: var(--muxui-semantic-action-neutral-background);
 }
 
 .muxui-toolbar > .muxui-button:active:not([data-muxui-state-disabled], [data-muxui-state-pending]),
 .muxui-toolbar > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-  background: color-mix(in srgb, var(--muxui-semantic-surface-strong) 12%, transparent);
+  background: var(--muxui-semantic-action-neutral-background-hover);
 }
 
 /* MuxUI component source: tree.css */
@@ -2854,9 +2900,13 @@
   border-radius: var(--muxui-semantic-shape-radius-xs);
 }
 
+/* Each level steps in exactly 24px, so a child's chevron sits about under its parent's label: the label starts the chevron's
+   18px plus the theme's tight gap in. No layout token is 24px, as the spacing tokens are fluid. Tree sets
+   --muxui-tree-item-level on each row, counting from 1, so every depth indents. */
 .muxui-tree__item {
   position: relative;
   z-index: 1;
+  padding-inline-start: calc(var(--muxui-semantic-layout-inset-small) + (var(--muxui-tree-item-level, 1) - 1) * 1.5rem);
   outline: none;
   cursor: default;
   transition: background-color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
@@ -2871,7 +2921,7 @@
 }
 
 .muxui-tree__item[data-muxui-state-hovered] {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
 }
 
 .muxui-tree[data-muxui-tree-motion-ready='true'] > .muxui-tree__item[data-muxui-state-hovered]:not([data-muxui-state-selected]):not([aria-selected='true']) {
@@ -2883,7 +2933,7 @@
   z-index: 0;
   inset: 0 auto auto 0;
   border-radius: var(--muxui-semantic-shape-radius-xs);
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
   pointer-events: none;
   transform-origin: 0 0;
 }
@@ -2917,22 +2967,6 @@
   cursor: not-allowed;
 }
 
-.muxui-tree__item[aria-level='1'] {
-  padding-inline-start: var(--muxui-semantic-layout-inset-small);
-}
-.muxui-tree__item[aria-level='2'] {
-  padding-inline-start: calc(var(--muxui-semantic-layout-inset-small) + 0.78125rem);
-}
-.muxui-tree__item[aria-level='3'] {
-  padding-inline-start: calc(var(--muxui-semantic-layout-inset-small) + 1.5625rem);
-}
-.muxui-tree__item[aria-level='4'] {
-  padding-inline-start: calc(var(--muxui-semantic-layout-inset-small) + 2.34375rem);
-}
-.muxui-tree__item[aria-level='5'] {
-  padding-inline-start: calc(var(--muxui-semantic-layout-inset-small) + 3.125rem);
-}
-
 .muxui-tree__item-content {
   position: relative;
   display: flex;
@@ -2948,40 +2982,76 @@
   position: absolute;
   inset-inline-start: var(--muxui-semantic-layout-inset-small);
   inset-block-start: 0;
-  width: 0.75rem;
+  width: 1.125rem;
   height: 100%;
   padding: 0;
   border: 0;
   background: transparent;
-  opacity: 0;
   cursor: pointer;
   outline: none;
 }
 
+/* The row carries the hover and pressed fill, and its own dimming when disabled, so the toggle adds neither. */
 .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-tree__toggle {
-  --muxui-icon-button-size: 0.75rem;
+  --muxui-icon-button-size: 1.125rem;
+  --muxui-button-background-hover: transparent;
+  --muxui-button-background-pressed: transparent;
   height: 100%;
   min-height: 0;
 }
 
-/* The icon matches the toggle's width: a wider one made Chromium and WebKit stretch the hidden toggle to 16px while
-   Firefox kept 12px. */
-.muxui-tree__toggle .muxui-icon-button__icon {
-  width: 0.75rem;
-  height: 0.75rem;
+.muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-tree__toggle[data-muxui-state-disabled] {
+  opacity: 1;
 }
 
-/* Keep the actual RAC chevron button over the visible indicator
-   so pointer and keyboard expansion use the same control. */
-.muxui-tree__item[data-muxui-state-has-child-items] .muxui-tree__item-content::before {
-  content: '\25B6';
-  display: inline-block;
-  font-size: 0.6em;
+/* Under a colour scheme the chevron takes Select's arrow colour, neutral-60 in both schemes. Without a scheme both keep the
+   default content colour. Forced colours still win, with an `!important` foreground and a selected item's toggle colour. */
+@scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
+  :scope .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-tree__toggle {
+    --muxui-button-foreground: var(--muxui-semantic-color-neutral-60);
+  }
+}
+
+/* The chevron is drawn as Select's arrow is: 18px, so lucide's stroke renders at the same 1.5px. The icon matches the
+   toggle's width: a wider one made Chromium and WebKit stretch the hidden toggle while Firefox kept the toggle's width. */
+.muxui-tree__toggle .muxui-icon-button__icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* A selected row's tint lowers the arrow colour's contrast, so there the chevron takes the row's own text colour. */
+@scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
+  :scope .muxui-tree__item:is([data-muxui-state-selected], [aria-selected='true']) .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-tree__toggle {
+    --muxui-button-foreground: currentColor;
+  }
+}
+
+/* The toggle is out of flow at the start of the row, so every label starts after a slot as wide as the chevron, plus the
+   row's gap. A row without children keeps the empty slot, so sibling labels line up. */
+.muxui-tree__item-label {
+  margin-inline-start: calc(1.125rem + var(--muxui-semantic-layout-tight-gap));
+}
+
+.muxui-tree__toggle-icon {
   transition: transform var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
 }
 
-.muxui-tree__item[data-muxui-state-expanded] .muxui-tree__item-content::before {
+/* Right to left, a collapsed chevron points to the inline end, on the left. Expanded, the rule below turns it down, a
+   quarter turn anticlockwise, mirroring the clockwise turn left to right. */
+.muxui-tree__toggle:dir(rtl) .muxui-tree__toggle-icon {
+  transform: rotate(180deg);
+}
+
+.muxui-tree__item[data-muxui-state-expanded] .muxui-tree__toggle-icon {
   transform: rotate(90deg);
+}
+
+/* This rule comes after the shared reduced-motion list in components.css, so the icon drops its transition here. The
+   `data-muxui-motion` list there is `!important` and covers it. */
+@media (prefers-reduced-motion: reduce) {
+  .muxui-tree__toggle-icon {
+    transition: none;
+  }
 }
 
 /* RAC state attributes are mirrored by the wrappers for deterministic styling. A disabled Select option is dimmed and
@@ -3091,8 +3161,18 @@
 	font-family: var(--muxui-semantic-typography-text-font-family);
 	font-size: var(--muxui-semantic-typography-small-size);
 	font-weight: var(--muxui-semantic-typography-control-weight);
-	line-height: 1;
+	line-height: var(--muxui-semantic-typography-label-line-height);
 	vertical-align: middle;
+}
+
+/* The browser's own selection highlight is hidden on a token, so a token inside the text selection draws its own: the
+   selection tint over its fill and a 2px selection ring inside its edge, as a selected grid item does. The ring grows
+   inward and an outline takes no space, so the token keeps its size. */
+.muxui-token-field__token[data-muxui-state-selected] {
+  outline: 2px solid var(--muxui-semantic-selection-track);
+  outline-offset: -2px;
+  background-image: linear-gradient(var(--muxui-semantic-selection-background), var(--muxui-semantic-selection-background));
+  color: var(--muxui-semantic-content-strong);
 }
 
 .muxui-token-field[data-muxui-state-disabled],
@@ -3154,6 +3234,12 @@
     background: Canvas;
     color: CanvasText;
     box-shadow: none;
+  }
+
+  .muxui-token-field__token[data-muxui-state-selected] {
+    outline-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
   }
 
   /* Dimming only lowers contrast here, so a disabled item keeps full opacity, and one that carries text takes GrayText
@@ -3219,6 +3305,19 @@
   .muxui-table .muxui-table__row:is([data-muxui-state-selected], [aria-selected='true']) a,
   :is(.muxui-grid-list, .muxui-tree) :is(.muxui-grid-list__item, .muxui-tree__item):is([data-muxui-state-selected], [aria-selected='true']):not([data-muxui-state-disabled], [aria-disabled='true']) a {
     color: HighlightText;
+  }
+
+  /* The Tree toggle is a Button, which forced colours paint in ButtonText. In a selected item its chevron follows the
+     item's text, as a link does. */
+  .muxui-tree .muxui-tree__item:is([data-muxui-state-selected], [aria-selected='true']):not([data-muxui-state-disabled], [aria-disabled='true']) .muxui-tree__toggle {
+    color: HighlightText;
+  }
+
+  /* The Button's forced hover and pressed fill is ButtonFace, which would hide a HighlightText chevron; the toggle keeps
+     the row's fill, as it does outside forced colours. */
+  .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-tree__toggle {
+    --muxui-button-background-hover: transparent !important;
+    --muxui-button-background-pressed: transparent !important;
   }
 
   /* A colour scheme's tab colour rule ties the GrayText rule above on specificity and wins as a scoped rule, so a
@@ -3297,7 +3396,7 @@
   }
 }
 
-:where([data-muxui-motion='reduced']) :where(.muxui-calendar__cell, .muxui-range-calendar__cell, .muxui-grid-list__item, .muxui-list-box__item, .muxui-menu__item, .muxui-select__option, .muxui-combo-box__option, .muxui-tabs__tab, .muxui-table__row, .muxui-tag-group__tag, .muxui-virtualizer) {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :where(.muxui-calendar__cell, .muxui-range-calendar__cell, .muxui-grid-list__item, .muxui-list-box__item, .muxui-menu__item, .muxui-select__option, .muxui-combo-box__option, .muxui-tabs__tab, .muxui-table__row, .muxui-tag-group__tag, .muxui-virtualizer) {
   animation: none !important;
   transition-duration: 0s !important;
 }
@@ -3333,7 +3432,6 @@
   :scope .muxui-range-calendar__cell[data-muxui-state-outside-month],
   :scope .muxui-range-calendar__cell[data-muxui-state-unavailable] {
     background-color: transparent;
-    color: var(--muxui-semantic-content-default);
     opacity: 0.35;
   }
 }
@@ -3346,8 +3444,18 @@
   :scope .muxui-range-calendar__cell[data-muxui-state-outside-month],
   :scope .muxui-range-calendar__cell[data-muxui-state-unavailable] {
     background-color: transparent;
-    color: var(--muxui-semantic-content-default);
     opacity: 0.35;
+  }
+}
+
+@scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
+  :scope .muxui-calendar__cell[data-muxui-state-disabled],
+  :scope .muxui-calendar__cell[data-muxui-state-outside-month],
+  :scope .muxui-calendar__cell[data-muxui-state-unavailable],
+  :scope .muxui-range-calendar__cell[data-muxui-state-disabled],
+  :scope .muxui-range-calendar__cell[data-muxui-state-outside-month],
+  :scope .muxui-range-calendar__cell[data-muxui-state-unavailable] {
+    color: var(--muxui-semantic-content-default);
   }
 }
 
@@ -3365,8 +3473,7 @@
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toolbar {
-    background-color: var(--muxui-semantic-color-neutral-default-12);
-    border-color: var(--muxui-semantic-color-neutral-default-20);
+    border-color: var(--muxui-semantic-border-popup);
   }
 
   /* The scheme's surface is the contained variant's alone. */
@@ -3377,8 +3484,7 @@
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toolbar {
-    background-color: var(--muxui-semantic-color-neutral-default-98);
-    border-color: var(--muxui-semantic-color-neutral-default-90);
+    border-color: var(--muxui-semantic-border-popup);
   }
 
   /* The scheme's surface is the contained variant's alone. */
@@ -3387,41 +3493,23 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
   :scope .muxui-toolbar > .muxui-button {
-    color: var(--muxui-semantic-color-neutral-default-70);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toolbar > .muxui-button {
-    color: var(--muxui-semantic-color-neutral-default-40);
-  }
-}
-
-@scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toolbar > .muxui-button:hover:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-    background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toolbar > .muxui-button:hover:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-    background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
+    color: var(--muxui-semantic-content-label-muted);
   }
 }
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toolbar > .muxui-button:active:not([data-muxui-state-disabled], [data-muxui-state-pending]),
   :scope .muxui-toolbar > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-    background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 12%, transparent);
+    background-color: var(--muxui-semantic-action-neutral-background-hover);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toolbar > .muxui-button:active:not([data-muxui-state-disabled], [data-muxui-state-pending]),
   :scope .muxui-toolbar > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-    background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 12%, transparent);
+    background-color: var(--muxui-semantic-action-neutral-background-hover);
   }
 }
 
@@ -3431,12 +3519,6 @@
     outline-color: var(--muxui-field-border-color);
     color: var(--muxui-field-color);
     color-scheme: light;
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-color-field .muxui-field-input::placeholder {
-    color: var(--muxui-semantic-color-neutral-default-60);
   }
 }
 
@@ -3458,15 +3540,15 @@
   :scope .muxui-combo-box[data-muxui-state-disabled] .muxui-combo-box__control,
   :scope .muxui-token-field[data-muxui-state-disabled],
   :scope .muxui-token-field[aria-disabled='true'] {
-    background-color: var(--muxui-semantic-color-neutral-default-96);
+    background-color: var(--muxui-semantic-surface-hover);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-select__popup,
   :scope .muxui-combo-box__popover {
-    background-color: var(--muxui-semantic-color-neutral-default-100);
-    border-color: var(--muxui-semantic-color-neutral-default-90);
+    background: var(--muxui-semantic-surface-canvas);
+    border-color: var(--muxui-semantic-border-popup);
   }
 }
 
@@ -3509,7 +3591,7 @@
 
   :scope .muxui-combo-box[data-muxui-state-disabled] > .muxui-field-label,
   :scope .muxui-select[data-muxui-state-disabled] > .muxui-field-label {
-    color: var(--muxui-semantic-content-default);
+    color: var(--muxui-semantic-content-label);
     opacity: 0.45;
   }
 }
@@ -3517,7 +3599,7 @@
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-combo-box[data-muxui-state-disabled] > .muxui-field-label,
   :scope .muxui-select[data-muxui-state-disabled] > .muxui-field-label {
-    color: var(--muxui-semantic-color-neutral-default-40);
+    color: var(--muxui-semantic-content-label);
     opacity: 0.45;
   }
 }
@@ -3540,15 +3622,6 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope :where(
-    .muxui-select__trigger,
-    .muxui-select__arrow
-  ) {
-    color: var(--muxui-semantic-color-neutral-50);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope :where(.muxui-select__option, .muxui-combo-box__option) {
     color: var(--muxui-semantic-color-neutral-default-30);
   }
@@ -3556,8 +3629,8 @@
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope :where(.muxui-select__option, .muxui-combo-box__option)[data-muxui-state-focused] {
-    background-color: var(--muxui-semantic-color-neutral-default-96);
-    color: var(--muxui-semantic-color-neutral-default-20);
+    background-color: var(--muxui-semantic-surface-hover);
+    color: var(--muxui-semantic-content-default);
   }
 }
 
@@ -3573,10 +3646,10 @@
   }
 }
 
-/* Enabled placeholder text needs the local neutral-60 contrast correction;
+/* Enabled placeholder text takes the field placeholder role, as every field's placeholder does;
    disabled controls retain neutral-50 plus disabled treatment. */
 .muxui-select:not([data-muxui-state-disabled], [aria-disabled='true']) .muxui-select__value[data-muxui-state-placeholder] {
-  color: var(--muxui-semantic-color-neutral-60);
+  color: var(--muxui-field-placeholder-color);
 }
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
@@ -3594,41 +3667,17 @@
   :scope .muxui-tabs__tab:not([data-muxui-state-selected], [aria-selected='true']) {
     color: var(--muxui-component-tabs-tab-foreground);
   }
+
+  /* The muted label above outranks the unscoped hover colour as a scoped rule, so a hovered or pressed tab names it here.
+     It ties the dark scheme's Link hover and pressed rules on a link that carries the tab class, and wins as the later file. */
+  :scope .muxui-tabs__tab:is(:hover, [data-muxui-state-hovered], :active, [data-muxui-state-pressed]):not([data-muxui-state-selected], [aria-selected='true'], [data-muxui-state-disabled], [aria-disabled='true']) {
+    color: var(--muxui-semantic-content-default);
+  }
 }
 
-@scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
   :scope .muxui-table__column {
-    color: var(--muxui-semantic-content-muted);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-table {
-    color: var(--muxui-semantic-color-neutral-default-20);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-table__column {
-    color: var(--muxui-semantic-color-neutral-default-40);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-table__header {
-    --muxui-table-header-separator: var(--muxui-semantic-color-neutral-default-88);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-table__row {
-    --muxui-table-row-separator: var(--muxui-semantic-color-neutral-default-96);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-grid-list {
-    border-color: var(--muxui-semantic-color-neutral-default-88);
+    color: var(--muxui-semantic-content-label-muted);
   }
 }
 
@@ -3639,13 +3688,6 @@
     [data-muxui-state-dragging],
     [data-muxui-state-drop-target]
   ) {
-    background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-default-100) 85%, black);
-    color: var(--muxui-semantic-color-neutral-default-20);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-grid-list[data-muxui-grid-list-motion-ready] {
     background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-default-100) 85%, black);
   }
 }
@@ -3687,8 +3729,8 @@
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope :where(.muxui-list-box, .muxui-virtualizer) {
-    background-color: var(--muxui-semantic-color-neutral-10);
-    border-color: var(--muxui-semantic-color-neutral-20);
+    background: var(--muxui-semantic-surface-canvas);
+    border-color: var(--muxui-semantic-border-popup);
   }
 }
 
@@ -3700,7 +3742,7 @@
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-color-slider > .muxui-field-label {
-    color: var(--muxui-semantic-color-neutral-default-40);
+    color: var(--muxui-semantic-content-label);
   }
 }
 
@@ -3737,24 +3779,12 @@
 .muxui-menu,
 .muxui-select__popup {
   border-radius: var(--muxui-semantic-control-radius);
-  box-shadow:
-    0 4px 4px -10px rgb(0 0 0 / 4%),
-    0 13px 13px -10px rgb(0 0 0 / 6%),
-    0 40px 60px -10px rgb(0 0 0 / 8%);
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-tree {
-    color: var(--muxui-semantic-color-neutral-default-20);
-  }
+  box-shadow: var(--muxui-semantic-elevation-overlay);
 }
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
   :scope :where(.muxui-list-box, .muxui-virtualizer) {
-    box-shadow:
-      0 4px 4px -10px rgb(0 0 0 / 4%),
-      0 13px 13px -10px rgb(0 0 0 / 6%),
-      0 40px 60px -10px rgb(0 0 0 / 8%);
+    box-shadow: var(--muxui-semantic-elevation-overlay);
   }
 }
 
@@ -3808,23 +3838,20 @@
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-virtualizer__item {
-    color: var(--muxui-semantic-color-neutral-default-40);
+    color: var(--muxui-semantic-content-label);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-virtualizer__item[data-muxui-state-focused] {
     background-color: var(--muxui-semantic-color-neutral-default-94);
-    color: var(--muxui-semantic-color-neutral-default-18);
+    color: var(--muxui-semantic-content-default);
   }
 }
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
   :scope .muxui-list-box {
-    box-shadow:
-      0 4px 4px -10px rgb(0 0 0 / 4%),
-      0 13px 13px -10px rgb(0 0 0 / 6%),
-      0 40px 60px -10px rgb(0 0 0 / 8%);
+    box-shadow: var(--muxui-semantic-elevation-overlay);
   }
 }
 
@@ -3844,17 +3871,6 @@
     box-shadow:
       0 0 0 2px var(--muxui-focus-ring-inner),
       0 0 0 4px var(--muxui-focus-ring-outer);
-  }
-}
-
-/* The light menu uses the low-alpha, long-tail popup shadow. Keep this
-   scoped to Menu because ListBox and other popups already match their peers. */
-@scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-menu {
-    box-shadow:
-      0 4px 4px -10px rgb(0 0 0 / 4%),
-      0 13px 13px -10px rgb(0 0 0 / 6%),
-      0 40px 60px -10px rgb(0 0 0 / 8%);
   }
 }
 
@@ -3884,14 +3900,8 @@
 }
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-radio-group__radio {
-    color: var(--muxui-semantic-color-neutral-default-90);
-  }
-}
-
-@scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
   :scope :where(.muxui-radio-group, .muxui-radio-group__field) .muxui-field-label {
-    color: var(--muxui-semantic-color-neutral-default-70);
+    color: var(--muxui-semantic-content-label-muted);
   }
 }
 
@@ -3917,7 +3927,7 @@
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-slider > .muxui-slider__header > .muxui-field-label {
-    color: var(--muxui-semantic-color-neutral-default-40);
+    color: var(--muxui-semantic-content-label-muted);
   }
 }
 
@@ -3938,13 +3948,7 @@
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-list-box__item[data-muxui-state-focused] {
     background-color: var(--muxui-semantic-color-neutral-default-94);
-    color: var(--muxui-semantic-color-neutral-default-18);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-color-swatch {
-    border-color: var(--muxui-semantic-color-neutral-default-88);
+    color: var(--muxui-semantic-content-default);
   }
 }
 
@@ -3969,7 +3973,7 @@
   }
 
   :scope .muxui-color-field[data-muxui-state-disabled] > .muxui-field-label {
-    color: var(--muxui-semantic-content-default);
+    color: var(--muxui-semantic-content-label);
     opacity: 0.45;
   }
 }
@@ -3981,7 +3985,7 @@
   }
 
   :scope .muxui-color-field[data-muxui-state-disabled] > .muxui-field-label {
-    color: var(--muxui-semantic-color-neutral-default-40);
+    color: var(--muxui-semantic-content-label);
     opacity: 0.45;
   }
 }
@@ -4004,15 +4008,14 @@
   border-radius: var(--muxui-semantic-shape-pill-radius);
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+@scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
   :scope .muxui-radio-group__radio {
-    color: var(--muxui-semantic-color-neutral-default-20);
+    color: var(--muxui-semantic-content-default);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-radio-group__indicator {
-    background-color: var(--muxui-semantic-color-neutral-default-98);
     border-color: var(--muxui-semantic-color-neutral-default-60);
   }
 }
@@ -4025,13 +4028,6 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-radio-group__radio[data-muxui-state-selected] .muxui-radio-group__indicator {
-    background-color: var(--muxui-semantic-color-neutral-default-98);
-    border-color: var(--muxui-semantic-action-selection-background);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-radio-group__radio[data-muxui-state-hovered]:not([data-muxui-state-disabled], [data-muxui-state-selected]) .muxui-radio-group__indicator {
     background-color: var(--muxui-semantic-color-neutral-default-94);
     border-color: var(--muxui-semantic-color-neutral-default-40);
@@ -4040,20 +4036,13 @@
 
 @media (forced-colors: none) {
   .muxui-radio-group__radio[data-muxui-state-hovered]:not([data-muxui-state-disabled], [data-muxui-state-selected]) .muxui-radio-group__indicator {
-    background-color: var(--muxui-semantic-surface-raised);
-    background-image: linear-gradient(
-      color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent),
-      color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent)
-    );
+    background-color: var(--muxui-semantic-surface-subtle);
+    background-image: linear-gradient(var(--muxui-semantic-action-neutral-background), var(--muxui-semantic-action-neutral-background));
   }
 
   @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
     :scope .muxui-radio-group__radio[data-muxui-state-hovered]:not([data-muxui-state-disabled], [data-muxui-state-selected]) .muxui-radio-group__indicator {
-      background-color: var(--muxui-semantic-color-neutral-default-98);
-      background-image: linear-gradient(
-        color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent),
-        color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent)
-      );
+      background-color: var(--muxui-semantic-surface-subtle);
     }
   }
 }

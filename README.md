@@ -27,14 +27,17 @@ npm provenance names each release's source commit; see `docs/releasing.md`.
 - `@muxui/tokens`: token transforms. Token data ships inside the catalog bundle.
 - The catalog compiler and the tooling authoring entry: workspace only.
 - `apps/docs` (Astro Starlight), `apps/react-storybook`, `apps/scale` (theme
-  editor), `apps/react-playground`, `tooling/generators/figma`.
+  editor), `tooling/generators/figma`.
 
 ## Prerelease posture
 
-- Every export is experimental. There is no stable release, and `latest` is not
-  claimed or promoted.
+- Every export is experimental, and no stable support is claimed.
+- rc releases never move `latest`. A non-rc release moves `latest` and needs
+  Andrew's explicit yes for that exact release; it is a release channel, not a
+  support claim.
 - Compatibility is current-only: superseded APIs are removed, not aliased.
-- A bad release is deprecated and fixed forward with the next rc.
+- A bad release is deprecated and fixed forward with the next rc, or the next
+  patch version for a non-rc release.
 
 ## Not claimed
 

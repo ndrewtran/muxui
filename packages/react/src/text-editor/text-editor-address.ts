@@ -10,8 +10,8 @@ const IMAGE_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
  * The address as a link or an image keeps it, or null where the rule refuses it. A link takes an absolute http, https or
  * mailto URL and an image an absolute http or https one, with no user name or password, no surrounding space and no control
  * character. The result is the URL's normalized form, which the rule keeps as it is, so normalizing twice gives what
- * normalizing once gave. One exception, a known defect: the mailto user-name check reads the address as given, so a line
- * separator between a colon and the `@` passes once and fails once the normalized form escapes it.
+ * normalizing once gave. The mailto user-name check reads both the address as given and its normalized form, which
+ * escapes a line separator that would otherwise hide a colon from the `@` after it.
  */
 export function normalizeAddress(value: unknown, kind: 'link' | 'image'): string | null {
   const protocols = kind === 'link' ? LINK_PROTOCOLS : kind === 'image' ? IMAGE_PROTOCOLS : null;
@@ -27,7 +27,7 @@ export function normalizeAddress(value: unknown, kind: 'link' | 'image'): string
     return null;
   }
   if (!protocols.has(url.protocol) || url.username !== '' || url.password !== '') return null;
-  if (url.protocol === 'mailto:' && mailtoUserName(value)) return null;
+  if (url.protocol === 'mailto:' && (mailtoUserName(value) || mailtoUserName(url.href))) return null;
   return url.href;
 }
 

@@ -17,13 +17,19 @@ export const PopoverMotion = /*#__PURE__*/ React.forwardRef(function PopoverMoti
   defaultOpen,
   onOpenChange,
   triggerRef,
+  anchorRef,
   ...props
 }, ref) {
   const overlayState = React.useContext(OverlayTriggerStateContext);
   const popoverContext = React.useContext(PopoverContext);
   const contextOpen = overlayState?.isOpen ?? popoverContext?.isOpen;
   const contextTriggerRef = popoverContext?.triggerRef;
-  const resolvedTriggerRef = triggerRef ?? contextTriggerRef;
+  const openerRef = triggerRef ?? contextTriggerRef;
+  // Motion comes from the element that opened the popup, never the anchor it is placed against, unless nothing opened
+  // it (a Menu.Root with no Menu.Trigger).
+  const originRef = React.useMemo(() => ({
+    get current() { return openerRef?.current ?? anchorRef?.current ?? null; },
+  }), [openerRef, anchorRef]);
   const controlledByProp = isOpen !== undefined;
   const hasDefaultOpen = defaultOpen !== undefined;
   const controlledByContext = contextOpen !== undefined && !hasDefaultOpen && !controlledByProp;
@@ -38,7 +44,7 @@ export const PopoverMotion = /*#__PURE__*/ React.forwardRef(function PopoverMoti
   const lifecycleRef = useMotionLifecycle({
     isOpen: requestedOpen,
     placement: placement ?? popoverContext?.placement,
-    triggerRef: resolvedTriggerRef,
+    triggerRef: originRef,
     property: 'translate',
     onExitComplete: () => {
       setPhase((current) => current.open || !current.exiting ? current : { ...current, exiting: false });
@@ -66,7 +72,7 @@ export const PopoverMotion = /*#__PURE__*/ React.forwardRef(function PopoverMoti
     className,
     style,
     placement: placement ?? popoverContext?.placement,
-    triggerRef: resolvedTriggerRef,
+    triggerRef: anchorRef ?? openerRef,
     onOpenChange: handleOpenChange,
     isExiting: Boolean(props.isExiting || (!requestedOpen && phase.exiting)),
     children: renderChildren,

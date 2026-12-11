@@ -3,8 +3,9 @@ import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
+import { Avatar } from '../../src/supplemental/avatar.ts';
 import { ImageAvatarConsumerFixture } from '../fixtures/image-avatar-consumer-fixture.mjs';
-import { launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 function contrastRatio(first, second) {
   const parse = (value) => {
@@ -36,8 +37,35 @@ async function pixelAt(page, x, y) {
   return `rgb(${red}, ${green}, ${blue})`;
 }
 
+// Runs in the page: the avatar's translucent disc composited over every background
+// from the root down (over white, as the page is drawn), the surface behind it, and
+// its initials' colour, all as rgb() strings.
+function avatarColors(node) {
+  const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const paint = (colors) => {
+    context.clearRect(0, 0, 1, 1);
+    for (const color of ['white', ...colors]) {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    }
+    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+    return `rgb(${red}, ${green}, ${blue})`;
+  };
+  const ground = [];
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) ground.unshift(getComputedStyle(parent).backgroundColor);
+  const style = getComputedStyle(node);
+  return { disc: paint([...ground, style.backgroundColor]), ground: paint(ground), color: style.color };
+}
+
+// Two rgb() strings within two channel steps, the rounding between a canvas and a screenshot.
+function near(first, second) {
+  const channels = (value) => value.match(/\d+/gu).map(Number);
+  const [left, right] = [channels(first), channels(second)];
+  return left.every((channel, index) => Math.abs(channel - right[index]) <= 2);
+}
+
 // What the avatar paints: each part's computed display, and the colour drawn
-// near the left edge (clear of fallback text) compared with the avatar surface.
+// near the left edge (clear of fallback text) compared with the composited disc.
 async function avatarPaint(page, selector, imageColor) {
   const avatar = page.locator(selector).first();
   const state = await avatar.evaluate((node) => {
@@ -46,13 +74,13 @@ async function avatarPaint(page, selector, imageColor) {
     return {
       image: display('image'),
       fallback: display('fallback'),
-      surface: getComputedStyle(node).backgroundColor,
       x: Math.round(box.left + Math.max(3, box.width * 0.12)),
       y: Math.round(box.top + box.height / 2),
     };
   });
+  const { disc } = await avatar.evaluate(avatarColors);
   const pixel = await pixelAt(page, state.x, state.y);
-  const drawn = pixel === imageColor ? 'image' : pixel === state.surface ? 'surface' : pixel;
+  const drawn = pixel === imageColor ? 'image' : near(pixel, disc) ? 'surface' : pixel;
   return { image: state.image, fallback: state.fallback, drawn };
 }
 
@@ -60,12 +88,13 @@ const teal = 'rgb(0, 128, 128)';
 const black = 'rgb(0, 0, 0)';
 const square = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="teal"/></svg>';
 
-test('Image and Avatar load, recover, preserve native callbacks, and hydrate in light/dark themes', { timeout: 90_000 }, async () => {
+async function loadRecoverHydrate(engine) {
   // /slow-* responses wait here until released, so loading states are observable.
   const heldSources = [];
   const releaseSlowSources = () => heldSources.splice(0).forEach((release) => release());
   // A linked stylesheet lets the no-JavaScript pass paint with Mux styles.
-  const html = pageShell({ head: '<link rel="stylesheet" href="/packages/react/generated/styles.css">', body: `<div id="root">${renderToString(React.createElement(ImageAvatarConsumerFixture))}</div>`, entry: '/packages/react/test/fixtures/image-avatar-browser-entry.mjs' });
+  // The page paints the canvas surface, which the avatar's translucent disc tints.
+  const html = pageShell({ head: '<link rel="stylesheet" href="/packages/react/generated/styles.css">', bodyAttributes: 'style="background:var(--muxui-semantic-surface-canvas)"', body: `<div id="root">${renderToString(React.createElement(ImageAvatarConsumerFixture))}</div>`, entry: '/packages/react/test/fixtures/image-avatar-browser-entry.mjs' });
   const { url, close } = await startServer({
     root: 'repository',
     entries: ['packages/react/test/fixtures/image-avatar-browser-entry.mjs'],
@@ -86,7 +115,7 @@ test('Image and Avatar load, recover, preserve native callbacks, and hydrate in 
   });
   let browser;
   try {
-    browser = await launchBrowser();
+    browser = await launchBrowser(engine);
     const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -159,19 +188,15 @@ test('Image and Avatar load, recover, preserve native callbacks, and hydrate in 
     const schemeColors = {};
     for (const colorScheme of ['light', 'dark']) {
       await page.evaluate((scheme) => { document.documentElement.dataset.muxuiColorScheme = scheme; }, colorScheme);
-      const colors = await page.locator('#avatar-case .muxui-avatar').first().evaluate((node) => {
-        const style = getComputedStyle(node);
-        return { background: style.backgroundColor, color: style.color };
-      });
+      const colors = await page.locator('#avatar-case .muxui-avatar').first().evaluate(avatarColors);
       schemeColors[colorScheme] = colors;
-      assert.notEqual(colors.background, 'rgba(0, 0, 0, 0)', `${colorScheme} avatar should use a token-backed surface`);
-      assert.notEqual(colors.color, '', `${colorScheme} avatar should expose computed foreground`);
+      assert.notEqual(colors.disc, colors.ground, `${colorScheme} avatar disc should show against the page`);
       assert.ok(
-        contrastRatio(colors.background, colors.color) >= 4.5,
-        `${colorScheme} avatar fallback foreground/background must meet 4.5:1 contrast (${colors.color} on ${colors.background})`,
+        contrastRatio(colors.disc, colors.color) >= 4.5,
+        `${colorScheme} avatar fallback foreground/disc must meet 4.5:1 contrast (${colors.color} on ${colors.disc})`,
       );
     }
-    assert.notEqual(schemeColors.dark.background, schemeColors.light.background, 'the dark pass paints the dark surface');
+    assert.notEqual(schemeColors.dark.disc, schemeColors.light.disc, 'the dark pass paints the dark disc');
     await page.evaluate(() => { delete document.documentElement.dataset.muxuiColorScheme; });
     const cachedImage = page.locator('#cached-image');
     await page.waitForFunction(() => document.querySelector('#cached-avatar')?.getAttribute('data-muxui-image-state') === 'loaded');
@@ -214,4 +239,58 @@ test('Image and Avatar load, recover, preserve native callbacks, and hydrate in 
     await browser?.close();
     await close();
   }
+}
+
+for (const engine of browserEngines()) {
+  // WebKit's first screenshot of this page waits for its web fonts and times out, on macOS and Linux alike.
+  const skip = engine === 'webkit' && 'WebKit\'s first screenshot here times out waiting for fonts';
+  test(`Image and Avatar load, recover, preserve native callbacks, and hydrate in light/dark themes in ${engine}`, { timeout: 90_000, skip }, () => loadRecoverHydrate(engine));
+}
+
+// Server markup only. The 1.5 line height stands in for a host's taller
+// inherited line, which a 20px avatar must still fit and centre.
+const small = { inlineSize: 20, blockSize: 20 };
+const fallbackSizes = [['small-a', 'A', small], ['small-ab', 'AB', small], ['md-a', 'A', {}]];
+const fallbackPage = pageShell({
+  head: '<link rel="stylesheet" href="/generated/styles.css">',
+  body: renderToString(React.createElement('div', { style: { display: 'flex', gap: 8 } },
+    ...fallbackSizes.map(([id, text, size]) => React.createElement(Avatar.Root, { key: id, id, style: { ...size, lineHeight: 1.5 } }, React.createElement(Avatar.Fallback, null, text))))),
 });
+
+for (const engine of browserEngines()) {
+  test(`Avatar fallback fills the avatar and centres its text below the sm size in ${engine}`, { timeout: 60_000 }, async () => {
+    const server = await startServer({ entries: [], pages: { '/avatar-fallback.html': fallbackPage } });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const page = await browser.newPage();
+      await page.goto(`${server.url}/avatar-fallback.html`, { waitUntil: 'load' });
+      await page.locator('#md-a').waitFor();
+      await awaitFontsAndFrames(page);
+      const gaps = await page.evaluate((ids) => Object.fromEntries(ids.map((id) => {
+        const avatar = document.getElementById(id);
+        const fallback = avatar.querySelector('.muxui-avatar__fallback');
+        const range = document.createRange();
+        range.selectNodeContents(fallback);
+        const [a, f, t] = [avatar.getBoundingClientRect(), fallback.getBoundingClientRect(), range.getBoundingClientRect()];
+        return [id, { lineHeight: getComputedStyle(fallback).lineHeight, box: [f.width - a.width, f.height - a.height], top: t.top - a.top, bottom: a.bottom - t.bottom, left: t.left - a.left, right: a.right - t.right }];
+      })), fallbackSizes.map(([id]) => id));
+      for (const [id, gap] of Object.entries(gaps)) {
+        assert.ok(Number.parseFloat(gap.lineHeight) > 19, `${id} should inherit the taller line`);
+        assert.deepEqual(gap.box, [0, 0], `${id} fallback should match the avatar box`);
+      }
+      // Engines place a text range a little off its line's centre, so compare the
+      // small avatar's vertical offset with md's rather than with zero.
+      const offset = (gap) => gap.top - gap.bottom;
+      assert.ok(Math.abs(offset(gaps['small-a']) - offset(gaps['md-a'])) < 0.5, JSON.stringify(gaps));
+      assert.ok(Math.abs(gaps['small-ab'].left - gaps['small-ab'].right) < 0.5, JSON.stringify(gaps['small-ab']));
+      assert.ok(gaps['small-ab'].left > 0, 'two letters stay inside a 20px avatar');
+    } finally {
+      try {
+        await browser?.close();
+      } finally {
+        await server.close();
+      }
+    }
+  });
+}

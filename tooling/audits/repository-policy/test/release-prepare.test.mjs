@@ -685,9 +685,9 @@ const replaceModule = (inputs, path, transform) => inputs.modules.map((module) =
 
 test('lockfile integrity is read for the exact package version', () => {
   const lockfile = readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8');
-  assert.match(readLockedIntegrity(lockfile, 'lucide-react', '1.37.0'), /^sha512-LPsB4rD1/u);
+  assert.match(readLockedIntegrity(lockfile, 'lucide-react', '1.89.0'), /^sha512-yBHSg1Ax/u);
   assert.match(readLockedIntegrity(lockfile, '@internationalized/date', '3.12.4'), /^sha512-M1dE/u);
-  assert.equal(readLockedIntegrity(lockfile, 'lucide-react', '1.37'), undefined);
+  assert.equal(readLockedIntegrity(lockfile, 'lucide-react', '1.89'), undefined);
   assert.equal(readLockedIntegrity(lockfile, 'lucide-react', '0.0.0'), undefined);
 });
 
@@ -794,11 +794,13 @@ test('the release manifest records the full checks, or the main CI run a dry run
 // npm-publish.yml: candidate version rule, preflight, and propagation-tolerant read-back.
 const npmPublication = await import('../src/npm-publication.mjs');
 
-test('candidate versions are 0.1.0-rc.N with N >= 1, and fix forward to rc.N+1', () => {
+test('candidate versions are 0.1.0-rc.N with N >= 1, or a non-rc X.Y.Z, and fix forward to rc.N+1 or the next patch', () => {
   assert.equal(npmPublication.parseCandidateVersion('0.1.0-rc.1'), 1);
   assert.equal(npmPublication.parseCandidateVersion('0.1.0-rc.12'), 12);
   assert.equal(npmPublication.fixForwardVersion('0.1.0-rc.2'), '0.1.0-rc.3');
-  for (const invalid of ['0.1.0-rc.0', '0.1.0-rc.01', '0.1.0', '0.1.0-alpha.3', '0.2.0-rc.1', ' 0.1.0-rc.2', '0.1.0-rc.2\n', '', undefined]) {
+  assert.equal(npmPublication.parseCandidateVersion('0.1.0'), null);
+  assert.equal(npmPublication.fixForwardVersion('0.1.0'), '0.1.1');
+  for (const invalid of ['0.1.0-rc.0', '0.1.0-rc.01', '0.1.0-alpha.3', '0.2.0-rc.1', ' 0.1.0-rc.2', '0.1.0-rc.2\n', '', undefined]) {
     assert.throws(() => npmPublication.parseCandidateVersion(invalid), /not an admitted candidate version/u, String(invalid));
   }
   assert.equal(npmPublication.meetsMinimumNpm('11.17.0'), true);
@@ -941,7 +943,9 @@ test('the npm publication CLI reads its environment and writes step outputs and 
 
     // rc.2 over a healthy rc.1 is the next release candidate; fixing forward is only the rollback case.
     await run('validate-version');
-    assert.deepEqual(lines.splice(0), ['0.1.0-rc.2 is an admitted candidate version; the release after it is 0.1.0-rc.3.']);
+    assert.deepEqual(lines.splice(0), ['0.1.0-rc.2 is an admitted candidate version for next.']);
+    await run('validate-version', { VERSION: '0.0.1' });
+    assert.deepEqual(lines.splice(0), ['0.0.1 is an admitted candidate version for latest.']);
 
     await run('preflight');
     assert.equal(readFileSync(output, 'utf8'), 'kind=later\nlatest=0.1.0-rc.1\nnext=0.1.0-rc.1\n');

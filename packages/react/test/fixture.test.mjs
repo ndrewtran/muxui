@@ -61,7 +61,7 @@ test('R1.1 MuxUI Button proves SSR, hydration, disabled and pending state', asyn
   assert.match(disabledServer, / disabled=""/);
   assert.match(disabledServer, /data-muxui-state-disabled="true"/);
   const dom = new JSDOM(`<!doctype html><div id="root">${server}</div>`);
-  const keys = ['window', 'document', 'Element', 'HTMLElement', 'HTMLButtonElement', 'SVGElement', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'PointerEvent', 'MutationObserver'];
+  const keys = ['window', 'document', 'Element', 'HTMLElement', 'HTMLButtonElement', 'SVGElement', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'PointerEvent', 'MutationObserver', 'CSS'];
   const previous = Object.fromEntries(keys.map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, {
     window: dom.window,
@@ -76,6 +76,7 @@ test('R1.1 MuxUI Button proves SSR, hydration, disabled and pending state', asyn
     KeyboardEvent: dom.window.KeyboardEvent,
     PointerEvent: dom.window.PointerEvent ?? dom.window.MouseEvent,
     MutationObserver: dom.window.MutationObserver,
+    CSS: dom.window.CSS,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   let hydrated;
@@ -337,7 +338,8 @@ const minimalRenders = {
   Table: () => h(generated.Table, { 'aria-label': 'People', columns: [{ id: 'name', label: 'Name', isRowHeader: true }], rows: [{ id: 'ada', name: 'Ada' }] }),
   Tree: () => treeOf(),
   ButtonGroup: () => h(generated.ButtonGroup, { 'aria-label': 'Actions' }, h(generated.Button, null, 'One')),
-  ColorModeToggle: () => h(generated.ColorModeToggle, { 'aria-label': 'Theme' }),
+  // The icon appearance, which alone draws a variant; the appearance default is observed on its own.
+  ColorModeToggle: () => h(generated.ColorModeToggle, { appearance: 'icon', 'aria-label': 'Theme' }),
   Text: () => h(generated.Text, null, 'Hello'),
   // MultiSelect's block is the root's, which is also MultiSelect.Root's; its item is observed under 'MultiSelect.item'.
   MultiSelect: () => multiSelectRoot(),
@@ -565,6 +567,10 @@ const behaviourObservers = {
     ),
   },
   ColorModeToggle: {
+    // Without an appearance the toggle draws the animated glyph.
+    appearance: (props) => new JSDOM(renderToString(h(generated.ColorModeToggle, { 'aria-label': 'Theme', ...props }))).window.document.querySelector('label')?.getAttribute('data-muxui-appearance'),
+    // A persisted toggle writes its mode to the document root; an unpersisted one leaves the root alone.
+    persist: (props) => withMounted(h(generated.ColorModeToggle, { mode: 'dark', onModeChange() {}, 'aria-label': 'Theme', ...props }), () => document.documentElement.getAttribute('data-muxui-color-scheme') === 'dark'),
     // A controlled dark mode is saved under the toggle's storage key, which is the one localStorage key that then holds it.
     storageKey: (props) => withMounted(h(generated.ColorModeToggle, { mode: 'dark', 'aria-label': 'Theme', ...props }), () => {
       const saved = [...Array(window.localStorage.length).keys()].map((index) => window.localStorage.key(index));
@@ -885,7 +891,7 @@ test('catalog defaults and props agree with the renderer for every generator-gua
   const changedSelect = (part, defaults) => partProblems(types, 'Select', part, { ...select.partApis[part], defaults: { ...select.partApis[part].defaults, ...defaults } });
   assert.deepEqual(Object.keys(select.partApis), ['trigger', 'popup', 'list', 'option']);
   for (const part of Object.keys(select.partApis)) assert.deepEqual(await partProblems(types, 'Select', part, select.partApis[part]), [], `Select.${part}`);
-  assert.deepEqual(Object.keys(select.defaults), ['defaultOpen', 'disabled', 'size', 'readOnly', 'required', 'invalid', 'placeholder', 'placement', 'offset', 'crossOffset', 'shouldFlip', 'containerPadding', 'modal']);
+  assert.deepEqual(Object.keys(select.defaults), ['defaultOpen', 'disabled', 'size', 'readOnly', 'required', 'invalid', 'placement', 'offset', 'crossOffset', 'shouldFlip', 'containerPadding', 'modal']);
   assert.deepEqual(await behaviourMismatches('Select', { ...select.defaults, placeholder: 'Pick one' }), ['placeholder: catalog "Pick one", behaves "Select an option"']);
   assert.deepEqual(await behaviourMismatches('Select', { ...select.defaults, placement: 'end-top' }), ['placement: catalog "end-top", behaves "bottom-start"']);
   assert.deepEqual(await behaviourMismatches('Select', { ...select.defaults, offset: 9 }), ['offset: catalog 9, behaves 8']);
@@ -916,7 +922,7 @@ test('catalog defaults and props agree with the renderer for every generator-gua
   // textarea name in the label the textarea carries, and the attach picker's multiple on the hidden file input, so each catalog value is
   // compared with what the composer renders.
   const composerApi = apis.PromptComposer;
-  assert.deepEqual(Object.keys(composerApi.defaults), ['inputLabel', 'defaultValue', 'pending', 'disabled', 'multiple']);
+  assert.deepEqual(Object.keys(composerApi.defaults), ['defaultValue', 'pending', 'disabled', 'multiple']);
   assert.equal(composerApi.partApis, undefined);
   assert.equal(markupValues.defaultValue(new JSDOM(renderToString(composer({ defaultValue: 'Draft' }))).window.document), 'Draft', 'the starting text shows in the textarea');
   assert.deepEqual(defaultMismatches(renderToString(composer()), { ...composerApi.defaults, defaultValue: 'Draft' }), ['defaultValue: catalog "Draft", rendered ""']);
@@ -1013,7 +1019,7 @@ test('catalog defaults only behaviour shows are compared with what the renderer 
     shouldCloseOnSelect: [false, true], offset: [4, 9], crossOffset: [0, 3], shouldFlip: [false, true], containerPadding: [12, 7], modal: [false, true], delay: [200, 33],
     height: [240, 300], itemHeight: [40, 32], overscan: [0, 2, 3],
     placement: ['bottom-start', 'end-top'], placeholder: ['Select an option', 'Pick one'], disabled: [false, true],
-    inputLabel: ['Message', 'Prompt'], multiple: [true, false], expansionTrigger: ['row', 'chevron'], storageKey: ['muxui-color-mode', 'theme'], allowDuplicates: [false, true],
+    inputLabel: ['Message', 'Prompt'], multiple: [true, false], expansionTrigger: ['row', 'chevron'], storageKey: ['muxui-color-mode', 'theme'], appearance: ['animated', 'icon'], persist: [true, false], allowDuplicates: [false, true],
     defaultOpen: [false, true], closeOnSelect: [true, false], dismissable: [true, false], scrim: [false, true], translucent: [false, true], autoFocusFirst: [false, true],
     showSearch: [true, false], showFooter: [true, false], required: [false, true], defaultExpanded: [true, false],
     emptyStateTitle: ['No results found', 'Nothing here'], emptyStateDescription: ['Please try a different search term.', 'Try again.'],
@@ -1036,10 +1042,10 @@ test('catalog defaults only behaviour shows are compared with what the renderer 
 test('every default a simple supplemental family states is compared with what the renderer runs', async () => {
   const different = {
     ButtonGroup: { orientation: 'vertical', attached: true, disabled: true, role: 'region' },
-    ColorModeToggle: { disabled: true, storageKey: 'theme' },
+    ColorModeToggle: { appearance: 'icon', variant: 'neutral', size: 'lg', persist: false, disabled: true, storageKey: 'theme' },
     Text: { variant: 'display', size: 'lg', color: 'muted', as: 'h1', truncate: true },
     TagSelect: { size: 'lg', disabled: true, required: true, invalid: true, items: ['Alpha'] },
-    MultiSelect: { size: 'lg', placeholder: 'Pick', disabled: true, required: true, invalid: true, showSearch: false, showFooter: false, emptyStateTitle: 'None', emptyStateDescription: 'Nothing' },
+    MultiSelect: { size: 'lg', disabled: true, required: true, invalid: true, showSearch: false, showFooter: false },
     ProgressCircle: { value: 40, minValue: 10, maxValue: 90, size: 'lg' },
     InputTags: { tagPlacement: 'below', size: 'lg', defaultValue: ['x'], allowDuplicates: true, disabled: true, invalid: true, required: true },
     CommandPalette: { defaultOpen: true, size: 'lg', closeOnSelect: false },
@@ -1179,7 +1185,7 @@ test('MuxUI styles bind states and public theme hooks', async () => {
   assert.match(css, /\.muxui-link[^\{]*\{[\s\S]*var\(--muxui-semantic-content-link\)/u);
   assert.match(css, /\.muxui-tabs__tab\[aria-selected='true'\][\s\S]*var\(--muxui-semantic-content-link\)/u);
   assert.match(css, /\.muxui-autocomplete__option\[aria-selected='true'\][\s\S]*var\(--muxui-semantic-content-link\)/u);
-  assert.match(css, /\.muxui-breadcrumbs__item\[data-muxui-state-current\][\s\S]*font-weight: var\(--muxui-semantic-typography-label-weight\)/u);
+  assert.match(css, /\.muxui-breadcrumbs__item\[data-muxui-state-current\][\s\S]*font-weight: var\(--muxui-semantic-typography-strong-font-weight\)/u);
   assert.match(css, /\.muxui-breadcrumbs__item\[data-muxui-state-disabled\]:not\(\[data-muxui-state-current\]\)[^}]*color: var\(--muxui-semantic-content-default\)/u);
   assert.doesNotMatch(css, /\.muxui-breadcrumbs__item\[data-muxui-state-disabled\][^}]*opacity:/u);
 

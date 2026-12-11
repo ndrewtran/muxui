@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { canonicalJson } from '../src/canonical-json.mjs';
 import {
-  CANDIDATE_PUBLISH_CONFIG,
+  candidatePublishConfig,
+  channelReadme,
   descriptorExports,
   findDescriptorExportProblems,
   findPackedPackageProblems,
+  readmeChannelProblem,
   rewritePackedManifest,
   siblingRange,
   stampDescriptorProvenance,
@@ -16,12 +19,18 @@ import {
 import {
   candidateFileNames,
   candidateVersionProblem,
+  compareVersions,
   parseReleaseVersions,
   readPublishSet,
   readSourceVersions,
+  releaseChannel,
+  releaseDistTag,
+  rendererVersionRange,
   tarballFileName,
   validatePublishSet,
+  versionBoundsProblem,
 } from '../src/release-set.mjs';
+import { fixForwardVersion, parseCandidate } from '../src/npm-publication.mjs';
 import { caretAllows } from '../src/release-manifest.mjs';
 
 const repositoryRoot = resolve(import.meta.dirname, '../../../..');
@@ -31,6 +40,11 @@ const sourceManifest = (entry) => JSON.parse(readFileSync(resolve(repositoryRoot
 const entryOf = (name) => publishSet.packages.find((entry) => entry.name === name);
 const revision = 'a'.repeat(40);
 const firstRelease = 'MUXUI_RELEASE_VERSIONS=@muxui/schema=0.6.0-rc.1,@muxui/catalog=3.0.0-rc.1,@muxui/tooling=1.1.0-rc.1,@muxui/react=0.1.0-rc.5'.split('=').slice(1).join('=');
+// The two non-rc sets a release may name: every package at 0.0.1 (below every published version), and each at its
+// source base version.
+const lowRelease = '@muxui/schema=0.0.1,@muxui/catalog=0.0.1,@muxui/tooling=0.0.1,@muxui/react=0.0.1';
+const baseRelease = '@muxui/schema=0.6.0,@muxui/catalog=3.0.0,@muxui/tooling=1.1.0,@muxui/react=0.1.0';
+const semver = createRequire(resolve(repositoryRoot, 'packages/tooling/package.json'))('semver');
 
 test('the publish set is schema, catalog, tooling, React, in that order, along the declared edges', () => {
   assert.deepEqual(publishSet.packages.map(({ name }) => name), ['@muxui/schema', '@muxui/catalog', '@muxui/tooling', '@muxui/react']);
@@ -67,7 +81,8 @@ test('a release gives every member of the set an rc of its source version, or de
   rejects(firstRelease.replace(',@muxui/react=0.1.0-rc.5', ''), /@muxui\/react needs a version/u);
   rejects(`${firstRelease},@muxui/tokens=2.0.0-rc.1`, /@muxui\/tokens is not in the publish set/u);
   rejects(`${firstRelease},@muxui/schema=0.6.0-rc.2`, /@muxui\/schema is listed twice/u);
-  rejects(firstRelease.replace('0.6.0-rc.1', '0.6.0'), /@muxui\/schema: "0\.6\.0" is not an rc version/u);
+  // A non-rc version among rc ones mixes the channels.
+  rejects(firstRelease.replace('0.6.0-rc.1', '0.6.0'), /a release is all rc or all non-rc; 0\.6\.0, 3\.0\.0-rc\.1, 1\.1\.0-rc\.1, 0\.1\.0-rc\.5 mixes them/u);
   rejects(firstRelease.replace('0.6.0-rc.1', '0.7.0-rc.1'), /not a prerelease of the source version 0\.6\.0/u);
   rejects(firstRelease.replace('3.0.0-rc.1', '3.0.0-rc.0'), /@muxui\/catalog: "3\.0\.0-rc\.0" is not an rc version/u);
   rejects(firstRelease.replace('0.1.0-rc.5', '0.2.0-rc.1'), /@muxui\/react: 0\.2\.0-rc\.1 is not a prerelease of the source version 0\.1\.0-alpha\.0/u);
@@ -84,7 +99,11 @@ test('every release publishes every member: an empty or missing version is refus
   const run = (environment) => spawnSync(process.execPath, [resolve(import.meta.dirname, '../src/release-set.mjs'), 'validate-versions'], { encoding: 'utf8', env: { PATH: process.env.PATH, ...environment } });
   const accepted = run({ MUXUI_RELEASE_VERSIONS: firstRelease });
   assert.equal(accepted.status, 0);
-  assert.equal(accepted.stdout, '@muxui/schema 0.6.0-rc.1\n@muxui/catalog 3.0.0-rc.1\n@muxui/tooling 1.1.0-rc.1\n@muxui/react 0.1.0-rc.5\n');
+  assert.equal(accepted.stdout, '@muxui/schema 0.6.0-rc.1\n@muxui/catalog 3.0.0-rc.1\n@muxui/tooling 1.1.0-rc.1\n@muxui/react 0.1.0-rc.5\ndist-tag next\n');
+  const nonRc = run({ MUXUI_RELEASE_VERSIONS: lowRelease });
+  assert.equal(nonRc.status, 0);
+  assert.equal(nonRc.stdout, '@muxui/schema 0.0.1\n@muxui/catalog 0.0.1\n@muxui/tooling 0.0.1\n@muxui/react 0.0.1\ndist-tag latest\n');
+  assert.match(run({ MUXUI_RELEASE_VERSIONS: lowRelease.replace('@muxui/react=0.0.1', '@muxui/react=0.1.0-rc.8') }).stdout, /^::error title=Invalid release versions::P2_1_RELEASE_VERSIONS_INVALID: a release is all rc or all non-rc/u);
   assert.match(run({ MUXUI_RELEASE_VERSIONS: firstRelease.replace('@muxui/schema=0.6.0-rc.1', '@muxui/schema=') }).stdout, /^::error title=Invalid release versions::P2_1_RELEASE_VERSIONS_INVALID: @muxui\/schema needs a version/u);
   assert.match(run({}).stdout, /MUXUI_RELEASE_VERSIONS is not set/u);
 });
@@ -107,6 +126,144 @@ test('the candidate set satisfies its own sibling ranges', () => {
   // `^3.0.0-rc.1` admits later builds of the line and not the prerelease line of the next minor.
   assert.equal(caretAllows('^3.0.0-rc.1', '3.0.0-rc.2'), true);
   assert.equal(caretAllows('^3.0.0-rc.1', '3.1.0-rc.1'), false);
+});
+
+test('a non-rc release gives every member an explicit plain X.Y.Z, whatever its source version, and publishes to latest', () => {
+  assert.deepEqual([...parseReleaseVersions(lowRelease, publishSet, sourceVersions)], [['@muxui/schema', '0.0.1'], ['@muxui/catalog', '0.0.1'], ['@muxui/tooling', '0.0.1'], ['@muxui/react', '0.0.1']]);
+  assert.deepEqual([...parseReleaseVersions(baseRelease, publishSet, sourceVersions).values()], ['0.6.0', '3.0.0', '1.1.0', '0.1.0']);
+  assert.deepEqual(releaseDistTag(parseReleaseVersions(lowRelease, publishSet, sourceVersions)), { distTag: 'latest' });
+  assert.deepEqual(releaseDistTag(parseReleaseVersions(firstRelease, publishSet, sourceVersions)), { distTag: 'next' });
+  const rejects = (text, pattern) => assert.throws(() => parseReleaseVersions(text, publishSet, sourceVersions), pattern);
+  // rc and non-rc never mix, in either direction, and a non-rc version is a plain semantic version.
+  rejects(lowRelease.replace('@muxui/react=0.0.1', '@muxui/react=0.1.0-rc.8'), /P2_1_RELEASE_VERSIONS_INVALID: a release is all rc or all non-rc/u);
+  rejects(baseRelease.replace('@muxui/catalog=3.0.0', '@muxui/catalog=3.0.0-rc.3'), /a release is all rc or all non-rc/u);
+  for (const bad of ['0.01.1', '1.0', '1.0.0.0', 'v1.0.0', '1.0.0-beta.1', '1.0.0+build', ' 1.0.0']) {
+    rejects(lowRelease.replace('@muxui/tooling=0.0.1', `@muxui/tooling=${bad}`), /@muxui\/tooling: .* is not an rc version \(1\.1\.0-rc\.N, N >= 1\) or a non-rc release \(X\.Y\.Z\)/u);
+  }
+  assert.equal(candidateVersionProblem('0.0.1', '0.1.0-alpha.0'), null);
+  assert.equal(releaseChannel('0.1.0-rc.3'), 'rc');
+  assert.equal(releaseChannel('0.0.1'), 'non-rc');
+  assert.equal(releaseChannel('0.1.0-alpha.0'), null);
+  assert.match(releaseDistTag(new Map([['a', '0.0.1'], ['b', '0.1.0-alpha.0']])).problem, /every version must be an rc/u);
+  // Semantic-version precedence, as the preflight's lower-than notice reads it.
+  assert.ok(compareVersions('0.0.1', '0.1.0-rc.7') < 0);
+  assert.ok(compareVersions('0.1.0', '0.1.0-rc.7') > 0);
+  assert.ok(compareVersions('0.1.0-rc.10', '0.1.0-rc.9') > 0);
+  assert.equal(compareVersions('3.0.0', '3.0.0'), 0);
+});
+
+test('a non-rc candidate manifest carries latest, siblings at the set\'s versions, and passes the pack audit', () => {
+  for (const text of [lowRelease, baseRelease]) {
+    const versions = parseReleaseVersions(text, publishSet, sourceVersions);
+    for (const entry of publishSet.packages) {
+      const { source, packed } = packedFrom(entry, versions);
+      assert.deepEqual(packed.publishConfig, { access: 'public', tag: 'latest', registry: 'https://registry.npmjs.org' }, entry.name);
+      assert.equal(packed.version, versions.get(entry.name));
+      for (const edge of entry.runtimeEdges) {
+        assert.equal(packed.dependencies[edge], `^${versions.get(edge)}`);
+        assert.ok(caretAllows(packed.dependencies[edge], versions.get(edge)) && semver.satisfies(versions.get(edge), packed.dependencies[edge]), `${entry.name} > ${edge}`);
+      }
+      assert.deepEqual(findPackedPackageProblems({ entry, source, packed, entries: entriesFor(source, packed), versions, sourceRevision: revision }), [], entry.name);
+      // A tarball that would publish to next, or to no tag, is not this release's candidate.
+      for (const tag of ['next', undefined]) {
+        const retagged = { ...packed, publishConfig: { ...packed.publishConfig, tag } };
+        assert.deepEqual(findPackedPackageProblems({ entry, source, packed: retagged, entries: entriesFor(source, retagged), versions, sourceRevision: revision }).map(({ code }) => code), ['P2_1_PACK_MANIFEST_DRIFT'], `${entry.name} ${tag}`);
+      }
+      // npm publishes to a top-level `tag` ahead of publishConfig.tag: packing strips one, and the audit refuses a tarball
+      // that carries one, whatever it names.
+      assert.equal(Object.hasOwn(rewritePackedManifest({ packed: { ...packed, tag: 'next' }, entry, versions, sourceRevision: revision }), 'tag'), false, entry.name);
+      for (const tag of ['next', 'latest']) {
+        const shadowed = { ...packed, tag };
+        const problems = findPackedPackageProblems({ entry, source, packed: shadowed, entries: entriesFor(source, shadowed), versions, sourceRevision: revision });
+        assert.deepEqual(problems.map(({ code }) => code), ['P2_1_PACK_MANIFEST_DRIFT'], `${entry.name} ${tag}`);
+        assert.match(problems[0].detail, /a top-level tag .* is packed; npm would publish to it instead of publishConfig\.tag/u);
+      }
+    }
+  }
+  assert.throws(() => candidatePublishConfig(new Map([['@muxui/schema', '0.0.1'], ['@muxui/react', '0.1.0-rc.2']])), /P2_1_RELEASE_VERSIONS_INVALID: a release is all rc or all non-rc/u);
+});
+
+test('the catalog\'s React range admits the React version of every release set the validators accept', () => {
+  // Every React version a release may name: rc builds of the pinned 0.1.0 base, and plain versions of every shape.
+  const parts = [0, 1, 2, 9, 10];
+  const candidates = [
+    ...[1, 2, 7, 12].map((rc) => `0.1.0-rc.${rc}`),
+    ...parts.flatMap((major) => parts.flatMap((minor) => parts.map((patch) => `${major}.${minor}.${patch}`))),
+  ];
+  let accepted = 0;
+  for (const react of candidates) {
+    const others = releaseChannel(react) === 'rc' ? firstRelease.replace(',@muxui/react=0.1.0-rc.5', '') : lowRelease.replace(',@muxui/react=0.0.1', '');
+    const versions = parseReleaseVersions(`${others},@muxui/react=${react}`, publishSet, sourceVersions);
+    const range = rendererVersionRange(versions.get('@muxui/react'));
+    assert.ok(caretAllows(range, react), `${range} admits ${react}`);
+    assert.ok(semver.satisfies(react, range), `node-semver: ${range} admits ${react}`);
+    accepted += 1;
+  }
+  assert.equal(accepted, candidates.length);
+  // The rc path keeps the minor line from the first prerelease, as the source version names it; a non-rc release names
+  // itself, which under 0.0.z admits only that version.
+  assert.equal(rendererVersionRange(sourceVersions.get('@muxui/react')), '^0.1.0-0');
+  assert.equal(rendererVersionRange('0.1.0-rc.7'), '^0.1.0-0');
+  assert.equal(rendererVersionRange('0.0.1'), '^0.0.1');
+  assert.equal(semver.satisfies('0.0.2', '^0.0.1'), false);
+  assert.equal(rendererVersionRange('0.1.0'), '^0.1.0');
+  assert.equal(semver.satisfies('0.1.0', '^0.1.0-0'), true, 'the source-base set would also pass the rc range');
+});
+
+test('a release version stays within the numbers its caret range, its resolver, and the release after it can represent', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  const withReact = (react) => `${lowRelease.replace(',@muxui/react=0.0.1', '')},@muxui/react=${react}`;
+  // At each position the caret or the fix-forward bumps, max - 1 is the last number a release may name.
+  for (const [accepted, refused] of [
+    [`${max - 1}.0.0`, `${max}.0.0`],
+    [`0.${max - 1}.0`, `0.${max}.0`],
+    [`0.0.${max - 1}`, `0.0.${max}`],
+    [`1.0.${max - 1}`, `1.0.${max}`],
+  ]) {
+    const versions = parseReleaseVersions(withReact(accepted), publishSet, sourceVersions);
+    const range = rendererVersionRange(versions.get('@muxui/react'));
+    assert.ok(caretAllows(range, accepted), `${range} admits ${accepted}`);
+    assert.ok(semver.satisfies(accepted, range), `node-semver: ${range} admits ${accepted}`);
+    assert.ok(Number.isSafeInteger(Number(fixForwardVersion(accepted).split('.')[2])), `the release after ${accepted}`);
+
+    assert.match(versionBoundsProblem(refused), /is out of range: its caret upper bound and the release after it must stay within 9007199254740991/u, refused);
+    assert.throws(() => parseReleaseVersions(withReact(refused), publishSet, sourceVersions), /P2_1_RELEASE_VERSIONS_INVALID: @muxui\/react: .* is out of range/u, refused);
+    assert.throws(() => parseCandidate('@muxui/react', refused), /is out of range/u, refused);
+    assert.throws(() => rendererVersionRange(refused), /CATALOG_RENDERER_VERSION_INVALID: .* is out of range/u, refused);
+  }
+  // The version the review found: node-semver, and so the installed resolver, rejects its own caret range, and so does the
+  // manifest's caret check now.
+  assert.equal(semver.satisfies(`${max}.0.0`, `^${max}.0.0`), false);
+  assert.throws(() => caretAllows(`^${max}.0.0`, `${max}.0.0`), /P2_1_RANGE_UNSUPPORTED: \^9007199254740991\.0\.0 has no upper bound/u);
+  assert.throws(() => caretAllows('^1.0.0', `${max + 2}.0.0`), /P2_1_VERSION_UNSUPPORTED/u);
+  // A number the caret does not bump may reach max; past it, nothing is representable.
+  assert.equal(versionBoundsProblem(`1.${max}.0`), null);
+  assert.ok(caretAllows(`^1.${max}.0`, `1.${max}.0`) && semver.satisfies(`1.${max}.0`, `^1.${max}.0`));
+  assert.match(versionBoundsProblem('99999999999999999999.0.0'), /is out of range/u);
+  // An rc's next rc must be representable too.
+  assert.match(candidateVersionProblem(`0.1.0-rc.${max}`, '0.1.0-alpha.0'), /is out of range/u);
+  assert.equal(candidateVersionProblem(`0.1.0-rc.${max - 1}`, '0.1.0-alpha.0'), null);
+});
+
+test('the packed README installs from the dist-tag its release publishes to', () => {
+  for (const { name, path } of publishSet.packages) {
+    const source = readFileSync(resolve(repositoryRoot, path, 'README.md'), 'utf8');
+    // The repository's READMEs install from the rc channel and name both channels, and an rc release packs them unchanged.
+    assert.equal(channelReadme(source, { name, distTag: 'next' }), source, name);
+    assert.equal(readmeChannelProblem(source, { name, distTag: 'next' }), null, name);
+    assert.doesNotMatch(source, /ships only as|points `latest` at|is a prerelease/u, name);
+    assert.match(source.replace(/\s+/gu, ' '), /non-rc releases ship on `latest`/u, name);
+    assert.match(readmeChannelProblem(source, { name, distTag: 'latest' }), /still installs from or describes the next dist-tag/u, name);
+    const latest = channelReadme(source, { name, distTag: 'latest' });
+    assert.equal(readmeChannelProblem(latest, { name, distTag: 'latest' }), null, name);
+    assert.doesNotMatch(latest, /@next|prerelease on the `next`|ships only as/u, name);
+    assert.match(latest, new RegExp(`pnpm add (?:-D )?${name.replace('/', '\\/')}\\s`, 'u'), name);
+    assert.match(latest, /non-rc release on the `latest` dist-tag/u, name);
+    assert.match(readmeChannelProblem(latest, { name, distTag: 'next' }), /does not install/u, name);
+  }
+  // A README without the rc guidance it replaces fails the pack instead of shipping stale guidance.
+  assert.throws(() => channelReadme('# @muxui/schema\n', { name: '@muxui/schema', distTag: 'latest' }), /P2_1_PACK_GUIDANCE_INVALID/u);
+  assert.throws(() => channelReadme('x', { name: '@muxui/schema', distTag: 'beta' }), /P2_1_PACK_GUIDANCE_INVALID/u);
 });
 
 // The tarball `pnpm pack` writes for a source manifest: publishConfig.exports applied, workspace specifiers exact.
@@ -149,7 +306,7 @@ test('E-P2.1-01 every candidate manifest passes the pack audit: public entries, 
   assert.equal(packed.version, '1.1.0-rc.1');
   assert.equal(packed.private, false);
   assert.equal(packed.gitHead, revision);
-  assert.deepEqual(packed.publishConfig, CANDIDATE_PUBLISH_CONFIG);
+  assert.deepEqual(packed.publishConfig, { access: 'public', tag: 'next', registry: 'https://registry.npmjs.org' });
   for (const field of ['scripts', 'devDependencies']) assert.equal(Object.hasOwn(packed, field), false, field);
 });
 

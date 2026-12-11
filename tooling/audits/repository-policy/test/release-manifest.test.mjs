@@ -187,6 +187,43 @@ test('contracts and publication are recomputed, not trusted', () => {
   assert.throws(() => manifestOf(artifactsOf(schema)), /P2_1_MANIFEST_CONTRACT_MISMATCH: @muxui\/schema declares schema 4\.1\.0 and query API 3\.0\.0/u);
 });
 
+test('a non-rc tuple publishes to latest: the manifest records it, and a tarball or record naming another tag fails', () => {
+  for (const at of ['0.0.1', null]) {
+    const versions = at ? Object.fromEntries(publishSet.packages.map(({ name }) => [name, at])) : { '@muxui/schema': '0.6.0', '@muxui/catalog': '3.0.0', '@muxui/tooling': '1.1.0', '@muxui/react': '0.1.0' };
+    const tuple = tupleFixture({ versions });
+    const artifacts = artifactsOf(tuple);
+    const manifest = manifestOf(artifacts);
+    assert.deepEqual(manifest.publication, { registry: 'https://registry.npmjs.org', distTag: 'latest', order: publishSet.packages.map(({ name }) => name) });
+    // The catalog's binding range is derived from the React version of the set, and admits it.
+    const catalogPackage = JSON.parse(readArchive(artifacts.get('@muxui/catalog')).get('package/generated/catalog-package.json'));
+    assert.equal(catalogPackage.releaseManifest.bindings[0].versionRange, `^${versions['@muxui/react']}`);
+    verify(manifest, artifacts);
+    // The manifest's dist-tag is recomputed from the tarballs, so a forged one fails even with a recomputed digest.
+    assert.throws(() => verify(redigest({ ...manifest, publication: { ...manifest.publication, distTag: 'next' } }), artifacts), /P2_1_MANIFEST_RECORD_MISMATCH: the recorded publication/u);
+    assert.throws(() => verify({ ...manifest, publication: { ...manifest.publication, distTag: 'next' } }, artifacts), /P2_1_MANIFEST_DIGEST_MISMATCH/u);
+  }
+  // Every tarball must carry the dist-tag its versions publish to.
+  const retagged = tupleFixture({ versions: Object.fromEntries(publishSet.packages.map(({ name }) => [name, '0.0.1'])) });
+  retagged.files['@muxui/tooling']['package.json'].publishConfig = { ...retagged.files['@muxui/tooling']['package.json'].publishConfig, tag: 'next' };
+  const artifacts = artifactsOf(retagged);
+  assert.throws(() => verify(manifestOf(artifacts), artifacts), /P2_1_MANIFEST_DIST_TAG_MISMATCH: @muxui\/tooling carries the dist-tag next, not latest/u);
+  // npm publishes to a top-level `tag` ahead of publishConfig.tag and `--tag`, so a tarball carrying one is refused, even
+  // one whose publishConfig.tag is right.
+  for (const tag of ['next', 'latest']) {
+    const shadowed = tupleFixture({ versions: Object.fromEntries(publishSet.packages.map(({ name }) => [name, '0.0.1'])) });
+    shadowed.files['@muxui/schema']['package.json'].tag = tag;
+    const shadowedArtifacts = artifactsOf(shadowed);
+    assert.throws(() => verify(manifestOf(shadowedArtifacts), shadowedArtifacts), new RegExp(`P2_1_MANIFEST_DIST_TAG_MISMATCH: @muxui\\/schema carries a top-level tag "${tag}", which npm would publish to instead of latest`, 'u'), tag);
+  }
+  // A React range that does not admit the set's React version breaks compatibility, as the catalog's rc range would for 0.0.1.
+  const stale = tupleFixture({ versions: Object.fromEntries(publishSet.packages.map(({ name }) => [name, '0.0.1'])), reactRange: '^0.1.0-0' });
+  const staleArtifacts = artifactsOf(stale);
+  assert.throws(() => verify(manifestOf(staleArtifacts), staleArtifacts), /P2_1_MANIFEST_COMPATIBILITY_BROKEN: @muxui\/react: .*range \^0\.1\.0-0 does not admit 0\.0\.1/u);
+  // A set that mixes rc and non-rc has no dist-tag at all.
+  const mixed = tupleFixture({ versions: { '@muxui/tooling': '1.1.0' } });
+  assert.throws(() => manifestOf(artifactsOf(mixed)), /P2_1_RELEASE_VERSIONS_INVALID: a release is all rc or all non-rc/u);
+});
+
 test('E-P2.1-03 the committed sources a release reads must be committed and readable', () => {
   const { artifacts, manifest } = honest();
   const missing = committedStore();
@@ -291,14 +328,19 @@ test('E-P2.1-02 the verifier requires the catalog\'s renderer descriptor at its 
 
 // ---- the installed candidate set ----
 
-test('the installed candidate set is prereleases, the catalog version is catalogVersion, and tooling admits the catalog', () => {
+test('the installed candidate set is on one channel, the catalog version is catalogVersion, and tooling admits the catalog', () => {
   const versions = new Map([['@muxui/schema', '0.6.0-rc.1'], ['@muxui/catalog', '2.1.0-rc.1'], ['@muxui/tooling', '1.1.0-rc.1'], ['@muxui/react', '0.1.0-rc.5']]);
   const good = { versions, installed: new Map(versions), toolingCatalogRange: '^2.1.0-rc.1', catalogVersion: '2.1.0-rc.1' };
   assert.deepEqual(findCandidateSetProblems(good), []);
   const problems = (change) => findCandidateSetProblems({ ...good, ...change });
   assert.match(problems({ installed: new Map([...versions, ['@muxui/schema', '0.6.0']]) })[0], /@muxui\/schema installs 0\.6\.0, not the candidate/u);
-  const stable = new Map([...versions, ['@muxui/tooling', '1.1.0']]);
-  assert.match(problems({ versions: stable, installed: stable })[0], /@muxui\/tooling@1\.1\.0 is not an rc prerelease/u);
+  const mixed = new Map([...versions, ['@muxui/tooling', '1.1.0']]);
+  assert.match(problems({ versions: mixed, installed: mixed })[0], /@muxui\/tooling@1\.1\.0 is not on the release's rc channel with @muxui\/react@0\.1\.0-rc\.5/u);
+  // A non-rc set is all non-rc, and its own sibling range admits the catalog.
+  const nonRc = new Map([['@muxui/schema', '0.0.1'], ['@muxui/catalog', '0.0.1'], ['@muxui/tooling', '0.0.1'], ['@muxui/react', '0.0.1']]);
+  assert.deepEqual(findCandidateSetProblems({ versions: nonRc, installed: new Map(nonRc), toolingCatalogRange: '^0.0.1', catalogVersion: '0.0.1' }), []);
+  const rcAmongNonRc = new Map([...nonRc, ['@muxui/schema', '0.6.0-rc.4']]);
+  assert.match(findCandidateSetProblems({ versions: rcAmongNonRc, installed: rcAmongNonRc, toolingCatalogRange: '^0.0.1', catalogVersion: '0.0.1' })[0], /@muxui\/schema@0\.6\.0-rc\.4 is not on the release's non-rc channel/u);
   assert.match(problems({ catalogVersion: '2.1.0' })[0], /declares catalogVersion 2\.1\.0/u);
   // Under node-semver a plain range admits a prerelease only of its own base version.
   assert.match(problems({ toolingCatalogRange: '^2.1.0-rc.2' })[0], /does not admit 2\.1\.0-rc\.1/u);

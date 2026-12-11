@@ -1,40 +1,36 @@
-/* A compact swatch grid: a round colour with its name under it, four to a row, under small uppercase group headings. */
+/* A compact swatch grid: a round colour with its name under it, four to a row. The radio group is a subgrid of the root
+   across the preset rows, and the Random toggle, outside the group so arrow keys never reach it, takes the cell after the
+   last preset in the same rows (theme-picker.ts places both). */
 .muxui-theme-picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--muxui-semantic-layout-action-gap);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--muxui-semantic-layout-dense-gap);
   box-sizing: border-box;
   min-inline-size: 0;
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
-  font-size: var(--muxui-semantic-typography-badge-size);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  font-size: var(--muxui-semantic-typography-text-xs-font-size);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
-.muxui-theme-picker__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--muxui-semantic-layout-tight-gap);
-}
-
-/* The label token is `normal`, so the tracking is set here. */
-.muxui-theme-picker__heading {
-  padding-inline: var(--muxui-semantic-layout-utility-inset);
-  color: var(--muxui-semantic-content-muted);
-  font-size: var(--muxui-semantic-typography-badge-size);
-  font-weight: var(--muxui-semantic-typography-text-font-weight);
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.muxui-theme-picker__grid {
+.muxui-theme-picker__presets {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--muxui-semantic-layout-dense-gap);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
 }
 
-.muxui-theme-picker__option {
+.muxui-theme-picker__random {
+  align-self: stretch;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.muxui-theme-picker__option,
+.muxui-theme-picker__random {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -48,15 +44,6 @@
   transition:
     color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),
     background-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
-}
-
-/* Random is a full-width row of its own, with the glyph where a preset has its colour. */
-.muxui-theme-picker__option--random {
-  flex-direction: row;
-  gap: var(--muxui-semantic-layout-action-gap);
-  padding: var(--muxui-semantic-layout-inset-tiny) var(--muxui-semantic-layout-inset-medium);
-  font-size: var(--muxui-semantic-typography-label-xs-font-size);
-  text-align: start;
 }
 
 /* A round colour. The selection ring is its ::after, so the ring can keep a gap and the swatch keeps its edge. */
@@ -98,8 +85,24 @@
   }
 }
 
-.muxui-theme-picker__option--random .muxui-theme-picker__swatch {
+.muxui-theme-picker__random .muxui-theme-picker__swatch {
   background-color: var(--muxui-semantic-surface-subtle);
+  transition:
+    color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),
+    background-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),
+    border-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
+}
+
+/* Random on fills its swatch with the strong fill, the colour of strong content, with the glyph in the on-solid colour,
+   which matches the surface around it. It has no ring: the ring marks the preset it rolled. */
+.muxui-theme-picker__random[data-muxui-state-selected] {
+  color: var(--muxui-semantic-content-strong);
+}
+
+.muxui-theme-picker__random[data-muxui-state-selected] .muxui-theme-picker__swatch {
+  border-color: var(--muxui-semantic-surface-strong);
+  background-color: var(--muxui-semantic-surface-strong);
+  color: var(--muxui-semantic-content-on-solid);
 }
 
 .muxui-theme-picker__name {
@@ -108,8 +111,9 @@
 }
 
 /* A translucent overlay, so the hover darkens (or, in dark, lightens) the panel and theme beneath instead of painting a patch. */
-.muxui-theme-picker__option[data-muxui-state-hovered] {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
+.muxui-theme-picker__option[data-muxui-state-hovered],
+.muxui-theme-picker__random[data-muxui-state-hovered] {
+  background-color: var(--muxui-semantic-action-neutral-background);
 }
 
 .muxui-theme-picker__option[data-muxui-state-selected] {
@@ -121,12 +125,14 @@
   transform: none;
 }
 
-.muxui-theme-picker__option[data-muxui-state-focus-visible] {
+.muxui-theme-picker__option[data-muxui-state-focus-visible],
+.muxui-theme-picker__random[data-muxui-state-focus-visible] {
   outline: 2px solid var(--muxui-semantic-focus-ring);
   outline-offset: 2px;
 }
 
-.muxui-theme-picker__option[data-muxui-state-disabled] {
+.muxui-theme-picker__option[data-muxui-state-disabled],
+.muxui-theme-picker__random[data-muxui-state-disabled] {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -139,8 +145,16 @@
     border-color: CanvasText;
   }
 
-  .muxui-theme-picker__option--random .muxui-theme-picker__swatch {
+  .muxui-theme-picker__random .muxui-theme-picker__swatch {
     forced-color-adjust: auto;
+  }
+
+  /* Random on is a CanvasText fill with a Canvas glyph, as it is a strong fill with a surface glyph otherwise. */
+  .muxui-theme-picker__random[data-muxui-state-selected] .muxui-theme-picker__swatch {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background-color: CanvasText;
+    color: Canvas;
   }
 
   .muxui-theme-picker__swatch::after {
@@ -149,23 +163,29 @@
     box-shadow: none;
   }
 
-  .muxui-theme-picker__option[data-muxui-state-focus-visible] {
+  .muxui-theme-picker__option[data-muxui-state-focus-visible],
+  .muxui-theme-picker__random[data-muxui-state-focus-visible] {
     outline-color: Highlight;
   }
 
-  .muxui-theme-picker__option[data-muxui-state-disabled] {
+  .muxui-theme-picker__option[data-muxui-state-disabled],
+  .muxui-theme-picker__random[data-muxui-state-disabled] {
     color: GrayText;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .muxui-theme-picker__option,
+  .muxui-theme-picker__random,
+  .muxui-theme-picker__random .muxui-theme-picker__swatch,
   .muxui-theme-picker__swatch::after {
     transition: none;
   }
 }
 
-:where([data-muxui-motion='reduced']) .muxui-theme-picker__option,
-:where([data-muxui-motion='reduced']) .muxui-theme-picker__swatch::after {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-theme-picker__option,
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-theme-picker__random,
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-theme-picker__random .muxui-theme-picker__swatch,
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-theme-picker__swatch::after {
   transition: none;
 }

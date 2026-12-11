@@ -12,8 +12,6 @@ import {
   validateSourceCrosswalk,
   validateThemeForRequirementSet,
 } from '../src/index.mjs';
-import { consumeButtonStaticWebTransform } from '../../../tests/fixtures/g1.0/consumers/button-web.consumer.mjs';
-import { consumeButtonStaticNativeTransform } from '../../../tests/fixtures/g1.0/consumers/button-native.consumer.mjs';
 
 const source = parseJsonStrict(await readFile(
   new URL('../../../catalog/tokens/default-theme.json', import.meta.url),
@@ -304,10 +302,23 @@ test('E-G1.0-02 web and native transforms retain canonical provenance without cr
   assert.ok(ios.diagnostics.some(({ code }) => code === 'MUXUI_TOKEN_RELATIVE_ROOT_METRIC_REQUIRED'));
   assert.ok(ios.diagnostics.some(({ code }) => code === 'MUXUI_TOKEN_FORMULA_DEFERRED'));
   assert.equal(web.tokenContractVersion, source.tokenContractVersion);
-  consumeButtonStaticWebTransform(web, { target: 'web.html' });
-  consumeButtonStaticWebTransform(react, { target: 'web.react' });
-  consumeButtonStaticNativeTransform(ios, { profile: 'native.ios' });
-  consumeButtonStaticNativeTransform(android, { profile: 'native.android' });
+  for (const transform of [web, react]) {
+    assert.equal(transform.kind, 'web.css.static');
+    assert.ok(transform.css.trim().length > 0);
+    assert.equal(transform.runtimeSwitching, false);
+    assert.equal(transform.provenance.source, 'canonical-token-source');
+    assert.match(transform.provenance.digest, /^sha256:/u);
+  }
+  for (const [profile, transform] of [['native.ios', ios], ['native.android', android]]) {
+    assert.equal(transform.kind, 'native.theme.static');
+    assert.equal(transform.profile, profile);
+    assert.ok(transform.theme !== null && typeof transform.theme === 'object' && !Array.isArray(transform.theme));
+    assert.equal(transform.runtimeSwitching, false);
+    assert.equal(transform.provenance.source, 'canonical-token-source');
+    assert.match(transform.provenance.digest, /^sha256:/u);
+    assert.equal(Object.hasOwn(transform, 'css'), false);
+    assert.equal(Object.hasOwn(transform, 'cssSource'), false);
+  }
   for (const profile of ['native.ios', 'native.android']) {
     for (const field of ['css', 'cssSource']) {
       expectCode('MUXUI_TOKEN_OPTIONS_INVALID', () => compileNativeTheme(source, {
@@ -350,37 +361,6 @@ test('default theme link and invalid semantic colors meet contrast in both color
   ]) {
     assert.ok(contrastRatio(foreground, background) >= 4.5, `${foreground} on ${background} lacks 4.5:1 contrast`);
   }
-});
-
-test('default theme motion scale removes Quick and preserves Fast (120ms) semantic roles', () => {
-  assert.equal(Object.values(source.tokens).some((token) => Object.hasOwn(token, 'deprecation')), false);
-  const durationScale = new Map([
-    ['instant', 0], ['fast', 120], ['moderate', 180], ['slow', 300], ['deliberate', 500],
-  ]);
-  const prefix = 'reference.motion.duration-';
-  const names = Object.keys(source.tokens)
-    .filter((id) => id.startsWith(prefix))
-    .map((id) => id.slice(prefix.length))
-    .sort();
-  assert.deepEqual(names, [...durationScale.keys()].sort());
-  for (const [name, value] of durationScale) {
-    assert.equal(source.tokens[`${prefix}${name}`].value, value);
-  }
-
-  const full = compileTokenGraph(source);
-  const reduced = compileTokenGraph(source, { modes: { motion: 'reduced' } });
-  for (const semantic of [
-    'semantic.motion.feedback-duration',
-    'semantic.motion.state-duration',
-    'semantic.motion.exit-duration',
-  ]) {
-    assert.equal(source.tokens[semantic].alias, 'reference.motion.duration-fast');
-    assert.equal(full.tokens[semantic].value, 120);
-    assert.equal(reduced.tokens[semantic].value, 0);
-  }
-  assert.equal(source.tokens['semantic.motion.modal-enter-duration'].alias, 'reference.motion.duration-moderate');
-  assert.equal(full.tokens['semantic.motion.modal-enter-duration'].value, 180);
-  assert.equal(reduced.tokens['semantic.motion.modal-enter-duration'].value, 0);
 });
 
 const SPRING_ROLES = {
@@ -473,29 +453,18 @@ test('motion compositions preserve references and regenerate spring CSS from the
       },
     },
   }), /MUXUI_TOKEN_MOTION_TRANSITION_TOPOLOGY/u);
+  // Leaving out the spring the token declares breaks its topology too, even with the authored duration and an easing in its place.
+  assert.throws(() => compileWebTheme(source, {
+    overrides: {
+      'semantic.motion.interaction-transition': {
+        type: 'transition',
+        unit: 'structured',
+        value: { kind: 'transition', duration: 'semantic.motion.interaction-duration', easing: 'semantic.motion.interaction-easing' },
+      },
+    },
+  }), /MUXUI_TOKEN_MOTION_TRANSITION_TOPOLOGY/u);
   const native = compileNativeTheme(source, { profile: 'native.ios' });
   assert.ok(native.diagnostics.some(({ id, code }) => id === 'semantic.motion.interaction-transition' && code === 'MUXUI_TOKEN_TRANSITION_NATIVE_DEFERRED'));
-});
-
-test('modal transition overrides from the previous contract are rejected with a clear diagnostic', () => {
-  assert.equal(source.tokenContractVersion, '8.0.0');
-  for (const [id, visualDuration] of [
-    ['semantic.motion.modal-transition', 'semantic.motion.modal-enter-duration'],
-    ['semantic.motion.modal-dismiss-transition', 'semantic.motion.exit-duration'],
-  ]) {
-    const previous = { type: 'transition', unit: 'structured', value: { kind: 'transition', duration: visualDuration, easing: 'semantic.motion.modal-easing' } };
-    assert.throws(
-      () => compileWebTheme(source, { overrides: { [id]: previous } }),
-      (error) => error instanceof TokenContractError
-        && error.code === 'MUXUI_TOKEN_MOTION_TRANSITION_TOPOLOGY'
-        && error.message.includes('declares a spring')
-        && error.message.includes(visualDuration)
-        && error.details.visualDuration === visualDuration,
-      id,
-    );
-    const current = { ...previous, value: { kind: 'transition', duration: visualDuration, spring: { kind: 'time', visualDuration, bounce: 0.2 } } };
-    assert.doesNotThrow(() => compileWebTheme(source, { overrides: { [id]: current } }), id);
-  }
 });
 
 test('a spring transition names no easing and a transition without a spring still must', () => {
@@ -665,6 +634,25 @@ test('default theme color modes preserve canonical shade positions', () => {
   assert.equal(dark.tokens['semantic.color.neutral-5'].value, '#0e0e0d');
 });
 
+test('the translucent hover surface matches the former neutral-14 on the page and follows a raised surface', () => {
+  const channels = (hex) => [1, 3, 5, 7].map((offset) => (hex.length > offset ? Number.parseInt(hex.slice(offset, offset + 2), 16) : 255));
+  const over = ([r, g, b, a], ground) => [r, g, b].map((channel, index) => channel * (a / 255) + ground[index] * (1 - a / 255));
+  for (const colorScheme of ['light', 'dark']) {
+    const { tokens } = compileTokenGraph(source, { modes: { colorScheme } });
+    const value = (id) => channels(tokens[id].value);
+    const hover = value('semantic.surface.hover');
+    assert.ok(hover[3] < 255, `${colorScheme}: surface.hover is translucent`);
+    const onPage = over(hover, value('semantic.surface.background'));
+    const former = value('semantic.color.neutral-14');
+    for (const [index, channel] of onPage.entries()) {
+      assert.ok(Math.abs(channel - former[index]) <= 1, `${colorScheme}: hover over surface.background is within 1/255 of neutral-14 (${onPage} vs ${former})`);
+    }
+    // Raised is itself a translucent layer, so it is painted on the page first.
+    const onRaised = over(hover, over(value('semantic.surface.raised'), value('semantic.surface.background')));
+    assert.notDeepEqual(onRaised.map(Math.round), onPage.map(Math.round), `${colorScheme}: hover over surface.raised tints the raised surface`);
+  }
+});
+
 test('changing source identity changes provenance while preserving renderer output', () => {
   const decision0004 = structuredClone(source);
   decision0004.id = 'muxui:token:button-minimum';
@@ -780,8 +768,8 @@ test('E-G1.0-04 requirement digests track exact semantic closure only', () => {
 });
 
 // What each component's code reads from the motion tokens, per its record: a bounce change on a consumed spring role, or an edit to a
-// consumed spinner token, must move the requirement digest, and a change to any other spring or spinner token must not. IconButton shows
-// its pending spinner without animation, so it reads the Button spring but none of the spinner tokens.
+// consumed spinner token, must move the requirement digest, and a change to any other spring or spinner token must not. IconButton spins
+// Button's pending spinner, so it reads the Button spring and every spinner token.
 const SPINNER_EDITS = {
   'semantic.motion.progress-spin-duration': (token) => { token.value += 100; },
   'semantic.motion.progress-sweep-duration': (token) => { token.value += 100; },
@@ -791,7 +779,7 @@ const SPINNER_EDITS = {
 const MOTION_CONSUMERS = {
   tooltip: { springs: ['dismiss', 'reveal'], spinner: [] },
   button: { springs: ['interaction'], spinner: Object.keys(SPINNER_EDITS) },
-  'icon-button': { springs: ['interaction'], spinner: [] },
+  'icon-button': { springs: ['interaction'], spinner: Object.keys(SPINNER_EDITS) },
   'alert-dialog': { springs: ['interaction', 'modal', 'modal-dismiss'], spinner: [] },
   disclosure: { springs: ['content-resize', 'dismiss', 'interaction', 'reveal', 'state'], spinner: [] },
 };

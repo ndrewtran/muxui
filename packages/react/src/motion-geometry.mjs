@@ -49,6 +49,37 @@ export function sameGeometry(first, second) {
     && Math.abs(first.height - second.height) < GEOMETRY_TOLERANCE;
 }
 
+const CORNERS = ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'];
+
+/** The four computed corner radii of `element`, clockwise from top left, for a layer drawn over it to take its shape. */
+export function cornerRadii(element) {
+  const style = getComputedStyle(element);
+  return CORNERS.map((corner) => style[corner]);
+}
+
+/** Gives `node` the corner radii `cornerRadii` read; without them the node keeps its own. */
+export function applyCornerRadii(node, radii) {
+  if (!radii) return;
+  CORNERS.forEach((corner, index) => {
+    node.style[corner] = radii[index];
+  });
+}
+
+/**
+ * The `round` part of an `inset()` that clips a `width` by `height` box to `radii`. Percentages in a clip resolve
+ * against the clipped element, not the inset box, so they resolve to pixels here; a value that is neither a length
+ * in px nor a percentage clips square.
+ */
+export function insetRadius(radii, width, height) {
+  if (!radii) return '0px';
+  const resolve = (value, size) => (value.endsWith('%') ? (Number.parseFloat(value) / 100) * size : Number.parseFloat(value)) || 0;
+  const pairs = radii.map((radius) => {
+    const [x, y = x] = radius.trim().split(/\s+/u);
+    return [resolve(x, width), resolve(y, height)];
+  });
+  return `${pairs.map(([x]) => `${x}px`).join(' ')} / ${pairs.map(([, y]) => `${y}px`).join(' ')}`;
+}
+
 /** The transform that draws `target` where `current` is, for animating to identity. */
 export function transformFrom(current, target) {
   const scaleX = target.width > 0 ? current.width / target.width : 1;

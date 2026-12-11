@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import React from 'react';
 import { act } from 'react';
 import { flushSync } from 'react-dom';
@@ -12,6 +13,7 @@ import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normaliz
 import { Resizable, ResizableHandle, ResizablePanel } from '../src/supplemental/resizable.ts';
 import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxNext, LightboxPopup, LightboxTrigger } from '../src/supplemental/lightbox.ts';
 import { installDom } from './support/dom.mjs';
+import { assertLinearWork } from './support/linear-work.mjs';
 
 function reactProps(element) {
   const key = Object.keys(element).find((name) => name.startsWith('__reactProps'));
@@ -168,6 +170,22 @@ test('Markdown shows apostrophes, quotes, ampersands and angle brackets as writt
   const html = renderToStaticMarkup(React.createElement(Markdown, { source: '&lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=alert(1)&gt; `<b>`' }));
   assert.doesNotMatch(html, /<script|<img|<b>/u);
   assert.equal(JSDOM.fragment(html).querySelector('p').textContent, '<script>alert(1)</script> <img src=x onerror=alert(1)> <b>');
+  // Numeric references in text show as their characters, inside a dropped tag too; other named references show as typed.
+  assert.equal(text('&#60;', 'p'), '<');
+  assert.equal(text('&#169;', 'p'), '©');
+  assert.equal(text('&copy;', 'p'), '&copy;');
+  assert.equal(text('&#38;lt;', 'p'), '&lt;');
+  assert.equal(text('a & b &#65;', 'p'), 'a & b A');
+  assert.equal(text('<kbd>&#60;</kbd> &#60;', 'p'), '< <');
+  assert.equal(text('<kbd>&#0; &#38;lt; a & b &#x41;</kbd> &#0; &#38;lt; a & b &#x41;', 'p'), '� &lt; a & b A � &lt; a & b A');
+  assert.equal(text('`&#60;`', 'code'), '&#60;');
+  assert.equal(render('![a &#60; b &#x3E;](https://example.com/x.png)').querySelector('img').getAttribute('alt'), 'a < b >');
+  const numericScript = renderToStaticMarkup(React.createElement(Markdown, { source: '&#x3C;script&#x3E;alert(1)&#x3C;/script&#x3E;' }));
+  assert.doesNotMatch(numericScript, /<script/u);
+  assert.equal(JSDOM.fragment(numericScript).querySelector('p').textContent, '<script>alert(1)</script>');
+  // A link inside another link keeps the inner link and shows the outer one's brackets and destination as text.
+  assert.deepEqual(links('[a [b](https://example.com/b) c](javascript:alert(1))'), [['b', 'https://example.com/b']]);
+  assert.equal(text('[a [b](https://example.com/b) c](javascript:alert(1))', 'p'), '[a b c](javascript:alert(1))');
 });
 test('TextEditor only accepts the finite owned document grammar', () => {
   const input = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi', marks: [{ type: 'link', attrs: { href: 'javascript:bad' } }] }] }, { type: 'script', content: [] }] };
@@ -199,6 +217,12 @@ test('TextEditor only accepts the finite owned document grammar', () => {
   assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'image', attrs: { src: 'https://example.com/image.png', alt: 42 } }] }), false);
   assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'bulletList', content: [] }] }), false);
   assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'blockquote', content: [] }] }), false);
+  // A rule holds nothing: strict validation refuses children that normalization would drop, an empty list included.
+  assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'horizontalRule' }] }), true);
+  for (const content of [[{ type: 'text', text: 'x' }], [{ type: 'paragraph' }], []]) {
+    assert.equal(isTextEditorDocument({ type: 'doc', content: [{ type: 'horizontalRule', content }] }), false, JSON.stringify(content));
+    assert.deepEqual(normalizeTextEditorDocument({ type: 'doc', content: [{ type: 'horizontalRule', content }] }), { type: 'doc', content: [{ type: 'horizontalRule' }] });
+  }
   assert.deepEqual(normalizeTextEditorDocument({ type: 'doc', content: [{ type: 'listItem', content: [{ type: 'paragraph' }] }] }), { type: 'doc', content: [{ type: 'paragraph' }] });
   assert.deepEqual(normalizeTextEditorDocument({ type: 'doc', content: [{ type: 'codeBlock', attrs: { language: null }, content: [{ type: 'text', text: 'const draft = true;' }] }] }), { type: 'doc', content: [{ type: 'codeBlock', content: [{ type: 'text', text: 'const draft = true;' }] }] });
   assert.deepEqual(normalizeTextEditorDocument(input), { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }] });
@@ -215,8 +239,9 @@ test('TextEditor only accepts portable HTTP image URLs', () => {
   assert.equal(isTextEditorDocument(documentWithImage('https://user:pass@example.com/object-id')), false);
 });
 
-// The pattern the mailto user-name check replaced, kept as the oracle for the linear check.
-const backtrackingMailtoUserName = /^mailto:[^/?#]*:.*@/iu;
+// The pattern the mailto user-name check replaced, kept as the oracle for the linear check, with `[^]` where it had `.`:
+// a line separator between the colon and the @ no longer hides a user name, as the normalized address escapes it.
+const backtrackingMailtoUserName = /^mailto:[^/?#]*:[^]*@/iu;
 const documentWithLink = (href) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'link', attrs: { href } }] }] }] });
 
 test('TextEditor refuses a mailto link that names a user and password, as the earlier pattern did', () => {
@@ -235,16 +260,21 @@ test('TextEditor refuses a mailto link that names a user and password, as the ea
   }
 });
 
-test('TextEditor checks a megabyte-long mailto address in linear time', () => {
+// The editor's module, which the work counts below load in processes of their own.
+const EDITOR = new URL('../src/text-editor/index.ts', import.meta.url);
+
+test('TextEditor checks a long mailto address with linear work', async (context) => {
+  // A quadratic check adds four times as much work from 4,000 to 8,000 colons as from 2,000 to 4,000; the earlier pattern
+  // did not finish a megabyte within a minute.
+  await assertLinearWork('mailto', EDITOR, (size) => {
+    const href = `mailto:${':'.repeat(size)}`;
+    return [['isTextEditorDocument', documentWithLink(href)], ['normalizeTextEditorDocument', documentWithLink(href)], ['isTextEditorDocument', documentWithLink(`${href}@example.com`)]];
+  }, 2_000, { log: (line) => context.diagnostic(line) });
   const href = `mailto:${':'.repeat(1_000_000)}`;
-  const started = performance.now();
   assert.equal(isTextEditorDocument(documentWithLink(href)), true);
   assert.deepEqual(normalizeTextEditorDocument(documentWithLink(href)), documentWithLink(href));
   // With an @ after them, the colons read as a user name and password, and the address is refused.
   assert.equal(isTextEditorDocument(documentWithLink(`${href}@example.com`)), false);
-  const elapsed = performance.now() - started;
-  // The earlier pattern did not finish this within a minute; a linear check takes well under a second.
-  assert.ok(elapsed < 5_000, `the checks took ${Math.round(elapsed)} ms`);
 });
 test('Resizable is server-renderable with separator ARIA bounds', () => {
   const html = renderToStaticMarkup(React.createElement(Resizable, { defaultSizes: { left: 40, right: 60 } }, React.createElement(ResizablePanel, { id: 'left', minSize: 20 }), React.createElement(ResizableHandle, { id: 'split', before: 'left', after: 'right', 'aria-label': 'Resize panes' }), React.createElement(ResizablePanel, { id: 'right', minSize: 20 })));
@@ -1174,6 +1204,275 @@ test('TextEditor link with text in place of a whole link, undone, leaves typing 
   });
 });
 
+// The first paragraph of markedDocument after a label that joined the link to the same address, with `!` typed straight after it.
+const typedAfterLabel = [text('see '), text('new', [linkMark(linkA)]), text('!'), text('docs', [linkMark(linkA)]), text(' end')];
+// Or with `!` typed as any caret inside that one link types: into the link.
+const typedInOneLink = (content) => content.length === 3 && content[1].text.includes('!') && content[1].marks?.[0]?.type === 'link';
+
+test('TextEditor link with text, through undo and redo steps in a row, leaves the next typed text after the label unlinked', async () => {
+  await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+    const label = t.selection()[0];
+    assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+    // The alignment and the label undone, both redone, then the alignment undone again, back to the caret after the label.
+    for (const step of ['undo', 'undo', 'redo', 'redo', 'undo']) await t[step]();
+    assert.deepEqual(t.selection(), [label, label]);
+    await t.type('!');
+    assert.deepEqual(t.content(), typedAfterLabel);
+  });
+});
+
+test('TextEditor link with text, then a deletion from the caret after it undone, leaves the next typed text unlinked', async () => {
+  // Backspace and Delete at that caret, and a deletion across it, each also followed by a command that leaves the document as
+  // it was, which the undo maps the caret through.
+  for (const [key, offset, size] of [['Backspace', -1, 1], ['Delete', 0, 1], ['A deletion across it', -1, 2]]) {
+    for (const between of [false, true]) {
+      await withEditor(markedDocument, async (t) => {
+        await t.select(t.at('docs'));
+        assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+        const label = t.selection()[0];
+        await act(async () => { t.editor.view.dispatch(t.editor.state.tr.delete(label + offset, label + offset + size)); });
+        if (between) {
+          await t.select(t.at('last'), t.at('last') + 4);
+          assert.equal(await t.execute({ type: 'text', text: 'last' }), true);
+        }
+        await t.undo();
+        await t.type('!');
+        assert.deepEqual(t.content(), typedAfterLabel, `${key}${between ? ' and a command that changed nothing' : ''}`);
+      });
+    }
+  }
+});
+
+test('TextEditor undo and redo past a command that left the document as it was keep the caret after a label holding its marks', async () => {
+  // Text replaced by the same text elsewhere, or ending or starting at the caret after the label, leaves that caret in place.
+  const sameText = {
+    elsewhere: (t) => [t.at('last'), t.at('last') + 4, 'last'],
+    'ending at the caret': (t, label) => [label - 3, label, 'new'],
+    'starting at the caret': (t, label) => [label, label + 4, 'docs'],
+  };
+  for (const [name, range] of Object.entries(sameText)) {
+    await withEditor(markedDocument, async (t) => {
+      await t.select(t.at('docs'));
+      assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+      const label = t.selection()[0];
+      assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+      const [from, to, value] = range(t, label);
+      await t.select(from, to);
+      assert.equal(await t.execute({ type: 'text', text: value }), true);
+      assert.deepEqual(t.content(), [text('see '), text('newdocs', [linkMark(linkA)]), text(' end')], `${name}: the document is as it was`);
+      await t.undo();
+      await t.type('!');
+      assert.deepEqual(t.content(), typedAfterLabel, name);
+    });
+  }
+  // Typing from that caret as the undo step, which puts text exactly at it, then text replaced by the same text elsewhere.
+  await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+    await t.type('x');
+    await t.select(t.at('last'), t.at('last') + 4);
+    assert.equal(await t.execute({ type: 'text', text: 'last' }), true);
+    await t.undo();
+    await t.type('!');
+    assert.deepEqual(t.content(), typedAfterLabel, 'after typing is undone');
+  });
+  // A redo too: the label undone, text replaced by the same text elsewhere, then the label redone.
+  await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+    await t.undo();
+    await t.select(t.at('last'), t.at('last') + 4);
+    assert.equal(await t.execute({ type: 'text', text: 'last' }), true);
+    await t.redo();
+    await t.type('!');
+    assert.deepEqual(t.content(), typedAfterLabel, 'after the redo');
+  });
+});
+
+test('TextEditor undo after a command that left the document as it was holds no label marks away from the label', async () => {
+  await withEditor(markedDocument, async (t) => {
+    // A label just before a link to the same address joins it, and the caret after the label holds the marks without it.
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+    const label = t.selection()[0];
+    // An undo step that starts at that caret, and then text replaced by the same text, which stays out of history.
+    assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+    await t.select(label - 2, label + 2);
+    assert.equal(await t.execute({ type: 'text', text: 'ewdo' }), true);
+    assert.deepEqual(t.content(), [text('see '), text('newdocs', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+    await t.undo();
+    await t.type('!');
+    assert.ok(typedInOneLink(t.content()) || isDeepStrictEqual(t.content(), typedAfterLabel), `typed text splits the link away from the label: ${JSON.stringify(t.content())}`);
+  });
+});
+
+test('TextEditor undo of a paste at the caret after a label, past a command that left the document as it was, holds no label marks away from it', async () => {
+  await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+    const label = t.selection()[0];
+    // Linked text pasted at that caret, an undo step that starts there, then text across the label's end replaced by the
+    // same text, which stays out of history. The undo then takes back only part of the paste.
+    await act(async () => { t.editor.view.pasteHTML(`<a href="${linkA}">do</a>`, new window.Event('paste')); });
+    assert.deepEqual(t.content(), [text('see '), text('newdodocs', [linkMark(linkA)]), text(' end')], 'the paste joins the link');
+    await t.select(label - 1, label + 1);
+    assert.equal(await t.execute({ type: 'text', text: 'wd' }), true);
+    assert.deepEqual(t.content(), [text('see '), text('newdodocs', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+    await t.undo();
+    await t.type('!');
+    // Either the caret after the label comes back with its marks, or a caret elsewhere types as any caret there does.
+    const atLabel = [text('see '), text('new', [linkMark(linkA)]), text('!'), text('ddocs', [linkMark(linkA)]), text(' end')];
+    assert.ok(typedInOneLink(t.content()) || isDeepStrictEqual(t.content(), atLabel), `typed text splits the link away from the label: ${JSON.stringify(t.content())}`);
+  });
+});
+
+// One scripted transaction that stays out of history, and `move`, which deletes `from`–`to` and then puts the same content
+// back at `at` in the document after the deletion.
+const outOfHistory = (t, change) => act(async () => {
+  const { tr } = t.editor.state;
+  change(tr);
+  t.editor.view.dispatch(tr.setMeta('addToHistory', false));
+});
+const move = (tr, from, to, at) => {
+  const { content } = tr.doc.slice(from, to);
+  tr.delete(from, to).insert(at, content);
+};
+
+test('TextEditor undo past text moved across the caret after a label holds no label marks away from the label', async () => {
+  // The label `ba` joins `nana`, and the pair `an` across the caret moves past the same pair after it.
+  await withEditor({ type: 'doc', content: [paragraph(text('see '), text('nana', [linkMark(linkA)]), text(' end'))] }, async (t) => {
+    await t.select(t.at('nana'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'ba' }), true);
+    const label = t.selection()[0];
+    assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+    await outOfHistory(t, (tr) => move(tr, label - 1, label + 1, label + 1));
+    assert.deepEqual(t.content(), [text('see '), text('banana', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+    await t.undo();
+    await t.type('!');
+    assert.ok(typedInOneLink(t.content()), `typed text splits the link away from the label: ${JSON.stringify(t.content())}`);
+  });
+});
+
+// A known limit: the last character of a label deleted and put back, here a letter, a character two UTF-16 code units long,
+// and that character in a label at the end of the document. The caret is back after the label, but the step touched it,
+// so it comes back plain and types into the link the label joined, or extends the label's own link, without splitting one.
+const linkedA = (value) => text(value, [linkMark(linkA)]);
+for (const [name, document, label, typed] of [
+  ['a letter', markedDocument, 'new', [text('see '), linkedA('new!docs'), text(' end')]],
+  ['a long character', markedDocument, '𠮷', [text('see '), linkedA('𠮷!docs'), text(' end')]],
+  ['a long character at the end', { type: 'doc', content: [paragraph(text('see'))] }, '𠮷', [text('see'), linkedA('𠮷!')]],
+]) {
+  test(`TextEditor undo past the last character of a label deleted and put back brings the caret back plain: ${name}`, async () => {
+    await withEditor(document, async (t) => {
+      await t.select(t.at('docs') ?? t.at('see') + 3);
+      assert.equal(await t.execute({ type: 'link', href: linkA, text: label }), true);
+      const caret = t.selection()[0];
+      const before = t.json();
+      assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+      const last = caret - [...label].at(-1).length;
+      await outOfHistory(t, (tr) => move(tr, last, caret, last));
+      await t.undo();
+      assert.deepEqual(t.json(), before, 'the document is as it was');
+      await t.type('!');
+      assert.deepEqual(t.content(), typed);
+    });
+  });
+}
+
+test('TextEditor undo past the first letter of a label, or the space before it, deleted and put back keeps the caret after it holding its marks', async () => {
+  for (const [name, offset] of [['the first letter', 3], ['the space before it', 4]]) {
+    await withEditor(markedDocument, async (t) => {
+      await t.select(t.at('docs'));
+      assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+      const label = t.selection()[0];
+      assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+      await outOfHistory(t, (tr) => move(tr, label - offset, label - offset + 1, label - offset));
+      await t.undo();
+      await t.type('!');
+      assert.deepEqual(t.content(), typedAfterLabel, name);
+    });
+  }
+});
+
+// Linked text pasted at the caret after a label, then letters around the label's end put back, so the undo takes back only
+// part of the paste and the caret comes back one letter past the label: there it types as any caret in that link does.
+for (const [name, change] of Object.entries({
+  'both letters deleted and put back': (tr, label) => { move(tr, label - 1, label, label - 1); move(tr, label, label + 1, label); },
+  'the label letter replaced by itself': (tr, label) => { tr.replace(label - 1, label, tr.doc.slice(label - 1, label)); move(tr, label, label + 1, label); },
+})) {
+  test(`TextEditor undo of a paste after a label, past ${name}, holds no label marks away from the label`, async () => {
+    await withEditor(markedDocument, async (t) => {
+      await t.select(t.at('docs'));
+      assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+      const label = t.selection()[0];
+      await act(async () => { t.editor.view.pasteHTML(`<a href="${linkA}">do</a>`, new window.Event('paste')); });
+      await outOfHistory(t, (tr) => change(tr, label));
+      assert.deepEqual(t.content(), [text('see '), text('newdodocs', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+      await t.undo();
+      assert.deepEqual(t.selection(), [label + 1, label + 1]);
+      await t.type('!');
+      assert.deepEqual(t.content(), [text('see '), text('newd!docs', [linkMark(linkA)]), text(' end')]);
+    });
+  });
+}
+
+test('TextEditor undo of a paste after a label that repeats it, past the label moved after the paste, holds no label marks away from it', async () => {
+  await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'do' }), true);
+    const label = t.selection()[0];
+    await act(async () => { t.editor.view.pasteHTML(`<a href="${linkA}">do</a>`, new window.Event('paste')); });
+    await outOfHistory(t, (tr) => move(tr, label, label + 2, label - 2));
+    assert.deepEqual(t.content(), [text('see '), text('dododocs', [linkMark(linkA)]), text(' end')], 'the document is as it was');
+    await t.undo();
+    await t.type('!');
+    assert.ok(typedInOneLink(t.content()), `typed text splits the link away from the label: ${JSON.stringify(t.content())}`);
+  });
+});
+
+test('TextEditor undo past a mark put on the first letter of a label keeps the caret after it holding its marks', async () => {
+  await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+    const label = t.selection()[0];
+    assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+    await outOfHistory(t, (tr) => tr.addMark(label - 3, label - 2, tr.doc.type.schema.marks.bold.create()));
+    await t.undo();
+    await t.type('!');
+    assert.deepEqual(t.content(), [text('see '), text('n', [linkMark(linkA), { type: 'bold' }]), text('ew', [linkMark(linkA)]), text('!'), text('docs', [linkMark(linkA)]), text(' end')]);
+  });
+});
+
+test('TextEditor undo past a whole label deleted and a letter of the link after it put in its place holds no label marks', async () => {
+  await withEditor(markedDocument, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'ab' }), true);
+    const label = t.selection()[0];
+    assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+    await outOfHistory(t, (tr) => { const { content } = tr.doc.slice(label, label + 1); tr.delete(label - 2, label).insert(label - 2, content); });
+    await t.undo();
+    await t.type('!');
+    assert.deepEqual(t.content(), [text('see '), text('d!docs', [linkMark(linkA)]), text(' end')]);
+  });
+});
+
+test('TextEditor undo past the last letter of a bold label replaced by an unmarked line break holds no bold after it', async () => {
+  const bold = { type: 'bold' };
+  await withEditor({ type: 'doc', content: [paragraph(text('see ', [bold]), text('docs', [linkMark(linkA)]))] }, async (t) => {
+    await t.select(t.at('docs'));
+    assert.equal(await t.execute({ type: 'link', href: linkA, text: 'new' }), true);
+    const label = t.selection()[0];
+    assert.equal(await t.execute({ type: 'align', value: 'center' }), true);
+    await outOfHistory(t, (tr) => tr.delete(label - 1, label).insert(label - 1, tr.doc.type.schema.nodes.hardBreak.create()));
+    await t.undo();
+    await t.type('!');
+    assert.deepEqual(t.content().find((node) => node.text?.includes('!')), text('!'));
+  });
+});
+
+
 // The owner of a controlled editor: it keeps each value the editor reports, and `owner.current(value)` sets one of its own.
 function ControlledOwner({ initialValue, owner, onChange, ...props }) {
   const [value, setValue] = React.useState(initialValue);
@@ -1479,9 +1778,10 @@ test('normalizeTextEditorUrl applies the rule that the link and image commands e
     ['https://example.com/\u009f', null, null],
     ['https://user:secret@example.com', null, null],
     ['mailto:user:secret@example.com', null, null],
-    // A line separator after the colon ends a user name before the @, so the address is kept, escaped.
-    ['mailto:a:\u2028b@example.com', 'mailto:a:%E2%80%A8b@example.com', null],
-    ['mailto:a:\u2029@example.com', 'mailto:a:%E2%80%A9@example.com', null],
+    // A line separator between the colon and the @ is escaped in the normalized address, which then names a user, so the
+    // rule refuses it at once rather than keeping it once.
+    ['mailto:a:\u2028b@example.com', null, null],
+    ['mailto:a:\u2029@example.com', null, null],
     ['mailto:a\u2028b@example.com', 'mailto:a%E2%80%A8b@example.com', null],
     ['javascript:alert(1)', null, null],
     ['data:image/png;base64,AAAA', null, null],
@@ -1492,20 +1792,18 @@ test('normalizeTextEditorUrl applies the rule that the link and image commands e
   try {
     for (const [value, link, image] of cases) {
       const label = JSON.stringify(value);
-      // Escaped, a separator's address names a user, so the rule keeps it once and refuses it cleaned: a known defect, held.
-      const separated = /^mailto:a:[\u2028\u2029]/u.test(value);
       assert.equal(normalizeTextEditorUrl(value, 'link'), link, `${label} as a link`);
       assert.equal(normalizeTextEditorUrl(value, 'image'), image, `${label} as an image`);
       await t.select(t.at('word'), t.at('word') + 4);
       assert.equal(await t.execute({ type: 'link', href: value }), link !== null, `the link command agrees on ${label}`);
-      if (link !== null && !separated) assert.deepEqual(t.content()[0], text('word', [linkMark(link)]));
+      if (link !== null) assert.deepEqual(t.content()[0], text('word', [linkMark(link)]));
       // At a caret after the word, so an image goes in after it rather than in its place.
       await t.select(t.at('word') + 4);
       assert.equal(await t.execute({ type: 'image', src: value }), image !== null, `the image command agrees on ${label}`);
       // Each image goes in straight after the paragraph, ahead of the ones before it.
       if (image !== null) assert.deepEqual(t.json().content[1], { type: 'image', attrs: { src: image } });
       // What the rule keeps, it keeps as it is.
-      for (const [kind, kept] of [['link', link], ['image', image]]) if (kept !== null && !separated) assert.equal(normalizeTextEditorUrl(kept, kind), kept, `${label} as a ${kind} normalizes once`);
+      for (const [kind, kept] of [['link', link], ['image', image]]) if (kept !== null) assert.equal(normalizeTextEditorUrl(kept, kind), kept, `${label} as a ${kind} normalizes once`);
     }
     assert.equal(normalizeTextEditorUrl('https://example.com', 'video'), null, 'an unknown kind');
   } finally {
@@ -1553,18 +1851,15 @@ test('TextEditor reports no change for the paragraph it adds after a final block
   }
 });
 
-test('TextEditor looks for a user name in a mailto address in linear time, so a megabyte of colons takes no minutes', () => {
+test('normalizeTextEditorUrl looks for a user name in a mailto address with linear work', async (context) => {
+  await assertLinearWork('mailto', EDITOR, (size) => {
+    const href = `mailto:${':'.repeat(size)}`;
+    return [['normalizeTextEditorUrl', href, 'link'], ['normalizeTextEditorUrl', `${href}@example.com`, 'link']];
+  }, 2_000, { log: (line) => context.diagnostic(line) });
   const href = `mailto:${':'.repeat(1_000_000)}`;
-  const document = { type: 'doc', content: [paragraph(text('x', [linkMark(href)]))] };
-  const started = performance.now();
   assert.equal(normalizeTextEditorUrl(href, 'link'), href);
-  assert.equal(isTextEditorDocument(document), true);
-  assert.deepEqual(normalizeTextEditorDocument(document), document);
   // With an @ after them, the colons read as a user name and password, and the address is refused.
   assert.equal(normalizeTextEditorUrl(`${href}@example.com`, 'link'), null);
-  const elapsed = performance.now() - started;
-  // A quadratic check takes minutes here; a linear one takes a second at most.
-  assert.ok(elapsed < 5_000, `the checks took ${Math.round(elapsed)} ms`);
 });
 
 // Mounts a TextEditor with a selection bar in its own jsdom. The editor text is

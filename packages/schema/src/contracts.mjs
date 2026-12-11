@@ -12,6 +12,7 @@ export function isObject(value) {
 }
 
 export function escapeJsonPointer(segment) {
+  if (!segment.includes('~') && !segment.includes('/')) return segment;
   return segment.replaceAll('~', '~0').replaceAll('/', '~1');
 }
 

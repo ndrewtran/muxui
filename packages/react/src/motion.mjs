@@ -1,6 +1,9 @@
-import { observeAncestorAttributes } from './motion-geometry.mjs';
+import { collectAncestors, observeAncestorAttributes } from './motion-geometry.mjs';
 
-const MOTION_SCOPE_ATTRIBUTES = Object.freeze(['data-muxui-motion']);
+// An overlay portals out of its trigger's scope, so every overlay reflects its result onto this marker, and whatever
+// sits inside the overlay, a further overlay opened from there included, reads the marker as a reduced scope.
+const REDUCED_MARKER = 'data-muxui-motion-reduced';
+const MOTION_SCOPE_ATTRIBUTES = Object.freeze(['data-muxui-motion', REDUCED_MARKER]);
 const CSS_EASINGS = Object.freeze({
   ease: [0.25, 0.1, 0.25, 1],
   'ease-in': [0.42, 0, 1, 1],
@@ -73,6 +76,8 @@ function hasReducedScope(node) {
   let current = node;
   while (current) {
     if (current.getAttribute('data-muxui-motion') === 'reduced') return true;
+    // A node's own marker is its output, not an input, or a reduction would hold itself on.
+    if (current !== node && current.hasAttribute(REDUCED_MARKER)) return true;
     current = current.parentElement;
   }
   return false;
@@ -125,10 +130,63 @@ export function resolvedMotionSpring(node, triggerNode, durationRole = 'interact
   };
 }
 
+// Jumps an animation to its end, as reduced motion wants. React Aria waits for an exiting overlay's animations to
+// finish before it unmounts it, and a cancelled one never does, so an animation that can end is finished; only one
+// with no finite end, which finish() would throw on, is cancelled.
+export function endAnimation(animation) {
+  const rate = animation.playbackRate;
+  const end = animation.effect?.getComputedTiming().endTime;
+  if (rate < 0 || (rate > 0 && typeof end === 'number' && Number.isFinite(end))) animation.finish();
+  else animation.cancel();
+}
+
+// Watches the opener a ref holds while it is replaced or moved. A moved or replaced opener is always detached from a
+// parent in the watched chain, so childList there sees it. An opener that has left the page (a closed menu's item, a
+// node mid-move) keeps the result it last gave. Any watched mutation that finds the opener connected reads it again,
+// re-watching its chain if that changed, so its return to a watched parent is seen even when that parent's area changed
+// while it was away.
+// Two gaps are accepted: an opener whose ref is still empty when the overlay opens, and a detached opener re-inserted
+// under a parent outside the last watched chain, are each picked up only at the next watched mutation, and keep the last
+// reading meanwhile.
+function followOpener(node, openerRef, onChange) {
+  let openerReduced = false;
+  let watched = [];
+  const update = () => {
+    const opener = openerRef.current;
+    if (opener?.isConnected) openerReduced = hasReducedScope(opener);
+    onChange(isReducedMotion(node, null) || openerReduced);
+  };
+  if (typeof MutationObserver === 'undefined') return [update, () => {}];
+  const observer = new MutationObserver((records) => {
+    const opener = openerRef.current;
+    if (opener?.isConnected) {
+      const next = collectAncestors(node, opener);
+      if (next.length !== watched.length || next.some((element, index) => element !== watched[index])) watch(next);
+      update();
+    } else if (records.some((record) => record.type === 'attributes')) update();
+  });
+  const watch = (elements) => {
+    observer.disconnect();
+    watched = elements;
+    for (const element of elements) observer.observe(element, { attributes: true, attributeFilter: MOTION_SCOPE_ATTRIBUTES, childList: true });
+  };
+  watch(collectAncestors(node, openerRef.current));
+  return [update, () => observer.disconnect()];
+}
+
+/**
+ * Reports whether reduced motion applies to `node`, read on it and on `triggerNode`. A ref in place of an element
+ * follows the element it holds as it is replaced or moved while the overlay is open.
+ */
 export function observeReducedMotion(node, triggerNode, onChange) {
-  const update = () => onChange(isReducedMotion(node, triggerNode));
+  let update;
+  let stopObserving;
+  if (triggerNode && 'current' in triggerNode) [update, stopObserving] = followOpener(node, triggerNode, onChange);
+  else {
+    update = () => onChange(isReducedMotion(node, triggerNode));
+    stopObserving = observeAncestorAttributes([node, triggerNode], MOTION_SCOPE_ATTRIBUTES, update);
+  }
   update();
-  const stopObserving = observeAncestorAttributes([node, triggerNode], MOTION_SCOPE_ATTRIBUTES, update);
   const media = node.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
   media?.addEventListener?.('change', update);
   if (!media?.addEventListener) media?.addListener?.(update);

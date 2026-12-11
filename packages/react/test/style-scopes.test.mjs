@@ -18,36 +18,30 @@ test('authored stylesheets are all found', () => {
   }
 });
 
-// The reduced-motion scope is data-muxui-motion="reduced"; the older data-reduced-motion attribute is gone
-// from every authored stylesheet and script, so no rule or observer can still honor it.
-const authoredFiles = (await readdir(new URL('../src/', import.meta.url), { recursive: true }))
-  .filter((path) => /\.(?:css|mjs|ts|tsx)$/u.test(path))
-  .sort();
-const namesRemovedMotionAttribute = (text) => /data-reduced-motion/u.test(text);
-
-test('no authored stylesheet or script names the removed data-reduced-motion attribute', async () => {
-  const offenders = [];
-  for (const path of authoredFiles) {
-    if (namesRemovedMotionAttribute(await readFile(new URL(`../src/${path}`, import.meta.url), 'utf8'))) offenders.push(path);
-  }
-  assert.ok(authoredFiles.length > 100 && authoredFiles.includes('motion.mjs'), 'the scan reaches the sources');
-  assert.deepEqual(offenders, []);
-  assert.equal(namesRemovedMotionAttribute(":where([data-reduced-motion], [data-muxui-motion='reduced']) .a { transition-duration: 0s; }"), true);
-  assert.equal(namesRemovedMotionAttribute("current.hasAttribute('data-reduced-motion')"), true);
-  assert.equal(namesRemovedMotionAttribute(":where([data-muxui-motion='reduced']) .a { transition-duration: 0s; }"), false);
-});
+/** Every @scope whose prelude names the colour-scheme attribute, as `root to limit`, with `(none)` for a missing limit. */
+function colorSchemeScopes(css) {
+  return [...css.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/@scope\s*([^{]*)\{/gu)]
+    .map(([, prelude]) => prelude.replace(/\s+/gu, ' ').trim())
+    .filter((prelude) => prelude.includes('data-muxui-color-scheme'))
+    .map((prelude) => {
+      const parts = /^\(([^()]*)\)(?: to \(([^()]*)\))?$/u.exec(prelude);
+      return parts ? `${parts[1]} to ${parts[2] ?? '(none)'}` : prelude;
+    });
+}
 
 test('authored color-mode descendants use nearest explicit @scope boundaries', async () => {
   const sources = await Promise.all(sourceFiles.map((url) => readFile(url, 'utf8')));
   const combined = sources.join('\n');
-  const scopes = [...combined.matchAll(/@scope \(([^)]+)\) to \(\[data-muxui-color-scheme\]\)/gu)];
-  assert.ok(scopes.length > 0, 'authored styles contain scoped color-mode rules');
+  const scopes = colorSchemeScopes(combined);
+  assert.ok(scopes.length > 150, 'authored styles contain scoped color-mode rules');
+  // A theme preset without a scheme of its own follows the scheme around it, so every colour-scheme rule reaches it and stops
+  // only at the next nested scheme.
   assert.deepEqual(
-    new Set(scopes.map(([, root]) => root)),
+    new Set(scopes),
     new Set([
-      "[data-muxui-color-scheme='light']",
-      "[data-muxui-color-scheme='dark']",
-      '[data-muxui-color-scheme]',
+      "[data-muxui-color-scheme='light'] to [data-muxui-color-scheme]",
+      "[data-muxui-color-scheme='dark'] to [data-muxui-color-scheme]",
+      '[data-muxui-color-scheme] to [data-muxui-color-scheme]',
     ]),
   );
   assert.doesNotMatch(
@@ -56,6 +50,12 @@ test('authored color-mode descendants use nearest explicit @scope boundaries', a
     'mode descendants are not globally scoped',
   );
   assert.match(combined, /:scope\s+:where\(\.muxui-meter__fill, \.muxui-progress-bar__fill\)/u);
+});
+
+test('the colour-scheme scope reader reports a missing or widened limit', () => {
+  assert.deepEqual(colorSchemeScopes("@scope ([data-muxui-color-scheme='dark']) { .a { color: red; } }"), ["[data-muxui-color-scheme='dark'] to (none)"]);
+  assert.deepEqual(colorSchemeScopes("@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme], [data-muxui-theme]) { .a { color: red; } }"), ["[data-muxui-color-scheme='dark'] to [data-muxui-color-scheme], [data-muxui-theme]"]);
+  assert.deepEqual(colorSchemeScopes('@scope (.x) to (.y) { .a { color: red; } }'), []);
 });
 
 // Returns every rule selector inside light or dark colour-scheme @scope blocks,

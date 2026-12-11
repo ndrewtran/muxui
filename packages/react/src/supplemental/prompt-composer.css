@@ -5,7 +5,8 @@
   max-inline-size: 100%;
   border: 1px solid var(--muxui-semantic-border-default);
   border-radius: var(--muxui-semantic-shape-container-radius);
-  background: var(--muxui-semantic-surface-raised);
+  /* A composer can be pinned over a thread, so it paints opaque raised. */
+  background-color: var(--muxui-semantic-surface-raised-opaque);
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
@@ -13,10 +14,13 @@
 .muxui-prompt-composer:hover:not(:focus-within, [data-muxui-state-disabled], [data-muxui-state-invalid]) { border-color: var(--muxui-semantic-border-indicator); }
 .muxui-prompt-composer:focus-within { border-color: var(--muxui-field-focus-border); box-shadow: var(--muxui-field-focus-glow); }
 .muxui-prompt-composer[data-muxui-state-invalid], .muxui-prompt-composer:has(.muxui-prompt-composer__input:user-invalid) { border-color: var(--muxui-semantic-feedback-invalid-border); }
-.muxui-prompt-composer[data-muxui-state-invalid]:focus-within, .muxui-prompt-composer:has(.muxui-prompt-composer__input:user-invalid):focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent); }
-/* The disabled treatment fades the controls, not the error alert, which keeps full contrast. The box takes the hover surface and keeps its border, as disabled fields do. */
-.muxui-prompt-composer[data-muxui-state-disabled] { background: var(--muxui-semantic-surface-hover); cursor: not-allowed; }
+.muxui-prompt-composer[data-muxui-state-invalid]:focus-within, .muxui-prompt-composer:has(.muxui-prompt-composer__input:user-invalid):focus-within { box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus); }
+/* The disabled treatment fades the controls, not the error alert, which keeps full contrast. The box takes the hover surface and keeps its border, as disabled fields do.
+   The hover surface is translucent, so it tints the box's own raised fill: a composer pinned over a scrolling thread stays opaque. */
+.muxui-prompt-composer[data-muxui-state-disabled] { background: linear-gradient(var(--muxui-semantic-surface-hover), var(--muxui-semantic-surface-hover)) var(--muxui-semantic-surface-raised-opaque); cursor: not-allowed; }
 .muxui-prompt-composer[data-muxui-state-disabled] > :is(.muxui-prompt-composer__attachments, .muxui-prompt-composer__field) { opacity: 0.45; }
+/* The disabled model Select would add a second hover tint over the box's; it stays clear instead. Specific enough to pass the dark scheme's disabled trigger rule. */
+.muxui-prompt-composer[data-muxui-state-disabled] .muxui-select.muxui-prompt-composer__model > .muxui-select__trigger[data-muxui-state-disabled] { background-color: transparent; }
 .muxui-prompt-composer__field { display: flex; align-items: flex-end; gap: var(--muxui-semantic-layout-action-gap); padding: var(--muxui-semantic-layout-inset-tight); }
 .muxui-prompt-composer__input {
   box-sizing: border-box;
@@ -46,7 +50,7 @@
 .muxui-prompt-composer__attachments { display: flex; flex-wrap: wrap; gap: var(--muxui-semantic-layout-action-gap); margin: 0; padding: var(--muxui-semantic-layout-inset-small); list-style: none; }
 .muxui-prompt-composer__attachments li { display: inline-flex; align-items: center; min-inline-size: 0; max-inline-size: 100%; padding-inline-start: var(--muxui-semantic-layout-inset-small); border: 1px solid var(--muxui-semantic-border-default); border-radius: var(--muxui-semantic-shape-radius-s); }
 .muxui-prompt-composer__attachments li > span { overflow-wrap: anywhere; }
-.muxui-prompt-composer__suggestions { position: absolute; box-sizing: border-box; inset-inline: 0; inset-block-end: calc(100% + var(--muxui-semantic-layout-inset-tight)); z-index: 1; max-block-size: 16rem; overflow-y: auto; padding: var(--muxui-semantic-layout-inset-tight); border: 1px solid var(--muxui-semantic-border-default); border-radius: var(--muxui-semantic-shape-container-radius); background: var(--muxui-semantic-surface-raised); color: var(--muxui-semantic-content-default); }
+.muxui-prompt-composer__suggestions { position: absolute; box-sizing: border-box; inset-inline: 0; inset-block-end: calc(100% + var(--muxui-semantic-layout-inset-tight)); z-index: 1; max-block-size: 16rem; overflow-y: auto; padding: var(--muxui-semantic-layout-inset-tight); border: 1px solid var(--muxui-semantic-border-default); border-radius: var(--muxui-semantic-shape-container-radius); background-color: var(--muxui-semantic-surface-raised-opaque); color: var(--muxui-semantic-content-default); }
 .muxui-prompt-composer__suggestions[data-muxui-placement='below'] { inset-block-end: auto; inset-block-start: calc(100% + var(--muxui-semantic-layout-inset-tight)); }
 .muxui-prompt-composer__option { display: flex; gap: var(--muxui-semantic-layout-action-gap); padding: var(--muxui-semantic-layout-inset-small); border-radius: var(--muxui-semantic-shape-radius-s); cursor: pointer; overflow-wrap: anywhere; }
 .muxui-prompt-composer__option:hover:not([aria-selected='true']) { background: var(--muxui-semantic-surface-hover); }

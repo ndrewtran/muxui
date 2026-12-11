@@ -1,31 +1,30 @@
 // Component and Block page colours are collected during the axe visit (./helpers/page-visit.mjs).
 // This file keeps the colour audit's unit proofs and the static checks of the Storybook theme and canvas palette.
 import assert from 'node:assert/strict';
-import { access, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { resolve } from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { chromium } from 'playwright-core';
 import { collectStorybookPaints } from './helpers/color-audit.mjs';
 import { tokenGraphs as graphs } from './helpers/page-visit.mjs';
 import { AVATAR_LOADED_SRC } from '../src/storybook-factory.mjs';
 import { backgroundOptions, buildTheme, managerThemeCss, previewThemeCss } from '../.storybook/theme.mjs';
-import { projectMeasurePalette } from '../.storybook/measure-palette.mjs';
+import { measurePaletteChunk, projectMeasurePalette } from '../.storybook/measure-palette.mjs';
+import { requireChrome } from '../../../tests/fixtures/chrome-path.mjs';
 
 const appRoot = resolve(import.meta.dirname, '..');
 
-async function browserPath() {
-  for (const path of [process.env.MUXUI_CHROME_EXECUTABLE, process.env.CHROME_BIN, process.env.CHROME_PATH,
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean)) {
-    try { await access(path); return path; } catch { /* Try the next installed browser. */ }
-  }
-  throw new Error('Chrome or Chromium is required for the Storybook colour audit');
-}
+// One browser serves the file, launched by the first test that needs it so the browser-free tests run without Chrome; each test
+// opens its own context in it, as a fresh browser would give it.
+let launched;
+const newContext = async () => (await (launched ??= chromium.launch({ executablePath: requireChrome(), headless: true }))).newContext();
+after(async () => (await launched?.catch(() => null))?.close());
 
 test('Storybook colour audit detects solid, alpha, shadow, gradient, SVG and pseudo-element leaks', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const context = await newContext();
   try {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     const foreground = graphs.light['semantic.content.strong'].value;
     const transparentPixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=';
     const opaquePixel = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'%3E%3Crect width='1' height='1' fill='red'/%3E%3C/svg%3E";
@@ -83,14 +82,14 @@ test('Storybook colour audit detects solid, alpha, shadow, gradient, SVG and pse
     }
     assert.ok(report.nonToken.some((paint) => paint.rgba.endsWith(',0.123')), 'alpha must remain part of colour identity');
     assert.ok(!report.nonToken.some((paint) => paint.examples.some((example) => example.includes('#no-paint-'))), 'Unpainted SVG fill/stroke must remain unpainted');
-  } finally { await browser.close(); }
+  } finally { await context.close(); }
 });
 
 test('Storybook colour audit verifies an image only when every decoded pixel is a canonical colour', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const context = await newContext();
   const channels = (hex) => [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
   try {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     for (const scheme of ['light', 'dark']) {
       const tokens = graphs[scheme];
       // Reference colours keep their value in both schemes, so one image is canonical in each.
@@ -162,14 +161,14 @@ test('Storybook colour audit verifies an image only when every decoded pixel is 
       assert.ok(pixels.every(({ token }) => token), `${scheme}: image pixels map to tokens`);
       assert.equal(pixels.find(({ rgba }) => rgba === `${channels(strong).join(',')},1`).count, 2, `${scheme}: canonical and avatar both paint the strong colour`);
     }
-  } finally { await browser.close(); }
+  } finally { await context.close(); }
 });
 
 test('Storybook colour audit leaves a served image unverified even when its Content-DPR header shrinks its size', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const context = await newContext();
   let server;
   try {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     const pale = graphs.light['reference.color.bluegreen-20'].value;
     const [red, green, blue] = [1, 3, 5].map((start) => Number.parseInt(pale.slice(start, start + 2), 16));
     // The same off-palette checkerboard as the srcset case: each 2 by 2 block averages back to the pale colour.
@@ -198,15 +197,15 @@ test('Storybook colour audit leaves a served image unverified even when its Cont
     assert.ok(report.media.some((source) => source.endsWith('/checker.png')), 'the served image stays unverified media');
     assert.deepEqual(report.paints.filter(({ property }) => property === 'image-pixel'), []);
   } finally {
-    await browser.close();
+    await context.close();
     server?.close();
   }
 });
 
 test('Storybook colour audit accepts dynamic color data only on marked Mux paint parts', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const context = await newContext();
   try {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     const tokens = graphs.light;
     await page.setContent(`<html><body style="color:${tokens['semantic.content.strong'].value};background:${tokens['semantic.surface.canvas'].value}">
       <div id="area" class="muxui-color-area" data-muxui-color-paint="area" style="width:40px;height:24px;background-image:linear-gradient(rgb(1,2,3),rgb(4,5,6));background-color:rgb(55,56,57);background-blend-mode:screen;border:1px solid rgb(7,8,9);outline:1px solid rgb(49,50,51);box-shadow:0 0 2px rgb(52,53,54)"><span id="area-text" style="color:rgb(10,11,12)">label</span></div>
@@ -237,14 +236,14 @@ test('Storybook colour audit accepts dynamic color data only on marked Mux paint
         .some((id) => paint.examples.some((example) => example.includes(`#${id}`)))), JSON.stringify(result.nonToken));
     assert.ok(unowned('theme-swatch', 'border-top-color'), 'a theme swatch border remains token-audited');
   } finally {
-    await browser.close();
+    await context.close();
   }
 });
 
 test('Storybook colour audit recognizes canonical token mixes and shadow-only focus opacity', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const context = await newContext();
   try {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     const tokens = graphs.dark;
     const derived = tokens['semantic.color.neutral-5'];
     const source = tokens[derived.mix.token];
@@ -256,9 +255,13 @@ test('Storybook colour audit recognizes canonical token mixes and shadow-only fo
     const datePopoverMix = `color-mix(in ${datePopover.mix.space}, ${datePopoverSource.value} ${datePopover.mix.weight * 100}%, ${datePopover.mix.color})`;
     const baseStyles = await readFile(resolve(appRoot, '../../packages/react/src/styles/base.css'), 'utf8');
     const supplementalStyles = await readFile(resolve(appRoot, '../../packages/react/src/supplemental/styles.css'), 'utf8');
-    assert.match(baseStyles, /--muxui-focus-ring-glow:\s*color-mix\(in srgb, var\(--muxui-semantic-focus-neutral-glow\) 30%, transparent\)/u);
-    assert.match(supplementalStyles, /--muxui-focus-ring-glow:\s*color-mix\(in srgb, var\(--muxui-semantic-color-neutral-60\) 30%, transparent\)/u);
-    await page.setContent(`<html data-muxui-color-scheme="dark"><body style="color:${tokens['semantic.content.strong'].value};background:${tokens['semantic.surface.canvas'].value}"><div style="width:80px;height:24px;background:color-mix(in ${derived.mix.space}, ${source.value} ${derived.mix.weight * 100}%, ${derived.mix.color})">Derived field surface</div><div id="focus-glow" style="width:80px;height:24px;box-shadow:0 0 1px color-mix(in srgb, ${focusGlow.value} 30%, transparent)">Canonical focus opacity</div><div id="date-popover-color" style="width:80px;height:24px;box-shadow:0 4px 16px ${datePopoverMix}">Token-backed date popover shadow color</div><div id="nearby-shadow" style="width:80px;height:24px;box-shadow:0 0 1px rgba(${datePopoverColor.join(',')},0.11)">Unowned nearby shadow alpha</div><div id="unowned-mix" style="width:80px;height:24px;background:color-mix(in srgb, rgb(1,2,3) 30%, transparent)">Unowned mix</div><div id="focus-background" style="width:80px;height:24px;background:color-mix(in srgb, ${focusGlow.value} 30%, transparent)">Focus mix is not a palette paint</div></body></html>`);
+    // The 30% neutral focus glow is the semantic.focus.neutral-halo token wherever a stylesheet sets the ring glow, and the
+    // audit accepts that colour on a shadow only: the same colour as a fill (#focus-background) stays unowned.
+    const focusHalo = tokens['semantic.focus.neutral-halo'];
+    assert.deepEqual({ ...focusHalo.mix }, { space: 'srgb', token: focusGlow.id, color: '#00000000', weight: 0.3 });
+    assert.match(baseStyles, /--muxui-focus-ring-glow:\s*var\(--muxui-semantic-focus-neutral-halo\)/u);
+    assert.match(supplementalStyles, /--muxui-focus-ring-glow:\s*var\(--muxui-semantic-focus-neutral-halo\)/u);
+    await page.setContent(`<html data-muxui-color-scheme="dark"><body style="color:${tokens['semantic.content.strong'].value};background:${tokens['semantic.surface.canvas'].value}"><div style="width:80px;height:24px;background:color-mix(in ${derived.mix.space}, ${source.value} ${derived.mix.weight * 100}%, ${derived.mix.color})">Derived field surface</div><div id="focus-glow" style="width:80px;height:24px;box-shadow:0 0 1px color-mix(in srgb, ${focusGlow.value} 30%, transparent)">Canonical focus opacity</div><div id="date-popover-color" style="width:80px;height:24px;box-shadow:0 4px 16px ${datePopoverMix}">Token-backed date popover shadow color</div><div id="nearby-shadow" style="width:80px;height:24px;box-shadow:0 0 1px rgba(${datePopoverColor.join(',')},0.11)">Unowned nearby shadow alpha</div><div id="unowned-mix" style="width:80px;height:24px;background:color-mix(in srgb, rgb(1,2,3) 30%, transparent)">Unowned mix</div><div id="focus-background" style="width:80px;height:24px;background:color-mix(in srgb, ${focusGlow.value} 30%, transparent)">Focus halo token as a fill</div></body></html>`);
     const result = await page.evaluate(collectStorybookPaints, { tokens });
     assert.deepEqual(result.problems, []);
     assert.deepEqual(result.nonToken.length, 3);
@@ -268,18 +271,120 @@ test('Storybook colour audit recognizes canonical token mixes and shadow-only fo
     assert.ok(result.paints.some(({ property, rgba, token }) => property === 'background-color'
       && rgba === '14.45,13.6,12.75,1' && tokens[token]?.mix), JSON.stringify(result.paints));
     assert.ok(result.paints.some(({ property, rgba, token }) => property === 'box-shadow'
-      && rgba.endsWith(',0.3') && [focusGlow.id, tokens['semantic.color.neutral-60'].id].includes(token)), JSON.stringify(result.paints));
+      && rgba.endsWith(',0.3') && token === focusHalo.id), JSON.stringify(result.paints));
     assert.ok(result.paints.some(({ property, rgba, token }) => property === 'box-shadow'
       && rgba.endsWith(',0.1') && token === datePopover.id), JSON.stringify(result.paints));
   } finally {
-    await browser.close();
+    await context.close();
+  }
+});
+
+test('Storybook colour audit accepts only an inline Banner\'s own tone edge, the authored 20% icon mix (#542)', async () => {
+  const icons = { neutral: 'semantic.content.secondary', brand: 'component.taggroup.brand-foreground',
+    success: 'component.taggroup.success-foreground', warning: 'component.taggroup.warning-foreground', danger: 'component.taggroup.error-foreground' };
+  const styles = await readFile(resolve(appRoot, '../../packages/react/src/supplemental/banner.css'), 'utf8');
+  // The allowance mirrors these lines; a change to any of them must revisit it.
+  assert.match(styles, /\.muxui-banner\[data-muxui-placement='inline'\]\s*\{[^}]*border:\s*1px solid color-mix\(in srgb, var\(--muxui-banner-icon\) 20%, transparent\);/u);
+  assert.match(styles, /\.muxui-banner\s*\{[^}]*--muxui-banner-icon:\s*var\(--muxui-semantic-content-secondary\);/u);
+  for (const [tone, id] of Object.entries(icons).slice(1)) {
+    assert.match(styles, new RegExp(`\\.muxui-banner\\[data-muxui-tone='${tone}'\\]\\s*\\{[^}]*--muxui-banner-icon:\\s*var\\(--muxui-${id.replaceAll('.', '-')}\\);`, 'u'));
+  }
+
+  const context = await newContext();
+  try {
+    const page = await context.newPage();
+    const edge = (scheme, tone, weight = 20) => `color-mix(in srgb, ${graphs[scheme][icons[tone]].value} ${weight}%, transparent)`;
+    const box = 'width:80px;height:24px';
+    const inline = (id, tone, style) => `<div id="${id}" class="muxui-banner" data-muxui-placement="inline" data-muxui-tone="${tone}" style="${box};${style}"></div>`;
+    const load = (scheme, body) => page.setContent(`<html data-muxui-color-scheme="${scheme}"><body style="color:${graphs[scheme]['semantic.content.strong'].value};background:${graphs[scheme]['semantic.surface.canvas'].value}">${body}</body></html>`);
+    const audit = (scheme) => page.evaluate(collectStorybookPaints, { tokens: graphs[scheme], schemeTokens: graphs });
+    const reported = (result, id, property) => result.nonToken.some((paint) => paint.property === property
+      && paint.examples.some((example) => example.includes(`#${id}`)));
+
+    for (const scheme of ['light', 'dark']) {
+      await load(scheme, Object.keys(icons).map((tone) => inline(tone, tone, `border:1px solid ${edge(scheme, tone)}`)).join(''));
+      const result = await audit(scheme);
+      assert.deepEqual(result.nonToken, [], `${scheme}: ${JSON.stringify(result.nonToken)}`);
+      for (const [tone, id] of Object.entries(icons)) {
+        for (const side of ['top', 'right', 'bottom', 'left']) {
+          assert.ok(result.paints.some(({ property, token, examples }) => property === `border-${side}-color` && token === id
+            && examples.some((example) => example.includes(`#${tone}`))), `${scheme}: ${tone} ${side} edge`);
+        }
+      }
+
+      // Each offender follows an accepted edge of the same colour, so it cannot ride on that edge's entry.
+      const accepted = inline('accepted', 'brand', `border:1px solid ${edge(scheme, 'brand')}`);
+      const offenders = [
+        ['wrong-tone', 'border-top-color', inline('wrong-tone', 'success', `border:1px solid ${edge(scheme, 'brand')}`)],
+        ['no-tone', 'border-top-color', `<div id="no-tone" class="muxui-banner" data-muxui-placement="inline" style="${box};border:1px solid ${edge(scheme, 'neutral')}"></div>`],
+        ['plain', 'border-top-color', `<div id="plain" style="${box};border:1px solid ${edge(scheme, 'brand')}"></div>`],
+        ['page-banner', 'border-top-color', `<div id="page-banner" class="muxui-banner" data-muxui-tone="brand" style="${box};border:1px solid ${edge(scheme, 'brand')}"></div>`],
+        ['other-weight', 'border-top-color', inline('other-weight', 'brand', `border:1px solid ${edge(scheme, 'brand', 30)}`)],
+        ['background', 'background-color', inline('background', 'brand', `background:${edge(scheme, 'brand')}`)],
+        ['outline', 'outline-color', inline('outline', 'brand', `outline:1px solid ${edge(scheme, 'brand')}`)],
+        ['shadow', 'box-shadow', inline('shadow', 'brand', `box-shadow:0 0 1px ${edge(scheme, 'brand')}`)],
+      ];
+      for (const [id, property, html] of offenders) {
+        await load(scheme, accepted + html);
+        assert.ok(reported(await audit(scheme), id, property), `${scheme}: ${id} ${property} is reported`);
+      }
+      await load(scheme, `<style>#pseudo::before { content:""; display:block; width:8px; height:8px; border:1px solid ${edge(scheme, 'brand')} }</style>${accepted}${inline('pseudo', 'brand', '')}`);
+      assert.ok(reported(await audit(scheme), 'pseudo', 'border-top-color'), `${scheme}: a pseudo-element edge is reported`);
+    }
+
+    // Inside a dark scope on a light page the dark edge is the Banner's own, and the light one is not.
+    const nested = (colour) => `<div data-muxui-color-scheme="dark" style="width:100px;height:40px">${inline('nested', 'warning', `border:1px solid ${colour}`)}</div>`;
+    await load('light', nested(edge('dark', 'warning')));
+    assert.deepEqual((await audit('light')).nonToken, [], 'a dark scope reads the dark edge');
+    await load('light', nested(edge('light', 'warning')));
+    assert.ok(reported(await audit('light'), 'nested', 'border-top-color'), 'a dark scope reports the light edge');
+  } finally {
+    await context.close();
+  }
+});
+
+test('Storybook colour audit accepts only an Avatar\'s own disc, its token-backed text colour at 5%', async () => {
+  const styles = await readFile(resolve(appRoot, '../../packages/react/src/supplemental/styles.css'), 'utf8');
+  // The allowance mirrors this line; a change to it must revisit it.
+  assert.match(styles, /\.muxui-avatar\s*\{[^}]*background:\s*color-mix\(in srgb, currentColor 5%, transparent\);/u);
+
+  const context = await newContext();
+  try {
+    const page = await context.newPage();
+    const text = (scheme) => graphs[scheme]['semantic.content.default'].value;
+    const disc = (scheme, colour = text(scheme), weight = 5) => `color-mix(in srgb, ${colour} ${weight}%, transparent)`;
+    const box = 'display:inline-block;width:24px;height:24px';
+    const avatar = (id, scheme, background, colour = text(scheme)) => `<span id="${id}" class="muxui-avatar" style="${box};color:${colour};background:${background}">A</span>`;
+    const load = (scheme, body) => page.setContent(`<html data-muxui-color-scheme="${scheme}"><body style="color:${text(scheme)};background:${graphs[scheme]['semantic.surface.canvas'].value}">${body}</body></html>`);
+    const audit = (scheme) => page.evaluate(collectStorybookPaints, { tokens: graphs[scheme], schemeTokens: graphs });
+    const reported = (result, id) => result.nonToken.some((paint) => paint.property === 'background-color' && paint.examples.some((example) => example.includes(`#${id}`)));
+
+    for (const scheme of ['light', 'dark']) {
+      const accepted = avatar('accepted', scheme, disc(scheme));
+      await load(scheme, accepted);
+      const result = await audit(scheme);
+      assert.deepEqual(result.nonToken, [], `${scheme}: ${JSON.stringify(result.nonToken)}`);
+      assert.ok(result.paints.some(({ property, token }) => property === 'background-color' && graphs[scheme][token]?.value === text(scheme)), `${scheme}: the disc is its text colour's token`);
+      // Each offender follows an accepted disc, so it cannot ride on that disc's entry.
+      const offenders = [
+        ['other-weight', avatar('other-weight', scheme, disc(scheme, text(scheme), 10))],
+        ['other-colour', avatar('other-colour', scheme, disc(scheme, '#ff0000'), '#ff0000')],
+        ['plain', `<span id="plain" style="${box};color:${text(scheme)};background:${disc(scheme)}">A</span>`],
+      ];
+      for (const [id, html] of offenders) {
+        await load(scheme, accepted + html);
+        assert.ok(reported(await audit(scheme), id), `${scheme}: ${id} is reported`);
+      }
+    }
+  } finally {
+    await context.close();
   }
 });
 
 test('Storybook colour audit reads a nested colour scheme scope against its own scheme\'s tokens', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const context = await newContext();
   try {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     // A mix of a token whose value differs by scheme, so only the dark graph holds this colour.
     const derived = graphs.dark['semantic.color.neutral-5'];
     const source = graphs.dark[derived.mix.token];
@@ -301,14 +406,14 @@ test('Storybook colour audit reads a nested colour scheme scope against its own 
     assert.equal(flagged(outside).length, 1);
     assert.ok(flagged(outside)[0].examples.some((example) => example.includes('#outside')));
   } finally {
-    await browser.close();
+    await context.close();
   }
 });
 
 test('Storybook colour audit preserves intrinsic alpha in canonical effect paints', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const context = await newContext();
   try {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     const effect = structuredClone(graphs.light['semantic.elevation.indicator']);
     const effectId = 'semantic.test.intrinsic-alpha-shadow';
     effect.id = effectId;
@@ -347,14 +452,14 @@ test('Storybook colour audit preserves intrinsic alpha in canonical effect paint
     assert.ok(fractionalResult.nonToken.some((paint) => paint.property === 'box-shadow'
       && paint.examples.some((example) => example.includes('#different-fractional-effect-alpha'))));
   } finally {
-    await browser.close();
+    await context.close();
   }
 });
 
 test('Storybook colour declarations reference Mux tokens, including values that happen to match the palette', async () => {
-  const browser = await chromium.launch({ executablePath: await browserPath(), headless: true });
+  const context = await newContext();
   try {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     const css = [managerThemeCss(), previewThemeCss(), await readFile(resolve(appRoot, '.storybook/preview.css'), 'utf8')];
     const known = [...new Set(Object.values(graphs).flatMap((graph) => Object.values(graph)
       .filter((token) => token.type === 'color').map((token) => token.value)))];
@@ -406,13 +511,38 @@ test('Storybook colour declarations reference Mux tokens, including values that 
         if (/(?:color|bg)$/iu.test(field)) assert.ok(known.includes(value), `${scheme}: ${field} must resolve from the canonical graph`);
       }
     }
-  } finally { await browser.close(); }
+  } finally { await context.close(); }
+});
+
+// semantic.surface.subtle is a translucent tint, and the manager has only the browser's white backing under it, so its page,
+// sidebar, toolbar and buttons draw the tint over the scheme's page colour as one opaque colour, and the manager's text
+// reads on it in either scheme whatever the operating system's scheme.
+test('Storybook manager draws the subtle tint opaque over the page colour', () => {
+  const channels = (hex) => [1, 3, 5, 7].map((start) => (hex.length > start ? Number.parseInt(hex.slice(start, start + 2), 16) : 255));
+  const luminance = (hex) => {
+    const [r, g, b] = channels(hex).slice(0, 3).map((value) => (value / 255 <= 0.03928 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (left, right) => {
+    const [high, low] = [luminance(left), luminance(right)].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const managerCss = managerThemeCss();
+  for (const scheme of ['light', 'dark']) {
+    const [tint, page] = ['semantic.surface.subtle', 'semantic.surface.background'].map((id) => channels(graphs[scheme][id].value));
+    const expected = `#${tint.slice(0, 3).map((channel, index) => Math.round((channel * tint[3] + page[index] * (255 - tint[3])) / 255).toString(16).padStart(2, '0')).join('')}`;
+    const theme = buildTheme(scheme);
+    assert.deepEqual([theme.appBg, theme.barBg, theme.buttonBg], [expected, expected, expected], `${scheme}: manager backgrounds`);
+    const block = managerCss.split('}').find((rule) => rule.trim().startsWith(scheme === 'light' ? ':root {' : ":root[data-muxui-color-scheme='dark'] {"));
+    assert.match(block, new RegExp(`--muxui-storybook-surface-subtle: ${expected};`, 'u'), `${scheme}: manager chrome surface`);
+    assert.ok(contrast(theme.textColor, expected) >= 4.5, `${scheme}: manager text on its background`);
+  }
 });
 
 test('Storybook canvas palette adapter rejects upstream drift and removes generated alpha', async () => {
-  const source = await readFile(new URL(import.meta.resolve('storybook/internal/preview/runtime')), 'utf8');
+  const source = await readFile(measurePaletteChunk(), 'utf8');
   const projected = projectMeasurePalette(source);
-  assert.ok(!projected.includes('`${colors[type5]}dd`'));
+  assert.ok(!projected.includes('`${colors$1[type]}dd`'));
   assert.throws(() => projectMeasurePalette(source.replace('#f6b26b', '#123456')), /palette changed/u);
-  assert.throws(() => projectMeasurePalette(source.replaceAll('`${colors[type5]}dd`', 'colors[type5]')), /label alpha changed/u);
+  assert.throws(() => projectMeasurePalette(source.replaceAll('`${colors$1[type]}dd`', () => 'colors$1[type]')), /label alpha changed/u);
 });

@@ -54,7 +54,28 @@ test('IconButton hydrates, activates by keyboard, preserves pending focus/name/s
       }
       assert.ok(widths[0] < widths[1] && widths[1] < widths[2]);
     }
-    assert.equal(await action.locator('.muxui-button__spinner').evaluate((node) => getComputedStyle(node).animationName), 'none');
+    // The pending spinner runs Button's animations; both reduced-motion routes stop them.
+    const spinnerAnimations = () => action.evaluate((node) => ['.muxui-button__spinner', '.muxui-button__spinner-arc'].map((part) => getComputedStyle(node.querySelector(part)).animationName));
+    assert.deepEqual(await spinnerAnimations(), ['muxui-button-spinner-rotate', 'muxui-button-spinner-dash']);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.deepEqual(await spinnerAnimations(), ['none', 'none']);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.locator('html').evaluate((node) => node.setAttribute('data-muxui-motion', 'reduced'));
+    assert.deepEqual(await spinnerAnimations(), ['none', 'none']);
+    await page.locator('html').evaluate((node) => node.removeAttribute('data-muxui-motion'));
+    assert.deepEqual(await spinnerAnimations(), ['muxui-button-spinner-rotate', 'muxui-button-spinner-dash']);
+    // A pending IconButton in a Popover or Dialog opened from a reduced-motion scope stops too: the portalled panel is outside
+    // that scope and carries the data-muxui-motion-reduced marker the overlay reflects.
+    for (const [trigger, panel] of [['#open-popover', '#popover-pending'], ['#open-dialog', '#dialog-pending']]) {
+      await page.locator(trigger).click();
+      const pending = page.locator(panel);
+      await pending.waitFor();
+      assert.equal(await pending.evaluate((node) => node.closest("[data-muxui-motion='reduced']")), null, `${panel} is portalled out of the scope`);
+      await page.waitForFunction((id) => document.querySelector(id).closest('[data-muxui-motion-reduced]'), panel);
+      assert.deepEqual(await pending.evaluate((node) => ['.muxui-button__spinner', '.muxui-button__spinner-arc'].map((part) => getComputedStyle(node.querySelector(part)).animationName)), ['none', 'none'], `${panel} spinner is still`);
+      await page.keyboard.press('Escape');
+      await pending.waitFor({ state: 'detached' });
+    }
     await page.getByRole('button', { name: 'Save form', exact: true }).click();
     assert.equal(await page.locator('#submitted').textContent(), 'save');
     assert.deepEqual(errors, [], errors.join('\n'));

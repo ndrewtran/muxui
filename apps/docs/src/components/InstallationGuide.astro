@@ -86,7 +86,7 @@ if (!installExample || !tsxExample || !tarballExample) {
 
 	<h3 id="display-profiles">Display profiles</h3>
 
-	<p>The browser test renders each profile, which sets color scheme, contrast, motion, density, and direction in that order.</p>
+	<p>The browser test runs axe on every component family in each profile, which sets color scheme, contrast, motion, density, and direction in that order.</p>
 
 	<ul data-fact="compatibility.displayProfiles">
 		{tested.displayProfiles.map((profile) => <li><code>{profile}</code></li>)}

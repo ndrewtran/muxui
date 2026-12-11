@@ -6,10 +6,9 @@ packages. It depends on `@muxui/catalog` and `@muxui/schema`.
 
 ## Status
 
-This package ships only as `-rc.N` prereleases on the `next` dist-tag of npm.
-Every export is experimental, and no stable or support claim is made. npm also
-points `latest` at a package's first published version; that is not a stable or
-`latest` support claim.
+Release candidates ship as `-rc.N` prereleases on the `next` dist-tag of npm;
+non-rc releases ship on `latest`. Every export is experimental, and no stable or
+support claim is made: `latest` is a release channel, not a support claim.
 
 ## Install
 

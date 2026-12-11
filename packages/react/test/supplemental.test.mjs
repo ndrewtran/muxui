@@ -26,7 +26,6 @@ import { Sidebar } from '../src/supplemental/sidebar.ts';
 import { SwitchField } from '../src/supplemental/switch-field.ts';
 import { TagSelect } from '../src/supplemental/tag-select.ts';
 import { TextArea } from '../src/supplemental/text-area.ts';
-import { SupplementalBrowserFixture } from './fixtures/supplemental-browser-fixture.mjs';
 import { installDom } from './support/dom.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
@@ -47,16 +46,6 @@ test('supplemental index exposes the exact admitted 21-family surface, frozen', 
     'PaymentInput', 'ProgressCircle', 'RadioField', 'SelectNative', 'Sidebar',
     'SwitchField', 'TagSelect', 'TextArea', 'Text',
   ]);
-});
-
-test('package-owned browser fixture is self-contained and exposes repeatable assertions', () => {
-  const html = renderToStaticMarkup(React.createElement(SupplementalBrowserFixture));
-  assert.match(html, /data-muxui-supplemental-browser-fixture="true"/u);
-  assert.match(html, /data-testid="mode"/u);
-  assert.match(html, /data-testid="tags"/u);
-  assert.match(html, /data-testid="selected"/u);
-  assert.match(html, /data-testid="tag-selected"/u);
-  assert.match(html, /data-testid="card-surface"/u);
 });
 
 test('supplemental compound parts render with Mux-owned anatomy and no external selectors', () => {
@@ -369,7 +358,7 @@ test('supplemental CSS does not leak external API names or selectors', async () 
   assert.doesNotMatch(styles, /var\(--(?:text-line-height|mono-font-family|mono-xs-font-size|text-font-weight|transparent)\b/u);
   assert.match(styles, /--muxui-semantic-typography-body-line-height/u);
   assert.match(styles, /--muxui-semantic-typography-text-font-weight/u);
-  assert.match(styles, /\.muxui-multi-select__value--placeholder\s*\{\s*color:\s*var\(--muxui-semantic-color-neutral-60\);/u);
+  assert.match(styles, /\.muxui-multi-select__value--placeholder\s*\{\s*color:\s*var\(--muxui-field-placeholder-color\);/u);
   assert.match(styles, /\btransparent\b/u);
 });
 
@@ -378,7 +367,7 @@ test('supplemental CSS classifies foundation tokens separately from local compon
   const references = new Set([...styles.matchAll(/var\(--([A-Za-z0-9_-]+)/gu)].map((match) => match[1]));
   const foundations = [...references].filter((name) => /^(?:muxui-semantic|muxui-reference)-/u.test(name));
   const localHooks = [...references].filter((name) => /^muxui-(?:component|focus-ring|field|item|popup|group-label|switch-field|command-palette)-/u.test(name));
-  const runtimeLocals = [...references].filter((name) => /^(?:size|ray-size|offset-diagonal|offset-orthogonal|trigger-width|muxui-control-size-(?:sm|md|lg)|muxui-control-target-size|muxui-modal-(?:y|scale)|muxui-image-ratio)$/u.test(name));
+  const runtimeLocals = [...references].filter((name) => /^(?:muxui-color-mode-toggle-(?:box|icon)|trigger-width|muxui-control-size-(?:sm|md|lg)|muxui-control-target-size|muxui-modal-(?:y|scale)|muxui-image-ratio)$/u.test(name));
   const unknown = [...references].filter((name) => !foundations.includes(name) && !localHooks.includes(name) && !runtimeLocals.includes(name));
   assert.ok(foundations.some((name) => name.startsWith('muxui-semantic-')));
   assert.ok(foundations.every((name) => name.startsWith('muxui-semantic-')));

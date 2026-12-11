@@ -3,7 +3,7 @@
   "id": "muxui:component:color-mode-picker",
   "kind": "component",
   "name": "ColorModePicker",
-  "summary": "Choose Light, Dark, or System as the color mode, with persistence.",
+  "summary": "Choose Light, Dark, or System as the color mode, saved by default.",
   "lifecycle": "experimental",
   "intent": {
     "useWhen": [
@@ -16,7 +16,8 @@
   },
   "anatomy": [
     "root",
-    "option"
+    "option",
+    "icon"
   ],
   "states": [
     "idle",
@@ -29,7 +30,7 @@
     "obligations": [
       "Exposes one radio group named Color mode, or by aria-label or aria-labelledby, whose radios are Light, Dark, and System.",
       "Reads bounded localStorage and prefers-color-scheme without accessing browser globals during SSR.",
-      "Writes the Mux data-muxui-color-scheme hook on the document root."
+      "Writes the Mux data-muxui-color-scheme hook on the document root, unless persist is false."
     ]
   },
   "bindings": {
@@ -38,7 +39,8 @@
       "lifecycle": "experimental",
       "strategy": "direct",
       "behavior": [
-        "The picker is a ToggleButtonGroup of three text options, Light, Dark, and System, with one selected and none able to be cleared.",
+        "The picker is a ToggleButtonGroup of three options, Light, Dark, and System, with one selected and none able to be cleared.",
+        "Each option leads with a decorative icon, a sun for Light, a moon for Dark, and a monitor for System, sized and spaced by the option. The icon is hidden from assistive technology, so each option is named by its label alone.",
         "The first render uses defaultMode, or System when it is not set, so server rendering and the first client render match.",
         "localStorage and the operating system preference are read only after mount, never during server rendering.",
         "After mount, the mode saved in localStorage under storageKey is restored when it is light or dark; any other saved value is ignored. Without one, defaultMode is used, and without that, System.",
@@ -48,13 +50,14 @@
         "mode sets the selected option when the page controls it and is still written to the document root and storage; the picker does not change it, so the application updates mode.",
         "The picker does not listen for changes to localStorage.",
         "Nothing is written until the saved mode has been read, so a saved choice is never replaced by the default.",
+        "With persist false the picker reads and writes no localStorage, never writes the document root and does not follow the operating system: mode and onModeChange are required, storageKey and defaultMode are not typed, a defaultMode or a storageKey other than the default throws, and System is only a choice the page resolves.",
         "The picker is one radio group with one tab stop. Arrow keys move focus between the options, and Space or Enter selects the focused one.",
-        "The default name is Color mode. aria-label or aria-labelledby replaces it."
+        "The default name is Color mode, the colorModePickerName label of MuxProvider. aria-label or aria-labelledby replaces it."
       ],
       "accessibility": [
         "Exposes one radio group named Color mode, or by aria-label or aria-labelledby, whose radios are Light, Dark, and System.",
         "Reads bounded localStorage and prefers-color-scheme without accessing browser globals during SSR.",
-        "Writes the Mux data-muxui-color-scheme hook on the document root."
+        "Writes the Mux data-muxui-color-scheme hook on the document root, unless persist is false."
       ],
       "tokenRecipe": {
         "source": "muxui:token:default-theme",

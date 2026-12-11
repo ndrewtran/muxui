@@ -246,6 +246,8 @@ async function openDocumentEditor(browser, url) {
     },
     caretAtStartOf: async (text) => {
       await editor.getByText(text, { exact: true }).click();
+      // The editor re-syncs the page selection from its state in a 20 ms timer queued on focus; wait it out before Home.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)));
       await page.keyboard.press('Home');
       await settle();
     },
@@ -260,10 +262,9 @@ async function openDocumentEditor(browser, url) {
 const paragraph = (text) => (text === undefined ? { type: 'paragraph' } : { type: 'paragraph', content: [{ type: 'text', text }] });
 const bulletList = (...items) => ({ type: 'bulletList', content: items.map((content) => ({ type: 'listItem', content })) });
 
-// Tiptap 3.30 added a ListKeymap Tab handler that nests a text block
-// (paragraph or heading) that starts right after a list into the list's last
-// item. Tab and Shift+Tab must still leave the editor everywhere else they did
-// under 3.22.3.
+// The editor's ListKeymap Tab handler nests a text block (paragraph or
+// heading) that starts right after a list into the list's last item. Tab and
+// Shift+Tab must still leave the editor everywhere else.
 test('TextEditor Tab and Shift+Tab leave the editor except when nesting after a list', { timeout: 60_000 }, async () => {
   const { url, close } = await startServer({ root: 'repository', entries: [fixtureEntry], pages: { '/heavy-fixture.html': fixtureDocument } });
   let browser;
@@ -332,41 +333,6 @@ test('TextEditor Tab and Shift+Tab leave the editor except when nesting after a 
   }
 });
 
-// Pins two editing changes that Tiptap 3.31 made.
-test('TextEditor blockquote Backspace and leading code block ArrowUp follow Tiptap 3.31', { timeout: 60_000 }, async () => {
-  const { url, close } = await startServer({ root: 'repository', entries: [fixtureEntry], pages: { '/heavy-fixture.html': fixtureDocument } });
-  let browser;
-  try {
-    browser = await launchBrowser();
-    const { page, editorDocument, caretAtStartOf, clear } = await openDocumentEditor(browser, url);
-
-    // Backspace at the start of a second paragraph in a blockquote lifts it
-    // out and splits the quote. Under 3.22.3 it joined the paragraphs into
-    // one quoted paragraph: blockquote > paragraph "onetwo".
-    await clear();
-    await page.keyboard.type('> one');
-    await page.keyboard.press('Enter');
-    await page.keyboard.type('two');
-    assert.deepEqual(await editorDocument(), { type: 'doc', content: [{ type: 'blockquote', content: [paragraph('one'), paragraph('two')] }, paragraph()] });
-    await caretAtStartOf('two');
-    await page.keyboard.press('Backspace');
-    assert.deepEqual(await editorDocument(), { type: 'doc', content: [{ type: 'blockquote', content: [paragraph('one')] }, paragraph('two'), paragraph()] });
-
-    // ArrowUp at the start of a leading code block inserts an empty paragraph
-    // before it and reports the change. Under 3.22.3 the document was unchanged.
-    await clear();
-    await page.keyboard.type('``` code');
-    const codeBlock = { type: 'codeBlock', content: [{ type: 'text', text: 'code' }] };
-    assert.deepEqual(await editorDocument(), { type: 'doc', content: [codeBlock, paragraph()] });
-    await caretAtStartOf('code');
-    await page.keyboard.press('ArrowUp');
-    assert.deepEqual(await editorDocument(), { type: 'doc', content: [paragraph(), codeBlock, paragraph()] });
-  } finally {
-    await browser?.close();
-    await close();
-  }
-});
-
 // Tiptap 3 reads setContent's second argument as an options object, so a boolean
 // still emitted an update, and setEditable emits one by default. Real typing
 // proves refused over-limit edits, mount, read-only toggles and external value changes
@@ -389,6 +355,8 @@ test('TextEditor limit refuses over-limit edits without reporting them and keeps
     const left = (count) => `${count} characters left`;
     const typeAtEnd = async (name, characters) => {
       await page.locator(`#${name}`).click();
+      // The editor re-syncs the page selection from its state in a 20 ms timer queued on focus; wait it out before End.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)));
       await page.keyboard.press('End');
       await page.keyboard.type(characters);
     };

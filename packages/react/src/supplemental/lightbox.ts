@@ -13,6 +13,7 @@ import type { MotionSpring, MotionTransition } from '../motion.mjs';
 import ChevronLeft from 'lucide-react/dist/esm/icons/chevron-left.mjs';
 import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.mjs';
 import X from 'lucide-react/dist/esm/icons/x.mjs';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /** The identity of an item in the collection: a string, or a finite number. */
 export type LightboxKey = string | number;
@@ -199,7 +200,7 @@ function useLightboxMotionLifecycle({ isOpen, triggerRef, entryOffset, exitOffse
   useIsomorphicLayoutEffect(() => {
     if (!node || node.nodeType !== 1) return undefined;
     const disconnect = observeReducedMotion(node, triggerRef?.current, (reduced) => {
-      node.toggleAttribute('data-muxui-lightbox-reduced', reduced);
+      node.toggleAttribute('data-muxui-motion-reduced', reduced);
       if (!reduced) return;
       const controls = controlsRef.current;
       if (controls) settle(controls);
@@ -210,7 +211,7 @@ function useLightboxMotionLifecycle({ isOpen, triggerRef, entryOffset, exitOffse
     });
     return () => {
       disconnect();
-      node.removeAttribute('data-muxui-lightbox-reduced');
+      node.removeAttribute('data-muxui-motion-reduced');
     };
   }, [exitOffset, finishExit, node, settle, triggerRef]);
 
@@ -333,6 +334,12 @@ export function Lightbox({ items, renderContent, selectedKey, defaultSelectedKey
   const [localOpen, setLocalOpen] = React.useState(() => Boolean(defaultOpen && initialKey !== undefined));
   const [localKey, setLocalKey] = React.useState<LightboxKey | null | undefined>(initialKey);
   const trigger = React.useRef<HTMLElement | null>(null);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  // Motion comes from the LightboxTrigger that opened it while that is in the page, else from where the Lightbox is
+  // declared, as for a controlled Lightbox with no trigger.
+  const motionOriginRef = React.useMemo(() => ({
+    get current(): HTMLElement | null { return trigger.current?.isConnected ? trigger.current : rootRef.current; },
+  }), []);
   const owner = React.useRef<object>({});
   const openReconciliationProposal = React.useRef<boolean | null>(null);
   const selectionReconciliationProposal = React.useRef<string | null>(null);
@@ -437,22 +444,23 @@ export function Lightbox({ items, renderContent, selectedKey, defaultSelectedKey
     setOpen(false);
   }, [setOpen]);
 
+  const labels = useMuxLabels();
   const releaseExit = React.useCallback(() => {
     setPhase((current) => current.open || !current.exiting ? current : { open: false, exiting: false });
   }, []);
 
   const value = React.useMemo((): LightboxContextValue => ({
-    list, selected, visible, present, isExiting, triggerRef: trigger, releaseExit,
+    list, selected, visible, present, isExiting, triggerRef: motionOriginRef, releaseExit,
     loop: Boolean(loop), swipeNavigation: swipeNavigation !== false,
     renderContent: typeof renderContent === 'function' ? renderContent : null,
     setTrigger: (node) => { trigger.current = node; },
     openItem: (next) => { if (setSelection(next)) setOpen(true); },
     close, navigate,
     top: () => typeof document !== 'undefined' && top(owner.current, document),
-    popupLabel: selected?.label ?? 'Lightbox',
-  }), [close, isExiting, list, loop, navigate, present, releaseExit, renderContent, selected, setOpen, setSelection, swipeNavigation, visible]);
+    popupLabel: selected?.label ?? labels.lightboxName,
+  }), [close, isExiting, labels, list, loop, navigate, present, releaseExit, renderContent, selected, setOpen, setSelection, swipeNavigation, visible]);
 
-  return React.createElement(Context.Provider, { value }, React.createElement('div', { ...props, className: cx('muxui-lightbox', className) }, children));
+  return React.createElement(Context.Provider, { value }, React.createElement('div', { ...props, ref: rootRef, className: cx('muxui-lightbox', className) }, children));
 }
 
 export const LightboxTrigger: ForwardRefExoticComponent<LightboxTriggerProps & RefAttributes<HTMLButtonElement>> = React.forwardRef<HTMLButtonElement, LightboxTriggerProps>(function LightboxTrigger({
@@ -623,7 +631,7 @@ export function LightboxContent({ renderContent, children, className, ...props }
     if (!content || !value?.present) return undefined;
     return observeReducedMotion(content, value.triggerRef?.current, (reduced) => {
       reducedRef.current = reduced;
-      content.toggleAttribute('data-muxui-lightbox-reduced', reduced);
+      content.toggleAttribute('data-muxui-motion-reduced', reduced);
       if (!reduced) return;
       animationIdRef.current += 1;
       controlsRef.current?.stop();
@@ -747,6 +755,7 @@ export const LightboxCaption: ForwardRefExoticComponent<HTMLAttributes<HTMLParag
 
 function NavButton({ direction: delta, children, disabled = false, onActivate, className, ...props }: LightboxControlProps & { direction: number }): ReactElement {
   const value = React.useContext(Context);
+  const labels = useMuxLabels();
   const index = value?.selected ? value.list.indexOf(value.selected) : -1;
   const unavailable = !value || !value.visible || (!value.loop && (delta < 0 ? index <= 0 : index >= value.list.length - 1));
   const controlProps = {
@@ -754,7 +763,7 @@ function NavButton({ direction: delta, children, disabled = false, onActivate, c
     disabled: disabled || unavailable,
     variant: 'ghost' as const,
     className: cx(delta < 0 ? 'muxui-lightbox__previous' : 'muxui-lightbox__next', className),
-    'aria-label': props['aria-label'] ?? (delta < 0 ? 'Previous' : 'Next'),
+    'aria-label': props['aria-label'] ?? (delta < 0 ? labels.lightboxPrevious : labels.lightboxNext),
     onActivate: (event: LightboxControlActivation) => { onActivate?.(event); value?.navigate(delta); },
   };
   return children === undefined || children === null
@@ -765,12 +774,13 @@ export function LightboxPrevious(props: LightboxControlProps): ReactElement { re
 export function LightboxNext(props: LightboxControlProps): ReactElement { return React.createElement(NavButton, { ...props, direction: 1 }); }
 export function LightboxClose({ onActivate, className, children, ...props }: LightboxControlProps): ReactElement {
   const value = React.useContext(Context);
+  const labels = useMuxLabels();
   const controlProps = {
     ...props,
     size: 'sm' as const,
     variant: 'ghost' as const,
     className: cx('muxui-dialog__close', 'muxui-lightbox__close', className),
-    'aria-label': props['aria-label'] ?? 'Close',
+    'aria-label': props['aria-label'] ?? labels.lightboxClose,
     disabled: props.disabled || !value?.visible,
     onActivate: (event: LightboxControlActivation) => { onActivate?.(event); value?.close(); },
   };

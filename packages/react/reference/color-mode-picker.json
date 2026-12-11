@@ -17,45 +17,80 @@
           "form": "forwardRef",
           "members": [
             {
-              "name": "mode",
-              "optional": true,
-              "type": "ColorModeChoice",
-              "values": ["light", "dark", "system"],
-              "refs": ["color-mode#ColorModeChoice"],
-              "doc": "The color mode, when the page controls it. System follows the operating system's preference."
-            },
-            {
-              "name": "defaultMode",
-              "optional": true,
-              "type": "ColorModeChoice",
-              "values": ["light", "dark", "system"],
-              "refs": ["color-mode#ColorModeChoice"],
-              "doc": "The mode the picker starts in, before a saved mode is read. Without one it starts on System."
-            },
-            {
-              "name": "storageKey",
-              "optional": true,
-              "type": "string",
-              "doc": "The localStorage key a light or dark choice is saved under, and System removes."
-            },
-            {
               "name": "disabled",
               "optional": true,
               "type": "boolean",
               "doc": "Disables the picker and every option in it."
             },
-            {
-              "name": "onModeChange",
-              "optional": true,
-              "type": "(mode: ColorModeChoice) => void",
-              "refs": ["color-mode#ColorModeChoice"],
-              "doc": "Called with the new mode when the user changes it."
-            },
             { "name": "className", "optional": true, "type": "string" },
             { "name": "aria-label", "optional": true, "type": "string" },
             { "name": "aria-labelledby", "optional": true, "type": "string" }
           ],
-          "ref": { "type": "HTMLDivElement" }
+          "ref": { "type": "HTMLDivElement" },
+          "alternatives": [
+            {
+              "members": [
+                {
+                  "name": "mode",
+                  "optional": true,
+                  "type": "ColorModeChoice",
+                  "values": ["light", "dark", "system"],
+                  "refs": ["color-mode#ColorModeChoice"],
+                  "doc": "The color mode, when the page controls it. System follows the operating system's preference. Required when persist is false."
+                },
+                {
+                  "name": "defaultMode",
+                  "optional": true,
+                  "type": "ColorModeChoice",
+                  "values": ["light", "dark", "system"],
+                  "refs": ["color-mode#ColorModeChoice"],
+                  "doc": "The mode the picker starts in, before a saved mode is read. Without one it starts on System. Persisted only."
+                },
+                {
+                  "name": "storageKey",
+                  "optional": true,
+                  "type": "string",
+                  "doc": "The localStorage key a light or dark choice is saved under, and System removes. Persisted only."
+                },
+                {
+                  "name": "onModeChange",
+                  "optional": true,
+                  "type": "(mode: ColorModeChoice) => void",
+                  "refs": ["color-mode#ColorModeChoice"],
+                  "doc": "Called with the new mode when the user changes it. Required when persist is false."
+                },
+                {
+                  "name": "persist",
+                  "optional": true,
+                  "type": "true",
+                  "values": [true]
+                }
+              ]
+            },
+            {
+              "members": [
+                {
+                  "name": "onModeChange",
+                  "type": "(mode: ColorModeChoice) => void",
+                  "refs": ["color-mode#ColorModeChoice"],
+                  "doc": "Called with the new mode when the user changes it. Required when persist is false."
+                },
+                {
+                  "name": "persist",
+                  "type": "false",
+                  "values": [false]
+                },
+                {
+                  "name": "mode",
+                  "type": "ColorModeChoice",
+                  "values": ["light", "dark", "system"],
+                  "refs": ["color-mode#ColorModeChoice"]
+                },
+                { "name": "storageKey", "optional": true, "never": true, "type": "never" },
+                { "name": "defaultMode", "optional": true, "never": true, "type": "never" }
+              ]
+            }
+          ]
         }
       ]
     }
@@ -88,15 +123,21 @@
       "id": "color-mode-picker#ColorModePickerOwnProps",
       "name": "ColorModePickerOwnProps",
       "module": "color-mode-picker",
-      "text": "type ColorModePickerOwnProps = {\n  mode?: ColorModeChoice;\n  defaultMode?: ColorModeChoice;\n  storageKey?: string;\n  disabled?: boolean;\n  onModeChange?: (mode: ColorModeChoice) => void;\n};",
+      "text": "type ColorModePickerOwnProps = {\n  persist?: boolean;\n  mode?: ColorModeChoice;\n  defaultMode?: ColorModeChoice;\n  storageKey?: string;\n  disabled?: boolean;\n  onModeChange?: (mode: ColorModeChoice) => void;\n};",
       "members": [
+        {
+          "name": "persist",
+          "optional": true,
+          "type": "boolean",
+          "doc": "Saves the mode in localStorage and writes it to the document root. Without it the page keeps the mode, and gives mode and onModeChange."
+        },
         {
           "name": "mode",
           "optional": true,
           "type": "ColorModeChoice",
           "values": ["light", "dark", "system"],
           "refs": ["color-mode#ColorModeChoice"],
-          "doc": "The color mode, when the page controls it. System follows the operating system's preference."
+          "doc": "The color mode, when the page controls it. System follows the operating system's preference. Required when persist is false."
         },
         {
           "name": "defaultMode",
@@ -104,13 +145,13 @@
           "type": "ColorModeChoice",
           "values": ["light", "dark", "system"],
           "refs": ["color-mode#ColorModeChoice"],
-          "doc": "The mode the picker starts in, before a saved mode is read. Without one it starts on System."
+          "doc": "The mode the picker starts in, before a saved mode is read. Without one it starts on System. Persisted only."
         },
         {
           "name": "storageKey",
           "optional": true,
           "type": "string",
-          "doc": "The localStorage key a light or dark choice is saved under, and System removes."
+          "doc": "The localStorage key a light or dark choice is saved under, and System removes. Persisted only."
         },
         {
           "name": "disabled",
@@ -123,10 +164,17 @@
           "optional": true,
           "type": "(mode: ColorModeChoice) => void",
           "refs": ["color-mode#ColorModeChoice"],
-          "doc": "Called with the new mode when the user changes it."
+          "doc": "Called with the new mode when the user changes it. Required when persist is false."
         }
       ],
       "refs": ["color-mode#ColorModeChoice"]
+    },
+    {
+      "id": "color-mode-picker#ColorModePickerPersistedProps",
+      "name": "ColorModePickerPersistedProps",
+      "module": "color-mode-picker",
+      "text": "type ColorModePickerPersistedProps = Pick<ColorModePickerOwnProps, 'mode' | 'defaultMode' | 'storageKey' | 'onModeChange'> & {\n  persist?: true;\n};",
+      "refs": ["color-mode-picker#ColorModePickerOwnProps"]
     },
     {
       "id": "color-mode-picker#ColorModePickerProps",
@@ -136,19 +184,19 @@
         { "entry": ".", "name": "ColorModePickerProps" }
       ],
       "owner": "color-mode-picker",
-      "extends": [
-        {
-          "type": "ColorModePickerOwnProps",
-          "refs": ["color-mode-picker#ColorModePickerOwnProps"]
-        }
-      ],
-      "text": "type ColorModePickerProps = ColorModePickerOwnProps & {\n  className?: string;\n  'aria-label'?: string;\n  'aria-labelledby'?: string;\n};",
-      "members": [
-        { "name": "className", "optional": true, "type": "string" },
-        { "name": "aria-label", "optional": true, "type": "string" },
-        { "name": "aria-labelledby", "optional": true, "type": "string" }
-      ],
-      "refs": ["color-mode-picker#ColorModePickerOwnProps"]
+      "text": "type ColorModePickerProps = Pick<ColorModePickerOwnProps, 'disabled'> & (ColorModePickerPersistedProps | ColorModePickerUnpersistedProps) & {\n  className?: string;\n  'aria-label'?: string;\n  'aria-labelledby'?: string;\n};",
+      "refs": [
+        "color-mode-picker#ColorModePickerOwnProps",
+        "color-mode-picker#ColorModePickerPersistedProps",
+        "color-mode-picker#ColorModePickerUnpersistedProps"
+      ]
+    },
+    {
+      "id": "color-mode-picker#ColorModePickerUnpersistedProps",
+      "name": "ColorModePickerUnpersistedProps",
+      "module": "color-mode-picker",
+      "text": "type ColorModePickerUnpersistedProps = Pick<ColorModePickerOwnProps, 'onModeChange'> & {\n  persist: false;\n  mode: ColorModeChoice;\n  onModeChange: {};\n  storageKey?: never;\n  defaultMode?: never;\n};",
+      "refs": ["color-mode-picker#ColorModePickerOwnProps", "color-mode#ColorModeChoice"]
     }
   ]
 }

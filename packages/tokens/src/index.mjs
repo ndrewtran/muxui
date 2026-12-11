@@ -1,4 +1,5 @@
 import { canonicalDigest, canonicalJson, validateFamily } from '@muxui/schema';
+import { assertScaleSurfaces } from './authoring.mjs';
 import { compilePureTokenGraph, cssDeclaration, validatePureLiteral } from './core.mjs';
 
 const MODE_AXES = Object.freeze(['colorScheme', 'contrast', 'motion', 'density', 'direction']);
@@ -271,6 +272,8 @@ function validateLiteral(type, unit, value, path) {
 }
 
 function assertThemeContract(source) {
+  // The schema shapes the Scale surface table; the cross-token rules authoring holds it to apply to every compiler.
+  if (source.theme.scale !== undefined) assertScaleSurfaces(source);
   if (source.theme.runtimeSwitching !== 'unavailable') {
     fail('MUXUI_THEME_RUNTIME_UNAVAILABLE', 'G1.0 permits static theme output only', {
       runtimeSwitching: source.theme.runtimeSwitching,

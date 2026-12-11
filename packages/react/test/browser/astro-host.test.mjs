@@ -11,12 +11,12 @@ import { awaitFontsAndFrames, launchBrowser, packageRoot } from './harness.mjs';
 // Builds a small Astro site against the packed @muxui/react, installed from the tarball as a
 // consumer would and not linked from the workspace, then checks the rendered output. A passing
 // build is not enough: ProgressCircle parts used straight from an .astro file build fine and
-// render indeterminate. Astro is installed beside the tarball, as in code-block-package-boundary,
-// so the test adds no dependency to this package and its lockfile. The install needs the npm
-// registry unless pnpm's cache has the packages. Bump the pins deliberately and keep them level
-// with apps/docs; a docs bump does not plan this test.
-const astroVersion = '7.3.1';
-const astroReactVersion = '5.0.7';
+// render indeterminate. Astro is installed beside the tarball, so the test adds no dependency to
+// this package and its lockfile. The install needs the npm registry unless pnpm's cache has the
+// packages. Bump the pins deliberately and keep them level with apps/docs; a docs bump does not
+// plan this test.
+const astroVersion = '7.5.0';
+const astroReactVersion = '7.1.10';
 const fixture = resolve(packageRoot, 'test/fixtures/astro-host');
 // Copied one by one. Naming each file here also lets the CI planner run this test when one changes, instead of the whole React proof.
 const fixtureFiles = [

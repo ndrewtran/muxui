@@ -3,6 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
+import { MUXUI_DEFAULT_LABELS } from '../../react/src/mux-labels.ts';
 
 const repositoryRoot = resolve(import.meta.dirname, '../../..');
 const read = (path) => readFile(resolve(repositoryRoot, path), 'utf8');
@@ -10,6 +11,16 @@ const reactRequire = createRequire(resolve(repositoryRoot, 'packages/react/packa
 const ts = reactRequire('typescript-6');
 const reference = (slug) => read(`packages/react/reference/${slug}.json`).then(JSON.parse);
 const derivedApi = (slug) => read(`packages/react/api/${slug}.json`).then(JSON.parse);
+
+/**
+ * A prop's default: its derived default, or, for a prop that falls back to a MuxProvider label, the label its
+ * derived description names and that label's English text.
+ */
+function propDefault(api, prop) {
+  if (Object.hasOwn(api.defaults, prop)) return { value: api.defaults[prop] };
+  const label = /Defaults to the `(\w+)` label/u.exec(api.propDetails[prop].description ?? '')?.[1];
+  return label === undefined ? {} : { label, value: MUXUI_DEFAULT_LABELS[label] };
+}
 
 /** The section of a guide under `## heading`. */
 function section(markdown, heading) {
@@ -73,7 +84,7 @@ test('the Button guide covers exactly the variants its derived API declares', as
 // `described` lists, by derived type name, the spans a guide states about a format that type's description
 // states, such as the date format; each must appear in that description, so a changed format fails the guide.
 // It excuses prose spans only too.
-const SIDEBAR_CUSTOM_PROPERTIES = ['--muxui-component-sidebar-open-size', '--muxui-component-sidebar-rail-size', '--muxui-component-sidebar-background', '--muxui-component-sidebar-border-color'];
+const SIDEBAR_CUSTOM_PROPERTIES = ['--muxui-component-sidebar-open-size', '--muxui-component-sidebar-rail-size', '--muxui-component-sidebar-background', '--muxui-component-sidebar-border-color', '--muxui-component-sidebar-fold-transition-duration', '--muxui-component-sidebar-fold-transition-easing'];
 const GUIDES = {
   button: { native: ['type', 'submit', 'reset', 'requestSubmit'] },
   'icon-button': { native: ['aria-label', 'aria-labelledby', 'type="button"', 'type="submit"'] },
@@ -100,7 +111,8 @@ const GUIDES = {
   'file-trigger': { native: ['capture'] },
   // `getFile()` is the file item's read; aria-label names the area.
   'drop-zone': { native: ['aria-label', 'getFile()'] },
-  tooltip: {},
+  // aria-keyshortcuts is the native attribute a trigger states its shortcut with.
+  tooltip: { native: ['aria-keyshortcuts'] },
   'preview-trigger': {},
   // aria-label names the dialog surface.
   popover: { native: ['aria-label'] },
@@ -154,8 +166,8 @@ const GUIDES = {
   'toggle-button-group': {},
   toolbar: {},
   'list-box': {},
-  // aria-keyshortcuts is the native attribute an item forwards to state its shortcut.
-  menu: { native: ['aria-keyshortcuts'] },
+  // aria-current and aria-keyshortcuts are native attributes an item forwards.
+  menu: { native: ['aria-current', 'aria-keyshortcuts'] },
   // className and style are the native attributes of the item and the list. The rest are CSS the guide teaches (a responsive column track, a size container, the card's gap and sizing) and the width and height attributes of the Image it names.
   'grid-list': { native: ['className', 'style', 'grid-template-columns', '@container', '@media', 'container-type: inline-size', 'gap', 'width', 'height', 'inline-size: 100%', 'overflow: hidden'] },
   // The two JSX snippets show the grid composition, whose GridList carries its own layout; the rest are CSS (the gap and column tracks, the container and media queries), the browser APIs the column-count advice names, and the GridList's block size.
@@ -361,10 +373,16 @@ const contradictedAbsences = (markdown, api) => absenceClaims(markdown).claimed
 // or import path in prose unless a check compares it with the block. Every code span in the
 // guide of each component with a derived API is checked here.
 test('every API name a derived component\'s guide states is in its derived API or the React package', async () => {
-  const [reactPackage, readme, components] = await Promise.all([
+  const [reactPackage, readme, components, packageLevel] = await Promise.all([
     read('packages/react/package.json').then(JSON.parse),
     read('packages/react/README.md'),
     readdir(resolve(repositoryRoot, 'catalog/components')),
+    reference('package-level'),
+  ]);
+  // The package-level exports, such as MuxProvider, and the MuxLabels keys a guide may name in prose; never example attributes.
+  const packageNames = new Set([
+    ...packageLevel.exports.map(({ name }) => name),
+    ...packageLevel.types.find(({ name }) => name === 'MuxLabels').members.map(({ name }) => name),
   ]);
   const derivedSlugs = (await readdir(resolve(repositoryRoot, 'packages/react/api'))).map((file) => file.replace(/\.json$/u, '')).sort();
   assert.deepEqual(Object.keys(GUIDES).sort(), derivedSlugs.filter((slug) => !WITHOUT_GUIDE.includes(slug)), 'each derived component\'s guide is checked');
@@ -401,7 +419,7 @@ test('every API name a derived component\'s guide states is in its derived API o
       assert.deepEqual(missingFromOwner((await derivedApi(owner)).api, spans), [], `${slug} guide states ${owner} spans its derived API does not own`);
     }
     const unchecked = [...prose.matchAll(/`([^`]+)`/gu)].map(([, span]) => span.replace(/\s+/gu, ' '))
-      .filter((span) => !proseChecked.has(span) && !attribute(span) && span !== layerOrder && !absent.includes(span));
+      .filter((span) => !proseChecked.has(span) && !packageNames.has(span) && !attribute(span) && span !== layerOrder && !absent.includes(span));
     assert.deepEqual(unchecked, [], `${slug} guide`);
     // An example imports from the package and gives the component only checked attributes.
     for (const code of fences) {
@@ -625,11 +643,13 @@ test('the defaults and finite values the derived guides state are their derived 
   const [markdownRecord, markdownApi] = await Promise.all([read('catalog/components/markdown/artifact.json').then(JSON.parse), derivedApi('markdown')]);
   assert.ok(markdownRecord.bindings['web.react'].behavior.some((line) => line.includes(`defaults to the text ${markdownApi.api.defaults.invalidFallback}.`)));
 
-  // DataDiff states its row kinds and its description default.
+  // DataDiff states its row kinds and its description default, the MuxProvider label it falls back to.
   const [dataDiff, dataDiffApi] = await Promise.all([guide('data-diff'), derivedApi('data-diff')]);
   const kinds = /already marked as ([a-z, ]+), and DataDiff/u.exec(dataDiff)?.[1].split(/, (?:or )?/u) ?? [];
   assert.deepEqual(kinds.sort(), [...new Set(literals(dataDiffApi.api.types.DataDiffRow.type, dataDiffApi.api.types, 'kind'))].sort());
-  assert.match(dataDiff, new RegExp(`The default is ${dataDiffApi.api.defaults.description}\\.`, 'u'));
+  const description = propDefault(dataDiffApi.api, 'description');
+  assert.ok(description.label, 'DataDiff.description falls back to a MuxProvider label');
+  assert.match(dataDiff, new RegExp(`The default is the \`${description.label}\` label of \`MuxProvider\`, ${description.value}\\.`, 'u'));
 });
 
 function assertCardChoices(guide, api) {
@@ -680,7 +700,7 @@ const DEFAULT_STATEMENTS = [
 function assertDefaultStatement(guide, api, prop, pattern) {
   const match = pattern.exec(guide);
   assert.ok(match, `the guide retains its checked ${prop} default statement`);
-  assert.equal(match[1], api.defaults[prop], `${prop} prose default`);
+  assert.equal(match[1], propDefault(api, prop).value, `${prop} prose default`);
 }
 
 test('the remaining inspected guide defaults equal their executed API defaults, including legal-value mutants', async () => {
@@ -688,7 +708,7 @@ test('the remaining inspected guide defaults equal their executed API defaults, 
     const [guide, { api }] = await Promise.all([read(`catalog/guides/${slug}-usage.md`), derivedApi(owner)]);
     assertDefaultStatement(guide, api, prop, pattern);
     const match = pattern.exec(guide);
-    assert.notEqual(alternative, api.defaults[prop], `${slug}.${prop} mutation changes the default`);
+    assert.notEqual(alternative, propDefault(api, prop).value, `${slug}.${prop} mutation changes the default`);
     if (api.propDetails[prop].enum) assert.ok(api.propDetails[prop].enum.includes(alternative), `${slug}.${prop} mutant remains legal`);
     const mutant = guide.replace(match[0], match[0].replace(match[1], alternative));
     assert.throws(() => assertDefaultStatement(mutant, api, prop, pattern), /prose default/u, `${slug}.${prop} rejects another legal default`);

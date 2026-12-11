@@ -29,6 +29,8 @@ import { PopoverMotion } from './popover-motion.mjs';
 import { RangeSelectionMotion } from './range-selection-motion.mjs';
 import { SwitchMotionIndicator } from './switch-motion.ts';
 import { IconButton } from './supplemental/icon-button.ts';
+import { useMuxLabels } from './mux-labels.ts';
+import type { MuxLabels } from './mux-labels.ts';
 import { FieldErrorText, lateErrorScope } from './field-error.ts';
 import type { IconButtonProps } from './supplemental/icon-button.ts';
 
@@ -74,7 +76,7 @@ export type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'child
 // them (Decision 0031). Each is a type literal, not an interface, so the public props type stays
 // assignable to Record<string, unknown>, as it was before the move. The grammar lets a type list its
 // members and nothing else, so the members every field shares are written out in each; the
-// fields.types.test.tsx test pins them to FieldValidationProps and ControlSize. Each public type
+// controls.types.test.tsx test pins them to FieldValidationProps and ControlSize. Each public type
 // intersects NamedFieldProps (FieldValidationProps and the accessible name's arms), as it did before
 // the move, so a consumer's module augmentation of FieldValidationProps still reaches it; the native
 // attributes and the ref stay in its host part.
@@ -812,19 +814,19 @@ function calendarChildren(cellClass = 'muxui-calendar__cell') {
   return cellClass === 'muxui-range-calendar__cell' ? React.createElement(RangeSelectionMotion, null, grid) : grid;
 }
 
-function calendarHeader() {
+function calendarHeader(labels: MuxLabels) {
   return React.createElement('div', { className: 'muxui-calendar__header' },
-    React.createElement(IconButton, { slot: 'previous', 'aria-label': 'Previous month', className: 'muxui-calendar__previous' }, React.createElement(ChevronLeftIcon, { className: 'muxui-icon muxui-icon--sm', 'aria-hidden': 'true', focusable: 'false' })),
+    React.createElement(IconButton, { slot: 'previous', 'aria-label': labels.calendarPreviousMonth, className: 'muxui-calendar__previous' }, React.createElement(ChevronLeftIcon, { className: 'muxui-icon muxui-icon--sm', 'aria-hidden': 'true', focusable: 'false' })),
     React.createElement(AriaCalendarHeading, { className: 'muxui-calendar__heading' }),
-    React.createElement(IconButton, { slot: 'next', 'aria-label': 'Next month', className: 'muxui-calendar__next' }, React.createElement(ChevronRightIcon, { className: 'muxui-icon muxui-icon--sm', 'aria-hidden': 'true', focusable: 'false' })));
+    React.createElement(IconButton, { slot: 'next', 'aria-label': labels.calendarNextMonth, className: 'muxui-calendar__next' }, React.createElement(ChevronRightIcon, { className: 'muxui-icon muxui-icon--sm', 'aria-hidden': 'true', focusable: 'false' })));
 }
 
-function datePopover() {
-  return React.createElement(DatePopoverMotion, { ownerClassName: 'muxui-date-picker__popover' }, React.createElement(AriaDialog, { className: 'muxui-date-dialog' }, React.createElement(AriaCalendar, { className: 'muxui-calendar' }, calendarHeader(), calendarChildren())));
+function datePopover(labels: MuxLabels) {
+  return React.createElement(DatePopoverMotion, { ownerClassName: 'muxui-date-picker__popover' }, React.createElement(AriaDialog, { className: 'muxui-date-dialog' }, React.createElement(AriaCalendar, { className: 'muxui-calendar' }, calendarHeader(labels), calendarChildren())));
 }
 
-function rangeDatePopover(triggerRef: RefObject<Element | null>) {
-  return React.createElement(DatePopoverMotion, { placement: 'bottom end', triggerRef, ownerClassName: 'muxui-date-range-picker__popover' }, React.createElement(AriaDialog, { className: 'muxui-date-dialog' }, React.createElement(AriaRangeCalendar, { className: 'muxui-calendar' }, calendarHeader(), calendarChildren('muxui-range-calendar__cell'))));
+function rangeDatePopover(triggerRef: RefObject<Element | null>, labels: MuxLabels) {
+  return React.createElement(DatePopoverMotion, { placement: 'bottom end', triggerRef, ownerClassName: 'muxui-date-range-picker__popover' }, React.createElement(AriaDialog, { className: 'muxui-date-dialog' }, React.createElement(AriaRangeCalendar, { className: 'muxui-calendar' }, calendarHeader(labels), calendarChildren('muxui-range-calendar__cell'))));
 }
 
 function dateInput() {
@@ -834,7 +836,7 @@ function dateInput() {
   });
 }
 
-// RAC 1.20 owns form reset for most fields, but not TimeField and the
+// React Aria owns form reset for most fields, but not TimeField and the
 // range serialization below. Attach one listener to the component's owning
 // form so multiple forms/components remain isolated and teardown is exact.
 // Capture blocks intermediate RAC changes; the callback waits for consumer
@@ -969,6 +971,7 @@ export const SearchField: ForwardRefExoticComponent<SearchFieldProps & RefAttrib
   ...props
 }, ref) {
   assertAccessibleName({ label, ariaLabel, ariaLabelledby }, 'SearchField');
+  const labels = useMuxLabels();
   const resolvedSize = normalizeChoiceControlSize(size, 'SearchField');
   return React.createElement(AriaSearchField, {
     ...props,
@@ -996,7 +999,7 @@ export const SearchField: ForwardRefExoticComponent<SearchFieldProps & RefAttrib
           ref: inputRef,
         }),
       }),
-      React.createElement(IconButton, { slot: 'clear', type: 'button', className: 'muxui-search-field__clear', 'aria-label': 'Clear search' }, React.createElement(XIcon, { className: 'muxui-search-field__clear-icon', 'aria-hidden': 'true', focusable: 'false', size: 14 }))),
+      React.createElement(IconButton, { slot: 'clear', type: 'button', className: 'muxui-search-field__clear', 'aria-label': labels.searchFieldClear }, React.createElement(XIcon, { className: 'muxui-search-field__clear-icon', 'aria-hidden': 'true', focusable: 'false', size: 14 }))),
   }));
 });
 
@@ -1341,6 +1344,7 @@ export const DatePicker: ForwardRefExoticComponent<DatePickerProps & RefAttribut
     ...props
   }, ref) {
     assertAccessibleName({ label, ariaLabel, ariaLabelledby }, 'DatePicker');
+    const labels = useMuxLabels();
     const resolvedSize = normalizeChoiceControlSize(size, 'DatePicker');
     const parsedValue = React.useMemo(() => controlledTemporal(value, dateOrUndefined), [value]);
     const parsedDefaultValue = React.useMemo(() => dateOrUndefined(defaultValue), [defaultValue]);
@@ -1367,8 +1371,8 @@ export const DatePicker: ForwardRefExoticComponent<DatePickerProps & RefAttribut
       label,
       description,
       errorMessage,
-      input: React.createElement(AriaGroup, { className: 'muxui-date-picker__control' }, dateInput(), React.createElement(IconButton, { slot: 'button', type: 'button', 'aria-label': 'Open calendar', className: 'muxui-date-trigger' }, calendarGlyph())),
-      children: datePopover(),
+      input: React.createElement(AriaGroup, { className: 'muxui-date-picker__control' }, dateInput(), React.createElement(IconButton, { slot: 'button', type: 'button', 'aria-label': labels.datePickerOpenCalendar, className: 'muxui-date-trigger' }, calendarGlyph())),
+      children: datePopover(labels),
     })));
   });
   component.displayName = 'DatePicker';
@@ -1407,6 +1411,7 @@ export const DateRangePicker: ForwardRefExoticComponent<DateRangePickerProps & R
     ...props
   }, ref) {
     assertAccessibleName({ label, ariaLabel, ariaLabelledby }, 'DateRangePicker');
+    const labels = useMuxLabels();
     const resolvedSize = normalizeChoiceControlSize(size, 'DateRangePicker');
     const triggerRef = React.useRef<HTMLButtonElement>(null);
     const externalValidation = useMuxFormValidation([startName, endName]);
@@ -1465,9 +1470,9 @@ export const DateRangePicker: ForwardRefExoticComponent<DateRangePickerProps & R
           className: 'muxui-date-input muxui-date-range-picker__end',
           children: (segment) => React.createElement(AriaDateSegment, { segment, className: 'muxui-date-segment' }),
         }),
-        React.createElement(IconButton, { ref: triggerRef, slot: 'button', type: 'button', 'aria-label': 'Open calendar', className: 'muxui-date-trigger' }, calendarGlyph())),
+        React.createElement(IconButton, { ref: triggerRef, slot: 'button', type: 'button', 'aria-label': labels.datePickerOpenCalendar, className: 'muxui-date-trigger' }, calendarGlyph())),
       children: React.createElement(React.Fragment, null,
-        rangeDatePopover(triggerRef),
+        rangeDatePopover(triggerRef, labels),
         formResetAnchor(resetInputRef),
         startName ? React.createElement('input', { className: 'muxui-form__value', type: 'hidden', name: startName, value: submittedValue?.start ?? '', disabled, readOnly: true, 'aria-hidden': 'true' }) : null,
         endName ? React.createElement('input', { className: 'muxui-form__value', type: 'hidden', name: endName, value: submittedValue?.end ?? '', disabled, readOnly: true, 'aria-hidden': 'true' }) : null),

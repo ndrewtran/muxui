@@ -3,6 +3,7 @@
  * the shipped styles and checks each rule reaches exactly the elements of its selector; styling-tokens.test.mjs checks the rules and the
  * rows are the same set. The probe colour is not a Mux colour: it only has to be told apart from every colour Mux paints. */
 .muxui-color-mode-picker { outline-color: rgb(1, 2, 3); }
+.muxui-color-mode-picker__icon { outline-color: rgb(1, 2, 3); }
 .muxui-color-wheel__track { outline-color: rgb(1, 2, 3); }
 .muxui-command-palette__separator { outline-color: rgb(1, 2, 3); }
 .muxui-data-diff__head { outline-color: rgb(1, 2, 3); }

@@ -77,7 +77,6 @@
 .muxui-command-palette__close.muxui-button {
   position: absolute;
   color: var(--muxui-semantic-content-default);
-  min-height: auto;
 }
 
 .muxui-alert-dialog__popup {
@@ -151,12 +150,19 @@
   inline-size: var(--muxui-control-size-md);
   block-size: var(--muxui-control-size-md);
   border-radius: var(--muxui-semantic-shape-pill-radius);
-  background: var(--muxui-semantic-surface-subtle);
-  color: var(--muxui-semantic-content-strong);
+  /* The initial follows the surrounding text, and the disc is that colour at 5%, so the avatar reads on any surface whose text
+     reads, an inverted strong one included. */
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  color: inherit;
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-semantic-typography-label-s-font-size);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
-  line-height: 1;
+  line-height: var(--muxui-semantic-typography-label-line-height);
+}
+
+/* Forced colours keep a fill's alpha, so the disc is set opaque, as it was before the tint. */
+@media (forced-colors: active) {
+  .muxui-avatar { background: Canvas; }
 }
 
 .muxui-avatar--sm { inline-size: var(--muxui-control-size-sm); block-size: var(--muxui-control-size-sm); }
@@ -176,10 +182,15 @@
   object-fit: cover;
 }
 
+/* Border-box keeps the padded fallback inside the avatar. Inline padding only:
+   block padding left a small avatar's line taller than its content box, so the
+   text sat low. Centring the track, not just the item, keeps text wider than
+   the padded box centred as it overflows. */
 .muxui-avatar__fallback {
+  box-sizing: border-box;
   display: grid;
-  place-items: center;
-  padding: var(--muxui-semantic-layout-inset-tight);
+  place-content: center;
+  padding-inline: var(--muxui-semantic-layout-inset-tight);
   text-align: center;
   overflow: hidden;
 }
@@ -329,42 +340,27 @@
 
 
 .muxui-card--button.muxui-card--outlined[data-muxui-state-hovered]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 3%, transparent),
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 3%, transparent)
-  );
+  background-image: linear-gradient(var(--muxui-semantic-action-neutral-background-subtle), var(--muxui-semantic-action-neutral-background-subtle));
   border-color: var(--muxui-semantic-color-neutral-30);
 }
 
 .muxui-card--button.muxui-card--elevated[data-muxui-state-hovered]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 2%, transparent),
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 2%, transparent)
-  );
+  background-image: linear-gradient(var(--muxui-semantic-action-neutral-background-subtle), var(--muxui-semantic-action-neutral-background-subtle));
   box-shadow: var(--muxui-semantic-elevation-modal);
 }
 
 .muxui-card--button.muxui-card--filled[data-muxui-state-hovered]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent),
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent)
-  );
+  background-image: linear-gradient(var(--muxui-semantic-action-neutral-background-subtle), var(--muxui-semantic-action-neutral-background-subtle));
 }
 
 .muxui-card--button.muxui-card--outlined[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]),
 .muxui-card--button.muxui-card--filled[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent),
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent)
-  );
+  background-image: linear-gradient(var(--muxui-semantic-action-neutral-background), var(--muxui-semantic-action-neutral-background));
   border-color: var(--muxui-semantic-color-neutral-40);
 }
 
 .muxui-card--button.muxui-card--elevated[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 6%, transparent),
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 6%, transparent)
-  );
+  background-image: linear-gradient(var(--muxui-semantic-action-neutral-background), var(--muxui-semantic-action-neutral-background));
   box-shadow: var(--muxui-semantic-elevation-floating);
 }
 
@@ -399,7 +395,7 @@
 
 .muxui-card__header {
   font-size: var(--muxui-semantic-typography-body-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
   color: var(--muxui-semantic-color-neutral-90);
   line-height: var(--muxui-semantic-typography-body-line-height);
 }
@@ -481,78 +477,100 @@
 }
 
 /* color-mode-toggle */
-.muxui-color-mode-toggle {
-  --size: 1.5625rem;
-  --ray-size: calc(var(--size) * -0.4);
-  --offset-orthogonal: calc(var(--size) * 0.65);
-  --offset-diagonal: calc(var(--size) * 0.45);
+/* The animated appearance: a sun and moon drawn in SVG on Lucide's 24 grid, in currentColor. A disc and eight rays morph into a
+   crescent once per change: the disc grows, the rays turn and fade, and the mask's circle slides in to bite the crescent. */
+.muxui-color-mode-toggle[data-muxui-appearance='animated'] {
+  --muxui-color-mode-toggle-box: var(--muxui-control-size-md);
+  --muxui-color-mode-toggle-icon: 1.25rem;
 
   position: relative;
+  box-sizing: border-box;
   display: inline-grid;
   place-items: center;
-  inline-size: var(--muxui-control-size-md);
-  block-size: var(--muxui-control-size-md);
+  inline-size: var(--muxui-color-mode-toggle-box);
+  block-size: var(--muxui-color-mode-toggle-box);
   color: var(--muxui-semantic-color-neutral-90);
   cursor: pointer;
   border-radius: 999px;
-  transition: all var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
 }
 
-.muxui-color-mode-toggle::before {
-  content: '';
-  position: absolute;
-  inline-size: var(--size);
-  block-size: var(--size);
-  border-radius: inherit;
+.muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-size='sm'] {
+  --muxui-color-mode-toggle-box: var(--muxui-control-size-sm);
+  --muxui-color-mode-toggle-icon: 1rem;
+}
+
+.muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-size='lg'] {
+  --muxui-color-mode-toggle-box: var(--muxui-control-size-lg);
+}
+
+.muxui-color-mode-toggle__glyph {
+  inline-size: var(--muxui-color-mode-toggle-icon);
+  block-size: var(--muxui-color-mode-toggle-icon);
+  overflow: visible;
   pointer-events: none;
-  transform: scale(0.8);
-  transition: all var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
-
-  box-shadow:
-    inset 0 0 0 var(--size),
-    calc(var(--offset-orthogonal) * -1) 0 0 var(--ray-size),
-    var(--offset-orthogonal) 0 0 var(--ray-size),
-    0 calc(var(--offset-orthogonal) * -1) 0 var(--ray-size),
-    0 var(--offset-orthogonal) 0 var(--ray-size),
-    calc(var(--offset-diagonal) * -1) calc(var(--offset-diagonal) * -1) 0 var(--ray-size),
-    var(--offset-diagonal) var(--offset-diagonal) 0 var(--ray-size),
-    calc(var(--offset-diagonal) * -1) var(--offset-diagonal) 0 var(--ray-size),
-    var(--offset-diagonal) calc(var(--offset-diagonal) * -1) 0 var(--ray-size);
 }
 
-
-
-.muxui-color-mode-toggle[data-muxui-state-selected]::before {
-  box-shadow: inset calc(var(--size) * 0.33) calc(var(--size) * -0.25) 0;
-  transform: scale(1);
+/* The disc, the mask's circle and the rays, which morph about the grid's centre. */
+.muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition:
+    transform var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing),
+    opacity var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
 }
 
+.muxui-color-mode-toggle__disc {
+  transform: scale(0.72);
+}
 
+.muxui-color-mode-toggle__bite {
+  transform: translate(9px, -9px);
+}
 
-.muxui-color-mode-toggle[data-muxui-state-focus-visible] {
+.muxui-color-mode-toggle[data-muxui-state-selected] :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite) {
+  transform: none;
+}
+
+.muxui-color-mode-toggle[data-muxui-state-selected] .muxui-color-mode-toggle__rays {
+  opacity: 0;
+  transform: rotate(-45deg) scale(0.5);
+}
+
+.muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-state-focus-visible] {
   outline: 2px solid var(--muxui-semantic-color-neutral-100);
-  outline-offset: 4px;
+  outline-offset: 2px;
 }
 
-
-
-.muxui-color-mode-toggle[data-muxui-state-disabled] {
+.muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-state-disabled] {
   opacity: 0.45;
   pointer-events: none;
   cursor: not-allowed;
 }
 
+/* The icon appearance is drawn by IconButton's classes. Focus sits on the hidden input, so the label takes Button's ring from
+   React Aria's focus-visible state, as a focused Button does. The rule names the toggle's appearance, not Button's class, so it
+   adds no focus-visible state to Button's own hooks. */
+.muxui-color-mode-toggle[data-muxui-appearance='icon'][data-muxui-state-focus-visible] {
+  box-shadow:
+    0 0 0 2px var(--muxui-semantic-focus-inner),
+    0 0 0 4px var(--muxui-semantic-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .muxui-color-mode-toggle[data-muxui-state-focus-visible] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .muxui-color-mode-toggle,
-  .muxui-color-mode-toggle::before {
+  .muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
     transition: none;
   }
 }
 
-.muxui-color-mode-toggle[data-muxui-motion='reduced'],
-.muxui-color-mode-toggle[data-muxui-motion='reduced']::before,
-:where([data-muxui-motion='reduced']) .muxui-color-mode-toggle,
-:where([data-muxui-motion='reduced']) .muxui-color-mode-toggle::before {
+.muxui-color-mode-toggle[data-muxui-motion='reduced'] :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays),
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-color-mode-toggle :is(.muxui-color-mode-toggle__disc, .muxui-color-mode-toggle__bite, .muxui-color-mode-toggle__rays) {
   transition: none;
 }
 
@@ -597,7 +615,7 @@
 
 .muxui-command-palette__popup {
   --muxui-focus-ring-color: var(--muxui-semantic-color-neutral-50);
-  --muxui-focus-ring-glow: color-mix(in srgb, var(--muxui-semantic-color-neutral-60) 30%, transparent);
+  --muxui-focus-ring-glow: var(--muxui-semantic-focus-neutral-halo);
   --muxui-field-border-color: var(--muxui-semantic-color-neutral-26);
   --muxui-field-bg: var(--muxui-semantic-color-neutral-5);
   --muxui-field-color: var(--muxui-semantic-color-neutral-90);
@@ -659,7 +677,7 @@
   transition-property: background-color;
 }
 
-.muxui-command-palette__backdrop:has(> .muxui-command-palette__popup--translucent):is([data-muxui-state-entering], [data-muxui-state-exiting]):not([data-muxui-dialog-reduced]) {
+.muxui-command-palette__backdrop:has(> .muxui-command-palette__popup--translucent):is([data-muxui-state-entering], [data-muxui-state-exiting]):not([data-muxui-motion-reduced]) {
   opacity: 1;
   background-color: transparent;
 }
@@ -680,6 +698,12 @@
 .muxui-command-palette__title,
 .muxui-command-palette__description {
   margin-inline: var(--muxui-semantic-layout-content-margin);
+}
+
+/* The title also clears the icon close button's width, so a long title wraps short of it. The button sits in from the
+   edge by a small inset, less than the content margin, so the title ends that difference before the button. */
+.muxui-command-palette__title {
+  margin-right: calc(var(--muxui-semantic-layout-content-margin) + var(--muxui-control-size-sm));
 }
 
 .muxui-command-palette__title:first-child {
@@ -710,9 +734,14 @@
   background-color: var(--muxui-semantic-color-neutral-10);
 }
 
-.muxui-command-palette__popup--translucent .muxui-command-palette__search-field,
 .muxui-command-palette__popup--translucent .muxui-command-palette__chips {
   background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-10) 24%, transparent);
+}
+
+/* The search row holds the placeholder and the typed query, so it covers enough of the page behind it for both to keep
+   4.5:1 over the darkest and the lightest page a translucent popup can show, in every theme preset. */
+.muxui-command-palette__popup--translucent .muxui-command-palette__search-field {
+  background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-10) 81%, transparent);
 }
 
 .muxui-command-palette__search-field--inline {
@@ -817,7 +846,7 @@
 }
 
 .muxui-command-palette__chip-remove:hover {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background);
   color: var(--muxui-semantic-color-neutral-90);
 }
 
@@ -875,7 +904,7 @@
 .muxui-command-palette__section-header {
   padding: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-tight);
   font-size: var(--muxui-semantic-typography-label-xs-font-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
   line-height: var(--muxui-semantic-typography-text-line-height);
   text-transform: none;
   letter-spacing: normal;
@@ -890,7 +919,7 @@
 
 /* A faint layer under an unfocused pointer; focus is the neutral --muxui-item-focus-bg fill; a press deepens it. No state changes the text colour. */
 .muxui-command-palette__popup:not(.muxui-command-palette__popup--translucent) .muxui-command-palette__item[data-muxui-state-hovered]:not([data-muxui-state-focused], [data-muxui-state-disabled]) {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
 }
 
 .muxui-command-palette__popup:not(.muxui-command-palette__popup--translucent) .muxui-command-palette__item[data-muxui-state-pressed]:not([data-muxui-state-disabled]) {
@@ -956,7 +985,7 @@
 .muxui-command-palette__item-title {
   flex: 0 1 auto;
   color: inherit;
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .muxui-command-palette__item-description {
@@ -984,7 +1013,7 @@
   color: var(--muxui-semantic-content-muted);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-label-xs-font-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .muxui-command-palette__item-meta .muxui-command-palette__shortcut,
@@ -1022,7 +1051,7 @@
   color: var(--muxui-semantic-content-strong);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-label-xs-font-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
   white-space: nowrap;
 }
 
@@ -1134,7 +1163,7 @@
   min-block-size: var(--muxui-control-size-md);
   border-radius: var(--muxui-semantic-shape-navigation-radius);
   font-size: var(--muxui-semantic-typography-small-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
   color: var(--muxui-semantic-color-neutral-20);
   text-decoration: none;
   transition:
@@ -1332,7 +1361,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   .muxui-header-nav__mobile-trigger:hover,
   .muxui-header-nav__mobile-close-btn:hover
 ) {
-  background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
 }
 
 :is(.muxui-header-nav.muxui-header-nav--background, .muxui-header-nav__mobile-overlay.muxui-header-nav__mobile-overlay--background) :is(
@@ -1343,13 +1372,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 :is(.muxui-header-nav.muxui-header-nav--background, .muxui-header-nav__mobile-overlay.muxui-header-nav__mobile-overlay--background) .muxui-header-nav__nav-button--current {
-  background-color: var(--muxui-semantic-color-neutral-16);
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope :is(.muxui-header-nav.muxui-header-nav--background, .muxui-header-nav__mobile-overlay.muxui-header-nav__mobile-overlay--background) .muxui-header-nav__nav-button--current {
-    background-color: var(--muxui-semantic-color-neutral-22);
-  }
+  background-color: var(--muxui-semantic-action-nav-background-current);
 }
 
 /* input-tags */
@@ -1399,7 +1422,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 .muxui-input-tags__group[data-muxui-state-invalid][data-muxui-state-focus-within] {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 
@@ -1443,7 +1466,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   color: var(--muxui-semantic-color-neutral-80);
   font-family: var(--muxui-field-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
-  line-height: 1;
+  line-height: var(--muxui-semantic-typography-text-line-height);
   cursor: default;
   user-select: none;
   white-space: nowrap;
@@ -1461,10 +1484,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 .muxui-input-tags__tag[data-muxui-state-hovered]:not([data-muxui-state-disabled]) {
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent),
-    color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent)
-  );
+  background-image: linear-gradient(var(--muxui-semantic-action-neutral-background-subtle), var(--muxui-semantic-action-neutral-background-subtle));
   outline-color: var(--muxui-semantic-color-neutral-30);
 }
 
@@ -1503,7 +1523,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 .muxui-input-tags__tag [slot='remove']:hover,
 .muxui-input-tags__tag button[aria-label*='remove' i]:hover,
 .muxui-input-tags__tag button[aria-label*='Remove' i]:hover {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background);
   color: var(--muxui-semantic-color-neutral-80);
 }
 
@@ -1626,7 +1646,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-input[data-muxui-state-invalid]:focus,
 .muxui-input[data-muxui-state-invalid][data-muxui-state-focused] {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 
@@ -1702,7 +1722,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-multi-select__trigger--invalid[data-muxui-state-focus-visible],
 .muxui-multi-select__trigger--invalid[data-muxui-state-pressed] {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-multi-select__trigger[data-muxui-state-disabled] {
@@ -1750,6 +1770,11 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 .muxui-multi-select__value--placeholder {
+  color: var(--muxui-field-placeholder-color);
+}
+
+/* A disabled MultiSelect keeps its own placeholder colour, neutral step 60. */
+.muxui-multi-select__trigger:disabled .muxui-multi-select__value--placeholder {
   color: var(--muxui-semantic-color-neutral-60);
 }
 
@@ -1898,7 +1923,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   color: var(--muxui-item-color);
   font-family: var(--muxui-field-font-family);
   font-size: var(--muxui-item-font-size);
-  line-height: var(--muxui-semantic-typography-supporting-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
   outline: none;
   cursor: pointer;
   user-select: none;
@@ -1911,7 +1936,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 .muxui-multi-select__item:is(:hover, [data-muxui-state-hovered]):not([data-muxui-state-selected], [aria-selected='true'], [data-muxui-state-disabled], [aria-disabled='true']) {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
   color: var(--muxui-item-focus-color);
 }
 
@@ -1978,7 +2003,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: 1;
+  line-height: var(--muxui-semantic-typography-label-line-height);
   cursor: pointer;
   outline: none;
   transition:
@@ -1988,7 +2013,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 .muxui-multi-select__footer-btn:hover {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background);
   border-color: var(--muxui-semantic-color-neutral-30);
   color: var(--muxui-semantic-color-neutral-90);
 }
@@ -2097,7 +2122,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-payment-input__input[data-muxui-state-invalid]:focus,
 .muxui-payment-input__input[data-muxui-state-invalid][data-muxui-state-focused] {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-payment-input__input[data-muxui-state-disabled],
@@ -2191,7 +2216,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   }
 }
 
-:where([data-muxui-motion='reduced'])
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced])
   :where(.muxui-progress-circle .muxui-progress-circle__indicator[data-muxui-state-indeterminate]) {
   stroke-dasharray: 70, 100;
   stroke-dashoffset: -25;
@@ -2383,7 +2408,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   flex-direction: column;
   height: 100%;
   background: var(--muxui-component-sidebar-background, var(--muxui-semantic-color-neutral-10));
-  color: var(--muxui-semantic-color-neutral-100);
+  color: var(--muxui-semantic-content-inverse);
   border-right: 1px solid var(--muxui-component-sidebar-border-color, var(--muxui-semantic-color-neutral-20));
 }
 
@@ -2418,7 +2443,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   left: 0.625rem;
   width: 1rem;
   height: 1rem;
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-semantic-content-muted-dim);
   pointer-events: none;
 }
 
@@ -2431,15 +2456,20 @@ header.muxui-header-nav.muxui-header-nav--background {
   padding-inline-start: var(--muxui-semantic-layout-navigation-search-inset);
   border-radius: var(--muxui-semantic-shape-navigation-radius);
   border: none;
-  box-shadow: 0 0 0 1px var(--muxui-semantic-color-neutral-22) inset;
+  box-shadow: 0 0 0 1px var(--muxui-semantic-border-divider) inset;
   background: var(--muxui-semantic-color-neutral-10);
   font-size: var(--muxui-semantic-typography-small-size);
   color: var(--muxui-semantic-color-neutral-100);
-  line-height: var(--muxui-semantic-typography-supporting-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 .muxui-sidebar__search-input::placeholder {
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-field-placeholder-color);
+}
+
+/* A disabled search (in a disabled fieldset) keeps its own placeholder colour: neutral step 70, step 40 in dark. */
+.muxui-sidebar__search-input:disabled {
+  --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-70);
 }
 
 .muxui-sidebar__search-input:focus {
@@ -2517,7 +2547,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   min-block-size: var(--muxui-control-size-md);
   border-radius: var(--muxui-semantic-shape-navigation-radius);
   font-size: var(--muxui-semantic-typography-small-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
   color: var(--muxui-semantic-color-neutral-90);
   text-decoration: none;
   transition:
@@ -2529,12 +2559,12 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 .muxui-sidebar__nav-link:hover {
-  background: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+  background: var(--muxui-semantic-action-nav-background-hover);
   color: var(--muxui-semantic-color-neutral-100);
 }
 
 .muxui-sidebar__nav-link--current {
-  background: var(--muxui-semantic-color-neutral-16);
+  background: var(--muxui-semantic-action-nav-background-current);
   color: var(--muxui-semantic-color-neutral-100);
 }
 
@@ -2565,7 +2595,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   width: 1.25rem;
   height: 1.25rem;
   flex-shrink: 0;
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-semantic-content-muted-dim);
 }
 
 .muxui-sidebar__nav-link:hover .muxui-sidebar__nav-icon,
@@ -2590,7 +2620,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   inline-size: 1.25rem;
   block-size: 1.25rem;
   font-size: var(--muxui-semantic-typography-small-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
   line-height: 1;
 }
 
@@ -2621,14 +2651,14 @@ header.muxui-header-nav.muxui-header-nav--background {
 .muxui-sidebar__nav-external {
   width: 0.875rem;
   height: 0.875rem;
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-semantic-content-muted-dim);
   flex-shrink: 0;
 }
 
 .muxui-sidebar__nav-chevron {
   width: 1rem;
   height: 1rem;
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-semantic-content-muted-dim);
   transition: transform var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
   flex-shrink: 0;
   margin-left: auto;
@@ -2696,12 +2726,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-sidebar__nav-button:hover {
-  background: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+  background: var(--muxui-semantic-action-nav-background-hover);
   color: var(--muxui-semantic-color-neutral-90);
 }
 
 .muxui-sidebar__nav-button--current {
-  background: var(--muxui-semantic-color-neutral-16);
+  background: var(--muxui-semantic-action-nav-background-current);
   color: var(--muxui-semantic-color-neutral-100);
 }
 
@@ -2741,7 +2771,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   gap: var(--muxui-semantic-layout-control-gap);
   border-radius: var(--muxui-semantic-shape-navigation-surface-radius);
   padding: var(--muxui-semantic-layout-inset-small);
-  box-shadow: 0 0 0 1px var(--muxui-semantic-color-neutral-22) inset;
+  box-shadow: 0 0 0 1px var(--muxui-semantic-border-divider) inset;
   position: relative;
   margin: var(--muxui-semantic-layout-action-gap) var(--muxui-semantic-layout-section-gap) var(--muxui-semantic-layout-section-gap);
 }
@@ -2768,7 +2798,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   align-items: center;
   justify-content: center;
   font-size: var(--muxui-semantic-typography-small-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .muxui-sidebar__account-status {
@@ -2796,7 +2826,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-sidebar__account-name {
   font-size: var(--muxui-semantic-typography-small-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
   color: var(--muxui-semantic-color-neutral-100);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2805,7 +2835,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-sidebar__account-email {
   font-size: var(--muxui-semantic-typography-tiny-size);
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-semantic-content-muted-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2826,7 +2856,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   border-radius: var(--muxui-semantic-shape-navigation-radius);
   border: none;
   background: transparent;
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-semantic-content-muted-dim);
   cursor: pointer;
   padding: 0;
 }
@@ -2834,7 +2864,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 /* Match the shared Button state specificity for the enabled account action. */
 .muxui-sidebar__account-trigger:hover,
 .muxui-sidebar__account-trigger:hover:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
-  background: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+  background: var(--muxui-semantic-action-nav-background-hover);
   color: var(--muxui-semantic-color-neutral-90);
 }
 
@@ -2879,19 +2909,19 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   border-radius: var(--muxui-semantic-shape-navigation-surface-radius);
   padding: var(--muxui-semantic-layout-inset-large);
   background: var(--muxui-semantic-color-neutral-12);
-  border: 1px solid var(--muxui-semantic-color-neutral-20);
+  border: 1px solid var(--muxui-semantic-border-divider);
   margin: 0 var(--muxui-semantic-layout-section-gap) var(--muxui-semantic-layout-action-gap);
 }
 
 .muxui-sidebar__feature-card-title {
   font-size: var(--muxui-semantic-typography-small-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
   color: var(--muxui-semantic-color-neutral-100);
 }
 
 .muxui-sidebar__feature-card-description {
   font-size: var(--muxui-semantic-typography-tiny-size);
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-semantic-content-muted-dim);
   margin-top: var(--muxui-semantic-layout-description-gap);
   line-height: var(--muxui-semantic-typography-supporting-line-height);
 }
@@ -2916,7 +2946,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-sidebar__feature-card-dismiss:hover {
-  background: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+  background: var(--muxui-semantic-action-nav-background-hover);
 }
 
 
@@ -2951,7 +2981,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-sidebar__mobile-trigger:hover {
-  background: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+  background: var(--muxui-semantic-action-nav-background-hover);
 }
 
 .muxui-sidebar__mobile-trigger .muxui-icon-button__icon,
@@ -3010,7 +3040,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-sidebar__mobile-close-btn:hover {
-  background: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+  background: var(--muxui-semantic-action-nav-background-hover);
 }
 
 
@@ -3029,7 +3059,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   display: block;
   padding: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-tight);
   font-size: var(--muxui-semantic-typography-tiny-size);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
   color: var(--muxui-semantic-color-neutral-70);
 }
 
@@ -3077,7 +3107,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-sidebar__section-toggle:hover {
-  background: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+  background: var(--muxui-semantic-action-neutral-background-subtle);
 }
 
 .muxui-sidebar__section-toggle:focus-visible {
@@ -3133,13 +3163,21 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   z-index: 1;
 }
 
+/* The fold clock: a folding Root's width and everything it moves, fades, collapses or holds run on it, and so do a
+   section's rows opening and closing, in Root and in the drawer. Their descendants, a consumer's own parts among them,
+   can read it; reduced motion sets the duration to zero. */
+:is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
+  --muxui-component-sidebar-fold-transition-duration: var(--muxui-semantic-motion-reveal-transition-duration);
+  --muxui-component-sidebar-fold-transition-easing: var(--muxui-semantic-motion-reveal-transition-easing);
+}
+
 /* Folding icon rail: a Root inside Sidebar.Provider sizes itself and animates between the expanded width and the rail. */
 .muxui-sidebar[data-muxui-foldable] {
   /* The gutter on each side of the rail's icon column; the rail size above is built from the same inset. */
   --muxui-component-sidebar-rail-gutter: var(--muxui-semantic-layout-inset-tiny);
   flex: none;
   overflow: hidden;
-  transition: inline-size var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
+  transition: inline-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
 }
 
 /* A scroll container would hold a sticky Footer inside Root, whose foot can sit below the window; clip clips the same
@@ -3159,32 +3197,40 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__header, .muxui-sidebar__nav-list, .muxui-sidebar__footer, .muxui-sidebar__account-card) {
   transition:
-    padding-inline var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing),
-    margin-inline var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
+    padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
 }
 
 .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__account-avatar {
   transition:
-    width var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing),
-    height var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
+    width var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    height var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
 }
 
 .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__search-icon {
   transition:
-    left var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing),
-    width var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing),
-    height var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
+    left var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    width var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    height var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
+    --muxui-component-sidebar-fold-transition-duration: 0s;
+  }
+
   .muxui-sidebar[data-muxui-foldable],
   .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__header, .muxui-sidebar__nav-list, .muxui-sidebar__footer, .muxui-sidebar__account-card, .muxui-sidebar__account-avatar, .muxui-sidebar__search-icon) {
     transition-duration: 0s !important;
   }
 }
 
-:where([data-muxui-motion='reduced']) .muxui-sidebar[data-muxui-foldable],
-:where([data-muxui-motion='reduced']) .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__header, .muxui-sidebar__nav-list, .muxui-sidebar__footer, .muxui-sidebar__account-card, .muxui-sidebar__account-avatar, .muxui-sidebar__search-icon) {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
+  --muxui-component-sidebar-fold-transition-duration: 0s;
+}
+
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-sidebar[data-muxui-foldable],
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__header, .muxui-sidebar__nav-list, .muxui-sidebar__footer, .muxui-sidebar__account-card, .muxui-sidebar__account-avatar, .muxui-sidebar__search-icon) {
   transition-duration: 0s !important;
 }
 
@@ -3329,11 +3375,306 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   height: 1.25rem;
 }
 
+/* Folding on one clock: nothing the rail hides or shows jumps. Text keeps its open, single-line layout and the edge
+   crops it; what the rail hides fades out and collapses before it is clipped or hidden, and fades in again on
+   unfolding. Every timing reads the fold clock, which reduced motion sets to zero. A browser without discrete
+   transitions keeps the instant fold above. */
+@supports (transition-behavior: allow-discrete) {
+  /* Unfolding, text holds its natural single-line width until the sidebar is open, then fits the row again. */
+  .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__nav-label, .muxui-sidebar__nav-badge, .muxui-sidebar__section-label, .muxui-sidebar__account-info) {
+    transition:
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      flex-shrink 0s var(--muxui-component-sidebar-fold-transition-duration),
+      flex-basis 0s var(--muxui-component-sidebar-fold-transition-duration),
+      white-space 0s var(--muxui-component-sidebar-fold-transition-duration);
+    transition-behavior: allow-discrete;
+  }
+
+  /* Folding, text takes its natural width at once and fades; the clip above lands when the fade ends. */
+  .muxui-sidebar[data-muxui-collapsed] :is(.muxui-sidebar__nav-label, .muxui-sidebar__nav-badge, .muxui-sidebar__section-label, .muxui-sidebar__account-info),
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-action:not(:focus-within, :has([aria-expanded='true'])) {
+    flex-shrink: 0;
+    flex-basis: auto;
+    white-space: nowrap;
+    opacity: 0;
+    transition:
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      position 0s var(--muxui-component-sidebar-fold-transition-duration),
+      inline-size 0s var(--muxui-component-sidebar-fold-transition-duration),
+      block-size 0s var(--muxui-component-sidebar-fold-transition-duration),
+      margin 0s var(--muxui-component-sidebar-fold-transition-duration),
+      padding 0s var(--muxui-component-sidebar-fold-transition-duration),
+      overflow 0s var(--muxui-component-sidebar-fold-transition-duration),
+      clip-path 0s var(--muxui-component-sidebar-fold-transition-duration);
+    transition-behavior: allow-discrete;
+  }
+
+  /* Unfolding, a row's action fades in once the row is open, so it never sits over the label the edge still crops. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-action {
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing) var(--muxui-component-sidebar-fold-transition-duration);
+  }
+
+  /* A folded row's action shows at once when it takes focus or opens its menu. */
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-action:is(:focus-within, :has([aria-expanded='true'])) {
+    transition: none;
+  }
+
+  /* The header's own content keeps one line until the sidebar is open: it inherits the header's white-space. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__header {
+    transition:
+      padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      white-space 0s var(--muxui-component-sidebar-fold-transition-duration);
+    transition-behavior: allow-discrete;
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__header {
+    white-space: nowrap;
+  }
+
+  /* Text overflowing a row while the edge crops it never makes the list scroll sideways. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-list:not(.muxui-sidebar__footer > *) {
+    overflow-x: hidden;
+  }
+
+  /* A section's heading collapses to nothing as its divider grows in, so the rows below glide to their folded place.
+     The heading keeps its own height and position inside a row that shrinks and clips it. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__section-heading {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    transition:
+      grid-template-rows var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      overflow 0s var(--muxui-component-sidebar-fold-transition-duration);
+    transition-behavior: allow-discrete;
+  }
+
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__section-heading > * {
+    align-self: start;
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__section-heading {
+    grid-template-rows: minmax(0, 0fr);
+    overflow: clip;
+    transition: grid-template-rows var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__section {
+    transition: margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__section::before {
+    content: '';
+    display: block;
+    margin-block: 0;
+    border-block-start: 0 solid var(--muxui-semantic-color-neutral-20);
+    opacity: 0;
+    transition:
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      border-top-width var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__section::before {
+    margin-block: var(--muxui-semantic-layout-group-gap);
+    border-block-start-width: 1px;
+    opacity: 1;
+  }
+
+  /* Controls and marks the rail hides stay rendered, faded and hidden, so they can fade back in. Hidden, they take
+     no focus and leave the accessibility tree, as they did when they were removed. Unfolding shows them at once, so
+     they take focus at once, and only their fade runs. */
+  .muxui-sidebar[data-muxui-foldable] :is(.muxui-sidebar__nav-external, .muxui-sidebar__account-trigger) {
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__section-toggle {
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-chevron {
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), transform var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__section-toggle {
+    display: flex;
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] :is(.muxui-sidebar__nav-chevron, .muxui-sidebar__nav-external) {
+    display: block;
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__account-trigger:not([hidden]) {
+    display: flex;
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] :is(.muxui-sidebar__section-toggle, .muxui-sidebar__nav-chevron, .muxui-sidebar__nav-external, .muxui-sidebar__account-trigger) {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  /* A trailing icon gives up its width only once it has faded, so nothing beside it moves. */
+  .muxui-sidebar[data-muxui-collapsed] :is(.muxui-sidebar__nav-chevron, .muxui-sidebar__nav-external) {
+    width: 0;
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), width 0s var(--muxui-component-sidebar-fold-transition-duration), transform var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+  }
+
+  /* A link group's toggle narrows as it fades, so its link widens to the rail with the edge. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-button.muxui-sidebar__nav-toggle {
+    overflow: clip;
+    transition: inline-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing), color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-button.muxui-sidebar__nav-toggle {
+    display: flex;
+    inline-size: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: inline-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing), color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+  }
+
+  /* The stand-in mark for a missing icon fades in over the icon column without pushing the label along. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-mark {
+    display: flex;
+    margin-inline-end: calc(-1 * (1.25rem + var(--muxui-semantic-layout-control-gap)));
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-mark {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* The folded Search field fades as its icon moves to the column. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__search-input {
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  /* Its placeholder keeps its place while it fades; the field drops its padding once hidden. */
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__search-input {
+    opacity: 0;
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), padding 0s var(--muxui-component-sidebar-fold-transition-duration);
+  }
+
+  /* The account card's outline fades with the card's narrowing. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__account-card {
+    transition:
+      padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      box-shadow var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  /* The divider between groups of rows narrows to the icon column from its own padding. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-divider {
+    transition: padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-divider {
+    inline-size: auto;
+    margin-inline: 0;
+    padding-inline: calc((100% - 1rem) / 2);
+  }
+
+  /* The FeatureCard fades out, then gives up its space; unfolding, it takes its space at once and fades in once the
+     sidebar is open, so its text is never seen re-wrapping as it widens. Nothing else moves: the list above ends there. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__feature-card {
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing) var(--muxui-component-sidebar-fold-transition-duration);
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__feature-card {
+    display: block;
+    block-size: 0;
+    margin: 0;
+    padding-block: 0;
+    border-block-width: 0;
+    overflow: clip;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      block-size 0s var(--muxui-component-sidebar-fold-transition-duration),
+      margin 0s var(--muxui-component-sidebar-fold-transition-duration),
+      padding 0s var(--muxui-component-sidebar-fold-transition-duration),
+      border-width 0s var(--muxui-component-sidebar-fold-transition-duration);
+    transition-behavior: allow-discrete;
+  }
+
+  /* An open nested group fades and gives up its height. Where heights can animate, the rows below glide up with it;
+     elsewhere its height goes when the fade ends. A closed group's list is not rendered, so it is left as it was. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-children:not([hidden], details:not([open]) *) {
+    transition:
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+    transition-behavior: allow-discrete;
+    interpolate-size: allow-keywords;
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-children:not([hidden], details:not([open]) *) {
+    display: flex;
+    block-size: 0;
+    margin-block-start: 0;
+    padding-block-start: 0;
+    overflow: clip;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* A collapsible section's rows open and close on the fold clock: by the heading's button, and when a folding rail shows a
+   closed section's rows and hides them again. Closed, they stay rendered at no height, hidden, so they take no focus and
+   leave the accessibility tree as hidden rows did. Where heights cannot animate, they show and hide at once as before. */
+@supports (transition-behavior: allow-discrete) and (interpolate-size: allow-keywords) {
+  :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) .muxui-sidebar__section-items {
+    interpolate-size: allow-keywords;
+    transition: block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), overflow 0s var(--muxui-component-sidebar-fold-transition-duration);
+    transition-behavior: allow-discrete;
+  }
+
+  :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) .muxui-sidebar__section-items[hidden] {
+    display: flex;
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    visibility: hidden;
+    transition: block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing), visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+}
+
+@supports (transition-behavior: allow-discrete) and (not (interpolate-size: allow-keywords)) {
+  /* Without height animation, unfolding gives an open group its height at once, and it fades in. */
+  .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-children:not([hidden], details:not([open]) *) {
+    transition: opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-children:not([hidden], details:not([open]) *) {
+    transition:
+      opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+      block-size 0s var(--muxui-component-sidebar-fold-transition-duration),
+      margin 0s var(--muxui-component-sidebar-fold-transition-duration),
+      padding 0s var(--muxui-component-sidebar-fold-transition-duration);
+    transition-behavior: allow-discrete;
+  }
+}
+
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar {
     background: var(--muxui-component-sidebar-background, var(--muxui-semantic-color-neutral-14));
     border-color: var(--muxui-component-sidebar-border-color, var(--muxui-semantic-color-neutral-22));
-    color: var(--muxui-semantic-color-neutral-100);
   }
   :scope :is(.muxui-sidebar__footer, .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-action) {
     background: var(--muxui-component-sidebar-background, var(--muxui-semantic-color-neutral-14));
@@ -3343,22 +3684,10 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     color: var(--muxui-semantic-color-neutral-40);
   }
 
-  /* Navigation icons and marks are graphics a reader uses, so they meet non-text contrast against the sidebar. */
-  :scope :is(
-    .muxui-sidebar__nav-icon,
-    .muxui-sidebar__nav-external,
-    .muxui-sidebar__nav-chevron
-  ) {
-    color: var(--muxui-semantic-color-neutral-60);
-  }
 
   /* Folded, the search icon is the only name a sighted user has, so it needs non-text contrast on its own. */
   :scope :where(.muxui-sidebar[data-muxui-collapsed]) .muxui-sidebar__search-icon {
-    color: var(--muxui-semantic-color-neutral-60);
-  }
-
-  :scope .muxui-sidebar__search-input::placeholder {
-    color: var(--muxui-semantic-color-neutral-40);
+    color: var(--muxui-semantic-content-muted-dim);
   }
 
   :scope .muxui-sidebar__divider {
@@ -3399,18 +3728,8 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope :is(
-    .muxui-sidebar__account-email,
-    .muxui-sidebar__feature-card-description
-  ) {
-    color: var(--muxui-semantic-color-neutral-60);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar__search-input {
     background: var(--muxui-semantic-color-neutral-16);
-    box-shadow: 0 0 0 1px var(--muxui-semantic-color-neutral-22) inset;
     color: var(--muxui-semantic-color-neutral-96);
   }
 
@@ -3418,35 +3737,21 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   :scope .muxui-sidebar__search-input:focus {
     box-shadow: 0 0 0 2px var(--muxui-semantic-focus-ring);
   }
-}
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-sidebar__nav-link:hover {
-    background: var(--muxui-semantic-color-neutral-20);
+  :scope .muxui-sidebar__search-input:disabled {
+    --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-40);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-sidebar__nav-link--current {
-    background: var(--muxui-semantic-color-neutral-22);
+  :scope .muxui-sidebar__nav-link:hover {
+    background: var(--muxui-semantic-action-nav-background-hover);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar__nav-button:hover {
-    background: var(--muxui-semantic-color-neutral-20);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-sidebar__nav-button--current {
-    background: var(--muxui-semantic-color-neutral-22);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-sidebar__account-card {
-    box-shadow: 0 0 0 1px var(--muxui-semantic-color-neutral-22) inset;
+    background: var(--muxui-semantic-action-nav-background-hover);
   }
 }
 
@@ -3459,7 +3764,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar__account-trigger:hover {
-    background: var(--muxui-semantic-color-neutral-20);
+    background: var(--muxui-semantic-action-nav-background-hover);
     color: var(--muxui-semantic-color-neutral-100);
   }
 }
@@ -3467,13 +3772,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar__feature-card {
     background: var(--muxui-semantic-color-neutral-16);
-    border-color: var(--muxui-semantic-color-neutral-22);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar__feature-card-dismiss:hover {
-    background: var(--muxui-semantic-color-neutral-20);
+    background: var(--muxui-semantic-action-nav-background-hover);
   }
 }
 
@@ -3491,20 +3795,14 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-sidebar__mobile-dialog {
-    color: var(--muxui-semantic-content-default);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar__mobile-trigger:hover {
-    background: var(--muxui-semantic-color-neutral-20);
+    background: var(--muxui-semantic-action-nav-background-hover);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar__mobile-close-btn:hover {
-    background: var(--muxui-semantic-color-neutral-20);
+    background: var(--muxui-semantic-action-nav-background-hover);
   }
 }
 
@@ -3571,12 +3869,6 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     .muxui-sidebar__mobile-close-btn
   ) {
     color: var(--muxui-semantic-color-neutral-100);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-sidebar__account-trigger {
-    color: var(--muxui-semantic-color-neutral-60);
   }
 }
 
@@ -3687,10 +3979,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   .muxui-radio-field__button[data-muxui-state-hovered]:not([data-muxui-state-disabled], [data-muxui-state-selected])
     .muxui-radio-field__indicator {
     background-color: var(--muxui-semantic-color-neutral-10);
-    background-image: linear-gradient(
-      color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent),
-      color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent)
-    );
+    background-image: linear-gradient(var(--muxui-semantic-action-neutral-background), var(--muxui-semantic-action-neutral-background));
   }
 }
 
@@ -3757,7 +4046,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-tag-select__group--invalid[data-muxui-state-focus-within] {
   outline-color: var(--muxui-semantic-feedback-invalid-border);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-tag-select__group[data-muxui-state-disabled] {
@@ -3885,7 +4174,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-tag-select__tag-remove:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 8%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background);
   color: var(--muxui-semantic-color-neutral-90);
 }
 
@@ -3938,7 +4227,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   color: var(--muxui-item-color);
   font-family: var(--muxui-field-font-family);
   font-size: var(--muxui-item-font-size);
-  line-height: var(--muxui-semantic-typography-supporting-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
   outline: none;
   cursor: pointer;
   user-select: none;
@@ -3951,7 +4240,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-tag-select__item:is(:hover, [data-muxui-state-hovered]):not([data-muxui-state-selected], [aria-selected='true'], [data-muxui-state-disabled], [aria-disabled='true']) {
-  background-color: color-mix(in srgb, var(--muxui-semantic-surface-strong) 4%, transparent);
+  background-color: var(--muxui-semantic-action-neutral-background-subtle);
   color: var(--muxui-item-focus-color);
 }
 
@@ -4005,7 +4294,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-text-area__textarea::placeholder {
-  color: var(--muxui-semantic-color-neutral-50);
+  color: var(--muxui-field-placeholder-color);
 }
 
 .muxui-text-area__textarea:focus,
@@ -4024,7 +4313,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-text-area__textarea[data-muxui-state-invalid]:focus,
 .muxui-text-area__textarea[data-muxui-state-invalid][data-muxui-state-focused] {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-text-area__textarea[data-muxui-state-disabled],
@@ -4033,22 +4322,6 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   cursor: not-allowed;
   background-color: var(--muxui-semantic-surface-hover);
   resize: none;
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope :where(
-    .muxui-input[data-muxui-state-disabled],
-    .muxui-input:disabled,
-    .muxui-text-area__textarea[data-muxui-state-disabled],
-    .muxui-text-area__textarea:disabled,
-    .muxui-input-tags__group[data-muxui-state-disabled],
-    .muxui-multi-select__trigger[data-muxui-state-disabled],
-    .muxui-payment-input__input[data-muxui-state-disabled],
-    .muxui-payment-input__input:disabled,
-    .muxui-tag-select__group[data-muxui-state-disabled]
-  ) {
-    background-color: var(--muxui-semantic-color-neutral-default-96);
-  }
 }
 
 @media (forced-colors: active) {

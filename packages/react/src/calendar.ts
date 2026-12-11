@@ -11,6 +11,8 @@ import { parseDate } from '@internationalized/date';
 import type { CalendarDate } from '@internationalized/date';
 import { RangeSelectionMotion } from './range-selection-motion.mjs';
 import { IconButton } from './supplemental/icon-button.ts';
+import { useMuxLabels } from './mux-labels.ts';
+import type { MuxLabels } from './mux-labels.ts';
 import { classNames, accessibleName } from './control-utils.ts';
 import type { MuxUIAccessibleName, MuxUIDateRange, MuxUIDateValue } from './fields.ts';
 
@@ -176,22 +178,23 @@ function useDeferredCalendarFrame(anchored: boolean) {
 }
 
 // ref receives the frame root, a div like the real calendar root that replaces it.
-function calendarPlaceholderFrame({ ref, className, label, labelId, gridRef, cellClass }: {
+function calendarPlaceholderFrame({ ref, className, label, labelId, gridRef, cellClass, labels }: {
   ref: ForwardedRef<HTMLDivElement>;
   className: string;
   label: ReactNode;
   labelId: string;
   gridRef: RefObject<HTMLDivElement | null>;
   cellClass: string;
+  labels: MuxLabels;
 }) {
   const icon = (Icon: typeof ChevronLeftIcon) => React.createElement(Icon, { className: 'muxui-icon muxui-icon--sm', 'aria-hidden': 'true', focusable: 'false' });
   const days = Array.from({ length: 7 }, (_, index) => index);
   return React.createElement('div', { ref, className, 'data-muxui-calendar-placeholder': '' },
     label !== undefined ? React.createElement('span', { id: labelId, className: 'muxui-field-label' }, label) : null,
     React.createElement('div', { className: 'muxui-calendar__header' },
-      React.createElement(IconButton, { 'aria-label': 'Previous month', disabled: true, className: 'muxui-calendar__previous' }, icon(ChevronLeftIcon)),
+      React.createElement(IconButton, { 'aria-label': labels.calendarPreviousMonth, disabled: true, className: 'muxui-calendar__previous' }, icon(ChevronLeftIcon)),
       React.createElement('h2', { className: 'muxui-calendar__heading', 'aria-hidden': 'true' }, '\u00a0'),
-      React.createElement(IconButton, { 'aria-label': 'Next month', disabled: true, className: 'muxui-calendar__next' }, icon(ChevronRightIcon))),
+      React.createElement(IconButton, { 'aria-label': labels.calendarNextMonth, disabled: true, className: 'muxui-calendar__next' }, icon(ChevronRightIcon))),
     React.createElement('div', { ref: gridRef, className: 'muxui-calendar__grid-frame' },
       React.createElement('table', { className: 'muxui-calendar__grid', 'aria-hidden': 'true', cellPadding: 0 },
         React.createElement('thead', { className: 'muxui-calendar__grid-header' },
@@ -200,11 +203,11 @@ function calendarPlaceholderFrame({ ref, className, label, labelId, gridRef, cel
           Array.from({ length: 6 }, (_, week) => React.createElement('tr', { key: week, className: 'muxui-calendar__grid-row' }, days.map((day) => placeholderCell(cellClass, day))))))));
 }
 
-function calendarHeader() {
+function calendarHeader(labels: MuxLabels) {
   return React.createElement('div', { className: 'muxui-calendar__header' },
-    React.createElement(IconButton, { slot: 'previous', 'aria-label': 'Previous month', className: 'muxui-calendar__previous' }, React.createElement(ChevronLeftIcon, { className: 'muxui-icon muxui-icon--sm', 'aria-hidden': 'true', focusable: 'false' })),
+    React.createElement(IconButton, { slot: 'previous', 'aria-label': labels.calendarPreviousMonth, className: 'muxui-calendar__previous' }, React.createElement(ChevronLeftIcon, { className: 'muxui-icon muxui-icon--sm', 'aria-hidden': 'true', focusable: 'false' })),
     React.createElement(AriaCalendarHeading, { className: 'muxui-calendar__heading' }),
-    React.createElement(IconButton, { slot: 'next', 'aria-label': 'Next month', className: 'muxui-calendar__next' }, React.createElement(ChevronRightIcon, { className: 'muxui-icon muxui-icon--sm', 'aria-hidden': 'true', focusable: 'false' })));
+    React.createElement(IconButton, { slot: 'next', 'aria-label': labels.calendarNextMonth, className: 'muxui-calendar__next' }, React.createElement(ChevronRightIcon, { className: 'muxui-icon muxui-icon--sm', 'aria-hidden': 'true', focusable: 'false' })));
 }
 
 function calendarProps(props: CalendarOwnProps & DiscardedCalendarProps & { className?: string; 'aria-label'?: string; 'aria-labelledby'?: string }, name: string, labelId: string) {
@@ -235,15 +238,16 @@ export const Calendar: ForwardRefExoticComponent<CalendarProps & RefAttributes<H
     label, description: _description, errorMessage: _errorMessage, value, defaultValue, focusedValue, minValue, maxValue, unavailableDateMatcher, onChange, onFocusChange,
     disabled, readOnly, required, invalid = false, ...rest
   }, ref) {
+    const labels = useMuxLabels();
     const labelId = React.useId();
     const ariaProps = calendarProps({ ...rest, label, value, defaultValue, focusedValue, minValue, maxValue, unavailableDateMatcher, onChange, onFocusChange, disabled, readOnly, required, invalid }, 'Calendar', labelId);
     const frame = useDeferredCalendarFrame(ariaProps.value != null || ariaProps.defaultValue != null || ariaProps.focusedValue != null);
-    if (frame.deferred) return calendarPlaceholderFrame({ ref, className: ariaProps.className, label, labelId, gridRef: frame.gridRef, cellClass: 'muxui-calendar__cell' });
+    if (frame.deferred) return calendarPlaceholderFrame({ ref, className: ariaProps.className, label, labelId, gridRef: frame.gridRef, cellClass: 'muxui-calendar__cell', labels });
     const calendar = React.createElement(AriaCalendar<CalendarDate, 'single'>, {
       ...ariaProps,
       children: () => React.createElement(React.Fragment, null,
         label !== undefined ? React.createElement(AriaLabel, { id: labelId, className: 'muxui-field-label' }, label) : null,
-        calendarHeader(),
+        calendarHeader(labels),
         calendarGrid('muxui-calendar__cell', frame.reserve)),
     });
     return React.createElement(CalendarSelectionMotion, { rootRef: ref, children: calendar });
@@ -259,12 +263,13 @@ export const RangeCalendar: ForwardRefExoticComponent<RangeCalendarProps & RefAt
     'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby, ...rest
   }, ref) {
     accessibleName({ label, ariaLabel, ariaLabelledby }, 'RangeCalendar');
+    const labels = useMuxLabels();
     const labelId = React.useId();
     // MuxUIDateValue is any string, and an empty one counts as no date, so an end of '' reaches React Aria as
     // undefined, as it always has. React Aria types both ends as dates, so this states the ISO dates the contract asks for.
     const mapRange = (range: MuxUIDateRange | undefined) => range ? { start: dateValue(range.start, 'RangeCalendar'), end: dateValue(range.end, 'RangeCalendar') } as RangeValue<CalendarDate> : undefined;
     const frame = useDeferredCalendarFrame(value != null || defaultValue != null || dateValue(focusedValue, 'RangeCalendar') !== undefined);
-    if (frame.deferred) return calendarPlaceholderFrame({ ref, className: classNames('muxui-range-calendar', className), label, labelId, gridRef: frame.gridRef, cellClass: 'muxui-range-calendar__cell' });
+    if (frame.deferred) return calendarPlaceholderFrame({ ref, className: classNames('muxui-range-calendar', className), label, labelId, gridRef: frame.gridRef, cellClass: 'muxui-range-calendar__cell', labels });
     return React.createElement(AriaRangeCalendar<CalendarDate>, {
       ...rest,
       ref,
@@ -286,7 +291,7 @@ export const RangeCalendar: ForwardRefExoticComponent<RangeCalendarProps & RefAt
       onFocusChange: (next) => { if (!disabled) onFocusChange?.(serializeDateValue(next)); },
     },
     label !== undefined ? React.createElement(AriaLabel, { id: labelId, className: 'muxui-field-label' }, label) : null,
-    calendarHeader(),
+    calendarHeader(labels),
     calendarGrid('muxui-range-calendar__cell', frame.reserve));
   });
   component.displayName = 'RangeCalendar';

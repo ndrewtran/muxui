@@ -20,6 +20,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, write
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crc32, inflateRawSync } from 'node:zlib';
+import { ciJobNames } from './ci-jobs.mjs';
 import { assertAuthorizedTarballs } from './npm-publication.mjs';
 import { committedFileReader, verifyPortfolioRelease } from './release-manifest.mjs';
 import { candidateFileNames, parseReleaseVersions, readPublishSet, readSourceVersions, tarballFileName } from './release-set.mjs';
@@ -71,31 +72,20 @@ async function readJobs(github, repository, runId, attempt) {
   }
 }
 
-// The jobs of every ci.yml run, by name: the fixed `run` matrix entries and the
-// aggregate `check`. A test holds this list to the workflow's matrix.
-export const CI_JOBS = Object.freeze([
-  'packages',
-  'apps',
-  'tooling',
-  'react',
-  'browser chromium 1/2',
-  'browser chromium 2/2',
-  'browser firefox 1/2',
-  'browser firefox 2/2',
-  'browser webkit 1/2',
-  'browser webkit 2/2',
-  'browser chromium-only 1/3',
-  'browser chromium-only 2/3',
-  'browser chromium-only 3/3',
-  'browser scale',
-  'storybook-a11y',
-  'storybook',
-  'node-26-consumer',
-  'check',
-]);
+// ci.yml's jobs that ci-jobs.mjs does not own. The release proof requires every job of the workflow, these included:
+// `verified` is the gate (on a push it passes with its steps skipped), `generate` holds the clean-tree guard after
+// generation, and `build-docs` feeds the jobs that read the docs build.
+export const FIXED_CI_JOBS = Object.freeze(['verified', 'generate', 'build-docs']);
+
+/**
+ * Every job of a ci.yml run, by name: the fixed jobs, then the module's (the matrix jobs, node-26-consumer and the
+ * aggregate `check`). The module reads only tracked files, so this holds in a bare checkout before install and
+ * Generate. A test holds it to the workflow.
+ */
+export const expectedCiJobs = () => Object.freeze([...FIXED_CI_JOBS, ...ciJobNames()]);
 
 /** Why a main CI run cannot stand in for the check graph, or null when it can. Reads jobs only for a passed run. */
-export async function judgeMainCiRun({ run, readJobs: jobsOf, expectedJobs = CI_JOBS }) {
+export async function judgeMainCiRun({ run, readJobs: jobsOf, expectedJobs }) {
   if (run.status !== 'completed') return `main CI run ${run.id} is ${run.status}`;
   if (run.conclusion !== 'success') return `main CI run ${run.id} concluded ${run.conclusion}`;
   const passed = new Set((await jobsOf()).filter((job) => job.status === 'completed' && job.conclusion === 'success').map((job) => job.name));
@@ -112,8 +102,14 @@ export async function judgeMainCiRun({ run, readJobs: jobsOf, expectedJobs = CI_
  * is never skipped for an older pass, and it is judged as its latest attempt, read as
  * that attempt (`attempts/<n>` and its jobs), so the attempt reported is the attempt judged.
  */
-export async function findMainCiProof({ repository, sha, github, expectedJobs = CI_JOBS }) {
+export async function findMainCiProof({ repository, sha, github, expectedJobs: given }) {
   const fallback = (reason) => ({ reused: false, reason });
+  let expectedJobs;
+  try {
+    expectedJobs = given ?? expectedCiJobs();
+  } catch (error) {
+    return fallback(`the expected CI job list cannot be computed (${error.message})`);
+  }
   try {
     if (expectedJobs.length === 0) return fallback('the expected CI job list is empty');
     const { workflow_runs: runs } = await github(`/repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=push&branch=main&per_page=30`);
@@ -419,13 +415,13 @@ export async function main(command, environment = process.env, io = {}) {
         proof = { reused: false, reason: error.message };
       }
       if (proof.reused) {
-        log(`Main CI proof: reusing run ${proof.runId} attempt ${proof.attempt} (${proof.url}); running generate:check and release-prepare.mjs instead of the full check graph`);
+        log(`Main CI proof: reusing run ${proof.runId} attempt ${proof.attempt} (${proof.url}); running Generate, a clean-tree check and release-prepare.mjs instead of the full check graph`);
         writeOutputs(environment, { mode: 'reuse', 'run-id': proof.runId, attempt: proof.attempt });
         writeSummary(environment, [
           '### Main CI proof',
           '',
           `- reused: [run ${proof.runId}](${proof.url}) attempt ${proof.attempt}, a green run of all ${proof.jobs.length} CI jobs at \`${sha}\``,
-          '- this dry run ran generation, `generate:check`, and `release-prepare.mjs`, not the check graph',
+          '- this dry run ran generation, a clean-tree check and `release-prepare.mjs`, not the check graph',
         ].join('\n'));
       } else {
         log(`Main CI proof: not reused (${proof.reason}); running the full release:prepare`);

@@ -9,6 +9,7 @@ import { IconButton } from './icon-button.ts';
 import { h, cx, nativePart, pressHandler } from './part-utils.ts';
 import type { PartProps, SupplementalActivation } from './part-utils.ts';
 import { MotionModalBackdropForwardRef, MotionModalPopupForwardRef } from './modal-parts.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /**
  * The props Mux UI defines for AlertDialog.Root, the compound's root; the catalog's web.react API is derived from
@@ -67,7 +68,7 @@ const AlertDialogRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, AlertDialogR
   return h(AriaDialogTrigger, { ...props, ref, isOpen: open, defaultOpen, onOpenChange } as AriaDialogTriggerProps & RefAttributes<HTMLElement>, children);
 });
 const AlertDialogBackdrop = /*#__PURE__*/ React.forwardRef<HTMLDivElement, PartProps<HTMLDivElement>>(function AlertDialogBackdrop({ className, ...props }, ref) {
-  return h(MotionModalBackdropForwardRef, { ...props, ref, className: cx('muxui-alert-dialog__backdrop', className) });
+  return h(MotionModalBackdropForwardRef, { ...props, ref, className: cx('muxui-alert-dialog__backdrop', className), originClassName: 'muxui-alert-dialog__motion-origin' });
 });
 const AlertDialogPopup = /*#__PURE__*/ React.forwardRef<HTMLDivElement, PartProps<HTMLDivElement>>(function AlertDialogPopup({ className, ...props }, ref) {
   return h(MotionModalPopupForwardRef, { ...props, ref, className: cx('muxui-alert-dialog__popup', className) });
@@ -92,6 +93,7 @@ const AlertDialogActions = /*#__PURE__*/ React.forwardRef<HTMLDivElement, AlertD
 });
 const AlertDialogClose = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, AlertDialogCloseProps>(function AlertDialogClose({ disabled, onActivate, className, children, ...props }, ref) {
   const usesDefaultIcon = children === null || children === undefined;
+  const labels = useMuxLabels();
   const buttonProps = {
     ...props,
     ref,
@@ -103,7 +105,7 @@ const AlertDialogClose = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, Alert
     className: cx('muxui-alert-dialog__close', className),
   };
   return usesDefaultIcon
-    ? h(IconButton, { ...buttonProps, 'aria-label': props['aria-label'] ?? 'Close' }, h(XIcon, { className: 'muxui-alert-dialog__close-icon', size: 16, 'aria-hidden': true, focusable: 'false' }))
+    ? h(IconButton, { ...buttonProps, 'aria-label': props['aria-label'] ?? labels.alertDialogClose }, h(XIcon, { className: 'muxui-alert-dialog__close-icon', size: 16, 'aria-hidden': true, focusable: 'false' }))
     : h(MuxUIButton, buttonProps, children);
 });
 

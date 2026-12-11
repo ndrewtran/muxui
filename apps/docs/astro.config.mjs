@@ -17,12 +17,12 @@ const docsRoot = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const repositoryRoot = resolve(docsRoot, '../..');
 
 // The Blocks layout sits outside Starlight's page, so it loads the foundation sheets Starlight's Page loads.
-// @astrojs/starlight 0.42.0 exports only `style/markdown.css`; its layers, props, reset, and util sheets sit
-// beside it. Resolve the directory from that export and fail loudly if an upgrade moves or drops a sheet.
+// Starlight exports only `style/markdown.css`; its layers, props, reset, and util sheets sit beside it.
+// Resolve the directory from that export and fail loudly if an upgrade moves or drops a sheet.
 const starlightStyleDirectory = dirname(createRequire(import.meta.url).resolve('@astrojs/starlight/style/markdown.css'));
 for (const sheet of ['layers.css', 'props.css', 'reset.css', 'util.css']) {
 	if (!existsSync(resolve(starlightStyleDirectory, sheet))) {
-		throw new Error(`@astrojs/starlight no longer ships style/${sheet} beside style/markdown.css (pinned at 0.42.0). Update the starlight-style alias in astro.config.mjs and the imports in BlocksLayout.astro.`);
+		throw new Error(`@astrojs/starlight no longer ships style/${sheet} beside style/markdown.css. Update the starlight-style alias in astro.config.mjs and the imports in BlocksLayout.astro.`);
 	}
 }
 // Browser scripts the docs serve as static files under /_muxui/, each built once from its source. A page that loads one of them with a script tag
@@ -106,6 +106,9 @@ const foundationSidebar = [
 // https://astro.build/config
 export default defineConfig({
 	devToolbar: { enabled: false },
+	// Starlight used to force zero-specificity scoped styles; it now follows this setting, so keep the docs'
+	// cascade (component styles stay overridable by mux-docs.css) instead of Astro's attribute default.
+	scopedStyleStrategy: 'where',
 	vite: {
 		plugins: [{
 			name: 'muxui-served-scripts',

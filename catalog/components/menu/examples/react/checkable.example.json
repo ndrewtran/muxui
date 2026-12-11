@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:menu-checkable-react",
+  "kind": "example",
+  "name": "Menu with checked items",
+  "summary": "Check one text style at a time in one menu and turn view panels on and off in another, with the checked ids held in application state.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:menu#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 1
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/menu/examples/react/checkable.tsx"
+}

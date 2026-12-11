@@ -146,7 +146,7 @@
               "name": "selectionInstruction",
               "optional": true,
               "type": "boolean",
-              "doc": "Shows the \"Describe edits\" field in the selection bar. Defaults to true."
+              "doc": "Shows the field named by the `textEditorDescribeEdits` label (Describe edits) in the selection bar. Defaults to true."
             },
             {
               "name": "onSelectionRequest",
@@ -919,7 +919,7 @@
           "name": "selectionInstruction",
           "optional": true,
           "type": "boolean",
-          "doc": "Shows the \"Describe edits\" field in the selection bar. Defaults to true."
+          "doc": "Shows the field named by the `textEditorDescribeEdits` label (Describe edits) in the selection bar. Defaults to true."
         },
         {
           "name": "onSelectionRequest",
@@ -1060,13 +1060,13 @@
           "name": "pendingLabel",
           "optional": true,
           "type": "string",
-          "doc": "Text shown while the request runs. Defaults to \"Editing…\"."
+          "doc": "Text shown while the request runs. Defaults to the `textEditorEditPending` label (Editing…)."
         },
         {
           "name": "overflow",
           "optional": true,
           "type": "boolean",
-          "doc": "Shown only after \"More actions\" expands the bar."
+          "doc": "Shown only after the `textEditorMoreActions` control (More actions) expands the bar."
         }
       ]
     },

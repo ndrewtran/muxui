@@ -1,4 +1,6 @@
-// Browser proof for how the typed API reference of the built docs opens and prints. Run after `pnpm --filter @muxui/docs build`.
+// ci-needs: docs-dist
+// Browser proof for how the typed API reference of the built docs opens and prints. Run after `pnpm --filter @muxui/docs build`, or with
+// MUXUI_DOCS_DIST set to a build.
 //
 // Most parts and types of a long component page are closed when it loads. A link has to open what it names (including a page
 // opened at a part's fragment, and a link to the fragment the page is already at), and printing has to show all of it.

@@ -6,6 +6,7 @@
   "export": "Banner",
   "api": {
     "props": [
+      "placement",
       "title",
       "icon",
       "tone",
@@ -19,29 +20,42 @@
       "defaultDismissed",
       "dismissLabel",
       "label",
-      "alert"
+      "alert",
+      "role"
     ],
     "events": [
       "dismiss"
     ],
     "defaults": {
+      "placement": "page",
       "tone": "neutral",
       "emphasis": "subtle",
       "align": "start",
       "actions": [],
       "dismissible": false,
       "defaultDismissed": false,
-      "dismissLabel": "Dismiss notice",
       "alert": false
     },
     "propDetails": {
+      "placement": {
+        "type": {
+          "kind": "reference",
+          "name": "BannerPlacement"
+        },
+        "required": false,
+        "enum": [
+          "page",
+          "inline"
+        ],
+        "description": "Where the Banner sits: page, a named region across the top of the page, or inline, a notice inside the content."
+      },
       "title": {
         "type": {
           "kind": "host",
           "name": "React.ReactNode"
         },
         "required": false,
-        "description": "A short lead-in shown before the message in the label weight. It names the region when no label is given."
+        "description": "A short title. On the page it is a lead-in before the message in the label weight and names the region when no label is\ngiven; inline it is a line of its own above the message."
       },
       "icon": {
         "type": {
@@ -76,14 +90,14 @@
           "subtle",
           "solid"
         ],
-        "description": "A tint of the colour over the surface, or the colour as a solid fill."
+        "description": "A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only."
       },
       "customColor": {
         "type": {
           "kind": "string"
         },
         "required": false,
-        "description": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever\ncontrasts more. A colour that cannot be read or is not opaque falls back to the tone."
+        "description": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever\ncontrasts more. A colour that cannot be read or is not opaque falls back to the tone. Page only."
       },
       "align": {
         "type": {
@@ -95,19 +109,28 @@
           "start",
           "center"
         ],
-        "description": "Where the icon, text and actions sit: at the start, or centred as a group."
+        "description": "Where the icon, text and actions sit: at the start, or centred as a group. Inline is start only."
       },
       "actions": {
         "type": {
-          "kind": "array",
-          "element": {
-            "kind": "reference",
-            "name": "BannerAction"
-          },
-          "readonly": true
+          "kind": "union",
+          "members": [
+            {
+              "kind": "array",
+              "element": {
+                "kind": "reference",
+                "name": "BannerAction"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "host",
+              "name": "React.ReactNode"
+            }
+          ]
         },
         "required": false,
-        "description": "Up to two action Buttons."
+        "description": "On the page, up to two action Buttons, drawn in the Banner's own colours. Inline, any controls under the text, such as\nButtons, Links or a small form, drawn in the page's colours."
       },
       "link": {
         "type": {
@@ -115,7 +138,7 @@
           "name": "BannerLink"
         },
         "required": false,
-        "description": "A Link after the actions."
+        "description": "A Link after the actions. Page only: inline, put a Link in the actions or the message."
       },
       "dismissible": {
         "type": {
@@ -143,21 +166,33 @@
           "kind": "string"
         },
         "required": false,
-        "description": "The dismiss button's accessible name."
+        "description": "The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice)."
       },
       "label": {
         "type": {
           "kind": "string"
         },
         "required": false,
-        "description": "The region's accessible name. Without it the title names the region, and without a title it is Notice."
+        "description": "The region's accessible name. Without it the title names the region, and without a title the `bannerName` label (Notice) does. Page only."
       },
       "alert": {
         "type": {
           "kind": "boolean"
         },
         "required": false,
-        "description": "Announces the Banner as an alert instead of a named region, for a notice that needs attention at once."
+        "description": "Announces a page Banner as an alert instead of a named region, for a notice that needs attention at once. Page only."
+      },
+      "role": {
+        "type": {
+          "kind": "reference",
+          "name": "BannerRole"
+        },
+        "required": false,
+        "enum": [
+          "status",
+          "alert"
+        ],
+        "description": "How an inline Banner is announced: status for a result such as Saved, alert for an error after an action, or none for a\nnotice that is part of the page from the start. Inline only."
       }
     },
     "eventDetails": {
@@ -266,6 +301,38 @@
           ]
         },
         "description": "The Link on a Banner, after its actions."
+      },
+      "BannerPlacement": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "page"
+            },
+            {
+              "kind": "literal",
+              "value": "inline"
+            }
+          ]
+        },
+        "description": "Where a Banner sits: across the top of the page, or inside the content, beside what it is about."
+      },
+      "BannerRole": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "status"
+            },
+            {
+              "kind": "literal",
+              "value": "alert"
+            }
+          ]
+        },
+        "description": "How an inline Banner is announced: as a status, as an alert, or not at all when it is part of the page from the start."
       },
       "BannerTone": {
         "type": {

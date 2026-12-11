@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import manifest from '../.storybook/generated/manifest.mjs';
 import { selectedStorybookFamilies } from './storybook-family-selection.mjs';
 
-const proofModes = new Set(['story', 'component', 'theme', 'chrome', 'full']);
+const proofModes = new Set(['story', 'component', 'full']);
 const pageIndex = manifest.pageIndex;
 
 function selectedStoryIds(environment) {
@@ -31,11 +31,6 @@ const blockFamilies = new Set((manifest.patterns ?? []).map(({ family }) => fami
 
 function selectionLabel({ proof, families, pages }) {
   if (proof === 'full') return `Block pages of the full package audit: ${pages.map(({ id }) => id).join(', ') || 'none'}`;
-  if (proof === 'theme') {
-    const scope = families.length ? families.join(', ') : 'all consumer families';
-    return `theme colour and contrast proof for ${scope} (${pages.length} pages)`;
-  }
-  if (proof === 'chrome') return 'Storybook manager and docs chrome';
   if (proof === 'component') return `component families: ${families.join(', ')}`;
   return `story pages: ${pages.map(({ id }) => id).join(', ')}`;
 }
@@ -83,40 +78,6 @@ export function resolveStorybookPageSelection(environment = process.env) {
     }
     pages = allPages.filter(({ family }) => familySelection.includes(family));
     if (!pages.length) throw new Error('MUXUI_STORYBOOK_COMPONENT_SELECTION_EMPTY: selected families have no pages');
-  } else if (proof === 'theme') {
-    const consumerPages = allPages.filter(({ exportName }) => exportName !== 'BrowserProof');
-    if (requestedIds !== null && !familySelection?.length) {
-      throw new Error('MUXUI_STORYBOOK_THEME_STORY_SELECTION_REQUIRED: exact theme page IDs need families');
-    }
-    if (requestedIds) {
-      const unknown = requestedIds.filter((id) => !pagesById.has(id));
-      if (unknown.length) throw new Error(`MUXUI_STORYBOOK_STORY_ID_UNKNOWN: ${unknown.join(', ')}`);
-      pages = requestedIds.map((id) => pagesById.get(id));
-      const selectedFamilySet = new Set(familySelection);
-      const mismatched = pages.filter(({ family }) => !selectedFamilySet.has(family));
-      if (mismatched.length) {
-        throw new Error(`MUXUI_STORYBOOK_STORY_FAMILY_MISMATCH: ${mismatched.map(({ id, family }) => `${id} (${family})`).join(', ')}`);
-      }
-      const missingFamilies = familySelection.filter((family) => !pages.some((page) => page.family === family));
-      if (missingFamilies.length) {
-        throw new Error(`MUXUI_STORYBOOK_STORY_FAMILY_UNUSED: no selected page belongs to ${missingFamilies.join(', ')}`);
-      }
-      const behaviorPages = pages.filter(({ exportName }) => exportName === 'BrowserProof');
-      if (behaviorPages.length) {
-        throw new Error(`MUXUI_STORYBOOK_THEME_BEHAVIOR_PAGE_UNSUPPORTED: ${behaviorPages.map(({ id }) => id).join(', ')}`);
-      }
-    } else if (familySelection) {
-      pages = consumerPages.filter(({ family }) => familySelection.includes(family));
-    } else {
-      families = [...new Set(consumerPages.map(({ family }) => family))];
-      pages = consumerPages;
-    }
-    if (!pages.length) throw new Error('MUXUI_STORYBOOK_THEME_SELECTION_EMPTY: selected theme scope has no consumer pages');
-    if (!families.length) families = [...new Set(pages.map(({ family }) => family))];
-  } else if (proof === 'chrome') {
-    if (familySelection !== null || requestedIds !== null) {
-      throw new Error('MUXUI_STORYBOOK_CHROME_FILTER_UNEXPECTED: chrome proof does not select stories');
-    }
   } else if (proof === 'full') {
     if (familySelection !== null || requestedIds !== null) {
       throw new Error('MUXUI_STORYBOOK_FULL_FILTER_UNEXPECTED: full package proof does not accept page filters');

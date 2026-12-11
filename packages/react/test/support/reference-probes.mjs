@@ -143,8 +143,18 @@ export const WITNESSES = [
   ["<TagSelect.Root items={[{ name: 'a' }]} />", 'error', 'error'],
   ["<MultiSelect.Root items={[{ id: 1, name: 'a' }]}>{(item) => <MultiSelect.Item>{item.name}</MultiSelect.Item>}</MultiSelect.Root>", 'ok', 'ok'],
   ["<MultiSelect.Root items={[{ name: 'a' }]} />", 'error', 'error'],
+  // MuxProvider labels: a key given as null or undefined keeps the enclosing label, in either mode, and the resolved
+  // labels (MuxLabels, as the defaults are typed) stay required strings.
+  ["<MuxProvider labels={{ dialogClose: 'Close' }} />", 'ok', 'ok'],
+  ['<MuxProvider labels={{ dialogClose: null }} />', 'ok', 'ok'],
+  ['<MuxProvider labels={{ dialogClose: undefined }} />', 'ok', 'ok'],
+  ['<MuxProvider labels={{ activityItemCount: (count: number) => `${count} items`, activityTime: null }} />', 'ok', 'ok'],
+  ['<MuxProvider labels={{ dialogClose: 1 }} />', 'error', 'error'],
+  ["<MuxProvider labels={{ noSuchLabel: 'x' }} />", 'error', 'error'],
+  ['MUXUI_DEFAULT_LABELS.dialogClose satisfies string', 'ok', 'ok'],
+  ["null satisfies (typeof MUXUI_DEFAULT_LABELS)['dialogClose']", 'error', 'error'],
 ];
-const WITNESS_NAMES = ['CodeBlock', 'Dialog', 'GridList', 'IconButton', 'MultiSelect', 'Resizable', 'TagSelect', 'Text', 'Virtualizer'];
+const WITNESS_NAMES = ['CodeBlock', 'Dialog', 'GridList', 'IconButton', 'MUXUI_DEFAULT_LABELS', 'MultiSelect', 'MuxProvider', 'Resizable', 'TagSelect', 'Text', 'Virtualizer'];
 
 /** Equalities the cross-check relies on to call two spellings of one type the same. */
 export const EXPLAINED_EQUALITIES = [

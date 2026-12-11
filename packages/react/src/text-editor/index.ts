@@ -21,7 +21,7 @@ import AlignCenter from 'lucide-react/dist/esm/icons/text-align-center.mjs';
 import AlignLeft from 'lucide-react/dist/esm/icons/text-align-start.mjs';
 import AlignRight from 'lucide-react/dist/esm/icons/text-align-end.mjs';
 import ArrowUp from 'lucide-react/dist/esm/icons/arrow-up.mjs';
-import Bold from 'lucide-react/dist/esm/icons/bold.mjs';
+import Bold from 'lucide-react/dist/esm/icons/letter-b.mjs';
 import Check from 'lucide-react/dist/esm/icons/check.mjs';
 import ChevronLeft from 'lucide-react/dist/esm/icons/chevron-left.mjs';
 import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.mjs';
@@ -39,9 +39,11 @@ import { Dialog as AriaDialog, DialogTrigger, Label as AriaLabel, VisuallyHidden
 import { AriaColorField, AriaInput, AriaPopover } from '../substrate.ts';
 import type { Color, DialogTriggerProps } from 'react-aria-components';
 import { Button } from '../button.ts';
+import { observeReducedMotion } from '../motion.mjs';
 import type { ButtonProps } from '../button.ts';
 import { IconButton } from '../supplemental/icon-button.ts';
 import { normalizeAddress } from './text-editor-address.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 // Every icon is a per-icon Lucide module, which default-exports one component of this type.
 type LucideIcon = typeof Bold;
@@ -117,9 +119,9 @@ export type TextEditorSelectionAction = {
   id: string;
   label: string;
   icon?: ReactNode;
-  /** Text shown while the request runs. Defaults to "Editing…". */
+  /** Text shown while the request runs. Defaults to the `textEditorEditPending` label (Editing…). */
   pendingLabel?: string;
-  /** Shown only after "More actions" expands the bar. */
+  /** Shown only after the `textEditorMoreActions` control (More actions) expands the bar. */
   overflow?: boolean;
 };
 export type TextEditorSelectionRequest =
@@ -214,7 +216,7 @@ type TextEditorOwnProps = {
   onGenerate?: () => void;
   /** Actions in the selection bar. Enabled with `onSelectionRequest`. */
   selectionActions?: readonly TextEditorSelectionAction[];
-  /** Shows the "Describe edits" field in the selection bar. Defaults to true. */
+  /** Shows the field named by the `textEditorDescribeEdits` label (Describe edits) in the selection bar. Defaults to true. */
   selectionInstruction?: boolean;
   /**
    * Called when an action or instruction is sent. A returned promise shows the pending state; a rejection shows
@@ -386,21 +388,20 @@ function safeContent(value: unknown, context: 'block', depth: number, strict: bo
 function safeContent(value: unknown, context: SafeContext, depth: number, strict: boolean): SafeChild[] | null {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return null;
+  // Text, in a paragraph, heading or code block alike, is a leaf: only blocks count towards the nesting limit.
   const content = value.map((child) => context === 'listItem'
     ? safeListItem(child, depth + 1, strict)
     : context === 'inline'
       ? safeInlineNode(child, depth + 1, strict)
-      : safeNode(child, context, depth + 1, strict));
+      : context === 'code'
+        ? safeTextNode(child, depth + 1, strict, false)
+        : safeNode(child, context, depth + 1, strict));
   if (strict && content.some((child) => child === null)) return null;
   return content.filter(Boolean) as SafeChild[];
 }
 
-function safeNode(value: Candidate, context?: 'block', depth?: number, strict?: boolean): TextEditorBlockNode | null;
-function safeNode(value: Candidate, context: 'block' | 'inline' | 'code', depth: number, strict: boolean): TextEditorBlockNode | TextEditorInlineNode | TextEditorPlainTextNode | null;
-function safeNode(value: Candidate, context = 'block', depth = 0, strict = false): TextEditorBlockNode | TextEditorInlineNode | TextEditorPlainTextNode | null {
+function safeNode(value: Candidate, context: 'block' = 'block', depth = 0, strict = false): TextEditorBlockNode | null {
   if (!value || typeof value !== 'object' || Array.isArray(value) || depth > 32) return null;
-  if (context === 'inline') return safeInlineNode(value, depth, strict);
-  if (context === 'code') return safeTextNode(value, depth, strict, false);
   if (!blockNodeTypes.has(value.type) || value.type === 'listItem') return null;
   if (value.type === 'image') {
     if ((strict && !hasOnlyKeys(value, new Set(['type', 'attrs']))) || !value.attrs || typeof value.attrs !== 'object' || Array.isArray(value.attrs)
@@ -443,7 +444,8 @@ function safeNode(value: Candidate, context = 'block', depth = 0, strict = false
       ...(content.length ? { content } : {}),
     };
   }
-  if (value.type === 'horizontalRule') return value.attrs === undefined ? { type: 'horizontalRule' } : null;
+  // A rule holds nothing: strict validation refuses children, which normalization drops.
+  if (value.type === 'horizontalRule') return value.attrs === undefined && !(strict && value.content !== undefined) ? { type: 'horizontalRule' } : null;
   if (value.type === 'bulletList' || value.type === 'orderedList') {
     const allowedAttrs = value.type === 'orderedList' ? new Set(['start', 'type']) : new Set<string>();
     if (value.attrs !== undefined && (
@@ -690,9 +692,11 @@ function relink(tr: Transaction, link: LinkRange, href: string): boolean {
 
 /**
  * The caret the link command leaves after a label it inserted, with the marks it holds there for typing, which leave out the
- * label's link. Undo history keeps a selection's bookmark from the start of each change and from each undo, and resolves it
- * in the document it restores, so an undo or redo that brings this caret back brings back its marks too, which
- * linkTypingBoundary holds again. Any edit maps it to a plain caret.
+ * label's link. Undo history keeps a selection's bookmark from the start of each change, and from an undo or redo while the
+ * selection has not moved since the change before it, and resolves it in the document it restores, so an undo or redo that
+ * brings this caret back brings back its marks too, which linkTypingBoundary holds again; it holds them for the plain caret
+ * history keeps in the other cases too. Any edit maps it to a plain caret, and its bookmark keeps the marks only where they
+ * were held.
  */
 class HeldMarksSelection extends TextSelection {
   readonly held: readonly Mark[];
@@ -707,27 +711,41 @@ class HeldMarksSelection extends TextSelection {
   }
 }
 
-/** The bookmark of a HeldMarksSelection, shaped as the text bookmark it stands in for, with the caret's held marks. */
+/**
+ * The bookmark of a HeldMarksSelection, shaped as the text bookmark it stands in for, with the caret's held marks, or null
+ * once they are dropped. History maps it through the steps it keeps out of undo, such as text replaced by the same text, and
+ * through what an undo takes back only in part. The marks hold only while those steps leave the caret untouched: both its
+ * sides map back to where it was saved, and nothing is deleted across it. Anything else drops them, and the caret comes back
+ * plain, as any caret there, which never splits a link. A plain caret after a label joined to a link types into that link,
+ * so a letter of the label deleted and put back at the caret also drops them, where keeping them would be right.
+ */
 class HeldMarksBookmark implements SelectionBookmark {
   readonly anchor: number;
   readonly head: number;
-  readonly held: readonly Mark[];
+  readonly held: readonly Mark[] | null;
 
-  constructor(pos: number, held: readonly Mark[]) {
+  constructor(pos: number, held: readonly Mark[] | null) {
     this.anchor = pos;
     this.head = pos;
     this.held = held;
   }
 
   map(mapping: Mappable): HeldMarksBookmark {
-    return new HeldMarksBookmark(mapping.map(this.head), this.held);
+    const left = mapping.mapResult(this.head, -1);
+    const right = mapping.mapResult(this.head, 1);
+    const untouched = left.pos === this.head && right.pos === this.head && !left.deletedAcross && !right.deletedAcross;
+    return new HeldMarksBookmark(right.pos, untouched ? this.held : null);
   }
 
   resolve(doc: ProseMirrorNode): Selection {
     const $pos = doc.resolve(this.head);
-    return $pos.parent.inlineContent ? new HeldMarksSelection($pos, this.held) : Selection.near($pos);
+    if (!$pos.parent.inlineContent) return Selection.near($pos);
+    return this.held ? new HeldMarksSelection($pos, this.held) : new ReleasedCaretSelection($pos);
   }
 }
+
+/** The plain caret a HeldMarksBookmark comes back as once it drops its marks, so linkTypingBoundary holds none there either. */
+class ReleasedCaretSelection extends TextSelection {}
 
 /**
  * Puts `text`, linked to `href`, in place of the selected text, of the whole link at a caret in one, or at a caret, with the
@@ -1072,8 +1090,21 @@ function Action({ editor, disabled, action, label, icon: Icon, callbacks }: Acti
 type PickerProps = { editor: Editor | null; disabled: boolean; callbacks: EditorCallbacks };
 
 function ColorPicker({ editor, disabled, callbacks }: PickerProps) {
+  const labels = useMuxLabels();
   const [color, setColor] = React.useState(() => parseColor('#000000'));
   const [open, setOpen] = React.useState(false);
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  // The popover portals out of the trigger's scope, so like every overlay it reflects a reduced-motion result onto the
+  // shared marker, for the motion rules inside it.
+  const [popover, setPopover] = React.useState<HTMLElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (!popover) return undefined;
+    const disconnect = observeReducedMotion(popover, trigger.current, (reduced) => popover.toggleAttribute('data-muxui-motion-reduced', reduced));
+    return () => {
+      disconnect();
+      popover.removeAttribute('data-muxui-motion-reduced');
+    };
+  }, [popover]);
   const apply = (value: string) => {
     const actions = { setColor: (color: string) => run(editor, { type: 'color', value: color }) };
     if (callbacks.onColorRequest) callbacks.onColorRequest(actions);
@@ -1087,13 +1118,13 @@ function ColorPicker({ editor, disabled, callbacks }: PickerProps) {
   };
   // React Aria's types make the trigger's children a required prop, and createElement takes them as arguments after the props.
   return React.createElement(DialogTrigger, { isOpen: open, onOpenChange: setOpen } as DialogTriggerProps,
-    React.createElement(IconButton, { className: 'muxui-text-editor__btn', disabled, 'aria-label': 'Text color', onActivate: () => setOpen(true) }, React.createElement(Type, { className: 'muxui-text-editor__icon', size: 16, 'aria-hidden': 'true', focusable: 'false' })),
-    React.createElement(AriaPopover, { className: 'muxui-text-editor__color-popup' },
-      React.createElement(AriaDialog, { className: 'muxui-text-editor__color-dialog', 'aria-label': 'Text color picker' },
+    React.createElement(IconButton, { ref: trigger, className: 'muxui-text-editor__btn', disabled, 'aria-label': labels.textEditorTextColor, onActivate: () => setOpen(true) }, React.createElement(Type, { className: 'muxui-text-editor__icon', size: 16, 'aria-hidden': 'true', focusable: 'false' })),
+    React.createElement(AriaPopover, { ref: setPopover, className: 'muxui-text-editor__color-popup' },
+      React.createElement(AriaDialog, { className: 'muxui-text-editor__color-dialog', 'aria-label': labels.textEditorColorPicker },
         React.createElement('div', { className: 'muxui-text-editor__color-swatches' }, [...SAFE_COLORS].map((hex) => React.createElement('button', { key: hex, type: 'button', className: 'muxui-text-editor__color-swatch', style: { backgroundColor: hex }, 'aria-label': hex, onClick: () => apply(hex) }))),
         React.createElement('div', { className: 'muxui-text-editor__color-field-row' },
-          React.createElement(AriaLabel, { className: 'muxui-text-editor__color-field-label' }, 'Custom'),
-          React.createElement(AriaColorField, { value: color, onChange: handleColorChange, className: 'muxui-text-editor__custom-color-field', 'aria-label': 'Custom color' }, React.createElement(AriaInput, { className: 'muxui-text-editor__custom-color-input' })),
+          React.createElement(AriaLabel, { className: 'muxui-text-editor__color-field-label' }, labels.textEditorCustomColor),
+          React.createElement(AriaColorField, { value: color, onChange: handleColorChange, className: 'muxui-text-editor__custom-color-field', 'aria-label': labels.textEditorCustomColorName }, React.createElement(AriaInput, { className: 'muxui-text-editor__custom-color-input' })),
         ),
       ),
     ),
@@ -1101,15 +1132,16 @@ function ColorPicker({ editor, disabled, callbacks }: PickerProps) {
 }
 
 function ImagePicker({ editor, disabled, callbacks }: PickerProps) {
+  const labels = useMuxLabels();
   const insert = (src: string, alt?: string) => run(editor, { type: 'image', src, alt });
   const promptImage = () => {
     if (typeof window === 'undefined') return false;
-    const src = window.prompt('Enter image URL');
+    const src = window.prompt(labels.textEditorImagePrompt);
     if (src === null) return false;
     return insert(src);
   };
   // TypeScript accepts a data-* key in a call only from a spread.
-  return React.createElement(IconButton, { className: 'muxui-text-editor__btn muxui-text-editor__image-picker', disabled, ...{ 'data-muxui-state-disabled': disabled ? 'true' : undefined }, 'aria-label': 'Insert image', onActivate: () => {
+  return React.createElement(IconButton, { className: 'muxui-text-editor__btn muxui-text-editor__image-picker', disabled, ...{ 'data-muxui-state-disabled': disabled ? 'true' : undefined }, 'aria-label': labels.textEditorInsertImage, onActivate: () => {
     if (callbacks.onImageRequest) callbacks.onImageRequest({ insertImage: (src, alt) => insert(src, alt) });
     else promptImage();
   } }, React.createElement(ImageIcon, { className: 'muxui-text-editor__icon', size: 16, 'aria-hidden': 'true', focusable: 'false' }));
@@ -1123,6 +1155,7 @@ type ToolbarProps = PickerProps & { variant: false | 'simple' | 'advanced'; floa
 
 /** The tools the toolbar shows. With the Markdown preset, Strikethrough takes Underline's place and the color, font and alignment tools are left out. */
 function Toolbar({ editor, disabled, variant, floating, callbacks, markdown }: ToolbarProps) {
+  const labels = useMuxLabels();
   const advanced = variant === 'advanced';
   const request = <Actions,>(label: string, callback: ((actions: Actions) => unknown) | undefined, actions: Actions, fallback = () => false, Icon?: LucideIcon) => {
     const buttonProps = {
@@ -1139,48 +1172,49 @@ function Toolbar({ editor, disabled, variant, floating, callbacks, markdown }: T
   const linkActions: TextEditorActionCallbacks = { setLink: (href) => run(editor, { type: 'link', href }), unsetLink: () => run(editor, { type: 'unlink' }) };
   const promptLink = () => {
     if (typeof window === 'undefined') return false;
-    const href = window.prompt('Enter URL');
+    const href = window.prompt(labels.textEditorLinkPrompt);
     if (href === null) return false;
     return href === '' ? linkActions.unsetLink() : linkActions.setLink(href);
   };
   const className = cx('muxui-text-editor__toolbar', advanced && 'muxui-text-editor__toolbar--advanced', floating && 'muxui-text-editor__toolbar--floating');
   const fontFamily = useEditorValue(editor, (current) => textStyleValue(current, 'fontFamily', FONT_FAMILIES, 'Inter'), 'Inter');
   const fontSize = useEditorValue(editor, (current) => textStyleValue(current, 'fontSize', FONT_SIZES, '16px'), '16px');
-  return React.createElement('div', { role: 'toolbar', 'aria-label': 'Formatting', className },
+  return React.createElement('div', { role: 'toolbar', 'aria-label': labels.textEditorToolbar, className },
     advanced && !markdown ? React.createElement(React.Fragment, null,
-      React.createElement('select', { className: 'muxui-text-editor__select', disabled, 'aria-label': 'Font family', value: fontFamily, onChange: (event: ChangeEvent<HTMLSelectElement>) => run(editor, { type: 'fontFamily', value: event.target.value as TextEditorFontFamily }) }, [...FONT_FAMILIES].map((value) => React.createElement('option', { key: value, value, className: 'muxui-text-editor__option' }, value === 'Comic Sans MS, Comic Sans' ? 'Comic Sans' : value[0].toUpperCase() + value.slice(1)))),
-      React.createElement('select', { className: 'muxui-text-editor__select', disabled, 'aria-label': 'Font size', value: fontSize, onChange: (event: ChangeEvent<HTMLSelectElement>) => run(editor, { type: 'fontSize', value: event.target.value as TextEditorFontSize }) }, [...FONT_SIZES].map((value) => React.createElement('option', { key: value, value, className: 'muxui-text-editor__option' }, value.replace('px', '')))),
+      React.createElement('select', { className: 'muxui-text-editor__select', disabled, 'aria-label': labels.textEditorFontFamily, value: fontFamily, onChange: (event: ChangeEvent<HTMLSelectElement>) => run(editor, { type: 'fontFamily', value: event.target.value as TextEditorFontFamily }) }, [...FONT_FAMILIES].map((value) => React.createElement('option', { key: value, value, className: 'muxui-text-editor__option' }, value === 'Comic Sans MS, Comic Sans' ? 'Comic Sans' : value[0].toUpperCase() + value.slice(1)))),
+      React.createElement('select', { className: 'muxui-text-editor__select', disabled, 'aria-label': labels.textEditorFontSize, value: fontSize, onChange: (event: ChangeEvent<HTMLSelectElement>) => run(editor, { type: 'fontSize', value: event.target.value as TextEditorFontSize }) }, [...FONT_SIZES].map((value) => React.createElement('option', { key: value, value, className: 'muxui-text-editor__option' }, value.replace('px', '')))),
       Separator(),
     ) : null,
-    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'bold' }, label: 'Bold', icon: Bold }),
-    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'italic' }, label: 'Italic', icon: Italic }),
+    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'bold' }, label: labels.textEditorBold, icon: Bold }),
+    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'italic' }, label: labels.textEditorItalic, icon: Italic }),
     markdown
-      ? React.createElement(Action, { editor, disabled, callbacks, action: { type: 'strike' }, label: 'Strikethrough', icon: Strikethrough })
-      : React.createElement(Action, { editor, disabled, callbacks, action: { type: 'underline' }, label: 'Underline', icon: Underline }),
+      ? React.createElement(Action, { editor, disabled, callbacks, action: { type: 'strike' }, label: labels.textEditorStrikethrough, icon: Strikethrough })
+      : React.createElement(Action, { editor, disabled, callbacks, action: { type: 'underline' }, label: labels.textEditorUnderline, icon: Underline }),
     Separator(),
     markdown ? null : React.createElement(React.Fragment, null,
       React.createElement(ColorPicker, { editor, disabled, callbacks }),
       Separator(),
     ),
     advanced ? React.createElement(React.Fragment, null,
-      request('Insert link', callbacks.onLinkRequest, linkActions, promptLink, LinkIcon),
+      request(labels.textEditorInsertLink, callbacks.onLinkRequest, linkActions, promptLink, LinkIcon),
       React.createElement(ImagePicker, { editor, disabled, callbacks }),
       Separator(),
     ) : null,
     markdown ? null : React.createElement(React.Fragment, null,
-      React.createElement(Action, { editor, disabled, callbacks, action: { type: 'align', value: 'left' }, label: 'Align left', icon: AlignLeft }),
-      React.createElement(Action, { editor, disabled, callbacks, action: { type: 'align', value: 'center' }, label: 'Align center', icon: AlignCenter }),
-      React.createElement(Action, { editor, disabled, callbacks, action: { type: 'align', value: 'right' }, label: 'Align right', icon: AlignRight }),
+      React.createElement(Action, { editor, disabled, callbacks, action: { type: 'align', value: 'left' }, label: labels.textEditorAlignLeft, icon: AlignLeft }),
+      React.createElement(Action, { editor, disabled, callbacks, action: { type: 'align', value: 'center' }, label: labels.textEditorAlignCenter, icon: AlignCenter }),
+      React.createElement(Action, { editor, disabled, callbacks, action: { type: 'align', value: 'right' }, label: labels.textEditorAlignRight, icon: AlignRight }),
     ),
-    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'bulletList' }, label: 'Bullet list', icon: List }),
+    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'bulletList' }, label: labels.textEditorBulletList, icon: List }),
     advanced ? React.createElement(React.Fragment, null,
       Separator(),
-      React.createElement(Action, { editor, disabled, callbacks, action: { type: 'generate' }, label: 'Generate with AI', icon: Sparkles }),
+      React.createElement(Action, { editor, disabled, callbacks, action: { type: 'generate' }, label: labels.textEditorGenerate, icon: Sparkles }),
     ) : null,
   );
 }
 
 function BubbleMenu({ editor, disabled, callbacks, markdown }: PickerProps & { editor: Editor; markdown: boolean }) {
+  const labels = useMuxLabels();
   const [hasSelection, setHasSelection] = React.useState(false);
   React.useEffect(() => {
     const update = () => setHasSelection(!editor.state.selection.empty);
@@ -1197,17 +1231,17 @@ function BubbleMenu({ editor, disabled, callbacks, markdown }: PickerProps & { e
   const requestLink = () => {
     if (callbacks.onLinkRequest) return callbacks.onLinkRequest(linkActions);
     if (typeof window === 'undefined') return false;
-    const href = window.prompt('Enter URL');
+    const href = window.prompt(labels.textEditorLinkPrompt);
     if (href === null) return false;
     return href === '' ? linkActions.unsetLink() : linkActions.setLink(href);
   };
-  return React.createElement('div', { className: 'muxui-text-editor__bubble-menu', role: 'toolbar', 'aria-label': 'Selection formatting' },
-    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'bold' }, label: 'Bold', icon: Bold }),
-    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'italic' }, label: 'Italic', icon: Italic }),
+  return React.createElement('div', { className: 'muxui-text-editor__bubble-menu', role: 'toolbar', 'aria-label': labels.textEditorSelectionToolbar },
+    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'bold' }, label: labels.textEditorBold, icon: Bold }),
+    React.createElement(Action, { editor, disabled, callbacks, action: { type: 'italic' }, label: labels.textEditorItalic, icon: Italic }),
     markdown
-      ? React.createElement(Action, { editor, disabled, callbacks, action: { type: 'strike' }, label: 'Strikethrough', icon: Strikethrough })
-      : React.createElement(Action, { editor, disabled, callbacks, action: { type: 'underline' }, label: 'Underline', icon: Underline }),
-    React.createElement(IconButton, { className: 'muxui-text-editor__btn', disabled, ...{ 'data-muxui-state-disabled': disabled ? 'true' : undefined }, 'aria-label': 'Insert link', onActivate: requestLink }, React.createElement(LinkIcon, { className: 'muxui-text-editor__icon', size: 16, 'aria-hidden': 'true', focusable: 'false' })),
+      ? React.createElement(Action, { editor, disabled, callbacks, action: { type: 'strike' }, label: labels.textEditorStrikethrough, icon: Strikethrough })
+      : React.createElement(Action, { editor, disabled, callbacks, action: { type: 'underline' }, label: labels.textEditorUnderline, icon: Underline }),
+    React.createElement(IconButton, { className: 'muxui-text-editor__btn', disabled, ...{ 'data-muxui-state-disabled': disabled ? 'true' : undefined }, 'aria-label': labels.textEditorInsertLink, onActivate: requestLink }, React.createElement(LinkIcon, { className: 'muxui-text-editor__icon', size: 16, 'aria-hidden': 'true', focusable: 'false' })),
   );
 }
 
@@ -1273,9 +1307,6 @@ function runtimeScope(node: Element): Element | undefined {
   return scope && scope !== document.documentElement && scope !== document.body ? scope : undefined;
 }
 
-const PENDING_LABEL = 'Editing…';
-const FAILURE_MESSAGE = "Couldn't complete the edit";
-const REVIEW_MESSAGE = 'Edit ready to review';
 
 const sameRange = (a: TextRange | null, b: TextRange | null) => a === b || (a !== null && b !== null && a.from === b.from && a.to === b.to);
 const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null | undefined)?.then === 'function';
@@ -1367,22 +1398,90 @@ function applyOutsideValue(editor: Editor, document: TextEditorDocument) {
 }
 
 /**
+ * Text alignment that sets the attribute on the blocks the editor's own command picks, without replacing them. Undo history
+ * keeps a caret near what an undo or redo changed, which for a replaced block is past its end, in the next block. An
+ * attribute change has no place of its own there, so history keeps the caret the person had.
+ */
+const textAlignment = /*#__PURE__*/ TextAlign.extend({
+  addCommands() {
+    return {
+      ...this.parent?.(),
+      setTextAlign: (alignment: string) => ({ tr, dispatch }) => {
+        if (!this.options.alignments.includes(alignment)) return false;
+        let aligned = false;
+        // Type by type, each from the selection as the type before left it: at a caret, the block it is in; over a range,
+        // each block that starts in it and the one it starts in.
+        for (const name of this.options.types) {
+          const { selection, doc } = tr;
+          const blocks: number[] = [];
+          for (const { $from: { pos: from }, $to: { pos: to } } of selection.ranges) {
+            let start: number | undefined;
+            doc.nodesBetween(from, to, (node, pos) => {
+              if (node.type.name !== name) return;
+              if (selection.empty || pos < from) start = pos;
+              else blocks.push(pos);
+            });
+            if (start !== undefined) blocks.push(start);
+          }
+          if (dispatch) for (const pos of blocks) tr.setNodeAttribute(pos, 'textAlign', alignment);
+          aligned ||= blocks.length > 0;
+        }
+        return aligned;
+      },
+    };
+  },
+});
+
+/** A caret that held marks for typing after a label, in the document it held them in. */
+type HeldCaret = { readonly doc: ProseMirrorNode; readonly pos: number; readonly held: readonly Mark[] };
+
+// The held carets kept, newest first, about as many as the undo history keeps steps.
+const HELD_CARET_LIMIT = 100;
+
+/**
  * Holds the marks for typing without a link in two places where the next typed text would otherwise extend one. A caret at
  * the start of a block takes the marks of the text after it, so text typed before a link that starts a paragraph would join
  * it, though the start of a link is outside it everywhere else. And an undo or redo brings back the caret after a label the
  * link command inserted but not the marks held for typing there, so it holds the ones that caret carries.
+ *
+ * Once an undo or redo follows another, or follows a moved caret, history keeps a plain caret near the change in place of
+ * the one the person had, so the caret after a label comes back without its marks. The plugin keeps the last state of each
+ * caret after a label, in the document it was in, and a caret history puts back at the same place in an equal document
+ * holds the marks again. A caret put there any other way, or one a HeldMarksBookmark comes back as without its marks, types
+ * as any caret there does, so it clears that state.
  */
 function linkTypingBoundary() {
   return Extension.create({
     name: 'muxuiLinkTypingBoundary',
     addProseMirrorPlugins() {
+      const key = new PluginKey<readonly HeldCaret[]>('muxuiLinkTypingBoundary');
+      const heldAt = (carets: readonly HeldCaret[], { doc, selection }: EditorState) => carets.find((caret) => caret.pos === selection.head && caret.doc.eq(doc));
       return [new Plugin({
-        key: new PluginKey('muxuiLinkTypingBoundary'),
-        appendTransaction(_transactions, _previous, state) {
+        key,
+        state: {
+          init: (): readonly HeldCaret[] => [],
+          apply(tr, carets, _previous, state) {
+            const { selection, doc } = state;
+            if (!selection.empty) return carets;
+            if (selection instanceof HeldMarksSelection) {
+              const [last] = carets;
+              if (last && last.doc === doc && last.pos === selection.head && last.held === selection.held) return carets;
+              const replaced = heldAt(carets, state);
+              return [{ doc, pos: selection.head, held: selection.held }, ...carets.filter((caret) => caret !== replaced)].slice(0, HELD_CARET_LIMIT);
+            }
+            if (!(tr.docChanged || tr.selectionSet) || (isHistoryTransaction(tr) && !(selection instanceof ReleasedCaretSelection))) return carets;
+            const cleared = heldAt(carets, state);
+            return cleared ? carets.filter((caret) => caret !== cleared) : carets;
+          },
+        },
+        appendTransaction(transactions, _previous, state) {
           const type = state.schema.marks.link;
           const { selection, storedMarks } = state;
           if (!type || storedMarks || !selection.empty) return null;
           if (selection instanceof HeldMarksSelection) return state.tr.setStoredMarks(selection.held);
+          const caret = transactions.some(isHistoryTransaction) ? heldAt(key.getState(state) ?? [], state) : undefined;
+          // Selection only, so history leaves the undo or redo as it recorded it.
+          if (caret) return state.tr.setSelection(new HeldMarksSelection(selection.$head, caret.held)).setStoredMarks(caret.held);
           const { $from } = selection;
           const marks = $from.marks();
           return $from.parentOffset === 0 && type.isInSet(marks) ? state.tr.setStoredMarks(type.removeFromSet(marks)) : null;
@@ -1766,6 +1865,7 @@ type SelectionActionsProps = {
 };
 
 function SelectionActions({ editor, enabled, actions: actionsProp, instruction, onRequest, limitRef }: SelectionActionsProps) {
+  const labels = useMuxLabels();
   const actions = React.useMemo(() => validateSelectionActions(actionsProp), [actionsProp]);
   const [selection, setSelection] = React.useState(() => readSelectionRange(editor));
   const [focusWithin, setFocusWithin] = React.useState(() => editor.isFocused);
@@ -1775,6 +1875,18 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
   const [draft, setDraft] = React.useState('');
   const [anchor, setAnchor] = React.useState<Rect | null>(null);
   const [anchorElement, setAnchorElement] = React.useState<HTMLSpanElement | null>(null);
+  // The toolbar portals into the nearest runtime scope, which can lie outside an overlay the editor sits in (a Dialog's
+  // panel does not take the toolbar, which it would clip), so like every overlay it reflects a reduced-motion result,
+  // read from the editor, onto the shared marker.
+  const [popover, setPopover] = React.useState<HTMLElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (!popover) return undefined;
+    const disconnect = observeReducedMotion(popover, editor.view.dom, (reduced) => popover.toggleAttribute('data-muxui-motion-reduced', reduced));
+    return () => {
+      disconnect();
+      popover.removeAttribute('data-muxui-motion-reduced');
+    };
+  }, [editor, popover]);
   const [, refresh] = React.useReducer((count: number) => count + 1, 0);
   const barRef = React.useRef<HTMLDivElement>(null);
   const focusWasInBar = React.useRef(false);
@@ -1983,26 +2095,26 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
   let label = '';
   if (phase === 'pending') {
     const action = record!.request.type === 'action' ? actions.find(({ id }) => id === (record!.request as Extract<TextEditorSelectionRequest, { type: 'action' }>).id) : undefined;
-    label = action?.pendingLabel ?? PENDING_LABEL;
+    label = action?.pendingLabel ?? labels.textEditorEditPending;
     content = [
       e('span', { key: 'pending', className: 'muxui-text-editor__selection-pending' }, barIcon(Sparkles), e('span', { className: 'muxui-text-editor__selection-label' }, label)),
-      button('cancel', { onActivate: () => leave(() => controller.cancel(record!)) }, 'Cancel'),
+      button('cancel', { onActivate: () => leave(() => controller.cancel(record!)) }, labels.textEditorCancel),
     ];
   } else if (phase === 'review') {
-    label = REVIEW_MESSAGE;
+    label = labels.textEditorEditReady;
     content = [
       // The text stays selected, so keep the bar closed until the selection changes.
-      button('keep', { variant: 'primary', onActivate: () => leave(() => { dismissSelection(); controller.keep(record!); }) }, barIcon(Check), 'Keep'),
-      button('discard', { onActivate: () => leave(() => controller.discard(record!)) }, barIcon(X, 'muxui-text-editor__discard-icon'), 'Discard'),
+      button('keep', { variant: 'primary', onActivate: () => leave(() => { dismissSelection(); controller.keep(record!); }) }, barIcon(Check), labels.textEditorKeep),
+      button('discard', { onActivate: () => leave(() => controller.discard(record!)) }, barIcon(X, 'muxui-text-editor__discard-icon'), labels.textEditorDiscard),
       e('div', { key: 'divider', className: 'muxui-text-editor__separator', 'aria-hidden': 'true' }),
-      iconButton('retry', 'Try again', RotateCw, { onActivate: () => controller.retry(record!) }),
+      iconButton('retry', labels.textEditorTryAgain, RotateCw, { onActivate: () => controller.retry(record!) }),
     ];
   } else if (phase === 'error') {
-    label = FAILURE_MESSAGE;
+    label = labels.textEditorEditFailed;
     content = [
-      e('span', { key: 'message', className: 'muxui-text-editor__selection-message' }, FAILURE_MESSAGE),
-      button('retry', { onActivate: () => controller.retry(record!) }, 'Try again'),
-      button('dismiss', { onActivate: () => leave(() => controller.cancel(record!)) }, 'Dismiss'),
+      e('span', { key: 'message', className: 'muxui-text-editor__selection-message' }, labels.textEditorEditFailed),
+      button('retry', { onActivate: () => controller.retry(record!) }, labels.textEditorTryAgain),
+      button('dismiss', { onActivate: () => leave(() => controller.cancel(record!)) }, labels.textEditorDismiss),
     ];
   } else {
     const overflow = actions.filter((action) => action.overflow);
@@ -2015,8 +2127,8 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
         className: 'muxui-text-editor__selection-input',
         type: 'text',
         value: draft,
-        placeholder: 'Describe edits',
-        'aria-label': 'Describe edits',
+        placeholder: labels.textEditorDescribeEdits,
+        'aria-label': labels.textEditorDescribeEdits,
         autoComplete: 'off',
         enterKeyHint: 'send',
         onChange: (event: ChangeEvent<HTMLInputElement>) => setDraft(event.target.value),
@@ -2029,7 +2141,7 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
       }));
     }
     if (typing) {
-      content.push(iconButton('send', 'Send', ArrowUp, { variant: 'primary', onActivate: sendInstruction }));
+      content.push(iconButton('send', labels.textEditorSend, ArrowUp, { variant: 'primary', onActivate: sendInstruction }));
     } else {
       if (instruction && !expanded && visible.length > 0) content.push(e('div', { key: 'divider-start', className: 'muxui-text-editor__separator', 'aria-hidden': 'true' }));
       for (const action of visible) {
@@ -2038,7 +2150,7 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
       }
       if (overflow.length > 0) {
         content.push(e('div', { key: 'divider-end', className: 'muxui-text-editor__separator', 'aria-hidden': 'true' }));
-        content.push(iconButton('more', expanded ? 'Show fewer actions' : 'More actions', expanded ? ChevronLeft : ChevronRight, { 'aria-expanded': expanded, onActivate: toggleExpanded }));
+        content.push(iconButton('more', expanded ? labels.textEditorFewerActions : labels.textEditorMoreActions, expanded ? ChevronLeft : ChevronRight, { 'aria-expanded': expanded, onActivate: toggleExpanded }));
       }
     }
   }
@@ -2058,6 +2170,7 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
       style: { position: 'fixed', left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height, visibility: 'hidden', pointerEvents: 'none' },
     }), document.body) : null,
     show && anchorElement ? e(AriaPopover, {
+      ref: setPopover,
       isOpen: true,
       onOpenChange: () => {},
       triggerRef: anchorRef,
@@ -2075,7 +2188,7 @@ function SelectionActions({ editor, enabled, actions: actionsProp, instruction, 
       ref: barRef,
       role: 'toolbar',
       dir: direction,
-      'aria-label': 'Selection actions',
+      'aria-label': labels.textEditorSelectionActions,
       'aria-orientation': 'horizontal',
       'aria-busy': phase === 'pending' ? 'true' : undefined,
       className: 'muxui-text-editor__selection-actions',
@@ -2114,6 +2227,7 @@ function placeholderLabel(placeholderRef: { readonly current: string }) {
 
 // Re-renders only when the character count changes, for every transaction in either mode.
 function CharactersLeft({ editor, limit }: { editor: Editor | null; limit: number }) {
+  const labels = useMuxLabels();
   const length = React.useSyncExternalStore(
     React.useCallback((notify: () => void) => {
       editor?.on('transaction', notify);
@@ -2123,7 +2237,7 @@ function CharactersLeft({ editor, limit }: { editor: Editor | null; limit: numbe
     () => 0,
   );
   const left = Math.max(0, limit - length);
-  return `${left} ${left === 1 ? 'character' : 'characters'} left`;
+  return labels.textEditorCharactersLeft(left);
 }
 
 /**
@@ -2196,6 +2310,10 @@ const TextEditor = React.forwardRef<TextEditorHandle, TextEditorProps>(function 
   const held = (document: TextEditorDocument) => (markdownPreset ? markdownDocument(document) : document);
   const characterLimit = typeof limit === 'number' && Number.isFinite(limit) && limit >= 0 ? Math.floor(limit) : undefined;
   const generatedId = React.useId().replace(/[^A-Za-z0-9_-]/gu, '') || 'muxui-text-editor';
+  // The link shortcut's listener is attached once per editor, so it reads the current labels through a ref.
+  const labels = useMuxLabels();
+  const labelsRef = React.useRef(labels);
+  labelsRef.current = labels;
   const contentId = id ?? `muxui-text-editor-${generatedId}`;
   const labelId = `${contentId}-label`;
   const descriptionId = `${contentId}-description`;
@@ -2245,7 +2363,7 @@ const TextEditor = React.forwardRef<TextEditorHandle, TextEditorProps>(function 
     extensions: [
       // In the value mode a paste is read as Markdown, so an address pasted over selected text takes its place, as text.
       StarterKit.configure({ link: { openOnClick: false, shouldAutoLink: autoLinkable, linkOnPaste: mode.markdown === null }, ...(markdownPreset ? { underline: false } : {}) }),
-      ...(markdownPreset ? [markdownRules(mode.markdown ? markdownRef : null)] : [TextStyleKit, TextAlign.configure({ types: ['heading', 'paragraph'] })]),
+      ...(markdownPreset ? [markdownRules(mode.markdown ? markdownRef : null)] : [TextStyleKit, textAlignment.configure({ types: ['heading', 'paragraph'] })]),
       editorImage(),
       pastedAddresses(),
       // Tiptap keeps the extensions it was created with, so both read the latest placeholder through a ref. The view
@@ -2398,7 +2516,7 @@ const TextEditor = React.forwardRef<TextEditorHandle, TextEditorProps>(function 
         callbacksRef.current.onLinkRequest(actions);
         return;
       }
-      const href = window.prompt('Enter URL');
+      const href = window.prompt(labelsRef.current.textEditorLinkPrompt);
       if (href !== null) run(editor, href === '' ? { type: 'unlink' } : { type: 'link', href }, callbacksRef.current);
     };
     dom.addEventListener('keydown', handleKeyDown);

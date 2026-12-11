@@ -7,8 +7,8 @@ import { createHash } from 'node:crypto';
 import { canonicalJson } from './canonical-json.mjs';
 import { readArchive } from './release-archive.mjs';
 import { deriveCatalogIdentity, deriveVisualContract, digestFileSet, readLockedIntegrity } from './release-contract.mjs';
-import { CANDIDATE_PUBLISH_CONFIG, descriptorExports, isPackageSpecifier } from './release-package.mjs';
-import { tarballFileName } from './release-set.mjs';
+import { candidatePublishConfig, descriptorExports, isPackageSpecifier } from './release-package.mjs';
+import { releaseChannel, tarballFileName } from './release-set.mjs';
 
 export const PORTFOLIO_SCHEMA = 'muxui-portfolio-release-v1';
 export const REACT_COMPATIBILITY_SCHEMA = 'muxui-react-compatibility-v1';
@@ -17,8 +17,8 @@ const RENDERER_BINDING = 'web.react';
 const SCHEMA_PACKAGE = '@muxui/schema';
 const CATALOG_PACKAGE = '@muxui/catalog';
 const TOOLING_PACKAGE = '@muxui/tooling';
-/** The packages that publish only `-rc.N` prereleases of their source version; @muxui/react is pinned to 0.1.0-rc.N. */
-const PRERELEASE_PACKAGES = Object.freeze([SCHEMA_PACKAGE, CATALOG_PACKAGE, TOOLING_PACKAGE]);
+/** The packages whose installed versions a candidate set checks; @muxui/react's is checked through its own consumer. */
+const SUPPORT_PACKAGES = Object.freeze([SCHEMA_PACKAGE, CATALOG_PACKAGE, TOOLING_PACKAGE]);
 const gitObject = /^[0-9a-f]{40}$/u;
 
 export const sha256 = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
@@ -34,7 +34,9 @@ function fail(code, detail) {
 function parseVersion(version) {
   const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/u.exec(version ?? '');
   if (!match) fail('P2_1_VERSION_UNSUPPORTED', `${JSON.stringify(version)} is not a semantic version`);
-  return { core: match.slice(1, 4).map(Number), pre: match[4]?.split('.') ?? [] };
+  const core = match.slice(1, 4).map(Number);
+  if (!core.every(Number.isSafeInteger)) fail('P2_1_VERSION_UNSUPPORTED', `${version} has a number above Number.MAX_SAFE_INTEGER`);
+  return { core, pre: match[4]?.split('.') ?? [] };
 }
 
 function compareIdentifiers(left, right) {
@@ -68,6 +70,8 @@ export function caretAllows(range, version) {
   const lower = parseVersion(caret[1]);
   const [majorPart, minorPart, patchPart] = lower.core;
   const upper = { core: majorPart > 0 ? [majorPart + 1, 0, 0] : minorPart > 0 ? [0, minorPart + 1, 0] : [0, 0, patchPart + 1], pre: ['0'] };
+  // node-semver cannot represent such a bound either, so the installed resolver rejects the range.
+  if (!upper.core.every(Number.isSafeInteger)) fail('P2_1_RANGE_UNSUPPORTED', `${range} has no upper bound within Number.MAX_SAFE_INTEGER`);
   if (compareVersions(candidate, lower) < 0 || compareVersions(candidate, upper) >= 0) return false;
   return candidate.pre.length === 0 || (lower.pre.length > 0 && candidate.core.every((part, index) => part === lower.core[index]));
 }
@@ -79,16 +83,18 @@ export function releaseIdFor({ revision, published }) {
 }
 
 /**
- * Problems in an installed candidate set: each prerelease package is installed at its rc candidate version, the
- * catalog's package version is its `catalogVersion`, and tooling's own range on the catalog admits it. `installed` maps a
- * package to the manifest version the consumer holds.
+ * Problems in an installed candidate set: each support package is installed at its candidate version, on the release's
+ * one channel (all `-rc.N` prereleases, or all non-rc releases, as @muxui/react's version is), the catalog's package
+ * version is its `catalogVersion`, and tooling's own range on the catalog admits it. `installed` maps a package to the
+ * manifest version the consumer holds.
  */
 export function findCandidateSetProblems({ versions, installed, toolingCatalogRange, catalogVersion }) {
   const problems = [];
-  for (const name of PRERELEASE_PACKAGES) {
+  const channel = releaseChannel(versions.get(RENDERER_PACKAGE));
+  for (const name of SUPPORT_PACKAGES) {
     const version = installed.get(name);
     if (version !== versions.get(name)) problems.push(`${name} installs ${version}, not the candidate ${versions.get(name)}`);
-    else if (!/^\d+\.\d+\.\d+-rc\.[1-9]\d*$/u.test(version)) problems.push(`${name}@${version} is not an rc prerelease`);
+    else if (channel === null || releaseChannel(version) !== channel) problems.push(`${name}@${version} is not on the release's ${channel ?? 'unknown'} channel with ${RENDERER_PACKAGE}@${versions.get(RENDERER_PACKAGE)}`);
   }
   if (catalogVersion !== installed.get(CATALOG_PACKAGE)) problems.push(`the catalog installs ${installed.get(CATALOG_PACKAGE)} but declares catalogVersion ${catalogVersion}`);
   else if (!caretAllows(toolingCatalogRange, catalogVersion)) problems.push(`${TOOLING_PACKAGE} requires ${CATALOG_PACKAGE}@${toolingCatalogRange}, which does not admit ${catalogVersion}`);
@@ -324,12 +330,12 @@ function tupleEdges(publishSet, facts) {
     .sort((left, right) => (`${left.from}>${left.to}` < `${right.from}>${right.to}` ? -1 : 1));
 }
 
-// Where and in which order the set publishes. Recovery from a partial publish is the publish job's plan (npm-publication.mjs).
-const buildPublication = (publishSet) => ({
-  registry: CANDIDATE_PUBLISH_CONFIG.registry,
-  distTag: CANDIDATE_PUBLISH_CONFIG.tag,
-  order: publishSet.packages.map(({ name }) => name),
-});
+// Where, to which dist-tag, and in which order the set publishes; the dist-tag follows the packed versions (`next` for
+// an rc set, `latest` for a non-rc set). Recovery from a partial publish is the publish job's plan (npm-publication.mjs).
+function buildPublication(publishSet, facts) {
+  const { registry, tag } = candidatePublishConfig(new Map([...facts.packages].map(([name, { manifest }]) => [name, manifest.version])));
+  return { registry, distTag: tag, order: publishSet.packages.map(({ name }) => name) };
+}
 
 // A manifest's digest covers everything except the digest itself and how the checks ran.
 function manifestDigest(manifest) {
@@ -364,7 +370,7 @@ export function buildPortfolioManifest({ publishSet, artifacts, source, readComm
     descriptors: facts.descriptors.map(({ descriptor: _descriptor, ...record }) => record),
     reactCompatibility: facts.reactCompatibility,
     react: deriveReactCorrelation(facts, readCommitted),
-    publication: buildPublication(publishSet),
+    publication: buildPublication(publishSet, facts),
   };
   return { ...body, digest: sha256(canonicalJson(body)), preparation };
 }
@@ -393,6 +399,7 @@ export function verifyPortfolioRelease({ manifest, artifacts, publishSet, expect
   }
 
   const facts = readTupleFacts({ publishSet, artifacts });
+  const publication = buildPublication(publishSet, facts);
   for (const { name } of publishSet.packages) {
     const record = recorded.get(name);
     const { bytes, manifest: packed } = facts.packages.get(name);
@@ -403,6 +410,14 @@ export function verifyPortfolioRelease({ manifest, artifacts, publishSet, expect
       fail('P2_1_MANIFEST_PACKAGE_REPACKED', `${name} packs ${packed.name}@${packed.version}, not ${record.version} (${record.file})`);
     }
     if (packed.gitHead !== revision) fail('P2_1_MANIFEST_COMMIT_MISMATCH', `${name} is built from ${packed.gitHead}, not the release commit ${revision}`);
+    // npm publishes to the dist-tag the tarball carries unless told otherwise, so it must be the release's own. A top-level
+    // `tag` would win over both publishConfig.tag and `--tag`, so a tarball may not carry one at all.
+    if (packed.publishConfig?.tag !== publication.distTag) {
+      fail('P2_1_MANIFEST_DIST_TAG_MISMATCH', `${name} carries the dist-tag ${packed.publishConfig?.tag}, not ${publication.distTag}, which its versions publish to`);
+    }
+    if (packed.tag !== undefined) {
+      fail('P2_1_MANIFEST_DIST_TAG_MISMATCH', `${name} carries a top-level tag ${JSON.stringify(packed.tag)}, which npm would publish to instead of ${publication.distTag}`);
+    }
   }
   const published = publishSet.packages.map(({ name }) => ({ name, version: recorded.get(name).version }));
   if (releaseIdFor({ revision, published }) !== manifest.id) fail('P2_1_MANIFEST_ID_MISMATCH', 'the release id does not name this commit and the published versions');
@@ -433,7 +448,7 @@ export function verifyPortfolioRelease({ manifest, artifacts, publishSet, expect
     descriptors: facts.descriptors.map(({ descriptor: _descriptor, ...record }) => record),
     reactCompatibility: facts.reactCompatibility,
     react: deriveReactCorrelation(facts, readCommitted),
-    publication: buildPublication(publishSet),
+    publication,
   };
   for (const [key, value] of Object.entries(recomputed)) {
     if (canonicalJson(manifest[key] ?? null) !== canonicalJson(value)) fail('P2_1_MANIFEST_RECORD_MISMATCH', `the recorded ${key} is not what the tarballs and the committed sources hold`);

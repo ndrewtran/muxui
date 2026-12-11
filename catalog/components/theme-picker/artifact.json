@@ -3,12 +3,12 @@
   "id": "muxui:component:theme-picker",
   "kind": "component",
   "name": "ThemePicker",
-  "summary": "Choose one of the Mux preset themes from a grid of swatches, or a Random option.",
+  "summary": "Choose one of the Mux preset themes from a grid of swatches, with an optional Random toggle.",
   "lifecycle": "experimental",
   "intent": {
     "useWhen": [
       "Letting people choose a preset theme for the application.",
-      "Offering a random theme beside the presets, when the application rotates themes itself."
+      "Offering a Random toggle after the presets, when the application rolls a theme itself."
     ],
     "avoidWhen": [
       "Choosing between light and dark; use ColorModePicker or ColorModeToggle.",
@@ -17,12 +17,11 @@
   },
   "anatomy": [
     "root",
-    "group",
-    "heading",
-    "grid",
+    "presets",
     "option",
     "swatch",
-    "name"
+    "name",
+    "random"
   ],
   "states": [
     "idle",
@@ -33,10 +32,10 @@
   "accessibility": {
     "nameRequired": false,
     "obligations": [
-      "Exposes one radio group named Theme, or by aria-label or aria-labelledby, whose radios are Random and every preset, in order.",
-      "Keeps a single tab stop for the whole group; arrow keys move focus and select, and Home and End go to the first and last option.",
-      "Names a preset whose name repeats an earlier collection's with its collection, such as Monochrome Terracotta, and keeps the visible label.",
-      "Keeps the selected ring, the focus ring, and the swatch colours visible under forced colors, and the selection ring's transition off under reduced motion."
+      "Exposes one radio group of every preset, in order, named by aria-label or aria-labelledby, or else by the MuxProvider label whose English default is Theme.",
+      "Keeps a single tab stop for the radio group; arrow keys move focus and select, and Home and End go to the first and last preset.",
+      "Exposes Random, when shown, as a toggle button with aria-pressed, after the radio group in the tab order and outside its arrow keys. Its name and visible text come from the MuxProvider labels, English by default: named Random theme, with Random as its visible text.",
+      "Keeps the selected ring, the focus ring, Random's on state, and the swatch colours visible under forced colors, and the selection ring's transition off under reduced motion."
     ]
   },
   "bindings": {
@@ -45,28 +44,29 @@
       "lifecycle": "experimental",
       "strategy": "direct",
       "behavior": [
-        "The options are the presets of MUXUI_THEME_PRESETS in the package's order, grouped by collection under a visible heading for each (Standard, then Monochrome), four to a row. Each option is a round swatch with the preset name below it.",
-        "An option's value is its theme ID. value sets the selection when the page controls it, defaultValue when the picker controls itself, and onChange is called with the theme ID each time the user selects an option. With neither value nor defaultValue nothing is selected.",
-        "random adds a Random option before the groups, on a row of its own with a shuffle glyph where the presets have their colour. Its value is random. The picker only reports it; the page rotates the themes. random is off by default.",
-        "While random is off, a value of random, controlled or chosen earlier, selects nothing, so the group stays enterable by keyboard. The picker reports no change for it, and Random is selected again if random comes back.",
+        "The options are the presets of MUXUI_THEME_PRESETS in the package's order, in one grid of four columns with no headings. Each option is a round swatch with the preset name below it.",
+        "An option's value is its theme ID. value sets the selection when the page controls it, defaultValue when the picker controls itself, and onChange is called with the theme ID each time the user picks a preset. With neither value nor defaultValue, or with an ID no preset has, nothing is selected and the group keeps its tab stop.",
+        "onRandomChange shows a Random toggle in the cell after the last preset, drawn like a preset with a shuffle glyph in its swatch, and is called with true or false each time Random turns on or off. random sets whether it is on when the page controls it, and defaultRandom whether it starts on when the picker controls it; it starts off. Without onRandomChange there is no toggle and Random is never on.",
+        "Random only reports. When it turns on, the page rolls a preset and sets value, so the ring moves to the rolled preset. Turning it off keeps the value. Picking any preset while Random is on, including the selected one, calls onChange with its theme ID and turns Random off.",
+        "While Random is on its swatch takes the strong fill, with the glyph in the on-solid colour, and its name takes strong content. The rolled preset keeps the selection ring.",
         "The picker reports a choice and does nothing else. It never writes data-muxui-theme, localStorage, or any other thing outside its own state, so the page applies the theme ID, for example by setting data-muxui-theme on the document root.",
-        "The picker is one radio group with one tab stop: Tab reaches the selected option, or the first when none is selected, and the next Tab leaves the group.",
-        "Left and Right move focus to the previous and next option and select it, wrapping at the ends and reversed in a right-to-left locale. Up and Down move by one row of four to the same column, continuing across the group headings, and stop at the first and last row; a shorter last row takes its last option. Home and End go to the first and last option, which is Random when random is on.",
-        "A preset whose name an earlier collection already uses has its collection in its accessible name, so Monochrome Terracotta is announced where Terracotta is the visible label. The Standard Terracotta keeps its name.",
+        "The presets are one radio group with one tab stop: Tab reaches the selected preset, or the first when none is selected, and the next Tab reaches Random when it is shown, then leaves the picker.",
+        "Left and Right move focus to the previous and next preset and select it, wrapping at the ends and reversed in a right-to-left locale. Up and Down move by one row of four to the same column and stop at the first and last row; a shorter last row takes its last preset. Home and End go to the first and last preset. No arrow key reaches Random.",
         "Each swatch shows the action background of the preset for the color scheme in force, from the nearest data-muxui-color-scheme of its ancestors, light when there is none. It carries the preset's two colours itself, so it needs neither themes.css nor a data-muxui-theme scope.",
-        "The selected option shows a ring, with a gap, around its swatch, and the pointer over an option fills it. The focus ring is drawn around the whole option, and a disabled picker dims every option and ignores input.",
-        "The default name is Theme. aria-label or aria-labelledby replaces it.",
+        "The selected preset shows a ring, with a gap, around its swatch, and the pointer over a preset or Random fills it. The focus ring is drawn around the whole option, and a disabled picker dims every option, Random included, and ignores input.",
+        "The default name is the MuxProvider label whose English default is Theme. aria-label or aria-labelledby replaces it.",
         "Server rendering and the first client render are identical: the picker reads no browser state."
       ],
       "accessibility": [
-        "Exposes one radio group named Theme, or by aria-label or aria-labelledby, whose radios are Random and every preset, in order.",
-        "Keeps a single tab stop for the whole group; arrow keys move focus and select, and Home and End go to the first and last option."
+        "Exposes one radio group of every preset, in order, named by aria-label or aria-labelledby, or else by the MuxProvider label whose English default is Theme.",
+        "Keeps a single tab stop for the radio group; arrow keys move focus and select, and Home and End go to the first and last preset.",
+        "Exposes Random, when shown, as a toggle button with aria-pressed, after the radio group in the tab order and outside its arrow keys. Its name and visible text come from the MuxProvider labels, English by default: named Random theme, with Random as its visible text."
       ],
       "tokenRecipe": {
         "source": "muxui:token:default-theme",
         "requirements": [
           {
-            "token": "semantic.layout.action-gap",
+            "token": "semantic.layout.dense-gap",
             "requirement": "required"
           },
           {
@@ -103,6 +103,10 @@
           },
           {
             "token": "semantic.motion.state-transition",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.content.on-solid",
             "requirement": "required"
           }
         ]

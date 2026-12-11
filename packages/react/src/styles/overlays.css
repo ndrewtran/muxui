@@ -10,7 +10,7 @@
   font-size: var(--muxui-semantic-typography-body-size);
   color: var(--muxui-semantic-color-neutral-50);
   background-color: var(--muxui-semantic-surface-canvas);
-  border: 2px dashed var(--muxui-semantic-color-neutral-26);
+  border: 2px dashed var(--muxui-semantic-field-border);
   border-radius: var(--muxui-semantic-shape-radius-s);
   outline: none;
   transition:
@@ -41,15 +41,13 @@
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-drop-zone {
-    background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-default-100) 85%, black);
-    border-color: var(--muxui-semantic-color-neutral-26);
+    background-color: var(--muxui-semantic-surface-canvas);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-drop-zone[data-muxui-state-drop-target] {
-    border-color: var(--muxui-semantic-action-selection-background);
-    color: var(--muxui-semantic-action-selection-background);
+    border-color: var(--muxui-semantic-selection-track);
   }
 }
 /* MuxUI component source: file-trigger.css */
@@ -65,7 +63,8 @@
   max-inline-size: calc(100vw - (2 * var(--muxui-semantic-layout-viewport-inset)) - (2 * var(--muxui-semantic-layout-inset-large)) - 2px);
   max-height: min(90vh, 40rem);
   overflow-y: auto;
-  background-color: var(--muxui-semantic-surface-raised);
+  /* Opaque raised, so the dialog hides the page under it. */
+  background-color: var(--muxui-semantic-surface-raised-opaque);
   border: 1px solid var(--muxui-semantic-border-subtle);
   border-radius: var(--muxui-semantic-shape-overlay-radius);
   box-shadow: var(--muxui-semantic-elevation-modal);
@@ -92,7 +91,7 @@
   padding: var(--muxui-semantic-layout-inset-tight);
 }
 
-.muxui-dialog__backdrop[data-muxui-dialog-reduced] {
+.muxui-dialog__backdrop[data-muxui-motion-reduced] {
   transition-duration: 0s !important;
 }
 
@@ -102,7 +101,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-weight: var(--muxui-semantic-typography-body-weight);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-prose-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 .muxui-dialog__description,
@@ -110,7 +109,7 @@
   margin: 0;
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-prose-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 .muxui-dialog__actions {
@@ -122,11 +121,7 @@
 /* Match the modal recipe while keeping Mux UI's RAC dialog
  * structure, focus scope, and close-button semantics intact. */
 .muxui-dialog {
-  box-shadow:
-    0 2.7px 3.6px -5px rgb(0 0 0 / 4%),
-    0 7.5px 10px -5px rgb(0 0 0 / 6%),
-    0 18px 24.1px -5px rgb(0 0 0 / 8%),
-    0 60px 80px -5px rgb(0 0 0 / 10%);
+  box-shadow: var(--muxui-semantic-elevation-modal);
 }
 
 .muxui-dialog__title {
@@ -136,7 +131,7 @@
 .muxui-dialog__description,
 .muxui-dialog__content,
 .muxui-dialog__content > p {
-  color: var(--muxui-semantic-color-neutral-default-70);
+  color: var(--muxui-semantic-content-label-muted);
 }
 
 .muxui-dialog__close {
@@ -183,34 +178,115 @@
   bottom: 0;
   z-index: 1;
   padding-block: var(--muxui-semantic-layout-inset-medium) max(var(--muxui-semantic-layout-inset-large), env(safe-area-inset-bottom, 0px));
-  background-color: inherit;
+  /* The whole layered fill, so the pinned band matches the panel it covers. */
+  background: inherit;
 }
 
-/* A dismissable sheet's top band is as tall as its close button, a target of at least 44 pixels whatever the root font
-   size: the close button leads the band at its logical end, and the grip spans the band under it, with a short bar in
-   its middle drawn in the grip's foreground colour. The band takes the place of the panel's top padding, and focus
-   scrolls clear of it and of the actions. */
+/* A dismissable sheet's close button is a target of at least 44 pixels whatever the root font size, at the logical end
+   of the top band, and inside it the visible control is a filled circle of the small control size, centred. The circle
+   is inset from the top and the logical end by the corner clearance: the control content gap, or r(1 - 1/√2) plus the
+   tight inset when that is larger, which keeps the circle's box, and so its focus ring, inside any overlay radius r.
+   The target, larger on every side, sits that much closer to the edges but never past them. Its own top-end corner can
+   still reach past the curve: by about a pixel along the diagonal from a 2rem radius at the default font size, and
+   further at any radius when a small root font shrinks the circle and the target meets the panel's edges. A press
+   there lands on the backdrop, which dismisses the sheet as the button does, so that is accepted.
+   The band reaches the target's foot and takes the place of the panel's top padding, and focus scrolls clear of it and
+   of the actions. */
+.muxui-dialog[data-muxui-presentation='sheet'] {
+  --muxui-dialog-sheet-close-target: max(44px, 2.75rem);
+  --muxui-dialog-sheet-close-clearance: max(
+    var(--muxui-semantic-layout-control-content-gap),
+    calc(var(--muxui-semantic-shape-overlay-radius) * 0.2929 + var(--muxui-semantic-layout-inset-tight))
+  );
+  --muxui-dialog-sheet-close-target-inset: max(
+    0px,
+    calc(var(--muxui-dialog-sheet-close-clearance) - (var(--muxui-dialog-sheet-close-target) - var(--muxui-semantic-control-size-sm)) / 2)
+  );
+  /* The X is 24 pixels whatever the circle's size; no icon token has that size. */
+  --muxui-dialog-sheet-close-icon-size: 1.5rem;
+}
+
 .muxui-dialog[data-muxui-presentation='sheet']:has(> .muxui-dialog__grip) {
   padding-block-start: 0;
-  scroll-padding-block-start: max(44px, 2.75rem);
+  scroll-padding-block-start: calc(var(--muxui-dialog-sheet-close-target) + var(--muxui-dialog-sheet-close-target-inset));
 }
 
 .muxui-dialog[data-muxui-presentation='sheet']:has(> .muxui-dialog__actions) {
   scroll-padding-block-end: calc(var(--muxui-semantic-control-size-lg) + var(--muxui-semantic-layout-inset-medium) + max(var(--muxui-semantic-layout-inset-large), env(safe-area-inset-bottom, 0px)));
 }
 
+/* The circle takes the hover and press fills and draws the shape, so the target's own fills stay clear and its corners
+   square, which keeps a press in them on the button. The X takes the default content colour, which keeps 3:1 with the
+   circle's pressed fill where the centred Dialog's lighter X does not. */
 .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close {
-  --muxui-icon-button-size: max(44px, 2.75rem);
-  inline-size: max(44px, 2.75rem);
-  min-block-size: max(44px, 2.75rem);
+  --muxui-icon-button-size: var(--muxui-dialog-sheet-close-target);
+  --muxui-button-background-hover: transparent;
+  --muxui-button-background-pressed: transparent;
+  --muxui-dialog-sheet-close-fill: var(--muxui-semantic-action-neutral-background);
+  inline-size: var(--muxui-dialog-sheet-close-target);
+  min-block-size: var(--muxui-dialog-sheet-close-target);
+  padding: 0;
+  border-radius: 0;
+  color: var(--muxui-semantic-content-default);
   position: sticky;
-  top: 0;
+  top: var(--muxui-dialog-sheet-close-target-inset);
   right: auto;
   z-index: 2;
   order: -1;
   align-self: flex-end;
-  margin-block-end: calc(-1 * (max(44px, 2.75rem) + var(--muxui-semantic-layout-control-content-gap)));
-  margin-inline-end: var(--muxui-semantic-layout-control-content-gap);
+  margin-block: var(--muxui-dialog-sheet-close-target-inset) calc(-1 * (var(--muxui-dialog-sheet-close-target-inset) + var(--muxui-dialog-sheet-close-target) + var(--muxui-semantic-layout-control-content-gap)));
+  margin-inline-end: var(--muxui-dialog-sheet-close-target-inset);
+}
+
+/* The neutral hover fill sits too close to the resting one to read, so hover takes the neutral pressed fill and a press
+   the pressed surface. */
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:is(:hover, [data-muxui-state-hovered]) {
+  --muxui-dialog-sheet-close-fill: var(--muxui-semantic-action-neutral-background-pressed);
+}
+
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:is(:active, [data-muxui-state-pressed]) {
+  --muxui-dialog-sheet-close-fill: var(--muxui-semantic-surface-pressed);
+}
+
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
+  box-sizing: border-box;
+  flex: none;
+  /* Never larger than the target, so a theme's larger small control cannot reach the title. */
+  inline-size: min(var(--muxui-semantic-control-size-sm), var(--muxui-dialog-sheet-close-target));
+  block-size: min(var(--muxui-semantic-control-size-sm), var(--muxui-dialog-sheet-close-target));
+  border-radius: var(--muxui-semantic-shape-pill-radius);
+  background-color: var(--muxui-dialog-sheet-close-fill);
+  transition: background-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
+}
+
+/* IconButton's svg fills its icon box, which is now the circle, so the X takes its own size. */
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-dialog__close-icon {
+  flex: none;
+  inline-size: var(--muxui-dialog-sheet-close-icon-size);
+  block-size: var(--muxui-dialog-sheet-close-icon-size);
+}
+
+/* The focus ring moves to the circle, which the corner clearance keeps inside the scrolling panel's clip. */
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:focus-visible {
+  box-shadow: none;
+}
+
+.muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:focus-visible .muxui-icon-button__icon {
+  box-shadow:
+    0 0 0 2px var(--muxui-semantic-focus-inner),
+    0 0 0 4px var(--muxui-semantic-focus-ring);
+}
+
+/* Under reduced motion the fill changes at once. The panel carries the marker for the media query and for a
+   data-muxui-motion='reduced' ancestor of the trigger, which the portalled panel does not sit inside. */
+.muxui-dialog[data-muxui-presentation='sheet'][data-muxui-motion-reduced] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
+    transition: none;
+  }
 }
 
 .muxui-dialog__grip {
@@ -227,11 +303,16 @@
   transition: color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
 }
 
+/* The grip spans the band under the close button, and its bar, drawn in the grip's foreground colour, is level with the
+   circle's centre. */
 .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-dialog__grip {
+  box-sizing: border-box;
   position: sticky;
   top: 0;
   z-index: 1;
-  background-color: inherit;
+  block-size: calc(var(--muxui-dialog-sheet-close-target) + var(--muxui-dialog-sheet-close-target-inset));
+  padding-block-start: var(--muxui-dialog-sheet-close-target-inset);
+  background: inherit;
 }
 
 .muxui-dialog__grip::before {
@@ -247,7 +328,7 @@
 }
 
 /* A press on a drag zone holds the sheet until release; one finger moves it instead of panning the page. */
-.muxui-dialog[data-muxui-presentation='sheet']:has(> .muxui-dialog__grip):not([data-muxui-dialog-reduced]) > :is(.muxui-dialog__grip, .muxui-dialog__title) {
+.muxui-dialog[data-muxui-presentation='sheet']:has(> .muxui-dialog__grip):not([data-muxui-motion-reduced]) > :is(.muxui-dialog__grip, .muxui-dialog__title) {
   touch-action: pinch-zoom;
 }
 
@@ -263,11 +344,11 @@
 }
 
 /* Reduced motion turns the drag off, so the band shows no grip bar. */
-.muxui-dialog[data-muxui-dialog-reduced] > .muxui-dialog__grip {
+.muxui-dialog[data-muxui-motion-reduced] > .muxui-dialog__grip {
   cursor: auto;
 }
 
-.muxui-dialog[data-muxui-dialog-reduced] > .muxui-dialog__grip::before {
+.muxui-dialog[data-muxui-motion-reduced] > .muxui-dialog__grip::before {
   display: none;
 }
 
@@ -304,8 +385,24 @@
   --muxui-dialog-viewport-top: initial;
 }
 /* MuxUI component source: popover.css */
+/* React Aria sets the positioner's max-height inline to the room between the trigger's offset edge and the viewport, less
+   containerPadding, on whichever side the Popover opens, and updates it when the window or visual viewport resizes. As
+   a column, the positioner shrinks the surface into that height. */
+.muxui-popover__positioner {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The surface scrolls, not an inner element, so its padding scrolls with the content and the focus ring of a field at
+   any edge stays inside the scrollport; scroll padding as deep keeps a field that focus scrolls into view clear of the
+   edge by its ring. Overscroll containment keeps a wheel or swipe at the end of a tall non-modal Popover from scrolling
+   the page, which React Aria answers by closing the Popover, losing what was typed in it. */
 .muxui-popover {
   position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: var(--muxui-semantic-layout-inset-small);
   padding: var(--muxui-semantic-layout-inset-small);
   max-width: 20rem;
   border-radius: var(--muxui-semantic-control-radius);
@@ -314,10 +411,7 @@
   color: var(--muxui-semantic-content-on-strong);
   font-family: var(--muxui-semantic-typography-text-font-family);
   line-height: var(--muxui-semantic-typography-text-line-height);
-  box-shadow:
-    0 4px 4px -10px rgb(0 0 0 / 4%),
-    0 13px 13px -10px rgb(0 0 0 / 6%),
-    0 40px 60px -10px rgb(0 0 0 / 8%);
+  box-shadow: var(--muxui-semantic-elevation-overlay);
 }
 
 /* RAC positions bottom popovers one pixel lower than the base popup recipe. */
@@ -343,13 +437,6 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-popover {
-    background-color: var(--muxui-semantic-color-neutral-default-18);
-    border-color: var(--muxui-semantic-color-neutral-default-5);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-popover__title {
     color: var(--muxui-semantic-color-neutral-default-90);
   }
@@ -371,6 +458,16 @@
   box-shadow: var(--muxui-popup-shadow);
 }
 
+/* A non-modal surface can take focus as a Tab stop when its text scrolls. The ring sits inside it, as on other
+   scrollers that take a stop, so containerPadding cannot clip it. It is the surface's text colour, which reads on the
+   inverted strong surface, where the focus-ring token does not, and on a scheme-scoped one alike; 4px in, a strip of
+   surface stays on both sides of it, off the border and the page. It is keyed to the mode, not the tab index, so a
+   focused surface whose stop drops keeps its ring. A modal surface's mount focus stays ringless. */
+.muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-preview-trigger__content {
     color: var(--muxui-semantic-color-neutral-default-20);
@@ -378,15 +475,19 @@
 }
 
 /* MuxUI component source: preview-card.css */
+/* React Aria sets the preview's own max-height inline, as it does a Popover's positioner, so the preview scrolls itself,
+   with its padding inside the scrollport and scroll padding as deep, as a Popover's surface does, and clips what is too
+   wide instead of scrolling sideways. It leaves scroll chaining alone: a wheel over a hover card keeps scrolling the
+   page the reader is on. */
 .muxui-preview-trigger {
   box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-padding-block: var(--muxui-semantic-layout-inset-medium);
   background-color: var(--muxui-semantic-color-neutral-default-10);
   border: 1px solid var(--muxui-semantic-color-neutral-default-20);
   border-radius: var(--muxui-semantic-shape-container-radius);
-  box-shadow:
-    0 4px 4px -10px rgb(0 0 0 / 4%),
-    0 13px 13px -10px rgb(0 0 0 / 6%),
-    0 40px 60px -10px rgb(0 0 0 / 8%);
+  box-shadow: var(--muxui-semantic-elevation-overlay);
   padding: var(--muxui-semantic-layout-inset-medium);
   max-width: 20rem;
   outline: none;
@@ -403,6 +504,11 @@
 .muxui-preview-trigger[data-muxui-state-exiting] {
   opacity: 0;
   transform: scale(0.97);
+}
+
+/* A reduced area around the trigger reaches the portalled preview through its marker, as it does a Tooltip. */
+.muxui-preview-trigger[data-muxui-motion-reduced] {
+  transition-duration: 0s !important;
 }
 
 .muxui-preview-trigger__content {
@@ -481,7 +587,7 @@
   align-items: start;
   width: 100%;
   padding: var(--muxui-semantic-layout-control-inset);
-  color: var(--muxui-semantic-color-neutral-90);
+  color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
   line-height: var(--muxui-semantic-typography-body-line-height);
@@ -496,7 +602,7 @@
 }
 
 .muxui-toast[data-muxui-variant='neutral'] {
-  border-inline-start-color: var(--muxui-semantic-color-neutral-60);
+  border-inline-start-color: var(--muxui-semantic-focus-neutral-glow);
 }
 
 .muxui-toast[data-muxui-variant='success'] {
@@ -524,7 +630,7 @@
 .muxui-toast__title {
   margin: 0;
   color: var(--muxui-semantic-content-strong);
-  font-weight: var(--muxui-semantic-typography-label-weight);
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
 }
 
 .muxui-toast__title-fallback {
@@ -542,7 +648,7 @@
 
 .muxui-toast__message {
   margin: 0;
-  color: var(--muxui-semantic-color-neutral-70);
+  color: var(--muxui-semantic-content-label-muted);
 }
 
 .muxui-toast__dismiss {
@@ -680,19 +786,16 @@
   }
 }
 
+/* As for the modal backdrops: a running exit keeps its end values and finishes, so React Aria still unmounts the tooltip. */
 .muxui-tooltip[data-muxui-motion-reduced] {
-  transition: none !important;
-  translate: 0 0 !important;
-  scale: 1 !important;
-  filter: none !important;
+  transition-duration: 0s !important;
 }
 
 .muxui-tooltip[data-muxui-motion-reduced]:not([data-muxui-state-exiting]) {
   opacity: 1 !important;
-}
-
-.muxui-tooltip[data-muxui-motion-reduced][data-muxui-state-exiting] {
-  opacity: 0 !important;
+  translate: 0 0 !important;
+  scale: 1 !important;
+  filter: none !important;
 }
 
 .muxui-dialog__trigger:focus-visible,
@@ -725,25 +828,24 @@
   opacity: 0.45;
 }
 
+/* A disabled DropZone disables the FileTrigger inside it and already dims it, so the trigger does not dim again. */
+.muxui-drop-zone[data-muxui-state-disabled] .muxui-file-trigger {
+  opacity: 1;
+}
+
 /* Overlay surfaces follow neutral recipes in dark mode. */
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-dialog,
   :scope .muxui-preview-trigger,
   :scope .muxui-toast {
-    background-color: var(--muxui-semantic-color-neutral-default-100);
-    border-color: var(--muxui-semantic-color-neutral-default-90);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast {
-    color: var(--muxui-semantic-color-neutral-default-20);
+    background: var(--muxui-semantic-surface-canvas);
+    border-color: var(--muxui-semantic-border-popup);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toast[data-muxui-variant='neutral'] {
-    border-inline-start-color: var(--muxui-semantic-color-neutral-60);
+    border-inline-start-color: var(--muxui-semantic-focus-neutral-glow);
   }
 }
 
@@ -766,29 +868,8 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast__title {
-    color: var(--muxui-semantic-color-neutral-default-20);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast__message {
-    color: var(--muxui-semantic-color-neutral-default-40);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-popover {
-    background-color: var(--muxui-semantic-color-neutral-default-20);
-    border-color: var(--muxui-semantic-color-neutral-default-10);
     color: var(--muxui-semantic-color-neutral-default-90);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-tooltip {
-    background-color: var(--muxui-semantic-color-neutral-default-30);
-    color: var(--muxui-semantic-color-neutral-default-100);
   }
 }
 
@@ -802,7 +883,7 @@
   :scope .muxui-dialog__description,
   :scope .muxui-dialog__content,
   :scope .muxui-dialog__content > p {
-    color: var(--muxui-semantic-color-neutral-default-40);
+    color: var(--muxui-semantic-content-label-muted);
   }
 }
 
@@ -825,6 +906,10 @@
     outline-offset: 2px;
   }
 
+  .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible {
+    outline-color: Highlight;
+  }
+
   .muxui-dialog__backdrop {
     background: CanvasText;
     opacity: 0.48;
@@ -837,9 +922,24 @@
     background: color-mix(in srgb, Canvas 48%, transparent);
   }
 
-  /* Button's forced colours are zero-specificity, so the Dialog's own close colour would otherwise keep its grey. */
-  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-dialog__close {
+  /* Button's forced colours are zero-specificity, so the sheet close's own colour would otherwise keep its token. Button
+     keeps its own colours here and the circle inherits that, so the circle takes system colours itself: a ButtonText
+     edge on ButtonFace, and on focus the system outline. The target draws neither its edge nor the outline, which would
+     reach past the panel's top edge. */
+  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close {
+    outline: none;
     color: ButtonText;
+  }
+
+  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close .muxui-icon-button__icon {
+    border: 1px solid ButtonText;
+    background-color: ButtonFace;
+  }
+
+  .muxui-dialog[data-muxui-presentation='sheet'] > .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-dialog__close:focus-visible .muxui-icon-button__icon {
+    box-shadow: none;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 
   .muxui-dialog__grip::before {
@@ -857,6 +957,22 @@
     color: ButtonText;
   }
 
+  /* A disabled FileTrigger, by its own prop or a disabled DropZone around it, draws its text and edge in GrayText, as a
+     disabled Button does, instead of the ButtonText above. Important, as the zone's rule is, so a consumer's own
+     colours on an element trigger do not override the system colour. */
+  .muxui-file-trigger:is([data-muxui-state-disabled], [disabled]) {
+    border-color: GrayText !important;
+    color: GrayText !important;
+  }
+
+  /* A disabled DropZone keeps full opacity below and draws its text and dashed edge in GrayText, so it reads as
+     disabled beside an enabled one, whose edge and text are the system text colour. Important, as the other
+     forced-colour rules are, so a consumer's own colours do not override the system colour. */
+  .muxui-drop-zone[data-muxui-state-disabled] {
+    border-color: GrayText !important;
+    color: GrayText !important;
+  }
+
   /* Opacity would hide the system disabled/GrayText contrast treatment. */
   :is(.muxui-button, .muxui-toggle-button, .muxui-checkbox, .muxui-radio-group__radio, .muxui-switch)[data-muxui-state-disabled],
   .muxui-disclosure[data-muxui-state-disabled] .muxui-disclosure__trigger,
@@ -868,14 +984,14 @@
   }
 }
 
-:where([data-muxui-motion='reduced']) :where(.muxui-dialog, .muxui-popover, .muxui-preview-trigger, .muxui-toast, .muxui-tooltip, .muxui-drop-zone) {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :where(.muxui-dialog, .muxui-popover, .muxui-preview-trigger, .muxui-toast, .muxui-tooltip, .muxui-drop-zone) {
   animation: none !important;
   transition-duration: 0s !important;
 }
 
 /* Match the reduced-motion contract: animations are settled immediately
    while retaining its measurable 1ms duration and transition reset. */
-:where([data-muxui-motion='reduced']) * {
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) * {
   animation-delay: -1ms !important;
   animation-duration: 1ms !important;
   animation-iteration-count: 1 !important;

@@ -20,6 +20,8 @@ import type { IconButtonProps } from './icon-button.ts';
 import { h, useIsomorphicLayoutEffect, cx, dataState, nativePart } from './part-utils.ts';
 import type { PartProps } from './part-utils.ts';
 import { sidebarUnreachable, sidebarFocusFirst, sidebarHandoff, SidebarDrawerExit } from './navigation-drawer.ts';
+import { useMuxLabels } from '../mux-labels.ts';
+import { observeReducedMotion } from '../motion.mjs';
 
 /**
  * The props Mux UI defines for Sidebar.Root, the compound's root; the catalog's web.react API is derived from
@@ -48,7 +50,7 @@ type SidebarProviderOwnProps = {
 
 /** The props Mux UI defines for Sidebar.Search; its API is the search entry in the catalog's partApis. */
 type SidebarSearchOwnProps = {
-  /** The input's placeholder and accessible name; folded, it also names the button that unfolds the rail. */
+  /** The input's placeholder and accessible name; folded, it also names the button that unfolds the rail. Defaults to the `sidebarSearch` label (Search). */
   placeholder?: string;
   /** The input's value, when the caller controls it. */
   value?: string;
@@ -173,7 +175,7 @@ type SidebarFeatureCardOwnProps = {
   title?: string;
   /** The card's supporting text. */
   description?: string;
-  /** The dismiss button's label. */
+  /** The dismiss button's label. Defaults to the `sidebarDismiss` label (Dismiss). */
   dismissLabel?: string;
   /** Called when the dismiss button is pressed; without it the card has no button. */
   onDismiss?: () => void;
@@ -181,7 +183,7 @@ type SidebarFeatureCardOwnProps = {
 
 export type SidebarProps = HTMLAttributes<HTMLElement> & SidebarOwnProps;
 export type SidebarProviderProps = SidebarProviderOwnProps & { children?: ReactNode };
-/** Names the control "Toggle sidebar" unless `aria-label` or `aria-labelledby` says otherwise. */
+/** Names the control with the `sidebarToggle` label (Toggle sidebar) unless `aria-label` or `aria-labelledby` says otherwise. */
 export type SidebarToggleProps = Omit<IconButtonProps, 'aria-label' | 'aria-labelledby'> & { 'aria-label'?: string; 'aria-labelledby'?: string };
 type SidebarSearchProps = PartProps<HTMLDivElement> & SidebarSearchOwnProps;
 export type SidebarSectionProps = PartProps<HTMLLIElement> & SidebarSectionOwnProps;
@@ -216,6 +218,8 @@ const SidebarAccountContext = React.createContext<SidebarAccountValue | null>(nu
 function useSidebarAccount() { const account = React.useContext(SidebarAccountContext); if (!account) throw new Error('Sidebar.AccountMenu must be used inside Sidebar.AccountCard'); return account; }
 function useSidebarPart(part: string) { const context = React.useContext(SidebarContext); if (!context) throw new Error(`Sidebar.${part} must be used inside Sidebar.Provider`); return context; }
 const SIDEBAR_EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+// The parts a folded rail hides. They fade out on the fold clock, so they still render when folding starts.
+const SIDEBAR_FOLD_HIDDEN = '.muxui-sidebar__nav-toggle, .muxui-sidebar__nav-children, .muxui-sidebar__section-toggle, .muxui-sidebar__account-trigger, .muxui-sidebar__feature-card, .muxui-sidebar__search-input';
 // userAgentData is not in the DOM library yet.
 const sidebarShortcutModifier = (event: KeyboardEvent) => (/mac|iphone|ipad|ipod/iu.test((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform ?? '') ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
 // Providers that own a shortcut. One pair of document listeners serves them all, so exactly one Provider handles a chord.
@@ -398,7 +402,7 @@ const SidebarRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, SidebarProps>(fu
   useIsomorphicLayoutEffect(() => {
     const root = node.current;
     const active = root?.ownerDocument.activeElement;
-    if (!sidebar?.collapsed || !root || !active || !root.contains(active) || !sidebarUnreachable(active)) return;
+    if (!sidebar?.collapsed || !root || !active || !root.contains(active) || !(sidebarUnreachable(active) || active.closest(SIDEBAR_FOLD_HIDDEN))) return;
     const group = sidebarGroupHeader(active);
     const search = active.closest('.muxui-sidebar__search')?.querySelector<HTMLElement>('.muxui-sidebar__search-button');
     sidebarFocusFirst([group, search, ...sidebar.toggles, root], sidebar.roots);
@@ -433,15 +437,18 @@ const SidebarRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, SidebarProps>(fu
 });
 const SidebarToggle = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, SidebarToggleProps>(function SidebarToggle({ onActivate, className, children, ...props }, ref) {
   const sidebar = useSidebarPart('Toggle');
+  const labels = useMuxLabels();
   const node = React.useRef<HTMLButtonElement>(null);
   React.useImperativeHandle(ref, () => node.current as HTMLButtonElement);
   const { toggles } = sidebar;
   useIsomorphicLayoutEffect(() => { const element = node.current as HTMLButtonElement; toggles.add(element); return () => { toggles.delete(element); }; }, [toggles]);
-  return h(IconButton, { 'aria-label': 'Toggle sidebar', ...props, ref: node, 'aria-expanded': !sidebar.collapsed, 'aria-controls': sidebar.rootId, className: cx('muxui-sidebar__toggle', className), onActivate: (event) => { onActivate?.(event); sidebar.toggle(); } }, children ?? h(PanelLeftIcon, { className: 'muxui-sidebar__toggle-icon', 'aria-hidden': true, focusable: 'false' }));
+  return h(IconButton, { 'aria-label': labels.sidebarToggle, ...props, ref: node, 'aria-expanded': !sidebar.collapsed, 'aria-controls': sidebar.rootId, className: cx('muxui-sidebar__toggle', className), onActivate: (event) => { onActivate?.(event); sidebar.toggle(); } }, children ?? h(PanelLeftIcon, { className: 'muxui-sidebar__toggle-icon', 'aria-hidden': true, focusable: 'false' }));
 });
 const SidebarHeader = /*#__PURE__*/ React.forwardRef<HTMLDivElement, PartProps<HTMLDivElement>>(function SidebarHeader(props, ref) { return nativePart('div', 'muxui-sidebar__header', props, ref); });
-const SidebarSearch = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SidebarSearchProps>(function SidebarSearch({ placeholder = 'Search', value, onChange, className, ...props }, ref) {
+const SidebarSearch = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SidebarSearchProps>(function SidebarSearch({ placeholder: suppliedPlaceholder, value, onChange, className, ...props }, ref) {
   const sidebar = React.useContext(SidebarContext);
+  const labels = useMuxLabels();
+  const placeholder = suppliedPlaceholder === undefined ? labels.sidebarSearch : suppliedPlaceholder;
   const inputRef = React.useRef<HTMLInputElement>(null);
   // Folded, the icon is a button that unfolds the sidebar and asks for the input's focus. A controlled parent may
   // apply the change later, so the request waits for Root to be expanded; it lapses if another fold happens or
@@ -494,7 +501,8 @@ const SidebarSection = /*#__PURE__*/ React.forwardRef<HTMLLIElement, SidebarSect
   const title = collapsible
     ? h(AriaButton, { ref: toggleRef, className: 'muxui-sidebar__section-toggle', 'aria-expanded': open, 'aria-controls': listId, onPress: () => setOpen(!open) }, heading, h(ChevronDownIcon, { className: 'muxui-sidebar__nav-chevron', 'aria-hidden': true, focusable: 'false' }))
     : heading;
-  return h('li', { ...props, ref, className: cx('muxui-sidebar__section', className) }, title, h('ul', { ref: listRef, id: collapsible ? listId : undefined, className: 'muxui-sidebar__section-items', 'aria-labelledby': labelId, hidden: shown ? undefined : true }, children));
+  // The heading's own box lets a folding rail collapse its height while the label keeps its place.
+  return h('li', { ...props, ref, className: cx('muxui-sidebar__section', className) }, h('div', { className: 'muxui-sidebar__section-heading' }, title), h('ul', { ref: listRef, id: collapsible ? listId : undefined, className: 'muxui-sidebar__section-items', 'aria-labelledby': labelId, hidden: shown ? undefined : true }, children));
 });
 /** The column's foot, after the nav list: it stays in view while the list scrolls, and sticks to the bottom of the window when Root runs past it. */
 const SidebarFooter = /*#__PURE__*/ React.forwardRef<HTMLDivElement, PartProps<HTMLDivElement>>(function SidebarFooter(props, ref) { return nativePart('div', 'muxui-sidebar__footer', props, ref); });
@@ -503,6 +511,7 @@ const SidebarNavItem = function SidebarNavItem({ children, href, icon, badge, cu
 const SidebarNavButton = /*#__PURE__*/ React.forwardRef<HTMLAnchorElement, SidebarNavButtonProps>(function SidebarNavButton({ href, icon: Icon, label, current = false, className, ...props }, ref) { return h('a', { ...props, ref, href, 'aria-label': label, className: cx('muxui-sidebar__nav-button', current && 'muxui-sidebar__nav-button--current', className) }, Icon && h(Icon, { className: 'muxui-sidebar__nav-btn-icon', ...{ 'aria-hidden': true } }), props.children); });
 const SidebarAccountCard = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SidebarAccountCardProps>(function SidebarAccountCard({ name, email, avatarSrc, avatarAlt, status, className, children, ...props }, ref) {
   const sidebar = React.useContext(SidebarContext);
+  const labels = useMuxLabels();
   const card = React.useRef<HTMLDivElement>(null);
   React.useImperativeHandle(ref, () => card.current as HTMLDivElement);
   const [open, setOpen] = React.useState(false);
@@ -527,7 +536,7 @@ const SidebarAccountCard = /*#__PURE__*/ React.forwardRef<HTMLDivElement, Sideba
   }, []);
   const account = React.useMemo(() => ({ anchor: card, register }), [register]);
   useIsomorphicLayoutEffect(() => { if (!hasMenu) setOpen(false); }, [hasMenu]);
-  const content = h('div', { ...props, ref: card, className: cx('muxui-sidebar__account-card', className) }, h('div', { className: 'muxui-sidebar__account-avatar-wrap' }, avatarSrc ? h('img', { src: avatarSrc, alt: avatarAlt == null ? name : avatarAlt, className: 'muxui-sidebar__account-avatar' }) : h('div', { className: 'muxui-sidebar__account-avatar muxui-sidebar__account-avatar--placeholder', 'aria-hidden': true }, name?.charAt(0)), status && h('span', { className: `muxui-sidebar__account-status muxui-sidebar__account-status--${status}`, 'aria-label': status })), h('div', { className: 'muxui-sidebar__account-info' }, h('div', { className: 'muxui-sidebar__account-name' }, name), h('div', { className: 'muxui-sidebar__account-email' }, email)), h(IconButton, { hidden: !hasMenu, className: 'muxui-sidebar__account-trigger', 'aria-label': 'Account options' }, h(ChevronsUpDownIcon, { className: 'muxui-sidebar__account-trigger-icon', 'aria-hidden': true, focusable: 'false' })), children);
+  const content = h('div', { ...props, ref: card, className: cx('muxui-sidebar__account-card', className) }, h('div', { className: 'muxui-sidebar__account-avatar-wrap' }, avatarSrc ? h('img', { src: avatarSrc, alt: avatarAlt == null ? name : avatarAlt, className: 'muxui-sidebar__account-avatar' }) : h('div', { className: 'muxui-sidebar__account-avatar muxui-sidebar__account-avatar--placeholder', 'aria-hidden': true }, name?.charAt(0)), status && h('span', { className: `muxui-sidebar__account-status muxui-sidebar__account-status--${status}`, 'aria-label': status === 'online' ? labels.sidebarAccountOnline : labels.sidebarAccountOffline })), h('div', { className: 'muxui-sidebar__account-info' }, h('div', { className: 'muxui-sidebar__account-name' }, name), h('div', { className: 'muxui-sidebar__account-email' }, email)), h(IconButton, { hidden: !hasMenu, className: 'muxui-sidebar__account-trigger', 'aria-label': labels.sidebarAccountOptions }, h(ChevronsUpDownIcon, { className: 'muxui-sidebar__account-trigger-icon', 'aria-hidden': true, focusable: 'false' })), children);
   return h(SidebarAccountContext.Provider, { value: account }, h(AriaMenuTrigger, { isOpen: open && hasMenu && !collapsed, onOpenChange: setOpen, children: content }));
 });
 const SidebarAccountMenu = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SidebarAccountMenuProps>(function SidebarAccountMenu({ items, children, onAction, className }, ref) {
@@ -538,11 +547,23 @@ const SidebarAccountMenu = /*#__PURE__*/ React.forwardRef<HTMLDivElement, Sideba
 });
 const SidebarMobileTrigger = function SidebarMobileTrigger({ children, logo }: SidebarMobileTriggerProps) {
   const sidebar = React.useContext(SidebarContext);
+  const labels = useMuxLabels();
   const [open, setOpen] = React.useState(false);
   const latest = React.useRef({ open, sidebar });
   latest.current = { open, sidebar };
   const header = React.useRef<HTMLElement>(null);
   const button = React.useRef<HTMLButtonElement>(null);
+  // The drawer portals out of the trigger's scope, so like every overlay it reflects a reduced-motion result onto the
+  // shared marker, for the motion rules and motion code inside it.
+  const [overlay, setOverlay] = React.useState<HTMLDivElement | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (!overlay) return undefined;
+    const disconnect = observeReducedMotion(overlay, button.current, (reduced) => overlay.toggleAttribute('data-muxui-motion-reduced', reduced));
+    return () => {
+      disconnect();
+      overlay.removeAttribute('data-muxui-motion-reduced');
+    };
+  }, [overlay]);
   // The drawer's focused link and dialog when layout took it away, for the column link that should receive focus next.
   const handoff = React.useRef<{ dialog: Element | null; href: string | null } | null>(null);
   const menuButtons = sidebar?.menuButtons;
@@ -570,10 +591,10 @@ const SidebarMobileTrigger = function SidebarMobileTrigger({ children, logo }: S
   // It hands its trigger's id, state and press handler to every pressable inside it, so the logo clears that: a link or
   // button there keeps its own id and action instead of opening the drawer.
   return h(AriaDialogTrigger, { isOpen: open, onOpenChange: setOpen } as AriaDialogTriggerProps,
-    h('header', { ref: header, className: 'muxui-sidebar__mobile-header' }, logo && h('div', { className: 'muxui-sidebar__mobile-logo' }, h(ClearPressResponder, null, logo)), h(IconButton, { ref: button, className: 'muxui-sidebar__mobile-trigger', 'aria-label': 'Open navigation' }, h(MenuIcon, { className: 'muxui-sidebar__mobile-trigger-icon', 'aria-hidden': true, focusable: 'false' }))),
-    h(AriaModalOverlay, { className: 'muxui-sidebar__mobile-overlay' }, h(AriaModal, { className: 'muxui-sidebar__mobile-drawer' }, h(AriaDialog, { 'aria-label': 'Navigation', className: 'muxui-sidebar__mobile-dialog', children: ({ close }) => h(SidebarContext.Provider, { value: null }, h(SidebarDrawerExit, { exit }), h('div', { className: 'muxui-sidebar__mobile-close-row' }, h(IconButton, { size: 'sm', className: 'muxui-sidebar__mobile-close-btn', onActivate: close, 'aria-label': 'Close navigation' }, h(XIcon, { className: 'muxui-sidebar__mobile-close-icon', 'aria-hidden': true, focusable: 'false' }))), children) }))));
+    h('header', { ref: header, className: 'muxui-sidebar__mobile-header' }, logo && h('div', { className: 'muxui-sidebar__mobile-logo' }, h(ClearPressResponder, null, logo)), h(IconButton, { ref: button, className: 'muxui-sidebar__mobile-trigger', 'aria-label': labels.sidebarOpenNavigation }, h(MenuIcon, { className: 'muxui-sidebar__mobile-trigger-icon', 'aria-hidden': true, focusable: 'false' }))),
+    h(AriaModalOverlay, { ref: setOverlay, className: 'muxui-sidebar__mobile-overlay' }, h(AriaModal, { className: 'muxui-sidebar__mobile-drawer' }, h(AriaDialog, { 'aria-label': labels.sidebarNavigationName, className: 'muxui-sidebar__mobile-dialog', children: ({ close }) => h(SidebarContext.Provider, { value: null }, h(SidebarDrawerExit, { exit }), h('div', { className: 'muxui-sidebar__mobile-close-row' }, h(IconButton, { size: 'sm', className: 'muxui-sidebar__mobile-close-btn', onActivate: close, 'aria-label': labels.sidebarCloseNavigation }, h(XIcon, { className: 'muxui-sidebar__mobile-close-icon', 'aria-hidden': true, focusable: 'false' }))), children) }))));
 };
-const SidebarFeatureCard = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SidebarFeatureCardProps>(function SidebarFeatureCard({ title, description, dismissLabel, onDismiss, ...props }, ref) { return nativePart('div', 'muxui-sidebar__feature-card', props, ref, h(React.Fragment, null, title && h('div', { className: 'muxui-sidebar__feature-card-title' }, title), description && h('div', { className: 'muxui-sidebar__feature-card-description' }, description), props.children, onDismiss && h('button', { type: 'button', className: 'muxui-sidebar__feature-card-dismiss', onClick: onDismiss }, dismissLabel == null ? 'Dismiss' : dismissLabel))); });
+const SidebarFeatureCard = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SidebarFeatureCardProps>(function SidebarFeatureCard({ title, description, dismissLabel, onDismiss, ...props }, ref) { const labels = useMuxLabels(); return nativePart('div', 'muxui-sidebar__feature-card', props, ref, h(React.Fragment, null, title && h('div', { className: 'muxui-sidebar__feature-card-title' }, title), description && h('div', { className: 'muxui-sidebar__feature-card-description' }, description), props.children, onDismiss && h('button', { type: 'button', className: 'muxui-sidebar__feature-card-dismiss', onClick: onDismiss }, dismissLabel == null ? labels.sidebarDismiss : dismissLabel))); });
 
 export const Sidebar: {
   Provider: ComponentType<SidebarProviderProps>;

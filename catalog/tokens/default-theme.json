@@ -5,7 +5,7 @@
   "name": "Mux UI default theme tokens",
   "summary": "Mux-owned default theme with complete palette, typography, motion, effects, and Scale foundation inputs.",
   "lifecycle": "experimental",
-  "tokenContractVersion": "8.0.0",
+  "tokenContractVersion": "9.0.0",
   "theme": {
     "name": "default",
     "modeAxes": {
@@ -213,6 +213,30 @@
               "fontWeight": "semantic.typography.label-font-weight",
               "lineHeight": "semantic.typography.label-line-height",
               "letterSpacing": "semantic.typography.label-letter-spacing"
+            }
+          }
+        },
+        "strong": {
+          "fontFamily": "semantic.typography.strong-font-family",
+          "color": "semantic.typography.text-color",
+          "variants": {
+            "m": {
+              "fontSize": "semantic.typography.strong-m-font-size",
+              "fontWeight": "semantic.typography.strong-font-weight",
+              "lineHeight": "semantic.typography.strong-line-height",
+              "letterSpacing": "semantic.typography.strong-letter-spacing"
+            },
+            "s": {
+              "fontSize": "semantic.typography.strong-s-font-size",
+              "fontWeight": "semantic.typography.strong-font-weight",
+              "lineHeight": "semantic.typography.strong-line-height",
+              "letterSpacing": "semantic.typography.strong-letter-spacing"
+            },
+            "xs": {
+              "fontSize": "semantic.typography.strong-xs-font-size",
+              "fontWeight": "semantic.typography.strong-font-weight",
+              "lineHeight": "semantic.typography.strong-line-height",
+              "letterSpacing": "semantic.typography.strong-letter-spacing"
             }
           }
         },
@@ -452,10 +476,10 @@
           "color": "reference.color.preset-teal-color"
         },
         {
-          "id": "terracotta",
-          "name": "Terracotta",
+          "id": "sienna",
+          "name": "Sienna",
           "description": "Rich burnt orange across the brand and neutral scales.",
-          "color": "reference.color.preset-terracotta-color"
+          "color": "reference.color.preset-sienna-color"
         }
       ],
       "radius": {
@@ -497,6 +521,45 @@
           100
         ],
         "foregrounds": "per-shade"
+      },
+      "surfaces": {
+        "ground": "semantic.surface.background",
+        "tints": [
+          "semantic.color.neutral-50",
+          "semantic.color.neutral-90",
+          "semantic.color.neutral-100",
+          "semantic.color.neutral-30"
+        ],
+        "solids": {
+          "semantic.surface.canvas": {
+            "light": "semantic.color.neutral-10",
+            "dark": "semantic.color.neutral-10"
+          },
+          "semantic.surface.disabled": {
+            "light": "semantic.color.neutral-40",
+            "dark": "semantic.color.neutral-40"
+          },
+          "semantic.surface.emphasis": {
+            "light": "semantic.color.neutral-80",
+            "dark": "semantic.color.neutral-80"
+          }
+        },
+        "layers": {
+          "semantic.surface.raised": {
+            "light": "semantic.color.neutral-10",
+            "dark": "semantic.color.neutral-10",
+            "opaque": "semantic.surface.raised-opaque"
+          },
+          "semantic.surface.subtle": {
+            "light": "semantic.color.neutral-12",
+            "dark": "semantic.color.neutral-12"
+          },
+          "semantic.surface.track": {
+            "light": "reference.color.neutral-22",
+            "dark": "reference.color.neutral-60",
+            "contrastFloor": true
+          }
+        }
       }
     }
   },
@@ -565,6 +628,52 @@
         "token": "semantic.surface.strong",
         "color": "#00000000",
         "weight": 0.16
+      }
+    },
+    "semantic.action.neutral-background-subtle": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Faintest translucent neutral layer, for a row, cell or item under the pointer; one step below action.neutral-background.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.surface.strong",
+        "color": "#00000000",
+        "weight": 0.04
+      }
+    },
+    "semantic.action.nav-background-hover": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "A navigation item under the pointer: a faint neutral layer in the light scheme and an opaque raised step in the dark scheme.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.surface.contrast",
+        "color": "#00000000",
+        "weight": 0.04
+      },
+      "equivalence": "semantic-equivalence",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.neutral-default-90"
+        }
+      }
+    },
+    "semantic.action.nav-background-current": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "The current navigation item: one opaque step above the navigation hover fill in each scheme.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.neutral-default-16",
+      "equivalence": "semantic-equivalence",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.neutral-default-88"
+        }
       }
     },
     "semantic.action.foreground": {
@@ -810,12 +919,22 @@
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Neutral background of unfilled control tracks.",
+      "meaning": "Translucent neutral layer behind unfilled control tracks; on the page colour it matches neutral reference step 22 in light and 60 in dark with at least their contrast against the page, and it tints whatever surface it sits on.",
       "overridePolicy": "theme",
-      "alias": "reference.color.neutral-22",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-30",
+        "color": "#00000000",
+        "weight": 0.652
+      },
       "modes": {
         "colorScheme.dark": {
-          "alias": "reference.color.neutral-60"
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-60",
+            "color": "#00000000",
+            "weight": 0.798
+          }
         }
       }
     },
@@ -832,12 +951,22 @@
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Neutral fill for pressed controls and quiet tracks.",
+      "meaning": "Translucent layer of the theme's mid neutral for pressed controls and quiet tracks; it tints the surface behind it.",
       "overridePolicy": "theme",
-      "alias": "reference.color.neutral-20",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "color": "#00000000",
+        "weight": 0.3
+      },
       "modes": {
         "colorScheme.dark": {
-          "alias": "reference.color.neutral-70"
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-50",
+            "color": "#00000000",
+            "weight": 0.76
+          }
         }
       }
     },
@@ -1303,9 +1432,9 @@
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Placeholder content for editable fields.",
+      "meaning": "Placeholder content for editable fields; neutral step 70 keeps WCAG 4.5:1 on every field surface in both schemes.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-50",
+      "alias": "semantic.color.neutral-70",
       "equivalence": "semantic-equivalence"
     },
     "semantic.field.label": {
@@ -1405,6 +1534,19 @@
       "alias": "semantic.color.neutral-60",
       "equivalence": "semantic-equivalence"
     },
+    "semantic.focus.neutral-halo": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Soft translucent glow outside the neutral focus ring.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.focus.neutral-glow",
+        "color": "#00000000",
+        "weight": 0.3
+      }
+    },
     "semantic.overlay.background": {
       "layer": "semantic",
       "type": "color",
@@ -1436,28 +1578,106 @@
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Raised surface for controls and content above the canvas.",
+      "meaning": "Translucent raised layer for controls and content above the canvas; on the page colour it matches neutral step 10, and it tints whatever surface it sits on. A floating panel or anything that covers other content uses surface.raised-opaque instead.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-10",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-30",
+        "color": "#00000000",
+        "weight": 0.126
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-30",
+            "color": "#00000000",
+            "weight": 0.047
+          }
+        }
+      }
+    },
+    "semantic.surface.raised-opaque": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Opaque raised surface for a floating panel or anything that covers other content: raised's own tint over surface.background, so it paints what raised paints on the page colour and, on an opaque page colour, hides what is under it. Always derived from raised: override raised instead, since a theme cannot override this token on its own.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-30",
+        "color": "semantic.surface.background",
+        "weight": 0.126
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-30",
+            "color": "semantic.surface.background",
+            "weight": 0.047
+          }
+        }
+      }
+    },
+    "semantic.surface.faint": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Translucent faint layer for a panel that should sit more quietly than raised: quieter than raised, half its tint, so it lands halfway between the page colour and raised, and it tints whatever surface it sits on. Its default is surface.raised at 50% over transparency, so it follows whatever raised is; a theme may also set it on its own.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.surface.raised",
+        "color": "#00000000",
+        "weight": 0.5
+      }
     },
     "semantic.surface.subtle": {
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Subtle surface for secondary containers and tags.",
+      "meaning": "Translucent subtle layer for secondary containers and tags; on the page colour it matches neutral step 12, and it tints whatever surface it sits on.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-12",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-30",
+        "color": "#00000000",
+        "weight": 0.211
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-30",
+            "color": "#00000000",
+            "weight": 0.144
+          }
+        }
+      }
     },
     "semantic.surface.hover": {
       "layer": "semantic",
       "type": "color",
       "unit": "hex",
-      "meaning": "Hover surface for interactive controls.",
+      "meaning": "Translucent layer of the theme's mid neutral for hovered controls and disabled fills; it tints the surface behind it.",
       "overridePolicy": "theme",
-      "alias": "semantic.color.neutral-14",
-      "equivalence": "semantic-equivalence"
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "color": "#00000000",
+        "weight": 0.16
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-50",
+            "color": "#00000000",
+            "weight": 0.12
+          }
+        }
+      }
     },
     "semantic.content.faint": {
       "layer": "semantic",
@@ -1487,6 +1707,20 @@
         }
       }
     },
+    "semantic.content.muted-dim": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "A dimmer muted colour for secondary marks beside a label, such as a trail: muted text in the light scheme, a dimmer neutral in the dark scheme. The dark step can fall below 4.5:1 on container surfaces, so text that must reach it, such as a control's output value, uses content.muted.",
+      "overridePolicy": "theme",
+      "alias": "semantic.content.muted",
+      "equivalence": "semantic-equivalence",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.neutral-default-50"
+        }
+      }
+    },
     "semantic.content.secondary": {
       "layer": "semantic",
       "type": "color",
@@ -1504,6 +1738,34 @@
       "overridePolicy": "theme",
       "alias": "semantic.color.neutral-90",
       "equivalence": "semantic-equivalence"
+    },
+    "semantic.content.label": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Field and control label text: default text in the light scheme, quieter than body text in the dark scheme.",
+      "overridePolicy": "theme",
+      "alias": "semantic.content.default",
+      "equivalence": "semantic-equivalence",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.neutral-default-40"
+        }
+      }
+    },
+    "semantic.content.label-muted": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Muted label text that stays quiet in the dark scheme, where content.muted brightens.",
+      "overridePolicy": "theme",
+      "alias": "semantic.content.muted",
+      "equivalence": "semantic-equivalence",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.neutral-default-40"
+        }
+      }
     },
     "semantic.content.strong": {
       "layer": "semantic",
@@ -1601,6 +1863,20 @@
       "modes": {
         "colorScheme.dark": {
           "alias": "reference.color.neutral-60"
+        }
+      }
+    },
+    "semantic.border.divider": {
+      "layer": "semantic",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "A quiet rule between rows, columns and joined controls: border.default in the light scheme, a darker step than border.default in the dark scheme.",
+      "overridePolicy": "theme",
+      "alias": "semantic.border.default",
+      "equivalence": "semantic-equivalence",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.neutral-default-88"
         }
       }
     },
@@ -1884,11 +2160,11 @@
       "overridePolicy": "theme",
       "alias": "reference.number.font-weight-medium"
     },
-    "semantic.typography.label-weight": {
+    "semantic.typography.strong-font-weight": {
       "layer": "semantic",
       "type": "number",
       "unit": "unitless",
-      "meaning": "Semibold weight for labels and headings.",
+      "meaning": "Semibold weight for strong labels: emphasised labels, current items and compact headings.",
       "overridePolicy": "theme",
       "alias": "reference.number.font-weight-semibold"
     },
@@ -1969,6 +2245,14 @@
       "type": "string",
       "unit": "string",
       "meaning": "Label font family.",
+      "overridePolicy": "theme",
+      "alias": "reference.typography.body-font"
+    },
+    "semantic.typography.strong-font-family": {
+      "layer": "semantic",
+      "type": "string",
+      "unit": "string",
+      "meaning": "Strong label font family.",
       "overridePolicy": "theme",
       "alias": "reference.typography.body-font"
     },
@@ -2358,12 +2642,7 @@
       "unit": "hex",
       "meaning": "Subtle surface behind grouped disclosure rows.",
       "overridePolicy": "theme",
-      "mix": {
-        "space": "srgb",
-        "token": "semantic.action.neutral-background",
-        "color": "#00000000",
-        "weight": 0.5
-      }
+      "alias": "semantic.action.neutral-background-subtle"
     },
     "component.disclosuregroup.motion-duration": {
       "layer": "component",
@@ -2585,12 +2864,7 @@
       "unit": "hex",
       "meaning": "Label color of a valid TextField.",
       "overridePolicy": "theme",
-      "alias": "semantic.content.default",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "semantic.color.neutral-default-40"
-        }
-      }
+      "alias": "semantic.content.label"
     },
     "component.selectnative.disabled-label": {
       "layer": "component",
@@ -2598,12 +2872,7 @@
       "unit": "hex",
       "meaning": "Label color of a disabled SelectNative field.",
       "overridePolicy": "theme",
-      "alias": "semantic.content.default",
-      "modes": {
-        "colorScheme.dark": {
-          "alias": "semantic.color.neutral-default-40"
-        }
-      }
+      "alias": "semantic.content.label"
     },
     "component.selectnative.disabled-invalid-label": {
       "layer": "component",
@@ -8044,6 +8313,33 @@
       "alias": "reference.dimension.text-xs",
       "equivalence": "semantic-equivalence"
     },
+    "semantic.typography.strong-m-font-size": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Medium font size for strong labels.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.text-m",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.strong-s-font-size": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Small font size for strong labels.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.text-s",
+      "equivalence": "semantic-equivalence"
+    },
+    "semantic.typography.strong-xs-font-size": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Extra-small font size for strong labels.",
+      "overridePolicy": "theme",
+      "alias": "reference.dimension.text-xs",
+      "equivalence": "semantic-equivalence"
+    },
     "semantic.typography.text-l-font-size": {
       "layer": "semantic",
       "type": "dimension",
@@ -8196,6 +8492,14 @@
       "overridePolicy": "theme",
       "alias": "reference.number.line-height-relaxed"
     },
+    "semantic.typography.strong-line-height": {
+      "layer": "semantic",
+      "type": "number",
+      "unit": "unitless",
+      "meaning": "Line spacing for strong labels.",
+      "overridePolicy": "theme",
+      "alias": "reference.number.line-height-relaxed"
+    },
     "semantic.typography.text-line-height": {
       "layer": "semantic",
       "type": "number",
@@ -8241,6 +8545,14 @@
       "type": "string",
       "unit": "string",
       "meaning": "Letter spacing for labels and controls.",
+      "overridePolicy": "theme",
+      "value": "normal"
+    },
+    "semantic.typography.strong-letter-spacing": {
+      "layer": "semantic",
+      "type": "string",
+      "unit": "string",
+      "meaning": "Letter spacing for strong labels.",
       "overridePolicy": "theme",
       "value": "normal"
     },
@@ -11423,7 +11735,7 @@
       "overridePolicy": "fixed",
       "value": "#25778d"
     },
-    "reference.color.preset-terracotta-color": {
+    "reference.color.preset-sienna-color": {
       "layer": "reference",
       "type": "color",
       "unit": "hex",

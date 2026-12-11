@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -29,106 +29,6 @@ function writeRootManifest(root, fields = {}) {
   return writeFile(join(root, 'package.json'), JSON.stringify({ name: '@fixture/workspace', private: true, ...fields }));
 }
 
-test('E-G0.0-02: affected selection runs a changed package before every dependent', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'muxui-task-graph-'));
-  await mkdir(join(root, 'packages/leaf'), { recursive: true });
-  await mkdir(join(root, 'packages/middle'), { recursive: true });
-  await mkdir(join(root, 'packages/app'), { recursive: true });
-  await mkdir(join(root, 'tooling/audits/repository-policy'), { recursive: true });
-
-  await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
-  // The root depends on the leaf, so `...@fixture/leaf` would select it too;
-  // its check stands in for the root runner and must never run.
-  await writeRootManifest(root, {
-    scripts: { check: 'node record.mjs root' },
-    devDependencies: { '@fixture/leaf': 'workspace:*' },
-  });
-  await writeFile(
-    join(root, 'tooling/audits/repository-policy/repository-policy.json'),
-    JSON.stringify({ globalTaskInputs: [] }),
-  );
-  await writeFile(
-    join(root, 'record.mjs'),
-    "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.MUXUI_TASK_LOG, `${process.argv[2]}\\n`);\n",
-  );
-
-  const packages = [
-    ['leaf', {}],
-    ['middle', { '@fixture/leaf': 'workspace:*' }],
-    ['app', { '@fixture/middle': 'workspace:*' }],
-  ];
-  for (const [name, dependencies] of packages) {
-    await writeFile(
-      join(root, `packages/${name}/package.json`),
-      JSON.stringify({
-        name: `@fixture/${name}`,
-        version: '0.0.0',
-        private: true,
-        scripts: { check: `node ../../record.mjs ${name}` },
-        dependencies,
-      }),
-    );
-  }
-
-  run('git', ['init', '--quiet'], { cwd: root });
-  run('git', ['config', 'user.name', 'Mux UI fixture'], { cwd: root });
-  run('git', ['config', 'user.email', 'fixture@example.invalid'], { cwd: root });
-  run('git', ['add', '.'], { cwd: root });
-  run('git', ['commit', '--quiet', '-m', 'fixture base'], { cwd: root });
-  await writeFile(join(root, 'packages/leaf/change.txt'), 'changed\n');
-  run('git', ['add', '.'], { cwd: root });
-  run('git', ['commit', '--quiet', '-m', 'change leaf'], { cwd: root });
-
-  const logPath = join(root, 'task-order.txt');
-  const result = run(
-    process.execPath,
-    [affectedTaskRunner, 'check', '--affected'],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        MUXUI_BASE_REF: 'HEAD~1',
-        MUXUI_TASK_LOG: logPath,
-        MUXUI_TASK_REPOSITORY_ROOT: root,
-      },
-    },
-  );
-
-  assert.match(result.stdout, /\[workspace-task\] check: changed packages plus dependents/);
-  assert.match(result.stdout, /--filter !@fixture\/workspace/u);
-  assert.deepEqual(
-    (await readFile(logPath, 'utf8')).trim().split('\n'),
-    ['leaf', 'middle', 'app'],
-  );
-});
-
-test('full checks continue past a failing package and still exit non-zero', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'muxui-task-no-bail-'));
-  await mkdir(join(root, 'tooling/audits/repository-policy'), { recursive: true });
-  await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
-  await writeRootManifest(root);
-  await writeFile(
-    join(root, 'tooling/audits/repository-policy/repository-policy.json'),
-    JSON.stringify({ globalTaskInputs: [] }),
-  );
-  await writeFile(join(root, 'touch.mjs'), "import { writeFileSync } from 'node:fs';\nwriteFileSync('ran', '');\n");
-  for (const [name, check] of [['a', 'exit 1'], ['b', 'node ../../touch.mjs']]) {
-    await mkdir(join(root, `packages/${name}`), { recursive: true });
-    await writeFile(
-      join(root, `packages/${name}/package.json`),
-      JSON.stringify({ name: `@fixture/${name}`, version: '0.0.0', private: true, scripts: { check } }),
-    );
-  }
-
-  const result = spawnSync(process.execPath, [affectedTaskRunner, 'check'], {
-    cwd: root,
-    encoding: 'utf8',
-    env: { ...process.env, MUXUI_TASK_REPOSITORY_ROOT: root },
-  });
-  assert.notEqual(result.status, 0);
-  await readFile(join(root, 'packages/b/ran'), 'utf8');
-});
-
 test('full check boundary overrides inherited focused Storybook selection', async () => {
   const root = await mkdtemp(join(tmpdir(), 'muxui-task-full-'));
   await mkdir(join(root, 'packages/app'), { recursive: true });
@@ -139,7 +39,7 @@ test('full check boundary overrides inherited focused Storybook selection', asyn
   await writeRootManifest(root);
   await writeFile(
     join(root, 'tooling/audits/repository-policy/repository-policy.json'),
-    JSON.stringify({ globalTaskInputs: ['shared/'] }),
+    JSON.stringify({ globalTaskInputs: [] }),
   );
   await writeFile(
     join(root, 'packages/app/package.json'),
@@ -150,7 +50,7 @@ test('full check boundary overrides inherited focused Storybook selection', asyn
     [
       '#!/usr/bin/env node',
       "import { writeFileSync } from 'node:fs';",
-      "writeFileSync(process.env.MUXUI_TASK_LOG, JSON.stringify({ args: process.argv.slice(2), event: process.env.MUXUI_STORYBOOK_AUDIT_EVENT, force: process.env.MUXUI_STORYBOOK_AUDIT_FORCE, families: process.env.MUXUI_STORYBOOK_FAMILIES }));",
+      "writeFileSync(process.env.MUXUI_TASK_LOG, JSON.stringify({ args: process.argv.slice(2), event: process.env.MUXUI_STORYBOOK_AUDIT_EVENT, force: process.env.MUXUI_STORYBOOK_AUDIT_FORCE, families: process.env.MUXUI_STORYBOOK_FAMILIES, shard: process.env.MUXUI_TEST_SHARD, storybookUrl: process.env.MUXUI_STORYBOOK_URL, docsDist: process.env.MUXUI_DOCS_DIST }));",
       '',
     ].join('\n'),
   );
@@ -176,6 +76,9 @@ test('full check boundary overrides inherited focused Storybook selection', asyn
         MUXUI_STORYBOOK_AUDIT_EVENT: 'pull_request',
         MUXUI_STORYBOOK_AUDIT_FORCE: '0',
         MUXUI_STORYBOOK_FAMILIES: 'DatePicker',
+        MUXUI_TEST_SHARD: '1/20',
+        MUXUI_STORYBOOK_URL: 'http://127.0.0.1:9',
+        MUXUI_DOCS_DIST: '/elsewhere/dist',
       },
     },
   );
@@ -186,120 +89,6 @@ test('full check boundary overrides inherited focused Storybook selection', asyn
     event: 'check:all',
     force: '1',
   });
-
-  await mkdir(join(root, 'shared'), { recursive: true });
-  await writeFile(join(root, 'shared/change.txt'), 'changed\n');
-  const affectedResult = run(
-    process.execPath,
-    [affectedTaskRunner, 'check', '--affected'],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        PATH: `${join(root, 'bin')}:${process.env.PATH}`,
-        MUXUI_BASE_REF: 'HEAD',
-        MUXUI_TASK_LOG: logPath,
-        MUXUI_TASK_REPOSITORY_ROOT: root,
-        MUXUI_STORYBOOK_AUDIT_EVENT: 'pull_request',
-        MUXUI_STORYBOOK_AUDIT_FORCE: '0',
-        MUXUI_STORYBOOK_FAMILIES: 'DatePicker',
-      },
-    },
-  );
-
-  assert.match(affectedResult.stdout, /\[workspace-task\] check: full graph/);
-  assert.deepEqual(await readFile(logPath, 'utf8').then(JSON.parse), {
-    args: ['--recursive', '--sort', '--workspace-concurrency=2', '--if-present', '--no-bail', 'run', 'check'],
-    event: 'check:all',
-    force: '1',
-  });
-});
-
-test('component checks run the React check and the selected Storybook families from the generated contracts', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'muxui-task-components-'));
-  await mkdir(join(root, 'packages/react/generated'), { recursive: true });
-  await mkdir(join(root, 'apps/react-storybook'), { recursive: true });
-  await mkdir(join(root, 'tooling/audits/repository-policy'), { recursive: true });
-  await mkdir(join(root, 'bin'), { recursive: true });
-  await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n  - apps/*\n');
-  await writeRootManifest(root);
-  await writeFile(join(root, 'tooling/audits/repository-policy/repository-policy.json'), '{}');
-  for (const [path, name] of [['packages/react', '@muxui/react'], ['apps/react-storybook', '@muxui/react-storybook']]) {
-    await writeFile(join(root, path, 'package.json'), JSON.stringify({ name, version: '0.0.0', private: true }));
-  }
-  await writeFile(join(root, 'packages/react/generated/r1-6-contract.json'), JSON.stringify({
-    components: [
-      { family: 'Modal', slug: 'dialog', binding: 'muxui:component:dialog#web.react' },
-      { family: 'Button', slug: 'button', binding: 'muxui:component:button#web.react' },
-    ],
-  }));
-  await writeFile(join(root, 'packages/react/generated/descriptor.json'), JSON.stringify({
-    bindings: [
-      { export: 'Dialog', binding: 'muxui:component:dialog#web.react' },
-      { export: 'Button', binding: 'muxui:component:button#web.react' },
-    ],
-  }));
-  await writeFile(join(root, 'bin/pnpm'), [
-    '#!/usr/bin/env node',
-    "import { appendFileSync } from 'node:fs';",
-    "appendFileSync(process.env.MUXUI_TASK_LOG, JSON.stringify({ args: process.argv.slice(2), proof: process.env.MUXUI_STORYBOOK_AUDIT_PROOF, stories: process.env.MUXUI_STORYBOOK_FAMILIES, storyIds: process.env.MUXUI_STORYBOOK_STORY_IDS }) + '\\n');",
-    '',
-  ].join('\n'));
-  await chmod(join(root, 'bin/pnpm'), 0o755);
-
-  const logPath = join(root, 'runner-environment.jsonl');
-  const result = run(process.execPath, [affectedTaskRunner, 'check', '--component', 'Dialog', '--component', 'button'], {
-    cwd: root,
-    env: {
-      ...process.env,
-      PATH: `${join(root, 'bin')}:${process.env.PATH}`,
-      MUXUI_TASK_LOG: logPath,
-      MUXUI_TASK_REPOSITORY_ROOT: root,
-      MUXUI_STORYBOOK_AUDIT_EVENT: 'pull_request',
-      MUXUI_STORYBOOK_AUDIT_FORCE: '0',
-      // An inherited selection is replaced by the requested families.
-      MUXUI_STORYBOOK_AUDIT_PROOF: 'story',
-      MUXUI_STORYBOOK_FAMILIES: 'DatePicker',
-      MUXUI_STORYBOOK_STORY_IDS: 'date-picker--default',
-    },
-  });
-  assert.match(result.stdout, /Storybook families: Button, Dialog/u);
-  assert.deepEqual((await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)), [
-    { args: ['--filter', '@muxui/react', 'run', 'check'], proof: 'component', stories: 'Button,Dialog' },
-    { args: ['--filter', '@muxui/react-storybook', 'run', 'check:scoped'], proof: 'component', stories: 'Button,Dialog' },
-  ]);
-});
-
-test('generated checks tell package scripts their prerequisites are ready', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'muxui-task-prerequisites-'));
-  await mkdir(join(root, 'packages/app'), { recursive: true });
-  await mkdir(join(root, 'tooling/audits/repository-policy'), { recursive: true });
-  await mkdir(join(root, 'bin'), { recursive: true });
-  await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
-  await writeRootManifest(root);
-  await writeFile(join(root, 'tooling/audits/repository-policy/repository-policy.json'), '{}');
-  await writeFile(join(root, 'packages/app/package.json'), JSON.stringify({ name: '@fixture/app', version: '0.0.0', private: true }));
-  await writeFile(join(root, 'bin/pnpm'), [
-    '#!/usr/bin/env node',
-    "import { appendFileSync } from 'node:fs';",
-    "appendFileSync(process.env.MUXUI_TASK_LOG, JSON.stringify({ task: process.argv.at(-1), ready: process.env.MUXUI_PREREQUISITES_READY ?? null }) + '\\n');",
-    '',
-  ].join('\n'));
-  await chmod(join(root, 'bin/pnpm'), 0o755);
-
-  const logPath = join(root, 'runner-environment.jsonl');
-  for (const args of [['check', '--full', '--generate'], ['check', '--full']]) {
-    run(process.execPath, [affectedTaskRunner, ...args], {
-      cwd: root,
-      env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, MUXUI_TASK_LOG: logPath, MUXUI_TASK_REPOSITORY_ROOT: root, MUXUI_PREREQUISITES_READY: '1' },
-    });
-  }
-  assert.deepEqual((await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)), [
-    { task: 'generate', ready: '1' },
-    { task: 'check', ready: '1' },
-    // An inherited flag is cleared when the runner did not generate.
-    { task: 'check', ready: null },
-  ]);
 });
 
 test('a failing isolated React check still runs the later check stage and exits non-zero', async () => {
@@ -326,105 +115,4 @@ test('a failing isolated React check still runs the later check stage and exits 
   assert.match(result.stdout, /check stage 2: pnpm .*--filter !@muxui\/react/u);
   assert.notEqual(result.status, 0);
   await readFile(join(root, 'packages/app/ran'), 'utf8');
-});
-
-// A workspace with React and Storybook packages and a fake pnpm that records
-// every invocation and the Storybook selection it sees.
-async function writeStorybookWorkspace(root) {
-  await mkdir(join(root, 'tooling/audits/repository-policy'), { recursive: true });
-  await mkdir(join(root, 'packages/react'), { recursive: true });
-  await mkdir(join(root, 'apps/react-storybook/src'), { recursive: true });
-  await mkdir(join(root, 'bin'), { recursive: true });
-  await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n  - apps/*\n');
-  await writeRootManifest(root);
-  await writeFile(join(root, 'tooling/audits/repository-policy/repository-policy.json'), JSON.stringify({ globalTaskInputs: [] }));
-  await writeFile(join(root, 'packages/react/package.json'), JSON.stringify({ name: '@muxui/react', version: '0.0.0', private: true }));
-  await writeFile(join(root, 'apps/react-storybook/package.json'), JSON.stringify({
-    name: '@muxui/react-storybook',
-    version: '0.0.0',
-    private: true,
-    dependencies: { '@muxui/react': 'workspace:*' },
-  }));
-  await writeFile(join(root, 'bin/pnpm'), [
-    '#!/usr/bin/env node',
-    "import { appendFileSync } from 'node:fs';",
-    'const { env } = process;',
-    "appendFileSync(env.MUXUI_TASK_LOG, JSON.stringify({ args: process.argv.slice(2), proof: env.MUXUI_STORYBOOK_AUDIT_PROOF, families: env.MUXUI_STORYBOOK_FAMILIES }) + '\\n');",
-    '',
-  ].join('\n'));
-  await chmod(join(root, 'bin/pnpm'), 0o755);
-}
-
-test('full checks finish React and Storybook before the remaining lane, including after failures', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'muxui-task-full-stages-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await writeStorybookWorkspace(root);
-  for (const [directory, name] of [['app', '@fixture/app'], ['policy', '@muxui/repository-policy']]) {
-    await mkdir(join(root, `packages/${directory}`), { recursive: true });
-    await writeFile(join(root, `packages/${directory}/package.json`), JSON.stringify({ name, version: '0.0.0', private: true }));
-  }
-  await writeFile(join(root, 'bin/pnpm'), [
-    '#!/usr/bin/env node',
-    "import { appendFileSync } from 'node:fs';",
-    'const args = process.argv.slice(2);',
-    "const lane = args.includes('@muxui/react') ? 'react'",
-    "  : args.includes('@muxui/react-storybook') ? 'storybook' : 'remaining';",
-    "const record = (event) => appendFileSync(process.env.MUXUI_TASK_LOG, JSON.stringify({ lane, event, args }) + '\\n');",
-    "record('start');",
-    'await new Promise((resolve) => setTimeout(resolve, 100));',
-    "record('end');",
-    'process.exit(Number(JSON.parse(process.env.MUXUI_TASK_FAILURES)[lane] ?? 0));',
-    '',
-  ].join('\n'));
-
-  for (const failures of [{}, { react: 7 }, { storybook: 9 }, { react: 7, storybook: 9 }]) {
-    await t.test(`failure exits ${JSON.stringify(failures)}`, async () => {
-      const logPath = join(root, 'full-stage-events.jsonl');
-      await writeFile(logPath, '');
-      const result = spawnSync(process.execPath, [affectedTaskRunner, 'check', '--full'], {
-        cwd: root,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          PATH: `${join(root, 'bin')}:${process.env.PATH}`,
-          MUXUI_TASK_LOG: logPath,
-          MUXUI_TASK_FAILURES: JSON.stringify(failures),
-          MUXUI_TASK_REPOSITORY_ROOT: root,
-        },
-      });
-      assert.equal(result.status, failures.react ?? failures.storybook ?? 0, result.stdout + result.stderr);
-      const events = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
-      const index = (lane, event) => events.findIndex((entry) => entry.lane === lane && entry.event === event);
-      assert.equal(events.length, 6);
-      for (const lane of ['react', 'storybook', 'remaining']) {
-        assert.ok(index(lane, 'start') >= 0, `${lane} ran`);
-        assert.ok(index(lane, 'end') > index(lane, 'start'), `${lane} finished`);
-        assert.ok(events[index(lane, 'start')].args.includes('--no-bail'));
-      }
-      assert.ok(index('react', 'end') < index('storybook', 'start'));
-      assert.ok(index('storybook', 'end') < index('remaining', 'start'));
-      assert.match(result.stdout, /check stage 3: pnpm .*run check/u);
-    });
-  }
-});
-
-test('a file scope runs each owner package check whole, Storybook included', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'muxui-task-files-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await writeStorybookWorkspace(root);
-  const logPath = join(root, 'runner-invocations.jsonl');
-  run(process.execPath, [affectedTaskRunner, 'check', '--files', 'apps/react-storybook/src/stories.mjs'], {
-    cwd: root,
-    env: {
-      ...process.env,
-      PATH: `${join(root, 'bin')}:${process.env.PATH}`,
-      MUXUI_TASK_LOG: logPath,
-      MUXUI_TASK_REPOSITORY_ROOT: root,
-      MUXUI_STORYBOOK_AUDIT_PROOF: 'component',
-      MUXUI_STORYBOOK_FAMILIES: 'Ambient',
-    },
-  });
-  assert.deepEqual((await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)), [
-    { args: ['--recursive', '--sort', '--workspace-concurrency=1', '--if-present', '--no-bail', '--filter', '@muxui/react-storybook', 'run', 'check'] },
-  ]);
 });

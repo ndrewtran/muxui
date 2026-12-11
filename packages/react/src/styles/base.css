@@ -232,17 +232,19 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Mux UI-owned visual parity category hooks. */
+/* Mux UI-owned visual parity category hooks. They resolve semantic roles, so every scope that can change a role binds them
+   again: a theme preset scope too, which keeps its fields on the preset's roles inside a page of another scheme. */
 :root,
 [data-muxui-color-scheme],
 [data-muxui-contrast],
 [data-muxui-motion],
 [data-muxui-density],
-[data-muxui-direction] {
+[data-muxui-direction],
+[data-muxui-theme] {
   --muxui-focus-ring-color: var(--muxui-semantic-focus-neutral-ring);
   --muxui-focus-ring-inner: var(--muxui-semantic-focus-inner);
   --muxui-focus-ring-outer: var(--muxui-semantic-focus-neutral-ring);
-  --muxui-focus-ring-glow: color-mix(in srgb, var(--muxui-semantic-focus-neutral-glow) 30%, transparent);
+  --muxui-focus-ring-glow: var(--muxui-semantic-focus-neutral-halo);
   --muxui-control-size-sm: var(--muxui-semantic-control-size-sm);
   --muxui-control-size-md: var(--muxui-semantic-control-size-md);
   --muxui-control-size-lg: var(--muxui-semantic-control-size-lg);
@@ -264,7 +266,8 @@
   --muxui-field-description-color: var(--muxui-semantic-field-description);
   /* The red-60 role is mode-aware in the canonical semantic mapping. */
   --muxui-field-error-color: var(--muxui-semantic-feedback-invalid);
-  --muxui-popup-bg: var(--muxui-semantic-surface-raised);
+  /* Opaque: a popup covers what is under it, so it paints raised over the page colour as one colour. */
+  --muxui-popup-bg: var(--muxui-semantic-surface-raised-opaque);
   --muxui-popup-border-color: var(--muxui-semantic-border-popup);
   --muxui-popup-radius: var(--muxui-semantic-control-radius);
   --muxui-popup-shadow: var(--muxui-semantic-elevation-overlay);
@@ -292,17 +295,6 @@
   --muxui-progress-indicator-bg: var(--muxui-semantic-color-neutral-24-fg);
   --muxui-progress-label-color: var(--muxui-semantic-content-default);
   --muxui-progress-value-color: var(--muxui-semantic-content-secondary);
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope {
-    --muxui-focus-ring-color: var(--muxui-semantic-focus-neutral-ring);
-    --muxui-focus-ring-inner: var(--muxui-semantic-focus-inner);
-    --muxui-focus-ring-outer: var(--muxui-semantic-focus-neutral-ring);
-    --muxui-focus-ring-glow: color-mix(in srgb, var(--muxui-semantic-focus-neutral-glow) 30%, transparent);
-    --muxui-field-focus-border: var(--muxui-focus-ring-color);
-    --muxui-field-focus-glow: 0 0 0 0px var(--muxui-focus-ring-glow);
-  }
 }
 
 /* Mux UI's low-specificity foundation defaults keep typography aligned with
@@ -728,6 +720,12 @@
   color: var(--muxui-field-placeholder-color);
 }
 
+/* A disabled placeholder is exempt from the text contrast the role keeps, so a disabled field keeps neutral step 50 for it
+   under its disabled treatment. The few families with a disabled placeholder colour of their own declare it in their section. */
+:is(:disabled, [data-muxui-state-disabled], [aria-disabled='true']) {
+  --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-50);
+}
+
 .muxui-combo-box__arrow,
 .muxui-select__arrow {
   transition: transform var(--muxui-semantic-motion-reveal-transition-duration) var(--muxui-semantic-motion-reveal-transition-easing);
@@ -783,7 +781,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-field-label-font-size);
   font-weight: var(--muxui-field-label-font-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
   cursor: default;
 }
 
@@ -804,7 +802,7 @@
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-field-label-font-size);
   font-weight: var(--muxui-field-label-font-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
   cursor: default;
 }
 :where(.muxui-text-field, .muxui-search-field, .muxui-number-field, .muxui-date-field, .muxui-date-picker, .muxui-date-range-picker, .muxui-time-field, .muxui-combo-box, .muxui-select, .muxui-autocomplete, .muxui-color-field, .muxui-token-field, .muxui-color-area__field, .muxui-color-slider, .muxui-color-wheel, .muxui-radio-group)[data-muxui-state-disabled] .muxui-field-label {
@@ -815,7 +813,7 @@
 }
 
 .muxui-autocomplete__search[data-muxui-state-disabled] > .muxui-field-label {
-  color: var(--muxui-semantic-content-default);
+  color: var(--muxui-semantic-content-label);
   opacity: 0.45;
 }
 :where(.muxui-text-field, .muxui-search-field, .muxui-number-field, .muxui-date-field, .muxui-date-picker, .muxui-date-range-picker, .muxui-time-field, .muxui-combo-box, .muxui-select, .muxui-autocomplete, .muxui-color-field, .muxui-slider, .muxui-radio-group)[data-muxui-state-invalid] .muxui-field-label {
@@ -837,7 +835,7 @@
   .muxui-tag-select__label,
   .muxui-payment-input__label
 ) {
-  color: var(--muxui-semantic-content-default);
+  color: var(--muxui-semantic-content-label);
   opacity: 0.45;
 }
 
@@ -866,7 +864,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
   color: var(--muxui-semantic-content-default);
   cursor: default;
   margin-bottom: 0;
@@ -905,6 +903,8 @@
   color: var(--muxui-semantic-content-default);
 }
 
+/* The popup surface is opaque raised, so a floating panel never shows what is under it. The Popover paints the strong
+   surface unless it sets a scheme, and the alert dialog and command palette set fills of their own. */
 .muxui-select__popup,
 .muxui-combo-box__popover,
 .muxui-autocomplete__list,
@@ -1020,7 +1020,7 @@
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-prose-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 .muxui-field-description {
@@ -1050,7 +1050,7 @@
   color: var(--muxui-field-error-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
-  line-height: var(--muxui-semantic-typography-supporting-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 :where(
@@ -1066,7 +1066,7 @@
   color: var(--muxui-field-error-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
-  line-height: var(--muxui-semantic-typography-supporting-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 .muxui-date-input,
@@ -1086,7 +1086,7 @@
 
 .muxui-date-field[data-muxui-state-invalid] > .muxui-date-input:focus-within,
 .muxui-time-field[data-muxui-state-invalid] > .muxui-date-input:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-date-input[data-muxui-state-disabled] {
@@ -1145,7 +1145,7 @@
 
 .muxui-date-picker[data-muxui-state-invalid] .muxui-date-picker__control:focus-within,
 .muxui-date-range-picker[data-muxui-state-invalid] .muxui-date-range-picker__control:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-date-picker[data-muxui-state-disabled] .muxui-date-picker__control,
@@ -1191,8 +1191,12 @@
 }
 
 .muxui-date-segment[data-muxui-state-placeholder] {
-  color: var(--muxui-semantic-content-faint);
+  color: var(--muxui-field-placeholder-color);
   font-style: italic;
+}
+
+.muxui-date-segment[data-muxui-state-placeholder][data-muxui-state-disabled] {
+  color: var(--muxui-semantic-color-neutral-default-60);
 }
 
 .muxui-date-segment[data-muxui-state-disabled] {
@@ -1200,7 +1204,7 @@
 }
 
 .muxui-date-segment[data-muxui-state-read-only] {
-  color: var(--muxui-semantic-color-neutral-60);
+  color: var(--muxui-semantic-content-faint);
 }
 
 .muxui-date-segment[data-muxui-state-type='literal'] {
@@ -1299,7 +1303,7 @@
 }
 
 .muxui-date-popover {
-  background: var(--muxui-popup-bg);
+  background-color: var(--muxui-popup-bg);
   border: 1px solid var(--muxui-semantic-border-faint);
   border-radius: var(--muxui-semantic-control-radius);
   box-shadow: 0 4px 16px color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 10%, transparent);
@@ -1342,6 +1346,11 @@
   border-radius: var(--muxui-semantic-control-radius);
   user-select: none;
   inline-size: calc(var(--muxui-calendar-cell-size) * 7);
+}
+
+/* In a date popover the calendar shows the popover's opaque raised fill rather than tinting it a second time. */
+.muxui-date-dialog > :where(.muxui-calendar, .muxui-range-calendar) {
+  background: none;
 }
 
 .muxui-calendar__header-cell {
@@ -1505,7 +1514,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-modal-title-font-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
 }
 
 :where(
@@ -1519,14 +1528,16 @@
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-modal-title-font-size);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-semantic-typography-label-line-height);
 }
 
 /* CommandPalette inherits its dialog text scale. This double-class reset is
    the heading guard and prevents the generic modal title rule from
-   turning a command palette heading into a larger bold modal title. */
+   turning a command palette heading into a larger bold modal title. It leaves
+   the inline margins to the palette's own rules, which line the title up with
+   the description and keep it clear of the close button. */
 .muxui-command-palette__title.muxui-command-palette__title {
-  margin: 0;
+  margin-block: 0;
   padding: 0;
   font-family: inherit;
   font-size: inherit;
@@ -1546,7 +1557,7 @@
   color: var(--muxui-modal-description-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-modal-description-font-size);
-  line-height: var(--muxui-semantic-typography-prose-line-height);
+  line-height: var(--muxui-semantic-typography-text-line-height);
 }
 
 :where(
@@ -1576,12 +1587,20 @@
   transition: opacity var(--muxui-semantic-motion-modal-dismiss-transition-duration) var(--muxui-semantic-motion-modal-dismiss-transition-easing);
 }
 
+/* Reduced motion takes the duration to zero and leaves the exit's end opacity alone. The backdrop finishes a running
+   fade before it sets the marker, since React Aria waits for that fade before it unmounts the backdrop. */
 :where(
-  .muxui-alert-dialog__backdrop[data-muxui-dialog-reduced],
-  .muxui-command-palette__backdrop[data-muxui-dialog-reduced]
+  .muxui-alert-dialog__backdrop[data-muxui-motion-reduced],
+  .muxui-command-palette__backdrop[data-muxui-motion-reduced]
+) {
+  transition-duration: 0s !important;
+}
+
+:where(
+  .muxui-alert-dialog__backdrop[data-muxui-motion-reduced]:not([data-muxui-state-exiting]),
+  .muxui-command-palette__backdrop[data-muxui-motion-reduced]:not([data-muxui-state-exiting])
 ) {
   opacity: 1 !important;
-  transition: none !important;
 }
 
 :where(
@@ -1736,7 +1755,7 @@
 
 .muxui-combo-box[data-muxui-state-invalid] .muxui-combo-box__control:focus-within,
 .muxui-combo-box__control[data-muxui-state-invalid]:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muxui-semantic-feedback-invalid) 20%, transparent);
+  box-shadow: 0 0 0 3px var(--muxui-semantic-feedback-invalid-focus);
 }
 
 .muxui-combo-box__control[data-muxui-state-disabled] {

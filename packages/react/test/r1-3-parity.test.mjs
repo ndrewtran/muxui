@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import React, { act } from 'react';
@@ -15,6 +14,7 @@ import {
 } from '../src/collections.mjs';
 import { ToggleButton } from '../src/components.ts';
 import { readRuntimeSources, runtimeSourceFor } from '../src/runtime-sources.mjs';
+import { runChild } from './support/child-process.mjs';
 import { hasClassToken } from './support/class-tokens.mjs';
 import { createDom } from './support/dom.mjs';
 
@@ -139,9 +139,11 @@ test('R1.3 collection source preserves glyph alignment state selectors', async (
   assert.match(styles, /\.muxui-range-calendar\[data-muxui-state-disabled\] \.muxui-calendar__(?:previous|next) svg[\s\S]*?opacity: 0\.45;/u);
   assert.match(styles, /\.muxui-tabs__tab\s*\{[\s\S]*?padding-block: max\(0px, calc\(\(var\(--muxui-control-target-size/u);
   assert.match(styles, /\.muxui-tabs__tab\s*\{[\s\S]*?padding-inline: var\(--muxui-semantic-layout-inset-large\);/u);
-  assert.match(styles, /\.muxui-tree__item\[data-muxui-state-has-child-items\] \.muxui-tree__item-content::before\s*\{[\s\S]*?content:\s*'\\25B6';[\s\S]*?font-size:\s*0\.6em;[\s\S]*?transition:\s*transform var\(--muxui-semantic-motion-interaction-transition-duration\) var\(--muxui-semantic-motion-interaction-transition-easing\);/u);
-  assert.match(styles, /\.muxui-tree__item\[data-muxui-state-expanded\] \.muxui-tree__item-content::before\s*\{[\s\S]*?transform:\s*rotate\(90deg\);/u);
-  assert.match(styles, /\.muxui-tree__toggle\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset-inline-start:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?inset-block-start:\s*0;[\s\S]*?width:\s*0\.75rem;[\s\S]*?height:\s*100%;/u);
+  assert.doesNotMatch(styles, /\.muxui-tree__item-content::before/u, 'the Tree indicator is the toggle icon, not a text character');
+  assert.match(styles, /\.muxui-tree__toggle-icon\s*\{[\s\S]*?transition:\s*transform var\(--muxui-semantic-motion-interaction-transition-duration\) var\(--muxui-semantic-motion-interaction-transition-easing\);/u);
+  assert.match(styles, /\.muxui-tree__item\[data-muxui-state-expanded\] \.muxui-tree__toggle-icon\s*\{[\s\S]*?transform:\s*rotate\(90deg\);/u);
+  assert.match(styles, /\.muxui-tree__item:is\(\[data-muxui-state-selected\], \[aria-selected='true'\]\):not\(\[data-muxui-state-disabled\], \[aria-disabled='true'\]\) \.muxui-tree__toggle\s*\{\s*color:\s*HighlightText;/u, 'under forced colours the chevron of a selected Tree item follows the item text');
+  assert.match(styles, /\.muxui-tree__toggle\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset-inline-start:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?inset-block-start:\s*0;[\s\S]*?width:\s*1\.125rem;[\s\S]*?height:\s*100%;/u);
   assert.match(styles, /\.muxui-token-field__token\s*\{[\s\S]*?display:\s*inline-flex;[\s\S]*?padding-inline:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?background-color:\s*var\(--muxui-semantic-surface-subtle\);/u, 'TokenField tokens need a visible, separated affordance');
   const baseStyles = await readFile(resolve(import.meta.dirname, '../src/styles/base.css'), 'utf8');
   assert.match(baseStyles, /\.muxui-calendar,\s*\.muxui-range-calendar\s*\{[^}]*box-sizing:\s*content-box;[^}]*background: var\(--muxui-semantic-surface-raised\);[^}]*border: 1px solid var\(--muxui-semantic-border-strong\);/u);
@@ -958,7 +960,7 @@ test('R1.3 errorMessage shows only while Select, ComboBox, or ColorField is inva
     assert.deepEqual(errors(), []);
     assert.equal(container.querySelectorAll('[data-muxui-state-invalid]').length, 0);
 
-    // The failed required direction is proven in test/browser/field-error-message.test.mjs;
+    // The failed required direction is proven in test/browser/form-fields.test.mjs;
     // native invalid events do not commit React Aria validation in this jsdom setup.
     // invalid still shows the message without a validation failure.
     await act(async () => root.render(fields({ select: { key: 'i', invalid: true, defaultValue: 'red' }, combo: { key: 'i', invalid: true }, color: { key: 'i', invalid: true } })));
@@ -1899,9 +1901,9 @@ test('R1.3 Tree flattens nested items for keyboard collection semantics', async 
     assert.equal(toggle?.querySelector('svg')?.getAttribute('focusable'), 'false');
     assert.equal(toggle?.querySelector('svg')?.classList.contains('lucide-chevron-right'), true);
     const styles = await readFile(resolve(import.meta.dirname, '../generated/styles.css'), 'utf8');
-    assert.match(styles, /\.muxui-tree__item\[data-muxui-state-has-child-items\] \.muxui-tree__item-content::before\s*\{[\s\S]*?content:\s*'\\25B6';[\s\S]*?font-size:\s*0\.6em;/u);
-    assert.match(styles, /\.muxui-tree__item\[data-muxui-state-expanded\] \.muxui-tree__item-content::before\s*\{[\s\S]*?transform:\s*rotate\(90deg\);/u);
-    assert.match(styles, /\.muxui-tree__toggle\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset-inline-start:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?inset-block-start:\s*0;[\s\S]*?width:\s*0\.75rem;[\s\S]*?height:\s*100%;/u);
+    assert.doesNotMatch(styles, /\.muxui-tree__item-content::before/u);
+    assert.match(styles, /\.muxui-tree__item\[data-muxui-state-expanded\] \.muxui-tree__toggle-icon\s*\{[\s\S]*?transform:\s*rotate\(90deg\);/u);
+    assert.match(styles, /\.muxui-tree__toggle\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset-inline-start:\s*var\(--muxui-semantic-layout-inset-small\);[\s\S]*?inset-block-start:\s*0;[\s\S]*?width:\s*1\.125rem;[\s\S]*?height:\s*100%;/u);
     await act(async () => child.click());
     assert.deepEqual(actions, []);
   } finally {
@@ -2142,6 +2144,45 @@ test('R1.3 Table sortable headers carry aria-sort and a decorative sort chevron'
   }
   assert.equal(render({}).querySelector('.muxui-table').hasAttribute('data-muxui-state-disabled'), false);
   assert.equal(render({ disabled: true }).querySelector('.muxui-table').hasAttribute('data-muxui-state-disabled'), true);
+});
+
+// React Aria keys a table's columns and rows in one collection, so a row id equal to a column id is valid input that
+// must still render, sort and select by the ids the application wrote.
+test('R1.3 Table keeps a row whose id equals a column id, and reports both ids as written', async () => {
+  const env = createDom();
+  const container = document.querySelector('#root');
+  const root = createRoot(container);
+  const sorts = [];
+  const selections = [];
+  const actions = [];
+  const columns = [{ id: 'name', label: 'Field', sortable: true, isRowHeader: true }, { id: 'value', label: 'Value' }];
+  const rows = [{ id: 'name', values: { name: 'Name', value: 'Ada' } }, { id: 'email', values: { name: 'Email', value: 'ada@example.com' } }];
+  const render = (props) => act(async () => root.render(React.createElement(Table, {
+    'aria-label': 'Properties', columns, rows, selectionMode: 'single',
+    onSortChange: (next) => sorts.push(next), onSelectionChange: (ids) => selections.push(ids), ...props,
+  })));
+  try {
+    await render({ sortDescriptor: { column: 'name', direction: 'ascending' } });
+    const headers = [...container.querySelectorAll('[role="columnheader"]')];
+    assert.deepEqual(headers.map((header) => header.textContent), ['Field', 'Value']);
+    assert.equal(headers[0].getAttribute('aria-sort'), 'ascending', 'the sort descriptor names the column by its public id');
+    assert.deepEqual([...container.querySelectorAll('.muxui-table__row')].map((row) => [...row.querySelectorAll('.muxui-table__cell')].map((cell) => cell.textContent)), [
+      ['Name', 'Ada'],
+      ['Email', 'ada@example.com'],
+    ]);
+    await act(async () => headers[0].click());
+    assert.deepEqual(sorts, [{ column: 'name', direction: 'descending' }], 'onSortChange reports the public column id');
+    await act(async () => container.querySelector('.muxui-table__row').click());
+    assert.deepEqual(selections, [['name']], 'onSelectionChange reports the public row id');
+    await render({ selectedIds: ['name'], onRowAction: (row) => actions.push(row?.id) });
+    assert.equal(container.querySelector('.muxui-table__row').getAttribute('aria-selected'), 'true', 'selectedIds takes the public row id');
+    await render({ selectionMode: 'none', onRowAction: (row) => actions.push(row?.id) });
+    await act(async () => container.querySelector('.muxui-table__row').click());
+    assert.deepEqual(actions, ['name'], 'onRowAction reports the row the application wrote');
+  } finally {
+    await act(async () => root.unmount());
+    env.restore();
+  }
 });
 
 test('R1.3 ToggleButtonGroup bounds IDs and Toolbar keeps child-owned state', async () => {
@@ -2856,7 +2897,7 @@ test('R1.3 Tree hands React no unkeyed children to warn about', () => {
     }));
     console.log(JSON.stringify(logged));
   `;
-  const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: resolve(import.meta.dirname, '..'), encoding: 'utf8' });
+  const run = runChild(process.execPath, ['--input-type=module', '-e', script], { cwd: resolve(import.meta.dirname, '..'), encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(JSON.parse(run.stdout), []);
 });

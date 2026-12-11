@@ -1,4 +1,4 @@
-import { compilePureTokenGraph, cssDeclaration, validatePureLiteral } from './core.mjs';
+import { compilePureTokenGraph, cssDeclaration, cssName, cssValue, mixColor, validatePureLiteral } from './core.mjs';
 import { BLACKEN_WEIGHT, NAMED_SHADES, NEUTRAL_SHADES, blackenHex, generatePalette, generateMonochromePalette, getApcaContrast, getContrastRatio as contrastRatio } from './scale-palette.mjs';
 export { NAMED_SHADES, NEUTRAL_SHADES, randomScaleBaseColor } from './scale-palette.mjs';
 export { getApcaContrast as getScaleApcaContrast, getContrastRatio as getScaleContrastRatio } from './scale-palette.mjs';
@@ -13,7 +13,7 @@ export { getApcaContrast as getScaleApcaContrast, getContrastRatio as getScaleCo
 // The token contract version this module accepts. The package must not import the
 // canonical theme (it is not packed), so authoring.test.mjs asserts this equals
 // catalog/tokens/default-theme.json's tokenContractVersion.
-const TOKEN_CONTRACT_VERSION = '8.0.0';
+const TOKEN_CONTRACT_VERSION = '9.0.0';
 const DOCUMENT_KEYS = ['schema', 'id', 'source', 'tokenContractVersion', 'modes', 'overrides', 'scale'];
 const MODE_AXES = ['colorScheme', 'contrast', 'motion', 'density', 'direction'];
 const SCALE_KEYS = ['mode', 'presetId', 'namedColor', 'neutralColor', 'whiteAnchor', 'contrastPivot', 'contrastAlgorithm', 'curvature'];
@@ -25,6 +25,16 @@ const CONTRAST_PIVOTS = Object.freeze([5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 10
 const CONTRAST_ALGORITHMS = Object.freeze(['wcag2-endpoint-v1', 'apca-endpoint-v1']);
 // A foreground is safe at WCAG 4.5:1 or APCA |Lc| 60.
 const SAFE_CONTRAST_SCORE = Object.freeze({ 'wcag2-endpoint-v1': 4.5, 'apca-endpoint-v1': 60 });
+// A composed surface may differ from its solid step by this much per channel (0 to 255).
+const SURFACE_DRIFT_LIMIT = 2;
+// A translucent surface layer keeps at least this much of what is under it showing through.
+const SURFACE_LAYER_MAX_WEIGHT = 0.9;
+// A layer stays a tint only within this many 0..255 steps of its solid colour per channel, else it is the solid step.
+// 12 keeps every shipped layer whose nearest tint is recognisably its own colour (the widest, Monochrome Mauve's dark
+// track, is 10.7 off); a saturated monochrome dark track keeps its contrast only in a grey tint 32 to 61 off, and a page
+// colour no neutral tint can reach leaves raised and subtle far off and out of order, so those stay solid instead.
+const SURFACE_LAYER_MATCH_LIMIT = 12;
+const TRANSPARENT = '#00000000';
 
 function isRecord(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function assertRecord(value, path) { if (!isRecord(value)) throw new TypeError(`MUXUI_THEME_OBJECT_INVALID: ${path}`); }
@@ -91,7 +101,7 @@ function assertSourceMetadata(source) {
   const invalid = (path) => { throw new TypeError(`MUXUI_THEME_SOURCE_METADATA_INVALID: ${path}`); };
   const { scale, fonts, typography } = source.theme;
   if (!isRecord(scale) || !isRecord(fonts) || !isRecord(typography?.roles)) invalid('theme');
-  assertKeys(scale, ['algorithm', 'namedShades', 'neutralShades', 'defaults', 'standardPresets', 'monochromePresets', 'radius', 'contrast'], 'theme.scale');
+  assertKeys(scale, ['algorithm', 'namedShades', 'neutralShades', 'defaults', 'standardPresets', 'monochromePresets', 'radius', 'contrast', 'surfaces'], 'theme.scale');
   if (scale.algorithm !== 'muxui-oklch-v2'
     || !sameValue(scale.namedShades, NAMED_SHADES)
     || !sameValue(scale.neutralShades, NEUTRAL_SHADES)) invalid('theme.scale.shades');
@@ -105,6 +115,7 @@ function assertSourceMetadata(source) {
     || contrast.defaultPivot !== 'auto' || contrast.foregrounds !== 'per-shade'
     || !sameValue(contrast.pivots, CONTRAST_PIVOTS)) invalid('theme.scale.contrast');
   assertKeys(contrast, ['algorithms', 'defaultAlgorithm', 'defaultPivot', 'pivots', 'foregrounds'], 'theme.scale.contrast');
+  assertScaleSurfaces(source);
   if (!isRecord(scale.defaults)) invalid('theme.scale.defaults');
   assertKeys(scale.defaults, ['standard', 'monochrome'], 'theme.scale.defaults');
   for (const [key, mode, references] of [
@@ -142,7 +153,7 @@ function assertSourceMetadata(source) {
     if (typeof font.provenance.repository !== 'string' || !font.provenance.repository
       || typeof font.provenance.revision !== 'string' || !/^[a-f0-9]{40}$/u.test(font.provenance.revision)) invalid(`theme.fonts.${role}.provenance`);
   }
-  const typographyRoles = ['display', 'heading', 'title', 'label', 'body', 'mono', 'expressive'];
+  const typographyRoles = ['display', 'heading', 'title', 'label', 'strong', 'body', 'mono', 'expressive'];
   const variantTypes = { fontSize: ['dimension', 'px'], fontWeight: ['number', 'unitless'], lineHeight: ['number', 'unitless'], letterSpacing: ['string', 'string'] };
   assertKeys(typography, ['roles'], 'theme.typography');
   assertKeys(typography.roles, typographyRoles, 'theme.typography.roles');
@@ -159,6 +170,53 @@ function assertSourceMetadata(source) {
         const token = source.tokens[variant[key]];
         if (token?.type !== type || token.unit !== unit) invalid(`theme.typography.roles.${role}.variants.${name}.${key}`);
       }
+    }
+  }
+}
+
+/**
+ * Check a source's Scale surface table against its tokens: the page colour, tints, solids and layers name colour tokens,
+ * each layer is a tint over transparent in each scheme, and each layer's opaque token is that tint at the same weight over
+ * the page colour in every branch. Every compiler that reads a source with a Scale block runs it.
+ *
+ * @param {object} source a token source whose `theme.scale` is present
+ */
+export function assertScaleSurfaces(source) {
+  const invalid = (path) => { throw new TypeError(`MUXUI_THEME_SOURCE_METADATA_INVALID: ${path}`); };
+  const { scale } = source.theme;
+  const surfaces = scale?.surfaces;
+  const colorToken = (id) => source.tokens[id]?.type === 'color';
+  if (!isRecord(surfaces) || !colorToken(surfaces.ground) || !Array.isArray(surfaces.tints) || surfaces.tints.length === 0
+    || !surfaces.tints.every(colorToken) || !isRecord(surfaces.solids) || !isRecord(surfaces.layers)) invalid('theme.scale.surfaces');
+  assertKeys(surfaces, ['ground', 'tints', 'solids', 'layers'], 'theme.scale.surfaces');
+  for (const [id, steps] of Object.entries(surfaces.solids)) {
+    if (!colorToken(id) || !isRecord(steps) || Object.keys(steps).length === 0) invalid('theme.scale.surfaces.solids');
+    assertKeys(steps, ['light', 'dark'], `theme.scale.surfaces.solids.${id}`);
+    if (!Object.values(steps).every(colorToken)) invalid(`theme.scale.surfaces.solids.${id}`);
+  }
+  // Each layer's opaque token is a token of its own that no other surface table, the ground or another layer names.
+  const opaques = Object.values(surfaces.layers).flatMap((steps) => (isRecord(steps) && steps.opaque !== undefined ? [steps.opaque] : []));
+  const claimed = [surfaces.ground, ...Object.keys(surfaces.solids), ...Object.keys(surfaces.layers)];
+  if (new Set(opaques).size !== opaques.length || opaques.some((id) => !colorToken(id) || claimed.includes(id))) invalid('theme.scale.surfaces.layers');
+  for (const [id, steps] of Object.entries(surfaces.layers)) {
+    if (!colorToken(id) || Object.hasOwn(surfaces.solids, id) || !isRecord(steps)) invalid('theme.scale.surfaces.layers');
+    assertKeys(steps, ['light', 'dark', 'contrastFloor', 'opaque'], `theme.scale.surfaces.layers.${id}`);
+    if (steps.contrastFloor !== undefined && steps.contrastFloor !== true) invalid(`theme.scale.surfaces.layers.${id}`);
+    for (const colorScheme of ['light', 'dark']) {
+      // The token's own recipe in each scheme is a tint over transparent, so a palette fit can only change its tint and weight.
+      const { mix } = source.tokens[id].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[id];
+      if (!colorToken(steps[colorScheme]) || mix?.color !== TRANSPARENT || !colorToken(mix.token)) invalid(`theme.scale.surfaces.layers.${id}`);
+    }
+    if (steps.opaque === undefined) continue;
+    // The opaque token has the layer's mode branches, in any order, and its base and every branch are the layer's tint
+    // at the same weight over the ground, never a recipe of its own.
+    const layer = source.tokens[id];
+    const opaque = source.tokens[steps.opaque];
+    const modeKeys = Object.keys(layer.modes ?? {});
+    if (!sameValue(Object.keys(opaque.modes ?? {}).sort(), [...modeKeys].sort())) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
+    for (const [branch, opaqueBranch] of [[layer, opaque], ...modeKeys.map((key) => [layer.modes[key], opaque.modes[key]])]) {
+      if (branch.mix?.color !== TRANSPARENT || opaqueBranch.alias !== undefined || opaqueBranch.value !== undefined
+        || !sameValue(opaqueBranch.mix, { ...branch.mix, color: surfaces.ground })) invalid(`theme.scale.surfaces.layers.${id}.opaque`);
     }
   }
 }
@@ -217,12 +275,38 @@ export function validateThemeAuthoringDocument(document, { source } = {}) {
   for (const [id, token] of Object.entries(tokens)) {
     if (token.overridePolicy === 'fixed' && Object.hasOwn(document.overrides, id) && !generated?.[id]) throw new TypeError(`MUXUI_THEME_FIXED_TOKEN: ${id}`);
   }
+  // A layer's opaque token is always derived from the layer, so a document overrides the layer instead.
+  for (const { opaque } of Object.values(source.theme.scale.surfaces.layers)) {
+    if (opaque !== undefined && Object.hasOwn(document.overrides, opaque)) throw new TypeError(`MUXUI_THEME_DERIVED_TOKEN: ${opaque}`);
+  }
   compilePureTokenGraph(source, {
     overrides: document.overrides,
     allowReferenceOverrides: (id) => generated !== null && Object.hasOwn(generated, id),
     fail: (code, message) => { throw new TypeError(`${code}: ${message}`); },
   });
+  assertGroundAcyclic(source, document.overrides);
   return document;
+}
+
+/*
+ * The composed surfaces are fitted over the page colour, so a page colour that reads one, through any reference in any
+ * mode, is circular. The token graph cannot see it, since the surfaces read the page colour only once they are fitted,
+ * so it is refused here with the graph's own cycle code, naming the path back to the page colour.
+ */
+function assertGroundAcyclic(source, overrides) {
+  const { ground, solids, layers } = source.theme.scale.surfaces;
+  const composed = new Set([...Object.keys(solids), ...Object.entries(layers).flatMap(([id, { opaque }]) => (opaque === undefined ? [id] : [id, opaque]))]);
+  const references = (branch) => [branch.alias, branch.mix?.token, branch.mix?.color, branch.formula?.token].filter((id) => typeof id === 'string' && TOKEN_REFERENCE.test(id));
+  const visited = new Set();
+  const walk = (id, path) => {
+    if (composed.has(id)) throw new TypeError(`MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: ${[...path, id, ground].join(' -> ')}`);
+    if (visited.has(id)) return;
+    visited.add(id);
+    const definition = source.tokens[id];
+    const branches = Object.hasOwn(overrides, id) ? [overrides[id]] : [definition, ...Object.values(definition.modes ?? {})];
+    for (const next of branches.flatMap(references)) walk(next, [...path, id]);
+  };
+  walk(ground, []);
 }
 
 export function serializeThemeAuthoringDocument(document, options) {
@@ -283,6 +367,174 @@ function modePalettes(named, neutral) {
     named: named.map(({ shade }, index) => ({ shade, hex: named[named.length - 1 - index].hex })),
     neutral: neutral.map(({ shade }, index) => ({ shade, hex: index === 0 ? blackened : neutral[neutral.length - index].hex })),
   };
+}
+
+function channels(hex) { return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)); }
+function hexChannels(hex) { return [...channels(hex), hex.length === 9 ? Number.parseInt(hex.slice(7, 9), 16) / 255 : 1]; }
+const TOKEN_REFERENCE = /^(?:reference|semantic|component)\./u;
+
+/**
+ * A compiled colour token as the browser composes it: nested srgb mixes are
+ * followed without rounding between them, as color-mix keeps fractional
+ * channels. Returns [red, green, blue] on 0..255 and alpha on 0..1.
+ *
+ * @param {Record<string, { value: string, mix?: { token: string, color: string, weight: number } }>} tokens compiled tokens
+ * @param {string} id
+ */
+export function composedChannels(tokens, id) {
+  const { value, mix } = tokens[id];
+  if (!mix) return hexChannels(value);
+  const left = composedChannels(tokens, mix.token);
+  const right = TOKEN_REFERENCE.test(mix.color) ? composedChannels(tokens, mix.color) : hexChannels(mix.color);
+  const { weight } = mix;
+  // Premultiplied, as mixColor and color-mix do; two opaque colours stay exactly opaque.
+  const alpha = left[3] === 1 && right[3] === 1 ? 1 : left[3] * weight + right[3] * (1 - weight);
+  const mixed = [0, 1, 2].map((index) => alpha === 0 ? 0 : (left[index] * left[3] * weight + right[index] * right[3] * (1 - weight)) / alpha);
+  return [...mixed, alpha];
+}
+
+// WCAG 2 contrast between two opaque colours given as unrounded 0..255 channels.
+function channelContrast(left, right) {
+  const luminance = (color) => [0.2126, 0.7152, 0.0722].reduce((sum, factor, index) => {
+    const channel = color[index] / 255;
+    return sum + factor * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  const [lighter, darker] = [luminance(left), luminance(right)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * Fit one composed surface: the tint and weight (in thousandths, at most
+ * `maxWeight`, a number from 0 to 1 floored to thousandths) whose srgb mix over the ground lands nearest the solid colour, by
+ * the largest channel difference, measured unrounded. Ties keep the smaller
+ * total difference, then the earlier tint, then the lower weight. Only an opaque
+ * tint over an opaque ground is a candidate, so the mix is always opaque; the
+ * same tint at the same weight over transparent composites to the same colour
+ * on the ground. With `minContrast`, only a mix with at least that WCAG contrast
+ * against the ground is a candidate. Returns null when no tint qualifies.
+ *
+ * @param {{ ground: number[], solid: string, tints: Record<string, number[]>, maxWeight?: number, minContrast?: number }} colors ground and tints as `composedChannels` gives them; the solid an opaque hex; tints keyed by token id
+ */
+export function fitScaleSurface({ ground, solid, tints, maxWeight = 1, minContrast }) {
+  if (typeof maxWeight !== 'number' || !Number.isFinite(maxWeight) || maxWeight < 0 || maxWeight > 1) throw new TypeError('MUXUI_THEME_NUMBER_INVALID: maxWeight');
+  // Weights are searched in thousandths, so the cap is the last thousandth at or under it. A product can round up to the
+  // next thousandth (0.11699999999999999 * 1000 is 117), so a step past the cap steps back.
+  const scaled = Math.floor(maxWeight * 1000);
+  const cap = scaled / 1000 > maxWeight ? scaled - 1 : scaled;
+  if (ground[3] !== 1) return null;
+  const solidChannels = channels(solid);
+  let best = null;
+  for (const [tint, tintChannels] of Object.entries(tints)) {
+    if (tintChannels[3] !== 1) continue;
+    // The best weight lies between the channels' exact weights; search that window only.
+    const exact = [0, 1, 2].flatMap((index) => tintChannels[index] === ground[index] ? [] : [(solidChannels[index] - ground[index]) / (tintChannels[index] - ground[index])]);
+    if (exact.length === 0) continue;
+    // A contrast floor can push the weight anywhere up to the cap, so it searches the whole range.
+    const high = minContrast === undefined ? Math.min(cap, Math.ceil((Math.max(...exact) + 0.01) * 1000)) : cap;
+    // A tint on the far side of the ground from the solid only reaches it at a negative weight, which is no mix.
+    if (high < 0) continue;
+    const from = minContrast === undefined ? Math.max(0, Math.floor((Math.min(...exact) - 0.01) * 1000)) : 0;
+    // A window wholly past a cap below 1 searches the cap alone; uncapped, a tint that only reaches past 1 is no candidate.
+    const low = cap < 1000 ? Math.min(high, from) : from;
+    for (let step = low; step <= high; step += 1) {
+      const weight = step / 1000;
+      const mixed = [0, 1, 2].map((index) => tintChannels[index] * weight + ground[index] * (1 - weight));
+      if (minContrast !== undefined && channelContrast(mixed, ground) < minContrast) continue;
+      const differences = mixed.map((value, index) => Math.abs(value - solidChannels[index]));
+      const drift = Math.max(...differences);
+      const total = differences[0] + differences[1] + differences[2];
+      if (!best || drift < best.drift || (drift === best.drift && total < best.total)) best = { tint, weight, mixed, drift, total };
+    }
+  }
+  if (!best) return null;
+  const hex = `#${best.mixed.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
+  return { tint: best.tint, weight: best.weight, hex, drift: best.drift };
+}
+
+/*
+ * Each surface in `theme.scale.surfaces.solids` is the page colour with a
+ * neutral tint over it, fitted to the solid step it stands for in this
+ * palette. A surface no opaque tint can reach within SURFACE_DRIFT_LIMIT, any
+ * surface over a translucent page colour, and a scheme a surface does not list
+ * keep the source's own alias, which is that solid step.
+ *
+ * Each surface in `theme.scale.surfaces.layers` is one tint over transparent,
+ * so it tints whatever it sits on. Its tint is one of the scale tints or the
+ * source recipe's own, at the weight (at most SURFACE_LAYER_MAX_WEIGHT) whose
+ * composite on the page colour lands nearest its step. A layer marked
+ * `contrastFloor` (the track) also keeps at least its step's contrast against
+ * the page colour: where the nearest fit falls short, it takes the nearest fit
+ * that reaches it. A layer is a tint only within SURFACE_LAYER_MATCH_LIMIT of its
+ * colour; where no tint qualifies, or the page colour is translucent, it is the
+ * solid step itself.
+ *
+ * Only fitted surfaces are returned. A palette whose page colour, tints, steps
+ * and layer tints all equal the source's returns nothing, so it keeps the
+ * source's own definitions exactly. Surfaces neither table lists, such as hover
+ * and pressed, always keep the source's own definition.
+ */
+function composedSurfaces(source, overrides, colorScheme) {
+  const { ground, tints, solids, layers } = source.theme.scale.surfaces;
+  const layerTint = (id) => (source.tokens[id].modes?.[`colorScheme.${colorScheme}`] ?? source.tokens[id]).mix.token;
+  const steps = [...Object.values(solids), ...Object.values(layers)].flatMap((step) => step[colorScheme] ?? []);
+  const { tokens } = compilePureTokenGraph(source, { modes: { colorScheme }, overrides, allowReferenceOverrides: true });
+  const { tokens: sourceTokens } = compilePureTokenGraph(source, { modes: { colorScheme } });
+  if ([ground, ...tints, ...steps, ...Object.keys(layers).map(layerTint)].every((id) => sameValue(composedChannels(tokens, id), composedChannels(sourceTokens, id)))) return {};
+  const groundChannels = composedChannels(tokens, ground);
+  const channelsOf = (ids) => Object.fromEntries([...new Set(ids)].map((id) => [id, composedChannels(tokens, id)]));
+  const tintChannels = channelsOf(tints);
+  const output = {};
+  for (const [id, step] of Object.entries(solids)) {
+    if (step[colorScheme] === undefined) continue;
+    const fit = fitScaleSurface({ ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: tintChannels });
+    if (fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1) output[id] = { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } };
+  }
+  for (const [id, step] of Object.entries(layers)) {
+    const request = { ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: channelsOf([...tints, layerTint(id)]), maxWeight: SURFACE_LAYER_MAX_WEIGHT };
+    let fit = fitScaleSurface(request);
+    if (fit && step.contrastFloor) {
+      const floor = channelContrast(channels(request.solid), groundChannels);
+      const mixed = [0, 1, 2].map((index) => request.tints[fit.tint][index] * fit.weight + groundChannels[index] * (1 - fit.weight));
+      if (channelContrast(mixed, groundChannels) < floor) fit = fitScaleSurface({ ...request, minContrast: floor });
+    }
+    // A weight of 0 is no tint at all, so it counts as none.
+    output[id] = fit && fit.weight > 0 && fit.drift <= SURFACE_LAYER_MATCH_LIMIT
+      ? { ...typedColor(mixColor(tokens[fit.tint].value, TRANSPARENT, fit.weight)), mix: { space: 'srgb', token: fit.tint, color: TRANSPARENT, weight: fit.weight } }
+      // The solid step itself, as an opaque composed surface paints it: at weight 1 the ground does not show.
+      : { ...typedColor(request.solid), mix: { space: 'srgb', token: step[colorScheme], color: ground, weight: 1 } };
+    if (step.opaque !== undefined) output[step.opaque] = opaqueLayer({ ...tokens, [id]: output[id] }, id, ground);
+  }
+  return output;
+}
+
+/*
+ * A layer's opaque token: what the layer paints over the page colour, as one colour. An opaque tint over transparent is
+ * the same tint at the same weight over the page colour; an opaque layer (its solid step, or a document's opaque colour)
+ * keeps its own recipe; any other colour a document gives the layer is composited onto the page colour. `tokens` holds the
+ * layer as `id`, as composedChannels reads it.
+ */
+function opaqueLayer(tokens, id, ground) {
+  const { value, mix } = tokens[id];
+  if (mix?.color === TRANSPARENT && composedChannels(tokens, mix.token)[3] === 1) {
+    return { ...typedColor(mixColor(tokens[mix.token].value, tokens[ground].value, mix.weight)), mix: { ...mix, color: ground } };
+  }
+  const layer = composedChannels(tokens, id);
+  if (layer[3] === 1) return { ...typedColor(value), ...(mix ? { mix: structuredClone(mix) } : {}) };
+  // Source over: the layer at its alpha on the page colour, rounded once.
+  const page = composedChannels(tokens, ground);
+  const alpha = layer[3] + page[3] * (1 - layer[3]);
+  const composite = [0, 1, 2].map((index) => (alpha === 0 ? 0 : (layer[index] * layer[3] + page[index] * page[3] * (1 - layer[3])) / alpha));
+  const encoded = [...composite, alpha * 255].map((channel) => Math.round(channel).toString(16).padStart(2, '0'));
+  return typedColor(`#${encoded.slice(0, alpha === 1 ? 3 : 4).join('')}`);
+}
+
+// Where a document sets a layer itself, its opaque token follows that value rather than the fitted one.
+function documentOpaqueLayers(source, overrides, assigned, options) {
+  const { ground, layers } = source.theme.scale.surfaces;
+  const set = Object.entries(layers).filter(([id, { opaque }]) => opaque !== undefined && Object.hasOwn(assigned, id));
+  if (set.length === 0) return {};
+  const { tokens } = compilePureTokenGraph(source, { ...options, overrides });
+  return Object.fromEntries(set.map(([id, { opaque }]) => [opaque, opaqueLayer(tokens, id, ground)]));
 }
 
 export function generateScaleTheme(inputs) {
@@ -352,6 +604,8 @@ export function generateScaleTheme(inputs) {
     if (!light.safe) diagnostics.push(unsafeForeground(token, shade, light, options));
     if (!dark.safe) diagnostics.push(unsafeForeground(token, shade, dark, { ...options, colorScheme: 'dark' }));
   });
+  // Surfaces stay out of `assignments`: a document need not record them, and its own value wins.
+  const surfacesByMode = { light: composedSurfaces(source, assignments, 'light'), dark: composedSurfaces(source, darkAssignments, 'dark') };
   return {
     mode,
     presetId: inputs.presetId,
@@ -359,6 +613,7 @@ export function generateScaleTheme(inputs) {
     assignments,
     overrides: assignments,
     assignmentsByMode: { light: assignments, dark: darkAssignments },
+    surfacesByMode,
     radius: { curvature, unit: 'rem', base: radiusBase, multipliers: radiusMultipliers },
     contrast: { algorithm, pivot, foregrounds },
     diagnostics,
@@ -399,17 +654,21 @@ export function compileThemeAuthoringDocument(document, { source, target = 'web.
   const selectedModes = selectModes(document, source, modes);
   const diagnostics = generated?.diagnostics.filter(({ colorScheme = 'light' }) => colorScheme === selectedModes.colorScheme) ?? [];
   const scaleOverrides = generated?.assignmentsByMode?.[selectedModes.colorScheme] ?? generated?.assignments ?? {};
-  const overrides = generated === null ? document.overrides : {
+  const assigned = generated === null ? document.overrides : {
     ...document.overrides,
     ...Object.fromEntries(Object.keys(generated.assignments).map((id) => [id, scaleOverrides[id] ?? document.overrides[id]])),
   };
-  const graph = compilePureTokenGraph(source, {
+  // Surfaces are fitted to the theme's own steps, Scale or not, and sit under the document's overrides;
+  // every other generated value sits over them.
+  const fitted = { ...composedSurfaces(source, assigned, selectedModes.colorScheme), ...assigned };
+  const options = {
     modes: selectedModes,
     responsive,
-    overrides,
     allowReferenceOverrides: (id) => generated !== null && Object.hasOwn(generated.assignments, id),
     fail: (code, message) => { throw new TypeError(`${code}: ${message}`); },
-  });
+  };
+  const overrides = { ...fitted, ...documentOpaqueLayers(source, fitted, assigned, options) };
+  const graph = compilePureTokenGraph(source, { ...options, overrides });
   const tokens = graph.tokens;
   if (target === 'web.css') return { css: `${selector} {\n${Object.values(tokens).sort((left, right) => left.id.localeCompare(right.id)).map((token) => cssDeclaration(token, graph.dependencies)).join('\n')}\n}`, tokens, modes: graph.modes, diagnostics };
   const native = nativeTheme(tokens, target, rootFontSizePx);
@@ -475,5 +734,99 @@ export function compileScalePresetTheme({ source, collection = 'standard', prese
     document: Object.freeze(document),
     generated,
     compiled,
+  });
+}
+
+// The four blocks of a theme stylesheet: colour scheme by contrast. A scope without a scheme of its own follows the scheme
+// around it. The light blocks match a scope that is not dark; the dark blocks sit in one dark @scope, up to the next nested
+// scheme, and match the dark scope itself and every scope in it without a scheme, where they win over the light blocks by
+// scope proximity at equal specificity. The scheme conditions are in :where(), so a consumer's later rule that names the
+// scope with any further condition outranks both.
+const STYLESHEET_STATES = Object.freeze([
+  ['light', 'standard', ":where(:not([data-muxui-color-scheme='dark'])):not([data-muxui-contrast='more'])"],
+  ['light', 'more', ":where(:not([data-muxui-color-scheme='dark']))[data-muxui-contrast='more']"],
+  ['dark', 'standard', ":where(:scope, :not([data-muxui-color-scheme])):not([data-muxui-contrast='more'])"],
+  ['dark', 'more', ":where(:scope, :not([data-muxui-color-scheme]))[data-muxui-contrast='more']"],
+]);
+const STYLESHEET_DARK_SCOPE = "@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme])";
+const STYLESHEET_SCOPE = /^(?::root|\[data-muxui-theme='[a-z0-9]+(?:-[a-z0-9]+)*'\]|(?:\.[a-z][a-z0-9_-]*)+)$/u;
+const STYLESHEET_LAYER_ORDER = '@layer muxui.tokens, muxui.components, muxui.utilities;';
+
+// Every token that reads a seed, directly or through others, in any of the graphs.
+function dependentClosure(seeds, graphs) {
+  const dependents = new Map();
+  for (const graph of graphs) {
+    for (const [id, dependencies] of Object.entries(graph.dependencies)) {
+      for (const dependency of dependencies) dependents.set(dependency, [...(dependents.get(dependency) ?? []), id]);
+    }
+  }
+  const closure = new Set(seeds);
+  const pending = [...closure];
+  while (pending.length > 0) {
+    for (const dependent of dependents.get(pending.pop()) ?? []) {
+      if (!closure.has(dependent)) { closure.add(dependent); pending.push(dependent); }
+    }
+  }
+  return closure;
+}
+
+/**
+ * Compile one theme document into the stylesheet Mux ships for a preset: four
+ * blocks in `@layer muxui.tokens` under `scope`, light and dark by standard
+ * and more contrast, with values resolved, so the scope paints the theme on
+ * its own. The two dark blocks sit in a dark `@scope`, so a scope without a
+ * scheme of its own follows the scheme around it. The blocks declare every token that differs from the default theme
+ * in any of the four (a colour, a radius, a weight), every colour the
+ * document's Scale inputs assign, and every token that reads one of those.
+ * A token that a motion, density, direction or responsive block changes is
+ * refused rather than frozen at one value.
+ * `scope` defaults to `[data-muxui-theme='<slug>']` from the document id.
+ * Returns the layered `css`, the bare `body` of four blocks, the declared
+ * `tokenIds` and the compiler's `diagnostics` for every state.
+ *
+ * @param {object} document a `muxui-theme-authoring-v1` document
+ * @param {{ source: object, scope?: string }} options the canonical token source; the selector the blocks scope to
+ */
+export function compileThemeStylesheet(document, { source, scope } = {}) {
+  validateThemeAuthoringDocument(document, { source });
+  const selector = scope ?? `[data-muxui-theme='${document.id.slice('muxui:theme:'.length)}']`;
+  if (typeof selector !== 'string' || !STYLESHEET_SCOPE.test(selector)) throw new TypeError('MUXUI_THEME_STYLESHEET_SCOPE_INVALID');
+  const fluid = Object.keys(document.overrides).filter((id) => document.overrides[id].fluid !== undefined);
+  if (fluid.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${fluid.join(',')}`);
+  const states = STYLESHEET_STATES.map(([colorScheme, contrast, suffix]) => ({
+    suffix,
+    defaults: compilePureTokenGraph(source, { modes: { colorScheme, contrast } }),
+    ...compileThemeAuthoringDocument(document, { source, modes: { colorScheme, contrast } }),
+  }));
+  // The default theme in every other mode value and responsive: what styles.css's mode blocks declare.
+  const { modeAxes, defaultModes } = source.theme;
+  const modeGraphs = [
+    ...['motion', 'density', 'direction'].flatMap((axis) => modeAxes[axis].filter((value) => value !== defaultModes[axis])
+      .map((value) => compilePureTokenGraph(source, { modes: { [axis]: value } }))),
+    compilePureTokenGraph(source, { responsive: true }),
+  ];
+  const base = states[0].defaults.tokens;
+  const modeBound = new Set(Object.keys(base).filter((id) => modeGraphs.some(({ tokens }) => cssValue(tokens[id]) !== cssValue(base[id]))));
+  const generated = document.scale === undefined ? null : generateScaleTheme({ source, ...document.scale });
+  const seeds = [
+    ...Object.keys(generated?.assignments ?? {}).filter((id) => source.tokens[id]?.type === 'color'),
+    ...Object.keys(base).filter((id) => states.some(({ tokens, defaults }) => cssValue(tokens[id]) !== cssValue(defaults.tokens[id]))),
+  ];
+  const tokenIds = [...dependentClosure(seeds, [...states.map(({ defaults }) => defaults), ...modeGraphs])].sort((left, right) => left.localeCompare(right));
+  // A token the document sets is hidden in a mode block even where it equals the default, which the seeds leave out.
+  const hidden = [...new Set([...Object.keys(document.overrides), ...tokenIds])].filter((id) => modeBound.has(id)).sort((left, right) => left.localeCompare(right));
+  if (hidden.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_MODE_HIDDEN: ${hidden.join(',')}`);
+  // A transition is several declarations, which this one-declaration-per-token form cannot carry.
+  const unsupported = tokenIds.filter((id) => source.tokens[id].type === 'transition');
+  if (unsupported.length > 0) throw new TypeError(`MUXUI_THEME_STYLESHEET_TOKEN_UNSUPPORTED: ${unsupported.join(',')}`);
+  const blocks = states.map(({ suffix, tokens }) => `${selector}${suffix} {\n${tokenIds.map((id) => `  ${cssName(id)}: ${cssValue(tokens[id])};`).join('\n')}\n}`);
+  const dark = blocks.slice(2).join('\n\n').replace(/^(?=.)/gmu, '  ');
+  const body = `${blocks.slice(0, 2).join('\n\n')}\n\n${STYLESHEET_DARK_SCOPE} {\n${dark}\n}`;
+  const diagnostics = [...new Map(states.flatMap(({ diagnostics: found }) => found).map((entry) => [JSON.stringify(entry), entry])).values()];
+  return Object.freeze({
+    css: `${STYLESHEET_LAYER_ORDER}\n\n@layer muxui.tokens {\n${body}\n}\n`,
+    body,
+    tokenIds: Object.freeze(tokenIds),
+    diagnostics: Object.freeze(diagnostics),
   });
 }

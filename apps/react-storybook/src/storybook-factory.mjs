@@ -1,6 +1,8 @@
 import React from 'react';
+import { useArgs } from 'storybook/preview-api';
 import { StorybookThemeContext } from './storybook-theme.mjs';
 import * as MuxUI from '@muxui/react';
+import { MUXUI_THEME_PRESETS } from '@muxui/react/themes';
 import { Markdown } from '../../../packages/react/generated/markdown.js';
 import { TextEditor } from '../../../packages/react/generated/text-editor.js';
 import buttonApi from '../../../packages/react/api/button.json' with { type: 'json' };
@@ -63,7 +65,7 @@ const BOOLEAN_PROPS = new Set([
   'defaultExpanded', 'defaultOpen', 'defaultSelected', 'disabled', 'dismissable',
   'expanded', 'external', 'invalid', 'indeterminate', 'open', 'pending', 'readOnly', 'required',
   'showTextWhileLoading', 'lineNumbers', 'copyable', 'wrap', 'streaming', 'sourcesExpanded', 'defaultSourcesExpanded', 'multiple',
-  'shouldCloseOnSelect',
+  'shouldCloseOnSelect', 'random', 'defaultRandom',
 ]);
 
 const ARRAY_PROPS = new Set([
@@ -107,6 +109,7 @@ const CONTROLLED_DEFAULT_PAIRS = Object.freeze([
   ['value', 'defaultValue'],
   ['sourcesExpanded', 'defaultSourcesExpanded'],
   ['selectedModel', 'defaultSelectedModel'],
+  ['random', 'defaultRandom'],
 ]);
 
 const UNCONTROLLED_PROPS = new Map(CONTROLLED_DEFAULT_PAIRS);
@@ -437,7 +440,7 @@ function sampleControlledValue(binding, family, controlled, uncontrolled, source
   if (controlled === 'selectedKey') return (sourceArgs.items ?? LIGHTBOX_SAMPLE_ITEMS)[0]?.key;
   if (controlled === 'selectedKeys') return family === 'TagSelect' ? new Set([TAG_SELECT_SAMPLE_ITEMS[0].id]) : new Set();
   if (controlled === 'sizes') return { main: 60, side: 40 };
-  if (controlled === 'open' || controlled === 'checked' || controlled === 'collapsed' || controlled === 'expanded' || controlled === 'selected') return false;
+  if (controlled === 'open' || controlled === 'checked' || controlled === 'collapsed' || controlled === 'expanded' || controlled === 'selected' || controlled === 'random') return false;
   if (controlled === 'selectedId') return 'Melbourne';
   if (controlled.endsWith('Ids')) return [];
   if (controlled !== 'value') return undefined;
@@ -450,6 +453,7 @@ function sampleControlledValue(binding, family, controlled, uncontrolled, source
   if (family === 'NumberField') return 2;
   if (family === 'Slider') return 60;
   if (family === 'TextEditor') return TEXT_EDITOR_SAMPLE_DOCUMENT;
+  if (family === 'ThemePicker') return MUXUI_THEME_PRESETS[0].id;
   return '';
 }
 
@@ -515,10 +519,19 @@ export function isLifecycleState(family, state) {
   return Object.hasOwn(LIFECYCLE_ATTRIBUTES, state) || family === 'Dialog' && state === 'open';
 }
 
+/**
+ * Whether the binding's placement places an overlay, so the Placement row shows it at top. A placement whose values are not
+ * the overlay placements, such as Banner's page and inline, is no overlay geometry.
+ */
+function placesOverlay(binding) {
+  const api = storyApi(binding);
+  const values = api.propDetails?.placement?.enum;
+  return api.props.includes('placement') && (values === undefined || values.every((value) => PLACEMENTS.includes(value)));
+}
+
 function stateVariantNames(binding, family) {
   const names = [...binding.states];
-  const props = new Set(storyApi(binding).props);
-  if (props.has('placement')) names.push('placement');
+  if (placesOverlay(binding)) names.push('placement');
   if (family === 'DropZone') names.push('dragging');
   if (family === 'Link') names.push('no-href', 'empty-href');
   if (family === 'TagGroup') names.push('removable');
@@ -701,7 +714,7 @@ function stateIsSupported(binding, state, family) {
     case 'empty':
       return props.has('items') || props.has('rows') || family === 'SearchField' && props.has('value');
     case 'placement':
-      return props.has('placement');
+      return placesOverlay(binding);
     case 'vertical':
       return props.has('orientation');
     case 'horizontal':
@@ -888,7 +901,7 @@ function applyStateArgs(args, binding, state, family, preserveExplicit = false) 
       if (props.has('rows')) args.rows = [];
       break;
     case 'placement':
-      if (props.has('placement')) args.placement = 'top';
+      if (placesOverlay(binding)) args.placement = 'top';
       // Only the triggered popup has a placement, so the Menu row opens it.
       if (family === 'Menu' && canSupplyStateValue(args, props, 'open', preserveExplicit)) args.open = true;
       break;
@@ -1410,7 +1423,7 @@ function CommandPalettePreview({
           ))),
           palette.filteredCommands.length === 0 ? e(MuxUI.CommandPalette.Empty, null, 'No matching commands') : null,
         ),
-        e(MuxUI.CommandPalette.Close, null, 'Close'),
+        e(MuxUI.CommandPalette.Close),
       ),
     ),
   );
@@ -1444,8 +1457,19 @@ Object.assign(ADAPTERS, {
   // Badge owns its tone, variant and label; the adapter gives it an icon and a short role as its text.
   Badge: ({ children, ...args }) => e(MuxUI.Badge, { ...args, icon: args.icon ?? e(SidebarSpecimenIcon) }, fallback(children, 'Moderator')),
   // The message is the children. The adapter always shows the dismiss button and gives the notice an icon, a title, an action
-  // when none is passed and a link, so every part renders.
-  Banner: ({ actions, ...args }) => e(MuxUI.Banner, {
+  // when none is passed and a link, so every part renders. Inline takes no link, colour or centring, so those page-only args are
+  // left out and its action is a Button node.
+  Banner: ({ actions, ...args }) => args.placement === 'inline' ? e(MuxUI.Banner, {
+    placement: 'inline',
+    role: args.role,
+    tone: args.tone,
+    title: fallback(args.title, 'Saved'),
+    icon: fallback(args.icon, e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('circle', { cx: 12, cy: 12, r: 10 }), e('path', { d: 'M12 16v-4M12 8h.01' }))),
+    actions: e(MuxUI.Button, { size: 'sm', variant: 'neutral' }, 'Undo'),
+    dismissible: true,
+    dismissLabel: args.dismissLabel,
+    onDismiss: args.onDismiss,
+  }, 'Your changes are saved. They show on your profile now.') : e(MuxUI.Banner, {
     ...args,
     title: fallback(args.title, 'Planned maintenance'),
     icon: fallback(args.icon, e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('circle', { cx: 12, cy: 12, r: 10 }), e('path', { d: 'M12 16v-4M12 8h.01' }))),
@@ -1596,8 +1620,8 @@ Object.assign(ADAPTERS, {
     ...args,
     size: args.size === 'xs' && ['display', 'heading', 'title'].includes(args.variant) ? 'sm' : args.size,
   }, 'Manage your profile details.'),
-  // The picker is named by its default, and the stories show the Random option the page can turn on.
-  ThemePicker: (args) => e(MuxUI.ThemePicker, { ...args, random: args.random ?? true }),
+  // The picker is named by its default, and the stories show the Random toggle, which onRandomChange turns on.
+  ThemePicker: (args) => e(MuxUI.ThemePicker, { ...args, onRandomChange: args.onRandomChange ?? (() => {}) }),
   Resizable: ({ defaultSizes, ...args }) => e(MuxUI.Resizable, { ...args, ...(args.sizes === undefined ? { defaultSizes: defaultSizes ?? { main: 60, side: 40 } } : {}) },
     e(MuxUI.ResizablePanel, { id: 'main' }, 'Main'),
     e(MuxUI.ResizableHandle, { id: 'main-side', before: 'main', after: 'side', 'aria-label': 'Resize panels' }),
@@ -2024,6 +2048,7 @@ function eventForControlledProp(controlled, family) {
   if (controlled === 'query') return 'queryChange';
   if (controlled === 'mode') return 'modeChange';
   if (controlled === 'sizes') return 'sizesChange';
+  if (controlled === 'random') return 'randomChange';
   if (controlled === 'selectedId') return 'select';
   return 'change';
 }
@@ -2038,11 +2063,81 @@ function controlledValueFromEvent(controlled, payload) {
   return value;
 }
 
-function ControlledHarness({ record, args }) {
+// JSON data, which Controls can show and send back unchanged.
+const isArgData = (value) => value === null || ['string', 'number', 'boolean'].includes(typeof value)
+  || (Array.isArray(value) ? value.every(isArgData) : typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype && Object.values(value).every(isArgData));
+
+/** A controlled value as a story arg: a Set as an array of its members, other JSON data as it is, anything else undefined. */
+function controlledArgValue(value) {
+  const data = value instanceof Set ? [...value] : value;
+  return isArgData(data) ? data : undefined;
+}
+
+/**
+ * A controlled arg as its prop: `setProps` names the Set-typed props, whose args are arrays. Anything else the object
+ * control can send is no selection and becomes an empty Set: `{}` from its "Set object" button, and `null`, a number, a
+ * boolean or a string from its raw editor. `takesAll` keeps the string 'all' for the one prop that takes it, MultiSelect's.
+ */
+function controlledPropValue(name, value, setProps, takesAll) {
+  if (!setProps.has(name) || value === undefined || value instanceof Set) return value;
+  if (Array.isArray(value)) return new Set(value);
+  return takesAll && value === 'all' ? value : new Set();
+}
+
+/**
+ * The Controlled story keeps its controlled values in step with the story's args both ways. A value the component reports
+ * shows at once and is written to the args with `updateArgs` (useArgs's, from the story function), so Controls and the URL
+ * show it. An arg that changed since the last args, as from Controls, replaces the shown value, unless it is one this
+ * harness wrote and has since superseded: arg updates come back later than the component reports them, and an update
+ * for one prop can still carry another's arg from before its pending write.
+ */
+function ControlledHarness({ record, args, setProps = new Set(), updateArgs }) {
   const theme = React.useContext(StorybookThemeContext);
-  const [values, setValues] = React.useState(() => controlledStoryArgsForBinding(record.binding, record.family,
-    record.family === 'ColorModeToggle' || record.family === 'ColorModePicker' ? { ...args, mode: args.mode ?? args.defaultMode ?? theme?.scheme ?? 'light' } : args));
   const controlledPairs = controlledDefaultPairsForBinding(record.binding);
+  const [values, setValues] = React.useState(() => {
+    const initial = controlledStoryArgsForBinding(record.binding, record.family,
+      record.family === 'ColorModeToggle' || record.family === 'ColorModePicker' ? { ...args, mode: args.mode ?? args.defaultMode ?? theme?.scheme ?? 'light' } : args);
+    for (const { controlled } of controlledPairs) initial[controlled] = controlledPropValue(controlled, initial[controlled], setProps, record.family === 'MultiSelect');
+    return initial;
+  });
+  // Per controlled prop, the args this harness wrote that have not come back yet, oldest first, and the last arg seen,
+  // as serialized values.
+  const written = React.useRef({});
+  const seen = React.useRef(null);
+  seen.current ??= Object.fromEntries(controlledPairs.map(({ controlled }) => [controlled, serializableEventValue(args[controlled])]));
+  const shown = React.useRef(values);
+  shown.current = values;
+  // The args last rendered, for an event handler made before them.
+  const latestArgs = React.useRef(args);
+  // Runs for each new args object, which Storybook makes for every update, even one that only echoes a write.
+  React.useLayoutEffect(() => {
+    latestArgs.current = args;
+    const changed = {};
+    for (const { controlled } of controlledPairs) {
+      if (args[controlled] === undefined) continue;
+      const key = serializableEventValue(args[controlled]);
+      if (key === seen.current[controlled]) {
+        // Storybook may render only the last of several updates; args back in step leave no write pending.
+        if (key === serializableEventValue(shown.current[controlled])) written.current[controlled] = [];
+        continue;
+      }
+      seen.current[controlled] = key;
+      const pending = written.current[controlled] ?? [];
+      const echo = pending.indexOf(key);
+      // Storybook renders only the newest args of updates that arrive while a render is pending, so an echo that matches
+      // the shown value means every write so far has landed, even when the same value was written more than once.
+      if (echo >= 0 && key === serializableEventValue(shown.current[controlled])) written.current[controlled] = [];
+      else if (echo >= 0) pending.splice(0, echo + 1);
+      else {
+        written.current[controlled] = [];
+        changed[controlled] = controlledPropValue(controlled, args[controlled], setProps, record.family === 'MultiSelect');
+      }
+    }
+    setValues((previous) => {
+      const next = Object.entries(changed).filter(([name, value]) => serializableEventValue(value) !== serializableEventValue(previous[name]));
+      return next.length > 0 ? { ...previous, ...Object.fromEntries(next) } : previous;
+    });
+  }, [args]);
   const eventArgs = { ...values };
   for (const { controlled } of controlledPairs) {
     const channel = eventForControlledProp(controlled, record.family);
@@ -2051,7 +2146,16 @@ function ControlledHarness({ record, args }) {
     eventArgs[prop] = (...payload) => {
       supplied?.(...payload);
       const next = controlledValueFromEvent(controlled, payload);
-      if (next !== undefined) setValues((previous) => ({ ...previous, [controlled]: next }));
+      if (next === undefined) return;
+      setValues((previous) => ({ ...previous, [controlled]: next }));
+      const arg = controlledArgValue(next);
+      if (!updateArgs || arg === undefined) return;
+      const key = serializableEventValue(arg);
+      const pending = written.current[controlled] ??= [];
+      // Nothing to write when the args already hold it and no write is on its way.
+      if (pending.length === 0 && key === serializableEventValue(latestArgs.current[controlled])) return;
+      pending.push(key);
+      updateArgs({ [controlled]: arg });
     };
   }
   const valuesToShow = Object.fromEntries(controlledPairs.map(({ controlled }) => [controlled, values[controlled]]));
@@ -2185,7 +2289,7 @@ const reactFiberKey = (node) => Object.keys(node).find((key) => key.startsWith('
  * The elements of this story that match `selector`: those inside its host, and those its React tree renders elsewhere (an overlay
  * portaled to the document body or a theme scope). Not `document` wholesale: a second host, or another story's overlay, on the same
  * page is not this story's. A portaled node is the story's when its fiber's ancestry passes through the host's fiber (the portal
- * carries the React parent, which the DOM does not). React Aria 1.20 can hand a story its own portal container
+ * carries the React parent, which the DOM does not). React Aria can hand a story its own portal container
  * (`UNSAFE_PortalProvider` of `react-aria`), but the app does not declare that package, and `createPortal(..., document.body)`
  * would escape it.
  */
@@ -2268,6 +2372,7 @@ export const NOT_OBSERVED_IN_CANVAS = Object.freeze({
   Input: Object.freeze({ 'data-muxui-state-empty': Object.freeze(['no-writer-found']) }),
   ListBox: Object.freeze({ 'data-muxui-state-empty': Object.freeze(['not-reached', 'The list carries it only when it has no items.']) }),
   Markdown: Object.freeze({ 'data-muxui-state-invalid': Object.freeze(['spelled-differently', 'The root carries data-muxui-markdown-error with the failure code.']) }),
+  Menu: Object.freeze({ 'data-muxui-state-selected': Object.freeze(['not-reached', 'A checked item of a checkable list carries it; this canvas composes plain action items.']) }),
   MultiSelect: Object.freeze({
     'data-muxui-state-empty': Object.freeze(['not-reached', 'The option list carries it when empty, and the list is in the closed popup.']),
     'data-muxui-state-selected': Object.freeze(['not-reached', 'A selected option carries it, and the options are in the closed popup.']),
@@ -2400,7 +2505,10 @@ function AnatomyHarness({ record, args }) {
       // One sidebar whose list is a named landmark: the nav part, once, so no landmark name repeats on the canvas.
       ? e('div', { style: { blockSize: '6rem' } }, e(MuxUI.Sidebar.Root, { 'aria-label': 'Landmark specimen' },
         e(MuxUI.Sidebar.NavList, { navLabel: 'Specimen navigation' }, e(MuxUI.Sidebar.NavItem, { href: '#specimen' }, 'Specimen'))))
-      : null;
+      : record.family === 'Banner'
+        // Only an inline Banner carries data-muxui-placement, and the matrix rows are page Banners.
+        ? renderFamily('Banner', { ...anatomyArgs, placement: 'inline' })
+        : null;
   const content = [
     renderStateCoverage(record, anatomyArgs),
     anatomySupport,
@@ -2750,8 +2858,12 @@ const BROWSER_PROOF_PLANS = {
   },
   Separator: async ({ canvasElement }) => {
     const root = browserProofElement(canvasElement, '.muxui-separator', 'Separator');
-    assertBrowser(root.getAttribute('role') === 'separator', 'separator role');
-    assertBrowser(root.getAttribute('aria-orientation') === 'horizontal' || root.classList.contains('muxui-separator--horizontal'), 'separator orientation');
+    // A horizontal Separator is an hr, a separator by its tag, so it carries no role or aria-orientation; a separator
+    // with no aria-orientation is horizontal.
+    const role = root.getAttribute('role') ?? (root.localName === 'hr' ? 'separator' : null);
+    assertBrowser(role === 'separator', 'separator role');
+    const orientation = root.getAttribute('aria-orientation') ?? 'horizontal';
+    assertBrowser(root.classList.contains(`muxui-separator--${orientation}`), 'separator orientation');
   },
   ToggleButton: activationPlan('ToggleButton', '.muxui-toggle-button', 'change'),
   Autocomplete: async ({ canvasElement }) => {
@@ -3075,11 +3187,16 @@ export function createAnatomyStory(record) {
 export function createControlledStory(record) {
   const args = controlledStoryArgsForBinding(record.binding, record.family);
   if (record.family === 'ColorModeToggle' || record.family === 'ColorModePicker') delete args.mode;
+  // A Set-typed prop's arg is an array, which Controls can show and send back.
+  const setProps = new Set(Object.keys(args).filter((name) => args[name] instanceof Set));
+  for (const name of setProps) args[name] = [...args[name]];
   return {
     name: 'Controlled',
     args,
     argTypes: argTypesForBinding(record.binding, record.typed),
-    render: (args) => e(ControlledHarness, { record, args }),
+    // Storybook renders a story with its context, where its hooks work. A test that calls render(args) alone gets a
+    // harness that keeps its values to itself.
+    render: (args, context) => e(ControlledHarness, { record, args, setProps, updateArgs: context ? useArgs()[1] : undefined }),
   };
 }
 

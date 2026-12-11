@@ -60,7 +60,6 @@
           { "token": "semantic.control.size-md", "requirement": "required" },
           { "token": "semantic.control.size-lg", "requirement": "required" },
           { "token": "semantic.shape.pill-radius", "requirement": "required" },
-          { "token": "semantic.surface.subtle", "requirement": "required" },
           { "token": "semantic.typography.label-font-family", "requirement": "required" }
         ]
       },

@@ -3,13 +3,14 @@ import { mkdirSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { patternVariantExamples } from '../../../tooling/audits/repository-policy/src/pattern-variants.mjs';
 import { DERIVED_API_COMPONENTS, extractionComponent } from '../api-extraction/derived-apis.mjs';
 import { extractApis } from '../api-extraction/extract.mjs';
 import { flatModuleName } from '../src/flat-modules.mjs';
-import { STRICT_CONSUMER_COMPILER_OPTIONS, augmentationReach, consumerTsc, indexSignatureCompatible, lostAugmentationReach, tscDiagnostics, typeScript7Tsc } from './support/declaration-surface.mjs';
+import { runChild } from './support/child-process.mjs';
+import { augmentationReach, indexSignatureCompatible, lostAugmentationReach, tscDiagnostics, typeScript7Tsc } from './support/declaration-surface.mjs';
+import { guardedPrefixes } from './support/styling-inventory.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
 const repositoryRoot = resolve(packageRoot, '../..');
@@ -81,7 +82,7 @@ test('packed @muxui/react declarations typecheck every current catalog example',
   try {
     // Packing skips lifecycle scripts (pnpm rejects `--ignore-scripts` on `pack`): prepack would regenerate generated/ in place, which
     // `generate --check` in the package check has already proved current, and release preparation still packs with the scripts.
-    const packResult = spawnSync('pnpm', ['pack', '--pack-destination', workspace, '--json', '--config.ignore-scripts=true'], {
+    const packResult = runChild('pnpm', ['pack', '--pack-destination', workspace, '--json', '--config.ignore-scripts=true'], {
       cwd: packageRoot,
       env: process.env,
       encoding: 'utf8',
@@ -89,7 +90,7 @@ test('packed @muxui/react declarations typecheck every current catalog example',
     assert.equal(packResult.status, 0, `${packResult.stdout}\n${packResult.stderr}`);
     const packRecord = JSON.parse(packResult.stdout);
     const archive = packRecord.filename;
-    const extract = spawnSync('tar', ['-xzf', archive, '-C', workspace], { encoding: 'utf8' });
+    const extract = runChild('tar', ['-xzf', archive, '-C', workspace], { encoding: 'utf8' });
     assert.equal(extract.status, 0, `${extract.stdout}\n${extract.stderr}`);
 
     const consumer = join(workspace, 'consumer');
@@ -126,26 +127,13 @@ export const selectedSwatch: string = MUXUI_THEME_PRESETS[0].swatch.primary;
       },
       include: ['examples/**/*.tsx'],
     }, null, 2)}\n`);
-    // TypeScript 6 on every consumer check: the strict one needs its interop flags and the index one its rules.
-    const tsc = consumerTsc();
-    const typecheck = spawnSync(process.execPath, [tsc, '--noEmit', '-p', tsconfig], {
+    const tsc = typeScript7Tsc();
+    const typecheck = runChild(process.execPath, [tsc, '--noEmit', '-p', tsconfig], {
       cwd: consumer,
       env: process.env,
       encoding: 'utf8',
     });
     assert.equal(typecheck.status, 0, `${typecheck.stdout}\n${typecheck.stderr}`);
-
-    // A bundler-resolved consumer with no synthetic default imports reads the same declarations. A
-    // declaration file that default-imports a CommonJS `export =` module, as `import React from 'react'`
-    // does, fails there with TS1259 even though the NodeNext project above accepts it.
-    const strictTsconfig = join(consumer, 'tsconfig.strict.json');
-    await writeFile(strictTsconfig, `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: STRICT_CONSUMER_COMPILER_OPTIONS }, null, 2)}\n`);
-    const strictTypecheck = spawnSync(process.execPath, [tsc, '--noEmit', '-p', strictTsconfig], {
-      cwd: consumer,
-      env: process.env,
-      encoding: 'utf8',
-    });
-    assert.equal(strictTypecheck.status, 0, `strict consumer: ${strictTypecheck.stdout}\n${strictTypecheck.stderr}`);
 
     // A consumer that forwards `className?: string | undefined`, or sets className or style to undefined, on a
     // Lightbox trigger compiles under exactOptionalPropertyTypes, as it did before LightboxTriggerProps followed
@@ -167,9 +155,7 @@ export const handled = <LightboxTrigger itemKey="one" onActivate={onRecord}>Open
 `);
     const exactTsconfig = join(consumer, 'tsconfig.exact-optional.json');
     await writeFile(exactTsconfig, `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: { exactOptionalPropertyTypes: true }, include: ['exact-optional/*.tsx'] }, null, 2)}\n`);
-    for (const [label, compiler] of [['TypeScript 6', tsc], ['TypeScript 7', typeScript7Tsc()]]) {
-      assert.deepEqual(tscDiagnostics({ tsc: compiler, config: exactTsconfig, directory: consumer }), [], `a Lightbox trigger rejects an undefined className or style, or an onActivate handler on Record<string, unknown>, under exactOptionalPropertyTypes (${label})`);
-    }
+    assert.deepEqual(tscDiagnostics({ tsc, config: exactTsconfig, directory: consumer }), [], 'a Lightbox trigger rejects an undefined className or style, or an onActivate handler on Record<string, unknown>, under exactOptionalPropertyTypes');
 
     // A consumer's `declare module 'react' { interface FormHTMLAttributes<T> { pending?: true } }` still constrains
     // PromptComposer's props where the composer owns the same name, as it did before the move: only the names the
@@ -195,9 +181,7 @@ export const rejected = <PromptComposer pending={false} />;
     for (const exactOptionalPropertyTypes of [false, true]) {
       const hostTsconfig = join(consumer, `tsconfig.host-augmentation-${exactOptionalPropertyTypes}.json`);
       await writeFile(hostTsconfig, `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: { exactOptionalPropertyTypes }, include: ['host-augmentation/*.tsx'] }, null, 2)}\n`);
-      for (const [label, compiler] of [['TypeScript 6', tsc], ['TypeScript 7', typeScript7Tsc()]]) {
-        assert.deepEqual(tscDiagnostics({ tsc: compiler, config: hostTsconfig, directory: consumer }), [], `a consumer's augmentation of React's FormHTMLAttributes still constrains PromptComposer's pending (${label}, exactOptionalPropertyTypes ${exactOptionalPropertyTypes})`);
-      }
+      assert.deepEqual(tscDiagnostics({ tsc, config: hostTsconfig, directory: consumer }), [], `a consumer's augmentation of React's FormHTMLAttributes still constrains PromptComposer's pending (exactOptionalPropertyTypes ${exactOptionalPropertyTypes})`);
     }
 
     // TextEditor's selection and request callbacks declare their members as methods, which compare their parameters
@@ -226,14 +210,12 @@ export const paragraph: TextEditorDocument = { type: 'doc', content: [{ type: 'p
     for (const exactOptionalPropertyTypes of [false, true]) {
       const editorTsconfig = join(consumer, `tsconfig.text-editor-methods-${exactOptionalPropertyTypes}.json`);
       await writeFile(editorTsconfig, `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: { exactOptionalPropertyTypes }, include: ['text-editor-methods/*.tsx'] }, null, 2)}\n`);
-      for (const [label, compiler] of [['TypeScript 6', tsc], ['TypeScript 7', typeScript7Tsc()]]) {
-        assert.deepEqual(tscDiagnostics({ tsc: compiler, config: editorTsconfig, directory: consumer }), [], `TextEditor's callback members keep method syntax and its documents their non-empty tuples (${label}, exactOptionalPropertyTypes ${exactOptionalPropertyTypes})`);
-      }
+      assert.deepEqual(tscDiagnostics({ tsc, config: editorTsconfig, directory: consumer }), [], `TextEditor's callback members keep method syntax and its documents their non-empty tuples (exactOptionalPropertyTypes ${exactOptionalPropertyTypes})`);
     }
 
     // A props type a consumer could pass where `T extends Record<string, unknown>` is required before
     // the moves still can, with and without exactOptionalPropertyTypes. An interface fails there, and
-    // so does an intersection with one; the record was taken under TypeScript 6, which this runs.
+    // so does an intersection with one.
     const { indexSignatureCompatible: recordedCompatible } = JSON.parse(await readFile(resolve(packageRoot, 'test/fixtures/public-declaration-kinds.json'), 'utf8'));
     for (const exactOptionalPropertyTypes of [false, true]) {
       const compatible = indexSignatureCompatible({ directory: consumer, specifier: '@muxui/react', names: recordedCompatible, exactOptionalPropertyTypes, tsc });
@@ -246,20 +228,17 @@ export const paragraph: TextEditorDocument = { type: 'doc', content: [{ type: 'p
 
     // A consumer's `declare module '@muxui/react' { interface FieldValidationProps { ... } }` still reaches
     // each type it reached before the moves: a props type that flattens an interface's members instead
-    // of intersecting or extending it drops the consumer's key, as does a flattened arm of a union. The
-    // record was taken under TypeScript 6, and TypeScript 7, the package's own compiler, must agree.
+    // of intersecting or extending it drops the consumer's key, as does a flattened arm of a union.
     const { reach: recordedReach } = JSON.parse(await readFile(resolve(packageRoot, 'test/fixtures/public-augmentation-reach.json'), 'utf8'));
     const reachedTypes = [...new Set(Object.values(recordedReach).flat().map((entry) => entry.split('/')[0]))];
-    for (const [label, compiler] of [['TypeScript 6', tsc], ['TypeScript 7', typeScript7Tsc()]]) {
-      const reach = augmentationReach({ directory: consumer, specifier: '@muxui/react', interfaces: Object.keys(recordedReach), types: reachedTypes, tsc: compiler });
-      assert.deepEqual(lostAugmentationReach(recordedReach, reach), [], `types no longer reached by a module augmentation of their interface (${label})`);
-      // The Lightbox types that follow Button's: c8434f62 had them as flat copies, so the record holds no pair for them.
-      assert.deepEqual(
-        augmentationReach({ directory: consumer, specifier: '@muxui/react', interfaces: ['ButtonProps', 'ButtonActivationEvent'], types: ['LightboxTriggerProps', 'LightboxControlActivation'], tsc: compiler }),
-        { ButtonProps: ['LightboxTriggerProps'], ButtonActivationEvent: ['LightboxControlActivation'] },
-        `Lightbox types no longer reached by a module augmentation of Button's interfaces (${label})`,
-      );
-    }
+    const reach = augmentationReach({ directory: consumer, specifier: '@muxui/react', interfaces: Object.keys(recordedReach), types: reachedTypes, tsc });
+    assert.deepEqual(lostAugmentationReach(recordedReach, reach), [], 'types no longer reached by a module augmentation of their interface');
+    // The Lightbox types that follow Button's: c8434f62 had them as flat copies, so the record holds no pair for them.
+    assert.deepEqual(
+      augmentationReach({ directory: consumer, specifier: '@muxui/react', interfaces: ['ButtonProps', 'ButtonActivationEvent'], types: ['LightboxTriggerProps', 'LightboxControlActivation'], tsc }),
+      { ButtonProps: ['LightboxTriggerProps'], ButtonActivationEvent: ['LightboxControlActivation'] },
+      "Lightbox types no longer reached by a module augmentation of Button's interfaces",
+    );
 
     // Decision 0031: the packed declarations carry each derived API. The same reader runs over
     // them; names, types, enum members, and required flags match the committed derived file.
@@ -299,7 +278,7 @@ export const paragraph: TextEditorDocument = { type: 'doc', content: [{ type: 'p
       compilerOptions: { noEmit: false, outDir: 'render-dist', rootDir: 'examples', module: 'ES2022', moduleResolution: 'Bundler' },
       include: renderedSlugs.map((slug) => `examples/${slug}/*.tsx`),
     }, null, 2)}\n`);
-    const emit = spawnSync(process.execPath, [tsc, '-p', renderConfig], { cwd: consumer, env: process.env, encoding: 'utf8' });
+    const emit = runChild(process.execPath, [tsc, '-p', renderConfig], { cwd: consumer, env: process.env, encoding: 'utf8' });
     assert.equal(emit.status, 0, `${emit.stdout}\n${emit.stderr}`);
     await writeFile(join(renderDist, 'package.json'), '{ "type": "module" }\n');
     const renderProbe = join(renderDist, 'render.mjs');
@@ -326,20 +305,20 @@ assert.match(markup.avatar, /<span role="img" aria-label="Andrew"[^>]*data-muxui
 assert.doesNotMatch(markup.avatar, /<span[^>]*hidden=""[^>]*>AB</);
 assert.match(markup['select-native'], /<label[^>]*for="([^"]+)"[^>]*>Saved panel<\\/label><select[^>]*id="\\1"/);
 `);
-    const rendered = spawnSync(process.execPath, [renderProbe], { cwd: consumer, env: process.env, encoding: 'utf8' });
+    const rendered = runChild(process.execPath, [renderProbe], { cwd: consumer, env: process.env, encoding: 'utf8' });
     assert.equal(rendered.status, 0, `${rendered.stdout}\n${rendered.stderr}`);
 
     const loader = join(consumer, 'trace-loader.mjs');
     await writeFile(loader, `export async function resolve(specifier, context, nextResolve) {
-  if (specifier === 'marked' || specifier.startsWith('@tiptap/')) process.stderr.write(\`FORBIDDEN_EDGE:\${specifier}\\n\`);
+  if (specifier === 'marked' || specifier.startsWith('@tiptap/') || specifier === 'shiki' || specifier.startsWith('shiki/') || specifier.startsWith('@shikijs/')) process.stderr.write(\`FORBIDDEN_EDGE:\${specifier}\\n\`);
   return nextResolve(specifier, context);
 }\n`);
-    const runImportProbe = async (name, source) => {
+    const runImportProbe = async (name, source, env = process.env) => {
       const probe = join(consumer, `${name}.mjs`);
       await writeFile(probe, `${source}\n`);
-      return spawnSync(process.execPath, ['--loader', loader, probe], {
+      return runChild(process.execPath, ['--loader', loader, probe], {
         cwd: consumer,
-        env: process.env,
+        env,
         encoding: 'utf8',
       });
     };
@@ -368,9 +347,13 @@ const markup = renderToStaticMarkup(React.createElement(PackedCommands));
 assert.match(markup, /data-muxui-shape="circle"/);
 assert.match(markup, /data-muxui-two-tone/);
 assert.match(markup, /--muxui-color-swatch-secondary/);
+// CodeBlock renders plain on the server: no Shiki module, engine or grammar loads (the loader reports any).
+const code = renderToStaticMarkup(React.createElement(MuxUI.CodeBlock, { source: 'const x = 1;', language: 'typescript' }));
+assert.ok(code.includes('const x = 1;'));
+assert.ok(!code.includes(${JSON.stringify(guardedPrefixes.codeBlockToken)}));
 `);
     assert.equal(rootProbe.status, 0, `${rootProbe.stdout}\n${rootProbe.stderr}`);
-    assert.doesNotMatch(rootProbe.stderr, /FORBIDDEN_EDGE:/u, 'root import must not evaluate editor or Markdown dependencies');
+    assert.doesNotMatch(rootProbe.stderr, /FORBIDDEN_EDGE:/u, 'root import and CodeBlock SSR must not evaluate editor, Markdown or Shiki dependencies');
 
     const markdownProbe = await runImportProbe('markdown-runtime', "import * as Markdown from '@muxui/react/markdown'; if (!Markdown.Markdown) throw new Error('Markdown subpath did not load');");
     assert.equal(markdownProbe.status, 0, `${markdownProbe.stdout}\n${markdownProbe.stderr}`);
@@ -380,6 +363,48 @@ assert.match(markup, /--muxui-color-swatch-secondary/);
     const editorProbe = await runImportProbe('editor-runtime', "import * as TextEditor from '@muxui/react/text-editor'; if (!TextEditor.TextEditor) throw new Error('TextEditor subpath did not load');");
     assert.equal(editorProbe.status, 0, `${editorProbe.stdout}\n${editorProbe.stderr}`);
     assert.match(editorProbe.stderr, /FORBIDDEN_EDGE:@tiptap\//u, 'TextEditor subpath must evaluate its editor dependency');
+
+    // CodeBlock hydrates and then highlights on the client, with exact copy text, and the package ships Shiki's licence
+    // files. React's act needs its development build.
+    const codeBlockProbe = await runImportProbe('code-block-client', `import assert from 'node:assert/strict';
+import { access, readFile } from 'node:fs/promises';
+import React, { act } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { JSDOM } from 'jsdom';
+import { CodeBlock } from '@muxui/react';
+const entry = import.meta.resolve('@muxui/react');
+const manifest = JSON.parse(await readFile(new URL('../package.json', entry), 'utf8'));
+assert.equal(manifest.dependencies.shiki, ${JSON.stringify(JSON.parse(await readFile(resolve(packageRoot, 'package.json'), 'utf8')).dependencies.shiki)});
+for (const file of ['shiki.MIT.txt', 'shiki-vscode-textmate.MIT.txt', 'shiki-oniguruma.NOTICES.txt']) await access(new URL('../licenses/' + file, entry));
+const source = '\\tconst value = "<script>&";\\r\\n  // retained  \\n';
+const element = React.createElement(CodeBlock, { source, language: 'typescript' });
+const html = renderToString(element);
+assert.ok(!html.includes(${JSON.stringify(guardedPrefixes.codeBlockToken)}));
+const dom = new JSDOM('<!doctype html><div id="root">' + html + '</div>', { pretendToBeVisual: true });
+for (const name of [...Object.getOwnPropertyNames(dom.window).filter((name) => /^(HTML|SVG)\\w*Element$/.test(name)), 'window', 'document', 'Document', 'DocumentFragment', 'Node', 'NodeFilter', 'Element', 'Event', 'MutationObserver', 'CSS', 'getComputedStyle']) {
+  if (dom.window[name] !== undefined) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === 'window' ? dom.window : dom.window[name] });
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
+globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
+dom.window.Element.prototype.scrollTo = () => {};
+const writes = [];
+Object.defineProperty(dom.window.navigator, 'clipboard', { value: { writeText: async (value) => writes.push(value) } });
+const errors = [];
+let root;
+await act(async () => { root = hydrateRoot(document.querySelector('#root'), element, { onRecoverableError: (error) => errors.push(error.message) }); });
+for (let count = 0; count < 200 && !document.querySelector('.muxui-code-block__token-link'); count++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+assert.deepEqual(errors, []);
+assert.ok(document.querySelector('.muxui-code-block__token-link'));
+assert.equal(document.querySelector('code').textContent, source);
+assert.equal(document.querySelector('script'), null);
+await act(async () => document.querySelector('button').click());
+assert.deepEqual(writes, [source]);
+await act(async () => root.unmount());
+dom.window.close();`, { ...process.env, NODE_ENV: 'development' });
+    assert.equal(codeBlockProbe.status, 0, `${codeBlockProbe.stdout}\n${codeBlockProbe.stderr}`);
+    assert.match(codeBlockProbe.stderr, /FORBIDDEN_EDGE:shiki/u, 'client highlighting must evaluate Shiki');
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

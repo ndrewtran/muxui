@@ -17,9 +17,10 @@ const MANAGER_TOKEN_IDS = Object.freeze({
   contentStrong: 'semantic.content.strong',
   focusRing: 'semantic.focus.ring',
   overlayScrim: 'semantic.overlay.scrim',
-  surfaceSubtle: 'semantic.surface.subtle',
   surfaceCanvas: 'semantic.surface.canvas',
-  surfaceHover: 'semantic.surface.hover',
+  // semantic.surface.hover is translucent, but the manager chrome needs an opaque hover: Storybook's sidebar context
+  // menu button sits over the end of the row and uses this fill and glow to cover the item label. neutral-14 is the opaque step the translucent hover matches over the page.
+  surfaceHover: 'semantic.color.neutral-14',
   statusDanger: 'semantic.action.danger-background',
   statusSuccess: 'semantic.status.success',
   // The success surface is the same green in both modes, so its glyph stays dark.
@@ -64,10 +65,30 @@ function tokenValue(colorScheme, tokenId) {
   return token.value;
 }
 
+/** A `#rrggbb` or `#rrggbbaa` token value as channels 0 to 255, alpha included. */
+function channels(hex) {
+  const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/iu.exec(hex);
+  if (!match) throw new Error(`Mux UI Storybook theme colour is not hex: ${hex}`);
+  return [...match.slice(1, 4), match[4] ?? 'ff'].map((channel) => Number.parseInt(channel, 16));
+}
+
+/**
+ * semantic.surface.subtle is a translucent tint. The manager has no Mux UI page under it, only the browser's backing,
+ * which is white whatever the scheme, so the manager draws the tint over the scheme's page colour
+ * (semantic.surface.background) as one opaque colour: the colour the tint shows on a Mux UI page.
+ */
+function managerSubtle(colorScheme) {
+  const [red, green, blue, alpha] = channels(tokenValue(colorScheme, 'semantic.surface.subtle'));
+  const page = channels(tokenValue(colorScheme, 'semantic.surface.background'));
+  const opacity = alpha / 255;
+  return `#${[red, green, blue].map((channel, index) => Math.round(channel * opacity + page[index] * (1 - opacity)).toString(16).padStart(2, '0')).join('')}`;
+}
+
 function managerTokensFor(colorScheme) {
-  return Object.freeze(Object.fromEntries(
-    Object.entries(MANAGER_TOKEN_IDS).map(([name, tokenId]) => [name, tokenValue(colorScheme, tokenId)]),
-  ));
+  return Object.freeze({
+    ...Object.fromEntries(Object.entries(MANAGER_TOKEN_IDS).map(([name, tokenId]) => [name, tokenValue(colorScheme, tokenId)])),
+    surfaceSubtle: managerSubtle(colorScheme),
+  });
 }
 
 export function managerThemeCss() {
@@ -118,8 +139,12 @@ body,
   color: var(--muxui-storybook-content-strong);
 }
 
+/* Storybook paints a row's hover and selection on its ::before layer, over the
+   row's own background, so both layers take the same token. */
 #storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:hover,
-#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:focus-within {
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:focus-within,
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:hover::before,
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype]:focus-within::before {
   background: var(--muxui-storybook-surface-hover);
 }
 
@@ -265,6 +290,12 @@ body,
 #storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true']:focus-within {
   background: var(--muxui-storybook-action-background);
   color: var(--muxui-storybook-action-foreground);
+}
+
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true']::before,
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true']:hover::before,
+#storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true']:focus-within::before {
+  background: var(--muxui-storybook-action-background);
 }
 
 #storybook-sidebar-region .sidebar-item[data-ref-id='storybook_internal'][data-nodetype][data-selected='true'] svg[type] {
@@ -1406,9 +1437,14 @@ html:has(style[id^='addon-backgrounds']) .docs-story {
   background: var(--muxui-semantic-action-danger-background) !important;
 }
 
-.sb-errordisplay_main .sb-errordisplay_code,
-.sb-errordisplay_main .sb-errordisplay_code * {
+/* The code block paints the translucent hover surface once; its descendants stay clear so it does not stack. */
+.sb-errordisplay_main .sb-errordisplay_code {
   background: var(--muxui-semantic-surface-hover) !important;
+  color: var(--muxui-semantic-content-strong) !important;
+}
+
+.sb-errordisplay_main .sb-errordisplay_code * {
+  background: transparent !important;
   color: var(--muxui-semantic-content-strong) !important;
 }
 
@@ -1464,22 +1500,22 @@ html:has(style[id^='addon-backgrounds']) .docs-story {
 
 function paletteFor(colorScheme) {
   return Object.freeze({
-    appBg: tokenValue(colorScheme, 'semantic.surface.subtle'),
+    appBg: managerSubtle(colorScheme),
     appContentBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
-    appHoverBg: tokenValue(colorScheme, 'semantic.surface.hover'),
+    appHoverBg: tokenValue(colorScheme, MANAGER_TOKEN_IDS.surfaceHover),
     appPreviewBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
     appBorderColor: tokenValue(colorScheme, 'semantic.border.subtle'),
     appBorderRadius: tokenValue(colorScheme, 'semantic.shape.container-radius'),
-    barBg: tokenValue(colorScheme, 'semantic.surface.subtle'),
+    barBg: managerSubtle(colorScheme),
     barTextColor: tokenValue(colorScheme, 'semantic.content.muted'),
     barHoverColor: tokenValue(colorScheme, 'semantic.action.background'),
     barSelectedColor: tokenValue(colorScheme, 'semantic.action.background'),
     textColor: tokenValue(colorScheme, 'semantic.content.strong'),
     textInverseColor: tokenValue(colorScheme, 'semantic.content.inverse'),
     textMutedColor: tokenValue(colorScheme, 'semantic.content.muted'),
-    buttonBg: tokenValue(colorScheme, 'semantic.surface.subtle'),
+    buttonBg: managerSubtle(colorScheme),
     buttonBorder: tokenValue(colorScheme, 'semantic.border.default'),
-    booleanBg: tokenValue(colorScheme, 'semantic.surface.hover'),
+    booleanBg: tokenValue(colorScheme, MANAGER_TOKEN_IDS.surfaceHover),
     booleanSelectedBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
     inputBg: tokenValue(colorScheme, 'semantic.surface.canvas'),
     inputBorder: tokenValue(colorScheme, 'semantic.border.default'),

@@ -85,10 +85,12 @@ export function collectStorybookPaints({ tokens, scope = 'manager', canvasPaints
     const tokensById = new Map(Object.values(graph).map((token) => [token.id, token]));
     for (const token of Object.values(graph)) {
       if (token.type === 'color') {
-        canonical.set(normalize(token.value), token.id);
+        // The 30% neutral focus halo is a canonical shadow effect, not a palette colour: it is accepted on shadows only.
+        const colours = token.id === 'semantic.focus.neutral-halo' ? effects : canonical;
+        colours.set(normalize(token.value), token.id);
         // The token CSS generator emits mix tokens as color-mix(), which keeps
         // fractional channels that the compiled hex token value rounds away.
-        if (token.mix) canonical.set(normalize(tokenColorExpression(token, tokensById)), token.id);
+        if (token.mix) colours.set(normalize(tokenColorExpression(token, tokensById)), token.id);
       }
       if (token.type === 'effect' && token.value?.kind === 'shadow') {
         for (const layer of token.value.layers) {
@@ -97,14 +99,43 @@ export function collectStorybookPaints({ tokens, scope = 'manager', canvasPaints
       }
     }
 
-    // The authored 30% neutral focus glow is a canonical shadow effect, not a palette color.
-    for (const tokenId of ['semantic.focus.neutral-glow', 'semantic.color.neutral-60']) {
+    // Authored exception until the inline Banner's edge moves onto tokens (#542): banner.css draws it as the tone's icon
+    // colour at 20%, which no token holds. Keyed by tone, so only that tone's own edge is accepted (see bannerEdgeToken).
+    const bannerEdges = new Map();
+    for (const [tone, tokenId] of bannerEdgeIconTokens) {
       const token = graph[tokenId];
       if (token?.type === 'color') {
-        effects.set(normalize(`color-mix(in srgb, ${token.value} 30%, transparent)`), token.id);
+        bannerEdges.set(tone, { key: normalize(`color-mix(in srgb, ${tokenColorExpression(token, tokensById)} 20%, transparent)`), tokenId: token.id });
       }
     }
-    return { name, canonical, effects };
+    return { name, canonical, effects, bannerEdges };
+  }
+
+  // The icon token each tone's --muxui-banner-icon names in banner.css. Neutral is the base rule's default.
+  const bannerEdgeIconTokens = [
+    ['neutral', 'semantic.content.secondary'],
+    ['brand', 'component.taggroup.brand-foreground'],
+    ['success', 'component.taggroup.success-foreground'],
+    ['warning', 'component.taggroup.warning-foreground'],
+    ['danger', 'component.taggroup.error-foreground'],
+  ];
+
+  // The token behind an inline Banner's own border colour, when the colour is its tone's edge mix. Anything else is undefined.
+  function bannerEdgeToken(element, pseudo, property, key, sets) {
+    if (pseudo || !/^border-(?:top|right|bottom|left)-color$/u.test(property)) return undefined;
+    if (!element.matches('.muxui-banner[data-muxui-placement="inline"]')) return undefined;
+    // Banner always writes its tone, neutral included, so an element without one is not a Banner's edge.
+    const edge = sets.bannerEdges.get(element.getAttribute('data-muxui-tone'));
+    return edge?.key === key ? edge.tokenId : undefined;
+  }
+
+  // An Avatar's disc is its own text colour at 5% (supplemental/styles.css). When the disc is that mix of a token-backed text
+  // colour, this is the text colour's token. Anything else is undefined.
+  function avatarDiscToken(element, pseudo, property, key, sets) {
+    if (pseudo || property !== 'background-color' || !element.matches('.muxui-avatar')) return undefined;
+    const { color } = getComputedStyle(element);
+    const token = sets.canonical.get(normalize(color));
+    return token && normalize(`color-mix(in srgb, ${color} 5%, transparent)`) === key ? token : undefined;
   }
 
   const pageSets = canonicalSetsOf(tokens, 'page');
@@ -141,8 +172,12 @@ export function collectStorybookPaints({ tokens, scope = 'manager', canvasPaints
     }
     if (key.endsWith(',0')) return;
     const sets = setsFor(element);
-    const token = sets.canonical.get(key) ?? (/shadow/iu.test(property) ? sets.effects.get(key) : undefined);
-    const id = `${property}|${key}|${sets.name}`;
+    const owned = sets.canonical.get(key) ?? (/shadow/iu.test(property) ? sets.effects.get(key) : undefined);
+    const edge = owned ? undefined : bannerEdgeToken(element, pseudo, property, key, sets);
+    const disc = owned || edge ? undefined : avatarDiscToken(element, pseudo, property, key, sets);
+    const token = owned ?? edge ?? disc;
+    // A Banner edge or an Avatar disc is accepted per element, so it never shares an entry with the same colour painted elsewhere.
+    const id = `${property}|${key}|${sets.name}${edge ? '|banner-edge' : ''}${disc ? '|avatar-disc' : ''}`;
     const paint = paints.get(id) ?? { property, value, rgba: key, token, count: 0, examples: [] };
     paint.count += 1;
     if (paint.examples.length < 3) paint.examples.push(describe(element, pseudo));

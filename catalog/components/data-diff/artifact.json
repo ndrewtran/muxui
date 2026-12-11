@@ -71,7 +71,7 @@
         "Row pointer activation and native checkboxes toggle proposed changes. Select-all selects or clears enabled changes and exposes a mixed state for a partial selection. Domain onSelectionChange receives readonly string IDs in current row order; controlled input reports the requested selection without changing its rendered value. Native onSelect remains a host event.",
         "Selected removal/addition/update totals update in a polite status region. Apply is an explicit native type=button action and calls onApply with a fresh selected-ID array in current row order. The callback does not mutate records, perform writes, infer asynchronous fulfillment, or clear selection.",
         "pending and disabled gate row activation, checkboxes, select-all, and Apply. pending exposes aria-busy and Applying text supplied by caller state without a timer or animation. Apply is also disabled when there are zero selected changes or no onApply callback. applyLabel optionally overrides its complete non-pending label.",
-        "description defaults to Select changes to apply and an empty string omits it. Empty rows preserve column headings and display emptyMessage. Long scalar content wraps within cells; the table viewport contains horizontal overflow for narrow layouts. Leading selection checkboxes stay visible while scrolling; a selected-row edge remains separate from added/removed change backgrounds."
+        "description defaults to the dataDiffDescription label of MuxProvider, Select changes to apply, and an empty string omits it. Empty rows preserve column headings and display emptyMessage. Long scalar content wraps within cells; the table viewport contains horizontal overflow for narrow layouts. Leading selection checkboxes stay visible while scrolling; a selected-row edge remains separate from added/removed change backgrounds."
       ],
       "accessibility": [
         "Native table column headers and the first supplied data column's row headers remain semantic after the leading selection column. Accessible row labels and Added/Removed/Updated/Unchanged spoken prefixes supplement visible +, minus, and update markers.",
@@ -90,7 +90,7 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.surface.raised",
+            "token": "semantic.surface.raised-opaque",
             "requirement": "required"
           },
           {
@@ -126,7 +126,7 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.typography.label-weight",
+            "token": "semantic.typography.strong-font-weight",
             "requirement": "required"
           },
           {

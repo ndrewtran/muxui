@@ -6,9 +6,11 @@ import type { DialogTriggerProps as AriaDialogTriggerProps } from 'react-aria-co
 import XIcon from 'lucide-react/dist/esm/icons/x.mjs';
 import MenuIcon from 'lucide-react/dist/esm/icons/menu.mjs';
 import { IconButton } from './icon-button.ts';
-import { h, cx, nativePart } from './part-utils.ts';
+import { h, cx, nativePart, useIsomorphicLayoutEffect } from './part-utils.ts';
 import type { PartProps } from './part-utils.ts';
 import { sidebarUnreachable, sidebarHandoff, SidebarDrawerExit } from './navigation-drawer.ts';
+import { useMuxLabels } from '../mux-labels.ts';
+import { observeReducedMotion } from '../motion.mjs';
 
 export type HeaderNavVariant = 'inverse' | 'background';
 
@@ -60,6 +62,17 @@ function HeaderNavMobileTrigger({ children }: { children?: ReactNode }) {
   const latest = React.useRef(open);
   latest.current = open;
   const button = React.useRef<HTMLButtonElement>(null);
+  // The drawer portals out of the trigger's scope, so like every overlay it reflects a reduced-motion result onto the
+  // shared marker, for the motion rules and motion code inside it.
+  const [overlay, setOverlay] = React.useState<HTMLDivElement | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (!overlay) return undefined;
+    const disconnect = observeReducedMotion(overlay, button.current, (reduced) => overlay.toggleAttribute('data-muxui-motion-reduced', reduced));
+    return () => {
+      disconnect();
+      overlay.removeAttribute('data-muxui-motion-reduced');
+    };
+  }, [overlay]);
   // The drawer's focused link and dialog when layout took it away, for the header link that should receive focus next.
   const handoff = React.useRef<DrawerHandoff | null>(null);
   // When layout hides the trigger (the header's own links took over), an open drawer would be stranded and Escape
@@ -90,8 +103,9 @@ function HeaderNavMobileTrigger({ children }: { children?: ReactNode }) {
       return [all.find((node) => href !== null && node.getAttribute('href') === href), ...all, root];
     }, new Set([root]), (active) => dialog?.contains(active));
   };
+  const labels = useMuxLabels();
   // React Aria's DialogTrigger types its children as a prop, and takes the trigger and the overlay as two children.
-  return h(AriaDialogTrigger, { isOpen: open, onOpenChange: setOpen } as AriaDialogTriggerProps, h(IconButton, { ref: button, className: 'muxui-header-nav__mobile-trigger', 'aria-label': 'Open navigation' }, h(MenuIcon, { className: 'muxui-header-nav__mobile-trigger-icon', 'aria-hidden': true, focusable: 'false' })), h(AriaModalOverlay, { className: cx('muxui-header-nav__mobile-overlay', `muxui-header-nav__mobile-overlay--${variant}`) }, h(AriaModal, { className: 'muxui-header-nav__mobile-drawer' }, h(AriaDialog, { 'aria-label': 'Navigation', className: 'muxui-header-nav__mobile-dialog', children: ({ close }) => h(React.Fragment, null, h(SidebarDrawerExit, { exit }), h('div', { className: 'muxui-header-nav__mobile-close-row' }, h(IconButton, { size: 'sm', onActivate: close, className: 'muxui-header-nav__mobile-close-btn', 'aria-label': 'Close navigation' }, h(XIcon, { className: 'muxui-header-nav__mobile-close-icon', 'aria-hidden': true, focusable: 'false' }))), children) }))));
+  return h(AriaDialogTrigger, { isOpen: open, onOpenChange: setOpen } as AriaDialogTriggerProps, h(IconButton, { ref: button, className: 'muxui-header-nav__mobile-trigger', 'aria-label': labels.headerNavOpenNavigation }, h(MenuIcon, { className: 'muxui-header-nav__mobile-trigger-icon', 'aria-hidden': true, focusable: 'false' })), h(AriaModalOverlay, { ref: setOverlay, className: cx('muxui-header-nav__mobile-overlay', `muxui-header-nav__mobile-overlay--${variant}`) }, h(AriaModal, { className: 'muxui-header-nav__mobile-drawer' }, h(AriaDialog, { 'aria-label': labels.headerNavNavigationName, className: 'muxui-header-nav__mobile-dialog', children: ({ close }) => h(React.Fragment, null, h(SidebarDrawerExit, { exit }), h('div', { className: 'muxui-header-nav__mobile-close-row' }, h(IconButton, { size: 'sm', onActivate: close, className: 'muxui-header-nav__mobile-close-btn', 'aria-label': labels.headerNavCloseNavigation }, h(XIcon, { className: 'muxui-header-nav__mobile-close-icon', 'aria-hidden': true, focusable: 'false' }))), children) }))));
 }
 
 export const HeaderNav: {

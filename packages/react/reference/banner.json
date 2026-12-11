@@ -17,7 +17,7 @@
               "name": "title",
               "optional": true,
               "type": "React.ReactNode",
-              "doc": "A short lead-in shown before the message in the label weight. It names the region when no label is given."
+              "doc": "A short title. On the page it is a lead-in before the message in the label weight and names the region when no label is\ngiven; inline it is a line of its own above the message."
             },
             {
               "name": "icon",
@@ -32,42 +32,6 @@
               "values": ["neutral", "brand", "success", "warning", "danger"],
               "refs": ["banner#BannerTone"],
               "doc": "The named colour. A valid customColor takes its place."
-            },
-            {
-              "name": "emphasis",
-              "optional": true,
-              "type": "BannerEmphasis",
-              "values": ["subtle", "solid"],
-              "refs": ["banner#BannerEmphasis"],
-              "doc": "A tint of the colour over the surface, or the colour as a solid fill."
-            },
-            {
-              "name": "customColor",
-              "optional": true,
-              "type": "string",
-              "doc": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever\ncontrasts more. A colour that cannot be read or is not opaque falls back to the tone."
-            },
-            {
-              "name": "align",
-              "optional": true,
-              "type": "BannerAlign",
-              "values": ["start", "center"],
-              "refs": ["banner#BannerAlign"],
-              "doc": "Where the icon, text and actions sit: at the start, or centred as a group."
-            },
-            {
-              "name": "actions",
-              "optional": true,
-              "type": "readonly BannerAction[]",
-              "refs": ["banner#BannerAction"],
-              "doc": "Up to two action Buttons."
-            },
-            {
-              "name": "link",
-              "optional": true,
-              "type": "BannerLink",
-              "refs": ["banner#BannerLink"],
-              "doc": "A Link after the actions."
             },
             {
               "name": "dismissible",
@@ -97,19 +61,7 @@
               "name": "dismissLabel",
               "optional": true,
               "type": "string",
-              "doc": "The dismiss button's accessible name."
-            },
-            {
-              "name": "label",
-              "optional": true,
-              "type": "string",
-              "doc": "The region's accessible name. Without it the title names the region, and without a title it is Notice."
-            },
-            {
-              "name": "alert",
-              "optional": true,
-              "type": "boolean",
-              "doc": "Announces the Banner as an alert instead of a named region, for a notice that needs attention at once."
+              "doc": "The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice)."
             }
           ],
           "ref": { "type": "HTMLElement" },
@@ -117,6 +69,7 @@
             {
               "type": "React.HTMLAttributes<HTMLElement>",
               "omit": [
+                "placement",
                 "title",
                 "icon",
                 "tone",
@@ -134,6 +87,102 @@
                 "alert",
                 "role",
                 "dangerouslySetInnerHTML"
+              ]
+            }
+          ],
+          "alternatives": [
+            {
+              "members": [
+                {
+                  "name": "emphasis",
+                  "optional": true,
+                  "type": "BannerEmphasis",
+                  "values": ["subtle", "solid"],
+                  "refs": ["banner#BannerEmphasis"],
+                  "doc": "A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only."
+                },
+                {
+                  "name": "customColor",
+                  "optional": true,
+                  "type": "string",
+                  "doc": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever\ncontrasts more. A colour that cannot be read or is not opaque falls back to the tone. Page only."
+                },
+                {
+                  "name": "align",
+                  "optional": true,
+                  "type": "BannerAlign",
+                  "values": ["start", "center"],
+                  "refs": ["banner#BannerAlign"],
+                  "doc": "Where the icon, text and actions sit: at the start, or centred as a group. Inline is start only."
+                },
+                {
+                  "name": "link",
+                  "optional": true,
+                  "type": "BannerLink",
+                  "refs": ["banner#BannerLink"],
+                  "doc": "A Link after the actions. Page only: inline, put a Link in the actions or the message."
+                },
+                {
+                  "name": "label",
+                  "optional": true,
+                  "type": "string",
+                  "doc": "The region's accessible name. Without it the title names the region, and without a title the `bannerName` label (Notice) does. Page only."
+                },
+                {
+                  "name": "alert",
+                  "optional": true,
+                  "type": "boolean",
+                  "doc": "Announces a page Banner as an alert instead of a named region, for a notice that needs attention at once. Page only."
+                },
+                {
+                  "name": "placement",
+                  "optional": true,
+                  "type": "'page'",
+                  "values": ["page"]
+                },
+                {
+                  "name": "actions",
+                  "optional": true,
+                  "type": "readonly BannerAction[]",
+                  "refs": ["banner#BannerAction"]
+                },
+                { "name": "role", "optional": true, "never": true, "type": "never" }
+              ]
+            },
+            {
+              "members": [
+                {
+                  "name": "role",
+                  "optional": true,
+                  "type": "BannerRole",
+                  "values": ["status", "alert"],
+                  "refs": ["banner#BannerRole"],
+                  "doc": "How an inline Banner is announced: status for a result such as Saved, alert for an error after an action, or none for a\nnotice that is part of the page from the start. Inline only."
+                },
+                {
+                  "name": "placement",
+                  "type": "'inline'",
+                  "values": ["inline"]
+                },
+                {
+                  "name": "emphasis",
+                  "optional": true,
+                  "type": "'subtle'",
+                  "values": ["subtle"],
+                  "doc": "A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only."
+                },
+                {
+                  "name": "align",
+                  "optional": true,
+                  "type": "'start'",
+                  "values": ["start"],
+                  "doc": "Where the icon, text and actions sit: at the start, or centred as a group. Inline is start only."
+                },
+                { "name": "actions", "optional": true, "type": "React.ReactNode" },
+                { "name": "customColor", "optional": true, "never": true, "type": "never" },
+                { "name": "link", "optional": true, "never": true, "type": "never" },
+                { "name": "label", "optional": true, "never": true, "type": "never" },
+                { "name": "alert", "optional": true, "never": true, "type": "never" }
               ]
             }
           ]
@@ -180,6 +229,24 @@
       "values": ["subtle", "solid"]
     },
     {
+      "id": "banner#BannerHostProps",
+      "name": "BannerHostProps",
+      "module": "banner",
+      "text": "type BannerHostProps = Omit<React.HTMLAttributes<HTMLElement>, keyof BannerOwnProps | 'dangerouslySetInnerHTML'>;",
+      "refs": ["banner#BannerOwnProps"]
+    },
+    {
+      "id": "banner#BannerInlineProps",
+      "name": "BannerInlineProps",
+      "module": "banner",
+      "public": [
+        { "entry": ".", "name": "BannerInlineProps" }
+      ],
+      "owner": "banner",
+      "text": "type BannerInlineProps = BannerSharedProps & Pick<BannerOwnProps, 'role'> & {\n  placement: 'inline';\n  emphasis?: 'subtle';\n  align?: 'start';\n  actions?: React.ReactNode;\n  customColor?: never;\n  link?: never;\n  label?: never;\n  alert?: never;\n};",
+      "refs": ["banner#BannerSharedProps", "banner#BannerOwnProps"]
+    },
+    {
       "id": "banner#BannerLink",
       "name": "BannerLink",
       "module": "banner",
@@ -197,13 +264,21 @@
       "id": "banner#BannerOwnProps",
       "name": "BannerOwnProps",
       "module": "banner",
-      "text": "type BannerOwnProps = {\n  title?: React.ReactNode;\n  icon?: React.ReactNode;\n  tone?: BannerTone;\n  emphasis?: BannerEmphasis;\n  customColor?: string;\n  align?: BannerAlign;\n  actions?: readonly BannerAction[];\n  link?: BannerLink;\n  dismissible?: boolean;\n  dismissed?: boolean;\n  defaultDismissed?: boolean;\n  onDismiss?: () => void;\n  dismissLabel?: string;\n  label?: string;\n  alert?: boolean;\n};",
+      "text": "type BannerOwnProps = {\n  placement?: BannerPlacement;\n  title?: React.ReactNode;\n  icon?: React.ReactNode;\n  tone?: BannerTone;\n  emphasis?: BannerEmphasis;\n  customColor?: string;\n  align?: BannerAlign;\n  actions?: readonly BannerAction[] | React.ReactNode;\n  link?: BannerLink;\n  dismissible?: boolean;\n  dismissed?: boolean;\n  defaultDismissed?: boolean;\n  onDismiss?: () => void;\n  dismissLabel?: string;\n  label?: string;\n  alert?: boolean;\n  role?: BannerRole;\n};",
       "members": [
+        {
+          "name": "placement",
+          "optional": true,
+          "type": "BannerPlacement",
+          "values": ["page", "inline"],
+          "refs": ["banner#BannerPlacement"],
+          "doc": "Where the Banner sits: page, a named region across the top of the page, or inline, a notice inside the content."
+        },
         {
           "name": "title",
           "optional": true,
           "type": "React.ReactNode",
-          "doc": "A short lead-in shown before the message in the label weight. It names the region when no label is given."
+          "doc": "A short title. On the page it is a lead-in before the message in the label weight and names the region when no label is\ngiven; inline it is a line of its own above the message."
         },
         {
           "name": "icon",
@@ -225,13 +300,13 @@
           "type": "BannerEmphasis",
           "values": ["subtle", "solid"],
           "refs": ["banner#BannerEmphasis"],
-          "doc": "A tint of the colour over the surface, or the colour as a solid fill."
+          "doc": "A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only."
         },
         {
           "name": "customColor",
           "optional": true,
           "type": "string",
-          "doc": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever\ncontrasts more. A colour that cannot be read or is not opaque falls back to the tone."
+          "doc": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever\ncontrasts more. A colour that cannot be read or is not opaque falls back to the tone. Page only."
         },
         {
           "name": "align",
@@ -239,21 +314,21 @@
           "type": "BannerAlign",
           "values": ["start", "center"],
           "refs": ["banner#BannerAlign"],
-          "doc": "Where the icon, text and actions sit: at the start, or centred as a group."
+          "doc": "Where the icon, text and actions sit: at the start, or centred as a group. Inline is start only."
         },
         {
           "name": "actions",
           "optional": true,
-          "type": "readonly BannerAction[]",
+          "type": "readonly BannerAction[] | React.ReactNode",
           "refs": ["banner#BannerAction"],
-          "doc": "Up to two action Buttons."
+          "doc": "On the page, up to two action Buttons, drawn in the Banner's own colours. Inline, any controls under the text, such as\nButtons, Links or a small form, drawn in the page's colours."
         },
         {
           "name": "link",
           "optional": true,
           "type": "BannerLink",
           "refs": ["banner#BannerLink"],
-          "doc": "A Link after the actions."
+          "doc": "A Link after the actions. Page only: inline, put a Link in the actions or the message."
         },
         {
           "name": "dismissible",
@@ -283,28 +358,60 @@
           "name": "dismissLabel",
           "optional": true,
           "type": "string",
-          "doc": "The dismiss button's accessible name."
+          "doc": "The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice)."
         },
         {
           "name": "label",
           "optional": true,
           "type": "string",
-          "doc": "The region's accessible name. Without it the title names the region, and without a title it is Notice."
+          "doc": "The region's accessible name. Without it the title names the region, and without a title the `bannerName` label (Notice) does. Page only."
         },
         {
           "name": "alert",
           "optional": true,
           "type": "boolean",
-          "doc": "Announces the Banner as an alert instead of a named region, for a notice that needs attention at once."
+          "doc": "Announces a page Banner as an alert instead of a named region, for a notice that needs attention at once. Page only."
+        },
+        {
+          "name": "role",
+          "optional": true,
+          "type": "BannerRole",
+          "values": ["status", "alert"],
+          "refs": ["banner#BannerRole"],
+          "doc": "How an inline Banner is announced: status for a result such as Saved, alert for an error after an action, or none for a\nnotice that is part of the page from the start. Inline only."
         }
       ],
       "refs": [
+        "banner#BannerPlacement",
         "banner#BannerTone",
         "banner#BannerEmphasis",
         "banner#BannerAlign",
         "banner#BannerAction",
-        "banner#BannerLink"
+        "banner#BannerLink",
+        "banner#BannerRole"
       ]
+    },
+    {
+      "id": "banner#BannerPageProps",
+      "name": "BannerPageProps",
+      "module": "banner",
+      "public": [
+        { "entry": ".", "name": "BannerPageProps" }
+      ],
+      "owner": "banner",
+      "text": "type BannerPageProps = BannerSharedProps & Pick<BannerOwnProps, 'emphasis' | 'customColor' | 'align' | 'link' | 'label' | 'alert'> & {\n  placement?: 'page';\n  actions?: readonly BannerAction[];\n  role?: never;\n};",
+      "refs": ["banner#BannerSharedProps", "banner#BannerOwnProps", "banner#BannerAction"]
+    },
+    {
+      "id": "banner#BannerPlacement",
+      "name": "BannerPlacement",
+      "module": "banner",
+      "public": [
+        { "entry": ".", "name": "BannerPlacement" }
+      ],
+      "owner": "banner",
+      "text": "type BannerPlacement = 'page' | 'inline';",
+      "values": ["page", "inline"]
     },
     {
       "id": "banner#BannerProps",
@@ -314,7 +421,25 @@
         { "entry": ".", "name": "BannerProps" }
       ],
       "owner": "banner",
-      "text": "type BannerProps = BannerOwnProps & Omit<React.HTMLAttributes<HTMLElement>, keyof BannerOwnProps | 'role' | 'dangerouslySetInnerHTML'>;",
+      "text": "type BannerProps = (BannerPageProps | BannerInlineProps) & BannerHostProps;",
+      "refs": ["banner#BannerPageProps", "banner#BannerInlineProps", "banner#BannerHostProps"]
+    },
+    {
+      "id": "banner#BannerRole",
+      "name": "BannerRole",
+      "module": "banner",
+      "public": [
+        { "entry": ".", "name": "BannerRole" }
+      ],
+      "owner": "banner",
+      "text": "type BannerRole = 'status' | 'alert';",
+      "values": ["status", "alert"]
+    },
+    {
+      "id": "banner#BannerSharedProps",
+      "name": "BannerSharedProps",
+      "module": "banner",
+      "text": "type BannerSharedProps = Pick<BannerOwnProps, 'title' | 'icon' | 'tone' | 'dismissible' | 'dismissed' | 'defaultDismissed' | 'onDismiss' | 'dismissLabel'>;",
       "refs": ["banner#BannerOwnProps"]
     },
     {

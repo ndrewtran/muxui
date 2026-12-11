@@ -20,6 +20,7 @@ import { IconButton } from './icon-button.ts';
 import { h, cx, dataState, nativePart, pressHandler, useIsomorphicLayoutEffect } from './part-utils.ts';
 import type { PartProps, SupplementalActivation } from './part-utils.ts';
 import { MotionModalBackdropForwardRef, MotionModalPopupForwardRef } from './modal-parts.ts';
+import { useMuxLabels } from '../mux-labels.ts';
 
 /**
  * The props Mux UI defines for CommandPalette.Root, the compound's root; the catalog's web.react API is derived from
@@ -320,7 +321,7 @@ const CommandPaletteTrigger = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, 
 });
 const CommandPaletteBackdrop = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteBackdropProps>(function CommandPaletteBackdrop({ dismissable = true, scrim = false, className, ...props }, ref) {
   const { open, setOpen, triggerRef } = useCommandPart('Backdrop');
-  return h(MotionModalBackdropForwardRef, { ...props, ref, triggerRef, isOpen: open, onOpenChange: setOpen, isDismissable: dismissable, className: cx('muxui-command-palette__backdrop', !scrim && 'muxui-command-palette__backdrop--transparent', className) });
+  return h(MotionModalBackdropForwardRef, { ...props, ref, triggerRef, isOpen: open, onOpenChange: setOpen, isDismissable: dismissable, className: cx('muxui-command-palette__backdrop', !scrim && 'muxui-command-palette__backdrop--transparent', className), originClassName: 'muxui-command-palette__motion-origin' });
 });
 const CommandPalettePopup = /*#__PURE__*/ React.forwardRef<HTMLElement, CommandPalettePopupProps>(function CommandPalettePopup({ translucent = false, className, children, ...props }, ref) {
   // className reaches the dialog inside the popup, so the translucent modifier is the popup's own prop. A translucent
@@ -333,10 +334,11 @@ const CommandPaletteTitle = /*#__PURE__*/ React.forwardRef<HTMLHeadingElement, C
 const CommandPaletteDescription = /*#__PURE__*/ React.forwardRef<HTMLParagraphElement, CommandPaletteDescriptionProps>(function CommandPaletteDescription(props, ref) { return nativePart('p', 'muxui-command-palette__description', props, ref); });
 const CommandPaletteClose = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, CommandPaletteCloseProps>(function CommandPaletteClose({ disabled = false, onActivate, className, children, ...props }, ref) {
   const { setOpen } = useCommandPart('Close');
+  const labels = useMuxLabels();
   const handleActivate = (event: ButtonActivationEvent) => { pressHandler(onActivate)?.(event); setOpen(false); };
   const buttonProps = { ...props, ref, disabled, size: 'sm' as const, variant: 'ghost' as const, onActivate: handleActivate, className: cx('muxui-command-palette__close', className) };
   return children === null || children === undefined
-    ? h(IconButton, { ...buttonProps, 'aria-label': props['aria-label'] ?? 'Close' }, h(XIcon, { className: 'muxui-command-palette__close-icon', size: 16, 'aria-hidden': true, focusable: 'false' }))
+    ? h(IconButton, { ...buttonProps, 'aria-label': props['aria-label'] ?? labels.commandPaletteClose }, h(XIcon, { className: 'muxui-command-palette__close-icon', size: 16, 'aria-hidden': true, focusable: 'false' }))
     : h(MuxUIButton, buttonProps, children);
 });
 const CommandPaletteContent = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteContentProps>(function CommandPaletteContent({ autoFocusFirst = false, className, children, ...props }, ref) {
@@ -469,7 +471,8 @@ function CommandPaletteFocusFirstList({ domProps, state, query }: { domProps: HT
   return h('div', { ...props, ref });
 }
 const CommandPaletteSearchField = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteSearchFieldProps>(function CommandPaletteSearchField({ variant = 'inline', className, ...props }, ref) {
-  return h(AriaSearchField, { ...(props as AriaSearchFieldProps), ref, 'aria-label': props['aria-label'] ?? 'Search commands', className: cx('muxui-command-palette__search-field', `muxui-command-palette__search-field--${variant}`, className) });
+  const labels = useMuxLabels();
+  return h(AriaSearchField, { ...(props as AriaSearchFieldProps), ref, 'aria-label': props['aria-label'] ?? labels.commandPaletteSearch, className: cx('muxui-command-palette__search-field', `muxui-command-palette__search-field--${variant}`, className) });
 });
 const CommandPaletteInput = /*#__PURE__*/ React.forwardRef<HTMLInputElement, CommandPaletteInputProps>(function CommandPaletteInput({ disabled, className, onKeyDown, ...props }, ref) {
   const { size } = useCommandPart('Input');
@@ -492,17 +495,19 @@ const CommandPaletteInput = /*#__PURE__*/ React.forwardRef<HTMLInputElement, Com
   }));
 });
 const CommandPaletteClearButton = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, CommandPaletteClearButtonProps>(function CommandPaletteClearButton({ disabled = false, className, children, ...props }, ref) {
-  return h(AriaButton, { ...(props as AriaButtonProps), ref, isDisabled: disabled, ...{ 'data-muxui-variant': 'ghost', 'data-muxui-size': 'sm' }, className: cx('muxui-button', 'muxui-command-palette__clear-button', className) }, children ?? 'Clear');
+  const labels = useMuxLabels();
+  return h(AriaButton, { ...(props as AriaButtonProps), ref, isDisabled: disabled, ...{ 'data-muxui-variant': 'ghost', 'data-muxui-size': 'sm' }, className: cx('muxui-button', 'muxui-command-palette__clear-button', className) }, children ?? labels.commandPaletteClear);
 });
 // ListBox, Section and Collection are generic over the item they list, which the public component types say and a forwardRef component does not.
 const CommandPaletteListBox = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteListBoxProps>(function CommandPaletteListBox({ className, ...props }, ref) {
   const { size } = useCommandPart('ListBox');
   const content = React.useContext(CommandPaletteContentContext);
+  const labels = useMuxLabels();
   const query = content?.query ?? '';
   const render = content?.autoFocusFirst
     ? (domProps: HTMLAttributes<HTMLDivElement> & RefAttributes<HTMLDivElement>, { state }: AriaListBoxRenderProps) => h(CommandPaletteFocusFirstList, { domProps, state, query })
     : undefined;
-  return h(AriaListBox<object>, { ...(props as AriaListBoxProps<object>), ref, render, 'aria-label': props['aria-label'] ?? 'Command results', ...{ 'data-muxui-size': size }, className: cx('muxui-command-palette__listbox', size !== 'md' && `muxui-command-palette__listbox--${size}`, className) });
+  return h(AriaListBox<object>, { ...(props as AriaListBoxProps<object>), ref, render, 'aria-label': props['aria-label'] ?? labels.commandPaletteResults, ...{ 'data-muxui-size': size }, className: cx('muxui-command-palette__listbox', size !== 'md' && `muxui-command-palette__listbox--${size}`, className) });
 }) as unknown as CommandPaletteListBoxComponent;
 const CommandPaletteSection = /*#__PURE__*/ React.forwardRef<HTMLElement, CommandPaletteSectionProps>(function CommandPaletteSection({ className, ...props }, ref) {
   return h(AriaListBoxSection<object>, { ...(props as AriaListBoxSectionProps<object>), ref, className: cx('muxui-command-palette__section', className) });
@@ -537,9 +542,10 @@ const CommandPaletteFooter = /*#__PURE__*/ React.forwardRef<HTMLDivElement, Comm
 const CommandPaletteChips = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteChipsProps>(function CommandPaletteChips(props, ref) { return nativePart('div', 'muxui-command-palette__chips', props, ref); });
 const CommandPaletteChip = /*#__PURE__*/ React.forwardRef<HTMLSpanElement, CommandPaletteChipProps>(function CommandPaletteChip(props, ref) { return nativePart('span', 'muxui-command-palette__chip', props, ref); });
 const CommandPaletteChipRemove = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, CommandPaletteChipRemoveProps>(function CommandPaletteChipRemove({ disabled = false, children, ...props }, ref) {
+  const labels = useMuxLabels();
   const buttonProps = { ...props, ref, type: 'button' as const, disabled, className: cx('muxui-command-palette__chip-remove', props.className) };
   return children === null || children === undefined
-    ? h(IconButton, { ...buttonProps, 'aria-label': props['aria-label'] ?? 'Remove chip' }, h(XIcon, { className: 'muxui-command-palette__chip-remove-icon', size: 14, 'aria-hidden': true, focusable: 'false' }))
+    ? h(IconButton, { ...buttonProps, 'aria-label': props['aria-label'] ?? labels.commandPaletteRemoveChip }, h(XIcon, { className: 'muxui-command-palette__chip-remove-icon', size: 14, 'aria-hidden': true, focusable: 'false' }))
     : h('button', buttonProps, children);
 });
 

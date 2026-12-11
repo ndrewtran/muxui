@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ColorModePicker, IconButton, Popover, Separator, Text, ThemePicker } from '@muxui/react';
-import type { ThemePickerValue } from '@muxui/react';
 import { MUXUI_DEFAULT_THEME_PRESET_ID, MUXUI_THEME_PRESETS, MUXUI_THEME_PRESETS_BY_ID } from '@muxui/react/themes';
 import type { MuxUIThemeId } from '@muxui/react/themes';
 
@@ -14,19 +13,28 @@ const Palette = () => (
   </svg>
 );
 
-const randomPreset = (): MuxUIThemeId => MUXUI_THEME_PRESETS[Math.floor(Math.random() * MUXUI_THEME_PRESETS.length)]?.id ?? MUXUI_DEFAULT_THEME_PRESET_ID;
+// A preset other than the current one, so turning Random on always changes the theme.
+const randomPreset = (current: MuxUIThemeId | undefined): MuxUIThemeId => {
+  const others = MUXUI_THEME_PRESETS.filter(({ id }) => id !== current);
+  return others[Math.floor(Math.random() * others.length)]?.id ?? MUXUI_DEFAULT_THEME_PRESET_ID;
+};
 
 export function ThemeSettingsPopoverExample() {
+  const headingId = useId();
   // Local state only. An app sets its saved or default preset on the document root before first paint, for example from
   // a script in the document head, and this block then reflects it. Random is rolled in that script too.
-  const [choice, setChoice] = useState<ThemePickerValue>();
+  const [choice, setChoice] = useState<MuxUIThemeId>();
+  const [random, setRandom] = useState(false);
   // The theme this block applied. It stays unset until a theme is picked, so a theme the page already shows is not rewritten.
   const [applied, setApplied] = useState<MuxUIThemeId>();
-  const shown = choice === 'random' ? applied : choice;
-  const theme = shown === undefined ? undefined : MUXUI_THEME_PRESETS_BY_ID[shown];
-  const choose = (next: ThemePickerValue) => {
+  const choose = (next: MuxUIThemeId) => {
     setChoice(next);
-    setApplied(next === 'random' ? randomPreset() : next);
+    setApplied(next);
+  };
+  // Turning Random on rolls a preset and applies it; turning it off keeps that preset. A picked preset turns it off.
+  const changeRandom = (on: boolean) => {
+    setRandom(on);
+    if (on) choose(randomPreset(choice));
   };
 
   // After mount, select the preset the page already shows. Nothing is applied, and an absent or unknown theme selects nothing.
@@ -49,10 +57,6 @@ export function ThemeSettingsPopoverExample() {
     };
   }, [applied]);
 
-  // Random keeps its own label, and the value is the preset it rolled.
-  const label = choice === 'random' ? 'Random theme' : 'Current theme';
-  const value = theme?.name ?? 'Page default';
-
   return (
     <div className="theme-bar">
       <style>{`
@@ -62,8 +66,7 @@ export function ThemeSettingsPopoverExample() {
           padding: var(--muxui-semantic-layout-inset-large) var(--muxui-semantic-layout-viewport-inset);
         }
 
-        /* A round, bordered button that takes a translucent fill, so it reads on any theme, while hovered or the panel is open.
-           Forced colours keep Button's own system-colour border and text. */
+        /* Forced colours keep Button's own system-colour border and text. */
         .muxui-button.theme-trigger {
           border-radius: var(--muxui-semantic-shape-pill-radius);
         }
@@ -86,43 +89,49 @@ export function ThemeSettingsPopoverExample() {
         }
 
         /* The panel is a dark scope (colorScheme on the Popover), so its surface and text, and the pickers inside, are the dark
-           ones. Popover does not cap its own height, so the panel scrolls inside the room the viewport leaves, as it is tall. */
+           ones. */
         .muxui-popover.theme-popover {
           box-sizing: border-box;
           inline-size: min(23.25rem, calc(100vw - 1.5rem));
           max-inline-size: none;
-          max-block-size: inherit;
-          overflow-y: auto;
           padding: var(--muxui-semantic-layout-inset-medium);
           border-radius: var(--muxui-semantic-shape-feature-card-radius);
         }
 
-        .theme-panel {
+        .theme-panel,
+        .theme-group,
+        .theme-foot {
           display: flex;
           flex-direction: column;
           gap: var(--muxui-semantic-layout-action-gap);
         }
 
-        .theme-mode {
-          display: flex;
-          flex-direction: column;
+        .theme-group {
           gap: var(--muxui-semantic-layout-tight-gap);
         }
 
-        /* Small, uppercase and muted, as ThemePicker's group headings are. The label token is normal, so the tracking is set here. */
+        /* The three mode options share the panel's width, with a small inset so System fits a narrow panel. */
+        .theme-group .muxui-color-mode-picker {
+          box-sizing: border-box;
+          inline-size: 100%;
+        }
+
+        .theme-group .muxui-color-mode-picker .muxui-toggle-button {
+          flex: 1 1 0;
+          padding-inline: var(--muxui-semantic-layout-utility-inset);
+        }
+
         .theme-heading {
           padding-inline: var(--muxui-semantic-layout-utility-inset);
           color: var(--muxui-semantic-content-muted);
-          font-size: var(--muxui-semantic-typography-badge-size);
-          line-height: 1;
+          font-size: var(--muxui-semantic-typography-text-xs-font-size);
+          font-weight: var(--muxui-semantic-typography-text-font-weight);
+          line-height: var(--muxui-semantic-typography-text-line-height);
           letter-spacing: 0.08em;
           text-transform: uppercase;
         }
 
         .theme-foot {
-          display: flex;
-          flex-direction: column;
-          gap: var(--muxui-semantic-layout-action-gap);
           padding-inline: var(--muxui-semantic-layout-utility-inset);
         }
 
@@ -147,16 +156,20 @@ export function ThemeSettingsPopoverExample() {
         trigger={<IconButton aria-label="Theme" className="theme-trigger" size="lg" variant="ghost"><Palette /></IconButton>}
       >
         <div className="theme-panel">
-          <div className="theme-mode">
+          <div className="theme-group">
             <div className="theme-heading" aria-hidden="true">Mode</div>
             <ColorModePicker />
           </div>
-          <ThemePicker random value={choice} onChange={choose} />
+          {/* The heading names the theme grid, so it is read once, as the grid's name. */}
+          <div className="theme-group">
+            <div className="theme-heading" id={headingId} aria-hidden="true">Theme</div>
+            <ThemePicker aria-labelledby={headingId} value={choice} onChange={choose} random={random} onRandomChange={changeRandom} />
+          </div>
           <div className="theme-foot">
             <Separator className="theme-rule" />
             <div className="theme-current" role="status">
-              <Text size="xs" color="muted">{label}</Text>
-              <Text size="xs">{value}</Text>
+              <Text size="xs" color="muted">{random ? 'Random theme' : 'Current theme'}</Text>
+              <Text size="xs">{choice ? MUXUI_THEME_PRESETS_BY_ID[choice].name : 'Page default'}</Text>
             </div>
           </div>
         </div>

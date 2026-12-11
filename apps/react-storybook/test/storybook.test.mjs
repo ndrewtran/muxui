@@ -1,3 +1,4 @@
+// ci-shards: 4
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -8,10 +9,10 @@ import { join, resolve } from 'node:path';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import test from 'node:test';
+import nodeTest from 'node:test';
 import { compilePureTokenGraph } from '@muxui/tokens/core';
 import { transformWithOxc } from 'vite';
-import { convert } from 'storybook/theming';
+import { convert } from 'storybook/theming/emotion';
 import { Menu, ToastProvider } from '@muxui/react';
 import { TextEditor, isTextEditorDocument } from '@muxui/react/text-editor';
 import { StorybookThemeContext } from '../src/storybook-theme.mjs';
@@ -54,6 +55,11 @@ import {
 } from '../src/storybook-factory.mjs';
 import { buildTheme, managerThemeCss } from '../.storybook/theme.mjs';
 import { patternVariantExamples } from '../../../tooling/audits/repository-policy/src/pattern-variants.mjs';
+import { fileShard, shardedTests } from './helpers/test-shard.mjs';
+
+// MUXUI_TEST_SHARD=i/n runs one share of this file's tests, sorted by title, and registerShard() at the end registers it;
+// unset, every test runs as declared.
+const { test, registerShard } = shardedTests(nodeTest, fileShard(import.meta.filename));
 
 const appRoot = resolve(import.meta.dirname, '..');
 const repositoryRoot = resolve(appRoot, '../..');
@@ -95,6 +101,13 @@ function canonicalColorValue(colorScheme, tokenId) {
   return token.value;
 }
 
+// surface.hover is translucent, so the manager chrome takes the opaque neutral step it matches over the page.
+function managerHoverValue(colorScheme) {
+  const hover = canonicalColorValue(colorScheme, 'semantic.surface.hover');
+  assert.match(hover, /^#[0-9a-f]{8}$/u, `${colorScheme} surface.hover is translucent`);
+  return canonicalColorValue(colorScheme, 'semantic.color.neutral-14');
+}
+
 function generatedBody(source, fileName) {
   const match = source.match(
     /^\/\/ @generated-from: ([^\n]+)\n\/\/ @generated-content-sha256: (sha256:[a-f0-9]{64})\n([\s\S]+)$/u,
@@ -133,16 +146,6 @@ function installRuntimeDom() {
   }
   dom.window.ResizeObserver = ResizeObserverMock;
   dom.window.CSS ??= { escape: (value) => String(value) };
-  dom.window.matchMedia ??= () => ({
-    matches: false,
-    media: '',
-    onchange: null,
-    addEventListener() {},
-    removeEventListener() {},
-    addListener() {},
-    removeListener() {},
-    dispatchEvent: () => false,
-  });
   dom.window.PointerEvent ??= dom.window.MouseEvent;
   // React Aria scrolls a focused option into view; jsdom has no layout to scroll.
   dom.window.Element.prototype.scrollTo ??= () => {};
@@ -219,8 +222,8 @@ test('current Storybook manifest covers the complete package union', () => {
 });
 
 test('Storybook navigation is alphabetical with stable deep links', async () => {
-  const preview = await readFile(resolve(appRoot, '.storybook/preview.mjs'), 'utf8');
-  assert.match(preview, /parameters:\s*\{\s*options:\s*\{\s*storySort:\s*\{\s*method: 'alphabetical'\s*\}/u);
+  const { default: main } = await import('../.storybook/main.mjs');
+  assert.deepEqual(main.storySorts, [{ method: 'alphabetical' }]);
   const slugFor = ({ family }) => family.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
   const groups = groupComponentNavigation(manifest.families, (item) => componentRecordCategory(slugFor(item)));
   assert.deepEqual(groups.map(({ label }) => label), ['AI Agent', 'Components']);
@@ -631,7 +634,8 @@ test('supplemental adapter modes seed valid values and preserve exclusive defaul
       assert.equal(isTextEditorDocument(controlledStory.args.value), true);
       assert.equal(isTextEditorDocument(uncontrolledStory.args.defaultValue), true);
     } else if (family === 'MultiSelect') {
-      assert.ok(controlledStory.args.selectedKeys instanceof Set);
+      // Controls holds a Set-typed controlled arg as an array; the harness hands the component a Set.
+      assert.ok(Array.isArray(controlledStory.args.selectedKeys));
       assert.ok(uncontrolledStory.args.defaultSelectedKeys instanceof Set);
       assert.equal(renderFamily(family, { selectedKeys: 'all' }).props.selectedKeys, 'all');
     } else {
@@ -1201,7 +1205,8 @@ test('Separator vertical specimen has content on both sides of a stretched rule'
   const row = vertical.parentElement;
   assert.equal(row.style.display, 'flex');
   assert.deepEqual([...row.children].map((node) => node.textContent || node.getAttribute('role')), ['Left', 'separator', 'Right']);
-  assert.ok(sections.get('horizontal').querySelector('[role="separator"].muxui-separator--horizontal'));
+  // A horizontal Separator is an hr, whose implicit role is separator, so it carries no explicit role.
+  assert.ok(sections.get('horizontal').querySelector('hr.muxui-separator--horizontal:not([role])'));
 });
 
 test('Dialog specimen is a settings dialog because destructive confirmation belongs to AlertDialog', async () => {
@@ -2515,10 +2520,16 @@ test('a change that only writes an attribute, such as a hover, updates the Live 
 // The On cell says where the canvas shows a hook: the tags of a class row's live nodes, the parts that carry an attribute, and the parts a rule
 // selects it on that the canvas does not show, marked styled. The recount above says nothing about it, so it has its own.
 test('the On cell of every row is what the document shows: its tags, each carrying part once, and the styled fallback', async () => {
+  // The total follows the hooks blocks the tables are generated from, so a family that gains a hook row needs no edit here.
+  const rowCount = (groups) => groups.reduce((count, { rows }) => count + rows.length, 0);
+  const listed = manifest.families.reduce((count, { family }) => count + rowCount(expectedHookRows(embeddedHooks.get(family))), 0);
   let cells = 0;
+  let shown = 0;
   for (const record of manifest.families) {
     const binding = descriptorSource.bindings.find(({ export: name }) => name === record.family);
     const { groups, expectedOn } = await renderAnatomy(record, binding);
+    assert.ok(rowCount(groups) > 0, `${record.family}: the table is not empty`);
+    shown += rowCount(groups);
     for (const [index, { rows }] of expectedHookRows(embeddedHooks.get(record.family)).entries()) {
       for (const [position, row] of rows.entries()) {
         // A "not set by" row names no element, so its cell is the reference's own text.
@@ -2528,7 +2539,8 @@ test('the On cell of every row is what the document shows: its tags, each carryi
       }
     }
   }
-  assert.equal(cells, 975, 'every row of every table was compared');
+  assert.equal(shown, listed, 'the tables show every row the hooks blocks list, and no other');
+  assert.equal(cells, listed, 'every row of every table was compared');
 });
 
 // The expectation above is derived in the test from the document; these cells are written out, so it cannot drift with the code: a part in a
@@ -2619,7 +2631,7 @@ const notObservedInCanvas = Object.freeze([
   'Select data-muxui-state-selected not-reached', 'Separator data-muxui-state-orientation spelled-differently', 'Slider data-muxui-state-selected no-writer-found',
   'TagGroup data-muxui-state-selected not-reached', 'Virtualizer data-muxui-state-disabled not-reached', 'DataDiff data-muxui-state-empty spelled-differently',
   'HeaderNav data-muxui-state-current spelled-differently', 'Input data-muxui-state-empty no-writer-found', 'Markdown data-muxui-state-invalid spelled-differently',
-  'MultiSelect data-muxui-state-empty not-reached', 'MultiSelect data-muxui-state-selected not-reached', 'PaymentInput data-muxui-state-empty no-writer-found',
+  'Menu data-muxui-state-selected not-reached', 'MultiSelect data-muxui-state-empty not-reached', 'MultiSelect data-muxui-state-selected not-reached', 'PaymentInput data-muxui-state-empty no-writer-found',
   'RadioField data-muxui-state-invalid not-reached', 'Resizable data-muxui-state-invalid not-reached', 'SelectNative data-muxui-state-empty no-writer-found',
   'Sidebar data-muxui-state-current not-reached', 'Sidebar data-muxui-state-expanded spelled-differently', 'TagSelect data-muxui-state-empty not-reached',
   'TagSelect data-muxui-state-selected spelled-differently', 'TextArea data-muxui-state-empty no-writer-found',
@@ -3512,7 +3524,7 @@ test('preview exposes the Mux UI theme and direction host contract', async () =>
 test('manager theme derives every hover surface from the canonical Mux UI token', () => {
   for (const colorScheme of ['light', 'dark']) {
     const theme = buildTheme(colorScheme);
-    const hover = canonicalColorValue(colorScheme, 'semantic.surface.hover');
+    const hover = managerHoverValue(colorScheme);
     assert.equal(theme.appHoverBg, hover, `${colorScheme} public Storybook hover theme`);
     assert.equal(convert(theme).background.hoverable, hover, `${colorScheme} derived manager hover theme`);
     assert.notEqual(theme.appHoverBg, colorScheme === 'light' ? '#DBECFF' : '#233952', `${colorScheme} Storybook default hover color`);
@@ -3529,7 +3541,7 @@ test('manager projection covers internal chrome and keeps docs syntax scoped', a
   assert.match(managerCss, /\[aria-label='Story status: Fail'\]/u);
   assert.match(managerCss, /\[aria-label='Story status: Runs'\]/u);
   for (const colorScheme of ['light', 'dark']) {
-    const hover = canonicalColorValue(colorScheme, 'semantic.surface.hover');
+    const hover = managerHoverValue(colorScheme);
     const success = canonicalColorValue(colorScheme, 'semantic.status.success');
     assert.match(managerCss, new RegExp(`--muxui-storybook-surface-hover: ${hover}`, 'u'));
     assert.match(managerCss, new RegExp(`--muxui-storybook-status-success: ${success}`, 'u'));
@@ -3537,3 +3549,5 @@ test('manager projection covers internal chrome and keeps docs syntax scoped', a
   assert.match(previewCss, /:is\(\.sbdocs\.sbdocs-preview, \.docblock-source\) \.prismjs/u);
   assert.doesNotMatch(previewCss, /\.sbdocs-content\s+a\s*\{/u);
 });
+
+registerShard();

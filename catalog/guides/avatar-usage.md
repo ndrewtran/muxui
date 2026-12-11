@@ -13,6 +13,13 @@ The fallback stays visible while the image loads, when no source is given, and a
 
 The Avatar fallbacks example shows Latin, Cyrillic, and Japanese abbreviations, a workspace, and a glyph. The Basic React Avatar example pairs an image with its fallback.
 
+## Colour
+
+The fallback takes the colour of the text around the avatar, and the disc behind it is that colour at 5%. The initials reach 4.5:1 with a surface's default text, and with on-strong text on a strong surface such as a Popover's. Inside muted, secondary, or link text the initials take that colour, and the disc costs it a little contrast.
+
+- Place an avatar inside an element that sets a text colour. A colour scheme scope alone sets none, so inside a dark scope on a light page with no colour set, the initials inherit the page's dark text, as plain text does.
+- An image with transparent areas shows the 5% tint behind them.
+
 ## Content
 
 - Give `Avatar.Image` an `alt` that names the person for an informative avatar, and `alt=""` for a decorative one, such as an avatar beside the person's visible name.

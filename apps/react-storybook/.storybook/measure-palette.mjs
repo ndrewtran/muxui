@@ -1,10 +1,25 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import storybook from 'storybook/package.json' with { type: 'json' };
 
-const runtimeImport = 'storybook/internal/preview/runtime';
+const previewRoot = fileURLToPath(new URL('dist/preview/', import.meta.resolve('storybook/package.json')));
+const normalize = (id) => id.replaceAll('\\', '/').split('?')[0];
+const isPreviewRuntime = (id) => normalize(id).endsWith('/storybook/dist/preview/runtime.js');
 
-// Storybook 10.5.10 has no measure palette API. Adapt only its two canvas
-// palettes at build time, and fail on source drift instead of emitting stock
-// colours. Getters resolve the active Mux scheme on every canvas draw.
+/** The preview runtime chunk that draws the measure overlay. Its file name is a build hash, so find it by its palette. */
+export function measurePaletteChunk() {
+  const chunks = readdirSync(`${previewRoot}_chunks`)
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => `${previewRoot}_chunks/${name}`)
+    .filter((path) => readFileSync(path, 'utf8').includes('margin: "#f6b26b"'));
+  if (chunks.length !== 1) throw new Error(`Storybook measure palette moved: expected one runtime chunk, found ${chunks.length}`);
+  return chunks[0];
+}
+
+// Storybook has no measure palette API. Adapt only its two canvas palettes at
+// build time, and fail on source drift instead of emitting stock colours.
+// Getters resolve the active Mux scheme on every canvas draw.
 export function projectMeasurePalette(source) {
   let result = source;
   for (const [original, role] of [
@@ -21,11 +36,11 @@ export function projectMeasurePalette(source) {
     result = result.replace(pattern, (_, name) =>
       `get ${name}() { return getComputedStyle(document.documentElement).getPropertyValue('--muxui-semantic-${role}').trim(); }`);
   }
-  const translucentLabel = '`${colors[type5]}dd`';
+  const translucentLabel = '`${colors$1[type]}dd`';
   if (result.split(translucentLabel).length !== 3) {
     throw new Error('Storybook measure label alpha changed: expected two label fills');
   }
-  result = result.replaceAll(translucentLabel, 'colors[type5]');
+  result = result.replaceAll(translucentLabel, () => 'colors$1[type]');
   const effectDependencies = '[measureActive, context.viewMode]';
   if (result.split(effectDependencies).length !== 2) {
     throw new Error('Storybook measure effect changed: expected one dependency list');
@@ -35,15 +50,15 @@ export function projectMeasurePalette(source) {
 }
 
 export function measurePaletteViteConfig(config) {
-  if (storybook.version !== '10.5.10') throw new Error(`Review the Mux measure palette for Storybook ${storybook.version}`);
+  if (storybook.version !== '11.0.4') throw new Error(`Review the Mux measure palette for Storybook ${storybook.version}`);
+  const paletteChunk = `/storybook/dist/preview/_chunks/${basename(measurePaletteChunk())}`;
+  // A prebundled dependency bypasses Vite's normal transform hook in dev, so
+  // the preview runtime (which Storybook includes by absolute path) is served
+  // from source.
+  const withoutRuntime = (include) => include?.filter((id) => !isPreviewRuntime(id));
   return {
     ...config,
-    optimizeDeps: {
-      ...config.optimizeDeps,
-      // A prebundled dependency bypasses Vite's normal transform hook in dev.
-      include: config.optimizeDeps?.include?.filter((id) => id !== runtimeImport),
-      exclude: [...(config.optimizeDeps?.exclude ?? []), runtimeImport],
-    },
+    optimizeDeps: { ...config.optimizeDeps, include: withoutRuntime(config.optimizeDeps?.include) },
     plugins: [...(config.plugins ?? []), {
       name: 'muxui-storybook-measure-palette',
       enforce: 'pre',
@@ -52,13 +67,11 @@ export function measurePaletteViteConfig(config) {
         handler(resolved) {
           // Storybook's config hook adds its explicit include after viteFinal.
           // Remove it after that hook; explicit includes win over exclusions.
-          if (resolved.optimizeDeps?.include) {
-            resolved.optimizeDeps.include = resolved.optimizeDeps.include.filter((id) => id !== runtimeImport);
-          }
+          if (resolved.optimizeDeps?.include) resolved.optimizeDeps.include = withoutRuntime(resolved.optimizeDeps.include);
         },
       },
       transform(source, id) {
-        if (!id.replaceAll('\\', '/').split('?')[0].endsWith('/storybook/dist/preview/runtime.js')) return null;
+        if (!normalize(id).endsWith(paletteChunk)) return null;
         return { code: projectMeasurePalette(source), map: null };
       },
     }],

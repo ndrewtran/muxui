@@ -53,6 +53,11 @@ mixes ([surface roles](../../../catalog/tokens/default-theme.json#L1419),
 [border.strong mode](../../../catalog/tokens/default-theme.json#L1562),
 [dark strong alias](../../../catalog/tokens/default-theme.json#L8868)).
 
+Since token contract 9.0.0, surface.hover and surface.pressed are no longer
+solid: each is the mid neutral, neutral-50, mixed with transparent (hover 16%
+light, 12% dark; pressed 30% light, 76% dark), so they tint the surface behind
+them. Over surface.background, both land within 1/255 of their former steps.
+
 ListBox selected fills and ToggleButtonGroup selected fills are explicitly
 excluded. Their other states remain in scope. Do not infer that body, primary,
 inverse, selected, or binary indicator fills are wrong because they are solid.
@@ -84,7 +89,7 @@ Existing forced-colors behaviour remains unchanged.
 | ~~NF18~~ | ~~Tree unselected item row, hover~~ | Current: unselected row hover uses a 2% `surface.strong` mix; selected and focus rules remain separate. Historical audit fill: solid surface.subtle. Real Mux Tree SSR renders recursive React children as flattened sibling `div[role="row"]` elements with `aria-level`; no nested-row overlay or wrapper is needed. [Hover](../src/styles/collections.css#L1895), [selection](../src/styles/collections.css#L1899), [focus](../src/styles/collections.css#L1903). | B · Calibrated. **Completed 2026-09-23.** Hover strength is calibrated for the flattened row surface; preserve selection and focus. |
 | ~~NF19~~ | ~~Underline Tabs unselected tab, hover~~ | Current: unselected underline tabs use a 2% `surface.strong` hover mix. Selected-tab hover and pill/segment/overflow interactions retain their existing treatment. Historical audit fill: solid surface.subtle for base tab hover; selected underline hover retained its action treatment. [Unselected underline hover](../src/styles/collections.css#L1002), [selected underline hover](../src/styles/collections.css#L998), [other variants](../src/styles/collections.css#L965), [moving underline](../src/styles/collections.css#L881). | B · Calibrated. **Completed 2026-09-23.** Only unselected underline-tab hover changed. |
 | ~~NF20~~ | ~~Select, ComboBox, Autocomplete, default CommandPalette, MultiSelect, and TagSelect option rows, focus; ListBox nonselected rows, hover only~~ | Current split: ListBox nonselected pointer hover uses a 2% `surface.strong` mix; keyboard-only focus remains transparent with its 2px outline. Unselected MultiSelect/TagSelect pointer hover and combined hover/focus use a 2% mix with their 2px inset rings retained; selected-row pointer feedback and selection indicators remain unchanged. Focus-only fills remain for Select, ComboBox, Autocomplete, default CommandPalette, MultiSelect, and TagSelect; translucent CommandPalette focus retains its prior tonal fill. Historical audit focus fill: surface.hover, with the per-component exceptions below. [Shared focus](../src/styles/base.css#L800), [ListBox focus-only](../src/styles/collections.css#L479), [ListBox pointer hover/ring](../src/styles/collections.css#L485), [Autocomplete focus](../src/styles/base.css#L802), [Select/ComboBox dark focus](../src/styles/collections.css#L2390), [default CommandPalette focus](../src/supplemental/styles.css#L604), [translucent CommandPalette focus](../src/supplemental/styles.css#L879), [MultiSelect hover](../src/supplemental/styles.css#L1766), [focus-only/ring](../src/supplemental/styles.css#L1760), [focus ring](../src/supplemental/styles.css#L1776), [TagSelect hover](../src/supplemental/styles.css#L3358), [focus-only](../src/supplemental/styles.css#L3352), [focus ring](../src/supplemental/styles.css#L3368). | Resolved · B pointer-state uplift complete; keyboard focus retained. Preserve selected-row pointer feedback and selection indicators. Keep focus-only fills for Select/ComboBox/Autocomplete/default CommandPalette/MultiSelect/TagSelect. ListBox keyboard-only focus stays transparent with its 2px outline; MultiSelect/TagSelect combined hover/focus keeps their 2px inset rings. The translucent CommandPalette focus remains tonal. **Pointer-state update 2026-09-23.** |
-| ~~NF21~~ | ~~Virtualizer item, focused~~ | Unchanged: `item-focus-bg` remains the solid surface.hover fill in the default path; dark focus remains neutral-default-94. [Focus rule](../src/styles/collections.css#L2679), [dark override](../src/styles/collections.css#L2691). | Resolved · Kept unchanged. The solid focused fill remains the primary per-item keyboard locator; a root-only ring is not an equivalent replacement. |
+| ~~NF21~~ | ~~Virtualizer item, focused~~ | Unchanged: `item-focus-bg` remains the surface.hover fill (translucent since token contract 9.0.0) in the default path; dark focus remains neutral-default-94. [Focus rule](../src/styles/collections.css#L2679), [dark override](../src/styles/collections.css#L2691). | Resolved · Kept unchanged. The focused fill, translucent since token contract 9.0.0, remains the primary per-item keyboard locator; a root-only ring is not an equivalent replacement. |
 
 <a id="medium-assessment"></a>
 ## Medium-confidence implementation status · 2026-09-24
@@ -186,7 +191,9 @@ action.background-hover and action.foreground; it is excluded from NF20.
 
 Other reviewed boundaries: ordinary editable field hover generally changes the
 outline only; the inline CommandPalette input draws no box at all (NF25). Disabled
-surface-hover rules are excluded. Static popup, card, and navigation rest
+surface-hover rules are excluded; since surface.hover became translucent they
+follow the surface behind them, except the disabled PromptComposer box, which
+layers it over its own raised fill to stay opaque. Static popup, card, and navigation rest
 surfaces are not state layers. Arbitrary user-colour swatches and slider/wheel
 thumbs are outside this neutral-fill ledger. Selected Tree/Table rows already
 use tonal selection; CommandPalette items have no selected style. The
@@ -202,7 +209,9 @@ confirm reduced-motion and focus-ring behaviour. The audit's targeted browser
 probes do not replace those component checks. Change the owning component state
 rules; do not redefine surface.subtle, surface.hover, surface.pressed, or
 border.strong globally, because structural surfaces, disabled states, and
-control borders also use those roles.
+control borders also use those roles. Surface.hover and surface.pressed are
+translucent, so a rule that must hide what is behind it layers them over an
+opaque fill.
 
 ## Current implementation verification
 

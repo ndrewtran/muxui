@@ -1,47 +1,41 @@
 {
   "schemaVersion": 1,
-  "projectionPathSegments": [
-    "build",
-    "coverage",
-    "dist",
-    "generated"
-  ],
-  "retainedProjectionFixtureRoots": [
-    "tests/fixtures"
-  ],
-  "slugPattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
   "generatedMarkers": {
     "source": "@generated-from:",
     "digest": "@generated-content-sha256:"
   },
-  "strictJsonProjections": [
-    {
-      "path": "packages/catalog/generated/catalog.json",
-      "provenance": "packages/catalog/generated/catalog.json.provenance"
-    },
-    {
-      "path": "packages/catalog/generated/catalog-package.json",
-      "provenance": "packages/catalog/generated/catalog-package.json.provenance"
-    },
-    {
-      "path": "packages/react/generated/descriptor.json",
-      "provenance": "packages/react/generated/descriptor.json.provenance"
-    },
-    {
-      "path": "packages/react/generated/release.json",
-      "provenance": "packages/react/generated/release.json.provenance"
-    },
-    {
-      "path": "packages/react/generated/renderer-descriptor.json",
-      "provenance": "packages/react/generated/renderer-descriptor.json.provenance"
-    }
-  ],
   "globalTaskInputs": [
     ".node-version",
     ".npmrc",
     "package.json",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml"
+  ],
+  "verifyEveryEngineInputs": [
+    "packages/react/test/browser/harness.mjs",
+    "tooling/audits/repository-policy/src/browser-test-files.mjs",
+    "tooling/audits/repository-policy/src/ci-jobs.mjs",
+    "tooling/audits/repository-policy/src/run-ci.mjs",
+    "tooling/audits/repository-policy/src/verify-selection.mjs"
+  ],
+  "verifyEveryTaskInputs": [
+    ".github/",
+    ".gitignore",
+    ".gitattributes",
+    "LICENSE",
+    "catalog/",
+    "packages/catalog/",
+    "packages/tooling/",
+    "tests/",
+    "tooling/audits/repository-policy/"
+  ],
+  "verifyLoosePaths": [
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "README.md",
+    "docs/releasing.md",
+    "tooling/git-hooks/install.sh",
+    "tooling/git-hooks/pre-push"
   ],
   "affectedPathOwners": {
     ".agents/": ["@muxui/repository-policy"],
@@ -76,14 +70,10 @@
     "packages/catalog/src/pattern-imports.mjs": ["@muxui/react"],
     "packages/catalog/token-section-page-budget-profile.json": ["@muxui/react"],
     "packages/tooling/command-registry.json": ["@muxui/react"],
-    "packages/schema/platform-safety-contract.json": ["@muxui/react"]
+    "packages/schema/platform-safety-contract.json": ["@muxui/react"],
+    "tests/fixtures/chrome-path.mjs": ["@muxui/react", "@muxui/scale", "@muxui/react-storybook"]
   },
   "generationPrerequisites": {
     "@muxui/repository-policy": ["@muxui/react"]
-  },
-  "toolchain": {
-    "node": "24.19.0",
-    "nodeRange": ">=24.19.0 <25",
-    "pnpm": "10.33.0"
   }
 }

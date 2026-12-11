@@ -20,6 +20,7 @@ import { normalizeChoiceControlSize, ChoiceControlSizeContext } from './choice-c
 import { GridListItemDisabledContext } from './grid-list-item-context.mjs';
 import { MotionHeight, useDisclosureIconMotion } from './motion-components.mjs';
 import { withHostAttributes } from './control-utils.ts';
+import { useMuxLabels } from './mux-labels.ts';
 
 function classNames(base: string, className?: string) {
   return [base, className].filter(Boolean).join(' ');
@@ -49,7 +50,7 @@ function activationEvent<Target extends Element>(event: PressLike | undefined, t
 
 /** One level of a Breadcrumbs path. */
 export interface BreadcrumbItem {
-  /** Identifies the item. An item without one is identified by its position. */
+  /** Identifies the item, and `onNavigate` reports it. Give every item a unique id. An item without one takes its position as its id, and a repeated id, or a position another item's id already holds, gets a numeric suffix in item order (`docs-1`). */
   id?: string;
   /** What the level is called, such as the name of its page. */
   label: ReactNode;
@@ -87,11 +88,26 @@ export const Breadcrumbs: ForwardRefExoticComponent<BreadcrumbsProps & RefAttrib
   onNavigate,
   ...props
 }, ref) {
+  // React Aria refuses a repeated key. Every explicit id is reserved first, so the first item with an id keeps it, and a
+  // repeated id, or a position another item's id holds, takes a numeric suffix. Ids are strings, and an empty id counts as none.
+  const explicitIds = items.map((item) => (item.id == null ? '' : String(item.id)));
+  const used = new Set(explicitIds.filter(Boolean));
+  const kept = new Set<string>();
   const collectionItems = items.map((item: BreadcrumbItem & { current?: unknown }, index): BreadcrumbEntry => {
     const { current: _current, ...itemWithoutCurrent } = item;
-    return { ...itemWithoutCurrent, id: item.id ?? String(index) };
+    const explicit = explicitIds[index];
+    let id = explicit;
+    if (explicit && !kept.has(explicit)) kept.add(explicit);
+    else {
+      const base = explicit || String(index);
+      id = base;
+      for (let suffix = 1; used.has(id); suffix++) id = `${base}-${suffix}`;
+      used.add(id);
+    }
+    return { ...itemWithoutCurrent, id };
   });
-  const resolvedAriaLabel = ariaLabel ?? 'Breadcrumbs';
+  const labels = useMuxLabels();
+  const resolvedAriaLabel = ariaLabel ?? labels.breadcrumbsName;
   const navigate = (key: React.Key) => {
     const item = collectionItems.find((candidate) => String(candidate.id) === String(key));
     if (item && !item.disabled) onNavigate?.(item);
@@ -551,6 +567,7 @@ export const ProgressBar: ForwardRefExoticComponent<ProgressBarProps & RefAttrib
   className,
   ...props
 }, ref) {
+  const labels = useMuxLabels();
   const complete = value !== undefined && !Number.isNaN(value) && maxValue > minValue && value >= maxValue;
   return React.createElement(AriaProgressBar, {
     ...props,
@@ -563,7 +580,7 @@ export const ProgressBar: ForwardRefExoticComponent<ProgressBarProps & RefAttrib
     ...{ 'data-muxui-state-indeterminate': value === undefined || undefined, 'data-muxui-complete': complete || undefined },
     className: classNames('muxui-progress-bar', className),
     children: ({ percentage }) => React.createElement(React.Fragment, null,
-      React.createElement('div', { className: 'muxui-progress-bar__header' }, React.createElement(AriaLabel, { className: 'muxui-value-label' }, label), React.createElement('span', { className: 'muxui-value-output' }, value === undefined ? 'Loading' : `${percentage}%`)),
+      React.createElement('div', { className: 'muxui-progress-bar__header' }, React.createElement(AriaLabel, { className: 'muxui-value-label' }, label), React.createElement('span', { className: 'muxui-value-output' }, value === undefined ? labels.progressBarLoading : `${percentage}%`)),
       React.createElement('div', { className: 'muxui-progress-bar__track' }, React.createElement('div', { className: 'muxui-progress-bar__fill', style: percentage === undefined ? undefined : { inlineSize: `${percentage}%` } }))),
   });
 });

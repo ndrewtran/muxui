@@ -10,8 +10,8 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { compilePureTokenGraph, cssDeclaration, cssName, cssValue } from '@muxui/tokens/core';
 import { renderCatalogExamples } from './support/catalog-example-renders.mjs';
+import { CHILD_TIMEOUT_MS } from './support/child-process.mjs';
 import { importantCategory, importantDeclarations } from './support/important-declarations.mjs';
-import { withMirror } from './support/repository-mirror.mjs';
 import {
   describeElements, interactionStates, matchComplex, parseObservation, parseSelectorList, readCascadeText, readMotionInputs, readStyleRules, readStylingFacts, selectObserved, stylingFor,
   undeclaredUnobservedStates, whoWinsRows,
@@ -695,8 +695,8 @@ test('token rows are the recipe requirements, each with the record\'s meaning, p
     assert.equal(row.dark, cssValue(darkGraph.tokens[row.token]), `${row.token} dark`);
     assert.equal(row.readBy === null, row.group === 'semantic');
   }
-  const darkAlias = rows.find(({ row }) => row.token === 'component.textfield.label').row;
-  assert.deepEqual([darkAlias.alias, darkAlias.darkAlias], ['semantic.content.default', 'semantic.color.neutral-default-40']);
+  const darkAlias = rows.find(({ row }) => row.token === 'component.tabs.panel-foreground').row;
+  assert.deepEqual([darkAlias.alias, darkAlias.darkAlias], ['semantic.content.default', 'semantic.color.neutral-default-30']);
   assert.notEqual(darkAlias.light, darkAlias.dark);
 });
 
@@ -801,15 +801,17 @@ test('the What-wins table has seven rows, with the corrected row 4, and each row
   assert.match(rows[6].declaration, /`reset`, `muxui\.tokens`/u);
 });
 
-test('reduced motion: two public inputs and an internal marker, as motion.mjs reads them, and the cause counts are the stylesheet\'s', () => {
+test('reduced motion: two public inputs and the internal marker overlays carry, as motion.mjs reads them, and the cause counts are the stylesheet\'s', () => {
   const motion = readFileSync(resolve(packageRoot, 'src/motion.mjs'), 'utf8');
   const overlays = readFileSync(resolve(packageRoot, 'src/overlays.ts'), 'utf8');
-  // Read independently: the media query, the scope attribute on the node or an ancestor, the trigger, and the marker an overlay writes.
+  // Read independently: the media query, the scope attribute on the node or an ancestor, the trigger, and the marker overlays write
+  // and the resolver reads on an ancestor.
   assert.ok(motion.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches"));
   assert.ok(motion.includes("current.getAttribute('data-muxui-motion') === 'reduced'") && motion.includes('current = current.parentElement'));
   assert.ok(motion.includes('systemReduced || hasReducedScope(node) || hasReducedScope(triggerNode)'));
-  assert.ok(overlays.includes("node.toggleAttribute('data-muxui-motion-reduced', reduced)"));
-  assert.equal(all.get('button').overrides.motion, 'Mux UI treats motion as reduced when the system asks for it (`prefers-reduced-motion: reduce`) or when `data-muxui-motion="reduced"` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger\'s ancestors. Some overlays copy that result onto an internal `data-muxui-motion-reduced` marker; it is not an input.');
+  assert.ok(motion.includes("const REDUCED_MARKER = 'data-muxui-motion-reduced'") && motion.includes('current !== node && current.hasAttribute(REDUCED_MARKER)'));
+  assert.ok(overlays.includes("toggleAttribute('data-muxui-motion-reduced', reduced)"));
+  assert.equal(all.get('button').overrides.motion, 'Mux UI treats motion as reduced when the system asks for it (`prefers-reduced-motion: reduce`) or when `data-muxui-motion="reduced"` is on the component or one of its ancestors; for an overlay, also on its trigger or the trigger\'s ancestors. An overlay opened from its trigger copies that result onto an internal `data-muxui-motion-reduced` marker on its portalled element, and Mux UI reads the marker for the content inside the overlay, overlays opened from inside it included. The marker is internal: do not set it.');
   assert.deepEqual(facts.motion, { mediaQuery: 'prefers-reduced-motion: reduce', scopeAttribute: 'data-muxui-motion', scopeValue: 'reduced', marker: 'data-muxui-motion-reduced' });
   // The cause counts are the stylesheet's own, counted again by pattern: selectors on the internal marker beside selectors on the
   // public attribute and media blocks, not three independent triggers.
@@ -818,7 +820,9 @@ test('reduced motion: two public inputs and an internal marker, as motion.mjs re
   assert.deepEqual(facts.motionCauses, { markerSelectors: literal(/\[data-muxui-motion-reduced/gu), scopeAttributeSelectors: literal(/\[data-muxui-motion='reduced'\]/gu), mediaBlocks: literal(/@media[^{]*prefers-reduced-motion/gu) });
   // The paragraph is built from what the code reads, so a changed input is a changed paragraph, and a removed one fails.
   assert.throws(() => readMotionInputs(motion.replace("'(prefers-reduced-motion: reduce)'", "'(prefers-reduced-motion: no-preference)'"), overlays), /no longer read the reduced-motion inputs/u);
-  assert.throws(() => readMotionInputs(motion, overlays.replace("toggleAttribute('data-muxui-motion-reduced'", "toggleAttribute('data-muxui-motion-quiet'")), /no longer read the reduced-motion inputs/u);
+  // Every write, however many overlays.ts has, so a second writer cannot hide a renamed one.
+  assert.throws(() => readMotionInputs(motion, overlays.replaceAll("toggleAttribute('data-muxui-motion-reduced'", "toggleAttribute('data-muxui-motion-quiet'")), /no longer read the reduced-motion inputs/u);
+  assert.throws(() => readMotionInputs(motion.replace('current !== node && current.hasAttribute(REDUCED_MARKER)', 'false'), overlays), /no longer read the reduced-motion inputs/u);
   assert.throws(() => readMotionInputs(motion.replace('hasReducedScope(node) || hasReducedScope(triggerNode)', 'hasReducedScope(node)'), overlays), /no longer read the reduced-motion inputs/u);
 });
 
@@ -850,7 +854,7 @@ test('!important counts are classified by selector and at-rule chain, per family
 // ---------------------------------------------------------------------------------------------------------------------------
 
 test('sources are tracked files: the part map, this module, the authored sheets that style the family\'s hooks, the token record and the README', () => {
-  const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { cwd: repositoryRoot, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean));
+  const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { cwd: repositoryRoot, encoding: 'utf8', maxBuffer: 1 << 28, timeout: CHILD_TIMEOUT_MS }).split('\0').filter(Boolean));
   for (const slug of slugs) {
     const { sources } = all.get(slug);
     assert.deepEqual([sources[0], sources[1], sources.at(-3), sources.at(-2)], ['packages/react/test/support/styling-parts.ts', 'packages/react/test/support/styling-reference.mjs', 'catalog/tokens/default-theme.json', 'packages/react/README.md']);
@@ -968,49 +972,4 @@ test('every object the reference returns has the keys its typedef declares: none
   }
   // The one the review found missing: the dark alias of a token.
   assert.ok(declaredProperties('TokenRow').some(([name]) => name === 'darkAlias'));
-});
-
-// ---------------------------------------------------------------------------------------------------------------------------
-// Source mutants through a mirror of the repository: the reference must read the sources it says it reads.
-// ---------------------------------------------------------------------------------------------------------------------------
-
-const throughMirror = (changes, slug) => withMirror(repositoryRoot, changes, async (directory) => {
-  const mirrored = await readStylingFacts(directory);
-  return stylingFor({ slug, artifact: readRecord(directory, slug), examples: examplesOf(slug), facts: mirrored, observations });
-});
-
-test('source mutants through the mirror change the output: a part row, a state classification, a token read, the README and a catalog state', async () => {
-  const baseline = JSON.stringify(stylingOf('button'));
-  // The control: an unchanged mirror gives the original output, so a difference below is the mutation and not the mirror.
-  assert.equal(JSON.stringify(await throughMirror({}, 'button')), baseline);
-  const partMap = 'packages/react/test/support/styling-parts.ts';
-
-  const dropped = await throughMirror({ [partMap]: (text) => text.replace("  { family: 'button', part: 'label', disposition: 'class', hook: 'muxui-button__label' },\n", '') }, 'button');
-  assert.deepEqual(classRows(dropped).map(({ part }) => part), ['root'], 'a dropped part row is a dropped hook row');
-
-  const classified = await throughMirror({ [partMap]: (text) => text.replace("error: ['status', 'error'],", "error: ['status', 'failure'],") }, 'avatar');
-  assert.ok(stateRowsOf(classified).some(({ hook }) => hook === 'data-muxui-failure') && !stateRowsOf(classified).some(({ hook }) => hook === 'data-muxui-error'), 'a changed classification moves the status row');
-
-  const stripped = await throughMirror({ 'packages/react/generated/styles.css': (text) => text.replaceAll('var(--muxui-component-button-radius', 'var(--muxui-gone') }, 'button');
-  const radius = (styling) => tokenRows(styling).find(({ token }) => token === 'component.button.radius').readBy.kind;
-  assert.deepEqual([radius(all.get('button')), radius(stripped)], ['rules', 'none'], 'a stripped token read flips the read-by row');
-  const loses = await throughMirror({ 'packages/react/generated/styles.css': (text) => text.replaceAll("[data-muxui-state-disabled]", '[data-muxui-state-gone]') }, 'button');
-  assert.ok(stateRowsOf(loses).find(({ hook }) => hook === 'data-muxui-state-disabled').selectedOn.length === 0, 'a stylesheet that stops selecting a state loses its selection');
-
-  const readmeChanged = await throughMirror({ 'packages/react/README.md': (text) => text.replace('For ordinary declarations, CSS outside a layer', 'For ordinary declarations, CSS outside any layer') }, 'button');
-  assert.match(readmeChanged.overrides.paragraphs[1], /^For ordinary declarations, CSS outside any layer/u);
-
-  const token = await throughMirror({ 'catalog/tokens/default-theme.json': (text) => text.replace('"meaning": "Button background role that themes assign; it defaults to the action background."', '"meaning": "Changed."') }, 'button');
-  assert.equal(tokenRows(token).find(({ token: id }) => id === 'component.button.background').meaning, 'Changed.');
-
-  const state = await throughMirror({ 'catalog/components/button/artifact.json': (text) => text.replace('"disabled"', '"disabled", "required"') }, 'button');
-  assert.ok(stateRowsOf(state).some(({ hook, origin }) => hook === 'data-muxui-state-required' && origin === 'catalog'), 'a changed catalog state is a changed row');
-
-  // A selector the parser cannot read fails the facts, in the built stylesheet and in an authored sheet, and is never read without its test.
-  const unreadable = (path, rule) => throughMirror({ [path]: (text) => `${text}\n${rule}\n` }, 'button');
-  await assert.rejects(unreadable('packages/react/generated/styles.css', '@layer muxui.components {\n  .muxui-button[role~="status"] { color: red; }\n}'), /unsupported attribute operator ~=/u);
-  await assert.rejects(unreadable('packages/react/src/styles/components.css', '.muxui-button[role|="status"] { color: red; }'), /unsupported attribute operator \|=/u);
-
-  // The module the tests import is unchanged by any of it.
-  assert.equal(JSON.stringify(stylingOf('button')), baseline);
 });

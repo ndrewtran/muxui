@@ -1,22 +1,23 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:fcce4aae39ce45ecb5b552d73c8b6a3d356a8d34089161495dc0930f03de38c2 -->
+<!-- @generated-content-sha256: sha256:f9a4203871b246c958a9006440b3dfd2e717255ad1246759089f775807b10512 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
 
 - It exports the Mux UI-owned component families, from the root entry and isolated subpaths.
-- React Aria Components 1.20.0 is an internal replaceable substrate.
+- React Aria Components is an internal replaceable substrate, pinned exactly.
 - MuxUI owns the public APIs, tokens, selectors, styling, accessibility behavior, lifecycle, and prop names.
 
 ## Support
 
-This package is a prerelease on the `next` dist-tag of the npm registry. It
-contains only the standalone `web.react` renderer and its internal runtime
-dependencies. Every Mux UI component export is experimental; no stable,
-secondary-renderer, or cross-platform support is claimed. No
-assistive-technology support is claimed: automated accessibility, keyboard,
-and focus checks run, and manual and screen-reader testing has not been done
-(`generated/release.json` lists what is unverified).
+Release candidates ship on the `next` dist-tag of the npm registry; non-rc
+releases ship on `latest`. The package contains only the standalone
+`web.react` renderer and its internal runtime dependencies. Every Mux UI
+component export is experimental; no stable, secondary-renderer, or
+cross-platform support is claimed. No assistive-technology support is claimed:
+automated accessibility, keyboard, and focus checks run, and manual and
+screen-reader testing has not been done (`generated/release.json` lists what
+is unverified).
 
 ## Install
 
@@ -26,7 +27,7 @@ Install the prerelease from the `next` dist-tag on npm:
 pnpm add @muxui/react@next
 ```
 
-It requires Node.js `>=24.19.0 <27`, React `>=19.2.0 <20`, and React DOM `>=19.2.0 <20`. npm also points `latest` at the first published version; that is not a stable or `latest` support claim.
+It requires Node.js `>=24.19.0 <27`, React `>=19.2.0 <20`, and React DOM `>=19.2.0 <20`. `latest` is a release channel, not a stable or support claim.
 
 ## Usage
 
@@ -47,7 +48,7 @@ Responsive dimension recipes are opt-in. Add `data-muxui-responsive` to a theme 
 
 `styles.css` loads the bundled Inter and Roboto Mono faces from `assets/fonts` as woff2 slices by script and falls back to a face's complete TTF only for a character no slice holds, so a page of Latin text fetches the 106 kB Latin slice of upright Inter instead of its 877 kB TTF. Playfair Display loads as its complete TTFs.
 
-## Locale and routing
+## Locale, labels and routing
 
 `MuxProvider` sets the application-wide context components read. Its `locale` prop is the language tag components format numbers and dates in and take their text direction from. Pass the locale the server detected, on the server and the client, so the markup hydrates unchanged; without one, components render `en-US` on the server and switch to the browser's language after hydration. Its optional `navigate` (and `useHref`) props hand the `href` of a `Link` or a breadcrumb to a client-side router instead of a page load. The provider renders no element; the page still owns `<html lang dir>`.
 
@@ -56,6 +57,36 @@ import { MuxProvider } from '@muxui/react';
 
 export function Root({ locale, children }: { locale: string; children: React.ReactNode }) {
   return <MuxProvider locale={locale}>{children}</MuxProvider>;
+}
+```
+
+Its `labels` prop replaces the strings components write on their own: accessible names such as Dialog's close button, visible text such as ColorModePicker's options, and live-region announcements. Pass any subset of `MuxLabels`. A key left out, or given as a blank string, keeps the enclosing provider's string, or the English one in `MUXUI_DEFAULT_LABELS`, and a nested provider overrides only the keys it sets. A string that embeds a value, such as a count, is a function of it, and it builds the whole phrase, punctuation included. A label prop on one instance, such as Banner's `dismissLabel`, still wins. The package ships English strings only. Theme preset names and TextEditor font names are not labels and stay as written, and Markdown reads no labels: pass its `invalidFallback`.
+
+- Place `MuxProvider` above `ToastProvider`: toasts read the labels where `ToastProvider` sits.
+- Define `labels` once, outside the component or in `useMemo`. A new object on each render re-renders every component that reads labels.
+- Pass the same `labels` on the server and the client, as with `locale`, so the markup hydrates unchanged.
+- A function cannot cross from a Server Component to a Client Component, so build a table with function labels in client code.
+
+```tsx
+'use client';
+import { MuxProvider, ToastProvider } from '@muxui/react';
+import type { MuxLabels } from '@muxui/react';
+
+const german: Partial<MuxLabels> = {
+  dialogClose: 'Dialog schließen',
+  calendarNextMonth: 'Nächster Monat',
+  calendarPreviousMonth: 'Vorheriger Monat',
+  colorModeLight: 'Hell',
+  colorModeDark: 'Dunkel',
+  multiSelectSelectedCount: (count) => `${count} ausgewählt`,
+};
+
+export function Root({ children }: { children: React.ReactNode }) {
+  return (
+    <MuxProvider locale="de-DE" labels={german}>
+      <ToastProvider>{children}</ToastProvider>
+    </MuxProvider>
+  );
 }
 ```
 
@@ -71,7 +102,7 @@ A component's root element carries `muxui-<family>` (`muxui-tabs`), and a docume
 
 Modifiers (`muxui-checkbox--sm`, `muxui-card--outlined`) and every class not named as a part are internal and can change without notice; select state through the `data-muxui-state-*` attributes above. Four classes are shared by the form families and are documented only under a scope, normally the family root (`.muxui-select .muxui-field-label`): `muxui-field-label`, `muxui-field-input`, `muxui-field-description` and `muxui-field-error`. Six parts have another scope. The CheckboxGroup and RadioGroup labels sit under `.muxui-checkbox-group__field` and `.muxui-radio-group__field`, the Switch description and error sit under `.muxui-switch-field`, and the DatePicker and DateRangePicker calendars sit in their popovers, as `.muxui-date-picker__popover .muxui-calendar` and `.muxui-date-range-picker__popover .muxui-calendar`.
 
-Part classes were dash forms before (`muxui-tab-list` is now `muxui-tabs__list`) and there is no alias, so update selectors to the BEM name. This package is pre-release: class names can change between versions, and the server and client markup of one page must come from the same installed version.
+Part classes were dash forms before (`muxui-tab-list` is now `muxui-tabs__list`) and there is no alias, so update selectors to the BEM name. Class names can change between versions, and the server and client markup of one page must come from the same installed version.
 
 ## Local tarball usage
 
@@ -115,7 +146,9 @@ export function ThemeScope({ children }: { children: React.ReactNode }) {
 }
 ```
 
-Theme and mode attributes belong on the same scope element. The preset CSS
+Theme and mode attributes belong on the same scope element. A preset scope
+without its own `data-muxui-color-scheme` follows the nearest scheme around
+it, light or dark. The preset CSS
 recomputes the color dependency closure for light/dark and standard/more
 contrast combinations while leaving spacing, typography, motion, and density
 values in the base theme. An unknown ID matches no preset declarations; normal
@@ -147,7 +180,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Autocomplete | experimental | . | .muxui-autocomplete | label, description, errorMessage, value, defaultValue, disabled, size, readOnly, required, invalid, name, items, placeholder |
 | Avatar | experimental | . | .muxui-avatar | size |
 | Badge | experimental | . | .muxui-badge | tone, variant, icon, label |
-| Banner | experimental | . | .muxui-banner | title, icon, tone, emphasis, customColor, align, actions, link, dismissible, dismissed, defaultDismissed, dismissLabel, label, alert |
+| Banner | experimental | . | .muxui-banner | placement, title, icon, tone, emphasis, customColor, align, actions, link, dismissible, dismissed, defaultDismissed, dismissLabel, label, alert, role |
 | Breadcrumbs | experimental | . | .muxui-breadcrumbs | items |
 | Button | experimental | . | .muxui-button | disabled, pending, showTextWhileLoading, variant, size |
 | ButtonGroup | experimental | . | .muxui-button-group | orientation, attached, disabled, role |
@@ -159,8 +192,8 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | CodeBlock | experimental | . | .muxui-code-block | mode, source, before, after, language, filename, lineNumbers, copyable, wrap |
 | ColorArea | experimental | . | .muxui-color-area | label, value, defaultValue, disabled, readOnly |
 | ColorField | experimental | . | .muxui-color-field | label, description, errorMessage, value, defaultValue, disabled, readOnly, required, invalid, size, name |
-| ColorModePicker | experimental | . | .muxui-color-mode-picker | mode, defaultMode, storageKey, disabled |
-| ColorModeToggle | experimental | . | .muxui-color-mode-toggle | mode, defaultMode, storageKey, disabled |
+| ColorModePicker | experimental | . | .muxui-color-mode-picker | persist, mode, defaultMode, storageKey, disabled |
+| ColorModeToggle | experimental | . | .muxui-color-mode-toggle | appearance, icons, variant, size, persist, mode, defaultMode, storageKey, disabled |
 | ColorPicker | experimental | . | .muxui-color-picker | value, defaultValue, disabled, readOnly |
 | ColorSlider | experimental | . | .muxui-color-slider | label, value, defaultValue, channel, colorSpace, disabled, readOnly, orientation |
 | ColorSwatch | experimental | . | .muxui-color-swatch | color, secondaryColor, shape, colorName, disabled |
@@ -189,7 +222,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Link | experimental | . | .muxui-link | href, disabled, current, target, rel |
 | ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, layout, orientation; section: title; item: id, textValue, disabled |
 | Markdown | experimental | ./markdown | .muxui-markdown | source, baseUrl, invalidFallback |
-| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect; item: id, textValue, disabled, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
+| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
 | Message | experimental | . | .muxui-message | sender, author, actions, sources, sourcesExpanded, defaultSourcesExpanded, followUps, streaming, streamingLabel |
 | Meter | experimental | . | .muxui-meter | value, minValue, maxValue, label, formatOptions |
 | MultiSelect | experimental | . | .muxui-multi-select | size, label, placeholder, description, errorMessage, disabled, required, invalid, supportingText, emptyStateTitle, emptyStateDescription, items, selectedKeys, defaultSelectedKeys, showSearch, showFooter, selectedCountFormatter; item: disabled, textValue |
@@ -221,7 +254,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | TextArea | experimental | . | .muxui-text-area | value, defaultValue, disabled, invalid, required, readOnly, size |
 | TextEditor | experimental | ./text-editor | .muxui-text-editor | value, defaultValue, label, description, errorMessage, disabled, readOnly, required, invalid, placeholder, limit, toolbar, floating, bubbleMenu, selectionActions, selectionInstruction, autoFocus, minRows, maxRows, preset, markdown |
 | TextField | experimental | . | .muxui-text-field | label, description, errorMessage, value, defaultValue, disabled, size, readOnly, required, invalid, name, placeholder, type, inputProps |
-| ThemePicker | experimental | . | .muxui-theme-picker | value, defaultValue, random, disabled |
+| ThemePicker | experimental | . | .muxui-theme-picker | value, defaultValue, random, defaultRandom, disabled |
 | TimeField | experimental | . | .muxui-time-field | label, description, errorMessage, value, defaultValue, minValue, maxValue, disabled, size, readOnly, required, invalid, name |
 | Toast | experimental | . | .muxui-toast | message, title, variant, duration |
 | ToggleButton | experimental | . | .muxui-toggle-button | selected, defaultSelected, disabled, size, variant, preventFocusOnPress |
@@ -246,13 +279,16 @@ These contracts are projected from the component bindings in the canonical catal
 - A Menu.Trigger inside a Toolbar sends Tab or Shift+Tab out of the Toolbar, as Tab from the closed trigger does.
 - Menu.Submenu accepts exactly a Menu.Item trigger and a Menu.Popup as its two children. It has no DOM host, className, or ref; style its item using .muxui-menu__item[data-muxui-state-has-submenu] and [data-muxui-state-open].
 - Items require stable string IDs. Supply textValue for rich content. A per-item onAction runs before list and root onAction/onSelect. Data-backed actions preserve normalized item metadata; compound actions return identity fields id, key, and value.
+- Menu.List and the standalone Menu take selectionMode, selectedIds, and onSelectionChange together for checkable items; the types require all three once selectionMode is set. The application owns the checked ids, a list of strings, so they persist while the popup is closed. single makes radio items, one checked at a time, and pressing the checked item keeps it checked; its selectedIds takes at most one distinct id, and several throw. multiple makes checkbox items that toggle. An item is checked only when it is activated, by a click, Shift+click, Enter, or Space; Shift with the arrow keys, Home, End, Page Up, or Page Down only moves focus, and Cmd or Ctrl+A checks nothing. Left unset, the items are plain action items.
+- A checkable item exposes aria-checked and leads with a check mark slot that shows the mark only while it is checked, so labels stay aligned. A submenu's item in a checkable list keeps the slot, is never checked, has no aria-checked, and its id is never reported. Checked state is separate from aria-current, which an item still forwards.
+- Checking an item calls onSelectionChange, then the item's and the list's onAction and the root's onAction and onSelect; pressing the checked item of a single list calls only the action callbacks. Without a shouldCloseOnSelect on the list or the root, a plain list closes when an item is chosen, and a checkable list follows the menu pattern: a pointer press closes a single list and keeps a multiple list open, Enter closes either, and Space keeps either open. A shouldCloseOnSelect on the item, the list, or the root wins.
 - Menu.Shortcut shows key caps at the end of an item, one kbd per entry of keys, or its children when keys is empty or absent, and is hidden from assistive technology. Give the item its real shortcut with aria-keyshortcuts.
 - Menu.Popup accepts placement, offset, crossOffset, shouldFlip, containerPadding, anchorRef, and modal. Placement uses top, bottom, start, end, or a logical alignment such as bottom-start or end-top. Geometry numbers must be finite, containerPadding and delay must be nonnegative. Without a placement, a top-level popup opens at bottom-start and a popup inside a Menu.Submenu opens beside its item at end-top.
 - For context coordinates, position a consumer-owned element at the desired point and pass its element ref as anchorRef while controlling Menu.Root open. modal=false allows outside content to remain accessible.
-- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled.
+- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled.
 - Trigger refs target native buttons and preserve native handlers. Root, Popup, List, and Item refs target divs; Section and Header refs target section/header elements; Separator refs target an hr; Shortcut refs target a span.
 
-Public parts: `root`, `trigger`, `popup`, `list`, `item`, `shortcut`, `submenu`, `section`, `header`, `separator`.
+Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `shortcut`, `submenu`, `section`, `header`, `separator`.
 
 ### ListBox
 
@@ -436,16 +472,25 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - start and end resolve through the current locale direction.
 - An unsupported placement, a non-finite offset or crossOffset, a non-boolean shouldFlip, or a negative or non-finite containerPadding throws a TypeError.
 - anchorRef positions the Popover against another DOM element, while the trigger still opens it and keeps its accessibility relationships.
+- The Popover's height is held within the visible viewport, less containerPadding and offset, on whichever side it opens, a flipped side included, and the limit follows the visible viewport as it shrinks or grows, keeping a focused control where it was in the Popover.
+- Content taller than that scrolls inside the muxui-popover surface, whose padding scrolls with it so the focus ring of a control at any edge is not clipped.
+- In non-modal mode, a surface whose content scrolls and holds no control that Tab can reach is itself a Tab stop.
+- It stops being one when the content fits or gains such a control.
+- Scrolling past the end of a tall Popover does not scroll the page behind it.
+- Neither does a scroll key pressed on the focused surface at either end: Arrow Up or Down, alone or with Cmd or Option; Page Up or Down; Home or End, alone or with Ctrl; or Space, alone or with Shift.
+- Focus that moves to a control below the fold, by Tab or programmatically, scrolls it into view with room for its focus ring.
+- A Popover whose content fits keeps its size and does not scroll.
 - With modal set to false, the Popover is non-blocking: it has no focus containment, outside-content exclusion, or scroll locking.
 - Changing modal while open keeps the existing content, uncontrolled values, and child state.
 - Entering modal mode focuses the dialog surface when focus is outside it.
 - Keep the muxui-popover__positioner and muxui-popover selectors, and the data-muxui-state-placement and transition state attributes.
 - data-muxui-modal on the positioner exposes the modal setting for consumer styling.
 - colorScheme makes the open Popover a scope of that color scheme: data-muxui-color-scheme is set on the positioner that wraps the surface, so tokens and Mux UI components inside resolve as they do on a page of that scheme, whatever the page uses.
+- With colorScheme set to inherit, the open Popover is a scope of the scheme around it: that of the nearest element at or above the trigger, or at or above anchorRef's element once the Popover renders after that element mounts, that has data-muxui-color-scheme, else the document root's. A Popover already open on its first client render reads its scope just after mounting, so colors inside it can ease in from the page's scheme. Only dark counts as dark, as the stylesheet reads it, so where nothing sets a scheme the Popover is light. The positioner carries the resolved light or dark, never inherit.
 - A scoped Popover's surface is that scheme's raised popup surface with the scheme's default text, not the strong surface an unscoped Popover has, because that surface is inverted against its page and Mux UI components inside would not read on it.
-- A scoped Popover also carries the data-muxui-theme and data-muxui-contrast of the nearest element at or above its trigger that has each, read when it opens and falling back to the document root, because a preset palette is chosen from the attributes on the scope element and the portal sits outside the trigger's surroundings.
-- While the Popover is open, a change to either attribute on the trigger or on one of its ancestors, the document root included, re-themes the open Popover without reopening it; an attribute that nothing carries is absent from the Popover, and watching stops when it closes.
-- A trigger node replaced while the Popover is open is picked up on the Popover's next render or the next time it opens.
+- A scoped Popover also carries the data-muxui-theme and data-muxui-contrast of the nearest element at or above its trigger, or anchorRef with inherit, that has each, read when it opens and falling back to the document root, because a preset palette is chosen from the attributes on the scope element and the portal sits outside the trigger's surroundings.
+- While the Popover is open, a change to either attribute, or with inherit to data-muxui-color-scheme, on the element it reads from or on one of its ancestors, the document root included, re-themes the open Popover without reopening it; an attribute that nothing carries is absent from the Popover, and watching stops when it closes.
+- A trigger node replaced while the Popover is open is picked up on the Popover's next render or the next time it opens. A trigger node moved under other ancestors while the Popover is open is not watched there until it reopens.
 - With colorScheme unset, the Popover adds none of these attributes, renders no extra element, and looks and behaves as before.
 - A dismissable non-modal Popover also closes on an outside press, and on Escape while focus is on the trigger.
 - With dismissable set to false, Escape, an outside press, and the trigger do not close the Popover, in modal and non-modal mode.
@@ -499,7 +544,7 @@ Public parts: `trigger`, `tooltip`.
 - Releasing a drag after the pointer has moved down further than the smaller of 96 pixels and half the sheet's height from where it was pressed, or flinging it down at 800 pixels a second or faster after at least 16 pixels, dismisses the sheet as Escape does; any other release returns it to rest, even while the sheet is still sliding in.
 - A drag dismissal calls onOpenChange(false) as Escape does, so a controlled owner that keeps the Dialog open keeps the sheet open, and the sheet returns to rest.
 - Pressing a sheet's grip or title moves neither focus nor the selection of a focused field.
-- A sheet scrolls as one, so a title or description of any length scrolls with the content, while the close button, a target of at least 44 pixels at the logical end of the top band, and the grip under it stay at the top and the actions stay at the bottom.
+- A sheet scrolls as one, so a title or description of any length scrolls with the content, while the close button, a filled circle of the small control size centred in a target of at least 44 pixels at the logical end of the top band and inset to clear the sheet's corner radius, and the grip under it stay at the top and the actions stay at the bottom.
 - A sheet rests on the bottom edge of the visible viewport however far an on-screen keyboard shrinks or scrolls it, holds its place while the page is pinch-zoomed, and pads each physical side by that side's safe-area inset in either direction.
 - A sheet that is not dismissable has no grip and cannot be dragged.
 - Under reduced motion a sheet appears and leaves at once, shows no grip, and cannot be dragged.
@@ -543,7 +588,7 @@ Public parts: `root`, `label`.
 - Composes Mux Button; onActivate, refs, form attributes, and finite variants follow Button.
 - Renders caller-supplied icon children in a decorative wrapper.
 - Square sm, md, and lg sizes follow Mux minimum control heights; pending replaces the icon without changing geometry.
-- The pending indicator is static; showTextWhileLoading is not part of this icon-only API.
+- The pending spinner animates like Button's and stops under reduced motion; showTextWhileLoading is not part of this icon-only API.
 - The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate.
 
 Public parts: `root`, `icon`.
