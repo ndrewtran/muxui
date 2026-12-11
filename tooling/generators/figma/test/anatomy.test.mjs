@@ -133,6 +133,11 @@ test('a fixture may render a compound part or a component per variant, and a BOO
   validateAnatomyShape(shown);
   rejects(withComponent(({ parts }) => ({ parts: [...parts, content], properties: [{ name: 'Label', type: 'TEXT', part: ['label', 'label'] }] })), /properties\[0\]\.part: only a BOOLEAN names several parts/u);
   rejects(withComponent(({ parts }) => ({ parts: [...parts, content], properties: [{ name: 'Show', type: 'BOOLEAN', part: ['icon', 'icon'], default: true }] })), /properties\[0\]\.part: icon already references a BOOLEAN property/u);
+  // A margin wrapper pads by its element's margins, so it binds margin and has auto layout.
+  const margin = (layout, bind = ['margin']) => withComponent(({ parts }) => ({ parts: [...parts, { ...content, bind, layout }] }));
+  validateAnatomyShape(margin({ direction: 'VERTICAL', marginAsPadding: true }));
+  rejects(margin({ direction: 'VERTICAL', marginAsPadding: true }, []), /content\.layout\.marginAsPadding: must be true on an auto-layout frame that binds margin/u);
+  rejects(margin({ marginAsPadding: true }), /content\.layout\.marginAsPadding/u);
 });
 
 test('axes come from the catalog record and its derived API or React types, named and narrowed by the record', () => {

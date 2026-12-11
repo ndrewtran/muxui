@@ -7,8 +7,9 @@ anatomy records, the comparison with the library and the transport.
 
 - Every catalog family gets a record: `src/anatomy/<slug>.mjs` default-exports
   it, and `src/anatomy/index.mjs` discovers records by file name. Helpers
-  shared by a group of records live in `src/anatomy/shared/`, which is not
-  scanned.
+  shared by a group of records live in `src/anatomy/shared/<group>.mjs`
+  (groups in `src/library-exceptions/groups.mjs`), helpers for every group in
+  `src/anatomy/shared/common.mjs`; the folder is not scanned.
 - `test/parity.test.mjs` compares the generator's plan with the checked-in
   library snapshot, `test/fixtures/library-structure.json`, and
   `test/value-parity.test.mjs` measures each set's default variant and

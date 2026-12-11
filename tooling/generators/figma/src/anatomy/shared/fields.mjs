@@ -4,7 +4,6 @@
  * frame named after its CSS class; the control's border is a "Focus outline"
  * frame over it, as the CSS draws it with an inset outline.
  */
-export { framedText } from './common.mjs';
 
 /** The library's field states: rest `idle`, then the interactions and the invalid compound. */
 export const FIELD_STATES = Object.freeze(['idle', 'hovered', 'focused', 'disabled', 'invalid', ['invalid', 'focused']]);

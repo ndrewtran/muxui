@@ -1,4 +1,5 @@
-import { contentAxis, controlParts, FIELD_STATES, fieldProperties, framedText, isInvalid } from './shared/fields.mjs';
+import { framedText } from './shared/common.mjs';
+import { contentAxis, controlParts, FIELD_STATES, fieldProperties, isInvalid } from './shared/fields.mjs';
 
 const children = (error) => [
   { $h: 'Input.Label', children: 'Label' },
