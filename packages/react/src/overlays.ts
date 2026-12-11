@@ -1457,9 +1457,13 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       leave,
       // A committed open by any route, its props included, joins the group as an open by interaction does: it closes
       // the unrelated previews and warms the group. An open committed after a close was reported is on its way out, and
-      // closes nothing.
+      // closes nothing, but joins the group so that the next preview to open closes it, as a consumer may have applied
+      // that close before the late open.
       opened() {
-        if (lastReportedRef.current === false) return;
+        if (lastReportedRef.current === false) {
+          if (!previewRegistry.entries.includes(entry)) previewRegistry.entries.push(entry);
+          return;
+        }
         if (!previewRegistry.entries.includes(entry)) register();
         previewRegistry.warm = true;
         if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
@@ -1506,9 +1510,12 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         if (pointerOverRef.current !== event) nestedPointerRef.current = null;
         resume();
       },
-      // A pointerout to nothing: the pointer left the window, or a pen left its range, so it rests on nothing.
+      // A pointerout to nothing: the pointer left the window, or a pen left its range, so it rests on nothing. Moving into
+      // a frame, embed or object sends one too, though the pointer still rests on the page.
       pointerOut(event: globalThis.PointerEvent) {
         if (event.relatedTarget !== null || event.pointerId !== nestedPointerIdRef.current) return;
+        const target = event.target instanceof Node ? event.target.ownerDocument?.elementFromPoint(event.clientX, event.clientY) : null;
+        if (target?.matches('iframe, embed, object')) return;
         nestedPointerRef.current = null;
         resume();
       },

@@ -4,9 +4,9 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // When a preview card's hold on its close lets go, and what does not count as letting go. A card held by the mouse
 // resting on a non-modal Popover opened from it closes after its closeDelay once that pointer leaves the window, or once
-// the Popover is removed from under it; another pointer moving elsewhere does not release it. A
-// controlled card closed and reopened through its props starts afresh, and an open a consumer applies late does not
-// close the preview that opened after it. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// the Popover is removed from under it; another pointer moving elsewhere, or the mouse moving into a frame, does not
+// release it. A controlled card closed and reopened through its props starts afresh, and an open a consumer applies
+// late does not close the preview that opened after it, but the next preview to open closes it. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const CLOSE_DELAY = 400;
 // How long the late consumer takes to apply an open state it is told.
@@ -40,7 +40,11 @@ const entry = `import React from 'react';
     const change = (name) => (next) => {
       window.changes.push(name + ' ' + next + (document.querySelector('.late-card') ? ' (late open)' : ''));
       if (name === 'team' && params.has('controlled')) setOpen(next);
-      if (name === 'late') setTimeout(() => setLate(next), ${DEFER});
+      // ?closes-at-once: the late consumer applies a close at once, so a close told before its late open is lost.
+      if (name === 'late') {
+        if (next || !params.has('closes-at-once')) setTimeout(() => setLate(next), ${DEFER});
+        else setLate(false);
+      }
     };
     return h('div', { id: 'page', style: { position: 'absolute', inset: 0 } },
       h('div', { style: { position: 'absolute', left: 40, top: 40 } },
@@ -53,7 +57,8 @@ const entry = `import React from 'react';
         h(PreviewTrigger, { 'aria-label': 'Late', className: 'late-card', delay: 50, closeDelay: 100, open: late, onOpenChange: change('late'), trigger: h('a', { id: 'late-link', href: '#late' }, 'Late') },
           h('p', { style: { margin: 0, width: 160 } }, 'Late details')),
         h(PreviewTrigger, { 'aria-label': 'Next', className: 'next-card', delay: 50, closeDelay: 100, onOpenChange: change('next'), trigger: h('a', { id: 'next-link', href: '#next' }, 'Next') },
-          h('p', { style: { margin: 0, width: 160 } }, 'Next details'))));
+          h('p', { style: { margin: 0, width: 160 } }, 'Next details'))),
+      h('iframe', { id: 'frame', title: 'Frame', srcDoc: '<p>Framed</p>', style: { position: 'absolute', left: 760, top: 200, width: 200, height: 120 } }));
   }
   createRoot(document.getElementById('root')).render(h(App));`;
 
@@ -138,6 +143,15 @@ for (const engine of browserEngines()) {
       assert.deepEqual(await changes(page), ['team true']);
     }));
 
+    // Moving into a frame sends the document a pointerout to nothing, as leaving the window does.
+    await t.test('the mouse moving from the Popover into a frame does not release the card', withPage('', async (page) => {
+      await holdOverPopover(page);
+      const { x, y } = await centre(page, '#frame');
+      await dispatchPointer(page, '#notes-text', 'pointerout', { relatedTarget: null, clientX: x, clientY: y });
+      await pause(page, CLOSE_DELAY * 2);
+      assert.deepEqual(await changes(page), ['team true']);
+    }));
+
     await t.test('a controlled card closed and reopened within its closeDelay drops the close it was waiting on', withPage('?controlled', async (page) => {
       await hover(page, '#team-link');
       await page.waitForSelector('.team-card', WAIT);
@@ -167,6 +181,20 @@ for (const engine of browserEngines()) {
       await pause(page, DEFER * 2);
       assert.deepEqual(await page.evaluate(() => ['late', 'next'].filter((name) => document.querySelector(`.${name}-card`))), ['next']);
       assert.ok(!(await changes(page)).some((change) => change.startsWith('next false')), `${await changes(page)}`);
+    }));
+  });
+
+  test(`a preview a consumer opens late, after closing it at once, still closes when the next preview opens in ${engine}`, { timeout: 60_000 }, async (t) => {
+    await t.test('the late preview closes once another opens', withPage('?closes-at-once', async (page) => {
+      await hover(page, '#late-link');
+      await page.waitForFunction(() => window.changes.includes('late true'), undefined, WAIT);
+      await hover(page, '#next-link');
+      await page.waitForFunction(() => window.changes.includes('late false'), undefined, WAIT);
+      await page.waitForSelector('.late-card', WAIT);
+      assert.deepEqual(await page.evaluate(() => ['late', 'next'].filter((name) => document.querySelector(`.${name}-card`))), ['late', 'next'], 'the late open closed nothing');
+      await hover(page, '#team-link');
+      await page.waitForFunction(() => window.changes.some((change) => change.startsWith('team true')), undefined, WAIT);
+      await page.waitForFunction(() => !document.querySelector('.late-card'), undefined, WAIT);
     }));
   });
 
