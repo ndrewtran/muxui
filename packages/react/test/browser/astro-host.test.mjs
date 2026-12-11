@@ -30,7 +30,7 @@ const fixtureFiles = [
   'src/styles/reset.css',
   'src/styles/app.css',
 ];
-// Motion 15 measured 155.0 KiB gzipped here (145.1 on Motion 13), so the budget is 160 KiB.
+// The animation library's current major measured 155.0 KiB gzipped here, so the budget is 160 KiB.
 const initialScriptBudget = 160 * 1024;
 // A hung subprocess blocks the test timer, so each command has its own bound and fails the test, which still cleans up.
 const commandTimeout = 60_000;

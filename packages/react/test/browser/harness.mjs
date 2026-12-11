@@ -89,6 +89,7 @@ const optimizeDepsInclude = [
   'motion',
   'motion/react',
   'motion/react-m',
+  'motion/react-sync',
   'lucide-react',
 ];
 

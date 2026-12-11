@@ -1,5 +1,6 @@
 import React from 'react';
-import { LayoutGroup, motion } from 'motion/react';
+// motion/react fetches layout code on first use; react-sync bundles it so the first change travels.
+import { LayoutGroup, motion } from 'motion/react-sync';
 import { PopoverContext } from 'react-aria-components';
 import { useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
