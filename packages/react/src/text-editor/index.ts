@@ -1507,9 +1507,9 @@ function historyAsItWas() {
 }
 
 /**
- * Holds what a paste or a drop brings in to the address rule, on the slice the editor is about to insert: a link or an
- * image keeps its address in the normalized form, or, where the rule refuses the address, a link leaves its text and an
- * image its description.
+ * Holds the images a paste or a drop brings in to the address rule, on the slice the editor is about to insert: an image
+ * keeps its address in the normalized form, or, where the rule refuses the address, leaves its description. Links are
+ * held after they land, by `addedAddresses`.
  */
 function pastedAddresses() {
   return Extension.create({
@@ -1524,10 +1524,10 @@ function pastedAddresses() {
 }
 
 /**
- * Holds each link a transaction leaves in what it changes, as autolink and a paste rule add them, to the address rule: it
- * takes the normalized form every other path gives it, or is removed where the rule refuses it. A link that kept the
- * address as typed would split where a drop brings back part of it, since the drop's part is normalized and the rest is not.
- * It reads the document the transactions leave, so an undo that takes a link away is not given one back.
+ * Holds each link a transaction leaves in what it changes, as autolink, a paste rule, a paste, a drop or a command add
+ * them, to the address rule: every node the link covers, a hard break included, takes the normalized form, or loses the
+ * link where the rule refuses it. One address per link keeps it one link where a drop brings back part of it. It reads
+ * the document the transactions leave, so an undo that takes a link away is not given one back.
  */
 function addedAddresses() {
   return Extension.create({
@@ -1563,13 +1563,14 @@ function addedAddresses() {
  * The ranges a step changes, in the document before it: a step that replaces content or changes marks names its range,
  * and a set of mark steps, as undo and redo make, holds several.
  */
+// A step that carries only a position, such as `AddNodeMarkStep`, is skipped: nothing adds a link with one today.
 function stepRanges(step: Step): Array<readonly [number, number]> {
   if ('steps' in step && Array.isArray(step.steps)) return step.steps.filter((inner) => inner instanceof Step).flatMap(stepRanges);
   return 'from' in step && 'to' in step && typeof step.from === 'number' && typeof step.to === 'number' ? [[step.from, step.to]] : [];
 }
 
 /**
- * The content with each link and image address held to the address rule, as `pastedAddresses` holds a paste. Content
+ * The content with each image address held to the address rule, as `pastedAddresses` holds a paste. Content
  * with nothing to change is returned as it is, so a slice keeps its open edges, such as a list item cut before its first
  * paragraph.
  */
@@ -1584,7 +1585,7 @@ function heldAddresses(content: Fragment): Fragment {
   return changed ? Fragment.fromArray(nodes) : content;
 }
 
-/** The node with its addresses held to the rule: itself where nothing changes, or null where a refused image goes. */
+/** The node with its image addresses held to the rule: itself where nothing changes, or null where a refused image goes. */
 function heldAddress(node: ProseMirrorNode): ProseMirrorNode | null {
   const { schema } = node.type;
   if (node.type === schema.nodes.image) {
@@ -1592,13 +1593,6 @@ function heldAddress(node: ProseMirrorNode): ProseMirrorNode | null {
     if (src !== null) return src === node.attrs.src ? node : node.type.create({ ...node.attrs, src }, null, node.marks);
     const alt = typeof node.attrs.alt === 'string' ? node.attrs.alt.slice(0, 1_000) : '';
     return alt ? schema.nodes.paragraph.create(null, schema.text(alt)) : null;
-  }
-  // Every node a link covers holds its address, a hard break included, so each is held like its text.
-  const link = schema.marks.link?.isInSet(node.marks);
-  if (link) {
-    const href = normalizeAddress(link.attrs.href, 'link');
-    if (href === null) return node.mark(link.removeFromSet(node.marks));
-    return href === link.attrs.href ? node : node.mark(link.type.create({ ...link.attrs, href }).addToSet(node.marks));
   }
   if (node.isLeaf) return node;
   const inner = heldAddresses(node.content);
