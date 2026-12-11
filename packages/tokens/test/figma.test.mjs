@@ -131,7 +131,7 @@ test('fluid recipes without a static default report their fallback value', () =>
   const recipe = structuredClone(source.tokens['reference.dimension.section-space-l']);
   delete recipe.fluid.default;
   const fallback = compileFigmaExport({ source: withToken('reference.dimension.section-space-l', recipe) });
-  assert.deepEqual(fallback.variables.find(({ tokenId }) => tokenId === 'reference.dimension.section-space-l').values, { default: { value: 158.3 } });
+  assert.deepEqual(fallback.variables.find(({ tokenId }) => tokenId === 'reference.dimension.section-space-l').values, { default: { value: 160 } });
   assert.ok(fallback.report.lossy.some(({ tokenId, code }) => tokenId === 'reference.dimension.section-space-l' && code === 'fluid-value-fallback'));
 });
 

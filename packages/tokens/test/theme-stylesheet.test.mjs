@@ -91,7 +91,7 @@ test('a theme stylesheet refuses a token a density, motion or responsive block c
   const padded = themeDocument('example-padded', { 'semantic.control.padding-block': { type: 'dimension', unit: 'px', value: 6 } });
   assert.throws(() => compileThemeStylesheet(padded, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: .*semantic\.control\.padding-block/u);
   // Set to its comfortable default, the override still holds compact density at that value, so it is refused too.
-  const comfortable = themeDocument('example-comfortable', { 'semantic.control.padding-inline': { type: 'dimension', unit: 'px', value: 14, relative: { value: 0.875, unit: 'rem' } } });
+  const comfortable = themeDocument('example-comfortable', { 'semantic.control.padding-inline': { type: 'dimension', unit: 'px', value: 16, relative: { value: 1, unit: 'rem' } } });
   assert.throws(() => compileThemeStylesheet(comfortable, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.control\.padding-inline$/u);
 });
 

@@ -1139,9 +1139,9 @@
       "unit": "px",
       "meaning": "Separation between keys in a keyboard shortcut.",
       "overridePolicy": "theme",
-      "value": 3,
+      "value": 4,
       "relative": {
-        "value": 0.1875,
+        "value": 0.25,
         "unit": "rem"
       }
     },
@@ -1234,9 +1234,9 @@
       "unit": "px",
       "meaning": "Inline inset within navigation search and utility actions.",
       "overridePolicy": "theme",
-      "value": 10,
+      "value": 12,
       "relative": {
-        "value": 0.625,
+        "value": 0.75,
         "unit": "rem"
       }
     },
@@ -1246,9 +1246,9 @@
       "unit": "px",
       "meaning": "Leading clearance for the navigation search icon.",
       "overridePolicy": "theme",
-      "value": 34,
+      "value": 36,
       "relative": {
-        "value": 2.125,
+        "value": 2.25,
         "unit": "rem"
       }
     },
@@ -7503,16 +7503,16 @@
       "unit": "px",
       "meaning": "section-space-l spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 158.3,
+      "value": 160,
       "fluid": {
-        "min": 3.05,
-        "max": 9.89375,
-        "coefficient": 9.77,
-        "offset": 0.11875,
+        "min": 3.08275,
+        "max": 10,
+        "coefficient": 9.87,
+        "offset": 0.12495,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 9.89375,
+          "value": 10,
           "unit": "rem"
         }
       }
@@ -7523,16 +7523,16 @@
       "unit": "px",
       "meaning": "section-space-m spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 111.9,
+      "value": 112,
       "fluid": {
-        "min": 2.44375,
-        "max": 6.99375,
-        "coefficient": 6.51,
-        "offset": 0.4875,
+        "min": 2.44593,
+        "max": 7,
+        "coefficient": 6.52,
+        "offset": 0.48376,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 6.99375,
+          "value": 7,
           "unit": "rem"
         }
       }
@@ -7543,16 +7543,16 @@
       "unit": "px",
       "meaning": "section-space-s spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 79.2,
+      "value": 80,
       "fluid": {
-        "min": 1.95625,
-        "max": 4.95,
-        "coefficient": 4.28,
-        "offset": 0.66875,
+        "min": 1.97601,
+        "max": 5,
+        "coefficient": 4.32,
+        "offset": 0.67874,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 4.95,
+          "value": 5,
           "unit": "rem"
         }
       }
@@ -7563,16 +7563,16 @@
       "unit": "px",
       "meaning": "section-space-xl spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 223.7,
+      "value": 224,
       "fluid": {
-        "min": 3.8125,
-        "max": 13.98125,
-        "coefficient": 14.29,
-        "offset": -0.4625,
+        "min": 3.81761,
+        "max": 14,
+        "coefficient": 14.31,
+        "offset": -0.46397,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 13.98125,
+          "value": 14,
           "unit": "rem"
         }
       }
@@ -7583,16 +7583,16 @@
       "unit": "px",
       "meaning": "section-space-xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 39.6,
+      "value": 40,
       "fluid": {
-        "min": 1.25,
-        "max": 2.475,
-        "coefficient": 1.75,
-        "offset": 0.725,
+        "min": 1.26263,
+        "max": 2.5,
+        "coefficient": 1.77,
+        "offset": 0.73,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 2.475,
+          "value": 2.5,
           "unit": "rem"
         }
       }
@@ -7603,16 +7603,16 @@
       "unit": "px",
       "meaning": "space-2xl spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 79.2,
+      "value": 80,
       "fluid": {
-        "min": 1.95625,
-        "max": 4.95,
-        "coefficient": 4.28,
-        "offset": 0.66875,
+        "min": 1.97601,
+        "max": 5,
+        "coefficient": 4.32,
+        "offset": 0.67874,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 4.95,
+          "value": 5,
           "unit": "rem"
         }
       }
@@ -7623,16 +7623,16 @@
       "unit": "px",
       "meaning": "space-2xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 9.9,
+      "value": 12,
       "fluid": {
-        "min": 0.5125,
-        "max": 0.61875,
-        "coefficient": 0.15,
-        "offset": 0.46875,
+        "min": 0.62121,
+        "max": 0.75,
+        "coefficient": 0.18,
+        "offset": 0.57,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.61875,
+          "value": 0.75,
           "unit": "rem"
         }
       }
@@ -7643,16 +7643,16 @@
       "unit": "px",
       "meaning": "space-3xl spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 111.9,
+      "value": 112,
       "fluid": {
-        "min": 2.44375,
-        "max": 6.99375,
-        "coefficient": 6.51,
-        "offset": 0.4875,
+        "min": 2.44593,
+        "max": 7,
+        "coefficient": 6.52,
+        "offset": 0.48376,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 6.99375,
+          "value": 7,
           "unit": "rem"
         }
       }
@@ -7663,16 +7663,16 @@
       "unit": "px",
       "meaning": "space-3xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 7,
+      "value": 8,
       "fluid": {
-        "min": 0.4125,
-        "max": 0.4375,
-        "coefficient": 0.04,
-        "offset": 0.4,
+        "min": 0.47143,
+        "max": 0.5,
+        "coefficient": 0.05,
+        "offset": 0.45313,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.4375,
+          "value": 0.5,
           "unit": "rem"
         }
       }
@@ -7683,16 +7683,16 @@
       "unit": "px",
       "meaning": "space-4xl spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 158.3,
+      "value": 160,
       "fluid": {
-        "min": 3.05,
-        "max": 9.89375,
-        "coefficient": 9.77,
-        "offset": 0.11875,
+        "min": 3.08275,
+        "max": 10,
+        "coefficient": 9.87,
+        "offset": 0.12495,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 9.89375,
+          "value": 10,
           "unit": "rem"
         }
       }
@@ -7703,16 +7703,16 @@
       "unit": "px",
       "meaning": "space-4xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 5.2,
+      "value": 4,
       "fluid": {
-        "min": 0.325,
-        "max": 0.30625,
-        "coefficient": -0.03,
-        "offset": 0.3375,
+        "min": 0.25,
+        "max": 0.25,
+        "coefficient": 0,
+        "offset": 0.25,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.325,
+          "value": 0.25,
           "unit": "rem"
         }
       }
@@ -7723,16 +7723,16 @@
       "unit": "px",
       "meaning": "space-l spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 39.6,
+      "value": 40,
       "fluid": {
-        "min": 1.25,
-        "max": 2.475,
-        "coefficient": 1.75,
-        "offset": 0.725,
+        "min": 1.26263,
+        "max": 2.5,
+        "coefficient": 1.77,
+        "offset": 0.73,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 2.475,
+          "value": 2.5,
           "unit": "rem"
         }
       }
@@ -7763,16 +7763,16 @@
       "unit": "px",
       "meaning": "space-s spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 19.8,
+      "value": 20,
       "fluid": {
-        "min": 0.8,
-        "max": 1.2375,
-        "coefficient": 0.63,
-        "offset": 0.6125,
+        "min": 0.80808,
+        "max": 1.25,
+        "coefficient": 0.64,
+        "offset": 0.61508,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 1.2375,
+          "value": 1.25,
           "unit": "rem"
         }
       }
@@ -7803,16 +7803,16 @@
       "unit": "px",
       "meaning": "space-xs spacing reference value.",
       "overridePolicy": "fixed",
-      "value": 14,
+      "value": 16,
       "fluid": {
-        "min": 0.6375,
-        "max": 0.875,
-        "coefficient": 0.34,
-        "offset": 0.5375,
+        "min": 0.72857,
+        "max": 1,
+        "coefficient": 0.39,
+        "offset": 0.61287,
         "lengthUnit": "rem",
         "viewportUnit": "vw",
         "default": {
-          "value": 0.875,
+          "value": 1,
           "unit": "rem"
         }
       }

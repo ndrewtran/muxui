@@ -10,7 +10,7 @@ const source = JSON.parse(await readFile(new URL('../../../catalog/tokens/defaul
 test('default dimensions preserve static rem values and responsive dimensions are explicitly selected', () => {
   const normal = compilePureTokenGraph(source);
   const responsive = compilePureTokenGraph(source, { responsive: true });
-  assert.equal(cssValue(normal.tokens['reference.dimension.space-3xl']), '6.99375rem');
+  assert.equal(cssValue(normal.tokens['reference.dimension.space-3xl']), '7rem');
   assert.equal(cssValue(normal.tokens['semantic.typography.display-s-font-size']), '2.125rem');
   assert.equal(cssValue(normal.tokens['semantic.typography.text-xs-font-size']), '0.76875rem');
   assert.equal(cssValue(responsive.tokens['semantic.typography.display-s-font-size']), 'clamp(1.61875rem, calc(2.05vw + 0.075rem), 2.125rem)');
@@ -28,7 +28,7 @@ test('Node and browser authoring share static and responsive choices; native req
     assert.equal(compileThemeAuthoringDocument(document, { source, responsive }).css.trim(), compileWebTheme(source, { responsive }).css.trim());
   }
   const native = compileNativeTheme(source, { profile: 'native.ios', rootFontSizePx: 20 });
-  assert.equal(native.theme['reference.dimension.space-3xl'].value, 139.875);
+  assert.equal(native.theme['reference.dimension.space-3xl'].value, 140);
   const fluidNative = compileNativeTheme(source, { profile: 'native.ios', rootFontSizePx: 20, responsive: true });
   assert.ok(fluidNative.diagnostics.some(({ code, id }) => code === 'MUXUI_TOKEN_FLUID_RECIPE_DEFERRED' && id === 'reference.dimension.space-3xl'));
 });
