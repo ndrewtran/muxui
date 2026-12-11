@@ -437,3 +437,18 @@ test('per-corner radii set each corner and rerun unchanged', async () => {
   const rerun = await applyAll(figma, plan);
   assert.deepEqual([rerun.created, rerun.updated, rerun.errors], [0, 0, []]);
 });
+
+test('an auto-layout frame placed to fill its parent reruns unchanged', async () => {
+  const { figma, pages, state } = createFakeFigma(source);
+  const filled = structuredClone(spec);
+  const root = filled.families[0].variants[0].node;
+  // A Tabs-like selection surface: absolute, stretched over the root, laying out its own content.
+  root.children.push({ part: 'surface', type: 'FRAME', name: 'surface', layout: { mode: 'HORIZONTAL', primary: 'MIN', counter: 'MIN', positioning: 'ABSOLUTE', placement: 'fill' }, fills: [] });
+  const plan = planFor(filled);
+  await applyAll(figma, plan);
+  const surface = byTag(pages[2], `${filled.families[0].variants[0].id}/surface`);
+  assert.deepEqual([surface.layoutPositioning, surface.width, surface.height, surface.layoutSizingHorizontal, surface.layoutSizingVertical], ['ABSOLUTE', surface.parent.width, surface.parent.height, 'FIXED', 'FIXED']);
+  const writes = state.writes;
+  const rerun = await applyAll(figma, plan);
+  assert.deepEqual([rerun.created, rerun.updated, rerun.errors, state.writes], [0, 0, [], writes]);
+});

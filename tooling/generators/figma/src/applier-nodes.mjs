@@ -101,8 +101,10 @@ export async function applierNodes(figma, payload) {
       }
     }
     var inFlow = node.parent && node.parent.layoutMode && node.parent.layoutMode !== 'NONE' && layout.positioning !== 'ABSOLUTE';
+    // A placed layer is sized by place(), whose resize() fixes both axes.
+    var placed = layout.positioning === 'ABSOLUTE' && Boolean(layout.placement);
     for (var s = 0; s < axes.length; s += 1) {
-      var sizing = spec[axes[s][0]] ? 'FIXED' : (layout[axes[s][2]] && inFlow ? 'FILL' : (layout.mode !== 'NONE' ? 'HUG' : 'FIXED'));
+      var sizing = spec[axes[s][0]] || placed ? 'FIXED' : (layout[axes[s][2]] && inFlow ? 'FILL' : (layout.mode !== 'NONE' ? 'HUG' : 'FIXED'));
       if ((layout.mode !== 'NONE' || inFlow) && node[axes[s][1]] !== sizing) {
         node[axes[s][1]] = sizing;
         changed = true;
