@@ -1634,10 +1634,10 @@ test('TextEditor links an address in inserted text only by the rule its commands
       await t.execute({ type: 'text', text: `${address} ` });
     }
     assert.deepEqual(t.links(), [
-      ['https://example.com', 'https://example.com'],
-      ['www.example.com', 'http://www.example.com'],
+      ['https://example.com', 'https://example.com/'],
+      ['www.example.com', 'http://www.example.com/'],
       ['team@example.com', 'mailto:team@example.com'],
-    ], 'addresses the rule accepts still link, with or without a scheme, and a bare IPv4 address does not, as before');
+    ], 'addresses the rule accepts still link, in the form the rule gives them, with or without a scheme, and a bare IPv4 address does not');
   } finally {
     await t.close();
   }

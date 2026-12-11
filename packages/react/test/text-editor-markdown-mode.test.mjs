@@ -596,7 +596,7 @@ test('a link or an image keeps only an address the rule keeps, on every path it 
         assert.deepEqual(e.json(), doc(p(t('text')), p(t('Alt'))), path('value'));
         await e.render(preset === 'rich' ? { value: undefined } : props);
       }
-      // An address the rule keeps still links and shows through the same paths, normalized where it came as HTML.
+      // An address the rule keeps still links and shows through the same paths, in its normalized form.
       await e.clear();
       await e.paste({ 'text/html': '<p><a href="HTTPS://Example.com">text</a> <img src="https://example.com/a.png" alt="Alt"></p>' });
       assert.deepEqual([...e.pm.querySelectorAll('[href], [src]')].map((element) => element.getAttribute('href') ?? element.getAttribute('src')), ['https://example.com/', 'https://example.com/a.png']);
@@ -605,7 +605,7 @@ test('a link or an image keeps only an address the rule keeps, on every path it 
       assert.equal(e.pm.querySelector('img')?.getAttribute('src'), 'https://example.com/b.png');
       await e.clear();
       await e.type('example.com ');
-      assert.equal(e.pm.querySelector('a')?.getAttribute('href'), 'http://example.com');
+      assert.equal(e.pm.querySelector('a')?.getAttribute('href'), 'http://example.com/');
     } finally {
       await e.close();
     }
@@ -665,6 +665,37 @@ test('a refused link that spans a hard break leaves no address on the break, pas
         assert.deepEqual(hrefs, Array(3).fill('https://example.com/'), `${preset}, ${way}: every node of the link`);
         assert.equal(e.pm.querySelectorAll('a').length, 1, `${preset}, ${way}: one link element`);
       }
+    } finally {
+      await e.close();
+    }
+  }
+});
+
+test('letters dragged inside a typed autolink stay in one link, in both presets', async () => {
+  for (const preset of ['rich', 'markdown']) {
+    const e = await mount({ preset });
+    try {
+      await e.clear();
+      await e.type('https://example.org ');
+      const start = 1 + 'https://'.length;
+      // Drag "exa" to just before "org", as ProseMirror moves a dragged slice: the slice passes the paste filter, the
+      // selection it came from is deleted, and the slice goes in where it lands.
+      await act(async () => {
+        const { state } = e.editor;
+        let slice = state.doc.slice(start, start + 3);
+        e.editor.view.someProp('transformPasted', (transform) => { slice = transform(slice, e.editor.view, false); });
+        const tr = state.tr.delete(start, start + 3);
+        const at = tr.mapping.map(start + 'example.'.length);
+        e.editor.view.dispatch(tr.replaceRange(at, at, slice).setMeta('uiEvent', 'drop'));
+      });
+      const hrefs = [];
+      e.editor.state.doc.descendants((node) => {
+        const link = node.marks.find((mark) => mark.type.name === 'link');
+        if (link) hrefs.push(link.attrs.href);
+      });
+      assert.equal(e.pm.textContent, 'https://mple.exaorg ', preset);
+      assert.equal(new Set(hrefs).size, 1, `${preset}: one address, got ${JSON.stringify(hrefs)}`);
+      assert.equal(e.pm.querySelectorAll('a').length, 1, `${preset}: one link element`);
     } finally {
       await e.close();
     }
@@ -778,8 +809,8 @@ test('a value that the editor\'s schema holds as its content changes nothing, in
       await e.close();
     }
   }
-  // The content is compared as the editor reports it, not as it holds it: a typed address links to http://example.com,
-  // which the report writes as http://example.com/, and a pasted image's title is no part of the document.
+  // The content is compared as the editor reports it, not as it holds it: a pasted image's title is no part of the
+  // document. A typed address links to its normalized form, as the report writes it.
   const owner = { current: null };
   const e = await mount({ initial: doc(p()), owner }, DocumentOwner);
   try {
@@ -787,7 +818,7 @@ test('a value that the editor\'s schema holds as its content changes nothing, in
     await e.type('example.com ');
     await e.paste({ 'text/html': '<p>x</p><img src="https://example.com/a.png" alt="A" title="T">' });
     await e.render();
-    assert.equal(e.pm.querySelectorAll('a[href="http://example.com"], img[title="T"]').length, 2);
+    assert.equal(e.pm.querySelectorAll('a[href="http://example.com/"], img[title="T"]').length, 2);
     assert.equal(e.resets.length, 0);
   } finally {
     await e.close();

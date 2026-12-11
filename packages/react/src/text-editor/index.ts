@@ -1,13 +1,14 @@
 import React from 'react';
 import type { ChangeEvent, ForwardRefExoticComponent, HTMLAttributes, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefAttributes } from 'react';
 import { createPortal } from 'react-dom';
-import { Extension, InputRule, getText, getTextSerializersFromSchema, isNodeEmpty, nodeInputRule } from '@tiptap/core';
+import { Extension, InputRule, combineTransactionSteps, getText, getTextSerializersFromSchema, isNodeEmpty, nodeInputRule } from '@tiptap/core';
 import type { ChainedCommands, Editor, EditorEvents } from '@tiptap/core';
 import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import type { Mark, Node as ProseMirrorNode, ResolvedPos, Schema } from '@tiptap/pm/model';
 import { AllSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorState, SelectionBookmark, Transaction } from '@tiptap/pm/state';
+import { AddMarkStep } from '@tiptap/pm/transform';
 import type { Mappable } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { EditorView } from '@tiptap/pm/view';
@@ -1523,6 +1524,40 @@ function pastedAddresses() {
 }
 
 /**
+ * Holds each link a transaction adds, as autolink and a paste rule do, to the address rule: it takes the normalized form
+ * every other path gives it, or is removed where the rule refuses it. A link that kept the address as typed would split
+ * where a drop brings back part of it, since the drop's part is normalized and the rest is not.
+ */
+function addedAddresses() {
+  return Extension.create({
+    name: 'muxuiAddedAddresses',
+    addProseMirrorPlugins() {
+      return [new Plugin({
+        key: new PluginKey('muxuiAddedAddresses'),
+        appendTransaction(transactions, previous, state) {
+          const { link } = state.schema.marks;
+          if (!link || !transactions.some((transaction) => transaction.docChanged)) return null;
+          const transform = combineTransactionSteps(previous.doc, [...transactions]);
+          const { tr } = state;
+          transform.steps.forEach((step, index) => {
+            if (!(step instanceof AddMarkStep) || step.mark.type !== link) return;
+            const href = normalizeAddress(step.mark.attrs.href, 'link');
+            if (href === step.mark.attrs.href) return;
+            const mapping = transform.mapping.slice(index + 1);
+            const from = mapping.map(step.from, 1);
+            const to = mapping.map(step.to, -1);
+            if (from >= to) return;
+            if (href === null) tr.removeMark(from, to, step.mark);
+            else tr.addMark(from, to, link.create({ ...step.mark.attrs, href }));
+          });
+          return tr.steps.length > 0 ? tr : null;
+        },
+      })];
+    },
+  });
+}
+
+/**
  * The content with each link and image address held to the address rule, as `pastedAddresses` holds a paste. Content
  * with nothing to change is returned as it is, so a slice keeps its open edges, such as a list item cut before its first
  * paragraph.
@@ -2367,6 +2402,7 @@ const TextEditor = React.forwardRef<TextEditorHandle, TextEditorProps>(function 
       ...(markdownPreset ? [markdownRules(mode.markdown ? markdownRef : null)] : [TextStyleKit, textAlignment.configure({ types: ['heading', 'paragraph'] })]),
       editorImage(),
       pastedAddresses(),
+      addedAddresses(),
       // Tiptap keeps the extensions it was created with, so both read the latest placeholder through a ref. The view
       // redraws them when useEditor re-applies the options after each render.
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
