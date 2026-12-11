@@ -118,11 +118,12 @@ back to a native link that reloads only the preview frame.
 ## Verify the projection
 
 Run the owning package checks and regenerate catalog projections after changing
-canonical records:
+canonical records. A second `pnpm generate` changes nothing, so
+`git status --short` shows only the files you meant to change:
 
 ```sh
 pnpm generate
-pnpm generate:check
+git status --short
 pnpm check
 ```
 

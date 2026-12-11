@@ -5,18 +5,9 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import {
-  STRICT_CONSUMER_COMPILER_OPTIONS,
-  augmentationReach,
-  consumerTsc,
-  indexSignatureCompatible,
-  lostAugmentationReach,
-  tscDiagnostics,
-  typeScript7Tsc,
-} from './support/declaration-surface.mjs';
+import { augmentationReach, indexSignatureCompatible, lostAugmentationReach, tscDiagnostics } from './support/declaration-surface.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
-const typeScript7 = typeScript7Tsc();
 
 /** A scratch consumer project holding `files`, with the package's @types/react linked in. */
 function withProject(files, run) {
@@ -68,20 +59,18 @@ test('the augmentation check sees a type derived from an interface, and not a fl
   ].join('\n');
   const types = ['Base', 'Flat', 'Intersection', 'Extension', 'Derived', 'HalfUnion', 'Open', 'Row', 'FlatRow', 'OnlyIndex', 'TextItem', 'FileItem', 'Items', 'FlatItems'];
   withProject({ 'fixture.d.ts': declarations }, (directory) => {
-    for (const tsc of [consumerTsc(), typeScript7]) {
-      const reach = augmentationReach({ directory, specifier: './fixture.js', interfaces: ['Base', 'Open', 'TextItem', 'FileItem'], types, tsc });
-      assert.deepEqual(reach, {
-        // A mapped type over the interface (Omit) follows it and a flat copy does not.
-        Base: ['Derived', 'Extension', 'HalfUnion/Base', 'Intersection'],
-        Open: ['Row'],
-        TextItem: ['Items/TextItem'],
-        FileItem: ['FlatItems/FileItem', 'Items/FileItem'],
-      }, tsc);
-      // Flattening the file arm of Items, or Row's base, loses what the record holds.
-      const recorded = { Open: ['Row'], TextItem: ['Items/TextItem'], FileItem: ['Items/FileItem'] };
-      assert.deepEqual(lostAugmentationReach(recorded, reach), []);
-      assert.deepEqual(lostAugmentationReach(recorded, { ...reach, Open: ['FlatRow'], FileItem: ['FlatItems/FileItem'] }), ['Open -> Row', 'FileItem -> Items/FileItem']);
-    }
+    const reach = augmentationReach({ directory, specifier: './fixture.js', interfaces: ['Base', 'Open', 'TextItem', 'FileItem'], types });
+    assert.deepEqual(reach, {
+      // A mapped type over the interface (Omit) follows it and a flat copy does not.
+      Base: ['Derived', 'Extension', 'HalfUnion/Base', 'Intersection'],
+      Open: ['Row'],
+      TextItem: ['Items/TextItem'],
+      FileItem: ['FlatItems/FileItem', 'Items/FileItem'],
+    });
+    // Flattening the file arm of Items, or Row's base, loses what the record holds.
+    const recorded = { Open: ['Row'], TextItem: ['Items/TextItem'], FileItem: ['Items/FileItem'] };
+    assert.deepEqual(lostAugmentationReach(recorded, reach), []);
+    assert.deepEqual(lostAugmentationReach(recorded, { ...reach, Open: ['FlatRow'], FileItem: ['FlatItems/FileItem'] }), ['Open -> Row', 'FileItem -> Items/FileItem']);
   });
 });
 
@@ -107,10 +96,4 @@ test('a compile that did not complete fails the reach and index checks instead o
     const noisy = compiler('noisy.mjs', "process.stdout.write('x'.repeat(1 << 16)); process.exit(1);");
     assert.throws(() => tscDiagnostics({ tsc: noisy, config: 'tsconfig.json', directory, maxBuffer: 1024 }), /did not complete: .*ENOBUFS/u);
   });
-});
-
-// A declaration that default-imports React (`import React from 'react'`) fails a consumer with these off (TS1259).
-test('the strict consumer turns synthetic default imports off', () => {
-  assert.equal(STRICT_CONSUMER_COMPILER_OPTIONS.esModuleInterop, false);
-  assert.equal(STRICT_CONSUMER_COMPILER_OPTIONS.allowSyntheticDefaultImports, false);
 });

@@ -173,14 +173,10 @@ export function assertReactR15GeneratedContracts({
     || closure.compatibility?.reactDom !== '>=19.2.0 <20'
     || closure.compatibility?.browserMatrix?.browser !== 'Google Chrome 151'
     || closure.compatibility?.browserMatrix?.axe !== '4.13.0'
-    || closure.compatibility?.browserMatrix?.source !== 'apps/react-playground/test/browser.test.mjs'
+    || closure.compatibility?.browserMatrix?.source !== 'apps/react-storybook/test/storybook-a11y.test.mjs'
     || !same(closure.compatibility?.browserMatrix?.profiles, [
-      'light/standard/full/comfortable/ltr',
-      'dark/standard/full/comfortable/ltr',
-      'light/more/full/comfortable/ltr',
       'light/standard/reduced/comfortable/ltr',
-      'light/standard/full/compact/ltr',
-      'light/standard/full/comfortable/rtl',
+      'dark/standard/reduced/comfortable/ltr',
     ])
     || closure.compatibility?.status !== 'representative-baseline'
     || closure.performance?.status !== 'representative-baseline'

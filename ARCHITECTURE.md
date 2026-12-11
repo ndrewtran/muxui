@@ -42,7 +42,7 @@ projection agrees.
 | `@muxui/tooling` | `muxui` CLI, local resolver, renderers, command registry | npm, `-rc.N` on `next` |
 | `@muxui/tokens` | Token graph validation and web, native and Figma transforms | private build input |
 | catalog compiler, tooling authoring entry | Compile the bundle; scaffolds, diagnostics, semantic diff | workspace only |
-| `@muxui/docs`, `@muxui/react-storybook`, `@muxui/scale`, `@muxui/react-playground`, `@muxui/figma` | Docs site, Storybook, theme authoring, dev fixture, Figma export | private apps |
+| `@muxui/docs`, `@muxui/react-storybook`, `@muxui/scale`, `@muxui/figma` | Docs site, Storybook, theme authoring, Figma export | private apps |
 | `@muxui/web`, `@muxui/foundation`, `@muxui/react-native` | Removed from the workspace | parked |
 
 Runtime edges between published packages: catalog depends on schema; tooling
@@ -136,7 +136,7 @@ with no routing, data fetching or business state, distributed by copy and paste.
   (`repository-policy.json` owns the marker rules). The catalog compiler keeps
   each component and pattern record in its slug's directory.
 - Every generator supports `--check`, stable ordering and no wall-clock fields.
-  `pnpm generate:check` proves repeated generation is a no-op.
+  CI's `generate` job fails when `pnpm generate` changes the committed tree.
 - Bulky generated output is not committed; a fresh checkout runs `pnpm generate`.
 
 ## Release

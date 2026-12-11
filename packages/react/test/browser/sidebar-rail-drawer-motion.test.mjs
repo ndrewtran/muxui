@@ -106,6 +106,22 @@ for (const engine of browserEngines()) {
         } finally {
           await early.context.close();
         }
+
+        // A rail folded at desktop width opens an unfolded drawer: the drawer clears the fold for what it holds.
+        const folded = await open('?layout=rwd&fold=1', { viewport: wide });
+        try {
+          await folded.tab.getByRole('button', { name: 'Toggle sidebar' }).click();
+          await pollUntil(folded.tab, () => document.querySelector('aside').hasAttribute('data-muxui-collapsed'), undefined, { message: `${engine}: the Toggle folds the column at desktop width` });
+          await folded.tab.setViewportSize(narrow);
+          await folded.tab.getByRole('button', { name: 'Open navigation' }).click();
+          const drawer = folded.tab.getByRole('dialog', { name: 'Navigation' });
+          await drawer.waitFor({ timeout: 5000 });
+          assert.ok(await folded.tab.locator('aside').evaluate((node) => node.hasAttribute('data-muxui-collapsed')), `${engine}: the hidden column stays folded`);
+          assert.ok(await drawer.getByRole('textbox', { name: 'Search' }).isVisible(), `${engine}: the drawer shows the unfolded Search field`);
+          assert.equal(await drawer.locator('[data-muxui-collapsed]').count(), 0, `${engine}: the drawer is not folded`);
+        } finally {
+          await folded.context.close();
+        }
       }
 
       // The width transition runs under full motion and is removed under reduced motion.

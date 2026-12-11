@@ -1,40 +1,9 @@
 {
   "schemaVersion": 1,
-  "projectionPathSegments": [
-    "build",
-    "coverage",
-    "dist",
-    "generated"
-  ],
-  "retainedProjectionFixtureRoots": [
-    "tests/fixtures"
-  ],
   "generatedMarkers": {
     "source": "@generated-from:",
     "digest": "@generated-content-sha256:"
   },
-  "strictJsonProjections": [
-    {
-      "path": "packages/catalog/generated/catalog.json",
-      "provenance": "packages/catalog/generated/catalog.json.provenance"
-    },
-    {
-      "path": "packages/catalog/generated/catalog-package.json",
-      "provenance": "packages/catalog/generated/catalog-package.json.provenance"
-    },
-    {
-      "path": "packages/react/generated/descriptor.json",
-      "provenance": "packages/react/generated/descriptor.json.provenance"
-    },
-    {
-      "path": "packages/react/generated/release.json",
-      "provenance": "packages/react/generated/release.json.provenance"
-    },
-    {
-      "path": "packages/react/generated/renderer-descriptor.json",
-      "provenance": "packages/react/generated/renderer-descriptor.json.provenance"
-    }
-  ],
   "globalTaskInputs": [
     ".node-version",
     ".npmrc",
