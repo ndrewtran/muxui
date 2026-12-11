@@ -58,8 +58,9 @@ Spacing: `space-4xs` 5.2 to 4, `space-3xs` 7 to 8, `space-2xs` 9.9 to 12,
 its viewports and ends at the new value; `space-4xs` and `text-xs` are flat,
 since their minimum was above their maximum. `semantic.layout.shortcut-gap` is
 4, `navigation-inset-inline` 12 and `navigation-search-inset` 36. Control side
-padding follows `space-xs`, so each Button is 4px wider; control heights stay
-32, 36 and 40.
+padding follows `space-xs` (14 to 16px each side), and `space-3xs` at compact
+density (7 to 8px), so each Button is 4px wider, or 2px at compact density;
+control heights stay 32, 36 and 40.
 
 Type: `text-*` and `font-size-*` are 12, 14, 16, 20, 22, 24, 28, 32, 36, 40, 44
 and 48px from `xs` to `8xl`. `semantic.typography.title-l-font-size` and
@@ -104,8 +105,11 @@ to the per-size tokens as a `px` length, and a `radius-s` override to
 as a unitless number is refused with `MUXUI_THEME_OVERRIDE_TYPE_INVALID`; write
 it as a `px` length.
 
-`10.0.0` also adds `component.banner.neutral-edge`, `brand-edge`,
-`success-edge`, `warning-edge` and `danger-edge`.
+New since the published 0.0.1, though added at contract `9.0.0` without a
+release: `component.banner.neutral-edge`, `brand-edge`, `success-edge`,
+`warning-edge` and `danger-edge`, colours you can override in a theme: each
+tone's icon colour mixed with transparent at 20%, read by the inline Banner's
+1px border.
 
 Token contract `9.0.0` is a breaking change to the typography tokens.
 `semantic.typography.label-weight` is now
