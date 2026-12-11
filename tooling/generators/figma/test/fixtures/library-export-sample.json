@@ -1,0 +1,44 @@
+{
+  "fileKey": "SAMPLEFILEKEY0000000000",
+  "components": [
+    {
+      "id": "10:1",
+      "name": "Button",
+      "page": "Button",
+      "type": "COMPONENT_SET",
+      "published": true,
+      "variantProperties": { "Kind": ["primary", "ghost"], "State": ["idle", "hovered"] },
+      "componentProperties": {
+        "Label#1:50": { "type": "TEXT", "defaultValue": "Sample Person" },
+        "Show leading icon#26:148": { "type": "BOOLEAN", "defaultValue": false },
+        "Leading content#26:0": { "type": "SLOT", "defaultValue": "10:9", "preferredValues": ["90:1"] },
+        "Icon#26:5": { "type": "INSTANCE_SWAP", "defaultValue": "90:1", "preferredValues": ["90:2", "90:1"] }
+      },
+      "instances": [{ "path": "10:2/Leading content/plus", "mainComponent": "90:1", "exposed": false, "characters": "Sample Person" }],
+      "explicitModes": [{ "path": "Leading content", "collection": "Icon colour", "mode": "primary", "nodeId": "10:3" }],
+      "controlCollections": ["Icon size", "Icon colour"],
+      "layout": { "id": "10:2", "direction": "HORIZONTAL", "gap": 8, "padding": [0, 12, 0, 12], "width": 80, "height": 32 },
+      "boundVariables": { "fills": [{ "name": "Colour/action/background", "id": "VariableID:1:2" }], "itemSpacing": "VariableID:3:4" }
+    },
+    {
+      "id": "20:1",
+      "name": ".Tabs overflow arrow",
+      "page": "Tabs",
+      "type": "COMPONENT_SET",
+      "variantProperties": [{ "name": "Edge", "values": ["before", "after"] }],
+      "componentProperties": []
+    },
+    {
+      "id": "20:5",
+      "name": "Tabs",
+      "page": "Tabs",
+      "type": "COMPONENT",
+      "published": false,
+      "componentProperties": [{ "name": "Tabs#71:751", "type": "slot", "default": "20:7" }],
+      "instances": [{ "path": ["20:6", "Tabs", "Tab"], "component": { "name": "Tab", "page": "Tabs" }, "isExposedInstance": true }]
+    },
+    { "id": "90:1", "name": "Lucide/plus", "page": "Lucide Icons", "type": "COMPONENT" },
+    { "id": "90:2", "name": "x", "page": "Lucide Icons", "type": "COMPONENT" },
+    { "id": "5:1", "name": "Swatch", "page": "Foundations", "type": "COMPONENT" }
+  ]
+}
