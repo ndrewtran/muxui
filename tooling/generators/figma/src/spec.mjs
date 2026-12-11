@@ -477,9 +477,9 @@ function compileSet(resolved, measured, tokens) {
         const computed = (longhand) => value(id, longhand).computed ?? 'none';
         const { scaleX, scaleY, rotation } = transformScaleRotation({ transform: computed('transform'), scale: computed('scale'), rotate: computed('rotate') });
         const origin = computed('transform-origin');
-        const box = partRecord.box[DEFAULT_MODE];
-        for (const [field, size, factor] of [['width', box.width, scaleX], ['height', box.height, scaleY]]) {
+        for (const [field, factor] of [['width', scaleX], ['height', scaleY]]) {
           if (factor === 1) continue;
+          const size = partRecord.box[DEFAULT_MODE][field];
           if (node[field]?.token) throw new Error(`MUXUI_FIGMA_COMPONENTS_TRANSFORM: ${key} ${variant.key} ${id} scales a ${field} bound to ${node[field].token}`);
           node[field] = { value: round(size * factor) };
           note(id, field, 'derived', `CSS scales the part by ${factor} around ${origin}; Figma draws the scaled size.`, `${round(size)}px x ${factor}`);
