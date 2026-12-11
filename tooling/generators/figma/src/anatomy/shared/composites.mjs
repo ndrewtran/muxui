@@ -23,3 +23,19 @@ export function itemSet({ parent, selector, count, item }) {
   }
   return { parts, properties };
 }
+
+/**
+ * A slot holding one instance of another record's component, both named
+ * `name` as the library draws them. React has no wrapper, so the slot frame
+ * measures the instance's own element: its corners and height. `iconColour`
+ * sets the instance's Icon colour mode.
+ */
+export function actionSlot({ id, parent, name, selector, of, iconColour, bind = ['radius', 'size'] }) {
+  return {
+    property: { name, type: 'SLOT', part: id },
+    parts: [
+      { id, parent, name, node: 'FRAME', selector, bind, layout: { direction: 'HORIZONTAL' } },
+      { id: `${id}-instance`, parent: id, name, node: 'INSTANCE', of, selector, bind: [], ...(iconColour ? { modes: [{ collection: 'Icon colour', mode: iconColour }] } : {}) },
+    ],
+  };
+}
