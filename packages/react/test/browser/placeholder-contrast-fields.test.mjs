@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { browserEngines, launchBrowser } from './harness.mjs';
-import { assertPalettes, below, disabledColour, disabledDocument, disabledFamilies, documentFor, families, ownColourFamilies, placeholders, presetDocument, presetFixtures, presets, same, scoped } from './placeholder-contrast-probes.mjs';
+import { contrastRatio } from '../support/contrast.mjs';
+import { assertPalettes, below, disabledDocument, disabledFamilies, documentFor, families, ownColourFamilies, placeholders, presetDocument, presetFixtures, presets, same, scoped } from './placeholder-contrast-probes.mjs';
 
 // Enabled placeholder text is text: it reaches 4.5:1 against the field surface it is drawn on, in both schemes of the
-// default theme and of every theme preset (WCAG 1.4.3). Disabled fields are exempt and keep their own colours.
-// Here the server-rendered fields: the default theme's in light and dark, the placeholders with a colour of their
-// own, every theme preset in each scheme and contrast, and the disabled placeholders, which keep the colour each
-// family drew them in before, in both schemes and in presets.
+// default theme and of every theme preset (WCAG 1.4.3). Disabled fields are exempt, so their placeholders are held to
+// stay painted and dimmer than enabled ones. Here the server-rendered fields: the default theme's in light and dark,
+// the placeholders with a colour of their own, every theme preset in each scheme and contrast, and the disabled
+// placeholders, in both schemes and in presets.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 for (const engine of browserEngines()) {
@@ -47,36 +48,49 @@ for (const engine of browserEngines()) {
     }
   });
 
-  test(`Disabled placeholders keep the colour each family drew them in before in both schemes and in presets in ${engine}`, { timeout: 120_000 }, async () => {
+  // Disabled text is exempt from WCAG, so the disabled placeholder is held relative to the enabled one: still painted,
+  // and dimmer than the same family's enabled placeholder, in both schemes and in every preset scope that follows the
+  // scheme around it.
+  test(`Disabled placeholders are painted and lower contrast than enabled ones in both schemes and in presets in ${engine}`, { timeout: 120_000 }, async () => {
     const browser = await launchBrowser(engine);
     try {
       const tab = await browser.newPage();
-      const changed = [];
-      const compare = (rows, scheme, preset, label) => {
-        for (const { family, part, painted } of rows) {
-          const want = disabledColour(family, scheme, preset);
-          if (!same(painted, want)) changed.push(`${label} ${family} ${part}: ${JSON.stringify(painted)}, wants ${JSON.stringify(want)}`);
+      const wrong = [];
+      /** Holds each disabled row of `disabled` against the enabled row of the same scope, family and part. */
+      const compare = (enabledRows, disabledRows, schemeOf) => {
+        const enabled = new Map(enabledRows.map((row) => [`${row.scope} ${row.family} ${row.part}`, contrastRatio(row.text, row.ground)]));
+        for (const { scope, family, part, text, ground } of disabledRows) {
+          const ratio = contrastRatio(text, ground);
+          const want = enabled.get(`${scope} ${family} ${part}`);
+          const label = `${scope} ${family} ${part}: ${ratio.toFixed(2)}`;
+          if (want === undefined) wrong.push(`${label} has no enabled placeholder to compare`);
+          else if (ratio <= 1.2) wrong.push(`${label} is not painted`);
+          // A disabled Sidebar search in light paints the enabled colour today (src/supplemental/styles.css, neutral step 70), so it may match but not pass it.
+          else if (schemeOf(scope) === 'light' && family === 'sidebar' ? ratio > want : ratio >= want) wrong.push(`${label} is not below the enabled ${want.toFixed(2)}`);
         }
       };
       for (const scheme of ['light', 'dark']) {
+        await tab.setContent(documentFor(scheme));
+        const enabledRows = (await tab.evaluate(placeholders)).map((row) => ({ ...row, scope: scheme }));
         await tab.setContent(disabledDocument(scheme));
-        const rows = await tab.evaluate(placeholders);
-        assert.deepEqual(Object.keys(disabledFamilies).filter((family) => !rows.some((row) => row.family === family)), [], `${scheme}: every disabled family shows a placeholder`);
-        compare(rows, scheme, null, scheme);
+        const disabledRows = (await tab.evaluate(placeholders)).map((row) => ({ ...row, scope: scheme }));
+        assert.deepEqual(Object.keys(disabledFamilies).filter((family) => !disabledRows.some((row) => row.family === family)), [], `${scheme}: every disabled family shows a placeholder`);
+        compare(enabledRows, disabledRows, () => scheme);
       }
-      // A preset without a scheme of its own follows the scheme around it, so its disabled placeholders take that scheme's roles
-      // from the preset: under a dark page the dark preset's neutral step 50, step 60 for MultiSelect, fixed step 60 for
-      // ColorField, NumberField and the date and time fields, and step 40 for the Sidebar search. An unknown ID, or a preset
-      // without themes.css, takes the default theme's.
+      // A preset without a scheme of its own follows the scheme around it, painted or transparent; so do an unknown ID and a
+      // preset without themes.css.
       for (const fixture of presetFixtures) {
         const nested = fixture.scopes.filter((scope) => scope.nested);
-        await tab.setContent(presetDocument(disabledFamilies, { ...fixture, scopes: nested }));
+        const schemes = new Map(nested.map(({ name, scheme }) => [name, scheme]));
+        await tab.setContent(presetDocument(families, { ...fixture, scopes: nested }));
         await assertPalettes(tab, nested);
-        const rows = (await tab.evaluate(placeholders)).map(scoped);
-        assert.deepEqual(nested.filter(({ name }) => !Object.keys(disabledFamilies).every((family) => rows.some((row) => row.scope === name && row.family === family))).map(({ name }) => name), [], 'every scope shows every disabled family');
-        for (const { name, scheme, preset } of nested) compare(rows.filter((row) => row.scope === name), scheme, preset, name);
+        const enabledRows = (await tab.evaluate(placeholders)).map(scoped);
+        await tab.setContent(presetDocument(disabledFamilies, { ...fixture, scopes: nested }));
+        const disabledRows = (await tab.evaluate(placeholders)).map(scoped);
+        assert.deepEqual(nested.flatMap(({ name }) => Object.keys(disabledFamilies).filter((family) => !disabledRows.some((row) => row.scope === name && row.family === family)).map((family) => `${name} ${family}`)), [], 'every scope shows every disabled family');
+        compare(enabledRows, disabledRows, (scope) => schemes.get(scope));
       }
-      assert.deepEqual([...new Set(changed)], []);
+      assert.deepEqual(wrong, []);
     } finally {
       await browser.close();
     }

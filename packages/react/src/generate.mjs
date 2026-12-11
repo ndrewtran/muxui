@@ -66,7 +66,7 @@ async function emitTypeScript() {
   await mkdir(outDir, { recursive: true });
   await Promise.all(['themes.d.ts', 'themes.d.mts'].map((name) => writeFile(resolve(outDir, name), themeTypesBody)));
   const emitConfig = resolve(outDir, 'tsconfig.json');
-  // Paths relative to the config, so the file does not carry this checkout's location (the generation identity compares two checkouts).
+  // Paths relative to the config, so the file does not carry this checkout's location.
   const fromEmitConfig = (path) => relative(outDir, resolve(packageRoot, path)).replaceAll('\\', '/');
   await writeFile(emitConfig, JSON.stringify({ extends: fromEmitConfig('tsconfig.build.json'), compilerOptions: { rootDirs: [fromEmitConfig('src'), '.'] } }));
   const tsc = resolve(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc');

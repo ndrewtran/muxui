@@ -92,8 +92,8 @@ when Storybook is affected. Common scope rules live in the root
 [`AGENTS.md`](../../AGENTS.md) Verification section.
 
 Direct package checks run the complete browser audits. The page audits visit
-each page once at 1440x1000 and run its axe (or theme contrast) and canonical
-colour checks in that visit. The page and manager audits each use two isolated
+each page once at 1440x1000 and run its axe and canonical colour checks in
+that visit. The page and manager audits each use two isolated
 browser contexts by default, one per colour scheme. Set
 `MUXUI_STORYBOOK_A11Y_WORKERS=1` to run the page audits serially when comparing
 timings.
@@ -102,8 +102,7 @@ timings.
 work. Set `MUXUI_STORYBOOK_AUDIT_PROOF=story` with
 `MUXUI_STORYBOOK_FAMILIES` and exact `MUXUI_STORYBOOK_STORY_IDS` to check only
 those pages in both schemes. `component` checks every page in the selected
-families, `theme` checks palette paints and colour contrast across both schemes
-for all consumer pages unless family or page filters narrow it. `full` delegates to the complete package audit.
+families. `full` delegates to the complete package audit.
 Canonical page IDs and authored example source mappings come from the generated
 `.storybook/generated/manifest.mjs` page index.
 

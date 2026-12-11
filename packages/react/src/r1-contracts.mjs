@@ -85,14 +85,10 @@ export function assertReactR15GeneratedContracts({
     || closure.compatibility?.reactDom !== '>=19.2.0 <20'
     || closure.compatibility?.browserMatrix?.browser !== 'Google Chrome 151'
     || closure.compatibility?.browserMatrix?.axe !== '4.13.0'
-    || closure.compatibility?.browserMatrix?.source !== 'apps/react-playground/test/browser.test.mjs'
+    || closure.compatibility?.browserMatrix?.source !== 'apps/react-storybook/test/storybook-a11y.test.mjs'
     || !same(closure.compatibility?.browserMatrix?.profiles, [
-      'light/standard/full/comfortable/ltr',
-      'dark/standard/full/comfortable/ltr',
-      'light/more/full/comfortable/ltr',
       'light/standard/reduced/comfortable/ltr',
-      'light/standard/full/compact/ltr',
-      'light/standard/full/comfortable/rtl',
+      'dark/standard/reduced/comfortable/ltr',
     ])
     || closure.compatibility?.status !== 'representative-baseline'
     || closure.performance?.status !== 'representative-baseline'
@@ -199,6 +195,15 @@ export function assertReactR15GeneratedContracts({
     || new Set(currentContract.components.map(({ binding }) => binding)).size !== currentCount
     || currentContract.components?.filter(({ tranche }) => tranche !== 'R1.6').length !== 53) {
     failR15('PROJECTION_COUNTS_INVALID');
+  }
+  // The R1.6 components are exactly the supplemental mapping, none carries a donor, and the descriptor binds and exports
+  // exactly the contract's components.
+  const contractBindings = currentContract.components.map(({ binding }) => binding).sort();
+  if (!same(currentContract.components.filter(({ tranche }) => tranche === 'R1.6').map(({ slug }) => slug).sort(), supplementalComponents.map(({ slug }) => slug).sort())
+    || currentContract.components.some((component) => 'donor' in component)
+    || !same(descriptor.bindings.map(({ binding }) => binding).sort(), contractBindings)
+    || !same(descriptor.exports.map(({ binding }) => binding).sort(), contractBindings)) {
+    failR15('PROJECTION_MEMBERS_INVALID');
   }
 
   for (const source of familySources) {

@@ -132,15 +132,12 @@ test('`ci-jobs.mjs matrix` prints the lines ci.yml reads', () => {
   assert.equal(lines['consumer-node'], CONSUMER_NODE);
 });
 
-test('the playground browser file and the catalog example types are CI jobs of their own, stopped 5 s after their limit', () => {
-  const jobs = ciJobs(tasks);
-  const own = ['apps/react-playground/test/browser.test.mjs', 'packages/react/test/catalog-examples-types.test.mjs'];
-  assert.deepEqual(tasks.filter((task) => task.kind === 'file' && task.single).map((task) => task.path).sort(), own);
-  for (const path of own) {
-    const task = tasks.find((entry) => entry.path === path);
-    const job = jobs.find((entry) => entry.tasks.includes(task));
-    assert.deepEqual([task.limitMs, job.name, job.tasks.length, job.lanes, job.deadlineMs, job.matrix], [LIMITS.task, path, 1, 1, LIMITS.task + 5_000, 'run'], path);
-  }
+test('the catalog example types are a CI job of their own, stopped 5 s after their limit', () => {
+  const path = 'packages/react/test/catalog-examples-types.test.mjs';
+  assert.deepEqual(tasks.filter((task) => task.kind === 'file' && task.single).map((task) => task.path), [path]);
+  const task = tasks.find((entry) => entry.path === path);
+  const job = ciJobs(tasks).find((entry) => entry.tasks.includes(task));
+  assert.deepEqual([task.limitMs, job.name, job.tasks.length, job.lanes, job.deadlineMs, job.matrix], [LIMITS.task, path, 1, 1, LIMITS.task + 5_000, 'run']);
 });
 
 test('local limits are twice CI’s, at most 120 s, and code-block-highlight runs alone locally', () => {
