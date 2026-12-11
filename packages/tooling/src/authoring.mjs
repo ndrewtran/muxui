@@ -9,9 +9,6 @@ import {
   resolveAuthoringField,
   validateFamily,
 } from '@muxui/schema';
-import {
-  discoverWorkspacePackages,
-} from '../../../tooling/audits/repository-policy/src/workspace-packages.mjs';
 import { CatalogSourceError, compileCatalog } from '@muxui/catalog/compiler';
 import { scanPatternContent } from '@muxui/catalog/pattern-content';
 import { CANONICAL_IMPORT_FORM, scanReactImports } from '@muxui/catalog/pattern-imports';
@@ -283,13 +280,17 @@ function validateManifest(manifest) {
   }
 }
 
+/**
+ * `compile` (default `compileCatalog`) lets a caller share one compile of
+ * sources it knows are unchanged; its result is still checked against the
+ * declared bundle.
+ */
 export async function loadRepositoryAuthoringContext({
   repositoryRoot,
   expectedSourceRevision,
   sourceManifestPath = 'packages/catalog/catalog-sources.json',
   catalogBundlePath = 'packages/catalog/generated/catalog.json',
-  repositoryPolicyPath = 'tooling/audits/repository-policy/repository-policy.json',
-  typeProjectionPath = 'packages/schema/schemas/type-projection.json',
+  compile = compileCatalog,
 } = {}) {
   if (!repositoryRoot) {
     throw new AuthoringPolicyError(
@@ -297,22 +298,14 @@ export async function loadRepositoryAuthoringContext({
       'repositoryRoot is required',
     );
   }
-  for (const [field, path] of Object.entries({
-    sourceManifestPath,
-    catalogBundlePath,
-    repositoryPolicyPath,
-    typeProjectionPath,
-  })) assertRelativePath(path, field);
-  const [sourceManifest, catalogBundle, repositoryPolicy, typeProjection, workspacePackages] =
-    await Promise.all([
-      readJson(repositoryRoot, sourceManifestPath),
-      readJson(repositoryRoot, catalogBundlePath),
-      readJson(repositoryRoot, repositoryPolicyPath),
-      readJson(repositoryRoot, typeProjectionPath),
-      discoverWorkspacePackages(repositoryRoot),
-    ]);
+  assertRelativePath(sourceManifestPath, 'sourceManifestPath');
+  assertRelativePath(catalogBundlePath, 'catalogBundlePath');
+  const [sourceManifest, catalogBundle] = await Promise.all([
+    readJson(repositoryRoot, sourceManifestPath),
+    readJson(repositoryRoot, catalogBundlePath),
+  ]);
   validateManifest(sourceManifest);
-  const compiled = await compileCatalog({ repositoryRoot, sourceManifestPath });
+  const compiled = await compile({ repositoryRoot, sourceManifestPath });
   if (
     compiled.bundle.sourceRevision !== catalogBundle.sourceRevision
     || compiled.bundle.catalogDigest !== catalogBundle.catalogDigest
@@ -346,13 +339,8 @@ export async function loadRepositoryAuthoringContext({
     sourceRevision: catalogBundle.sourceRevision,
     sourceManifestPath,
     catalogBundlePath,
-    repositoryPolicyPath,
-    typeProjectionPath,
     sourceManifest,
     catalogBundle,
-    repositoryPolicy,
-    typeProjection,
-    workspacePackages,
   });
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { browserEngines } from './harness.mjs';
+import { browserEngines, withDeadline } from './harness.mjs';
 import { pollUntil } from './grid-list-probes.mjs';
 import { COUNT, withGrid } from './virtualizer-grid-fixture.mjs';
 
@@ -13,6 +13,40 @@ import { COUNT, withGrid } from './virtualizer-grid-fixture.mjs';
 for (const engine of browserEngines()) {
   test(`Virtualizer layout="grid" in ${engine}`, { timeout: 120_000 }, async (t) => {
     await withGrid(engine, t, async ({ driver, ltr }) => {
+      // A page that stops producing animation frames (#588) must still settle, or give up on time, from the timer readings;
+      // a page that keeps changing must not settle, with frames or without.
+      await t.test('the settle wait settles and gives up on time when frames stop, and never settles while the grid changes', async () => {
+        await ltr.open({ options: { minItemWidth: 180 } });
+        const outcome = await withDeadline(ltr.tab.evaluate(async () => {
+          const changing = async () => {
+            const row = document.body.appendChild(document.createElement('div'));
+            row.setAttribute('role', 'row');
+            let key = 0;
+            const timer = setInterval(() => row.setAttribute('data-key', String(key++)), 20);
+            const started = performance.now();
+            const failure = await window.__settled({ giveUp: 600 }).then(() => null, (error) => error.message);
+            clearInterval(timer);
+            row.remove();
+            return { failure, after: Math.round(performance.now() - started) };
+          };
+          const withFrames = await changing();
+          const original = window.requestAnimationFrame;
+          window.requestAnimationFrame = () => 0;
+          try {
+            const started = performance.now();
+            await window.__settled();
+            return { withFrames, settledWithoutFrames: Math.round(performance.now() - started), withoutFrames: await changing() };
+          } finally {
+            window.requestAnimationFrame = original;
+          }
+        }), 10_000, 'the settle wait on a page with no frames');
+        assert.ok(outcome.settledWithoutFrames < 1000, `a still grid settles without frames (${outcome.settledWithoutFrames} ms)`);
+        for (const [label, { failure, after }] of [['with frames', outcome.withFrames], ['without frames', outcome.withoutFrames]]) {
+          assert.match(failure ?? 'settled', /never settled/u, `a changing grid does not settle ${label}`);
+          assert.ok(after < 1500, `the give-up runs on time ${label} (${after} ms)`);
+        }
+      });
+
       for (const mode of ['bounded', 'page']) {
         await t.test(`resizing the viewport and container recomputes columns without losing focus or overflowing (${mode})`, async () => {
           const resizing = await driver('en-US', 'ltr', { width: 1280, height: 700 });
@@ -59,7 +93,7 @@ for (const engine of browserEngines()) {
           for (const target of [0.9, 0.1, 0.55, 'end', 0.3, 0, 0.7]) {
             await ltr.tab.evaluate((value) => window.__scrollTo(value), target);
             // One frame after the jump, before measured rows have settled.
-            await ltr.tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            await withDeadline(ltr.tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))), 5000, `two frames after jumping to ${target}`);
             await ltr.expectNoBlank(`right after jumping to ${target}`);
             await ltr.settle();
             await ltr.expectNoBlank(`once settled at ${target}`, { hit: true });
@@ -121,7 +155,7 @@ for (const engine of browserEngines()) {
           await ltr.expectFocusInView('after ArrowDown');
           const columns = (await ltr.analysis()).columns;
           // Key, scroll away, and reflow run in one evaluate, so no round trip can outlast the one second window.
-          const { focus, away, min, inView } = await ltr.tab.evaluate(async ([distance, milliseconds, before]) => {
+          const { focus, away, min, inView } = await withDeadline(ltr.tab.evaluate(async ([distance, milliseconds, before]) => {
             const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
             const until = async (done, what) => {
               const started = performance.now();
@@ -150,9 +184,10 @@ for (const engine of browserEngines()) {
             document.getElementById('frame').style.inlineSize = '380px';
             await until(() => new Set(window.__snapshot().rows.map((row) => Math.round(row.left))).size < before, 'the narrower container never reflowed');
             await window.__settled();
-            const { min: lowest } = await watching;
+            const { min: lowest, frames } = await watching;
+            if (frames < 3) throw new Error(`no frames during the watch (${frames} seen)`);
             return { focus: window.__focus(), away: scrolled, min: lowest, inView: window.__focusInView() };
-          }, [1500, 600, columns]);
+          }, [1500, 600, columns]), 20_000, 'the key, wheel and reflow sequence');
           assert.ok(min !== null && min >= away - 2, `the view stays where the wheel left it (lowest ${min}px after passing ${away}px)`);
           assert.equal(focus, '8', 'focus stays on the card scrolled away from');
           assert.equal(inView, false, 'the card scrolled away from stays out of view after the reflow');
@@ -168,7 +203,8 @@ for (const engine of browserEngines()) {
           const watching = ltr.tab.evaluate(([from, milliseconds]) => window.__watchScroll(from, milliseconds), [away - 2, 800]);
           await ltr.tab.keyboard.press('Shift');
           await ltr.tab.evaluate(() => { document.getElementById('frame').style.inlineSize = '380px'; });
-          const { min } = await watching;
+          const { min, frames } = await watching;
+          assert.ok(frames >= 3, `no frames during the watch (${frames} seen)`);
           assert.ok(min !== null && min >= away - 2, `Shift and a reflow leave the view alone (lowest ${min}px, from ${away}px)`);
         });
       }

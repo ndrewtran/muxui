@@ -486,10 +486,11 @@ test('authoring requires canonical source, declared modes, exact scale assignmen
 });
 
 test('a page colour that reads a composed surface is refused as a cycle, never compiled', () => {
-  // canvas is a solid fitted over the page colour; raised is a layer fitted to it.
-  for (const surface of ['semantic.surface.canvas', 'semantic.surface.raised']) {
+  // canvas is a solid mixed over the page colour; raised is a layer fitted to it, which reads the page colour by value only,
+  // so the refusal says so.
+  for (const [surface, note] of [['semantic.surface.canvas', ''], ['semantic.surface.raised', ' (semantic.surface.raised is fitted over the page colour)']]) {
     const document = { ...base, overrides: { 'semantic.surface.background': { type: 'color', unit: 'hex', value: '#ffffff', mix: { space: 'srgb', token: surface, color: '#000000', weight: 1 } } } };
-    const cycle = { message: `MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> ${surface} -> semantic.surface.background` };
+    const cycle = { message: `MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> ${surface} -> semantic.surface.background${note}` };
     assert.throws(() => validateThemeAuthoringDocument(document, { source }), cycle, surface);
     assert.throws(() => compileThemeAuthoringDocument(document, { source, modes: { colorScheme: 'dark' } }), cycle, surface);
   }
@@ -696,4 +697,90 @@ test('the source lists both contrast algorithms and both validators reject the s
     assert.throws(() => validateFamily('token-source', invalid), name);
     assert.throws(() => generateScaleTheme({ ...inputs, source: invalid }), /MUXUI_THEME_(?:SOURCE_METADATA_INVALID|UNKNOWN_FIELD): theme\.scale\.contrast/u, name);
   }
+});
+
+// #579: validation compiles the document in every combination of its modes and decides from those results.
+const mixOf = (token) => ({ type: 'color', unit: 'hex', value: '#000000', mix: { space: 'srgb', token, color: '#000000', weight: 1 } });
+
+test('a page colour that mixes a canvas the document sets itself compiles in both schemes', () => {
+  // The document's canvas is a literal, never fitted over the page colour, so the page reading it is no cycle.
+  const document = { ...base, overrides: { 'semantic.surface.canvas': { type: 'color', unit: 'hex', value: '#123456' }, 'semantic.surface.background': mixOf('semantic.surface.canvas') } };
+  assert.doesNotThrow(() => validateThemeAuthoringDocument(document, { source }));
+  for (const colorScheme of ['light', 'dark']) {
+    const { tokens } = compileThemeAuthoringDocument(document, { source, modes: { colorScheme } });
+    assert.equal(tokens['semantic.surface.background'].value, '#123456', colorScheme);
+    assert.equal(tokens['semantic.surface.canvas'].value, '#123456', colorScheme);
+  }
+});
+
+test('a page colour that mixes a raised layer the document sets itself compiles, and raised-opaque still may not be read', () => {
+  const raised = { type: 'color', unit: 'hex', value: '#123456' };
+  const document = { ...base, overrides: { 'semantic.surface.raised': raised, 'semantic.surface.background': mixOf('semantic.surface.raised') } };
+  for (const colorScheme of ['light', 'dark']) {
+    const { tokens } = compileThemeAuthoringDocument(document, { source, modes: { colorScheme } });
+    assert.equal(tokens['semantic.surface.background'].value, '#123456', colorScheme);
+    assert.equal(tokens['semantic.surface.raised-opaque'].value, '#123456', colorScheme);
+  }
+  // raised-opaque is always derived over the page colour, so a page colour that reads it is a cycle.
+  const opaque = { ...base, overrides: { 'semantic.surface.raised': raised, 'semantic.surface.background': mixOf('semantic.surface.raised-opaque') } };
+  assert.throws(() => validateThemeAuthoringDocument(opaque, { source }), { message: 'MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> semantic.surface.raised-opaque -> semantic.surface.background' });
+});
+
+test('a page colour cycle is decided per scheme, never by joining the light and dark branches', () => {
+  // muted reads strong only in dark, and strong reads canvas only in light: neither scheme reaches canvas from the page.
+  const branches = structuredClone(source);
+  branches.tokens['semantic.surface.muted'].modes = { 'colorScheme.dark': { alias: 'semantic.surface.strong' } };
+  branches.tokens['semantic.surface.strong'].alias = 'semantic.surface.canvas';
+  branches.tokens['semantic.surface.strong'].modes = { 'colorScheme.dark': { alias: 'semantic.color.neutral-90' } };
+  validateFamily('token-source', branches);
+  const muted = { ...base, overrides: { 'semantic.surface.background': mixOf('semantic.surface.muted') } };
+  for (const colorScheme of ['light', 'dark']) assert.doesNotThrow(() => compileThemeAuthoringDocument(muted, { source: branches, modes: { colorScheme } }), colorScheme);
+  // Where only dark reaches canvas, the cycle is dark's path, named with the scheme, and a light-only document compiles.
+  const closing = structuredClone(branches);
+  closing.tokens['semantic.surface.strong'].modes = {};
+  assert.throws(() => validateThemeAuthoringDocument(muted, { source: closing }), { message: 'MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> semantic.surface.muted -> semantic.surface.strong -> semantic.surface.canvas -> semantic.surface.background in colorScheme.dark' });
+  assert.doesNotThrow(() => validateThemeAuthoringDocument({ ...muted, modes: { ...base.modes, colorScheme: ['light'] } }, { source: closing }));
+});
+
+test('a cycle only dark closes is reported in dark, and a document without dark compiles', () => {
+  // Dark reads neutral-10 for the page colour through neutral-5; light does not.
+  const document = { ...base, overrides: { 'semantic.color.neutral-10': mixOf('semantic.surface.canvas'), 'semantic.surface.canvas': mixOf('semantic.surface.background') } };
+  const cycle = { message: 'MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> semantic.color.neutral-5 -> semantic.color.neutral-10 -> semantic.surface.canvas -> semantic.surface.background in colorScheme.dark' };
+  assert.throws(() => validateThemeAuthoringDocument(document, { source }), cycle);
+  assert.throws(() => serializeThemeAuthoringDocument(document, { source }), cycle);
+  assert.doesNotThrow(() => validateThemeAuthoringDocument({ ...document, modes: { ...base.modes, colorScheme: ['light'] } }, { source }));
+  // A dark-only document whose light branch alone would loop compiles: dark never reads neutral-default-5 for the page.
+  const darkOnly = { ...base, modes: { ...base.modes, colorScheme: ['dark'] }, overrides: { 'semantic.color.neutral-default-5': mixOf('semantic.surface.background') } };
+  assert.doesNotThrow(() => compileThemeAuthoringDocument(darkOnly, { source }));
+});
+
+test('a light-only page colour may read canvas when canvas has no light fit', () => {
+  const partial = structuredClone(source);
+  delete partial.theme.scale.surfaces.solids['semantic.surface.canvas'].light;
+  validateFamily('token-source', partial);
+  const document = { ...base, modes: { ...base.modes, colorScheme: ['light'] }, overrides: { 'semantic.surface.background': mixOf('semantic.surface.canvas') } };
+  const { tokens } = compileThemeAuthoringDocument(document, { source: partial });
+  assert.equal(tokens['semantic.surface.background'].value, tokens['semantic.color.neutral-10'].value);
+});
+
+test("a Scale document whose dark generated foreground closes a loop is refused, though light's stored foreground is a literal", () => {
+  // neutral-10 reads canvas and canvas reads neutral-100-fg; in dark the generated foreground reads neutral-10.
+  const generated = generateScaleTheme({ source, mode: 'standard', presetId: 'harbour', namedColor: '#025768', neutralColor: '#79716b', whiteAnchor: false, contrastPivot: 'auto', curvature: 0.5 });
+  assert.equal(generated.assignmentsByMode.dark['semantic.color.neutral-100-fg'].mix.token, 'semantic.color.neutral-10');
+  const document = documentFor({ ...generated.assignments, 'semantic.color.neutral-10': mixOf('semantic.surface.canvas'), 'semantic.surface.canvas': mixOf('semantic.color.neutral-100-fg') }, { mode: 'standard', presetId: 'harbour', namedColor: '#025768', neutralColor: '#79716b', whiteAnchor: false, contrastPivot: 'auto', curvature: 0.5 });
+  assert.throws(() => validateThemeAuthoringDocument(document, { source }), /^TypeError: MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: .*semantic\.color\.neutral-10 -> .* in colorScheme\.dark$/u);
+  assert.doesNotThrow(() => validateThemeAuthoringDocument({ ...document, modes: { ...document.modes, colorScheme: ['light'] } }, { source }));
+});
+
+test('a document prepared before is still checked as it is now: edited in place, or a copy with another id', () => {
+  const document = { ...base, overrides: { 'semantic.surface.background': { type: 'color', unit: 'hex', value: '#fafafa' } } };
+  validateThemeAuthoringDocument(document, { source });
+  document.overrides['semantic.surface.background'].value = 'fafafa';
+  assert.throws(() => validateThemeAuthoringDocument(document, { source }), /MUXUI_THEME_COLOR_INVALID/u);
+  document.overrides['semantic.surface.background'].value = '#fafafa';
+  document.overrides['semantic.surface.unknown'] = undefined;
+  assert.throws(() => validateThemeAuthoringDocument(document, { source }), /MUXUI_THEME_TOKEN_ID_INVALID|MUXUI_THEME_OVERRIDE_UNKNOWN/u);
+  delete document.overrides['semantic.surface.unknown'];
+  assert.equal(compileThemeAuthoringDocument({ ...document, id: 'muxui:theme:copy' }, { source }).tokens['semantic.surface.background'].value, '#fafafa');
+  assert.throws(() => validateThemeAuthoringDocument({ ...document, id: 'muxui:theme:Copy' }, { source }), /MUXUI_THEME_ID_INVALID/u);
 });

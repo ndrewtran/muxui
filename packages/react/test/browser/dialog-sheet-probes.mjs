@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { DialogSheetFixture } from '../fixtures/dialog-sheet-fixture.mjs';
-import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, launchBrowser, pageShell, startServer, withDeadline } from './harness.mjs';
 
 // The page and the in-page readers that the dialog-sheet-*.test.mjs files share, and their start-up. Each test
 // file picks its own engines.
@@ -65,7 +65,7 @@ export const waitForClosed = (page) => page.waitForFunction(() => document.query
 
 // How far the nested Popover sits from its trigger, on whichever side of it the Popover is, and how far its top is below
 // the trigger's top, once the Popover has held still for five frames.
-export const popoverGap = (page) => page.evaluate(async () => {
+export const popoverGap = (page) => withDeadline(page.evaluate(async () => {
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   const node = document.querySelector('.muxui-popover');
   let last = null;
@@ -79,7 +79,7 @@ export const popoverGap = (page) => page.evaluate(async () => {
   const popover = node.getBoundingClientRect();
   const above = popover.top + popover.height / 2 < trigger.top + trigger.height / 2;
   return { gap: above ? trigger.top - popover.bottom : popover.top - trigger.bottom, offset: popover.top - trigger.top };
-});
+}), 10_000, 'the nested Popover holding still');
 
 // Counts the resize events the page itself hears, from before any page script runs.
 export const countResizes = () => {
@@ -112,7 +112,7 @@ export const reach = (page, selector) => page.locator(selector).evaluate((node) 
 // The sheet's spring reads performance.now(), so the page's clock is held from before the click: the sheet is where
 // 60 ms of its spring put it however slow the machine is. Once let go, the clock runs on from where it was held,
 // so the rest of the slide plays out in full.
-export const duringEntry = (page, step) => page.evaluate(async (name) => {
+export const duringEntry = (page, step) => withDeadline(page.evaluate(async (name) => {
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   const real = () => Performance.prototype.now.call(performance);
   // Kept on the page, so a second entry on it starts from the clock the first one left.
@@ -145,7 +145,7 @@ export const duringEntry = (page, step) => page.evaluate(async (name) => {
     clock.offset = real() - clock.held;
     clock.held = null;
   }
-}, step);
+}, step), 15_000, `the sheet's entry with the ${step} step`);
 
 // A mouse drag from the middle of `selector` down by `dy`, in steps 25 ms apart and held still before the release, so
 // it reads as slow however busy the runner is.
@@ -171,7 +171,7 @@ export async function openInner(page) {
   await waitForRest(page);
   await page.locator('#inner-trigger').click();
   await page.locator('#inner-body').waitFor();
-  return page.evaluate(async () => {
+  return withDeadline(page.evaluate(async () => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
     const panel = document.querySelector('#inner-body').closest('.muxui-dialog');
     let last = null;
@@ -191,12 +191,12 @@ export async function openInner(page) {
       edges: [box.left - sheet.left, box.right - sheet.right, box.bottom - sheet.bottom],
       above: panel.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
     };
-  });
+  }), 15_000, 'the inner Dialog holding still');
 }
 
 // The size of the overlay that `selector` names, once it has held still for five frames, its distance from the
 // trigger it opened from, on whichever side it is, and the trigger's width.
-export const settledBox = (page, selector, trigger) => page.evaluate(async ({ selector: target, trigger: from }) => {
+export const settledBox = (page, selector, trigger) => withDeadline(page.evaluate(async ({ selector: target, trigger: from }) => {
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   let node = null;
   for (let frames = 0; !(node = document.querySelector(target)) && frames < 240; frames += 1) await frame();
@@ -210,7 +210,7 @@ export const settledBox = (page, selector, trigger) => page.evaluate(async ({ se
   const box = node.getBoundingClientRect();
   const anchor = document.querySelector(from).getBoundingClientRect();
   return { width: box.width, height: box.height, gap: box.top >= anchor.bottom ? box.top - anchor.bottom : anchor.top - box.bottom, anchorWidth: anchor.width };
-}, { selector, trigger });
+}, { selector, trigger }), 20_000, `${selector} holding still`);
 
 // A flick of a touch pointer, dispatched within one task a few milliseconds apart by the page's own clock, so its
 // speed does not depend on round trips to the browser. The pointer is synthetic, so the sheet cannot capture it.
@@ -286,7 +286,7 @@ export const tokenColour = (page, name) => page.evaluate((token) => {
 // the circle inside it, its X, the focus ring the circle draws (its box and points around it), the grip and the middle
 // of its bar, the panel's scroll-padding, and the panel's padding box, which clips what scrolls, with its top corners'
 // radii. Distances run from the panel's top and from its logical end.
-export const readClose = (page, radius) => page.evaluate(async (value) => {
+export const readClose = (page, radius) => withDeadline(page.evaluate(async (value) => {
   const panel = document.querySelector('.muxui-dialog');
   if (value) panel.style.setProperty('--muxui-semantic-shape-overlay-radius', value);
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -342,7 +342,7 @@ export const readClose = (page, radius) => page.evaluate(async (value) => {
     targetShadow: getComputedStyle(target).boxShadow,
     small: probe.width,
   };
-}, radius);
+}, radius), 5000, 'two frames before reading the close button');
 
 // The circle's fill and transition, read once its fill has settled on `colour` when one is given.
 export const circleFill = async (page, colour) => {

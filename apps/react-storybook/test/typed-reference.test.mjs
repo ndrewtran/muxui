@@ -720,8 +720,8 @@ test('a Controls row without a model has no description, and one with a model bu
 });
 
 test('the CommandPalette page states which parts need a Root ancestor, and the implementation agrees', async () => {
-  const fact = 'Trigger, Backdrop, Close, Input, ListBox, and Item throw outside Root, because they read its context; Root renders without any of them.';
-  const named = ['Trigger', 'Backdrop', 'Close', 'Input', 'ListBox', 'Item'];
+  const fact = 'Trigger, Backdrop, Popup, Close, Input, ListBox, and Item throw outside Root, because they read its context; Root renders without any of them.';
+  const named = ['Trigger', 'Backdrop', 'Popup', 'Close', 'Input', 'ListBox', 'Item'];
   // The canonical record says it, so both references do.
   assert.ok(catalogOf('CommandPalette').artifact.bindings['web.react'].behavior.includes(fact));
   const page = pageOf(await entryOf(manifest.families.find(({ family }) => family === 'CommandPalette')));

@@ -22,25 +22,29 @@ export type MotionModalBackdropProps = HTMLAttributes<HTMLDivElement> & {
   onOpenChange?: (isOpen: boolean) => void;
   isDismissable?: boolean;
   triggerRef?: RefObject<Element | null>;
+} & (
   /** The family's class for the hidden span that marks where the Backdrop is declared. */
-  originClassName: string;
-};
+  | { originClassName: string; declarationRef?: never }
+  /** An element of the family's own at the place the Backdrop is declared, in place of the span. */
+  | { declarationRef: RefObject<Element | null>; originClassName?: never }
+);
 // fade: whether the popup fades as it slides and scales; true unless set.
 export type MotionModalPopupProps = HTMLAttributes<HTMLDivElement> & { isExiting?: boolean; fade?: boolean };
 
 // PopoverContext is slotted, and a popover's value carries its trigger: the only member read from it.
 type PopoverTrigger = { triggerRef?: RefObject<Element | null> } | null | undefined;
 
-function MotionModalBackdrop({ children, className, originClassName, onOpenChange, triggerRef: providedTriggerRef, ...props }: MotionModalBackdropProps, ref: ForwardedRef<HTMLDivElement>) {
+function MotionModalBackdrop({ children, className, originClassName, declarationRef: providedDeclarationRef, onOpenChange, triggerRef: providedTriggerRef, ...props }: MotionModalBackdropProps, ref: ForwardedRef<HTMLDivElement>) {
   const state = React.useContext(OverlayTriggerStateContext);
   const popoverContext = React.useContext(PopoverContext) as PopoverTrigger;
   const triggerRef = providedTriggerRef ?? popoverContext?.triggerRef;
   // A modal with no trigger in the page (a controlled AlertDialog or CommandPalette with no Trigger part) takes motion
-  // from where its Backdrop is declared, marked by a hidden span while it is open or exiting.
-  const declarationRef = React.useRef<HTMLSpanElement>(null);
+  // from where its Backdrop is declared: the family's own element there, or a hidden span while it is open or exiting.
+  const spanRef = React.useRef<HTMLSpanElement>(null);
+  const declarationRef = providedDeclarationRef ?? spanRef;
   const originRef = React.useMemo(() => ({
     get current(): Element | null { return triggerRef?.current ?? declarationRef.current; },
-  }), [triggerRef]);
+  }), [triggerRef, declarationRef]);
   const isOpen = props.isOpen ?? state?.isOpen ?? false;
   const [backdropNode, setBackdropNode] = React.useState<HTMLDivElement | null>(null);
   const [phase, setPhase] = React.useState({ open: Boolean(isOpen), exiting: false });
@@ -74,7 +78,7 @@ function MotionModalBackdrop({ children, className, originClassName, onOpenChang
   }, [backdropNode, originRef]);
   // The div's native attributes reach React Aria's overlay and modal, whose props type names only their own.
   return h(React.Fragment, null,
-    isOpen || phase.exiting ? h('span', { ref: declarationRef, className: originClassName, hidden: true, 'aria-hidden': 'true' }) : null,
+    !providedDeclarationRef && (isOpen || phase.exiting) ? h('span', { ref: spanRef, className: originClassName, hidden: true, 'aria-hidden': 'true' }) : null,
     h(AriaModalOverlay, {
       ...(props as AriaModalOverlayProps),
       ref: setBackdropRef,

@@ -155,21 +155,44 @@ export async function startServer({ root = 'package', entries, pages = {}, modul
       },
     }],
   });
+  const closeAndRemove = async () => {
+    await settleOptimizer(server);
+    await server.close();
+    // Retries cover a bundler write that lands between the listing and the removal of a folder.
+    await rm(cacheDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  };
   try {
     await server.listen();
   } catch (error) {
-    await server.close();
-    await rm(cacheDir, { recursive: true, force: true });
+    await closeAndRemove();
     throw error;
   }
   const address = server.httpServer?.address();
   if (!address || typeof address !== 'object') throw new Error('Vite did not report a listening port.');
-  return {
-    server,
-    url: `http://127.0.0.1:${address.port}`,
-    async close() {
-      await server.close();
-      await rm(cacheDir, { recursive: true, force: true });
-    },
-  };
+  return { server, url: `http://127.0.0.1:${address.port}`, close: closeAndRemove };
+}
+
+/**
+ * Waits for the dependency pre-bundle in flight to commit. Vite's `close()` does not
+ * cancel or await a pre-bundle that its crawl-end step has already taken over, so the
+ * bundler kept writing `deps_temp_*` while the cache folder was removed (ENOTEMPTY)
+ * or after it (a leaked folder). Each pending dependency holds a `processing` promise
+ * until its batch commits; a batch can discover more, so loop until none is pending.
+ * Bounded, so a pre-bundle that never settles cannot hang `close()`.
+ */
+async function settleOptimizer(server) {
+  const optimizer = server.environments.client.depsOptimizer;
+  if (!optimizer) return;
+  const deadline = Date.now() + 30_000;
+  await optimizer.scanProcessing;
+  for (;;) {
+    const pending = Object.values(optimizer.metadata.discovered).map((dep) => dep.processing).filter(Boolean);
+    const left = deadline - Date.now();
+    if (pending.length === 0 || left <= 0) return;
+    try {
+      await withDeadline(Promise.all(pending), left, 'Vite dependency pre-bundle');
+    } catch {
+      return;
+    }
+  }
 }
