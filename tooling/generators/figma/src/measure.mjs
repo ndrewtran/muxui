@@ -83,9 +83,11 @@ export function unifyModes(measurements, { source, exported = undefined }) {
     return ids;
   };
   let candidates;
+  let types;
   // Bindable variables with their type and, per mode, the token they read (stand-ins) or are.
   const candidateList = () => {
     exported ??= compileFigmaExport({ source });
+    types = new Map(exported.variables.filter(({ tokenId }) => tokenId).map(({ tokenId, type }) => [tokenId, type]));
     const flattened = new Set(exported.report.lossy.filter(({ code }) => code === 'axis-not-exported').map(({ subject }) => subject));
     const tokenVariables = exported.variables
       .filter(({ tokenId, collection }) => tokenId && AXIS_MODES[collection] && !flattened.has(tokenId))
@@ -101,7 +103,7 @@ export function unifyModes(measurements, { source, exported = undefined }) {
   };
   const typeOf = (id) => {
     candidates ??= candidateList();
-    return candidates.find(({ ref }) => ref === id)?.type;
+    return types.get(id);
   };
   // The one candidate left once candidates another one aliases are dropped, or every survivor.
   const outermost = (matches, modes) => {
