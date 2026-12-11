@@ -884,11 +884,37 @@ function containScrollKeys(event: KeyboardEvent<HTMLElement>) {
   event.preventDefault();
 }
 
+/**
+ * Firefox passes a wheel gesture that starts at the end of a scroller to the page despite overscroll containment, which
+ * closes a non-modal Popover as a scroll key does, so a wheel that nothing from its target to the surface can take is
+ * cancelled. A zoom gesture (Ctrl, or a trackpad pinch) and content that fits are left to the page.
+ */
+function containWheel(event: WheelEvent) {
+  const surface = event.currentTarget;
+  const target = event.target;
+  if (event.ctrlKey || event.defaultPrevented || !(surface instanceof Element) || !(target instanceof Element) || !surface.contains(target)) return;
+  if (scrollPosition(surface, true).range <= 1 && scrollPosition(surface, false).range <= 1) return;
+  for (const [vertical, delta] of [[true, event.deltaY], [false, event.deltaX]] as const) {
+    if (delta === 0) continue;
+    for (let node: Element | null = target; node; node = node === surface ? null : node.parentElement) {
+      if (canScroll(node, vertical, Math.sign(delta))) return;
+    }
+  }
+  event.preventDefault();
+}
+
 function PopoverSurface({ modal, open, surfaceRef, children, onPointerDownCapture, ...props }: PopoverSurfaceProps) {
   useOpenerFocusFallback();
   // A modal surface takes the stop too: it takes focus when it opens, but axe and Shift+Tab need it in the Tab order. A
   // surface that loses the stop while focused keeps focus, since only the tab index changes.
   const tabStop = useScrollTabStop(surfaceRef, surfaceRef, open);
+  // React's wheel listener is passive, so the wheel guard is a native one.
+  React.useEffect(() => {
+    const surface = surfaceRef.current;
+    if (modal || !surface) return undefined;
+    surface.addEventListener('wheel', containWheel, { passive: false });
+    return () => surface.removeEventListener('wheel', containWheel);
+  }, [modal, surfaceRef]);
   React.useEffect(() => {
     const surface = surfaceRef.current;
     if (modal && surface && !surface.contains(surface.ownerDocument.activeElement)) {

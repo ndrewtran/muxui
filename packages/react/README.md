@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:88d765933ada0a69debb2a226c46e5222684a843868caaacbb51281092568e0a -->
+<!-- @generated-content-sha256: sha256:58dd50ad8055d7bf85cb8227af6d6b8c22a8b8d1d3c045475cdb0d8c85fc2e9b -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -476,7 +476,7 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `c
 - Content taller than that scrolls inside the muxui-popover surface, whose padding scrolls with it so the focus ring of a control at any edge is not clipped.
 - A surface whose content scrolls and holds no control that Tab can reach is itself a Tab stop, in modal and non-modal mode. A focused stop shows a ring inset in the surface's text colour; a modal surface's focus on opening shows it only when the surface is a stop.
 - It stops being one when the content fits or gains such a control.
-- Scrolling past the end of a tall Popover does not scroll the page behind it.
+- Scrolling past the end of a tall Popover does not scroll the page behind it, including a new wheel gesture that starts at the end of a non-modal one; a zoom gesture and a wheel over content that fits are left to the page.
 - Nor does a scroll key that would carry past either end of a non-modal surface, whether the surface or something inside it has focus: Arrow Up or Down, alone or with Cmd or Option; Page Up or Down; Home or End, alone or with Ctrl; Space, alone or with Shift; or Arrow Left or Right when the content is wider than the surface, which clips it. A key the focused element uses itself, such as one typed in a field or Space on a button, or one a scroller inside the surface can still take, is left to it.
 - Focus that moves to a control below the fold, by Tab or programmatically, scrolls it into view with room for its focus ring.
 - A Popover whose content fits keeps its size and does not scroll.
