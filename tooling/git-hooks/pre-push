@@ -1,12 +1,9 @@
 #!/bin/sh
 # muxui-gate: the pre-push hook copied by tooling/git-hooks/install.sh
-# Refuses to push a branch whose tip lacks the last fetched main of the remote it goes to, or a passing `pnpm verify`
-# of its tree: the proof commit's Verified-tree trailer must name the tip's tree, and that tree must be in this clone's
-# ledger. Tags and deletes pass. `git config muxui.gate off` turns it off; see tooling/audits/repository-policy/README.md,
-# "The gate".
+# Refuses to push a branch whose tip lacks a passing `pnpm verify` of its own tree: the tip's Verified-tree trailer must
+# name the tip's tree, and that tree must be in this clone's ledger. It does not compare with any remote's main. Tags and
+# deletes pass. `git config muxui.gate off` turns it off; see tooling/audits/repository-policy/README.md, "The gate".
 [ "$(git config --get muxui.gate)" = off ] && exit 0
-# Git passes the remote's name, or its URL when the push names no remote.
-remote=$1
 ledger="$(git rev-parse --git-common-dir)/muxui-verify/passed"
 # The branch checked out here; empty on a detached HEAD, where `pnpm verify` adds no proof commit.
 current=$(git symbolic-ref -q HEAD)
@@ -20,33 +17,20 @@ while read -r local_ref local_oid remote_ref _; do
   # The advice fits the local ref being pushed, by name: `pnpm verify` puts its proof on the branch checked out here.
   [ "$local_ref" = HEAD ] && local_ref=$current
   if [ -n "$current" ] && [ "$local_ref" = "$current" ]; then
-    checkout='' rerun='run pnpm verify and push the commit it adds'
+    advice='run pnpm verify and push the commit it adds'
   else
     case "$local_ref" in
-      refs/heads/*) checkout="check out ${local_ref#refs/heads/}, " ;;
-      *) checkout='check out a branch, ' ;;
+      refs/heads/*) where=${local_ref#refs/heads/} ;;
+      *) where='a branch' ;;
     esac
-    rerun='run pnpm verify there and push the commit it adds'
-  fi
-  # Checked first: merging main makes a new tree, which needs a new run.
-  if ! git config --get "remote.$remote.url" >/dev/null; then
-    refuse "$branch: push to a named remote, whose fetched main the hook compares with"
-    continue
-  fi
-  if ! git rev-parse -q --verify "refs/remotes/$remote/main" >/dev/null; then
-    refuse "$branch: there is no $remote/main to compare with; run git fetch $remote main, ${checkout}merge it, then $rerun"
-    continue
-  fi
-  if ! git merge-base --is-ancestor "refs/remotes/$remote/main" "$local_oid"; then
-    refuse "$branch lacks the last fetched $remote/main; ${checkout}merge $remote/main, then $rerun"
-    continue
+    advice="check out $where, run pnpm verify there and push the commit it adds"
   fi
   tree=$(git rev-parse "$local_oid^{tree}")
   trailer=$(git log -1 --format='%(trailers:key=Verified-tree,valueonly,separator=)' "$local_oid")
   if [ "$trailer" != "$tree" ]; then
-    refuse "$branch has no Verified-tree trailer for its tip's tree; $checkout$rerun"
+    refuse "$branch has no Verified-tree trailer for its tip's tree; $advice"
   elif ! { [ -f "$ledger" ] && grep -q "^$tree " "$ledger"; }; then
-    refuse "$branch's tree $tree is not in this clone's ledger of passes; $checkout$rerun"
+    refuse "$branch's tree $tree is not in this clone's ledger of passes; $advice"
   fi
 done
 exit "$refused"

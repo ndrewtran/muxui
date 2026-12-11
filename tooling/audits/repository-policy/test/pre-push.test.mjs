@@ -109,7 +109,7 @@ function push(box, repo, refspec, remote = 'origin') {
   return { status, said, remote: listed };
 }
 
-test('a verified tip that contains origin/main is pushed', (t) => {
+test('a verified tip is pushed', (t) => {
   const box = fixture(t);
   box.git(box.work, 'switch', '--quiet', '-c', 'feature');
   commit(box, box.work, 'change');
@@ -142,7 +142,6 @@ test('on a detached HEAD the hook says to check out a branch first', (t) => {
 
 test('the advice names the branch being pushed when another one is checked out', (t) => {
   const box = fixture(t);
-  const base = box.git(box.work, 'rev-parse', 'HEAD');
   box.git(box.work, 'switch', '--quiet', '-c', 'a');
   const tip = commit(box, box.work, 'change');
   // The same commit as the checked-out branch: verifying here would put the proof on a, not b.
@@ -153,18 +152,6 @@ test('the advice names the branch being pushed when another one is checked out',
   assert.deepEqual(push(box, box.work, 'b:refs/heads/other'), refused('other', elsewhere));
   assert.deepEqual(push(box, box.work, 'a:refs/heads/other'), refused('other', 'run pnpm verify and push the commit it adds'));
   assert.deepEqual(push(box, box.work, `${tip}:refs/heads/other`), refused('other', 'check out a branch, run pnpm verify there and push the commit it adds'));
-  // The checkout comes before the merge, so main is merged into the branch being pushed.
-  box.git(box.work, 'update-ref', 'refs/remotes/origin/main', box.git(box.work, 'commit-tree', `${base}^{tree}`, '-p', base, '-m', 'moved'));
-  assert.deepEqual(push(box, box.work, 'b:refs/heads/b'), {
-    status: 1, said: `pre-push: b lacks the last fetched origin/main; check out b, merge origin/main, then run pnpm verify there and push the commit it adds${see}`, remote: '',
-  });
-  box.git(box.work, 'update-ref', '-d', 'refs/remotes/origin/main');
-  assert.deepEqual(push(box, box.work, 'b:refs/heads/b'), {
-    status: 1,
-    said: `pre-push: b: there is no origin/main to compare with; run git fetch origin main, check out b, merge it, then run pnpm verify there and push the commit it adds${see}`,
-    remote: '',
-  });
-  box.git(box.work, 'update-ref', 'refs/remotes/origin/main', base);
   // A proof commit whose tree is not in the ledger.
   const tree = treeOf(box, box.work);
   box.git(box.work, 'branch', 'c', box.git(box.work, 'commit-tree', tree, '-p', tip, '-m', 'proof', '-m', `Verified-tree: ${tree}`));
@@ -225,11 +212,11 @@ test('one unverified branch refuses a push of several, wherever git lists it', (
   assert.equal(box.git(box.work, 'ls-remote', 'origin', 'refs/heads/good', 'refs/heads/bad'), '');
 });
 
-test('a verified tip that lacks the last fetched origin/main is refused, and one with no origin/main at all', (t) => {
+test('a verified branch behind the fetched origin/main is pushed, and one with no origin/main; a commit on top is refused', (t) => {
   const box = fixture(t);
   box.git(box.work, 'switch', '--quiet', '-c', 'feature');
   commit(box, box.work, 'change');
-  verify(box, box.work);
+  const proof = verify(box, box.work);
   // main moves on from a second clone, and this repository fetches it.
   const other = join(box.dir, 'other');
   box.git(box.dir, 'clone', '--quiet', box.origin, other);
@@ -238,31 +225,28 @@ test('a verified tip that lacks the last fetched origin/main is refused, and one
   commit(box, other, 'main-moves');
   box.git(other, 'push', '--quiet', 'origin', 'main');
   box.git(box.work, 'fetch', '--quiet', 'origin');
-  assert.deepEqual(push(box, box.work, 'feature:refs/heads/feature'), {
-    status: 1, said: `pre-push: feature lacks the last fetched origin/main; merge origin/main, then run pnpm verify and push the commit it adds${see}`, remote: '',
-  });
+  // feature no longer contains origin/main.
+  assert.equal(box.run(box.work, 'git', ['merge-base', '--is-ancestor', 'origin/main', 'feature']).status, 1);
+  assert.deepEqual(push(box, box.work, 'feature:refs/heads/feature'), { status: 0, said: '', remote: proof });
   box.git(box.work, 'update-ref', '-d', 'refs/remotes/origin/main');
+  assert.deepEqual(push(box, box.work, 'feature:refs/heads/other'), { status: 0, said: '', remote: proof });
+  commit(box, box.work, 'unverified');
   assert.deepEqual(push(box, box.work, 'feature:refs/heads/feature'), {
-    status: 1,
-    said: `pre-push: feature: there is no origin/main to compare with; run git fetch origin main, merge it, then run pnpm verify and push the commit it adds${see}`,
-    remote: '',
+    status: 1, said: `pre-push: feature has no Verified-tree trailer for its tip's tree; run pnpm verify and push the commit it adds${see}`, remote: proof,
   });
 });
 
-test('the hook compares with the main of the remote being pushed to', (t) => {
+test('a push to another named remote or to a URL is checked like any other', (t) => {
   const box = fixture(t);
   box.git(box.work, 'remote', 'rename', 'origin', 'upstream');
   box.git(box.work, 'switch', '--quiet', '-c', 'feature');
   commit(box, box.work, 'change');
   const proof = verify(box, box.work);
   assert.deepEqual(push(box, box.work, 'feature:refs/heads/feature', 'upstream'), { status: 0, said: '', remote: proof });
-  box.git(box.work, 'update-ref', '-d', 'refs/remotes/upstream/main');
-  const result = push(box, box.work, 'feature:refs/heads/other', 'upstream');
-  assert.equal(result.status, 1);
-  assert.match(result.said, /^pre-push: other: there is no upstream\/main to compare with; run git fetch upstream main,/u);
-  // A push to a URL has no fetched main to compare with.
+  assert.deepEqual(push(box, box.work, 'feature:refs/heads/url', box.origin), { status: 0, said: '', remote: proof });
+  commit(box, box.work, 'unverified');
   assert.deepEqual(push(box, box.work, 'feature:refs/heads/url', box.origin), {
-    status: 1, said: `pre-push: url: push to a named remote, whose fetched main the hook compares with${see}`, remote: '',
+    status: 1, said: `pre-push: url has no Verified-tree trailer for its tip's tree; run pnpm verify and push the commit it adds${see}`, remote: proof,
   });
 });
 

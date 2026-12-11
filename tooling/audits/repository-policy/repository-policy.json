@@ -42,7 +42,7 @@
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml"
   ],
-  "verifyFullInputs": [
+  "verifyEveryTaskInputs": [
     ".github/",
     ".gitignore",
     ".gitattributes",

@@ -356,7 +356,7 @@ test('a scoped proof gets a full one on top when a full pass lands; a proof with
   assert.equal(proofCovers(repo, 'HEAD', 'another tree', 'scoped'), false);
 });
 
-test('the change list is HEAD against origin/main, null without a usable base, for any file name', (t) => {
+test('the change list is HEAD since it left origin/main, null without a common ancestor, for any file name', (t) => {
   const repo = repository(t, { 'kept.txt': 'k\n', 'gone.txt': 'g\n', 'edit.txt': 'e\n' });
   const head = () => git(repo, 'rev-parse', 'HEAD');
   const base = head();
@@ -377,34 +377,50 @@ test('the change list is HEAD against origin/main, null without a usable base, f
     { status: 'A', path: 'line\nbreak.txt' }, { status: 'A', path: 'with space.txt' },
   ];
   assert.deepEqual(withEnv({ MUXUI_BASE_REF: base }, () => readChanges(repo, feature)), expected);
-  // origin/main moves on: the old base is behind it and the feature has diverged, so neither has a usable base.
+  // origin/main moves on: the old base is behind it and the feature has diverged; each is compared from where it left
+  // main, so main's own change is in neither list.
   git(repo, 'stash', '--include-untracked', '--quiet');
   git(repo, 'checkout', '--quiet', '-b', 'later', base);
   write(repo, 'main-only.txt', 'm\n');
   git(repo, 'add', '--all');
   git(repo, 'commit', '--quiet', '-m', 'later main');
   git(repo, 'update-ref', 'refs/remotes/origin/main', head());
-  assert.deepEqual([readChanges(repo, base), readChanges(repo, feature)], [null, null]);
-  // Merging it in gives the base back, and the list is the feature's own changes.
+  assert.deepEqual([readChanges(repo, base), readChanges(repo, feature)], [[], expected]);
+  // Merging main in moves the base up, and the list is still the feature's own changes.
   git(repo, 'checkout', '--quiet', 'main');
   git(repo, 'merge', '--quiet', '--no-edit', 'later');
   assert.deepEqual(readChanges(repo, head()), expected);
+  // A main with no common ancestor gives no base.
+  git(repo, 'checkout', '--quiet', '--orphan', 'unrelated');
+  git(repo, 'commit', '--quiet', '-m', 'unrelated');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', head());
+  assert.equal(readChanges(repo, feature), null);
 });
 
-test('the self-check names only failed tasks that ran and that the scoped selection leaves out', () => {
-  const task = (name, needs = []) => ({ name, needs });
+test('the self-check names failed tasks a scoped selection leaves out, apart from the engine rule’s', () => {
+  const task = (name, needs = [], engine) => ({ name, needs, engine });
   const results = [
     { name: 'kept', exitCode: 1 }, { name: 'left out', exitCode: 1 }, { name: 'left out, passed', exitCode: 0 },
     { name: 'left out, timed out', exitCode: null, timedOut: true }, { name: 'not run', exitCode: null, notRun: 'the docs build failed' },
-    { name: 'docs build', exitCode: 1 },
+    { name: 'docs build', exitCode: 1 }, { name: 'a [webkit]', exitCode: 1 },
   ];
+  const all = [task('kept'), task('left out'), task('left out, passed'), task('left out, timed out'), task('not run'), task('a [webkit]', [], 'webkit')];
   const scoped = { scope: 'scoped', tasks: [task('kept')] };
-  assert.deepEqual(selectionMisses(results, scoped), ['left out', 'left out, timed out', 'docs build']);
+  // A narrow selection: a Firefox or WebKit task it leaves out is a possible miss like any other.
+  assert.deepEqual(selectionMisses(results, scoped, all), { misses: ['left out', 'left out, timed out', 'docs build', 'a [webkit]'], unlooked: [] });
   // The docs build runs whenever a selected task reads it.
-  assert.deepEqual(selectionMisses(results, { scope: 'scoped', tasks: [task('kept'), task('reader', ['docs-dist'])] }), ['left out', 'left out, timed out']);
+  assert.deepEqual(selectionMisses(results, { scope: 'scoped', tasks: [task('kept'), task('reader', ['docs-dist'])] }, all).misses, ['left out', 'left out, timed out', 'a [webkit]']);
+  // Every task on Chromium only: a WebKit failure is where the local run does not look, not a selection miss.
+  const chromium = { scope: 'scoped', tasks: all.filter((item) => !item.engine) };
+  assert.deepEqual(selectionMisses(results, chromium, all), { misses: ['docs build'], unlooked: ['a [webkit]'] });
   // A full selection, or none, has nothing to compare.
-  assert.deepEqual([selectionMisses(results, { ...scoped, scope: 'full' }), selectionMisses(results, undefined)], [[], []]);
-  assert.deepEqual([scopeLine(scoped, 553), scopeLine({ ...scoped, scope: 'full' }, 553)], ['scoped: 1 of 553 tasks', 'full: 553 tasks']);
+  const none = { misses: [], unlooked: [] };
+  assert.deepEqual([selectionMisses(results, { ...scoped, scope: 'full' }, all), selectionMisses(results, undefined, all)], [none, none]);
+  assert.deepEqual([scopeLine(scoped, all), scopeLine(chromium, all), scopeLine({ ...scoped, scope: 'full' }, all)], [
+    'the tasks the change can affect (scoped): 1 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
+    'every task on Chromium only (scoped): 5 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
+    'every task on every engine (full): 6 tasks',
+  ]);
 });
 
 test('--full and --plan refuse --only, --job, --list and --setup', () => {

@@ -1,9 +1,10 @@
 // Runs the tasks of ci-jobs.mjs, each in its own process group with a kill limit, for CI and for `pnpm verify`.
 //
 //   node run-ci.mjs --job <name>        one CI job's tasks in this checkout (CI)
-//   node run-ci.mjs                     the local run (`pnpm verify`): the tasks HEAD's change since origin/main can
-//                                       affect (verify-selection.mjs), or every task on any doubt, in one reused checkout
-//   node run-ci.mjs --full              the local run with every task
+//   node run-ci.mjs                     the local run (`pnpm verify`): the tasks HEAD's change since it left origin/main
+//                                       can affect (verify-selection.mjs), or every task on Chromium only on any doubt,
+//                                       in one reused checkout
+//   node run-ci.mjs --full              the local run with every task on every engine
 //   node run-ci.mjs --plan              what the local run would select for HEAD, with each task's rule; runs nothing
 //   node run-ci.mjs --only <a,b,...>    the named tasks in this checkout, for diagnosis; never records a pass
 //   node run-ci.mjs --list              every task with its group, job and limit
@@ -24,7 +25,7 @@ import { parseArgs } from 'node:util';
 import { CONSUMER_NODE, INHERITED_MUXUI_ENV, LIMITS, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, localLimitMs, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
 import { loadPolicy } from './policy.mjs';
 import { readPublishSet } from './release-set.mjs';
-import { selectTasks } from './verify-selection.mjs';
+import { isChromiumOnly, leftToCi, selectTasks } from './verify-selection.mjs';
 import { discoverWorkspacePackages } from './workspace-packages.mjs';
 
 const local = !process.env.CI;
@@ -601,18 +602,22 @@ async function prepareRunTree(caller, commit, logDir, signal) {
 // ---------- the selection ----------
 
 /**
- * What `commit` changes since origin/main as `[{ status, path }]`, from `git diff --name-status`, or null when there
- * is no usable base: no fetched origin/main, or one `commit` does not contain. It compares commits, never the working
- * tree, reads no variable such as MUXUI_BASE_REF, and fetches nothing.
+ * What `commit` changes since it left origin/main (their merge-base) as `[{ status, path }]`, from `git diff
+ * --name-status`, or null when there is no usable base: no fetched origin/main, or no common ancestor with it. A branch
+ * behind main is compared from where it left main. It compares commits, never the working tree, reads no variable such
+ * as MUXUI_BASE_REF, and fetches nothing.
  */
 export function readChanges(repo, commit) {
   const main = 'refs/remotes/origin/main';
   if (gitResult(['rev-parse', '-q', '--verify', `${main}^{commit}`], repo).status !== 0) return null;
-  // An ancestor of the commit, so it is their merge-base.
-  if (gitResult(['merge-base', '--is-ancestor', main, commit], repo).status !== 0) return null;
+  // Exit 1 with no output: unrelated histories.
+  const mergeBase = gitResult(['merge-base', main, commit], repo);
+  if (mergeBase.status === 1 && mergeBase.stdout.trim() === '') return null;
+  if (mergeBase.status !== 0) throw new Error(`git merge-base ${main} ${commit} failed: ${mergeBase.stderr.trim()}`);
+  const base = mergeBase.stdout.trim();
   // -z: `status NUL path NUL` pairs, with no quoting, so any file name survives.
-  const diff = gitResult(['diff', '--name-status', '--no-renames', '--no-color', '-z', main, commit], repo);
-  if (diff.status !== 0) throw new Error(`git diff ${main} ${commit} failed: ${diff.stderr.trim()}`);
+  const diff = gitResult(['diff', '--name-status', '--no-renames', '--no-color', '-z', base, commit], repo);
+  if (diff.status !== 0) throw new Error(`git diff ${base} ${commit} failed: ${diff.stderr.trim()}`);
   const fields = diff.stdout.split('\0').slice(0, -1);
   return Array.from({ length: fields.length / 2 }, (_, index) => ({ status: fields[2 * index], path: fields[2 * index + 1] }));
 }
@@ -622,20 +627,27 @@ export async function selectionInputs(root) {
   return { packages: await discoverWorkspacePackages(root), policy: await loadPolicy(root), publishSet: readPublishSet(root).packages.map((entry) => entry.name) };
 }
 
-/** "scoped: 169 of 553 tasks" or "full: 553 tasks". */
-export const scopeLine = (selection, total) => (selection.scope === 'scoped' ? `scoped: ${selection.tasks.length} of ${total} tasks` : `full: ${total} tasks`);
+/** Which of the three a selection of `tasks` is, in plain words, with its count; the ledger keeps `full` or `scoped`. */
+export function scopeLine(selection, tasks) {
+  if (selection.scope === 'full') return `every task on every engine (full): ${tasks.length} tasks`;
+  const kind = isChromiumOnly(selection, tasks) ? 'every task on Chromium only' : 'the tasks the change can affect';
+  return `${kind} (scoped): ${selection.tasks.length} of ${tasks.length} tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request`;
+}
 
 /**
- * The failed tasks of a full run that `selection` (the scoped one its change would have had) leaves out: each may be a
- * wrong selection rule, or a red main, a flaky timeout or an interrupt. Only tasks that ran count, so a change that
- * stops a shared start (Storybook, the docs build) leaves its tasks unlisted; the docs build is in the selection when
- * a task it selects reads the build.
+ * The failed tasks of a full run of `tasks` that `selection` (the scoped one its change would have had) leaves out.
+ * `misses` may each be a wrong selection rule, or a red main, a flaky timeout or an interrupt. `unlooked` are the
+ * Firefox and WebKit tasks a Chromium-only selection leaves to GitHub CI: the engine rule, not a selection miss. Only
+ * tasks that ran count, so a change that stops a shared start (Storybook, the docs build) leaves its tasks unlisted;
+ * the docs build is in the selection when a task it selects reads the build.
  */
-export function selectionMisses(results, selection) {
-  if (selection?.scope !== 'scoped') return [];
+export function selectionMisses(results, selection, tasks) {
+  if (selection?.scope !== 'scoped') return { misses: [], unlooked: [] };
   const kept = new Set(selection.tasks.map((task) => task.name));
   if (selection.tasks.some((task) => task.needs.includes('docs-dist'))) kept.add(docsBuildTask().name);
-  return results.filter((result) => !result.notRun && failedResult(result) && !kept.has(result.name)).map((result) => result.name);
+  const failed = results.filter((result) => !result.notRun && failedResult(result) && !kept.has(result.name)).map((result) => result.name);
+  const byEngine = new Set(isChromiumOnly(selection, tasks) ? tasks.filter(leftToCi).map((task) => task.name) : []);
+  return { misses: failed.filter((name) => !byEngine.has(name)), unlooked: failed.filter((name) => byEngine.has(name)) };
 }
 
 /** Why parsed flags cannot run together, or undefined: `--full` and `--plan` are for the local run alone. */
@@ -725,8 +737,8 @@ async function runFull({ size, record, full, signal }) {
   try {
     // From the commit, not HEAD again: HEAD may move between the two reads.
     const tree = git(['rev-parse', `${commit}^{tree}`], { cwd: caller });
-    // A pass is kept for its tree whatever main does later. A scoped pass says the tasks its change against the main it
-    // ran on could affect passed, with that main assumed green; a later main is not checked again.
+    // A pass is kept for its tree whatever main does later. A scoped pass says the tasks its change since it left main
+    // could affect passed (or every task on Chromium only), with that main assumed green; a later main is not checked.
     const passedAs = passedScope(base, tree, { full });
     if (passedAs) {
       say(`tree ${tree} has already passed (${passedAs})`);
@@ -745,7 +757,7 @@ async function runFull({ size, record, full, signal }) {
     const all = discoverTasks(runTree);
     const inputs = await selectionInputs(runTree);
     const selection = selectTasks({ tasks: all, changes, full, ...inputs });
-    say(scopeLine(selection, all.length));
+    say(scopeLine(selection, all));
     say(selection.reason);
     // The self-check: on --full, what a scoped run would have selected, so a failure it would have skipped is named.
     let wouldSelect;
@@ -756,14 +768,15 @@ async function runFull({ size, record, full, signal }) {
     const written = writtenFiles(runTree, before);
     const passed = summarize(results, { wallMs: Date.now() - started, problems: written.length > 0 ? [`the tasks changed the tree:\n${written.join('\n')}`] : [] });
     if (wouldSelect?.scope === 'scoped') {
-      const misses = selectionMisses(results, wouldSelect);
-      console.log(`self-check: a scoped run would have selected ${wouldSelect.tasks.length} of ${all.length} tasks; ${misses.length} failure${misses.length === 1 ? '' : 's'} outside it`);
+      const { misses, unlooked } = selectionMisses(results, wouldSelect, all);
+      const failures = misses.length + unlooked.length;
+      console.log(`self-check: a run without --full would have run ${scopeLine(wouldSelect, all)}; ${failures} failure${failures === 1 ? '' : 's'} outside it`);
       if (misses.length > 0) console.log('a possible selection miss can also be a red main, a flaky timeout or an interrupt; a task that did not run is not listed');
       for (const name of misses) console.log(`possible selection miss: ${name}`);
+      // Firefox and WebKit tasks the Chromium-only rule leaves to GitHub CI: not a miss, but counted.
+      for (const name of unlooked) console.log(`failed only where the local run does not look: ${name}`);
     }
-    console.log(selection.scope === 'scoped'
-      ? `ran ${scopeLine(selection, all.length)}; GitHub CI runs every task on the pull request`
-      : `ran ${scopeLine(selection, all.length)}`);
+    console.log(`ran ${scopeLine(selection, all)}`);
     if (!passed) { console.log('no pass recorded: not every task passed'); return false; }
     if (!record) { console.log('no pass recorded (--no-record)'); return true; }
     if (!lock.held()) { console.log('no pass recorded: the verify lock was taken from this run, so another run may have reset its tree'); return false; }
@@ -775,12 +788,12 @@ async function runFull({ size, record, full, signal }) {
   }
 }
 
-/** `--plan`: the selection for HEAD against origin/main in this checkout, with each task's rule. Runs and records nothing. */
+/** `--plan`: the selection for HEAD's change since it left origin/main, in this checkout, with each task's rule. Runs and records nothing. */
 async function plan(full) {
   const changes = readChanges(repositoryRoot, git(['rev-parse', 'HEAD'], { cwd: repositoryRoot }));
   const all = discoverTasks();
   const selection = selectTasks({ tasks: all, changes, full, ...await selectionInputs(repositoryRoot) });
-  console.log(scopeLine(selection, all.length));
+  console.log(scopeLine(selection, all));
   console.log(selection.reason);
   for (const task of selection.tasks) console.log(`${task.name}\t${selection.why.get(task.name)}`);
 }
