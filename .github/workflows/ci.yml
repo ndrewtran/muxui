@@ -31,6 +31,8 @@ env:
 # main, 2026-12-06 to 2026-12-10, each job's latest attempt), when every job
 # still generated for itself and restored a pnpm store cache. The generate job
 # takes the slowest time from a job's start to the end of its Generate step.
+# node-26-consumer leaves out one run, whose branch had an extra eight-minute
+# step this workflow does not have.
 # These are interim limits: they fall to two minutes when the jobs are split.
 jobs:
   # Generates every projection once, in dependency order, proves the tree is
@@ -179,7 +181,7 @@ jobs:
           # Node 24: pack the release candidate on it as the release does, then
           # install and run it on the newest claimed Node (release-node-consumer.mjs).
           - job: node-26-consumer
-            timeout: 14
+            timeout: 6
             consumer-node: 26.13.1
     steps:
       - *checkout

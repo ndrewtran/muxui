@@ -74,8 +74,10 @@ rounded up to a whole minute, with a floor of 3 minutes. The sample is the last
 40 successful runs of the workflow (26 pull requests and 14 pushes to `main`,
 2026-12-06 to 2026-12-10, each job's latest attempt), when every job still
 generated for itself and restored a pnpm store cache. The `generate` job takes
-the slowest time from a job's start to the end of its Generate step. These are
-interim limits: they fall to two minutes when the jobs are split.
+the slowest time from a job's start to the end of its Generate step.
+`node-26-consumer` leaves out one run, whose branch had an extra eight-minute
+step the workflow does not have. These are interim limits: they fall to two
+minutes when the jobs are split.
 
 The aggregate `check` job passes only when `generate` and every other job
 passed; a failed, cancelled, or skipped job fails it. The job names other than
