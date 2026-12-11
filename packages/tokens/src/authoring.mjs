@@ -533,9 +533,11 @@ function composedSurfaces(source, overrides, colorScheme, fail) {
   const { tokens } = graph;
   const { tokens: sourceTokens } = compilePureTokenGraph(source, { modes: { colorScheme } });
   if ([ground, ...tints, ...steps, ...Object.keys(layers).map(layerTint)].every((id) => sameValue(composedChannels(tokens, id), composedChannels(sourceTokens, id)))) return {};
-  // Every layer and its opaque token is replaced below and composed on the page colour, so a page colour that reads one
+  // A layer the document sets keeps its own value, and its opaque token follows it (documentOpaqueLayers). Every other
+  // layer and every opaque token is replaced below and composed on the page colour, so a page colour that reads one
   // cannot be fitted under.
-  assertPageReadsNoDerived(graph, ground, Object.entries(layers).flatMap(([id, { opaque }]) => (opaque === undefined ? [id] : [id, opaque])), fail);
+  const fitted = Object.entries(layers).filter(([id]) => !Object.hasOwn(overrides, id));
+  assertPageReadsNoDerived(graph, ground, Object.entries(layers).flatMap(([id, { opaque }]) => [...(Object.hasOwn(overrides, id) ? [] : [id]), ...(opaque === undefined ? [] : [opaque])]), fail);
   const groundChannels = composedChannels(tokens, ground);
   const channelsOf = (ids) => Object.fromEntries([...new Set(ids)].map((id) => [id, composedChannels(tokens, id)]));
   const tintChannels = channelsOf(tints);
@@ -547,7 +549,7 @@ function composedSurfaces(source, overrides, colorScheme, fail) {
     const fit = fitScaleSurface({ ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: tintChannels });
     if (fit && fit.drift <= SURFACE_DRIFT_LIMIT && fit.weight < 1) output[id] = { ...typedColor(fit.hex), mix: { space: 'srgb', token: fit.tint, color: ground, weight: fit.weight } };
   }
-  for (const [id, step] of Object.entries(layers)) {
+  for (const [id, step] of fitted) {
     const request = { ground: groundChannels, solid: tokens[step[colorScheme]].value, tints: channelsOf([...tints, layerTint(id)]), maxWeight: SURFACE_LAYER_MAX_WEIGHT };
     let fit = translucent(step[colorScheme]) ? null : fitScaleSurface(request);
     if (fit && step.contrastFloor) {

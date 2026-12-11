@@ -712,6 +712,19 @@ test('a page colour that mixes a canvas the document sets itself compiles in bot
   }
 });
 
+test('a page colour that mixes a raised layer the document sets itself compiles, and raised-opaque still may not be read', () => {
+  const raised = { type: 'color', unit: 'hex', value: '#123456' };
+  const document = { ...base, overrides: { 'semantic.surface.raised': raised, 'semantic.surface.background': mixOf('semantic.surface.raised') } };
+  for (const colorScheme of ['light', 'dark']) {
+    const { tokens } = compileThemeAuthoringDocument(document, { source, modes: { colorScheme } });
+    assert.equal(tokens['semantic.surface.background'].value, '#123456', colorScheme);
+    assert.equal(tokens['semantic.surface.raised-opaque'].value, '#123456', colorScheme);
+  }
+  // raised-opaque is always derived over the page colour, so a page colour that reads it is a cycle.
+  const opaque = { ...base, overrides: { 'semantic.surface.raised': raised, 'semantic.surface.background': mixOf('semantic.surface.raised-opaque') } };
+  assert.throws(() => validateThemeAuthoringDocument(opaque, { source }), { message: 'MUXUI_TOKEN_ALIAS_CYCLE: token alias cycle: semantic.surface.background -> semantic.surface.raised-opaque -> semantic.surface.background' });
+});
+
 test('a page colour cycle is decided per scheme, never by joining the light and dark branches', () => {
   // muted reads strong only in dark, and strong reads canvas only in light: neither scheme reaches canvas from the page.
   const branches = structuredClone(source);
