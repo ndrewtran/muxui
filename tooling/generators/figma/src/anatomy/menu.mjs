@@ -49,7 +49,7 @@ export default {
           ],
         },
       },
-      // The popup shows its rest, hover and focus; states that change the list's content are standalone only.
+      // The popup shows rest, hover and focus only: a disabled Menu.Root stays closed, and a scenario's list children cannot reach the list inside it.
       exclude: (variant) => isPopup(variant) && ['disabled', 'compound-parts'].includes(variant.state),
       stateTarget: (variant) => `${surface(variant)} > .muxui-menu__item:nth-child(1)`,
       fixture: {},

@@ -18,12 +18,14 @@ const options = OPTIONS.flatMap(([id, label, icon], offset) => {
 
 // The single-selection motion layers: the sliding indicator and the foreground copy of each label. A disabled group has none.
 const animated = (variant) => variant.state !== 'disabled';
+const fontFrom = (selector) => Object.fromEntries(['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing'].map((longhand) => [longhand, selector]));
 const labels = OPTIONS.flatMap(([id, , icon], offset) => {
   const copy = `${foreground} > .muxui-toggle-button:nth-of-type(${offset + 1})`;
   return [
     { id: `${id}-copy`, parent: 'foreground', name: 'muxui-toggle-button', node: 'FRAME', selector: copy, bind: ['gap', 'padding', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }, when: animated },
     { id: `${id}-copy-icon`, parent: `${id}-copy`, name: 'muxui-color-mode-picker__icon', node: 'INSTANCE', of: `lucide/${icon}`, selector: `${copy} svg`, bind: ['size', 'text'], modes: ICON_SIZE, when: animated },
-    { id: `${id}-label`, parent: `${id}-copy`, node: 'TEXT', selector: copy, bind: ['text'], when: animated },
+    // The copy's colour is its own; its font is measured on the button it copies.
+    { id: `${id}-label`, parent: `${id}-copy`, node: 'TEXT', selector: copy, bind: ['text'], measureFrom: () => fontFrom(button(offset + 1)), when: animated },
   ];
 });
 
