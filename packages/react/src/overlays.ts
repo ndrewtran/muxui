@@ -21,7 +21,8 @@ import { usePreviewTrigger } from 'react-aria/usePreviewTrigger';
 import type { DropEvent } from 'react-aria/useDrop';
 // React Aria's PreviewTrigger passes trigger props through this provider; it is exported only from this subpath.
 import { FocusableProvider } from 'react-aria/private/interactions/useFocusable';
-// The modality useToastRegion uses; React Aria exports it only from this subpath.
+// The modality useToastRegion uses, and the focus-visible state usePreviewTrigger's close check reads; React Aria
+// exports them only from this subpath.
 import { getInteractionModality, isFocusVisible } from 'react-aria/private/interactions/useFocusVisible';
 import { isFocusable, isTabbable } from 'react-aria/private/utils/isFocusable';
 import { runAfterTransition } from 'react-aria/private/utils/runAfterTransition';
