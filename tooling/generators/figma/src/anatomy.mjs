@@ -112,8 +112,9 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   | { name: string, values: Record<string, Record<string, unknown>>, default?: string }} AxisSpec
  *   A catalog prop (its name capitalised unless `name` is given; `values`
  *   picks and orders a subset and must include the catalog default; `default`
- *   names the default variant's value, which without `values` leads, and is
- *   given only when the catalog states no default), or a record axis mapping
+ *   names the default variant's value, which without `values` leads; it is
+ *   needed when the catalog states no default, and with `values` may only
+ *   repeat a catalog default), or a record axis mapping
  *   each value to fixture props. With `values`, the default is the catalog
  *   default, else `default`, else the first value: the library lists Size as
  *   sm, md, lg with md as the default variant's. A library default that
