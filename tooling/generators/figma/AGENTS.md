@@ -12,14 +12,20 @@ anatomy records, the comparison with the library and the transport.
   `src/anatomy/shared/common.mjs`; the folder is not scanned.
 - `test/parity.test.mjs` compares the generator's plan with the checked-in
   library snapshot, `test/fixtures/library-structure.json`, and
-  `test/value-parity.test.mjs` measures each set's default variant and
-  compares its root layout and every own layer's bound variables with the
-  snapshot's (`src/library-values.mjs`). A difference stands only through
+  `test/value-parity-<group>.test.mjs` (one per record group, sharded by
+  family) measures each set's default variant and compares its root layout
+  and every own layer's bound variables with the snapshot's
+  (`src/library-values.mjs`); its mode audit also reads the set's sample of
+  variants. A difference stands only through
   `src/library-exceptions/<group>.mjs` (family, field, set, the exact
   `library` and `generator` values, reason, follow-up issue); that will be,
   once `PARITY_ENFORCED` and `VALUE_PARITY_ENFORCED` are on, the only way
   Figma leads React. Each group file holds only its group's families
   (`src/library-exceptions/groups.mjs`), so record lanes never share one.
+  A `modeConsistency` pin also governs the compile: a property that differs
+  by mode where no one variable carries every mode's token binds its default
+  mode's value, with a coverage note naming the pin; unpinned, `report`,
+  `plan` and `batch` fail.
 - The snapshot is public: no node ids, file key or sample text. The reducer
   copies layout, bindings and mode summaries from explicit field lists and
   throws on any other field; add a field only if it carries no text, id or
@@ -56,7 +62,7 @@ anatomy records, the comparison with the library and the transport.
 - Not enforced yet: `EVERY_FAMILY_HAS_A_RECORD` in `test/anatomy.test.mjs`
   turns the missing-record count from a todo into a failure, and
   `PARITY_ENFORCED` in `test/parity.test.mjs` and `VALUE_PARITY_ENFORCED` in
-  `test/value-parity.test.mjs` do the same for differences in families that
+  `src/library-values.mjs` do the same for differences in families that
   have a record. Flip each when the records are complete. A record whose
   default variant cannot be measured (a part's selector matches nothing)
   fails value parity already.
@@ -64,7 +70,9 @@ anatomy records, the comparison with the library and the transport.
   tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
   plan | batch <n|all> [--out <folder>] | parity [<family>...]`) never
   writes to Figma; `parity` prints each difference no exception excuses in
-  the exceptions files' shape; `batch`
+  the exceptions files' shape, then the exceptions that excuse nothing and
+  the families it could not compare, and exits 1 if either list is not
+  empty; `batch`
   writes scripts to a temporary folder and prints it. Writing any Figma file needs
   Andrew's yes for that file.
 

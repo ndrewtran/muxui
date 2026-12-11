@@ -170,7 +170,7 @@ const snapshot = await readJson('library-structure.json').catch((error) => {
 
 test('the generator plans the library structure snapshot', { skip: snapshot ? false : 'no library snapshot yet (test/fixtures/library-structure.json)' }, async (t) => {
   assert.deepEqual(exceptionProblems(LIBRARY_EXCEPTIONS), []);
-  // Value exceptions belong to value-parity.test.mjs.
+  // Value exceptions belong to the value-parity-<group>.test.mjs files.
   const exceptions = LIBRARY_EXCEPTIONS.filter(({ field }) => !isValueField(field));
   const resolvedSets = [];
   for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
