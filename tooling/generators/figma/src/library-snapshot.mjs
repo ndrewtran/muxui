@@ -6,14 +6,16 @@
  * and `compareStructure` lists every difference that the exceptions list does
  * not excuse.
  *
- * Run as a script to reduce an export (one file, or one file per page):
- *   node src/library-snapshot.mjs <export.json>... > test/fixtures/library-structure.json
+ * Run as a script to reduce an export (one file, or one file per page) to
+ * standard output; AGENTS.md has the whole refresh:
+ *   node src/library-snapshot.mjs <export.json>... > <snapshot.json>
  *
- * The export (`muxui-figma-library-structure-v1`, the Figma sync job's) is a
+ * The export (`muxui-figma-library-structure-v1`, from `export/`) is a
  * document, or a list of per-page documents, whose `components` list one entry
  * per component set and standalone component: `name`, `page`, `type`
  * (COMPONENT_SET or COMPONENT), `private`, `variantCount`, `variantProperties`
- * and `componentProperties` as lists, and for the default variant its nested
+ * and `componentProperties` as lists (a swap's default component id as
+ * `defaultId`, in exports since `export/`), and for the default variant its nested
  * `instances`, `explicitModes`, `nestedExplicitModes`, `propertyReferences`,
  * `layout` and `boundVariables`, with layer paths as arrays of layer names.
  * Other components are referenced by `{ name, page }` (plus `componentSet`

@@ -212,3 +212,17 @@ test('library pages map to catalog families by record name', async () => {
   const pageFamilies = await catalogPageFamilies();
   assert.deepEqual([pageFamilies.TagGroup, pageFamilies.TextField, pageFamilies.Button], ['tag-group', 'text-field', 'button']);
 });
+
+test('the export scripts only read the Figma document', async () => {
+  // Every method they call is a read, and they assign only to their own result objects, so a write needs a reviewed edit here.
+  const reads = new Set(['add', 'all', 'assign', 'entries', 'filter', 'find', 'findAllWithCriteria', 'get', 'getLocalVariableCollectionsAsync', 'getLocalVariablesAsync', 'getMainComponentAsync', 'getNodeByIdAsync', 'getPublishStatusAsync', 'getStyleByIdAsync', 'getStyledTextSegments', 'getVariableByIdAsync', 'has', 'includes', 'indexOf', 'isArray', 'join', 'keys', 'loadAllPagesAsync', 'map', 'now', 'padStart', 'pop', 'push', 'reduce', 'replace', 'round', 'set', 'slice', 'split', 'stringify', 'test', 'toString', 'unshift', 'values']);
+  const ownObjects = new Set(['L', 'anyModes', 'e', 'globalThis', 'o', 'out', 'p', 'properties']);
+  for (const script of ['extract.js', 'nested-modes.js']) {
+    const source = (await readFile(new URL(`../export/${script}`, import.meta.url), 'utf8')).replace(/\/\/.*$/gmu, '');
+    assert.match(source, /if \(!fileKey \|\| figma\.fileKey !== fileKey\) throw/u, `${script} checks the library's key first`);
+    const calls = [...source.matchAll(/\.([A-Za-z_$][\w$]*)\s*\(/gu)].map(([, method]) => method);
+    assert.deepEqual([...new Set(calls.filter((method) => !reads.has(method) && method !== 'compInfo'))], [], `${script} calls only reads`);
+    const assigned = [...source.matchAll(/\b([A-Za-z_$][\w$]*)(?:\.[\w$]+|\[[^\]]+\])+\s*(?:(?:\|\||&&|\?\?|[-+*/])?=(?!=)|\+\+|--)/gu)].map(([, target]) => target);
+    assert.deepEqual([...new Set(assigned.filter((target) => !ownObjects.has(target)))], [], `${script} assigns only to its own objects`);
+  }
+});
