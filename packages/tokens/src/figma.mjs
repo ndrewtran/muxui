@@ -5,14 +5,11 @@
  */
 import { canonicalDigest } from '@muxui/schema';
 import { cssName } from './core.mjs';
-import { applyFigmaBatch } from './figma-applier.mjs';
 import { TokenContractError, compileTokenGraph } from './index.mjs';
 
 export const FIGMA_EXPORT_FORMAT = 'muxui-figma-export-v1';
 export const FIGMA_ROOT_FONT_SIZE_PX = 16;
 export const FIGMA_MAX_MODES = 4;
-/** Default per-script budget; keeps each `use_figma` call well under typical tool payload limits. */
-export const FIGMA_BATCH_BUDGET_BYTES = 40_000;
 
 // Axes exported as Figma modes, in mode-key order. Motion and direction are not
 // exported: tokens that differ only on them use the default-mode value.
@@ -435,103 +432,4 @@ export function compileFigmaExport({ source }) {
     },
   };
   return { ...body, provenance: { ...body.provenance, exportDigest: canonicalDigest(body) } };
-}
-
-// Variables ordered so every alias target precedes the variables that use it.
-function orderedVariables(document) {
-  const byId = new Map(document.variables.map((variable) => [variable.tokenId, variable]));
-  const depth = new Map();
-  const depthOf = (id) => {
-    if (depth.has(id)) return depth.get(id);
-    const targets = Object.values(byId.get(id).values).filter(({ alias }) => alias).map(({ alias }) => alias);
-    const value = targets.length ? 1 + Math.max(...targets.map(depthOf)) : 0;
-    depth.set(id, value);
-    return value;
-  };
-  const collectionOrder = new Map(document.collections.map(({ key }, index) => [key, index]));
-  return [...document.variables].sort((left, right) => depthOf(left.tokenId) - depthOf(right.tokenId)
-    || collectionOrder.get(left.collection) - collectionOrder.get(right.collection)
-    || compareText(left.tokenId, right.tokenId));
-}
-
-function expectedIds(document) {
-  const grouped = {};
-  const add = (id) => {
-    const cut = id.lastIndexOf('.') > 0 ? id.lastIndexOf('.') : id.lastIndexOf(':');
-    const prefix = id.slice(0, cut + 1);
-    (grouped[prefix] ??= []).push(id.slice(cut + 1));
-  };
-  for (const { key } of document.collections) add(`collection:${key}`);
-  for (const { tokenId } of document.variables) add(tokenId);
-  for (const { id } of document.textStyles) add(id);
-  for (const { tokenId } of document.effectStyles) add(tokenId);
-  return grouped;
-}
-
-const encoder = new TextEncoder();
-function byteLength(text) {
-  return encoder.encode(text).length;
-}
-
-function batchScript(payload) {
-  const header = `// Mux UI Figma export batch ${payload.batch}/${payload.total} (${payload.exportDigest.slice(0, 19)}). Generated from canonical tokens; do not edit.`;
-  return `${header}\nconst payload = ${JSON.stringify(payload)};\nreturn await (${applyFigmaBatch.toString()})(figma, payload);\n`;
-}
-
-/**
- * Split an export into ordered, self-contained applier scripts. Each script
- * ensures every collection and mode, then upserts its slice; variables come
- * first (alias targets before aliases), then text and effect styles, and the
- * final script reports orphans. Every script stays within `budgetBytes`.
- */
-export function planFigmaBatches(document, { budgetBytes = FIGMA_BATCH_BUDGET_BYTES } = {}) {
-  const collections = document.collections.map(({ key, name, modes }) => ({
-    id: `collection:${key}`, key, name, modes: modes.map(({ key: modeKey, name: modeName }) => ({ key: modeKey, name: modeName })),
-  }));
-  const items = [
-    ...orderedVariables(document).map((variable) => ['variables', {
-      id: variable.tokenId, name: variable.name, collection: variable.collection, type: variable.type,
-      description: variable.description, scopes: variable.scopes, web: variable.codeSyntax.WEB, values: variable.values,
-    }]),
-    ...document.textStyles.map((style) => ['textStyles', style]),
-    ...document.effectStyles.map((style) => ['effectStyles', {
-      id: style.tokenId, name: style.name, description: style.description, effects: style.effects,
-    }]),
-  ];
-  const exportDigest = document.provenance.exportDigest;
-  const empty = () => ({ variables: [], textStyles: [], effectStyles: [] });
-  const size = (slice, extra = {}) => byteLength(batchScript({
-    exportDigest, batch: 999, total: 999, collections, ...slice, ...extra,
-  }));
-  const slices = [];
-  let current = empty();
-  let count = 0;
-  for (const [kind, item] of items) {
-    current[kind].push(item);
-    count += 1;
-    if (size(current) <= budgetBytes) continue;
-    current[kind].pop();
-    count -= 1;
-    if (count === 0) fail('MUXUI_FIGMA_BATCH_ITEM_TOO_LARGE', `${item.id} exceeds the ${budgetBytes}-byte batch budget`, { id: item.id });
-    slices.push(current);
-    current = empty();
-    current[kind].push(item);
-    count = 1;
-  }
-  if (count) slices.push(current);
-  const expected = expectedIds(document);
-  if (size(empty(), { expected }) > budgetBytes) {
-    fail('MUXUI_FIGMA_BATCH_ITEM_TOO_LARGE', `the orphan check exceeds the ${budgetBytes}-byte batch budget`, {});
-  }
-  slices.push({ ...empty(), expected });
-  return slices.map((slice, index) => {
-    const script = batchScript({ exportDigest, batch: index + 1, total: slices.length, collections, ...slice });
-    return {
-      batch: index + 1,
-      bytes: byteLength(script),
-      counts: { variables: slice.variables.length, textStyles: slice.textStyles.length, effectStyles: slice.effectStyles.length },
-      orphanCheck: slice.expected !== undefined,
-      script,
-    };
-  });
 }

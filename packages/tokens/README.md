@@ -205,9 +205,6 @@ instead of editing Figma.
 
 ```sh
 pnpm --filter @muxui/tokens figma:export report     # lossy/unsupported report (JSON)
-pnpm --filter @muxui/tokens figma:export plan       # collections, modes, batch sizes
-pnpm --filter @muxui/tokens figma:export batch 1    # one ready-to-run applier script
-pnpm --filter @muxui/tokens figma:export scripts    # every script, in order
 ```
 
 `compileFigmaExport({ source })` in `src/figma.mjs` builds the document from
@@ -224,15 +221,3 @@ carries its token ID and meaning in its description and
 to font-size and font-weight variables; effect tokens become effect styles.
 Durations, easings, and transitions are listed as unsupported.
 Other workspace tools import the compiler from `@muxui/tokens/figma`.
-
-Run the scripts in order through a Plugin API runner such as the Figma MCP
-`use_figma` tool. Each script is at most 40,000 bytes and self-contained: it
-ensures every collection and mode, then upserts its slice. Variables come
-first, with alias targets before aliases, then text and effect styles; the
-last script reports orphans. Items are matched by the Mux ID in shared plugin
-data (`muxui`/`id`). The applier creates missing items, updates changed ones,
-leaves unchanged ones alone, never deletes, and returns a compact summary:
-created/updated/unchanged counts, orphaned items, orphaned modes
-(`modeOrphans`), `errorCount`, and a capped error list. When a collection
-gains an axis, a stale default mode is renamed to the new default rather than
-duplicated.
