@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { awaitFontsAndFrames, browserEngines, launchBrowser, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, startServer, withDeadline } from './harness.mjs';
 import { pollUntil, warmUpServer } from './grid-list-probes.mjs';
 import { entry, page, sampleWidths, withRail } from './sidebar-fixture.mjs';
 
@@ -75,10 +75,22 @@ for (const engine of browserEngines()) {
         try {
           await slow.tab.getByRole('button', { name: 'Open navigation' }).click();
           await slow.tab.locator('.muxui-sidebar__mobile-dialog a[href="#home"]').focus();
+          // Only once the drawer is really exiting can the user focus elsewhere. The page moves focus as the exit starts,
+          // so it lands inside the 600 ms exit however slow the machine is.
+          await slow.tab.evaluate(() => {
+            window.__exiting = new Promise((resolve) => {
+              const observer = new MutationObserver(() => {
+                if (!document.querySelector('.muxui-sidebar__mobile-overlay[data-muxui-state-exiting]')) return;
+                observer.disconnect();
+                document.querySelector('#outside').focus();
+                resolve();
+              });
+              observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-muxui-state-exiting'] });
+            });
+          });
           await slow.tab.setViewportSize(wide);
-          // Only once the drawer is really exiting can the user focus elsewhere.
-          await slow.tab.locator('.muxui-sidebar__mobile-overlay[data-muxui-state-exiting]').waitFor({ state: 'attached', timeout: 5000 });
-          await slow.tab.locator('#outside').focus();
+          await withDeadline(slow.tab.evaluate(() => window.__exiting), 5000, 'the drawer starting its exit');
+          await slow.tab.locator('.muxui-sidebar__mobile-overlay').waitFor({ state: 'detached', timeout: 5000 });
           await slow.tab.waitForTimeout(1000);
           assert.ok(await hasFocus(slow.tab, '#outside'), `${engine}: focus moved during the drawer's exit animation is not pulled back to the column`);
         } finally {

@@ -83,6 +83,14 @@ const readSettled = async (selectors) => {
   }));
 };
 const settled = { opacity: '1', inline: { opacity: '', clip: '', clipPath: '', mask: '' } };
+// True once every node is in the page, fully opaque, with no hiding style inline and no transition left. React Aria
+// reveals a touch device's modal only after its focus hold (600 ms, on timers a slow page runs late), and the popup's
+// spring is driven from script, so it shows in no getAnimations(): it is done when the inline opacity it writes is gone.
+const isSettled = (selectors) => selectors.every((selector) => {
+  const node = document.querySelector(selector);
+  if (!node || getComputedStyle(node).opacity !== '1' || node.getAnimations().length > 0) return false;
+  return ['opacity', 'clip', 'clip-path', 'mask-image', '-webkit-mask-image'].every((property) => !node.style.getPropertyValue(property));
+});
 
 async function withPage(engine, run) {
   const { url, close } = await startServer({
@@ -129,8 +137,9 @@ for (const engine of browserEngines()) {
                 const label = `${engine}, ${kind}${hasTouch ? ' with touch' : ''}, ${opening} opening`;
                 await tab.locator('#trigger').click();
                 await tab.locator(popup).waitFor({ timeout: 5000 });
-                // React Aria holds a touch device's modal hidden for up to 600 ms while an input takes focus; read after that.
-                await tab.waitForTimeout(1000);
+                // Waits for the settled state however late React Aria reveals the modal; one that never settles is read
+                // once the deadline passes, so the assertions below fail with the styles it kept.
+                await tab.waitForFunction(isSettled, [popup, backdrop], { timeout: 10_000 }).catch(() => undefined);
                 const read = await tab.evaluate(readSettled, [popup, backdrop]);
                 assert.deepEqual(read[popup], settled, `${label}: the popup ends its entry fully shown with no hiding style left`);
                 assert.deepEqual(read[backdrop], settled, `${label}: the backdrop ends its entry fully shown with no hiding style left`);
