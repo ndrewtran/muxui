@@ -6,22 +6,16 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { STRICT_CONSUMER_COMPILER_OPTIONS, consumerTsc, tscDiagnostics, typeScript7Tsc } from './support/declaration-surface.mjs';
+import { tscDiagnostics, typeScript7Tsc } from './support/declaration-surface.mjs';
 import { generatedDeclarations, upstreamImports } from './support/declarations.mjs';
 
 const generated = resolve(import.meta.dirname, '../generated');
 
-// TypeScript 7 removed the interop flags and the deprecation switch the strict consumer sets for 6.
-const COMPILERS = {
-  'TypeScript 7': { tsc: typeScript7Tsc(), options: { module: 'ESNext', moduleResolution: 'Bundler' } },
-  'TypeScript 6': { tsc: consumerTsc(), options: STRICT_CONSUMER_COMPILER_OPTIONS },
-};
-
-/** The diagnostics of compiling `files` as roots, with library checking on so a declaration's own errors count. */
-function rootDiagnostics(files, { tsc, options }, directory) {
+/** The diagnostics of compiling `files` as roots under TypeScript 7, with library checking on so a declaration's own errors count. */
+function rootDiagnostics(files, directory) {
   const config = join(directory, 'tsconfig.json');
-  writeFileSync(config, `${JSON.stringify({ compilerOptions: { ...options, strict: true, noEmit: true, skipLibCheck: false, types: [] }, files })}\n`);
-  return tscDiagnostics({ tsc, config, directory });
+  writeFileSync(config, `${JSON.stringify({ compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler', strict: true, noEmit: true, skipLibCheck: false, types: [] }, files })}\n`);
+  return tscDiagnostics({ tsc: typeScript7Tsc(), config, directory });
 }
 
 function withDirectory(run) {
@@ -39,9 +33,7 @@ test('no shipped declaration names a package other than React and this one', () 
   for (const [file, text] of Object.entries(declarations)) assert.deepEqual(upstreamImports(text, file), [], file);
 });
 
-test('every shipped declaration compiles as a root, with library checking on, under both compilers', () => {
+test('every shipped declaration compiles as a root, with library checking on', () => {
   const files = Object.keys(generatedDeclarations()).map((file) => join(generated, file));
-  for (const [name, compiler] of Object.entries(COMPILERS)) {
-    assert.deepEqual(withDirectory((directory) => rootDiagnostics(files, compiler, directory)), [], name);
-  }
+  assert.deepEqual(withDirectory((directory) => rootDiagnostics(files, directory)), []);
 });

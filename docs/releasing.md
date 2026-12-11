@@ -23,8 +23,9 @@ manifest. npm provenance records each release's source commit.
 
 ## Prepare locally
 
-`pnpm release:prepare` runs the full check graph, `pnpm generate:check` and the
-candidate packing and consumer matrix. It never publishes. Set
+`pnpm release:prepare` runs the full check graph, which generates every
+package, then the candidate packing and consumer matrix, which refuse a tree
+that generation left changed. It never publishes. Set
 `MUXUI_RELEASE_VERSIONS=@muxui/schema=<v>,@muxui/catalog=<v>,@muxui/tooling=<v>,@muxui/react=<v>`
 to pack exact versions; without it each package packs as its source `rc.1`.
 
