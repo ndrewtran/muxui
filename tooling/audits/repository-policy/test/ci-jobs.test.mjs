@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
+import { CONSUMER_NODE, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
 import { addProofCommit, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir, takeLock, treePassed, verifiedTrailer } from '../src/run-ci.mjs';
 
 const tasks = discoverTasks();
@@ -56,6 +56,8 @@ test('every tracked test file runs in exactly its tasks, or is on the skip list'
     }
     const source = readFileSync(join(repositoryRoot, path), 'utf8');
     const { shards } = readMarkers(source);
+    // The file's own shard helper reads `// ci-shards: n` exactly, in its first five lines, and fails any other total.
+    if (shards > 1) assert.match(source.split('\n', 5).join('\n'), new RegExp(`^// ci-shards: ${shards}$`, 'mu'), `${path} declares its shards where its helper cannot read them`);
     // Read from the file itself, not from discoverTasks or its list: a React browser file that calls browserEngines()
     // runs in all three engines, any other in Chromium alone.
     const engines = !path.startsWith('packages/react/test/browser/') ? [undefined]
@@ -78,13 +80,31 @@ test('CI jobs: no empty group, unique names, matrices within GitHub’s cap', ()
   const names = ciJobNames(jobs);
   assert.equal(new Set(names).size, names.length);
   for (const [matrix, entries] of Object.entries(ciMatrices(jobs))) assert.ok(entries.length > 0 && entries.length <= MATRIX_CAP, `${matrix} has ${entries.length} jobs`);
-  // Every task is in one job, and a job holds at most two tasks per lane, or one task where Storybook starts per job.
+  // Every task is in one job, and a job holds at most two tasks per lane, one in a WebKit job (its container start
+  // leaves about 66 s), or one task where Storybook starts per job.
   assert.equal(jobs.flatMap((job) => job.tasks).length, tasks.length);
-  for (const job of jobs) assert.ok(job.tasks.length <= (job.group === 'storybook served' || job.tasks[0].single ? 1 : 2 * job.lanes), job.name);
+  for (const job of jobs) {
+    const webkit = job.engine === 'webkit';
+    assert.ok(job.tasks.length <= (job.group === 'storybook served' || job.tasks[0].single ? 1 : (webkit ? 1 : 2) * job.lanes), job.name);
+    // Each task fits inside its job's deadline, which `run-ci --job` enforces. The Figma measurements are the exception:
+    // without MUXUI_CHROME_EXECUTABLE (in CI) they skip, and their own limit is for the local run.
+    for (const task of job.tasks) if (task.limitMs !== LIMITS.figmaMeasure) assert.ok(task.limitMs < job.deadlineMs, `${task.name} in ${job.name}`);
+    if (webkit) assert.deepEqual([job.deadlineMs, ...new Set(job.tasks.map((task) => task.limitMs))], [LIMITS.webkitJobDeadline, LIMITS.webkitTask], job.name);
+    else if (job.matrix === 'browser') assert.equal(job.deadlineMs, LIMITS.jobDeadline, job.name);
+  }
   // A browser job runs one engine, so it restores one browser cache.
   for (const job of jobs.filter((entry) => entry.matrix === 'browser')) assert.equal(new Set(job.tasks.map((task) => task.engine)).size, 1, job.name);
   // The docs check reads the shared docs build, so CI runs it where the build is downloaded.
   assert.deepEqual(jobs.filter((job) => job.name === 'docs check').map((job) => [job.matrix, job.tasks[0].needs]), [['built', ['docs-dist']]]);
+});
+
+test('`ci-jobs.mjs matrix` prints the lines ci.yml reads', () => {
+  const printed = spawnSync(process.execPath, [join(repositoryRoot, 'tooling/audits/repository-policy/src/ci-jobs.mjs'), 'matrix'], { encoding: 'utf8' });
+  assert.equal(printed.status, 0, printed.stderr);
+  const lines = Object.fromEntries(printed.stdout.trim().split('\n').map((line) => line.split(/=(.*)/su).slice(0, 2)));
+  assert.deepEqual(Object.keys(lines), ['browser', 'run', 'built', 'consumer-node']);
+  assert.deepEqual(Object.fromEntries(['browser', 'run', 'built'].map((key) => [key, JSON.parse(lines[key])])), ciMatrices(ciJobs(tasks)));
+  assert.equal(lines['consumer-node'], CONSUMER_NODE);
 });
 
 test('the Figma Chrome measurements have a limit of their own', () => {

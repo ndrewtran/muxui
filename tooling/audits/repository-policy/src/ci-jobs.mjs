@@ -2,7 +2,7 @@
 // the named commands, grouped into CI jobs. It reads only `git ls-files` and the text of tracked files, so the job names
 // are the same before and after Generate.
 //
-//   node ci-jobs.mjs matrix    GitHub output lines: browser=<json>, run=<json>, built=<json>
+//   node ci-jobs.mjs matrix    GitHub output lines: browser=<json>, run=<json>, built=<json>, consumer-node=<version>
 //   node ci-jobs.mjs names     every CI job name this module owns, one per line
 //
 // Two header markers, in the comment lines at the top of a test file:
@@ -30,6 +30,9 @@ export const LIMITS = Object.freeze({
   node26: 220_000,
   // A job's runner stops its tasks here: 120 s less the p90 setup and post-steps.
   jobDeadline: 80_000,
+  // WebKit jobs run in a container whose start takes 22-31 s of the two minutes, leaving about 66 s: one task per lane.
+  webkitTask: 55_000,
+  webkitJobDeadline: 60_000,
 });
 /** Mac time against CI time (Firefox ×0.81, WebKit ×0.78); recalibrate from data. */
 export const LOCAL_FACTOR = 0.8;
@@ -37,9 +40,10 @@ export const LOCAL_FACTOR = 0.8;
 export const TARGET_MS = 25_000;
 /** The newest Node the published packages claim, where the release consumer runs. */
 export const CONSUMER_NODE = '26.13.1';
-/** Tasks that run side by side in one CI job, per kind of group. Each lane holds at most 2 tasks. */
+/** Tasks that run side by side in one CI job, per kind of group. Each lane holds at most 2 tasks, 1 in a WebKit job. */
 export const LANES = Object.freeze({ browser: 2, unit: 3, storybook: 1 });
 const TASKS_PER_LANE = 2;
+const WEBKIT_TASKS_PER_LANE = 1;
 /** GitHub's cap on the jobs one matrix may expand to. */
 export const MATRIX_CAP = 256;
 
@@ -143,8 +147,11 @@ export function discoverTasks(root = repositoryRoot) {
     const base = { kind: 'file', cwd, file: posix.relative(cwd === '.' ? '' : cwd, path), path, needs, env: {}, limitMs: FILE_LIMITS[path] ?? LIMITS.task };
     const variants = [];
     if (path.startsWith('packages/react/test/browser/')) {
-      if (crossEngine.has(path)) for (const engine of ['chromium', 'firefox', 'webkit']) variants.push({ group: `browser ${engine}`, engine, env: { MUXUI_BROWSER_ENGINES: engine } });
-      else variants.push({ group: 'browser chromium-only', engine: 'chromium', env: { MUXUI_BROWSER_ENGINES: '' } });
+      if (crossEngine.has(path)) {
+        for (const engine of ['chromium', 'firefox', 'webkit']) {
+          variants.push({ group: `browser ${engine}`, engine, env: { MUXUI_BROWSER_ENGINES: engine }, ...(engine === 'webkit' ? { limitMs: FILE_LIMITS[path] ?? LIMITS.webkitTask } : {}) });
+        }
+      } else variants.push({ group: 'browser chromium-only', engine: 'chromium', env: { MUXUI_BROWSER_ENGINES: '' } });
     } else if (path.startsWith('apps/scale/test/browser/')) variants.push({ group: 'browser scale', engine: 'chromium' });
     else if (path.startsWith('apps/react-storybook/test/')) {
       // A file that starts its own Storybook runs alone among them locally (mutex); one served by the runner does not.
@@ -215,14 +222,16 @@ export function docsBuildTask() {
   return { name: 'docs build', group: 'docs build', kind: 'build', cwd: 'apps/docs', command: 'astro build', needs: [], env: {}, limitMs: LIMITS.docsBuild };
 }
 
-/** The CI matrix a group's jobs belong to, its lanes, and how many tasks one job holds. */
+/** The CI matrix a group's jobs belong to, its lanes, how many tasks one job holds, and when the job stops them. */
 function groupShape(group, tasks) {
   const first = tasks[0];
-  if (first.single) return { matrix: first.matrix === undefined ? 'run' : first.matrix, lanes: 1, perJob: 1 };
+  // A command that is a job on its own stops 5 s after its own limit.
+  if (first.single) return { matrix: first.matrix === undefined ? 'run' : first.matrix, lanes: 1, perJob: 1, deadlineMs: first.limitMs + 5_000 };
   const matrix = first.matrix ?? (group.startsWith('browser ') ? 'browser' : 'run');
-  if (group.startsWith('storybook served')) return { matrix, lanes: LANES.storybook, perJob: 1 };
+  if (group.startsWith('storybook served')) return { matrix, lanes: LANES.storybook, perJob: 1, deadlineMs: LIMITS.jobDeadline };
   const lanes = group.startsWith('storybook') ? LANES.storybook : group.startsWith('browser ') ? LANES.browser : LANES.unit;
-  return { matrix, lanes, perJob: TASKS_PER_LANE * lanes };
+  if (first.engine === 'webkit') return { matrix, lanes, perJob: WEBKIT_TASKS_PER_LANE * lanes, deadlineMs: LIMITS.webkitJobDeadline };
+  return { matrix, lanes, perJob: TASKS_PER_LANE * lanes, deadlineMs: LIMITS.jobDeadline };
 }
 
 /** Groups that must never be empty: an empty list would make `node --test` run everything. */
@@ -237,12 +246,11 @@ export function ciJobs(tasks = discoverTasks()) {
   for (const group of REQUIRED_GROUPS) if (!groups.has(group)) throw new Error(`CI_GROUP_EMPTY: no tasks in ${group}`);
   const jobs = [];
   for (const [group, members] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const { matrix, lanes, perJob } = groupShape(group, members);
+    const { matrix, lanes, perJob, deadlineMs } = groupShape(group, members);
     const count = Math.ceil(members.length / perJob);
     for (let index = 0; index < count; index += 1) {
       const own = members.filter((_, position) => position % count === index);
       const name = members[0].single ? group : `${group} ${index + 1}/${count}`;
-      const deadlineMs = members[0].single ? own[0].limitMs + 5_000 : LIMITS.jobDeadline;
       jobs.push({ name, group, matrix, lanes, deadlineMs, engine: own[0].engine, tasks: own });
     }
   }
@@ -268,6 +276,8 @@ if (import.meta.main) {
   const [action] = process.argv.slice(2);
   if (action === 'matrix') {
     for (const [matrix, entries] of Object.entries(ciMatrices())) console.log(`${matrix}=${JSON.stringify(entries)}`);
+    // The Node the release consumer job installs.
+    console.log(`consumer-node=${CONSUMER_NODE}`);
   } else if (action === 'names') console.log(ciJobNames().join('\n'));
   else {
     console.error('usage: node ci-jobs.mjs matrix | names');

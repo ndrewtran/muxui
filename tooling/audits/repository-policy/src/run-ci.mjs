@@ -274,7 +274,9 @@ function summarize(results, { wallMs, problems = [] }) {
   const timedOut = failed.filter((result) => result.timedOut);
   console.log(`\n== ${results.length} tasks: ${results.length - failed.length} passed, ${failed.length - timedOut.length} failed, ${timedOut.length} timed out`);
   for (const result of failed) {
-    console.log(`\n-- ${result.timedOut ? 'TIMEOUT' : result.notRun ? 'NOT RUN' : 'FAIL'} ${result.name} (${seconds(result.ms)})${result.notRun ? `: ${result.notRun}` : ''}`);
+    // A stopped `node --test` reports its unfinished test as "Promise resolution is still pending": the stop, not a fault.
+    const why = result.notRun ?? (result.timedOut ? `${result.stoppedBy}; any "still pending" test below was cut off by this stop` : undefined);
+    console.log(`\n-- ${result.timedOut ? 'TIMEOUT' : result.notRun ? 'NOT RUN' : 'FAIL'} ${result.name} (${seconds(result.ms)})${why ? `: ${why}` : ''}`);
     if (result.logFile && existsSync(result.logFile)) {
       console.log(readFileSync(result.logFile, 'utf8').trimEnd().split('\n').slice(-40).join('\n'));
       console.log(`   log: ${result.logFile}`);
