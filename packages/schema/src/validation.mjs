@@ -783,12 +783,85 @@ function semanticIssues(family, value, ownership) {
   return issues;
 }
 
+/** An own data property's descriptor; undefined for a missing or accessor property. */
+function dataDescriptor(value, key) {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  return descriptor && 'value' in descriptor ? descriptor : undefined;
+}
+
+/**
+ * Whether `JSON.stringify` writes the value exactly: plain objects and arrays
+ * without holes, strings, booleans, null and finite numbers other than -0.
+ * An undefined field, a function, a class instance, an accessor, a symbol key
+ * or a non-enumerable property (which JSON skips but the validator reads) is
+ * not plain.
+ */
+function isPlainJson(value) {
+  switch (typeof value) {
+    case 'string':
+    case 'boolean':
+      return true;
+    case 'number':
+      return Number.isFinite(value) && !Object.is(value, -0);
+    case 'object': {
+      if (value === null) return true;
+      const prototype = Object.getPrototypeOf(value);
+      if (Array.isArray(value)) {
+        // Own keys are the indices and `length`, nothing else.
+        if (prototype !== Array.prototype || Reflect.ownKeys(value).length !== value.length + 1) return false;
+        for (let index = 0; index < value.length; index += 1) {
+          const descriptor = dataDescriptor(value, index);
+          if (!descriptor || !isPlainJson(descriptor.value)) return false;
+        }
+        return true;
+      }
+      if (prototype !== Object.prototype && prototype !== null) return false;
+      const keys = Object.keys(value);
+      if (Reflect.ownKeys(value).length !== keys.length) return false;
+      for (const key of keys) {
+        const descriptor = dataDescriptor(value, key);
+        if (!descriptor || !isPlainJson(descriptor.value)) return false;
+      }
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+/** The exact JSON text of a plain value, keys in their own order; undefined for any other value. */
+function fingerprint(value) {
+  return isPlainJson(value) ? JSON.stringify(value) : undefined;
+}
+
+/**
+ * Values that passed `validateFamily` against the default schema documents and
+ * ownership registry: value, then family, to the fingerprint it passed with. A
+ * catalog compile validates the same token source and records hundreds of
+ * times; an unchanged value passes again without re-evaluating, and a changed
+ * one is validated in full. Failures are never kept, and entries go with their
+ * value.
+ */
+const passedValues = new WeakMap();
+
 export function validateFamily(family, value, { schemas, ownership } = {}) {
+  const memoized = schemas === undefined && ownership === undefined
+    && value !== null && typeof value === 'object';
+  const print = memoized ? fingerprint(value) : undefined;
+  if (print !== undefined && passedValues.get(value)?.get(family) === print) return value;
   const { fileName, schema } = loadFamilySchema(family, schemas);
   const issues = [];
   evaluate(schema, value, '$', fileName, issues, validationContext(schemas));
   issues.push(...semanticIssues(family, value, ownership));
   if (issues.length > 0) throw new SchemaValidationError('MUXUI_SCHEMA_INVALID', issues);
+  if (print !== undefined) {
+    let families = passedValues.get(value);
+    if (families === undefined) {
+      families = new Map();
+      passedValues.set(value, families);
+    }
+    families.set(family, print);
+  }
   return value;
 }
 

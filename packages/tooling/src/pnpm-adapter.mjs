@@ -101,22 +101,63 @@ function safeWorkspacePackage(value) {
   return /^(?:@[a-z0-9-]+\/)?[a-z0-9-]+$/u.test(value ?? '') ? value : null;
 }
 
-function pnpmList(projectPath, packageName, lockfileOnly) {
+function fileStamp(path) {
+  try {
+    const { ino, mtimeNs, ctimeNs, size } = statSync(path, { bigint: true });
+    return `${ino}:${mtimeNs}:${ctimeNs}:${size}`;
+  } catch {
+    return 'missing';
+  }
+}
+
+function deepFreeze(value) {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+}
+
+/**
+ * Found dependencies by project, package, mode and the stamps of the files
+ * `pnpm list` reads. One process asks the same question many times; an edited
+ * manifest, lockfile or install changes a stamp and is listed again. A missing
+ * dependency or a failed listing is never kept. Answers are frozen, since every
+ * caller shares them. Exported for its tests only.
+ */
+const listedDependencies = new Map();
+
+export function pnpmList(projectPath, rootPath, packageName, lockfileOnly) {
+  const stamps = [
+    join(projectPath, 'package.json'),
+    join(projectPath, 'node_modules/.modules.yaml'),
+    join(rootPath, 'package.json'),
+    join(rootPath, 'pnpm-workspace.yaml'),
+    join(rootPath, 'pnpm-lock.yaml'),
+    join(rootPath, 'node_modules/.modules.yaml'),
+    join(rootPath, 'node_modules/.pnpm/lock.yaml'),
+  ].map(fileStamp);
+  const key = JSON.stringify([projectPath, packageName, lockfileOnly, stamps]);
+  const known = listedDependencies.get(key);
+  if (known) return known;
   const result = spawnSync('pnpm', [
     '--dir', projectPath, 'list', packageName, '--depth', '0', '--json',
     ...(lockfileOnly ? ['--lockfile-only'] : []),
   ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   if (result.status !== 0) return null;
+  let dependency;
   try {
     const roots = parseJsonStrict(result.stdout);
     if (!Array.isArray(roots) || roots.length !== 1) return null;
-    return roots[0].dependencies?.[packageName]
+    dependency = roots[0].dependencies?.[packageName]
       ?? roots[0].devDependencies?.[packageName]
       ?? roots[0].optionalDependencies?.[packageName]
       ?? null;
   } catch {
     return null;
   }
+  if (dependency) listedDependencies.set(key, deepFreeze(dependency));
+  return dependency;
 }
 
 function resolvedVersion(dependency) {
@@ -505,8 +546,8 @@ export function resolvePnpmProjectCatalog({
     );
   }
 
-  const installedCatalog = pnpmList(selectedPath, CATALOG_PACKAGE, false);
-  const lockedCatalog = pnpmList(selectedPath, CATALOG_PACKAGE, true);
+  const installedCatalog = pnpmList(selectedPath, pnpmRoot.path, CATALOG_PACKAGE, false);
+  const lockedCatalog = pnpmList(selectedPath, pnpmRoot.path, CATALOG_PACKAGE, true);
   const installedVersion = resolvedVersion(installedCatalog);
   const lockedVersion = resolvedVersion(lockedCatalog);
   const candidateRoot = cache
@@ -548,8 +589,8 @@ export function resolvePnpmProjectCatalog({
       .map((binding) => [binding.package, binding]),
   ).values()];
   for (const expected of requiredRenderers) {
-    const installed = pnpmList(selectedPath, expected.package, false);
-    const locked = pnpmList(selectedPath, expected.package, true);
+    const installed = pnpmList(selectedPath, pnpmRoot.path, expected.package, false);
+    const locked = pnpmList(selectedPath, pnpmRoot.path, expected.package, true);
     const descriptor = installed?.path
       ? loadRendererCandidate(installed.path, expected.descriptor)
       : null;

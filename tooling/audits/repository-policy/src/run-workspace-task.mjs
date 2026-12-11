@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { constants } from 'node:os';
 import { resolve } from 'node:path';
 import { loadPolicy, normalizePath } from './policy.mjs';
 import { discoverWorkspacePackages } from './workspace-packages.mjs';
@@ -181,11 +182,63 @@ if (plan.focusedComponent) {
   process.exit(failures[0]?.status ?? 0);
 }
 
+// The concurrent stages' live children, each leading a process group of its
+// own: pnpm signals only the `sh -c` it runs a script in, so a stop signals the
+// whole group, which reaches the checks and any server they started. A SIGINT,
+// SIGTERM or SIGHUP starts no later step, a second one or the grace's end sends
+// SIGKILL, and the runner exits with 128 plus the signal number once every
+// child has closed. Anything a closed child leaves in its group goes with it.
+// Under `pnpm run`, one Ctrl-C arrives twice within a millisecond (from the
+// terminal and from pnpm), so a repeat inside REPEAT_MS is the same signal.
+// Any other exit, a crash included, kills every group still running.
+// A script may see one stop signal twice (as a group member, and again from
+// pnpm). The groups sit outside the runner's own group, so a SIGKILL of the
+// runner, or of the group it started in, leaves them running, as in run-ci.mjs.
+const KILL_GRACE_MS = 5_000;
+const REPEAT_MS = 500;
+const liveChildren = new Set();
+let stopSignal = null;
+let stoppedAt = 0;
+let killTimer;
+
+function signalGroup(child, signal) {
+  // A negative PID names the group; never 0, which would be the runner's own.
+  if (!(child.pid > 0)) return;
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    // The group is already gone.
+  }
+}
+
+function stop(signal) {
+  if (stopSignal) {
+    if (performance.now() - stoppedAt < REPEAT_MS) return;
+    for (const child of liveChildren) signalGroup(child, 'SIGKILL');
+    return;
+  }
+  stopSignal = signal;
+  stoppedAt = performance.now();
+  for (const child of liveChildren) signalGroup(child, signal);
+  killTimer = setTimeout(() => {
+    for (const child of liveChildren) signalGroup(child, 'SIGKILL');
+  }, KILL_GRACE_MS);
+}
+
 function runConcurrently(command, args, env) {
   return new Promise((resolveStatus, reject) => {
-    const child = spawn(command, args, { cwd: repositoryRoot, stdio: 'inherit', env });
-    child.on('error', reject);
-    child.on('close', (status) => resolveStatus(status ?? 1));
+    // stdin stays closed: a background group that reads the terminal is stopped.
+    const child = spawn(command, args, { cwd: repositoryRoot, stdio: ['ignore', 'inherit', 'inherit'], env, detached: true });
+    liveChildren.add(child);
+    child.on('error', (error) => {
+      liveChildren.delete(child);
+      reject(error);
+    });
+    child.on('close', (status) => {
+      signalGroup(child, 'SIGKILL');
+      liveChildren.delete(child);
+      resolveStatus(status ?? 1);
+    });
   });
 }
 
@@ -201,13 +254,28 @@ if (options.preview) {
 // Runs a lane's steps in order and reports every step, like --no-bail.
 async function runLane(steps) {
   const laneStatuses = [];
-  for (const step of steps) laneStatuses.push(await runConcurrently('pnpm', step.args, environment));
+  for (const step of steps) {
+    if (stopSignal) break;
+    laneStatuses.push(await runConcurrently('pnpm', step.args, environment));
+  }
   return laneStatuses;
 }
 
 // Run every stage, even after a failure, then exit with the first failure.
+const stopSignals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+for (const name of stopSignals) process.on(name, stop);
+process.on('exit', () => {
+  for (const child of liveChildren) signalGroup(child, 'SIGKILL');
+});
 const statuses = [];
-for (const lanes of stages) {
-  statuses.push(...(await Promise.all(lanes.map(runLane))).flat());
+try {
+  for (const lanes of stages) {
+    if (stopSignal) break;
+    statuses.push(...(await Promise.all(lanes.map(runLane))).flat());
+  }
+} finally {
+  for (const name of stopSignals) process.off(name, stop);
+  clearTimeout(killTimer);
 }
+if (stopSignal) process.exit(128 + constants.signals[stopSignal]);
 process.exit(statuses.find((status) => status !== 0) ?? 0);

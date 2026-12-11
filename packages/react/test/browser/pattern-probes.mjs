@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { patternVariantExamples } from '../../../../tooling/audits/repository-policy/src/pattern-variants.mjs';
 import { pollUntil, settleMotion } from './grid-list-probes.mjs';
-import { awaitFontsAndFrames, packageRoot, pageShell, repositoryRoot, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, packageRoot, pageShell, repositoryRoot, startServer, withDeadline } from './harness.mjs';
 
 // Shared by the block browser tests (E-BL1-04, E-BL1-06): load a variant from its
 // canonical catalog source through the public `@muxui/react` entry, then probe it.
@@ -142,7 +142,7 @@ const paintScope = ([element, group]) => (group && element.matches('input, texta
  * frames first, since a group's ring layer moves on the frame after focus does.
  */
 async function settledPaint(tab, handle, group) {
-  await tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await withDeadline(tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))), 5000, 'two frames before a paint snapshot');
   const scope = await tab.evaluateHandle(paintScope, [handle, group]);
   try {
     await settleMotion(scope);

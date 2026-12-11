@@ -6,7 +6,7 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // click on a fresh page. The default inline CommandPalette.Input draws no field box, and the
 // default variant draws the field focus border. The Backdrop paints no scrim unless asked,
 // Popup translucent reaches the popup, and ItemAction replaces ItemMeta on the focused Item.
-// The Title starts where the Description does and ends before the Close button.
+// The Title starts where the Description does and ends before the Close button. The popup is as wide as its size says.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `
@@ -17,12 +17,12 @@ import { CommandPalette } from '/src/supplemental/command-palette.ts';
 
 const h = React.createElement;
 // ?closed keeps the palette closed whatever is clicked, so a pointer click only focuses the Trigger.
-// ?scrim and ?translucent set those props; ?variant=default draws the search field's box.
+// ?scrim and ?translucent set those props; ?variant=default draws the search field's box; ?size sets the Root's size.
 const params = new URLSearchParams(location.search);
 const closed = params.has('closed');
 createRoot(document.getElementById('root')).render(h(React.Fragment, null,
   h('button', { id: 'before', tabIndex: 0 }, 'Before'),
-  h(CommandPalette.Root, closed ? { open: false, onOpenChange: () => {} } : null,
+  h(CommandPalette.Root, { size: params.get('size') ?? undefined, ...(closed ? { open: false, onOpenChange: () => {} } : null) },
     // WebKit on macOS skips plain buttons in sequential navigation; an explicit tabindex keeps them focusable.
     h(CommandPalette.Trigger, { id: 'palette-trigger', tabIndex: 0 }, 'Commands'),
     h(CommandPalette.Backdrop, { scrim: params.has('scrim') }, h(CommandPalette.Popup, { translucent: params.has('translucent') },
@@ -144,6 +144,20 @@ for (const engine of browserEngines()) {
         assert.notEqual(resting.outline, transparent, 'a resting Input keeps the field border');
         assert.notEqual(resting.outline, focused.outline);
         await page.close();
+      });
+
+      // The popup is portalled out of the Root, so the width each size sets must be on the popup itself.
+      await t.test('sm, md and lg popups are 30, 40 and 50 rem wide', async () => {
+        const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: 'en-US' });
+        const widths = {};
+        for (const size of ['sm', 'md', 'lg']) {
+          await page.goto(`${url}/command-palette.html?size=${size}`, { waitUntil: 'load' });
+          await page.locator('#palette-trigger').click();
+          await page.locator('#palette-input').waitFor();
+          widths[size] = await page.locator('.muxui-command-palette__popup').evaluate((node) => getComputedStyle(node).width);
+        }
+        await page.close();
+        assert.deepEqual(widths, { sm: '480px', md: '640px', lg: '800px' });
       });
 
       await t.test('ItemAction shows on the focused Item in place of its ItemMeta, with a decorative key cap', async () => {

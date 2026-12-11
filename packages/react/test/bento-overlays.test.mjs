@@ -10,6 +10,7 @@ const installDom = (markup) => createDom(markup, { globals: ['File', 'Blob', 'Fi
 const moduleEnvironment = installDom();
 const { Dialog, Popover, PreviewTrigger, Tooltip } = await import('../src/overlays.ts');
 const { AlertDialog } = await import('../src/supplemental/alert-dialog.ts');
+const { CommandPalette } = await import('../src/supplemental/command-palette.ts');
 moduleEnvironment.restore();
 const h = React.createElement;
 const trigger = h('button', null, 'Open');
@@ -118,6 +119,22 @@ test('AlertDialog associates default and explicit descriptions and merges caller
   } finally {
     await act(async () => root.unmount());
     assert.equal(document.querySelector('[role="alertdialog"]'), null);
+    env.restore();
+  }
+});
+
+// A controlled CommandPalette with no Trigger takes reduced motion from where it is declared: its own Root element, so it
+// adds no hidden marker span to the page.
+test('a trigger-less CommandPalette reads reduced motion from its Root and adds no marker span', async () => {
+  const env = installDom('<div data-muxui-motion="reduced"><div id="root"></div></div>');
+  const root = createRoot(document.querySelector('#root'));
+  try {
+    await act(async () => root.render(h(CommandPalette.Root, { open: true, onOpenChange: () => {} },
+      h(CommandPalette.Backdrop, null, h(CommandPalette.Popup, { 'aria-label': 'Commands' }, 'Commands')))));
+    assert.ok(document.querySelector('.muxui-command-palette__backdrop').hasAttribute('data-muxui-motion-reduced'), 'the backdrop is reduced from the Root\'s scope');
+    assert.equal(document.querySelectorAll('span[hidden]:not([data-focus-scope-start], [data-focus-scope-end])').length, 0, 'no hidden marker span');
+  } finally {
+    await act(async () => root.unmount());
     env.restore();
   }
 });
