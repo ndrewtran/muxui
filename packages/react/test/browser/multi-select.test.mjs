@@ -265,3 +265,47 @@ test('MultiSelect names its trigger and popup in Chromium\'s accessibility tree'
     await close();
   }
 });
+
+function MultiSelectHeightFixture() {
+  const items = [{ id: 'alpha', label: 'Alpha' }, { id: 'beta', label: 'Beta' }];
+  const renderItem = (item) => React.createElement(MultiSelect.Item, { id: item.id, textValue: item.label }, item.label);
+  const selected = new Set(['alpha', 'beta']);
+  return React.createElement(React.Fragment, null, ['sm', 'md', 'lg'].flatMap((size) => [
+    React.createElement('div', { key: `${size}-plain`, 'data-case': `${size}-plain` }, React.createElement(MultiSelect.Root, { label: 'Owners', size, items, defaultSelectedKeys: selected }, renderItem)),
+    React.createElement('div', { key: `${size}-supporting`, 'data-case': `${size}-supporting` }, React.createElement(MultiSelect.Root, { label: 'Owners', size, items, defaultSelectedKeys: selected, supportingText: 'of 5' }, renderItem)),
+  ]));
+}
+
+const heightEntry = `import React from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { MultiSelect } from '/src/supplemental/multi-select.ts';
+${MultiSelectHeightFixture.toString()}
+hydrateRoot(document.getElementById('root'), React.createElement(MultiSelectHeightFixture));
+document.documentElement.dataset.ready = 'true';
+`;
+
+const heightHtml = pageShell({ attributes: 'data-muxui-color-scheme="light"', head: '<link rel="stylesheet" href="/generated/styles.css">', body: `<div id="root">${renderToString(React.createElement(MultiSelectHeightFixture))}</div>`, entry: '/multi-select-height-entry.mjs' });
+
+// The zero-size space before the supporting text must not grow the trigger past its control size.
+test('MultiSelect keeps its trigger at 32, 36 and 40 px with supporting text', { timeout: 120_000 }, async () => {
+  const { url, close } = await startServer({
+    entries: ['src/supplemental/multi-select.ts'],
+    pages: { '/multi-select.html': heightHtml },
+    modules: { '/multi-select-height-entry.mjs': heightEntry },
+  });
+  let browser;
+  try {
+    for (const engine of browserEngines()) {
+      browser = await launchBrowser(engine);
+      const { page, errors } = await openPage(browser, url);
+      const heights = await page.locator('[data-case]').evaluateAll((cases) => cases.map((node) => `${node.dataset.case}: ${node.querySelector('.muxui-multi-select__trigger').getBoundingClientRect().height}`));
+      assert.deepEqual(heights, ['sm-plain: 32', 'sm-supporting: 32', 'md-plain: 36', 'md-supporting: 36', 'lg-plain: 40', 'lg-supporting: 40'], engine);
+      assert.deepEqual(errors, [], errors.join('\n'));
+      await browser.close();
+      browser = undefined;
+    }
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});

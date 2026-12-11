@@ -1802,9 +1802,11 @@ header.muxui-header-nav.muxui-header-nav--background {
   font-weight: var(--muxui-semantic-typography-control-weight);
 }
 
-/* The space between the count and the supporting text, kept for the accessible name and copied text, takes no width. */
+/* The space between the count and the supporting text, kept for the accessible name and copied text, takes no width.
+   Its inherited fixed line height would sit around a zero-size baseline and grow the line, so it takes none. */
 .muxui-multi-select__separator {
   font-size: 0;
+  line-height: 0;
 }
 
 .muxui-multi-select__supporting-text {
