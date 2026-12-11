@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import * as M from '../../generated/index.mjs';
@@ -10,19 +9,18 @@ import { compileTokenGraph } from '@muxui/tokens';
 import { compileScalePresetTheme } from '@muxui/tokens/authoring';
 import source from '../../../../catalog/tokens/default-theme.json' with { type: 'json' };
 import { contrastRatio } from '../support/contrast.mjs';
-import { awaitFontsAndFrames, browserEngines, launchBrowser, packageRoot, pageShell, startServer } from './harness.mjs';
+import { packageRoot } from './harness.mjs';
 
-// Enabled placeholder text is text: it reaches 4.5:1 against the field surface it is drawn on, in both schemes of the default theme
-// and of every theme preset (WCAG 1.4.3). Disabled fields are exempt and keep their own colours. The fields are server markup: an
-// empty field shows its placeholder before hydration, a date or time field its placeholder segments, and a Select or MultiSelect
-// its placeholder value. The parts that exist only on the client (a CommandPalette's search row, a TextEditor's document, a
-// MultiSelect's search) are rendered on a page of their own. Every family here draws its placeholder in the field placeholder
-// role, so putting that role back to a lower step fails each of them; the few placeholders with a colour of their own have a
-// test of their own.
+// The field families, documents and readers that the placeholder-contrast-*.test.mjs files share. The fields are
+// server markup: an empty field shows its placeholder before hydration, a date or time field its placeholder
+// segments, and a Select or MultiSelect its placeholder value. Every family here draws its placeholder in the field
+// placeholder role, so putting that role back to a lower step fails each of them; the few placeholders with a
+// colour of their own have a test of their own. Each test file picks its own engines.
+
 const h = React.createElement;
 const items = ['Melbourne', 'Sydney'];
 const options = [{ id: 'react', label: 'React' }, { id: 'css', label: 'CSS' }];
-const families = {
+export const families = {
   'text-field': h(M.TextField, { label: 'Name', placeholder: 'Ada Lovelace' }),
   'text-area': h(M.TextArea.Root, null, h(M.TextArea.Label, null, 'Notes'), h(M.TextArea.TextArea, { rows: 3, placeholder: 'Write a note' })),
   input: h(M.Input.Root, null, h(M.Input.Label, null, 'Name'), h(M.Input.Input, { placeholder: 'Ada Lovelace' })),
@@ -45,7 +43,7 @@ const families = {
 
 // Placeholders that keep a colour of their own, not the field placeholder role: only their ratio is held. The TextEditor's
 // selection bar field is held to its own colour and contrast in text-editor-selection-actions.test.mjs.
-const ownColourFamilies = {
+export const ownColourFamilies = {
   'prompt-composer': h(M.PromptComposer, { inputProps: { placeholder: 'Ask anything' } }),
   'token-field': h(M.TokenField, { label: 'Tags', placeholder: 'Add a tag' }),
 };
@@ -53,7 +51,7 @@ const ownColourFamilies = {
 // Every family with an entered or selected value, for the value's contrast inside presets. The Sidebar's search takes its
 // value in the page, since it forwards no default value.
 const valueItems = [{ id: 'melbourne', label: 'Melbourne' }, { id: 'sydney', label: 'Sydney' }];
-const valueFamilies = {
+export const valueFamilies = {
   'text-field': h(M.TextField, { label: 'Name', defaultValue: 'Ada Lovelace' }),
   'text-area': h(M.TextArea.Root, { defaultValue: 'A note' }, h(M.TextArea.Label, null, 'Notes'), h(M.TextArea.TextArea, { rows: 3 })),
   input: h(M.Input.Root, { defaultValue: 'Ada Lovelace' }, h(M.Input.Label, null, 'Name'), h(M.Input.Input)),
@@ -76,11 +74,11 @@ const valueFamilies = {
   'prompt-composer': h(M.PromptComposer, { defaultValue: 'Summarise the thread' }),
 };
 // The value families named only for assistive technology, with no visible label.
-const unlabelled = new Set(['sidebar', 'prompt-composer']);
+export const unlabelled = new Set(['sidebar', 'prompt-composer']);
 
 // Disabled placeholders are exempt from the contrast rule and keep the colour they had before it: the role each family drew a
 // disabled placeholder in, per scheme. The disabled treatment's opacity is declared elsewhere and comes on top of that colour.
-const disabledFamilies = {
+export const disabledFamilies = {
   'text-field': h(M.TextField, { label: 'Name', placeholder: 'Ada Lovelace', disabled: true }),
   'text-area': h(M.TextArea.Root, { disabled: true }, h(M.TextArea.Label, null, 'Notes'), h(M.TextArea.TextArea, { rows: 3, placeholder: 'Write a note' })),
   input: h(M.Input.Root, { disabled: true }, h(M.Input.Label, null, 'Name'), h(M.Input.Input, { placeholder: 'Ada Lovelace' })),
@@ -116,7 +114,7 @@ const disabledRole = (family, scheme) => disabledRoles[family]?.[scheme] ?? neut
  * in `scheme`, from `preset` (an ID such as `standard-lagoon`) or, without one, from the default theme.
  */
 const compiledTokens = new Map();
-function disabledColour(family, scheme, preset) {
+export function disabledColour(family, scheme, preset) {
   const key = `${preset} ${scheme}`;
   if (!compiledTokens.has(key)) {
     const [collection, ...name] = preset?.split('-') ?? [];
@@ -132,9 +130,9 @@ function disabledColour(family, scheme, preset) {
 const [stylesheet, themes] = await Promise.all(['styles', 'themes'].map((name) => readFile(resolve(packageRoot, `generated/${name}.css`), 'utf8')));
 /** Each family's server markup in a wrapper that names it, `prefix|family` when a prefix names its scope. */
 const markup = (set, prefix = '') => Object.entries(set).map(([family, element]) => `<div data-family="${prefix}${family}" style="padding:8px">${renderToString(element)}</div>`).join('');
-const disabledDocument = (scheme) => `<!doctype html><html data-muxui-color-scheme="${scheme}"><head><meta charset="utf-8"><style>${stylesheet}</style></head>`
+export const disabledDocument = (scheme) => `<!doctype html><html data-muxui-color-scheme="${scheme}"><head><meta charset="utf-8"><style>${stylesheet}</style></head>`
   + `<body style="margin:0;background:var(--muxui-semantic-surface-canvas)">${markup(disabledFamilies)}</body></html>`;
-const documentFor = (scheme, set = families) => `<!doctype html><html data-muxui-color-scheme="${scheme}"><head><meta charset="utf-8"><style>${stylesheet}</style></head>`
+export const documentFor = (scheme, set = families) => `<!doctype html><html data-muxui-color-scheme="${scheme}"><head><meta charset="utf-8"><style>${stylesheet}</style></head>`
   + `<body style="margin:0;background:var(--muxui-semantic-surface-canvas)">${markup(set)}</body></html>`;
 
 /**
@@ -144,7 +142,7 @@ const documentFor = (scheme, set = families) => `<!doctype html><html data-muxui
  * `values` reads entered and selected values and field labels too, `parts` the elements it names (an icon, held to 3:1), and
  * `within` limits the reading to one element.
  */
-function placeholders({ values = false, parts, within } = {}) {
+export function placeholders({ values = false, parts, within } = {}) {
   const scope = within ? document.querySelector(within) : document;
   const canvas = document.createElement('canvas');
   canvas.width = 1;
@@ -232,7 +230,7 @@ function placeholders({ values = false, parts, within } = {}) {
 }
 
 // Every shipped theme preset, read from the generated theme stylesheet.
-const presets = [...new Set([...themes.matchAll(/\[data-muxui-theme='([a-z-]+)'\]/gu)].map(([, id]) => id))];
+export const presets = [...new Set([...themes.matchAll(/\[data-muxui-theme='([a-z-]+)'\]/gu)].map(([, id]) => id))];
 // Every preset four ways, scheme and contrast named on its scope; dark again with the scope transparent over the dark page; and
 // without a scheme of its own under a dark and under a light scheme, painted and transparent, where it follows that scheme. An
 // unknown preset ID, and a known one without themes.css, match no preset declarations and inherit the scope around them. Each
@@ -255,7 +253,7 @@ const presetScopes = presets.flatMap((preset) => [
   ...inherited(preset, `data-muxui-theme="${preset}"`, preset),
 ]);
 // The documents a preset check reads: every preset and an unknown ID with themes.css, and one preset without it.
-const presetFixtures = [
+export const presetFixtures = [
   { themes: true, scopes: [...presetScopes, ...inherited('unknown preset', 'data-muxui-theme="no-such-preset"', null)] },
   { themes: false, scopes: inherited('standard-lagoon without themes.css', 'data-muxui-theme="standard-lagoon"', null) },
 ];
@@ -263,7 +261,7 @@ const section = ({ name, attributes, under, painted }, set) => {
   const scope = `<section ${attributes} data-scope="${name}"${painted ? ` style="background:${canvas}"` : ''}>${markup(set, `${name}|`)}</section>`;
   return under === 'light' ? `<div data-muxui-color-scheme="light" style="background:${canvas}">${scope}</div>` : scope;
 };
-const presetDocument = (set, { scopes, themes: withThemes }) => `<!doctype html><html data-muxui-color-scheme="dark"><head><meta charset="utf-8"><style>${stylesheet}</style>${withThemes ? `<style>${themes}</style>` : ''}</head>`
+export const presetDocument = (set, { scopes, themes: withThemes }) => `<!doctype html><html data-muxui-color-scheme="dark"><head><meta charset="utf-8"><style>${stylesheet}</style>${withThemes ? `<style>${themes}</style>` : ''}</head>`
   + `<body style="margin:0;background:${canvas}">${scopes.map((scope) => section(scope, set)).join('')}</body></html>`;
 
 /** Runs in the page: each scope's action background, its parent's, and the compiled one it expects, as the colours they paint. */
@@ -283,277 +281,23 @@ function palettes(scopes) {
 }
 
 /** The palette in force in each scope is the compiled preset's for its scheme, or the one around it where no preset applies. */
-async function assertPalettes(tab, scopes) {
+export async function assertPalettes(tab, scopes) {
   const expected = scopes.map((scope) => ({ ...scope, expected: scope.preset && MUXUI_THEME_ACTION_BACKGROUNDS[scope.preset][scope.scheme] }));
   const wrong = (await tab.evaluate(palettes, expected)).filter(({ actual, around, expected: want }) => actual !== (want ?? around));
   assert.deepEqual(wrong, [], 'each scope draws the palette in force there');
 }
 
 /** Splits a row's `scope|family` label. */
-const scoped = (row) => {
+export const scoped = (row) => {
   const [scope, family] = row.family.split('|');
   return { ...row, scope, family };
 };
 
 /** The rows of `rows` below `minimum` (4.5:1 for text), labelled for the failure list. */
-const below = (rows, label, minimum = 4.5) => rows.flatMap(({ family, part, kind, text, ground }) => {
+export const below = (rows, label, minimum = 4.5) => rows.flatMap(({ family, part, kind, text, ground }) => {
   const ratio = contrastRatio(text, ground);
   return ratio < minimum ? [`${label} ${family} ${part}${kind === 'placeholder' ? '' : ` ${kind}`}: ${ratio.toFixed(2)}`] : [];
 });
 
-// The client-rendered parts. A translucent CommandPalette shows the page through its search row, so it is measured over the
-// darkest and the lightest page a backdrop can show (a blur of one colour is that colour) as well as over the canvas, and over
-// black and white once more in every preset, in each scheme and contrast.
-const clientCases = [
-  { family: 'command-palette', ready: '.muxui-command-palette__input', value: 'Open settings' },
-  { family: 'command-palette-translucent', backdrops: ['canvas', 'black', 'white'], ready: '.muxui-command-palette__input', value: 'Open settings', presets: true },
-  { family: 'text-editor', ready: '.ProseMirror p.is-editor-empty' },
-  { family: 'multi-select-search', open: '.muxui-multi-select__trigger', ready: '.muxui-multi-select__search-input' },
-];
-const clientEntries = ['src/supplemental/command-palette.ts', 'src/text-editor/index.ts', 'src/supplemental/multi-select.ts'];
-const clientEntry = `
-import React from 'react';
-import { createRoot } from 'react-dom/client';
-import { CommandPalette } from '/src/supplemental/command-palette.ts';
-import { MultiSelect } from '/src/supplemental/multi-select.ts';
-import { TextEditor } from '/src/text-editor/index.ts';
-
-const h = React.createElement;
-const family = new URLSearchParams(location.search).get('family');
-document.body.dataset.family = family;
-const palette = (translucent) => h(CommandPalette.Root, { defaultOpen: true },
-  h(CommandPalette.Trigger, null, 'Commands'),
-  h(CommandPalette.Backdrop, null, h(CommandPalette.Popup, { translucent, 'aria-label': 'Commands' },
-    h(CommandPalette.Content, null,
-      h(CommandPalette.SearchField, null, h(CommandPalette.Input, { 'aria-label': 'Search commands', placeholder: 'Search commands' })),
-      h(CommandPalette.ListBox, null, h(CommandPalette.Item, { id: 'settings', title: 'Open settings', textValue: 'Open settings' }))))));
-const parts = {
-  'command-palette': () => palette(false),
-  'command-palette-translucent': () => palette(true),
-  'text-editor': () => h(TextEditor, { label: 'Note', placeholder: 'Write a note', toolbar: false }),
-  'multi-select-search': () => h(MultiSelect.Root, { label: 'Technologies', items: [{ id: 'react', label: 'React' }] }, (item) => h(MultiSelect.Item, { id: item.id, textValue: item.label }, item.label)),
-};
-createRoot(document.getElementById('root')).render(parts[family]());
-`;
-const backdrops = { canvas: 'var(--muxui-semantic-surface-canvas)', black: '#000', white: '#fff' };
-const clientPage = (url) => pageShell({
-  attributes: `lang="en" data-muxui-color-scheme="${url.searchParams.get('scheme')}"`,
-  head: '<link rel="stylesheet" href="/generated/styles.css"><link rel="stylesheet" href="/generated/themes.css">',
-  bodyAttributes: `style="margin:24px;background:${backdrops[url.searchParams.get('backdrop')]}"`,
-  body: '<div id="root"></div>',
-  entry: '/placeholders-entry.mjs',
-});
-
 /** Reads each row's colours where the browser resolved them; `painted` must equal `want` channel for channel. */
-const same = (left, right) => left.r === right.r && left.g === right.g && left.b === right.b;
-
-for (const engine of browserEngines()) {
-  test(`Enabled placeholder text reaches 4.5:1 on its field surface in both schemes in ${engine}`, { timeout: 120_000 }, async () => {
-    const browser = await launchBrowser(engine);
-    try {
-      const tab = await browser.newPage();
-      const shortfalls = [];
-      for (const scheme of ['light', 'dark']) {
-        await tab.setContent(documentFor(scheme));
-        const rows = await tab.evaluate(placeholders);
-        assert.deepEqual(Object.keys(families).filter((family) => !rows.some((row) => row.family === family)), [], `${scheme}: every family shows a placeholder`);
-        // A native placeholder read back as the field's own colour would mean the engine ignored the pseudo-element.
-        assert.deepEqual(rows.filter((row) => row.own !== null && row.own === row.color).map((row) => row.family), [], `${scheme}: placeholder colours are read from ::placeholder`);
-        shortfalls.push(...below(rows, scheme));
-      }
-      assert.deepEqual([...new Set(shortfalls)], []);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test(`Placeholders with a colour of their own reach 4.5:1 on their field surface in both schemes in ${engine}`, { timeout: 120_000 }, async () => {
-    const browser = await launchBrowser(engine);
-    try {
-      const tab = await browser.newPage();
-      const shortfalls = [];
-      for (const scheme of ['light', 'dark']) {
-        await tab.setContent(documentFor(scheme, ownColourFamilies));
-        const rows = await tab.evaluate(placeholders);
-        assert.deepEqual(Object.keys(ownColourFamilies).filter((family) => !rows.some((row) => row.family === family)), [], `${scheme}: every family shows a placeholder`);
-        shortfalls.push(...below(rows, scheme));
-      }
-      assert.deepEqual([...new Set(shortfalls)], []);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test(`Disabled placeholders keep the colour each family drew them in before in both schemes and in presets in ${engine}`, { timeout: 120_000 }, async () => {
-    const browser = await launchBrowser(engine);
-    try {
-      const tab = await browser.newPage();
-      const changed = [];
-      const compare = (rows, scheme, preset, label) => {
-        for (const { family, part, painted } of rows) {
-          const want = disabledColour(family, scheme, preset);
-          if (!same(painted, want)) changed.push(`${label} ${family} ${part}: ${JSON.stringify(painted)}, wants ${JSON.stringify(want)}`);
-        }
-      };
-      for (const scheme of ['light', 'dark']) {
-        await tab.setContent(disabledDocument(scheme));
-        const rows = await tab.evaluate(placeholders);
-        assert.deepEqual(Object.keys(disabledFamilies).filter((family) => !rows.some((row) => row.family === family)), [], `${scheme}: every disabled family shows a placeholder`);
-        compare(rows, scheme, null, scheme);
-      }
-      // A preset without a scheme of its own follows the scheme around it, so its disabled placeholders take that scheme's roles
-      // from the preset: under a dark page the dark preset's neutral step 50, step 60 for MultiSelect, fixed step 60 for
-      // ColorField, NumberField and the date and time fields, and step 40 for the Sidebar search. An unknown ID, or a preset
-      // without themes.css, takes the default theme's.
-      for (const fixture of presetFixtures) {
-        const nested = fixture.scopes.filter((scope) => scope.nested);
-        await tab.setContent(presetDocument(disabledFamilies, { ...fixture, scopes: nested }));
-        await assertPalettes(tab, nested);
-        const rows = (await tab.evaluate(placeholders)).map(scoped);
-        assert.deepEqual(nested.filter(({ name }) => !Object.keys(disabledFamilies).every((family) => rows.some((row) => row.scope === name && row.family === family))).map(({ name }) => name), [], 'every scope shows every disabled family');
-        for (const { name, scheme, preset } of nested) compare(rows.filter((row) => row.scope === name), scheme, preset, name);
-      }
-      assert.deepEqual([...new Set(changed)], []);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test(`Placeholders follow every theme preset's role and reach 4.5:1 in each scheme and contrast in ${engine}`, { timeout: 180_000 }, async () => {
-    const browser = await launchBrowser(engine);
-    try {
-      const tab = await browser.newPage();
-      assert.equal(presets.length, 15, 'the shipped presets are found');
-      const strays = [];
-      const shortfalls = [];
-      for (const fixture of presetFixtures) {
-        await tab.setContent(presetDocument({ ...families, ...ownColourFamilies }, fixture));
-        await assertPalettes(tab, fixture.scopes);
-        const rows = (await tab.evaluate(placeholders)).map(scoped);
-        assert.deepEqual(fixture.scopes.flatMap(({ name }) => [...Object.keys(families), ...Object.keys(ownColourFamilies)].filter((family) => !rows.some((row) => row.scope === name && row.family === family)).map((family) => `${name} ${family}`)), [], 'every scope shows every placeholder');
-        // PromptComposer and TokenField keep colours of their own, so only their ratio is held.
-        strays.push(...rows.filter((row) => !Object.hasOwn(ownColourFamilies, row.family) && !same(row.painted, row.role)).map((row) => `${row.scope} ${row.family} ${row.part}`));
-        shortfalls.push(...rows.flatMap((row) => below([row], row.scope)));
-      }
-      assert.deepEqual([...new Set(strays)], [], 'each placeholder takes the field placeholder role of its scope');
-      assert.deepEqual([...new Set(shortfalls)], []);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test(`Entered and selected values reach 4.5:1 in every theme preset in each scheme and contrast in ${engine}`, { timeout: 300_000 }, async () => {
-    const browser = await launchBrowser(engine);
-    try {
-      const tab = await browser.newPage();
-      const shortfalls = [];
-      for (const fixture of presetFixtures) {
-        await tab.setContent(presetDocument(valueFamilies, fixture));
-        await assertPalettes(tab, fixture.scopes);
-        await tab.evaluate(() => {
-          for (const input of document.querySelectorAll('.muxui-sidebar__search-input')) input.value = 'Docs';
-        });
-        const rows = (await tab.evaluate(placeholders, { values: true })).filter((row) => row.kind !== 'placeholder').map(scoped);
-        // A visible value and a visible label of its own, each, in every family and scope.
-        const missing = fixture.scopes.flatMap(({ name }) => Object.keys(valueFamilies).flatMap((family) => ['value', ...(unlabelled.has(family) ? [] : ['label'])]
-          .filter((kind) => !rows.some((row) => row.scope === name && row.family === family && row.kind === kind)).map((kind) => `${name} ${family} ${kind}`)));
-        assert.deepEqual(missing, [], 'every scope shows every value and label');
-        shortfalls.push(...rows.flatMap((row) => below([row], row.scope)));
-        // A selected Select value, and its arrow at 3:1, on a hovered and on a keyboard-focused trigger, where the trigger takes
-        // another surface, in each scope.
-        for (const { name } of fixture.scopes) {
-          const trigger = tab.locator(`[data-family="${name}|select"] .muxui-select__trigger`);
-          const read = async (state) => {
-            const read = await tab.evaluate(placeholders, { values: true, parts: '.muxui-select__arrow', within: `[data-family="${name}|select"]` });
-            const selected = read.filter((row) => row.part === 'muxui-select__value');
-            const arrows = read.filter((row) => row.kind === 'part');
-            assert.equal(selected.length, 1, `${name}: the ${state} Select shows its value`);
-            assert.equal(arrows.length, 1, `${name}: the ${state} Select shows its arrow`);
-            shortfalls.push(...below(selected, `${name} ${state}`), ...below(arrows, `${name} ${state}`, 3));
-          };
-          await trigger.hover();
-          await read('hovered');
-          await tab.mouse.move(0, 0);
-          await tab.keyboard.press('Shift');
-          await trigger.focus();
-          assert.ok(await trigger.evaluate((element) => element.matches(':focus-visible')), `${name}: the Select trigger shows keyboard focus`);
-          await read('focused');
-          await trigger.blur();
-        }
-      }
-      assert.deepEqual([...new Set(shortfalls)], []);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test(`The placeholders of client-rendered parts reach 4.5:1 on their surface in both schemes in ${engine}`, { timeout: 300_000 }, async () => {
-    const { url, close } = await startServer({ entries: clientEntries, pages: { '/placeholders.html': clientPage }, modules: { '/placeholders-entry.mjs': clientEntry } });
-    const browser = await launchBrowser(engine);
-    try {
-      const tab = await browser.newPage({ viewport: { width: 900, height: 700 } });
-      const shortfalls = [];
-      const seen = [];
-      // Measures the placeholder, or the typed value where `value` is set, in the default theme and then, for a part that asks
-      // for it, in each preset in each contrast, named on the root.
-      // Measures the placeholder, or the typed value where `values` is set, in the default theme and then, for a part that asks
-      // for it, in each preset: named on the root in each contrast, and on <body> without a scheme of its own, where it follows
-      // the root's, with the backdrop painted on <body> and on the root. The popup portals into <body>, inside the preset.
-      const measure = async ({ family, presets: inPresets }, scheme, label, values = false) => {
-        const scopes = [{ name: '' }];
-        if (inPresets) {
-          scopes.push(...presets.flatMap((theme) => [
-            ...['standard', 'more'].map((contrast) => ({ name: ` ${theme} ${contrast}`, theme, contrast, on: 'root' })),
-            ...['body', 'root'].map((paint) => ({ name: ` ${theme} on body, backdrop on ${paint}`, theme, on: 'body', paint })),
-          ]));
-        }
-        for (const { name, theme, contrast, on, paint } of scopes) {
-          await tab.evaluate(({ theme, contrast, on, paint }) => {
-            const { documentElement: root, body } = document;
-            window.backdrop ??= body.style.background;
-            for (const element of [root, body]) {
-              delete element.dataset.muxuiTheme;
-              delete element.dataset.muxuiContrast;
-              element.style.background = '';
-            }
-            (paint === 'root' ? root : body).style.background = window.backdrop;
-            if (theme) (on === 'body' ? body : root).dataset.muxuiTheme = theme;
-            if (contrast === 'more') root.dataset.muxuiContrast = contrast;
-          }, { theme, contrast, on, paint });
-          await awaitFontsAndFrames(tab);
-          if (theme) await assertPalettes(tab, [{ name, selector: '.muxui-command-palette__popup', preset: theme, scheme }]);
-          const rows = (await tab.evaluate(placeholders, { values })).filter((row) => (row.kind === 'value') === values);
-          assert.ok(rows.length > 0, `${label}${name}: ${family} shows its ${values ? 'value' : 'placeholder'}`);
-          shortfalls.push(...below(rows, `${label}${name}${values ? ' value' : ''}`));
-        }
-      };
-      for (const scheme of ['light', 'dark']) {
-        for (const clientCase of clientCases) {
-          const { family, backdrops = ['canvas'], open, ready, value } = clientCase;
-          for (const backdrop of backdrops) {
-            await tab.goto(`${url}/placeholders.html?family=${family}&scheme=${scheme}&backdrop=${backdrop}`, { waitUntil: 'load' });
-            await tab.locator(open ?? ready).first().waitFor();
-            if (open) await tab.locator(open).first().click();
-            await tab.locator(ready).first().waitFor();
-            await awaitFontsAndFrames(tab);
-            const label = `${scheme} over ${backdrop}`;
-            // The canvas follows the preset, so only the black and white pages are measured in presets.
-            const where = { ...clientCase, presets: clientCase.presets && backdrop !== 'canvas' };
-            await measure(where, scheme, label);
-            seen.push(family);
-            if (value) {
-              // The typed value in the same row, over the same backdrop, stays readable too.
-              await tab.locator(ready).first().fill(value);
-              await measure(where, scheme, label, true);
-            }
-          }
-        }
-      }
-      assert.deepEqual(clientCases.map(({ family }) => family).filter((family) => !seen.includes(family)), []);
-      assert.deepEqual([...new Set(shortfalls)], []);
-    } finally {
-      await browser.close();
-      await close();
-    }
-  });
-}
+export const same = (left, right) => left.r === right.r && left.g === right.g && left.b === right.b;
