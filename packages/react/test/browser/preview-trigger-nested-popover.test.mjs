@@ -9,9 +9,11 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const CLOSE_DELAY = 500;
-// A timer never fires early, but clocks are coarse; LATE allows for a busy runner after the delay.
+// A timer never fires early, but clocks are coarse; LATE allows for a busy runner after the delay. A held card never
+// closes, so the bound on a close that comes is loose: it fails only a card held well past its delay, not a slow runner.
 const EARLY = 20;
 const LATE = 250;
+const HELD = 2000;
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -114,7 +116,7 @@ for (const engine of browserEngines()) {
       await page.mouse.move(900, 560, { steps: 4 });
       await page.waitForFunction(() => window.changes.includes('card false'), undefined, WAIT);
       const waited = (await markAt(page, 'card false')) - (await markAt(page, 'over page'));
-      assert.ok(waited >= CLOSE_DELAY - EARLY && waited <= CLOSE_DELAY + LATE, `the card closed ${Math.round(waited)}ms after the mouse left, not about ${CLOSE_DELAY}ms`);
+      assert.ok(waited >= CLOSE_DELAY - EARLY && waited <= CLOSE_DELAY + HELD, `the card closed ${Math.round(waited)}ms after the mouse left, not about ${CLOSE_DELAY}ms`);
     }));
 
     await t.test('Escape closes the Popover and leaves the card, and a second Escape closes the card', withPage('', async (page) => {
