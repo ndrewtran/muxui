@@ -1,8 +1,8 @@
 import React from 'react';
-import { animate, releaseElement } from 'motion/react';
+import { animate } from 'motion/react';
 import { OverlayTriggerStateContext, PopoverContext } from 'react-aria-components';
 import { AriaPopover } from './substrate.ts';
-import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
+import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition, stopAndRelease } from './motion.mjs';
 
 const DATE_POPOVER_INITIAL_Y = -4;
 const DATE_POPOVER_SETTLED_Y = 0;
@@ -35,6 +35,13 @@ function targetValues(isOpen) {
     : { opacity: 0, y: DATE_POPOVER_INITIAL_Y };
 }
 
+function writeTarget(node, isOpen) {
+  const to = targetValues(isOpen);
+  node.style.opacity = String(to.opacity);
+  if (isOpen) node.style.removeProperty('transform');
+  else node.style.transform = datePopoverTransform(to.y);
+}
+
 /**
  * React Aria retains the popup while Motion owns both entry and exit pixels.
  * The explicit exit flag keeps focus and portal ownership in RAC until Motion
@@ -55,14 +62,6 @@ export function DatePopoverMotion({ children, placement, triggerRef: requestedTr
   const phaseRef = React.useRef(null);
   const animationIdRef = React.useRef(0);
 
-  // Motion finishes a completed animation on its next frame; stopping it as
-  // well would hold it where it was instead.
-  const settle = React.useCallback((controls, complete = false) => {
-    if (complete) controls?.complete();
-    else controls?.stop();
-    if (controlsRef.current === controls) controlsRef.current = null;
-  }, []);
-
   const finishExit = React.useCallback((animationId) => {
     if (animationId !== animationIdRef.current || isOpenRef.current || phaseRef.current !== 'exit') return;
     phaseRef.current = null;
@@ -80,17 +79,18 @@ export function DatePopoverMotion({ children, placement, triggerRef: requestedTr
       if (!reduced) return;
       const controls = controlsRef.current;
       if (controls) {
-        settle(controls, true);
-        if (phaseRef.current === 'exit') finishExit(animationIdRef.current);
-      } else if (phaseRef.current === 'exit') {
-        finishExit(animationIdRef.current);
+        controlsRef.current = null;
+        stopAndRelease(controls, node);
+        writeTarget(node, phaseRef.current !== 'exit');
       }
+      // The exit ends here, not on the stopped animation's promise.
+      if (phaseRef.current === 'exit') finishExit(animationIdRef.current);
     });
     return () => {
       disconnect();
       node.removeAttribute(REDUCED_MARKER);
     };
-  }, [finishExit, node, settle, triggerRef]);
+  }, [finishExit, node, triggerRef]);
 
   useIsomorphicLayoutEffect(() => {
     if (!node || node.nodeType !== 1) return undefined;
@@ -99,23 +99,21 @@ export function DatePopoverMotion({ children, placement, triggerRef: requestedTr
     const initialOpen = isOpen && animatedNodeRef.current !== node;
     animatedNodeRef.current = node;
     const from = initialOpen ? { opacity: 0, y: DATE_POPOVER_INITIAL_Y } : readVisibleValues(node);
-    const to = targetValues(isOpen);
     const transition = isOpen
       ? resolvedMotionSpring(node, triggerRef?.current, 'reveal', 'reveal')
       : resolvedMotionTransition(node, triggerRef?.current, 'exit', 'dismiss');
     phaseRef.current = isOpen ? 'entry' : 'exit';
 
     if (!transition) {
-      node.style.opacity = String(to.opacity);
-      node.style.transform = datePopoverTransform(to.y);
-      if (isOpen) node.style.removeProperty('transform');
-      else finishExit(animationId);
+      writeTarget(node, isOpen);
+      if (!isOpen) finishExit(animationId);
       return () => {
         if (phaseRef.current === (isOpen ? 'entry' : 'exit')) phaseRef.current = null;
       };
     }
 
     let active = true;
+    const to = targetValues(isOpen);
     const controls = animate(node, {
       opacity: [from.opacity, to.opacity],
       transform: [datePopoverTransform(from.y), datePopoverTransform(to.y)],
@@ -129,13 +127,11 @@ export function DatePopoverMotion({ children, placement, triggerRef: requestedTr
     controlsRef.current = controls;
     return () => {
       active = false;
-      settle(controls);
-      // Motion writes a stopped animation's value on its next frame, over the
-      // next run's writes. Releasing the node drops that write.
-      releaseElement(node);
+      if (controlsRef.current === controls) controlsRef.current = null;
+      stopAndRelease(controls, node);
       if (phaseRef.current === (isOpen ? 'entry' : 'exit')) phaseRef.current = null;
     };
-  }, [finishExit, isOpen, node, settle, triggerRef]);
+  }, [finishExit, isOpen, node, triggerRef]);
 
   return React.createElement(AriaPopover, {
     ref: setNode,
