@@ -1,3 +1,4 @@
+// ci-shards: 4
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -8,7 +9,7 @@ import { join, resolve } from 'node:path';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import test from 'node:test';
+import nodeTest from 'node:test';
 import { compilePureTokenGraph } from '@muxui/tokens/core';
 import { transformWithOxc } from 'vite';
 import { convert } from 'storybook/theming/emotion';
@@ -54,6 +55,11 @@ import {
 } from '../src/storybook-factory.mjs';
 import { buildTheme, managerThemeCss } from '../.storybook/theme.mjs';
 import { patternVariantExamples } from '../../../tooling/audits/repository-policy/src/pattern-variants.mjs';
+import { shardedTests } from './helpers/test-shard.mjs';
+
+// MUXUI_TEST_SHARD=i/n runs one share of this file's tests, sorted by title, and registerShard() at the end registers it;
+// unset, every test runs as declared.
+const { test, registerShard } = shardedTests(nodeTest);
 
 const appRoot = resolve(import.meta.dirname, '..');
 const repositoryRoot = resolve(appRoot, '../..');
@@ -3543,3 +3549,5 @@ test('manager projection covers internal chrome and keeps docs syntax scoped', a
   assert.match(previewCss, /:is\(\.sbdocs\.sbdocs-preview, \.docblock-source\) \.prismjs/u);
   assert.doesNotMatch(previewCss, /\.sbdocs-content\s+a\s*\{/u);
 });
+
+registerShard();
