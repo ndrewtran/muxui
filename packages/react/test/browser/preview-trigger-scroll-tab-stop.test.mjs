@@ -158,6 +158,21 @@ for (const engine of browserEngines()) {
       }
     });
 
+    // React Aria's focus scope sends Tab and Shift+Tab from the card to the controls around the trigger; WebKit's Option+Tab
+    // on macOS, which the scope leaves alone, follows the document order instead. Either way focus reaches a control.
+    for (const back of [false, true]) {
+      await t.test(`${back ? 'Shift+Tab' : 'Tab'} from the content moves focus to a control outside the card`, () => withPage(async (page) => {
+        const tab = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+        await openCard(page);
+        await waitForStop(page, '0');
+        await page.keyboard.press(tab);
+        await page.waitForFunction((selector) => document.activeElement === document.querySelector(selector), content, WAIT);
+        await page.keyboard.press(back ? `Shift+${tab}` : tab);
+        await page.waitForFunction(() => ['before', 'trigger', 'after'].includes(document.activeElement?.id), undefined, WAIT);
+        if (tab === 'Tab') assert.equal(await page.evaluate(() => document.activeElement.id), back ? 'before' : 'after');
+      }));
+    }
+
     await t.test('a link inside, or content that fits, leaves no stop', () => withPage(async (page) => {
       await openCard(page, 'content=link');
       assert.equal(await page.locator(content).getAttribute('tabindex'), null);

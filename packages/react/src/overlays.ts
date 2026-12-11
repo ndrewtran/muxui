@@ -21,9 +21,8 @@ import { usePreviewTrigger } from 'react-aria/usePreviewTrigger';
 import type { DropEvent } from 'react-aria/useDrop';
 // React Aria's PreviewTrigger passes trigger props through this provider; it is exported only from this subpath.
 import { FocusableProvider } from 'react-aria/private/interactions/useFocusable';
-// The modality useToastRegion uses, and the focus-visible state usePreviewTrigger's close check reads; React Aria
-// exports them only from this subpath.
-import { getInteractionModality, isFocusVisible } from 'react-aria/private/interactions/useFocusVisible';
+// The modality useToastRegion uses; React Aria exports it only from this subpath.
+import { getInteractionModality } from 'react-aria/private/interactions/useFocusVisible';
 import { isFocusable, isTabbable } from 'react-aria/private/utils/isFocusable';
 import { runAfterTransition } from 'react-aria/private/utils/runAfterTransition';
 import { Button as MuxUIButton } from './button.ts';
@@ -1337,8 +1336,9 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     // Removing the overlay under a resting pointer sends no pointer event, so a node that has left the DOM holds nothing.
     const nestedPointer = () => Boolean(nestedPointerRef.current?.isConnected);
     const held = () => nestedFocus() || nestedPointer() || previewRegistry.entries.some((other) => other.open && other.ancestors.includes(entry));
-    // As usePreviewTrigger's own close check: focus keeps the preview open only while it is visible.
-    const engaged = () => [triggerRef.current, popoverRef.current].some((node) => node && ((isFocusVisible() && node.contains(node.ownerDocument.activeElement)) || node.matches(':hover')));
+    // As usePreviewTrigger's own close check: focus keeps the preview open only while it is visible, which is while the
+    // last interaction was not a pointer's.
+    const engaged = () => [triggerRef.current, popoverRef.current].some((node) => node && ((getInteractionModality() !== 'pointer' && node.contains(node.ownerDocument.activeElement)) || node.matches(':hover')));
     const show = (skipAnimation: boolean) => {
       clear(openTimer);
       clear(closeTimer);
