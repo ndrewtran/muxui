@@ -106,26 +106,45 @@ export const reach = (page, selector) => page.locator(selector).evaluate((node) 
   return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, inPanel: rect.top >= panel.top - 0.5 && rect.bottom <= panel.bottom + 0.5, hit: node.contains(hit) };
 });
 
-// Opens the sheet from its trigger and, two frames into its slide, runs the named step on the page; returns how far
-// below rest the sheet was when the step ran. `press` presses the grip and lets go without moving; `nested` opens the
-// nested Popover.
+// Opens the sheet from its trigger, holds its slide 60 ms in, runs the named step on the page and lets the slide go on;
+// returns how far below rest the sheet was when the step ran. `press` presses the grip and lets go without moving;
+// `nested` opens the nested Popover, and the slide stays held until the Popover is placed.
+// The sheet's spring reads performance.now(), so the page's clock is held from before the click: the sheet is where
+// 60 ms of its spring put it however slow the machine is. Once let go, the clock runs on from where it was held,
+// so the rest of the slide plays out in full.
 export const duringEntry = (page, step) => page.evaluate(async (name) => {
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-  document.querySelector('#trigger').click();
-  let panel = null;
-  while (!(panel = document.querySelector('.muxui-dialog'))) await frame();
-  await frame();
-  await frame();
-  const y = Number.parseFloat(getComputedStyle(panel).getPropertyValue('--muxui-modal-y')) || 0;
-  if (name === 'press') {
-    const grip = panel.querySelector('.muxui-dialog__grip');
-    const rect = grip.getBoundingClientRect();
-    const init = { bubbles: true, cancelable: true, composed: true, pointerId: 11, pointerType: 'mouse', isPrimary: true, button: 0, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
-    grip.dispatchEvent(new PointerEvent('pointerdown', { ...init, buttons: 1 }));
-    grip.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }));
+  const real = () => Performance.prototype.now.call(performance);
+  // Kept on the page, so a second entry on it starts from the clock the first one left.
+  const clock = (window.__muxuiEntryClock ??= { held: null, offset: 0 });
+  performance.now = () => clock.held ?? real() - clock.offset;
+  clock.held = performance.now();
+  try {
+    document.querySelector('#trigger').click();
+    let panel = null;
+    while (!(panel = document.querySelector('.muxui-dialog'))) await frame();
+    clock.held += 60;
+    await frame();
+    await frame();
+    const y = Number.parseFloat(getComputedStyle(panel).getPropertyValue('--muxui-modal-y')) || 0;
+    if (name === 'press') {
+      const grip = panel.querySelector('.muxui-dialog__grip');
+      const rect = grip.getBoundingClientRect();
+      const init = { bubbles: true, cancelable: true, composed: true, pointerId: 11, pointerType: 'mouse', isPrimary: true, button: 0, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+      grip.dispatchEvent(new PointerEvent('pointerdown', { ...init, buttons: 1 }));
+      grip.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }));
+    }
+    if (name === 'nested') {
+      document.querySelector('#nested-trigger').click();
+      for (let frames = 0; !document.querySelector('.muxui-popover') && frames < 240; frames += 1) await frame();
+      await frame();
+      await frame();
+    }
+    return y;
+  } finally {
+    clock.offset = real() - clock.held;
+    clock.held = null;
   }
-  if (name === 'nested') document.querySelector('#nested-trigger').click();
-  return y;
 }, step);
 
 // A mouse drag from the middle of `selector` down by `dy`, in steps 25 ms apart and held still before the release, so
