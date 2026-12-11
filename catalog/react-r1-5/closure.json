@@ -7,16 +7,12 @@
     "react": ">=19.2.0 <20",
     "reactDom": ">=19.2.0 <20",
     "browserMatrix": {
-      "source": "apps/react-playground/test/browser.test.mjs",
+      "source": "apps/react-storybook/test/storybook-a11y.test.mjs",
       "browser": "Google Chrome 151",
       "axe": "4.13.0",
       "profiles": [
-        "light/standard/full/comfortable/ltr",
-        "dark/standard/full/comfortable/ltr",
-        "light/more/full/comfortable/ltr",
         "light/standard/reduced/comfortable/ltr",
-        "light/standard/full/compact/ltr",
-        "light/standard/full/comfortable/rtl"
+        "dark/standard/reduced/comfortable/ltr"
       ]
     },
     "status": "representative-baseline"

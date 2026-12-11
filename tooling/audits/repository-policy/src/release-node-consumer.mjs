@@ -19,9 +19,9 @@ import { parseReleaseVersions, readPublishSet, readSourceVersions, tarballFileNa
 const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 const consumerToolRoot = resolve(import.meta.dirname, 'release-consumer');
 const registry = 'https://registry.npmjs.org/';
-// The oldest supported React line, the same release release-prepare.mjs installs in its consumers, so the floor of the
-// published peer range stays tested.
-const oldestSupportedReact = '19.2.8';
+// The floor of the published React peer range, the same release release-prepare.mjs installs in its consumers, so the
+// floor stays tested.
+const oldestSupportedReact = '19.2.0';
 
 /**
  * Why `version` is not what this job must run for an `engines.node` range of the form `>=X.Y.Z <N`, or null: it

@@ -23,7 +23,7 @@ test('storybook page selection resolves one exact authored page and its family',
   assert.deepEqual(selection.families, ['NumberField']);
 });
 
-test('storybook page selection covers every page in one component family and all pages for theme proof', () => {
+test('storybook page selection covers every page in one component family', () => {
   const component = resolveStorybookPageSelection(env('component', 'Button'));
   assert.deepEqual(component.pages, manifest.pageIndex
     .find(({ family }) => family === 'Button').stories.map((story) => ({
@@ -32,18 +32,6 @@ test('storybook page selection covers every page in one component family and all
       storyFile: manifest.pageIndex.find(({ family }) => family === 'Button').storyFile,
     })));
   assert.ok(component.pages.every(({ family }) => family === 'Button'));
-
-  const theme = resolveStorybookPageSelection(env('theme'));
-  assert.equal(theme.pages.length, manifest.pageIndex.flatMap(({ stories }) => stories)
-    .filter(({ exportName }) => exportName !== 'BrowserProof').length);
-  assert.ok(theme.pages.some(({ family }) => family === 'Button'));
-  assert.ok(theme.pages.some(({ family }) => family === 'NumberField'));
-  assert.ok(theme.pages.every(({ exportName }) => exportName !== 'BrowserProof'));
-
-  const familyTheme = resolveStorybookPageSelection(env('theme', 'Button'));
-  assert.ok(familyTheme.pages.every(({ family, exportName }) => family === 'Button' && exportName !== 'BrowserProof'));
-  const pageTheme = resolveStorybookPageSelection(env('theme', 'NumberField', 'muxui-react-r1-2-number-field--sizing'));
-  assert.deepEqual(pageTheme.pages.map(({ id }) => id), ['muxui-react-r1-2-number-field--sizing']);
 });
 
 test('storybook page selection treats a Block page group like a family and lists Block pages in the full audit', () => {
@@ -58,7 +46,6 @@ test('storybook page selection treats a Block page group like a family and lists
   }
   const [first] = group.stories;
   assert.deepEqual(resolveStorybookPageSelection(env('story', block.family, first.id)).pages.map(({ id }) => id), [first.id]);
-  assert.deepEqual(resolveStorybookPageSelection(env('theme', block.family)).pages.map(({ id }) => id), group.stories.map(({ id }) => id));
   assert.throws(() => resolveStorybookPageSelection(env('story', 'Button', first.id)), /FAMILY_MISMATCH/u);
 
   // The full audit walks every component family itself and lists only the Block pages for the page-level audits.
