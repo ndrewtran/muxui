@@ -5,7 +5,7 @@
  * modules after it and its statements run in module order. Module bodies keep
  * conservative syntax for the plugin sandbox (no optional chaining, nullish
  * coalescing, spread or arrow functions) and close over nothing but `figma`,
- * `payload` and the other modules.
+ * `payload`, the other modules and `release` (applier.mjs).
  *
  * Every node the applier owns carries shared plugin data `muxui` / `id`: its
  * tagged `Generated` page, glyph components and their vectors, component
@@ -30,6 +30,8 @@ export async function applierCore(figma, payload) {
   var KEY = 'id';
   var STAMP = 'node';
   var PAGE_ID = 'page:generated';
+  var LOCK = 'lock';
+  var LOCK_MS = 600000;
   var EPSILON = 0.0005;
   // Canvas positions and set sizes round-trip through Figma's float geometry.
   var LAYOUT_EPSILON = 0.01;
@@ -133,6 +135,20 @@ export async function applierCore(figma, payload) {
     tag(page, PAGE_ID);
     summary.notices.push('created page ' + page.name + (taken ? ' because an untagged page named ' + payload.page + ' exists' : ''));
   }
+  // Run lock: a timestamp on the page, taken before the first await so two
+  // runs cannot both pass the check. A timed-out tool call may leave its run
+  // going, so a recent lock refuses; `apply` releases it only while it is
+  // still this run's.
+  var lockedAt = Number(page.getSharedPluginData(NS, LOCK)) || 0;
+  var now = Date.now();
+  if (now - lockedAt < LOCK_MS) {
+    error(PAGE_ID, 'MUXUI_FIGMA_RUN_LOCKED: a run started ' + Math.round((now - lockedAt) / 1000) + ' s ago and has not finished; wait for its summary, or clear the lock as the runbook says, then rerun');
+    return summary;
+  }
+  page.setSharedPluginData(NS, LOCK, String(now));
+  release = function () {
+    if (page.getSharedPluginData(NS, LOCK) === String(now)) page.setSharedPluginData(NS, LOCK, '');
+  };
   if (page.loadAsync) await page.loadAsync();
   // `figma.create*` puts new nodes on the current page, which starts as the
   // first page; switch first so no node is ever created on another page.

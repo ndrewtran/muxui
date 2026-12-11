@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveAnatomy } from '../src/anatomy.mjs';
 import { canonicalJson } from '@muxui/schema';
-import { internSubtrees, planComponentBatches } from '../src/batches.mjs';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { internSubtrees, planComponentBatches, writeBatchScripts } from '../src/batches.mjs';
 import { loadTokenSource } from '../src/measure.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
 import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, tokenExport } from './fake-figma.mjs';
@@ -99,18 +102,98 @@ test('batches are deterministic, fit the byte budget, lead with glyphs, and end 
 });
 
 test('every script refuses any file but the sandbox it was built for, and no key builds no scripts', async () => {
-  for (const fileKey of ['SomeOtherFile0002', undefined]) {
-    const { figma, state } = createFakeFigma(source, { fileKey });
+  const refused = [
+    [{ fileKey: 'SomeOtherFile0002' }, /MUXUI_FIGMA_WRONG_FILE/u],
+    [{ fileKey: undefined }, /MUXUI_FIGMA_WRONG_FILE/u],
+    // The right key without the marker, or with another value, is refused too.
+    [{ sandbox: false }, /MUXUI_FIGMA_NOT_SANDBOX/u],
+    [{ marker: '0' }, /MUXUI_FIGMA_NOT_SANDBOX/u],
+  ];
+  for (const [options, expected] of refused) {
+    const { figma, state, pages } = createFakeFigma(source, options);
+    if (options.marker) figma.root.setSharedPluginData('muxui', 'sandbox', options.marker);
     for (const { script } of planFor(spec)) {
-      await assert.rejects(() => new AsyncFunction('figma', script)(figma), /MUXUI_FIGMA_WRONG_FILE/u);
+      await assert.rejects(() => new AsyncFunction('figma', script)(figma), expected);
     }
-    assert.equal(state.writes, 0);
+    assert.deepEqual([state.writes, state.lockWrites, pages.length], [0, 0, 2]);
   }
   for (const fileKey of [undefined, '', 'has spaces and quotes "']) {
     assert.throws(() => planFor(spec, { fileKey }), /MUXUI_FIGMA_COMPONENTS_SANDBOX_KEY/u);
   }
-  // The guard is the first statement, before the payload or any Figma call.
+  // The guards are the first statements, before the payload or any Figma call.
   assert.ok(planFor(spec).every(({ script }) => script.split('\n')[1].startsWith(`if (figma.fileKey !== "${SANDBOX_FILE_KEY}") throw`)));
+  assert.ok(planFor(spec).every(({ script }) => script.split('\n')[2].startsWith(`if (figma.root.getSharedPluginData('muxui', 'sandbox') !== '1') throw`)));
+});
+
+test('scripts are written to a temporary folder or a named one outside the repository, never inside it', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'muxui-figma-test-'));
+  try {
+    const plan = planFor(spec).slice(0, 2);
+    const repository = join(scratch, 'repository');
+    const temporary = await writeBatchScripts(plan, { repository });
+    try {
+      assert.ok(temporary.startsWith(join(tmpdir(), 'muxui-figma-batches-')));
+      assert.deepEqual(await readdir(temporary), ['muxui-figma-batch-1.js', 'muxui-figma-batch-2.js']);
+      assert.equal(await readFile(join(temporary, 'muxui-figma-batch-2.js'), 'utf8'), plan[1].script);
+    } finally {
+      await rm(temporary, { recursive: true });
+    }
+    const named = join(scratch, 'scripts');
+    assert.equal(await writeBatchScripts(plan, { repository, out: named }), named);
+    assert.deepEqual(await readdir(named), ['muxui-figma-batch-1.js', 'muxui-figma-batch-2.js']);
+
+    // Inside the repository, directly or through a link, nothing is made.
+    await mkdir(repository);
+    await symlink(repository, join(scratch, 'link'));
+    for (const out of [repository, join(repository, 'new', 'folder'), join(scratch, 'link', 'new')]) {
+      await assert.rejects(() => writeBatchScripts(plan, { repository, out }), /MUXUI_FIGMA_COMPONENTS_SCRIPT_FOLDER/u);
+    }
+    assert.deepEqual(await readdir(repository), []);
+    // The default repository is this one.
+    await assert.rejects(() => writeBatchScripts(plan, { out: join(import.meta.dirname, 'never') }), /MUXUI_FIGMA_COMPONENTS_SCRIPT_FOLDER/u);
+  } finally {
+    await rm(scratch, { recursive: true });
+  }
+});
+
+const LOCK = ['muxui', 'lock'];
+const MINUTE = 60_000;
+
+test('a run holds a lock on the Generated page: a second run refuses while it is recent, and every run releases its own', async () => {
+  const { figma, state, pages } = createFakeFigma(source);
+  const plan = planFor(spec);
+  await applyAll(figma, plan);
+  const page = pages[2];
+  assert.equal(page.getSharedPluginData(...LOCK), '');
+  assert.ok(state.lockWrites > 0);
+
+  // Run A waits inside the bindings module, holding the lock; run B refuses and writes nothing.
+  let resume;
+  const styles = figma.getLocalTextStylesAsync;
+  figma.getLocalTextStylesAsync = () => new Promise((resolve) => { resume = () => resolve(styles()); });
+  const first = new AsyncFunction('figma', plan[1].script)(figma);
+  await new Promise((resolve) => setImmediate(resolve));
+  const held = page.getSharedPluginData(...LOCK);
+  assert.ok(Date.now() - Number(held) < MINUTE);
+  figma.getLocalTextStylesAsync = styles;
+  const writes = state.writes;
+  const lockWrites = state.lockWrites;
+  const second = await new AsyncFunction('figma', plan[1].script)(figma);
+  assert.match(second.errors[0].message, /^MUXUI_FIGMA_RUN_LOCKED: /u);
+  assert.deepEqual([second.created, second.updated, state.writes, state.lockWrites, page.getSharedPluginData(...LOCK)], [0, 0, writes, lockWrites, held]);
+  resume();
+  assert.deepEqual([(await first).errors, page.getSharedPluginData(...LOCK)], [[], '']);
+
+  // A lock older than ten minutes is stale: the run goes ahead and clears it.
+  page.setSharedPluginData(...LOCK, String(Date.now() - 11 * MINUTE));
+  assert.deepEqual([(await applyAll(figma, plan)).errors, page.getSharedPluginData(...LOCK)], [[], '']);
+
+  // A run that throws still releases its lock.
+  const variables = figma.variables.getLocalVariablesAsync;
+  figma.variables.getLocalVariablesAsync = async () => { throw new Error('injected failure'); };
+  await assert.rejects(() => new AsyncFunction('figma', plan[1].script)(figma), /injected failure/u);
+  figma.variables.getLocalVariablesAsync = variables;
+  assert.equal(page.getSharedPluginData(...LOCK), '');
 });
 
 test('the applier leaves untagged children in place and never writes another page', async () => {

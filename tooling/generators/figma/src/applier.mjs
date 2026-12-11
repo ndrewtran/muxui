@@ -5,6 +5,8 @@
  * `async function apply(figma, payload)` returning `summary`, and minifies the
  * result. Only the source text is used; the module functions are never
  * called, and their references to each other's names resolve once joined.
+ * The joined bodies run inside `run`, so `apply` can release the run lock
+ * core takes (`release`) however the run ends.
  */
 import { minifySync } from 'vite';
 import { applierBind } from './applier-bind.mjs';
@@ -39,7 +41,8 @@ export function applierCode(job) {
   if (!cache.has(job)) {
     const modules = APPLIER_JOBS[job];
     if (!modules) throw new Error(`MUXUI_FIGMA_COMPONENTS_JOB: unknown applier job ${job}`);
-    const source = `async function apply(figma, payload) {\n${modules.map(bodyOf).join('\n')}\nreturn summary;\n}\n`;
+    const body = modules.map(bodyOf).join('\n');
+    const source = `async function apply(figma, payload) {\nvar release = null;\nasync function run() {\n${body}\nreturn summary;\n}\ntry {\nreturn await run();\n} finally {\nif (release) release();\n}\n}\n`;
     const { code, errors } = minifySync('applier.js', source, { compress: { target: 'es2017' }, mangle: true });
     if (errors.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_MINIFY: ${job}: ${errors.map(({ message }) => message).join('; ')}`);
     cache.set(job, code.trim());

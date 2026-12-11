@@ -15,6 +15,10 @@
  * resize() fixes both auto-layout axes and moves or stretches children by
  * their constraints, `rotation` reads back from -180 to 180 degrees (the
  * Plugin API documentation), and `figma.fileKey` is the file's key.
+ * `figma.root` carries the sandbox marker (`muxui` / `sandbox` = `1`) unless
+ * `options.sandbox` is false. Writes of the run lock (`muxui` / `lock`) are
+ * not counted, so a rerun that changes nothing still counts zero writes;
+ * `state.lockWrites` counts them instead.
  *
  * Component properties, modelled on the Plugin API documentation and the
  * library's earlier slot scripts rather than probed: they live on a set or a
@@ -73,7 +77,7 @@ export function seededSpec(resolvedSets, source) {
 export function createFakeFigma(source, options = {}) {
   const fileKey = 'fileKey' in options ? options.fileKey : SANDBOX_FILE_KEY;
   let nextId = 1;
-  const state = { writes: 0, removes: 0, removed: [], fonts: new Set(), createdOn: new Set(), nodeWrites: new Map() };
+  const state = { writes: 0, lockWrites: 0, removes: 0, removed: [], fonts: new Set(), createdOn: new Set(), nodeWrites: new Map() };
   const newId = (prefix) => `${prefix}:${nextId++}`;
   const alias = (variable) => ({ type: 'VARIABLE_ALIAS', id: variable.id });
   // The set or standalone component whose properties a layer may reference.
@@ -151,7 +155,11 @@ export function createFakeFigma(source, options = {}) {
     };
     Object.assign(target, {
       getSharedPluginData: (namespace, key) => data.get(`${namespace}/${key}`) ?? (inherit ? inherit.getSharedPluginData(namespace, key) : ''),
-      setSharedPluginData: (namespace, key, value) => { write(); data.set(`${namespace}/${key}`, value); },
+      setSharedPluginData: (namespace, key, value) => {
+        if (`${namespace}/${key}` === 'muxui/lock') state.lockWrites += 1;
+        else write();
+        data.set(`${namespace}/${key}`, value);
+      },
       appendChild(child) { write(); detach(child); child.parent = proxy; target.children.push(child); },
       remove() {
         state.removes += 1;
@@ -275,9 +283,14 @@ export function createFakeFigma(source, options = {}) {
   const variables = exported.variables.map(({ collection, name, type }) => node('VARIABLE', { name, resolvedType: type, variableCollectionId: collectionByKey.get(collection).id }));
   const textStyles = exported.textStyles.map(({ name, fontName }) => node('TEXT_STYLE', { name, fontName }));
   const effectStyles = exported.effectStyles.map(({ name }) => node('EFFECT_STYLE', { name }));
+  const rootData = new Map(options.sandbox === false ? [] : [['muxui/sandbox', '1']]);
   const figma = {
     fileKey,
-    root: { children: pages },
+    root: {
+      children: pages,
+      getSharedPluginData: (namespace, key) => rootData.get(`${namespace}/${key}`) ?? '',
+      setSharedPluginData: (namespace, key, value) => { rootData.set(`${namespace}/${key}`, value); },
+    },
     currentPage: pages[0],
     async setCurrentPageAsync(target) { figma.currentPage = target; },
     createPage() { const created = page('Page'); pages.push(created); return created; },

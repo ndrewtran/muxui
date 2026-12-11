@@ -16,3 +16,6 @@ build/
 
 # Local agent client state stays untracked.
 /.claude/
+
+# Figma applier scripts carry the sandbox file's key; the CLI writes them outside the repository.
+muxui-figma-batch-*.js

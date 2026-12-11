@@ -122,6 +122,84 @@ test('split into small batches, the record builds the same structure and one slo
   assert.deepEqual(Object.keys(group.componentPropertyDefinitions).map(plain).sort(), ['Items', 'Show more', 'Title']);
 });
 
+test('a set removed while its components remain is rebuilt from them', async () => {
+  const { figma, state, pages } = createFakeFigma(source);
+  const plan = planFor(spec);
+  await applyAll(figma, plan);
+  const page = generatedPage(pages);
+  const old = byTag(page, 'component-set:widget-group%2FItem');
+  const components = [...old.children];
+  for (const component of components) page.appendChild(component);
+  old.remove();
+
+  const rebuilt = await applyAll(figma, plan);
+  assert.deepEqual([rebuilt.errors, rebuilt.orphans], [[], []]);
+  const item = byTag(page, 'component-set:widget-group%2FItem');
+  assert.deepEqual([item.name, item.children.map(({ id }) => id)], ['.Generated/Item', components.map(({ id }) => id)]);
+  assert.deepEqual(page.children.filter(({ name }) => !name.startsWith('.Generated/')), []);
+  assert.deepEqual(Object.keys(definitions(item, page)), ['Label', 'Icon', 'Show icon']);
+  const icon = components[0].children.find(({ name }) => name === 'Icon');
+  assert.deepEqual(references(icon), { mainComponent: 'Icon', visible: 'Show icon' });
+  const writes = state.writes;
+  const settled = await applyAll(figma, plan);
+  assert.deepEqual([settled.created, settled.updated, settled.errors, state.writes], [0, 0, [], writes]);
+});
+
+// The WidgetGroup component, its Items slot layer, and its SLOT property keys by plain name.
+const slotState = (pages) => {
+  const group = byTag(generatedPage(pages), 'component:widget-group/_');
+  const items = group.children.find(({ name }) => name === 'Items');
+  const slots = Object.entries(group.componentPropertyDefinitions).filter(([, { type }]) => type === 'SLOT').map(([key]) => plain(key));
+  return { group, items, slots };
+};
+
+test('a slot left on its own property by an earlier run is pointed at the spec property on a rerun', async () => {
+  const { figma, state, pages } = createFakeFigma(source);
+  const plan = planFor(spec);
+  await applyAll(figma, plan);
+  // What a failed rename left behind: the layer on createSlot's own property, and no Items.
+  const { group, items } = slotState(pages);
+  const stray = group.addComponentProperty('Slot', 'SLOT', '');
+  const itemsKey = items.componentPropertyReferences.slotContentId;
+  items.componentPropertyReferences = { slotContentId: stray };
+  group.deleteComponentProperty(itemsKey);
+
+  const rerun = await applyAll(figma, plan);
+  assert.deepEqual(rerun.errors, []);
+  assert.deepEqual([references(items), slotState(pages).slots], [{ slotContentId: 'Items' }, ['Items']]);
+  const writes = state.writes;
+  const settled = await applyAll(figma, plan);
+  assert.deepEqual([settled.created, settled.updated, settled.errors, state.writes], [0, 0, [], writes]);
+});
+
+test('a slot property that fails to be added is added on the rerun, and createSlot\'s own property is deleted', async () => {
+  const { figma, pages } = createFakeFigma(source);
+  // The first SLOT property the spec asks for fails once.
+  let failures = 1;
+  const createComponent = figma.createComponent;
+  figma.createComponent = () => {
+    const component = createComponent();
+    const add = component.raw.addComponentProperty;
+    component.raw.addComponentProperty = (name, type, ...rest) => {
+      if (type === 'SLOT' && name !== 'Slot' && failures > 0) {
+        failures -= 1;
+        throw new Error('injected failure');
+      }
+      return add(name, type, ...rest);
+    };
+    return component;
+  };
+  const plan = planFor(spec);
+  const first = await applyAll(figma, plan);
+  assert.deepEqual(first.errors.map(({ id }) => id), ['property:component-set:widget-group/Items', 'component:widget-group/_/items']);
+  assert.deepEqual(slotState(pages).slots, ['Slot']);
+
+  const rerun = await applyAll(figma, plan);
+  assert.deepEqual(rerun.errors, []);
+  const { items, slots } = slotState(pages);
+  assert.deepEqual([items.type, references(items), slots], ['SLOT', { slotContentId: 'Items' }, ['Items']]);
+});
+
 test('the planner refuses unknown instance targets, modes and tokens', () => {
   const broken = (change) => {
     const copy = structuredClone(spec);
