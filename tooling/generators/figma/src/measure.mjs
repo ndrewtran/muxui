@@ -435,16 +435,25 @@ export async function measureFamilies(resolvedFamilies) {
       await browserPage.goto(`${server.url}/${pageName(resolved.key)}.html`);
       const rootSelector = selectorFor(resolved.anatomy.parts[0].selector, resolved.variants[0]);
       try {
-        await browserPage.waitForFunction(({ count, selector, motion }) => {
+        await browserPage.waitForFunction(({ count, selector }) => {
           const wrappers = document.querySelectorAll('[data-fixture]');
-          return wrappers.length === count && [...wrappers].every((wrapper) => wrapper.querySelector(selector))
-            && document.fonts.status === 'loaded' && (!motion || document.getAnimations().length === 0);
-        }, { count: resolved.variants.length, selector: rootSelector, motion }, { timeout: 30_000 });
+          return wrappers.length === count && [...wrappers].every((wrapper) => wrapper.querySelector(selector));
+        }, { count: resolved.variants.length, selector: rootSelector }, { timeout: 30_000 });
       } catch (error) {
         throw new Error(`${error.message}\n${errors.join('\n')}`);
       }
-      // Let layout effects (for example the Tabs indicator) settle before measuring.
-      await browserPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      // Settle before measuring: fonts load, layout effects (for example the
+      // Tabs indicator) run, and every finite transition or animation they
+      // start ends. Infinite ones never end and are left running.
+      await browserPage.evaluate(async () => {
+        await document.fonts.ready;
+        for (;;) {
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const finite = document.getAnimations().filter((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
+          if (finite.length === 0) return;
+          await Promise.all(finite.map((animation) => animation.finished.catch(() => undefined)));
+        }
+      });
       const measured = await measureVariants(cdp, resolved, slice, tokens, sources);
       if (errors.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGE_ERROR: ${resolved.key}: ${errors.join('\n')}`);
       await context.close();
