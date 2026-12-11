@@ -640,9 +640,9 @@ const absentRoots = ({ roots, portal }) => roots.filter(({ key, selector }) => !
  * Render and measure resolved anatomies. One server serves every set; each set
  * renders into its own document, measured in slices on `parallelPages` pages.
  * With `isolate`, a set that fails gives `{ family, error }` in its place and
- * the others are still measured. `modes` limits the measured modes (value
- * parity reads only the default one); the mode audit needs them all, and
- * measurements of several modes come back through `unifyModes`.
+ * the others are still measured. `modes` limits the measured modes; the
+ * mode audit needs them all, and measurements of several modes come back
+ * through `unifyModes`.
  * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedFamilies
  * @param {{ parallelPages?: number, isolate?: boolean, modes?: string[] }} [options]
  */
