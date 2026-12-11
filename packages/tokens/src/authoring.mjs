@@ -154,7 +154,7 @@ function assertSourceMetadata(source) {
       || typeof font.provenance.revision !== 'string' || !/^[a-f0-9]{40}$/u.test(font.provenance.revision)) invalid(`theme.fonts.${role}.provenance`);
   }
   const typographyRoles = ['display', 'heading', 'title', 'label', 'strong', 'body', 'mono', 'expressive'];
-  const variantTypes = { fontSize: ['dimension', 'px'], fontWeight: ['number', 'unitless'], lineHeight: ['number', 'unitless'], letterSpacing: ['string', 'string'] };
+  const variantTypes = { fontSize: ['dimension', 'px'], fontWeight: ['number', 'unitless'], lineHeight: ['dimension', 'px'], letterSpacing: ['string', 'string'] };
   assertKeys(typography, ['roles'], 'theme.typography');
   assertKeys(typography.roles, typographyRoles, 'theme.typography.roles');
   for (const role of typographyRoles) {

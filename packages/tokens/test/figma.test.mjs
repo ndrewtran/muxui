@@ -108,13 +108,13 @@ test('literal conversions keep Figma units and effect layers', () => {
   const textStyle = (name) => document.textStyles.find((style) => style.name === name);
   assert.equal(textStyle('Text/M').fontSize, 16);
   assert.deepEqual(variableById.get('reference.dimension.text-m').values, { default: { value: 16 } });
-  assert.equal(textStyle('Title/L').fontSize, 24.09);
-  assert.deepEqual(Object.values(variableById.get('semantic.typography.title-l-font-size').values), [{ value: 24.09 }, { value: 24.09 }]);
-  assert.deepEqual(textStyle('Text/M').lineHeight, { unit: 'PERCENT', value: 150 });
-  // The strong role: the label sizes at semibold, on the same 150% line.
+  assert.equal(textStyle('Title/L').fontSize, 24);
+  assert.deepEqual(textStyle('Title/L').lineHeight, { unit: 'PIXELS', value: 32 });
+  assert.deepEqual(textStyle('Text/M').lineHeight, { unit: 'PIXELS', value: 24 });
+  // The strong role: the label sizes at semibold, each on its own fixed line.
   assert.deepEqual(
     ['Strong/XS', 'Strong/S', 'Strong/M'].map((name) => [textStyle(name).fontSize, textStyle(name).fontName.style, textStyle(name).lineHeight.value]),
-    [[12.3, 'Semi Bold', 150], [13.3, 'Semi Bold', 150], [16, 'Semi Bold', 150]],
+    [[12, 'Semi Bold', 16], [14, 'Semi Bold', 20], [16, 'Semi Bold', 24]],
   );
   assert.deepEqual(textStyle('Strong/S').bindings, { fontSize: 'semantic.typography.strong-s-font-size', fontWeight: 'semantic.typography.strong-font-weight' });
 
@@ -323,17 +323,17 @@ test('applier moves modes forward when a collection gains an axis', async () => 
 
   // Density on a number token: the collection keeps its key, adds Compact, and
   // the stale Default mode becomes Comfortable instead of a new default.
-  const density = compileFigmaExport({ source: withToken('semantic.typography.text-line-height', { modes: { 'density.compact': { value: 1.3 } } }) });
-  assert.equal(density.variables.find(({ tokenId }) => tokenId === 'semantic.typography.text-line-height').collection, 'semantic-number-string');
-  assert.ok(density.report.lossy.some(({ tokenId, code }) => tokenId === 'semantic.typography.text-line-height' && code === 'style-axis-not-exported'));
+  const density = compileFigmaExport({ source: withToken('semantic.typography.text-letter-spacing', { modes: { 'density.compact': { value: '0.01em' } } }) });
+  assert.equal(density.variables.find(({ tokenId }) => tokenId === 'semantic.typography.text-letter-spacing').collection, 'semantic-number-string');
+  assert.ok(density.report.lossy.some(({ tokenId, code }) => tokenId === 'semantic.typography.text-letter-spacing' && code === 'style-axis-not-exported'));
   const numbers = tagged(state.collections, 'collection:semantic-number-string');
   const defaultModeId = numbers.defaultModeId;
   const densityResult = await applyAll(figma, planFigmaBatches(density));
   assert.deepEqual([densityResult.created, densityResult.errorCount, densityResult.modeOrphans], [0, 0, []]);
   assert.deepEqual(modeNames(numbers), ['Comfortable', 'Compact']);
   assert.equal(numbers.modes.find(({ modeId }) => modeId === defaultModeId).name, 'Comfortable');
-  const lineHeight = tagged(state.variables, 'semantic.typography.text-line-height');
-  assert.deepEqual(Object.values(lineHeight.valuesByMode).at(-1), 1.3);
+  const letterSpacing = tagged(state.variables, 'semantic.typography.text-letter-spacing');
+  assert.deepEqual(Object.values(letterSpacing.valuesByMode).at(-1), '0.01em');
 
   // Color scheme on a dimension token (from the base source): the default is
   // renamed, and Compact modes nothing expects are reported, not deleted.
@@ -356,7 +356,7 @@ test('applier restores drifted styles and switches values between alias and lite
   effect.effects = [];
   const restored = await applyAll(figma, batches);
   assert.deepEqual([restored.created, restored.updated, restored.errorCount], [0, 2, 0]);
-  assert.deepEqual(text.lineHeight, { unit: 'PERCENT', value: 150 });
+  assert.deepEqual(text.lineHeight, { unit: 'PIXELS', value: 24 });
   assert.equal(effect.effects.length, source.tokens['semantic.elevation.control'].value.layers.length);
 
   const literal = structuredClone(source);

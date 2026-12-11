@@ -413,7 +413,7 @@ test('typography matrix metadata follows canonical roles and round-trips linked 
     ...DEFAULT_SETTINGS,
     additionalOverrides: {
       [body.metrics.fontWeight]: { type: 'number', unit: 'unitless', value: 450 },
-      [body.metrics.lineHeight]: { type: 'number', unit: 'unitless', value: 1.4 },
+      'semantic.typography.text-m-line-height': { type: 'dimension', unit: 'px', value: 28 },
       [body.metrics.letterSpacing]: { type: 'string', unit: 'string', value: '0.02em' },
       ['semantic.typography.display-font-weight']: { type: 'number', unit: 'unitless', value: 700 },
     },
@@ -423,7 +423,7 @@ test('typography matrix metadata follows canonical roles and round-trips linked 
   const compiled = previewTheme(settings);
   assert.equal(compiled.tokens[body.metrics.fontWeight].value, 450);
   assert.equal(compiled.tokens[expressive.metrics.fontWeight].value, 450);
-  assert.equal(compiled.tokens[body.metrics.lineHeight].value, 1.4);
+  assert.equal(compiled.tokens['semantic.typography.text-m-line-height'].value, 28);
   assert.equal(compiled.tokens[body.metrics.letterSpacing].value, '0.02em');
 
   const restored = settingsFromDocument(JSON.parse(serializeScaleDocument(document)));

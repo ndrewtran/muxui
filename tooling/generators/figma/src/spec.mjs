@@ -267,7 +267,8 @@ function compileFamily(resolved, measured, tokens) {
       const weightValue = weight.kind === 'token' ? tokens.graph.tokens[weight.token]?.value : Number(weight.value);
       text.fontName = { family: String(familyValue ?? 'Inter').split(',')[0].trim().replace(/^["']|["']$/gu, ''), style: FONT_STYLES[weightValue] ?? 'Regular' };
       note(part, 'text.fontName', 'literal', 'Figma needs a single family name; the CSS font stack resolves to its first family.', text.fontName.family);
-      const multiplier = lineHeight.kind === 'token' ? Number(tokens.graph.tokens[lineHeight.token]?.value) : Number(lineHeight.value);
+      // Line-height tokens are pixel lengths; a unitless literal is a multiplier.
+      const multiplier = lineHeight.kind === 'token' ? Number.NaN : Number(lineHeight.value);
       if (Number.isFinite(multiplier)) {
         text.lineHeight = { unit: 'PERCENT', value: round(multiplier * 100) };
         note(part, 'text.lineHeight', 'literal', 'Figma binds line height to pixel values only; the CSS unitless multiplier becomes a percent.', String(lineHeight.token ?? lineHeight.value));

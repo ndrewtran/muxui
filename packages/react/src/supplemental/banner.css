@@ -33,7 +33,7 @@
   margin: 0;
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-text-s-line-height);
 }
 
 /* Subtle neutral is the subtle surface itself, so it matches the theme's panels rather than a grey laid over the page. The
@@ -210,7 +210,7 @@
 
 /* The dismiss button is taller than a line, so it reaches into the padding to stay level with the first line. */
 .muxui-banner[data-muxui-placement='inline'] .muxui-banner__dismiss {
-  margin-block: calc((var(--muxui-semantic-typography-text-s-font-size) * var(--muxui-semantic-typography-supporting-line-height) - var(--muxui-control-size-sm)) / 2);
+  margin-block: calc((var(--muxui-semantic-typography-text-s-line-height) - var(--muxui-control-size-sm)) / 2);
 }
 
 /* BUTTONS IN AN INLINE BANNER. The one rule for their look: a neutral Button is filled with the page's surface and raised by its

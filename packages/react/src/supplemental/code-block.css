@@ -20,7 +20,7 @@
   background: var(--muxui-semantic-surface-subtle);
   font-family: var(--muxui-semantic-typography-mono-font-family);
   font-size: var(--muxui-semantic-typography-mono-s-font-size);
-  line-height: var(--muxui-semantic-typography-mono-line-height);
+  line-height: var(--muxui-semantic-typography-mono-s-line-height);
 }
 
 .muxui-code-block__filename {
@@ -49,7 +49,7 @@
   font-family: var(--muxui-semantic-typography-mono-font-family);
   font-size: var(--muxui-semantic-typography-mono-s-font-size);
   font-weight: var(--muxui-semantic-typography-mono-font-weight);
-  line-height: var(--muxui-semantic-typography-mono-line-height);
+  line-height: var(--muxui-semantic-typography-mono-s-line-height);
   tab-size: 2;
 }
 
@@ -82,6 +82,7 @@
   padding-inline-end: var(--muxui-semantic-layout-inset-tiny);
   color: var(--muxui-semantic-content-muted);
   font-size: var(--muxui-semantic-typography-mono-xs-font-size);
+  line-height: var(--muxui-semantic-typography-mono-xs-line-height);
   text-align: end;
   user-select: none;
 }
@@ -111,6 +112,7 @@
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
+  line-height: var(--muxui-semantic-typography-text-s-line-height);
 }
 
 .muxui-code-block__status {

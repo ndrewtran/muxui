@@ -13,7 +13,7 @@ Use semantic family roles in application and component CSS. Display, heading, an
   font-family: var(--muxui-semantic-typography-display-font-family);
   font-size: var(--muxui-semantic-typography-display-m-font-size);
   font-weight: var(--muxui-semantic-typography-display-font-weight);
-  line-height: var(--muxui-semantic-typography-display-line-height);
+  line-height: var(--muxui-semantic-typography-display-m-line-height);
 }
 
 .prose {
@@ -34,12 +34,12 @@ The removed reference family aliases were implementation details. Preferred sema
 
 Application and component guidance should use the semantic family role that describes the content.
 
-The source keeps eight typography roles and 28 size variants in seven metric groups. Display, heading, and title use weight 600; label uses 500; strong uses 600; text and mono use 400. Expressive uses its own family, but shares the text role's size, weight, line-height, and tracking metrics, so expressive text remains regular 400. The seven 1.5 line-height defaults use the shared relaxed line-height reference, and shared weight references keep equivalent roles aligned.
+The source keeps eight typography roles and 28 size variants in seven metric groups. Display, heading, and title use weight 600; label uses 500; strong uses 600; text and mono use 400. Expressive uses its own family, but shares the text role's size, weight, line-height, and tracking metrics, so expressive text remains regular 400. Every size has a fixed line height on the 4px grid: each `<role>-<size>-line-height` aliases the `reference.dimension.line-height-*` step that matches its `text-*` size (12/16, 14/20, 16/24, 20/28, 22/28, 24/32, 28/36, 32/40, 36/44, 40/48, 44/52 and 48/56 px). Pair a size with the line height of the same role and size. Text that inherits its size inherits its line. Shared weight references keep equivalent roles aligned.
 
-Static `body-size`, `small-size`, and `tiny-size` are utility metrics. They remain distinct from the fluid role variants. The strong role is the label role at semibold, for emphasised labels, current items and compact headings: `strong-font-weight` is 600 while `label-font-weight` is the label role's 500 default, and its family, line height, tracking and three sizes (`xs`, `s`, `m`) match the label role's.
+Static `body-size`, `small-size`, and `tiny-size` (16, 14 and 12px) are utility metrics with their own `body-line-height`, `small-line-height` and `tiny-line-height`. They remain distinct from the fluid role variants. `badge-size` is 12px on `badge-line-height`, and `compact-line-height` is a tight 20px line for single-line labels at the body size. The strong role is the label role at semibold, for emphasised labels, current items and compact headings: `strong-font-weight` is 600 while `label-font-weight` is the label role's 500 default, and its family, line height, tracking and three sizes (`xs`, `s`, `m`) match the label role's.
 
 Use `display-color`, `text-color`, and `mono-color` for adaptive typography. These active colour roles have dark branches. The removed `display-default-color`, `text-default-color`, and `mono-default-color` were fixed light-mode roles; choose an active color role deliberately when migrating.
 
-The explorer renders actual sample text at the canonical metrics and shows the site value after Scale is applied. Size, weight, leading, and tracking remain separate roles, so theme overrides can change one dimension without silently changing the others. Scale's Typography role matrix derives the same eight roles, seven metric groups, and 28 size variants from the source. Its bulk Weight, Leading, and Tracking edits write explicit typed semantic overrides; expressive keeps its own family while its size, weight, leading, and tracking cells stay linked to the body/text group.
+The explorer renders actual sample text at the canonical metrics and shows the site value after Scale is applied. Size, weight, leading, and tracking remain separate roles, so theme overrides can change one dimension without silently changing the others. Scale's Typography role matrix derives the same eight roles, seven metric groups, and 28 size variants from the source. Its bulk Weight and Tracking edits write explicit typed semantic overrides, and it shows each role's fixed line height beside its size; expressive keeps its own family while its size, weight, leading, and tracking cells stay linked to the body/text group.
 
 Common mistake: assigning a display size to long body copy, using the mono family for ordinary labels, or treating a reference alias as an application contract. Typography roles carry both hierarchy and reading purpose.

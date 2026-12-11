@@ -215,7 +215,10 @@ test('schema rejects effect-shaped objects on non-effect literals and mode branc
 
 test('effect tokens reject non-effect recipes in schema and compiler', () => {
   for (const field of ['fluid', 'formula', 'relative', 'mix']) {
-    const recipe = Object.values(source.tokens).find((token) => Object.hasOwn(token, field))?.[field];
+    // The default theme has no formula token, so that recipe is written here.
+    const recipe = field === 'formula'
+      ? { kind: 'multiply', token: 'reference.dimension.text-xl', factor: 1.1 }
+      : Object.values(source.tokens).find((token) => Object.hasOwn(token, field))?.[field];
     assert.ok(recipe, `canonical ${field} recipe is available`);
     for (const withValue of [true, false]) {
       const invalid = effectSource(effectValue({}));

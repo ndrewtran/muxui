@@ -257,11 +257,13 @@
   --muxui-field-color: var(--muxui-semantic-field-content);
   --muxui-field-font-family: var(--muxui-semantic-typography-text-font-family);
   --muxui-field-font-size: var(--muxui-semantic-typography-body-size);
+  --muxui-field-line-height: var(--muxui-semantic-typography-body-line-height);
   --muxui-field-focus-border: var(--muxui-focus-ring-color);
   --muxui-field-focus-glow: 0 0 0 0px var(--muxui-focus-ring-glow);
   --muxui-field-placeholder-color: var(--muxui-semantic-field-placeholder);
   --muxui-field-label-color: var(--muxui-semantic-field-label);
   --muxui-field-label-font-size: var(--muxui-semantic-typography-label-s-font-size);
+  --muxui-field-label-line-height: var(--muxui-semantic-typography-label-s-line-height);
   --muxui-field-label-font-weight: var(--muxui-semantic-typography-label-font-weight);
   --muxui-field-description-color: var(--muxui-semantic-field-description);
   /* The red-60 role is mode-aware in the canonical semantic mapping. */
@@ -279,14 +281,18 @@
   --muxui-item-radius: var(--muxui-semantic-shape-option-radius);
   --muxui-item-color: var(--muxui-semantic-content-default);
   --muxui-item-font-size: var(--muxui-semantic-typography-text-s-font-size);
+  --muxui-item-line-height: var(--muxui-semantic-typography-text-s-line-height);
   --muxui-item-focus-bg: var(--muxui-semantic-surface-hover);
   --muxui-item-focus-color: var(--muxui-semantic-content-strong);
   --muxui-group-label-color: var(--muxui-semantic-content-muted);
   --muxui-group-label-font-size: var(--muxui-semantic-typography-label-xs-font-size);
+  --muxui-group-label-line-height: var(--muxui-semantic-typography-label-xs-line-height);
   --muxui-modal-title-color: var(--muxui-semantic-color-neutral-94);
   --muxui-modal-title-font-size: var(--muxui-semantic-typography-label-l-font-size);
+  --muxui-modal-title-line-height: var(--muxui-semantic-typography-label-l-line-height);
   --muxui-modal-description-color: var(--muxui-semantic-color-neutral-70);
   --muxui-modal-description-font-size: var(--muxui-semantic-typography-text-m-font-size);
+  --muxui-modal-description-line-height: var(--muxui-semantic-typography-text-m-line-height);
   --muxui-modal-backdrop-bg: var(--muxui-semantic-overlay-scrim);
   --muxui-modal-actions-gap: var(--muxui-semantic-layout-action-gap);
   --muxui-progress-track-height: 0.5rem;
@@ -360,7 +366,7 @@
 :where([class^='muxui-'], [class*=' muxui-']):not(:where([class^='muxui-'], [class*=' muxui-']) > *) {
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-m-font-size, var(--muxui-semantic-typography-body-size));
-  line-height: var(--muxui-semantic-typography-text-line-height, var(--muxui-semantic-typography-body-line-height));
+  line-height: var(--muxui-semantic-typography-text-m-line-height, var(--muxui-semantic-typography-body-line-height));
 }
 
 :where(h1, h2, h3, h4, h5, h6) {
@@ -373,7 +379,7 @@
   font-family: var(--muxui-semantic-typography-display-font-family);
   font-size: var(--muxui-semantic-typography-display-s-font-size);
   font-weight: var(--muxui-semantic-typography-display-font-weight);
-  line-height: var(--muxui-semantic-typography-display-line-height);
+  line-height: var(--muxui-semantic-typography-display-s-line-height);
   letter-spacing: var(--muxui-semantic-typography-display-letter-spacing);
 }
 
@@ -382,7 +388,7 @@
   font-family: var(--muxui-semantic-typography-heading-font-family);
   font-size: var(--muxui-semantic-typography-heading-m-font-size);
   font-weight: var(--muxui-semantic-typography-heading-font-weight);
-  line-height: var(--muxui-semantic-typography-heading-line-height);
+  line-height: var(--muxui-semantic-typography-heading-m-line-height);
   letter-spacing: var(--muxui-semantic-typography-heading-letter-spacing);
 }
 
@@ -391,7 +397,7 @@
   font-family: var(--muxui-semantic-typography-title-font-family);
   font-size: var(--muxui-semantic-typography-title-l-font-size);
   font-weight: var(--muxui-semantic-typography-title-font-weight);
-  line-height: var(--muxui-semantic-typography-title-line-height);
+  line-height: var(--muxui-semantic-typography-title-l-line-height);
   letter-spacing: var(--muxui-semantic-typography-title-letter-spacing);
 }
 
@@ -400,7 +406,7 @@
   font-family: var(--muxui-semantic-typography-title-font-family);
   font-size: var(--muxui-semantic-typography-title-s-font-size);
   font-weight: var(--muxui-semantic-typography-title-font-weight);
-  line-height: var(--muxui-semantic-typography-title-line-height);
+  line-height: var(--muxui-semantic-typography-title-s-line-height);
   letter-spacing: var(--muxui-semantic-typography-title-letter-spacing);
 }
 
@@ -409,7 +415,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-l-font-size);
   font-weight: var(--muxui-semantic-typography-title-font-weight);
-  line-height: var(--muxui-semantic-typography-title-line-height);
+  line-height: var(--muxui-semantic-typography-text-l-line-height);
   letter-spacing: var(--muxui-semantic-typography-title-letter-spacing);
 }
 
@@ -418,12 +424,12 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-m-font-size);
   font-weight: var(--muxui-semantic-typography-title-font-weight);
-  line-height: var(--muxui-semantic-typography-title-line-height);
+  line-height: var(--muxui-semantic-typography-text-m-line-height);
   letter-spacing: var(--muxui-semantic-typography-title-letter-spacing);
 }
 
 :where(p) {
-  margin: 0 0 calc(var(--muxui-semantic-typography-text-line-height, var(--muxui-semantic-typography-body-line-height)) * 1em);
+  margin: 0 0 1lh;
 }
 
 :where(p:last-of-type) {
@@ -434,72 +440,67 @@
   color: var(--muxui-semantic-typography-display-color, var(--muxui-semantic-content-strong));
   font-family: var(--muxui-semantic-typography-display-font-family);
   font-weight: var(--muxui-semantic-typography-display-font-weight);
-  line-height: var(--muxui-semantic-typography-display-line-height);
   letter-spacing: var(--muxui-semantic-typography-display-letter-spacing);
 }
-:where(.muxui-text--display-lg) { font-size: var(--muxui-semantic-typography-display-l-font-size); }
-:where(.muxui-text--display-md) { font-size: var(--muxui-semantic-typography-display-m-font-size); }
-:where(.muxui-text--display-sm) { font-size: var(--muxui-semantic-typography-display-s-font-size); }
+:where(.muxui-text--display-lg) { font-size: var(--muxui-semantic-typography-display-l-font-size); line-height: var(--muxui-semantic-typography-display-l-line-height); }
+:where(.muxui-text--display-md) { font-size: var(--muxui-semantic-typography-display-m-font-size); line-height: var(--muxui-semantic-typography-display-m-line-height); }
+:where(.muxui-text--display-sm) { font-size: var(--muxui-semantic-typography-display-s-font-size); line-height: var(--muxui-semantic-typography-display-s-line-height); }
 
 :where(.muxui-text--heading-lg, .muxui-text--heading-md, .muxui-text--heading-sm) {
   color: var(--muxui-semantic-typography-display-color, var(--muxui-semantic-content-strong));
   font-family: var(--muxui-semantic-typography-heading-font-family);
   font-weight: var(--muxui-semantic-typography-heading-font-weight);
-  line-height: var(--muxui-semantic-typography-heading-line-height);
   letter-spacing: var(--muxui-semantic-typography-heading-letter-spacing);
 }
-:where(.muxui-text--heading-lg) { font-size: var(--muxui-semantic-typography-heading-l-font-size); }
-:where(.muxui-text--heading-md) { font-size: var(--muxui-semantic-typography-heading-m-font-size); }
-:where(.muxui-text--heading-sm) { font-size: var(--muxui-semantic-typography-heading-s-font-size); }
+:where(.muxui-text--heading-lg) { font-size: var(--muxui-semantic-typography-heading-l-font-size); line-height: var(--muxui-semantic-typography-heading-l-line-height); }
+:where(.muxui-text--heading-md) { font-size: var(--muxui-semantic-typography-heading-m-font-size); line-height: var(--muxui-semantic-typography-heading-m-line-height); }
+:where(.muxui-text--heading-sm) { font-size: var(--muxui-semantic-typography-heading-s-font-size); line-height: var(--muxui-semantic-typography-heading-s-line-height); }
 
 :where(.muxui-text--title-lg, .muxui-text--title-md, .muxui-text--title-sm) {
   color: var(--muxui-semantic-typography-display-color, var(--muxui-semantic-content-strong));
   font-family: var(--muxui-semantic-typography-title-font-family);
   font-weight: var(--muxui-semantic-typography-title-font-weight);
-  line-height: var(--muxui-semantic-typography-title-line-height);
   letter-spacing: var(--muxui-semantic-typography-title-letter-spacing);
 }
-:where(.muxui-text--title-lg) { font-size: var(--muxui-semantic-typography-title-l-font-size); }
-:where(.muxui-text--title-md) { font-size: var(--muxui-semantic-typography-title-m-font-size); }
-:where(.muxui-text--title-sm) { font-size: var(--muxui-semantic-typography-title-s-font-size); }
+:where(.muxui-text--title-lg) { font-size: var(--muxui-semantic-typography-title-l-font-size); line-height: var(--muxui-semantic-typography-title-l-line-height); }
+:where(.muxui-text--title-md) { font-size: var(--muxui-semantic-typography-title-m-font-size); line-height: var(--muxui-semantic-typography-title-m-line-height); }
+:where(.muxui-text--title-sm) { font-size: var(--muxui-semantic-typography-title-s-font-size); line-height: var(--muxui-semantic-typography-title-s-line-height); }
 
 :where(.muxui-text--label-lg, .muxui-text--label-md, .muxui-text--label-sm, .muxui-text--label-xs) {
   color: var(--muxui-semantic-typography-text-color, var(--muxui-semantic-content-default));
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
-  line-height: var(--muxui-semantic-typography-label-line-height);
   letter-spacing: var(--muxui-semantic-typography-label-letter-spacing);
 }
 :where(.muxui-text--label-lg) {
   font-size: var(--muxui-semantic-typography-label-l-font-size);
+  line-height: var(--muxui-semantic-typography-label-l-line-height);
 }
-:where(.muxui-text--label-md) { font-size: var(--muxui-semantic-typography-label-m-font-size); }
-:where(.muxui-text--label-sm) { font-size: var(--muxui-semantic-typography-label-s-font-size); }
-:where(.muxui-text--label-xs) { font-size: var(--muxui-semantic-typography-label-xs-font-size); }
+:where(.muxui-text--label-md) { font-size: var(--muxui-semantic-typography-label-m-font-size); line-height: var(--muxui-semantic-typography-label-m-line-height); }
+:where(.muxui-text--label-sm) { font-size: var(--muxui-semantic-typography-label-s-font-size); line-height: var(--muxui-semantic-typography-label-s-line-height); }
+:where(.muxui-text--label-xs) { font-size: var(--muxui-semantic-typography-label-xs-font-size); line-height: var(--muxui-semantic-typography-label-xs-line-height); }
 
 :where(.muxui-text--body-lg, .muxui-text--body-md, .muxui-text--body-sm, .muxui-text--body-xs) {
   color: var(--muxui-semantic-typography-text-color, var(--muxui-semantic-content-default));
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-weight: var(--muxui-semantic-typography-text-font-weight);
-  line-height: var(--muxui-semantic-typography-text-line-height);
   letter-spacing: var(--muxui-semantic-typography-text-letter-spacing);
 }
-:where(.muxui-text--body-lg) { font-size: var(--muxui-semantic-typography-text-l-font-size); }
-:where(.muxui-text--body-md) { font-size: var(--muxui-semantic-typography-text-m-font-size); }
-:where(.muxui-text--body-sm) { font-size: var(--muxui-semantic-typography-text-s-font-size); }
-:where(.muxui-text--body-xs) { font-size: var(--muxui-semantic-typography-text-xs-font-size); }
+:where(.muxui-text--body-lg) { font-size: var(--muxui-semantic-typography-text-l-font-size); line-height: var(--muxui-semantic-typography-text-l-line-height); }
+:where(.muxui-text--body-md) { font-size: var(--muxui-semantic-typography-text-m-font-size); line-height: var(--muxui-semantic-typography-text-m-line-height); }
+:where(.muxui-text--body-sm) { font-size: var(--muxui-semantic-typography-text-s-font-size); line-height: var(--muxui-semantic-typography-text-s-line-height); }
+:where(.muxui-text--body-xs) { font-size: var(--muxui-semantic-typography-text-xs-font-size); line-height: var(--muxui-semantic-typography-text-xs-line-height); }
 
 :where(.muxui-text--mono-lg, .muxui-text--mono-md, .muxui-text--mono-sm, .muxui-text--mono-xs) {
   color: var(--muxui-semantic-typography-mono-color, var(--muxui-semantic-content-default));
   font-family: var(--muxui-semantic-typography-mono-font-family);
   font-weight: var(--muxui-semantic-typography-mono-font-weight);
-  line-height: var(--muxui-semantic-typography-mono-line-height);
   letter-spacing: var(--muxui-semantic-typography-mono-letter-spacing);
 }
-:where(.muxui-text--mono-lg) { font-size: var(--muxui-semantic-typography-mono-l-font-size); }
-:where(.muxui-text--mono-md) { font-size: var(--muxui-semantic-typography-mono-m-font-size); }
-:where(.muxui-text--mono-sm) { font-size: var(--muxui-semantic-typography-mono-s-font-size); }
-:where(.muxui-text--mono-xs) { font-size: var(--muxui-semantic-typography-mono-xs-font-size); }
+:where(.muxui-text--mono-lg) { font-size: var(--muxui-semantic-typography-mono-l-font-size); line-height: var(--muxui-semantic-typography-mono-l-line-height); }
+:where(.muxui-text--mono-md) { font-size: var(--muxui-semantic-typography-mono-m-font-size); line-height: var(--muxui-semantic-typography-mono-m-line-height); }
+:where(.muxui-text--mono-sm) { font-size: var(--muxui-semantic-typography-mono-s-font-size); line-height: var(--muxui-semantic-typography-mono-s-line-height); }
+:where(.muxui-text--mono-xs) { font-size: var(--muxui-semantic-typography-mono-xs-font-size); line-height: var(--muxui-semantic-typography-mono-xs-line-height); }
 
 :where(.muxui-text--expressive) {
   font-family: var(--muxui-semantic-typography-expressive-font-family);
@@ -509,13 +510,12 @@
   color: var(--muxui-semantic-typography-text-color, var(--muxui-semantic-content-default));
   font-family: var(--muxui-semantic-typography-expressive-font-family);
   font-weight: var(--muxui-semantic-typography-text-font-weight);
-  line-height: var(--muxui-semantic-typography-text-line-height);
   letter-spacing: var(--muxui-semantic-typography-text-letter-spacing);
 }
-:where(.muxui-text--expressive-lg) { font-size: var(--muxui-semantic-typography-text-l-font-size); }
-:where(.muxui-text--expressive-md) { font-size: var(--muxui-semantic-typography-text-m-font-size); }
-:where(.muxui-text--expressive-sm) { font-size: var(--muxui-semantic-typography-text-s-font-size); }
-:where(.muxui-text--expressive-xs) { font-size: var(--muxui-semantic-typography-text-xs-font-size); }
+:where(.muxui-text--expressive-lg) { font-size: var(--muxui-semantic-typography-text-l-font-size); line-height: var(--muxui-semantic-typography-text-l-line-height); }
+:where(.muxui-text--expressive-md) { font-size: var(--muxui-semantic-typography-text-m-font-size); line-height: var(--muxui-semantic-typography-text-m-line-height); }
+:where(.muxui-text--expressive-sm) { font-size: var(--muxui-semantic-typography-text-s-font-size); line-height: var(--muxui-semantic-typography-text-s-line-height); }
+:where(.muxui-text--expressive-xs) { font-size: var(--muxui-semantic-typography-text-xs-font-size); line-height: var(--muxui-semantic-typography-text-xs-line-height); }
 
 /* Block hosts (p, div, h1-h6) keep their display; inline hosts become
    inline-block so overflow clips, aligned so the clipped box keeps the line. */
@@ -597,6 +597,7 @@
   color: var(--muxui-field-color);
   font-family: var(--muxui-field-font-family);
   font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
 }
 
 /* Text-bearing controls use a minimum target. Their vertical padding is
@@ -781,7 +782,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-field-label-font-size);
   font-weight: var(--muxui-field-label-font-weight);
-  line-height: var(--muxui-semantic-typography-label-line-height);
+  line-height: var(--muxui-field-label-line-height);
   cursor: default;
 }
 
@@ -802,7 +803,7 @@
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-field-label-font-size);
   font-weight: var(--muxui-field-label-font-weight);
-  line-height: var(--muxui-semantic-typography-label-line-height);
+  line-height: var(--muxui-field-label-line-height);
   cursor: default;
 }
 :where(.muxui-text-field, .muxui-search-field, .muxui-number-field, .muxui-date-field, .muxui-date-picker, .muxui-date-range-picker, .muxui-time-field, .muxui-combo-box, .muxui-select, .muxui-autocomplete, .muxui-color-field, .muxui-token-field, .muxui-color-area__field, .muxui-color-slider, .muxui-color-wheel, .muxui-radio-group)[data-muxui-state-disabled] .muxui-field-label {
@@ -864,7 +865,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: var(--muxui-semantic-typography-label-line-height);
+  line-height: var(--muxui-semantic-typography-small-line-height);
   color: var(--muxui-semantic-content-default);
   cursor: default;
   margin-bottom: 0;
@@ -887,6 +888,7 @@
   color: var(--muxui-semantic-content-muted);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
+  line-height: var(--muxui-semantic-typography-small-line-height);
   text-align: right;
 }
 
@@ -899,6 +901,7 @@
   display: block;
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
+  line-height: var(--muxui-semantic-typography-small-line-height);
   font-weight: var(--muxui-semantic-typography-control-weight);
   color: var(--muxui-semantic-content-default);
 }
@@ -957,7 +960,7 @@
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-group-label-font-size);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
-  line-height: var(--muxui-semantic-typography-compact-line-height);
+  line-height: var(--muxui-group-label-line-height);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   cursor: default;
@@ -980,7 +983,7 @@
   color: var(--muxui-item-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-item-font-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-item-line-height);
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
   cursor: pointer;
   outline: none;
@@ -1020,14 +1023,14 @@
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
 }
 
 .muxui-field-description {
   color: var(--muxui-field-description-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-small-line-height);
 }
 
 :where(
@@ -1043,14 +1046,14 @@
   color: var(--muxui-field-description-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-text-s-line-height);
 }
 
 .muxui-field-error {
   color: var(--muxui-field-error-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-small-line-height);
 }
 
 :where(
@@ -1066,7 +1069,7 @@
   color: var(--muxui-field-error-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-text-s-font-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-text-s-line-height);
 }
 
 .muxui-date-input,
@@ -1123,7 +1126,7 @@
   overflow: visible;
   color: var(--muxui-semantic-content-strong);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   flex: 0 0 auto;
 }
 
@@ -1169,7 +1172,7 @@
   color: var(--muxui-semantic-content-strong);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   outline: 1px solid var(--muxui-field-border-color);
   outline-offset: -1px;
 }
@@ -1338,7 +1341,7 @@
   box-sizing: content-box;
   flex-direction: column;
   gap: var(--muxui-semantic-layout-control-content-gap);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-semantic-typography-text-m-line-height);
   color: var(--muxui-semantic-content-strong);
   padding: var(--muxui-semantic-layout-inset-medium);
   background: var(--muxui-semantic-surface-raised);
@@ -1358,6 +1361,7 @@
   padding: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-tiny);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-tiny-size);
+  line-height: var(--muxui-semantic-typography-tiny-line-height);
   font-weight: var(--muxui-semantic-typography-control-weight);
   color: var(--muxui-semantic-content-muted);
 }
@@ -1376,6 +1380,7 @@
   cursor: pointer;
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-small-size);
+  line-height: var(--muxui-semantic-typography-small-line-height);
   color: var(--muxui-semantic-content-strong);
   transition:
     background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing),
@@ -1514,7 +1519,7 @@
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-modal-title-font-size);
   font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: var(--muxui-semantic-typography-label-line-height);
+  line-height: var(--muxui-modal-title-line-height);
 }
 
 :where(
@@ -1528,7 +1533,7 @@
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-modal-title-font-size);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
-  line-height: var(--muxui-semantic-typography-label-line-height);
+  line-height: var(--muxui-modal-title-line-height);
 }
 
 /* CommandPalette inherits its dialog text scale. This double-class reset is
@@ -1557,7 +1562,7 @@
   color: var(--muxui-modal-description-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-modal-description-font-size);
-  line-height: var(--muxui-semantic-typography-text-line-height);
+  line-height: var(--muxui-modal-description-line-height);
 }
 
 :where(
@@ -1646,6 +1651,7 @@
   color: var(--muxui-progress-label-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
   font-size: var(--muxui-semantic-typography-body-size);
+  line-height: var(--muxui-semantic-typography-body-line-height);
   font-weight: var(--muxui-semantic-typography-control-weight);
 }
 

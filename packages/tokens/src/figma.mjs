@@ -339,21 +339,22 @@ export function compileFigmaExport({ source }) {
     const ids = {
       fontFamily: `${prefix}-font-family`,
       fontWeight: `${prefix}-font-weight`,
-      lineHeight: `${prefix}-line-height`,
+      lineHeight: undefined, // Each size has its own fixed line height, set below.
       letterSpacing: `${prefix}-letter-spacing`,
     };
     for (const size of roles.get(role).sort((a, b) => sizeOrder.indexOf(b) - sizeOrder.indexOf(a))) {
       const sizeId = `${prefix}-${size}-font-size`;
+      ids.lineHeight = `${prefix}-${size}-line-height`;
       const family = firstFontFamily(baseGraph.tokens[ids.fontFamily].value);
       const weight = baseGraph.tokens[ids.fontWeight]?.value ?? 400;
-      const lineHeight = baseGraph.tokens[ids.lineHeight]?.value;
+      const lineHeight = baseGraph.tokens[ids.lineHeight];
       const spacing = letterSpacing(baseGraph.tokens[ids.letterSpacing]?.value ?? 'normal');
       const bindings = {};
       for (const [field, tokenId] of [['fontSize', sizeId], ['fontWeight', ids.fontWeight]]) {
         if (variableIds.has(tokenId)) bindings[field] = tokenId;
       }
       note(ids.fontFamily, 'text-style-font-family-unbound', `Text styles use the first family (${family}) as a literal; the CSS font stack is not a Figma family name.`);
-      if (lineHeight !== undefined) note(ids.lineHeight, 'text-style-line-height-unbound', 'Text styles use a percent line height; Figma binds line height to pixel values only.');
+      if (lineHeight !== undefined) note(ids.lineHeight, 'text-style-line-height-unbound', 'Text styles use a literal pixel line height; only font size and weight are bound to variables.');
       if (spacing) note(ids.letterSpacing, 'text-style-letter-spacing-unbound', 'Text styles use a literal letter spacing; Figma cannot bind a string variable to letter spacing.');
       else note(ids.letterSpacing, 'text-style-letter-spacing-unsupported', 'The letter-spacing value has no Figma equivalent; text styles use 0%.');
       for (const [field, tokenId] of [['fontSize', sizeId], ...Object.entries(ids)]) {
@@ -367,7 +368,7 @@ export function compileFigmaExport({ source }) {
         description: `Mux typography role ${role}, size ${size}.\n\nMux tokens: ${[sizeId, ...Object.values(ids)].join(', ')}`,
         fontName: { family, style: FONT_STYLES[weight] ?? 'Regular' },
         fontSize: dimensionPx(baseGraph.tokens[sizeId]),
-        lineHeight: lineHeight === undefined ? { unit: 'AUTO' } : { unit: 'PERCENT', value: round(lineHeight * 100) },
+        lineHeight: lineHeight === undefined ? { unit: 'AUTO' } : { unit: 'PIXELS', value: dimensionPx(lineHeight) },
         letterSpacing: spacing ?? { unit: 'PERCENT', value: 0 },
         bindings,
       });

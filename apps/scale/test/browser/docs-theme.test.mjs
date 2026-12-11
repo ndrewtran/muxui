@@ -351,7 +351,7 @@ test('docs Scale applies one validated theme across shell, islands and portals',
       namedColor: '#663399',
       curvature: 0,
       additionalOverrides: {
-        'semantic.typography.display-line-height': { type: 'number', unit: 'unitless', value: 1.25 },
+        'semantic.typography.display-m-line-height': { type: 'dimension', unit: 'px', value: 60 },
         'semantic.typography.display-font-weight': { type: 'number', unit: 'unitless', value: 700 },
       },
     }, { slug: 'embedded-import' });
@@ -375,13 +375,7 @@ test('docs Scale applies one validated theme across shell, islands and portals',
     assert.notEqual(importedHeading.lineHeight, defaultHeading.lineHeight);
     assert.equal(importedHeading.fontWeight, '700');
     assert.match(importedHeading.fontFamily, /Inter/u);
-    const headingLineHeight = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement);
-      const heading = getComputedStyle(document.querySelector('.mux-page-title h1'));
-      const expected = Number(root.getPropertyValue('--muxui-semantic-typography-display-line-height').trim());
-      return Number.parseFloat(heading.lineHeight) / Number.parseFloat(heading.fontSize) - expected;
-    });
-    assert.ok(Math.abs(headingLineHeight) < 0.01, `heading line-height does not use display role: ${headingLineHeight}`);
+    assert.equal(importedHeading.lineHeight, '60px', 'heading line-height uses the display role');
     const pagination = page.locator('.pagination-links a').first();
     await pagination.waitFor();
     const paginationStyles = await pagination.evaluate((node) => {
