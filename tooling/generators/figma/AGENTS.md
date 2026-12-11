@@ -10,18 +10,20 @@ anatomy records, the comparison with the library and the transport.
   shared by a group of records live in `src/anatomy/shared/`, which is not
   scanned.
 - `test/parity.test.mjs` compares the generator's plan with the checked-in
-  library snapshot, `test/fixtures/library-structure.json`. A difference
-  stands only through `src/library-exceptions/<group>.mjs` (family, field, set for
-  the list fields, the exact `library` and `generator` values, reason,
-  follow-up issue); that will be, once `PARITY_ENFORCED` is on, the only way
-  Figma leads React.
+  library snapshot, `test/fixtures/library-structure.json`, and
+  `test/value-parity.test.mjs` measures each set's default variant and
+  compares its root layout and every own layer's bound variables with the
+  snapshot's (`src/library-values.mjs`). A difference stands only through
+  `src/library-exceptions/<group>.mjs` (family, field, set, the exact
+  `library` and `generator` values, reason, follow-up issue); that will be,
+  once `PARITY_ENFORCED` and `VALUE_PARITY_ENFORCED` are on, the only way
+  Figma leads React. Each group file holds only its group's families
+  (`src/library-exceptions/groups.mjs`), so record lanes never share one.
 - The snapshot is public: no node ids, file key or sample text. The reducer
   copies layout, bindings and mode summaries from explicit field lists and
   throws on any other field; add a field only if it carries no text, id or
   key. `test/library-snapshot.test.mjs` checks every key by position and
   every string for ids, keys, links, addresses, card numbers and sample text.
-  `layout` and `bindings` are not compared yet: they are kept for value
-  parity, which a later change adds.
 - Repeated set names are numbered by page order (`<name> [2]`). Foundations
   helpers sharing a name add their size and their position among namesakes
   (`Icon / muxui-icon@24 [3]`). A swap default the export cannot tie to one
@@ -52,8 +54,11 @@ anatomy records, the comparison with the library and the transport.
   `MUXUI_FIGMA_SANDBOX_FILE_KEY`; never write a file key in this repository.
 - Not enforced yet: `EVERY_FAMILY_HAS_A_RECORD` in `test/anatomy.test.mjs`
   turns the missing-record count from a todo into a failure, and
-  `PARITY_ENFORCED` in `test/parity.test.mjs` does the same for differences
-  in families that have a record. Flip each when the records are complete.
+  `PARITY_ENFORCED` in `test/parity.test.mjs` and `VALUE_PARITY_ENFORCED` in
+  `test/value-parity.test.mjs` do the same for differences in families that
+  have a record. Flip each when the records are complete. A record whose
+  default variant cannot be measured (a part's selector matches nothing)
+  fails value parity already.
 - `pnpm check --package @muxui/figma` runs the tests; the Chrome measurement
   tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
   plan | batch <n|all> [--out <folder>]`) never writes to Figma; `batch`

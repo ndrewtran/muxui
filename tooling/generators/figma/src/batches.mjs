@@ -79,6 +79,9 @@ const fail = (code, message) => {
   throw new Error(`MUXUI_FIGMA_COMPONENTS_${code}: ${message}`);
 };
 
+/** Token id to Figma variable name, `<collection>/<variable>`, as the library and its snapshot name bindings. */
+export const variableNames = (exported) => Object.fromEntries(Object.entries(figmaTokenMap(exported)).map(([token, { collection, name }]) => [token, `${collection}/${name}`]));
+
 /**
  * The spec in the applier's terms: tags from escaped keys, Figma names for
  * tokens and styles, resolved instance targets and slot content, sets in
@@ -90,7 +93,7 @@ export function figmaPlan(spec, exported) {
   if (exported.provenance.exportDigest !== spec.provenance.tokenExportDigest) {
     fail('TOKEN_EXPORT', 'the token export is not the one the spec was compiled against');
   }
-  const variables = Object.fromEntries(Object.entries(figmaTokenMap(exported)).map(([token, { collection, name }]) => [token, `${collection}/${name}`]));
+  const variables = variableNames(exported);
   const textStyles = new Map(exported.textStyles.map(({ id, name }) => [id, name]));
   const effectStyles = new Map(exported.effectStyles.map(({ tokenId, name }) => [tokenId, name]));
   const collections = new Map(exported.collections.map(({ name, modes }) => [name, modes]));

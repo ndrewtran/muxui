@@ -1,10 +1,11 @@
 /*
  * Differences between the generator and the Figma library that are accepted
  * for now. Figma may lead React: each exception names the family, the
- * compared field (as `compareStructure` names it, for example
- * `componentProperty:Label`), the set (by `setKey`: `<name> [2]` for a
- * repeated name; required for the list fields `instances`, `modes` and
- * `propertyReferences`),
+ * compared field (as `compareStructure` or `compareValues` names it, for
+ * example `componentProperty:Label` or `layout.gap`), the set (by `setKey`:
+ * `<name> [2]` for a repeated name; required for the list fields
+ * `instances`, `modes`, `propertyReferences`, for `defaultVariant` and for
+ * every value field),
  * the `library` and `generator` values it accepts (as the difference reports
  * them, null when absent), why the difference stands, and the GitHub issue
  * that brings React (or the record) into line. Nothing else excuses a
@@ -41,8 +42,12 @@ export function exceptionFileProblems(files = exceptionFiles) {
   });
 }
 
-const STRUCTURE_FIELD = /^(?:set|private|kind|variantCount|instances|modes|propertyReferences|variantProperties\.order|variantProperty:.+|componentProperty:.+)$/u;
-const SET_FIELDS = /^(?:instances|modes|propertyReferences)$/u;
+const STRUCTURE_FIELD = /^(?:set|private|kind|variantCount|defaultVariant|instances|modes|propertyReferences|variantProperties\.order|variantProperty:.+|componentProperty:.+)$/u;
+const VALUE_FIELD = /^(?:layout\.(?:direction|gap|padding|sizing|width|height)|bindings(?::.+)?)$/u;
+const SET_FIELDS = /^(?:instances|modes|propertyReferences|defaultVariant|layout\..+|bindings(?::.+)?)$/u;
+
+/** Whether a field is one value parity compares; the rest are structure fields. */
+export const isValueField = (field) => VALUE_FIELD.test(field ?? '');
 
 /** Problems with an exceptions list: missing fields, or a field no comparison reports. */
 export function exceptionProblems(exceptions) {
@@ -51,7 +56,7 @@ export function exceptionProblems(exceptions) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(exception.family ?? '')) problems.push('family must be a catalog slug');
     if (exception.set !== undefined && (typeof exception.set !== 'string' || !exception.set)) problems.push('set must be a component name');
     if (exception.set === undefined && SET_FIELDS.test(exception.field ?? '')) problems.push(`${exception.field} needs a set`);
-    if (!STRUCTURE_FIELD.test(exception.field ?? '')) problems.push(`field ${exception.field} is not a compared field`);
+    if (!STRUCTURE_FIELD.test(exception.field ?? '') && !isValueField(exception.field)) problems.push(`field ${exception.field} is not a compared field`);
     for (const side of ['library', 'generator']) if (!(side in exception)) problems.push(`${side} must pin the accepted value (null when absent)`);
     if (typeof exception.reason !== 'string' || exception.reason.trim().length < 10) problems.push('reason must say why the difference stands');
     if (!Number.isInteger(exception.issue) || exception.issue < 1) problems.push('issue must be the follow-up GitHub issue number');

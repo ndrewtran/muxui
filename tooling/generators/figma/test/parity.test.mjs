@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { compileFigmaExport } from '@muxui/tokens/figma';
 import { anatomies } from '../src/anatomy/index.mjs';
 import { loadAnatomySources, repositoryRoot, resolveAnatomy } from '../src/anatomy.mjs';
 import { RECORD_GROUPS } from '../src/library-exceptions/groups.mjs';
-import { LIBRARY_EXCEPTIONS, exceptionFileProblems, exceptionProblems } from '../src/library-exceptions/index.mjs';
+import { LIBRARY_EXCEPTIONS, exceptionFileProblems, exceptionProblems, isValueField } from '../src/library-exceptions/index.mjs';
 import { applyExceptions, compareStructure, reduceLibraryExport, structureFromSets, unidentifiedReferences } from '../src/library-snapshot.mjs';
+import { compareValues, valuesFromSpec } from '../src/library-values.mjs';
+import { DEFAULT_MODE, loadTokenSource } from '../src/measure.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy } from './support.mjs';
 
 // Flip to true once the records describe the library: a family with a record then fails on any difference.
@@ -167,11 +170,13 @@ const snapshot = await readJson('library-structure.json').catch((error) => {
 
 test('the generator plans the library structure snapshot', { skip: snapshot ? false : 'no library snapshot yet (test/fixtures/library-structure.json)' }, async (t) => {
   assert.deepEqual(exceptionProblems(LIBRARY_EXCEPTIONS), []);
+  // Value exceptions belong to value-parity.test.mjs.
+  const exceptions = LIBRARY_EXCEPTIONS.filter(({ field }) => !isValueField(field));
   const resolvedSets = [];
   for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
   const plan = structureFromSets(resolvedSets);
   const families = [...new Set([...Object.keys(snapshot.families), ...Object.keys(plan.families)])].sort();
-  const { remaining, unused } = applyExceptions(compareStructure(plan, snapshot, { families }), LIBRARY_EXCEPTIONS);
+  const { remaining, unused } = applyExceptions(compareStructure(plan, snapshot, { families }), exceptions);
   assert.deepEqual(unused, []);
   // Swap defaults the export could not tie to one Foundations helper: a later export's `defaultId` resolves them.
   const unidentified = unidentifiedReferences(snapshot);
@@ -181,4 +186,48 @@ test('the generator plans the library structure snapshot', { skip: snapshot ? fa
     const pending = !PARITY_ENFORCED || !plan.families[family];
     await t.test(`${family}: ${gaps.length} differences`, { todo: pending && gaps.length > 0 }, () => assert.deepEqual(gaps, []));
   }
+});
+
+test('value parity compares the default variant\'s root layout and each own layer\'s bindings by Figma name', async () => {
+  const { source } = await loadTokenSource();
+  const exported = compileFigmaExport({ source });
+  const key = 'state=idle';
+  const text = (fills) => ({ type: 'TEXT', name: 'label', text: { style: 'text-style:text-s', fills } });
+  // Two frames share a name: their texts number across both (`item > text[1]`), as the snapshot's do; only the frame itself would be `item [2]`.
+  const node = {
+    type: 'FRAME', name: 'root', layout: { mode: 'VERTICAL' }, gap: { token: 'semantic.layout.control-gap' }, padding: { top: { value: 4 } }, width: { value: 320 },
+    fills: [{ token: 'component.button.background' }],
+    children: [
+      { type: 'FRAME', name: 'item', layout: { mode: 'NONE' }, fills: [], children: [text([{ token: 'component.button.background' }])] },
+      { type: 'FRAME', name: 'item', layout: { mode: 'NONE' }, fills: [], children: [text([])] },
+      { type: 'INSTANCE', name: 'icon', of: 'button/Button' },
+    ],
+  };
+  const resolved = { key: 'button', family: 'button', name: 'Button', defaultVariant: { key }, anatomy: { parts: [{ id: 'root' }] } };
+  const plan = valuesFromSpec({
+    resolvedSets: [resolved],
+    spec: { families: [{ family: 'button', variants: [{ key, node }] }] },
+    measurements: [{ family: 'button', variants: [{ key, parts: { root: { rect: { [DEFAULT_MODE]: { width: 300, height: 40.4 } } } } }] }],
+    exported,
+  });
+  assert.deepEqual(plan.families.button[0].layout, { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320, height: 40.4 });
+  assert.deepEqual(Object.keys(plan.families.button[0].bindings), ['', 'item > text[0]', 'item > text[1]']);
+  const paint = (bound) => ({ type: 'SOLID', bound });
+  const snapshot = { families: { button: [{
+    name: 'Button',
+    layout: { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'FIXED'], width: 320.4, height: 42 },
+    bindings: {
+      fills: [paint('Colour/component/button/background')], itemSpacing: 'Size/layout/control-gap',
+      layers: [
+        { path: ['item', 'text[0]'], node: 'TEXT', fills: [paint('Colour/content/default')], fontSize: ['Typography/typography/text-s-font-size'], textStyle: 'Text/S' },
+        { path: ['icon'], node: 'INSTANCE', fills: [paint('Colour/content/default')] },
+      ],
+    },
+  }] } };
+  assert.deepEqual(compareValues(plan, snapshot).map(({ field, library, generator }) => [field, library, generator]), [
+    ['layout.sizing', ['FIXED', 'FIXED'], ['FIXED', 'HUG']],
+    ['layout.height', 42, 40],
+    ['bindings:item > text[0]', { fills: ['Colour/content/default'], textStyle: 'Text/S' }, { fills: ['Colour/component/button/background'], textStyle: 'Text/S' }],
+    ['bindings:item > text[1]', null, { textStyle: 'Text/S' }],
+  ]);
 });

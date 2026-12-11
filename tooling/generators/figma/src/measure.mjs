@@ -459,10 +459,12 @@ const absentRoots = ({ roots, portal }) => roots.filter(({ key, selector }) => !
 /**
  * Render and measure resolved anatomies. One server serves every set; each set
  * renders into its own document, measured in slices on `parallelPages` pages.
+ * With `isolate`, a set that fails gives `{ family, error }` in its place and
+ * the others are still measured.
  * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedFamilies
- * @param {{ parallelPages?: number }} [options]
+ * @param {{ parallelPages?: number, isolate?: boolean }} [options]
  */
-export async function measureFamilies(resolvedFamilies, { parallelPages = PARALLEL_PAGES } = {}) {
+export async function measureFamilies(resolvedFamilies, { parallelPages = PARALLEL_PAGES, isolate = false } = {}) {
   if (!Number.isInteger(parallelPages) || parallelPages < 1) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGES: parallelPages must be a positive integer, not ${parallelPages}`);
   const { tokens } = await loadTokenSource();
   const pages = {};
@@ -493,6 +495,13 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
       const rendered = resolved.anatomy.portal ? slice : resolved.variants;
       const motion = hasMotionStates(resolved);
       const context = await browser.newContext({ viewport: { width: 1600, height: 1200 }, reducedMotion: motion ? 'no-preference' : 'reduce' });
+      try {
+        return await measurePage(resolved, slice, rendered, context);
+      } finally {
+        await context.close();
+      }
+    };
+    const measurePage = async (resolved, slice, rendered, context) => {
       const browserPage = await context.newPage();
       const errors = [];
       browserPage.on('pageerror', (error) => errors.push(error.message));
@@ -529,11 +538,9 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
       if (stuck) throw new Error(`MUXUI_FIGMA_COMPONENTS_SETTLE: ${resolved.key}: ${stuck.name} on the element of class ${stuck.target} is still running after 20 rounds or 5 s`);
       const measured = await measureVariants(cdp, resolved, slice, tokens, sources);
       if (errors.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGE_ERROR: ${resolved.key}: ${errors.join('\n')}`);
-      await context.close();
       return measured;
     };
-    const results = [];
-    for (const resolved of resolvedFamilies) {
+    const measureSet = async (resolved) => {
       const size = Math.ceil(resolved.variants.length / parallelPages);
       const slices = [];
       for (let start = 0; start < resolved.variants.length; start += size) slices.push(resolved.variants.slice(start, start + size));
@@ -549,7 +556,11 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
         if (glyphs[glyph] !== undefined && glyphs[glyph] !== svg) throw new Error(`MUXUI_FIGMA_COMPONENTS_GLYPH_CONFLICT: ${glyph} renders differently within ${resolved.key}`);
         glyphs[glyph] = svg;
       }
-      results.push({ family: resolved.key, modes: MODES.map(({ key }) => key), glyphs: sortKeys(glyphs), variants: measured.flatMap((slice) => slice.variants) });
+      return { family: resolved.key, modes: MODES.map(({ key }) => key), glyphs: sortKeys(glyphs), variants: measured.flatMap((slice) => slice.variants) };
+    };
+    const results = [];
+    for (const resolved of resolvedFamilies) {
+      results.push(isolate ? await measureSet(resolved).catch((error) => ({ family: resolved.key, error: error.message })) : await measureSet(resolved));
     }
     return results;
   } finally {
