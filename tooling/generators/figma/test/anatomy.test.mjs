@@ -58,6 +58,14 @@ test('anatomy validation names the family, component and field of each structura
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], parts[1], { ...parts[2], bind: ['text', 'transform'] }] })), /button\.Button\.label\.bind: only a FRAME part can bind transform/u);
 });
 
+test('a fixture may render an element after the component, and only a plain TEXT part reads its own text', () => {
+  validateAnatomyShape(withComponent(() => ({ after: { $h: 'Button', children: 'Next' } })));
+  rejects(withComponent(() => ({ after: 'Button' })), /button\.Button\.after: must be a fixture element/u);
+  const label = { id: 'label', parent: 'root', node: 'TEXT', selector: '.muxui-button__label', bind: ['text'] };
+  validateAnatomyShape(withComponent(({ parts }) => ({ parts: [...parts.filter(({ id }) => id !== 'label'), { ...label, ownText: true }] })));
+  rejects(withComponent(({ parts }) => ({ parts: [...parts, { ...content, ownText: true }] })), /content\.ownText: must be true on a TEXT part without a pseudo-element/u);
+});
+
 test('states are a grammar of generator interactions and record semantics, targets and scenarios', () => {
   const state = (states, extra = {}) => withComponent(() => ({ states: ['rest', ...states], preview: [], ...extra }));
   // Compounds are listed as segments; their name joins them.
