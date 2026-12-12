@@ -223,7 +223,8 @@ async function startStorybook(root, logFile, signal) {
 /**
  * Runs `tasks` at most `size` at a time, in order, with three constraints: tasks that share a `mutex` never overlap,
  * `ci-needs: docs-dist` tasks wait for the docs build task, and `ci-needs: storybook` tasks for the shared Storybook.
- * A task whose service failed is reported as failed without running. Resolves every result.
+ * A task whose service failed, or a Figma Chrome task without Chrome, is reported as failed without running. Resolves
+ * every result.
  */
 async function runPool(tasks, { size, root, logDir, shared, signal, onStart = () => {}, onEnd = () => {} }) {
   const results = [];
@@ -236,8 +237,10 @@ async function runPool(tasks, { size, root, logDir, shared, signal, onStart = ()
     if (task.needs.includes('docs-dist') && docsState === 'pending') return false;
     return true;
   };
+  // A Figma Chrome test skips without Chrome, which would pass vacuously.
   const blocked = (task) => (task.needs.includes('docs-dist') && docsState === 'failed' ? 'the docs build failed'
-    : task.needs.includes('storybook') && !shared.storybookUrl ? 'Storybook did not start' : null);
+    : task.needs.includes('storybook') && !shared.storybookUrl ? 'Storybook did not start'
+      : task.group === 'figma chrome' && !taskEnv(task, root, shared).MUXUI_CHROME_EXECUTABLE ? 'no MUXUI_CHROME_EXECUTABLE, so its tests would skip' : null);
   await new Promise((finish) => {
     const pump = () => {
       while (running.size < size && !signal?.aborted) {

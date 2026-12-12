@@ -54,7 +54,7 @@ unpacking the generated output and the docs build) is the composite action
 | `generate` | prints the job matrices and the consumer Node (`node src/ci-jobs.mjs matrix`), giving each WebKit entry Playwright's image as its `container`, generates every package in dependency order, fails unless the tree is still clean (`git diff --exit-code` and an empty `git status --porcelain --untracked-files=all`), and uploads the git-ignored output as one tar |
 | `build-docs` | builds the docs site once and uploads it as one tar |
 | `browser` matrix | the React and Scale browser jobs: Chromium on the runner's Chrome, Firefox from Playwright's build, which each Firefox job restores from the Actions cache (keyed on the `playwright-core` version `packages/react` pins) or installs on a miss, WebKit in Playwright's image, whose tag a test holds to the same pin |
-| `run` matrix | unit files, the named commands (type tests, the Scale build), and the Storybook files |
+| `run` matrix | unit files, the named commands (type tests, the Scale build), the Storybook files and the Figma Chrome files |
 | `run-built` matrix | the files and the docs check that read the built docs site, with `MUXUI_DOCS_DIST` set to the downloaded build |
 | `node-26-consumer` | `src/release-prepare.mjs` packs the release candidate on the toolchain's Node 24, then on `CONSUMER_NODE`, which the generate job prints, `src/release-node-consumer.mjs` installs the four tarballs with React into clean npm and pnpm projects, engine-strict, imports every entry, server-renders React, and runs `muxui --help` |
 | `check` | passes only when every other job passed |
@@ -65,7 +65,9 @@ shard), and each named command is a task. The module owns how tasks group into
 jobs (`JOB_SHAPES`): a browser job holds up to 23 files and runs them one at a
 time; a unit job (`react`, `packages`, `tooling` or `apps unit`) holds up to 54
 tasks and runs three side by side; a `storybook` job holds up to 18 and a
-`storybook served` job up to 14, one at a time. Each named command and the
+`storybook served` job up to 14, one at a time; a `figma chrome` job holds up
+to 7 Figma Chrome runs, one at a time on the runner's Chrome, and
+fails any it would run without Chrome. Each named command and the
 one file that runs alone (the catalog example types) is a job named after
 itself. No step
 assumes how many jobs a matrix holds. Each matrix job runs `node
@@ -223,8 +225,11 @@ text, so a path built at run time escapes it.
 - Each task is its own process group with a limit of twice its CI limit, at
   most two minutes (the release pack keeps its 220 s); at the limit the group
   is stopped and the task named. No task is retried.
-- The release pack, the syntax highlighter's time budget and the Figma Chrome
-  measurements run alone before the pool when selected. A selected file that
+- The release pack and the syntax highlighter's time budget run alone before
+  the pool when selected. The Figma Chrome files (`FIGMA_CHROME_FILES`, every
+  shard) take turns among themselves (the `figma-chrome` mutex) while the pool
+  runs, and fail unrun when no Chrome is named, where their tests would
+  otherwise skip and pass. A selected file that
   carries `// ci-needs: docs-dist` or `// ci-needs: storybook` gets the one
   docs build or the one Storybook the run starts.
 - A pass appends `<tree> <time> <seconds>s <scope>` to the ledger, the scope

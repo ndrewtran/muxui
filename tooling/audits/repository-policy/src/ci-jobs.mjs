@@ -57,6 +57,10 @@ export const JOB_SHAPES = Object.freeze({
   unit: { lanes: 3, perJob: 54 },
   storybook: { lanes: 1, perJob: 18 },
   storybookServed: { lanes: 1, perJob: 14 },
+  // One at a time (they share a mutex), and few enough that a job whose every task reached the 90 s limit (630 s) still
+  // ends before the deadline. Alone on this Mac under load (2026-12-12) a run took 8-64 s, 26 s on average; at 4 CPUs
+  // in Playwright's Linux image 1.5-2.2 times that. At 2.3 times, 7 runs make a job of about 7 minutes.
+  figmaChrome: { lanes: 1, perJob: 7 },
 });
 /** GitHub's cap on the jobs one matrix may expand to. */
 export const MATRIX_CAP = 256;
@@ -76,18 +80,25 @@ export const SKIPPED_TEST_FILES = Object.freeze({});
 const SINGLE_FILES = new Set([
   'packages/react/test/catalog-examples-types.test.mjs',
 ]);
-/**
- * Files a local run runs one at a time before the pool. code-block-highlight holds a time budget that failed under
- * load and passed alone. The Figma Chrome measurement reached the two-minute limit inside the pool on a busy machine
- * when it measured all of Button (64-76 s alone); it now measures a sample, about 11 s alone under load. The other
- * Figma Chrome files (the measure pages and Switch files, and value parity per record group, each shard) launch
- * Chrome and measure in four modes the same way. They run only where MUXUI_CHROME_EXECUTABLE is given, which the
- * runner sets locally and in CI (the runner's Chrome). In CI each is an ordinary task.
- */
-const FIGMA_CHROME_FILES = ['measure-browser', 'measure-pages', 'measure-switch', 'value-parity-composites', 'value-parity-fields', 'value-parity-overlays', 'value-parity-scenarios', 'value-parity-simple-controls'];
+/** Files a local run runs one at a time before the pool. code-block-highlight holds a time budget that failed under load and passed alone. */
 const LOCAL_EXCLUSIVE_FILES = new Set([
   'packages/react/test/code-block-highlight.test.mjs',
-  ...FIGMA_CHROME_FILES.map((name) => `tooling/generators/figma/test/${name}.test.mjs`),
+]);
+/**
+ * The Figma Chrome tests: each launches Chrome and measures in four modes, and skips without MUXUI_CHROME_EXECUTABLE,
+ * which the runner sets (Playwright's headless shell locally, the runner's Chrome in CI) and refuses to run them
+ * without. They take turns (the `figma-chrome` mutex) locally while the pool runs, and in CI form the `figma chrome`
+ * group: three side by side in one unit job each took about 60 s on a hosted runner and reached their 60 s timeout.
+ */
+export const FIGMA_CHROME_FILES = new Set([
+  'tooling/generators/figma/test/measure-browser.test.mjs',
+  'tooling/generators/figma/test/measure-pages.test.mjs',
+  'tooling/generators/figma/test/measure-switch.test.mjs',
+  'tooling/generators/figma/test/value-parity-composites.test.mjs',
+  'tooling/generators/figma/test/value-parity-fields.test.mjs',
+  'tooling/generators/figma/test/value-parity-overlays.test.mjs',
+  'tooling/generators/figma/test/value-parity-scenarios.test.mjs',
+  'tooling/generators/figma/test/value-parity-simple-controls.test.mjs',
 ]);
 
 /**
@@ -196,7 +207,8 @@ export function discoverTasks(root = repositoryRoot) {
       variants.push(needs.includes('storybook')
         ? { group: 'storybook served', env: storybookEnv }
         : { group: 'storybook', env: storybookEnv, mutex: 'storybook' });
-    } else variants.push({ group: `${unitArea(path)} unit` });
+    } else if (FIGMA_CHROME_FILES.has(path)) variants.push({ group: 'figma chrome', mutex: 'figma-chrome' });
+    else variants.push({ group: `${unitArea(path)} unit` });
     for (const variant of variants) {
       for (let shard = 1; shard <= markers.shards; shard += 1) {
         const sharded = markers.shards > 1;
@@ -264,12 +276,12 @@ function groupShape(group, tasks) {
   // A task that is a job on its own stops 5 s after its own limit.
   if (first.single) return { matrix, lanes: 1, perJob: 1, deadlineMs: first.limitMs + 5_000 };
   const shape = group.startsWith('storybook served') ? JOB_SHAPES.storybookServed : group.startsWith('storybook') ? JOB_SHAPES.storybook
-    : group.startsWith('browser ') ? JOB_SHAPES.browser : JOB_SHAPES.unit;
+    : group.startsWith('browser ') ? JOB_SHAPES.browser : group === 'figma chrome' ? JOB_SHAPES.figmaChrome : JOB_SHAPES.unit;
   return { matrix, ...shape, deadlineMs: LIMITS.jobDeadline };
 }
 
 /** Groups that must never be empty: an empty list would make `node --test` run everything. */
-const REQUIRED_GROUPS = ['browser chromium', 'browser firefox', 'browser webkit', 'browser chromium-only', 'browser scale', 'react unit', 'packages unit', 'tooling unit', 'apps unit'];
+const REQUIRED_GROUPS = ['browser chromium', 'browser firefox', 'browser webkit', 'browser chromium-only', 'browser scale', 'react unit', 'packages unit', 'tooling unit', 'apps unit', 'figma chrome'];
 
 /**
  * The CI jobs: { name, group, matrix ('browser' | 'run' | 'built' | null), lanes, deadlineMs, timeout? (minutes, a
