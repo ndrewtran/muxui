@@ -688,8 +688,6 @@ const behaviourObservers = {
   // props the mounted modal was handed. The node must exist, so an unrendered backdrop cannot pass.
   'CommandPalette.backdrop': {
     dismissable: (props) => withMounted(commandPalette({ defaultOpen: true }, { backdrop: props }), () => fiberProp(document.querySelector('.muxui-command-palette__backdrop'), 'isDismissable')),
-    // Without a scrim the backdrop carries the transparent modifier.
-    scrim: (props) => withMounted(commandPalette({ defaultOpen: true }, { backdrop: props }), () => !document.querySelector('.muxui-command-palette__backdrop').classList.contains('muxui-command-palette__backdrop--transparent')),
   },
   // The translucent modifier belongs on the popup element, not on the dialog inside it that className reaches.
   'CommandPalette.popup': {
@@ -1020,7 +1018,7 @@ test('catalog defaults only behaviour shows are compared with what the renderer 
     height: [240, 300], itemHeight: [40, 32], overscan: [0, 2, 3],
     placement: ['bottom-start', 'end-top'], placeholder: ['Select an option', 'Pick one'], disabled: [false, true],
     inputLabel: ['Message', 'Prompt'], multiple: [true, false], expansionTrigger: ['row', 'chevron'], storageKey: ['muxui-color-mode', 'theme'], appearance: ['animated', 'icon'], persist: [true, false], allowDuplicates: [false, true],
-    defaultOpen: [false, true], closeOnSelect: [true, false], dismissable: [true, false], scrim: [false, true], translucent: [false, true], autoFocusFirst: [false, true],
+    defaultOpen: [false, true], closeOnSelect: [true, false], dismissable: [true, false], translucent: [false, true], autoFocusFirst: [false, true],
     showSearch: [true, false], showFooter: [true, false], required: [false, true], defaultExpanded: [true, false],
     emptyStateTitle: ['No results found', 'Nothing here'], emptyStateDescription: ['Please try a different search term.', 'Try again.'],
   };
@@ -1077,14 +1075,13 @@ test('every default CommandPalette and its parts state is compared with what the
   const api = await catalogApi('command-palette');
   assert.deepEqual(Object.keys(api.defaults), ['defaultOpen', 'size', 'closeOnSelect']);
   assert.deepEqual(Object.fromEntries(Object.entries(api.partApis).map(([part, block]) => [part, Object.keys(block.defaults)])), {
-    trigger: ['disabled'], backdrop: ['dismissable', 'scrim'], popup: ['translucent'], close: ['disabled'], content: ['autoFocusFirst'], 'search-field': ['variant'], 'clear-button': ['disabled'], item: ['disabled'], shortcut: [],
+    trigger: ['disabled'], backdrop: ['dismissable'], popup: ['translucent'], close: ['disabled'], content: ['autoFocusFirst'], 'search-field': ['variant'], 'clear-button': ['disabled'], item: ['disabled'], shortcut: [],
   });
   for (const [part, block] of Object.entries(api.partApis)) assert.deepEqual(await partProblems(types, 'CommandPalette', part, block), [], `CommandPalette.${part}`);
   const changed = (part, defaults) => partProblems(types, 'CommandPalette', part, { ...api.partApis[part], defaults: { ...api.partApis[part].defaults, ...defaults } });
   for (const part of ['trigger', 'close', 'clear-button', 'item']) assert.deepEqual(await changed(part, { disabled: true }), ['disabled: catalog true, rendered false'], `CommandPalette.${part}`);
   assert.deepEqual(await changed('search-field', { variant: 'default' }), ['variant: catalog "default", rendered "inline"']);
   assert.deepEqual(await changed('backdrop', { dismissable: false }), ['dismissable: catalog false, behaves true']);
-  assert.deepEqual(await changed('backdrop', { scrim: true }), ['scrim: catalog true, behaves false']);
   assert.deepEqual(await changed('popup', { translucent: true }), ['translucent: catalog true, behaves false']);
   assert.deepEqual(await changed('content', { autoFocusFirst: true }), ['autoFocusFirst: catalog true, behaves false']);
   assert.deepEqual(await changed('trigger', { tone: 'quiet' }), ['tone: no observer']);

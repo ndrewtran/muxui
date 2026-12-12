@@ -35,7 +35,7 @@ Letting an asynchronous command fail with nothing on screen. Without `onError`, 
 
 ## Look
 
-The palette is a dense, scrimless bar: the Backdrop covers the window without dimming it, so the page stays readable behind the results. Pass `scrim` to the Backdrop when the palette should dim the page, and `translucent` to the Popup for a blurred surface.
+The palette is a dense bar with a leading search icon. On wide screens it is scrimless: the Backdrop covers the window without dimming it, so the page stays readable behind the results. On a phone it is a full-width panel from the top of the screen and dims the page below it. Pass `scrim={false}` to the Backdrop to keep the page undimmed on phones too, `scrim` to dim it at every width, and `translucent` to the Popup for a blurred surface.
 
 - Keep each row to one line: a title and a short description, such as a domain or a path, which gives way first.
 - Name what Enter does on the focused row with ItemAction, such as Switch to tab. It replaces the row's ItemMeta while the row is focused.

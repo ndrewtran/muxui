@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+
+// On a 390 px phone the CommandPalette popup is a full-width panel from the top of the visible viewport, with a 16 px
+// input and a 16 px leading search icon. It ends above a shortened visual viewport, as an on-screen keyboard leaves, and
+// follows that viewport as it scrolls down the page. Backdrop scrim left unset paints the modal scrim there, scrim={false}
+// keeps it transparent. At a desktop width the popup stays the 12vh card, unset scrim is transparent, and the icon is 20 px.
+// Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+
+const entry = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { CommandPalette } from '/src/supplemental/command-palette.ts';
+
+const h = React.createElement;
+// ?scrim=true|false sets the Backdrop's scrim; without it the prop is unset.
+const scrim = new URLSearchParams(location.search).get('scrim');
+const rows = Array.from({ length: 20 }, (_, index) => h(CommandPalette.Item, { key: index, id: 'row-' + index, title: 'Command ' + (index + 1) }));
+createRoot(document.getElementById('root')).render(
+  h(CommandPalette.Root, { defaultOpen: true },
+    h(CommandPalette.Backdrop, { scrim: scrim === null ? undefined : scrim === 'true' }, h(CommandPalette.Popup, { 'aria-label': 'Commands' },
+      h(CommandPalette.Content, null,
+        h(CommandPalette.SearchField, null, h(CommandPalette.Input, { id: 'palette-input', placeholder: 'Search commands' })),
+        h(CommandPalette.ListBox, null, rows))))));
+`;
+
+const page = pageShell({
+  attributes: 'data-muxui-color-scheme="light"',
+  head: '<link rel="stylesheet" href="/generated/styles.css">',
+  body: '<div id="root"></div>',
+  entry: '/command-palette-phone-entry.mjs',
+});
+
+// A stand-in for window.visualViewport whose height and scroll the test sets, installed before any page script reads it,
+// as the Dialog sheet's viewport test does.
+function installViewport() {
+  const viewport = new EventTarget();
+  let height = null;
+  let offsetTop = 0;
+  Object.defineProperties(viewport, {
+    width: { get: () => document.documentElement.clientWidth },
+    height: { get: () => height ?? document.documentElement.clientHeight },
+    offsetTop: { get: () => offsetTop },
+    offsetLeft: { get: () => 0 },
+    pageTop: { get: () => offsetTop },
+    pageLeft: { get: () => 0 },
+    scale: { get: () => 1 },
+  });
+  Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => viewport });
+  window.__muxuiSetViewport = (next) => {
+    height = next.height ?? null;
+    offsetTop = next.offsetTop ?? 0;
+    viewport.dispatchEvent(new Event('resize'));
+    viewport.dispatchEvent(new Event('scroll'));
+  };
+}
+
+function readPalette(page) {
+  return page.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const icon = document.querySelector('.muxui-command-palette__search-icon');
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'var(--muxui-modal-backdrop-bg)';
+    document.body.append(probe);
+    const scrimColour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const popup = rect('.muxui-command-palette__popup');
+    return {
+      popup: { top: popup.top, left: popup.left, width: popup.width, bottom: popup.bottom, cssWidth: getComputedStyle(document.querySelector('.muxui-command-palette__popup')).width },
+      list: rect('.muxui-command-palette__listbox').bottom,
+      inputFont: getComputedStyle(document.querySelector('#palette-input')).fontSize,
+      icon: icon && { width: icon.getBoundingClientRect().width, height: icon.getBoundingClientRect().height, hidden: icon.getAttribute('aria-hidden'), first: icon === icon.parentElement.firstElementChild },
+      transform: getComputedStyle(document.querySelector('.muxui-command-palette__popup')).transform,
+      backdrop: getComputedStyle(document.querySelector('.muxui-command-palette__backdrop')).backgroundColor,
+      scrimColour,
+      viewportWidth: document.documentElement.clientWidth,
+      viewportHeight: window.innerHeight,
+    };
+  });
+}
+
+for (const engine of browserEngines()) {
+  test(`CommandPalette is a top panel on a phone and a card on a desktop in ${engine}`, { timeout: 120_000 }, async (t) => {
+    const { url, close } = await startServer({
+      entries: ['src/supplemental/command-palette.ts'],
+      pages: { '/command-palette-phone.html': page },
+      modules: { '/command-palette-phone-entry.mjs': entry },
+    });
+    let browser;
+    const open = async (viewport, query = '') => {
+      const context = await browser.newContext({ viewport, locale: 'en-US', reducedMotion: 'reduce' });
+      await context.addInitScript(installViewport);
+      const tab = await context.newPage();
+      const errors = [];
+      tab.on('pageerror', (error) => errors.push(error.message));
+      await tab.goto(`${url}/command-palette-phone.html${query}`, { waitUntil: 'load' });
+      await tab.locator('#palette-input').waitFor();
+      await awaitFontsAndFrames(tab);
+      return { tab, errors, done: async () => { await context.close(); assert.deepEqual(errors, []); } };
+    };
+    const phone = { width: 390, height: 844 };
+    try {
+      browser = await launchBrowser(engine);
+
+      await t.test('on a phone the popup spans the width from the top, with a 16 px input and icon and the scrim', async () => {
+        const { tab, done } = await open(phone);
+        const read = await readPalette(tab);
+        await done();
+        assert.deepEqual([read.popup.top, read.popup.left, read.popup.width], [0, 0, read.viewportWidth], 'a full-width panel from the top edge');
+        assert.ok(read.transform === 'none' || read.transform === 'matrix(1, 0, 0, 1, 0, 0)', `the panel rests unscaled: ${read.transform}`);
+        assert.equal(read.inputFont, '16px');
+        assert.deepEqual(read.icon, { width: 16, height: 16, hidden: 'true', first: true }, 'a decorative 16 px icon leads the field');
+        assert.notEqual(read.scrimColour, 'rgba(0, 0, 0, 0)');
+        assert.equal(read.backdrop, read.scrimColour, 'an unset scrim paints the modal scrim on a phone');
+      });
+
+      await t.test('on a phone scrim={false} keeps the backdrop transparent and scrim={true} paints it', async () => {
+        for (const [query, expected] of [['?scrim=false', 'transparent'], ['?scrim=true', 'scrim']]) {
+          const { tab, done } = await open(phone, query);
+          const read = await readPalette(tab);
+          await done();
+          assert.equal(read.backdrop, expected === 'scrim' ? read.scrimColour : 'rgba(0, 0, 0, 0)', query);
+        }
+      });
+
+      await t.test('on a phone the panel ends above a shortened visual viewport and follows it down the page', async () => {
+        const { tab, done } = await open(phone);
+        // A 400 px visible viewport, as an on-screen keyboard leaves, then the same viewport scrolled 120 px down the page.
+        const settle = (check) => tab.waitForFunction(check, null, { timeout: 3_000 }).catch(() => {});
+        await tab.evaluate(() => window.__muxuiSetViewport({ height: 400 }));
+        await settle(() => document.querySelector('.muxui-command-palette__popup').getBoundingClientRect().bottom <= 400);
+        const short = await readPalette(tab);
+        await tab.evaluate(() => window.__muxuiSetViewport({ height: 400, offsetTop: 120 }));
+        await settle(() => document.querySelector('.muxui-command-palette__popup').getBoundingClientRect().top === 120);
+        const scrolled = await readPalette(tab);
+        await done();
+        assert.ok(short.popup.bottom <= 400 - 16, `the panel ends at ${short.popup.bottom}, inside a 400 px visual viewport with a gap below`);
+        assert.ok(short.list <= short.popup.bottom + 0.5, `the list ends at ${short.list}, inside the panel ending at ${short.popup.bottom}`);
+        assert.equal(scrolled.popup.top, 120, 'the panel follows the visible viewport down the page');
+        assert.ok(scrolled.popup.bottom <= 520 - 16, `the scrolled panel ends at ${scrolled.popup.bottom}, inside the visible viewport`);
+      });
+
+      await t.test('at a desktop width the popup stays a 12vh card with an unset scrim transparent and a 20 px icon', async () => {
+        const { tab, done } = await open({ width: 1280, height: 800 });
+        const read = await readPalette(tab);
+        await done();
+        assert.equal(Math.round(read.popup.top), Math.round(read.viewportHeight * 0.12), 'the card sits 12vh down');
+        assert.equal(read.popup.cssWidth, '640px', 'the card is 40rem wide');
+        assert.equal(read.inputFont, '20px');
+        assert.deepEqual(read.icon, { width: 20, height: 20, hidden: 'true', first: true }, 'a decorative 20 px icon leads the field');
+        assert.equal(read.backdrop, 'rgba(0, 0, 0, 0)', 'an unset scrim stays transparent at a desktop width');
+      });
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+}

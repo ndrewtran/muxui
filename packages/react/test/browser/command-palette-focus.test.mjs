@@ -39,7 +39,7 @@ createRoot(document.getElementById('root')).render(h(React.Fragment, null,
   h(CommandPalette.Root, { size: params.get('size') ?? undefined, ...(closed ? { open: false, onOpenChange: () => {} } : null) },
     // WebKit on macOS skips plain buttons in sequential navigation; an explicit tabindex keeps them focusable.
     h(CommandPalette.Trigger, { id: 'palette-trigger', tabIndex: 0 }, 'Commands'),
-    params.has('bare') ? content : h(CommandPalette.Backdrop, { scrim: params.has('scrim') }, h(CommandPalette.Popup, { translucent: params.has('translucent') },
+    params.has('bare') ? content : h(CommandPalette.Backdrop, { scrim: params.has('scrim') || undefined }, h(CommandPalette.Popup, { translucent: params.has('translucent') },
       h(CommandPalette.Title, null, 'Commands'),
       h(CommandPalette.Description, null, 'Choose an action'),
       h(CommandPalette.Close, { id: 'palette-close' }),

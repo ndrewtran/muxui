@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:0907dcb625419dc593191a52f42f482f0f8bbe14e8fd5bd04d49d7ebe40bbe04 -->
+<!-- @generated-content-sha256: sha256:92623a1aadac92a7fb4c889671ead50781aed079b48db16a1e248bc4a662d7f7 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -426,7 +426,9 @@ Public parts: `root`, `label`, `input`, `clear`, `description`, `error`.
 - Shortcut is aria-hidden by default.
 - ItemAction shows its label and an Enter key cap only while its Item is focused, and hides that Item's ItemMeta meanwhile.
 - The ItemAction label joins the focused option's accessible name; the key cap is hidden from assistive technology.
-- Backdrop is transparent by default and still covers the window, so an outside press dismisses; scrim paints the modal scrim.
+- Backdrop scrim left unset paints the modal scrim only on a phone-width viewport (30rem or narrower); scrim true paints it at every width and scrim false at none. A transparent Backdrop still covers the window, so an outside press dismisses.
+- SearchField leads with a decorative search icon, as tall as the input's text, before its Input and ClearButton.
+- On a phone-width viewport the Popup is a full-width panel from the top of the visible viewport: it pads the top and side safe areas, follows the visible viewport as an on-screen keyboard scrolls it, ends above that viewport's foot, and its Input text is 16 px so iOS does not zoom it.
 - Popup translucent makes the popup a translucent, blurred surface.
 - The --muxui-command-palette-min-height custom property on the popup, unset by default, sets the popup's least height, so it keeps its height as results arrive or give way to Empty. The visual viewport height still caps it.
 - Content autoFocusFirst focuses the first enabled item while the search input has focus: when the list mounts, each time the query changes, and as items arrive, leave or are disabled, until the arrow, Home, End, Page Up or Page Down keys move the focus to another item. The palette does not move the focus on hover; an application that does ends it the same way. Enter always activates the focused item.
@@ -458,7 +460,7 @@ Public parts: `root`, `label`, `input`, `clear`, `description`, `error`.
 - Failures keep the palette open.
 - Direct runCommand callers handle its rejected promise themselves.
 
-Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `close`, `content`, `search-field`, `input`, `clear-button`, `listbox`, `section`, `section-header`, `item`, `separator`, `collection`, `item-icon`, `item-content`, `item-title`, `item-description`, `item-meta`, `item-action`, `shortcut`, `load-more-item`, `empty`, `footer`, `chips`, `chip`, `chip-remove`.
+Public parts: `root`, `trigger`, `backdrop`, `popup`, `title`, `description`, `close`, `content`, `search-field`, `search-icon`, `input`, `clear-button`, `listbox`, `section`, `section-header`, `item`, `separator`, `collection`, `item-icon`, `item-content`, `item-title`, `item-description`, `item-meta`, `item-action`, `shortcut`, `load-more-item`, `empty`, `footer`, `chips`, `chip`, `chip-remove`.
 
 ### Popover
 

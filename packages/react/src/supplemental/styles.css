@@ -678,6 +678,11 @@
   background-color: transparent;
 }
 
+/* An unset scrim: transparent here, the modal scrim on a phone-width viewport (the phone rules below). */
+.muxui-command-palette__backdrop--auto {
+  background-color: transparent;
+}
+
 .muxui-command-palette__popup--translucent {
   -webkit-backdrop-filter: blur(0.75rem) saturate(1.24);
   backdrop-filter: blur(0.75rem) saturate(1.24);
@@ -766,6 +771,15 @@
 .muxui-command-palette__search-field--inline {
   padding-block: var(--muxui-semantic-layout-inset-small);
   padding-inline: var(--muxui-semantic-layout-inset-medium);
+}
+
+/* The field's leading icon, as tall as the input's text, as MultiSelect's search icon is drawn. */
+.muxui-command-palette__search-icon {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--muxui-semantic-typography-text-l-font-size);
+  height: var(--muxui-semantic-typography-text-l-font-size);
+  color: var(--muxui-semantic-color-neutral-60);
 }
 
 /* The inline input draws no field box at rest, on hover or on focus: the hairline under the search row separates it. */
@@ -1154,6 +1168,52 @@
 :where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-command-palette__input,
 :where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-command-palette__item {
   transition: none;
+}
+
+/* On a phone-width viewport (the library's one width breakpoint), the popup is a full-width panel from the top of the
+   visible viewport, as the Dialog sheet is from its bottom: it pads the status bar and the side insets by the safe
+   area, follows iOS as it scrolls the visible viewport for an on-screen keyboard, and ends above that viewport's foot,
+   so the keyboard never covers the list and a strip of scrim stays below it to tap. It keeps the 8 px slide and fade
+   of the open and close motion, without the scale. */
+@media (max-width: 30rem) {
+  .muxui-command-palette__backdrop--auto {
+    background-color: var(--muxui-modal-backdrop-bg);
+  }
+
+  .muxui-command-palette__popup,
+  .muxui-command-palette__popup--sm,
+  .muxui-command-palette__popup--lg {
+    --muxui-command-palette-panel-height: calc(var(--visual-viewport-height, 100dvh) - max(var(--muxui-semantic-layout-inset-xlarge), env(safe-area-inset-bottom, 0px)));
+    box-sizing: border-box;
+    top: var(--muxui-command-palette-viewport-top, 0px);
+    left: 0;
+    width: 100%;
+    max-height: var(--muxui-command-palette-panel-height);
+    min-height: min(var(--muxui-command-palette-min-height, 0px), var(--muxui-command-palette-panel-height));
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    border-width: 0 0 1px;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    transform: translateY(var(--muxui-modal-y, 0px));
+  }
+
+  .muxui-command-palette__listbox {
+    max-height: none;
+    overscroll-behavior: contain;
+  }
+
+  /* 16 px, the smallest size at which iOS does not zoom a focused field, with the icon at the same size. */
+  .muxui-command-palette__input {
+    font-size: var(--muxui-semantic-typography-text-m-font-size);
+    line-height: var(--muxui-semantic-typography-text-m-line-height);
+  }
+
+  .muxui-command-palette__search-icon {
+    width: var(--muxui-semantic-typography-text-m-font-size);
+    height: var(--muxui-semantic-typography-text-m-font-size);
+  }
 }
 
 /* header-nav */
