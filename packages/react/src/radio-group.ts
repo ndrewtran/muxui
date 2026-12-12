@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ForwardRefExoticComponent, ReactNode, RefAttributes } from 'react';
+import type { ReactElement, ReactNode, RefAttributes } from 'react';
 import { FieldError as AriaFieldError } from 'react-aria-components';
 import { AriaRadio, AriaRadioGroup } from './substrate.ts';
 import { normalizeChoiceControlSize, ChoiceControlSizeContext } from './choice-context.mjs';
@@ -22,8 +22,10 @@ export type RadioOption = {
 /**
  * The props Mux UI defines for RadioGroup. The group is named by label, aria-label, or aria-labelledby,
  * and it takes no description. Its radios come from options, or from RadioField children.
+ * It is generic over its value, a string or a union of string literals, which value, defaultValue and
+ * onChange share; the catalog records it at its constraint, string. Option and RadioField values stay plain strings.
  */
-export type RadioGroupOwnProps = {
+export type RadioGroupOwnProps<T extends string = string> = {
   /** The visible label, which also names the group. Without one, the group needs an aria-label or aria-labelledby, and an empty label does not count. */
   label?: Exclude<ReactNode, null | undefined | boolean>;
   /** Shown once for the whole group, only while the group is invalid, through the invalid prop or failed native, custom, or server validation. It replaces the built-in message and never makes the group invalid by itself. */
@@ -33,11 +35,11 @@ export type RadioGroupOwnProps = {
   /** RadioField radios, when the group does not build them from options. They cannot be combined with a non-empty options. */
   children?: ReactNode;
   /** The value of the selected radio, when the caller controls it. */
-  value?: string;
+  value?: T;
   /** The value of the radio that starts selected, when the group controls itself. */
-  defaultValue?: string;
+  defaultValue?: T;
   /** Called with the value of the radio each time one is selected. A disabled or read-only group does not call it. */
-  onChange?: (value: string) => void;
+  onChange?: (value: T) => void;
   /** Disables the group and every radio in it. */
   disabled?: boolean;
   /** Makes the group read-only: its radios stay visible and focusable but cannot be changed. */
@@ -54,9 +56,13 @@ export type RadioGroupOwnProps = {
   name?: string;
 };
 
-export type RadioGroupProps = Omit<RadioGroupOwnProps, 'label'> & { className?: string } & MuxUIAccessibleName;
+export type RadioGroupProps<T extends string = string> = Omit<RadioGroupOwnProps<T>, 'label'> & { className?: string } & MuxUIAccessibleName;
 
-export const RadioGroup: ForwardRefExoticComponent<RadioGroupProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ (() => {
+export interface RadioGroupComponent {
+  <T extends string = string>(props: RadioGroupProps<T> & RefAttributes<HTMLDivElement>): ReactElement | null;
+}
+
+export const RadioGroup: RadioGroupComponent = /*#__PURE__*/ (() => {
   const component = React.forwardRef<HTMLDivElement, RadioGroupProps>(function RadioGroup({ label, errorMessage, options: suppliedOptions, children, value, defaultValue, onChange, disabled = false, readOnly = false, required = false, invalid = false, orientation = 'vertical', size = 'md', name, className, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby }, ref) {
     accessibleName({ label, ariaLabel, ariaLabelledby }, 'RadioGroup');
     // An omitted options is an empty list. The local keeps the name `options`, so a value that is not an array
@@ -115,5 +121,6 @@ export const RadioGroup: ForwardRefExoticComponent<RadioGroupProps & RefAttribut
     return React.createElement(ChoiceControlSizeContext.Provider, { value: resolvedSize }, content);
   });
   component.displayName = 'RadioGroup';
-  return component;
+  // The group runs on strings; the call signature carries the caller's value type through to onChange.
+  return component as RadioGroupComponent;
 })();
