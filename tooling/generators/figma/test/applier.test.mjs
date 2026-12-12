@@ -502,3 +502,14 @@ test('a variant over the budget is built by several scripts into the same tree, 
   };
   assert.deepEqual(JSON.parse(JSON.stringify(await build(split)).replace(/"(?:VARIABLE|[A-Z_]+):\d+"/gu, '"id"')), JSON.parse(JSON.stringify(await build(whole)).replace(/"(?:VARIABLE|[A-Z_]+):\d+"/gu, '"id"')));
 });
+
+test('a tint fill draws an overlay of its colour with its opacity bound to the opacity variable', async () => {
+  const opacity = 'color:component/taggroup/opacity/soft/default';
+  const tint = { kind: 'tint', token: 'reference.color.cyan-50', opacity, percent: 12, rule: '.muxui-button' };
+  const tinted = compileComponentSpec({ resolvedSets: [resolved], measurements: [syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && longhand === 'background-color' ? tint : undefined))], source, exported: tokenExport(source) });
+  const { figma, pages, variableId } = createFakeFigma(source);
+  assert.deepEqual((await applyAll(figma, planFor(tinted))).errors, []);
+  const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
+  const overlay = byTag(page, 'component:button/variant=primary,state=rest/root-overlay');
+  assert.deepEqual([overlay.fills[0].boundVariables.color.id, overlay.boundVariables.opacity.id], [variableId('reference.color.cyan-50'), variableId(opacity)]);
+});

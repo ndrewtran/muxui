@@ -833,8 +833,9 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
           measured.push(...await Promise.all(resolved.variants.slice(start, start + parallelPages).map((variant) => measureSlice(resolved, [variant]))));
         }
       } else {
-        // Fewer slices than pages (a set of few variants, as value parity measures): the spare pages take some of each slice's modes.
-        const groups = Math.max(1, Math.min(modes.length, Math.floor(parallelPages / slices.length)));
+        // Fewer slices than modes (a set of few variants, as value parity measures, or a machine of few cores):
+        // each slice's modes are split over up to one page per mode, so one large variant is not measured on one page.
+        const groups = Math.max(1, Math.min(modes.length, Math.floor(Math.max(parallelPages, modes.length) / slices.length)));
         const modeGroups = Array.from({ length: groups }, (_, group) => modes.filter((_, index) => index % groups === group));
         const parts = await Promise.all(slices.flatMap((slice) => modeGroups.map((group) => measureSlice(resolved, slice, group))));
         for (let start = 0; start < parts.length; start += groups) measured.push(mergeModes(parts.slice(start, start + groups), modes));

@@ -324,6 +324,7 @@ export function createFakeFigma(source, options = {}) {
       return component;
     },
     combineAsVariants(components, parent) {
+      assert.equal(new Set(components.map(({ id }) => id)).size, components.length, 'combine each component once');
       for (const component of components) {
         assert.equal(component.type, 'COMPONENT');
         assert.deepEqual(component.raw.definitions, {}, 'combine components before they have properties');

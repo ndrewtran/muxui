@@ -288,7 +288,10 @@ export async function applierNodes(figma, payload) {
         if (!set) {
           // A new set, or one removed while its components remain: combine
           // every component of this batch that no set holds.
-          var loose = ready.filter(function (entry) { return entry[0].parent.type !== 'COMPONENT_SET'; }).map(function (entry) { return entry[0]; });
+          // A variant split over pieces is ready once per piece; it is combined once.
+          var loose = ready.filter(function (entry, at) {
+            return entry[0].parent.type !== 'COMPONENT_SET' && ready.findIndex(function (other) { return other[0].id === entry[0].id; }) === at;
+          }).map(function (entry) { return entry[0]; });
           if (!loose.length) throw new Error('component set has no components to combine');
           set = figma.combineAsVariants(loose, page);
           tag(set, setSpec.id);

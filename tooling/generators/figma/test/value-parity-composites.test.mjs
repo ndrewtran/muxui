@@ -1,4 +1,4 @@
-// ci-shards: 10
+// ci-shards: 12
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VALUE_PARITY_ENFORCED, groupValueParity } from '../src/library-values.mjs';
