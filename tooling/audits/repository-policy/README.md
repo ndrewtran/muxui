@@ -70,8 +70,7 @@ one file that runs alone (the catalog example types) is a job named after
 itself. No step
 assumes how many jobs a matrix holds. Each matrix job runs `node
 src/run-ci.mjs --job "<name>"`, which runs every task in its own process group and sets every
-task's variables (Storybook audit mode, worker counts, engines, the runner's
-Chrome as `MUXUI_CHROME_EXECUTABLE`), so the job
+task's variables (Storybook audit mode, worker counts, engines), so the job
 passes it only `JOB` and, in `run-built`, `MUXUI_DOCS_DIST`; a test holds that.
 Nothing is retried.
 

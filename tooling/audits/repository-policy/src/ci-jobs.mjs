@@ -80,15 +80,14 @@ const SINGLE_FILES = new Set([
  * Files a local run runs one at a time before the pool.
  * The Figma Chrome measurement reached the two-minute limit inside the pool on a busy machine
  * when it measured all of Button (64-76 s alone); it now measures a sample, about 11 s alone under load. The Figma
- * Chrome tests run only where MUXUI_CHROME_EXECUTABLE is given, which the runner sets locally and in CI (the
- * runner's Chrome). In CI each is an ordinary task.
+ * Chrome tests run only where MUXUI_CHROME_EXECUTABLE is given, which only the local runner sets, so CI skips them.
  */
 const LOCAL_EXCLUSIVE_FILES = new Set([
   'tooling/generators/figma/test/measure-browser.test.mjs',
 ]);
 /**
- * The Figma Chrome tests take turns, in CI as locally: three side by side in a unit job each took about 60 s on a
- * hosted runner and reached their own 60 s test timeout.
+ * The Figma Chrome tests take turns, so they never load the machine together. Side by side on a hosted runner each
+ * took about 60 s and reached its own 60 s test timeout; CI skips them for now (see run-ci.mjs).
  */
 const FIGMA_CHROME_FILES = new Set([
   'tooling/generators/figma/test/measure-browser.test.mjs',
