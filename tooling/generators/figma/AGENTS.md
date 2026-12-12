@@ -9,7 +9,11 @@ anatomy records, the comparison with the library and the transport.
   it, and `src/anatomy/index.mjs` discovers records by file name. Helpers
   shared by a group of records live in `src/anatomy/shared/<group>.mjs`
   (groups in `src/library-exceptions/groups.mjs`), helpers for every group in
-  `src/anatomy/shared/common.mjs`; the folder is not scanned.
+  `src/anatomy/shared/common.mjs`; the folder is not scanned. A record's
+  fixture can render an `after` element after the component (for CSS that
+  styles a last child), a TEXT part can read only its element's own text
+  (`ownText`), and an absolute part can sit centred on its measured `left`
+  and `top` (`placement: 'centre'`); the types in `src/anatomy.mjs` say how.
 - `test/parity.test.mjs` compares the generator's plan with the checked-in
   library snapshot, `test/fixtures/library-structure.json`, and
   `test/value-parity-<group>.test.mjs` (one per record group, sharded by
@@ -24,9 +28,9 @@ anatomy records, the comparison with the library and the transport.
   A `modeConsistency` pin also governs the compile: a property that differs
   by mode where no one variable carries every mode's token binds its default
   mode's value, with a coverage note naming the pin; unpinned, `report`,
-  `plan` and `batch` fail. Value parity's mode audit reads each set's
-  default variant and a few sampled variants, so those commands, not
-  value parity, also fail a `modeConsistency` pin that pins nothing.
+  `plan` and `batch` fail. Each mode pin names the `variant` it was found
+  in. Value parity fails an unused mode pin whose variant it measured; the
+  full compile (`report`, `plan`, `batch`) judges the rest.
 - The snapshot is public: no node ids, file key or sample text. The reducer
   copies layout, bindings and mode summaries from explicit field lists and
   throws on any other field; add a field only if it carries no text, id or
@@ -68,13 +72,19 @@ anatomy records, the comparison with the library and the transport.
   same PR: `node src/cli.mjs parity <families>` prints them.
 - `pnpm check --package @muxui/figma` runs the tests (`test/check.mjs`: a
   file with a `// ci-shards: n` header runs as its n shards, three runs at a
-  time); the Chrome measurement tests need `MUXUI_CHROME_EXECUTABLE`, which
-  `pnpm verify` and CI's runner set (the runner's Chrome in CI). The CLI (`figma:components report |
+  time, the Figma Chrome files one at a time among them, each run stopped at
+  two minutes). The Chrome measurement tests need `MUXUI_CHROME_EXECUTABLE`:
+  without it they skip in `pnpm check`, while `pnpm verify` and CI, whose
+  runner sets it (the runner's Chrome in CI), fail them unrun. They are
+  `FIGMA_CHROME_FILES` in `tooling/audits/repository-policy/src/ci-jobs.mjs`,
+  which a policy test holds to every test file here that reads the variable:
+  locally they take turns, and in CI they are the `figma chrome` jobs. A new
+  shard count is set by timing each shard alone. The CLI (`figma:components report |
   plan | batch <n|all> [--out <folder>] | parity [<family>...]`) never
   writes to Figma; `parity` prints each difference no exception excuses in
   the exceptions files' shape, then the exceptions that excuse nothing and
-  the families it could not compare, and exits 1 if either list is not
-  empty; `batch`
+  the families it could not compare, and exits 1 if any of the three lists
+  is not empty; `batch`
   writes scripts to a temporary folder and prints it. Writing any Figma file needs
   Andrew's yes for that file.
 
