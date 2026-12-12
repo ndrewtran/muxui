@@ -4,7 +4,8 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // CommandPalette.Trigger draws Button's keyboard focus ring, never for the first pointer
 // click on a fresh page. The default inline CommandPalette.Input draws no field box, and the
-// default variant draws the field focus border. The Backdrop paints no scrim unless asked,
+// default variant draws the field focus border. Under reduced motion, from the media query or a
+// data-muxui-motion scope, the Input and Items have no colour transition. The Backdrop paints no scrim unless asked,
 // Popup translucent reaches the popup, and ItemAction replaces ItemMeta on the focused Item.
 // The Title starts where the Description does and ends before the Close button. The popup is as wide as its size says.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
@@ -18,25 +19,27 @@ import { CommandPalette } from '/src/supplemental/command-palette.ts';
 const h = React.createElement;
 // ?closed keeps the palette closed whatever is clicked, so a pointer click only focuses the Trigger.
 // ?scrim and ?translucent set those props; ?variant=default draws the search field's box; ?size sets the Root's size.
+// ?bare renders Content straight in the Root, with no Backdrop or Popup to reflect a reduced-motion marker.
 const params = new URLSearchParams(location.search);
 const closed = params.has('closed');
+const content = h(CommandPalette.Content, null,
+  h(CommandPalette.SearchField, { variant: params.get('variant') ?? undefined }, h(CommandPalette.Input, { id: 'palette-input', placeholder: 'Search commands' })),
+  h(CommandPalette.ListBox, null,
+    h(CommandPalette.Item, { id: 'alpha', title: 'Alpha' }),
+    h(CommandPalette.Item, { id: 'beta', textValue: 'Beta' },
+      h(CommandPalette.ItemContent, null, h(CommandPalette.ItemTitle, null, 'Beta')),
+      h(CommandPalette.ItemMeta, null, 'beta.example'),
+      h(CommandPalette.ItemAction, null, 'Switch to tab'))));
 createRoot(document.getElementById('root')).render(h(React.Fragment, null,
   h('button', { id: 'before', tabIndex: 0 }, 'Before'),
   h(CommandPalette.Root, { size: params.get('size') ?? undefined, ...(closed ? { open: false, onOpenChange: () => {} } : null) },
     // WebKit on macOS skips plain buttons in sequential navigation; an explicit tabindex keeps them focusable.
     h(CommandPalette.Trigger, { id: 'palette-trigger', tabIndex: 0 }, 'Commands'),
-    h(CommandPalette.Backdrop, { scrim: params.has('scrim') }, h(CommandPalette.Popup, { translucent: params.has('translucent') },
+    params.has('bare') ? content : h(CommandPalette.Backdrop, { scrim: params.has('scrim') }, h(CommandPalette.Popup, { translucent: params.has('translucent') },
       h(CommandPalette.Title, null, 'Commands'),
       h(CommandPalette.Description, null, 'Choose an action'),
       h(CommandPalette.Close, { id: 'palette-close' }),
-      h(CommandPalette.Content, null,
-        h(CommandPalette.SearchField, { variant: params.get('variant') ?? undefined }, h(CommandPalette.Input, { id: 'palette-input', placeholder: 'Search commands' })),
-        h(CommandPalette.ListBox, null,
-          h(CommandPalette.Item, { id: 'alpha', title: 'Alpha' }),
-          h(CommandPalette.Item, { id: 'beta', textValue: 'Beta' },
-            h(CommandPalette.ItemContent, null, h(CommandPalette.ItemTitle, null, 'Beta')),
-            h(CommandPalette.ItemMeta, null, 'beta.example'),
-            h(CommandPalette.ItemAction, null, 'Switch to tab'))))))),
+      content))),
   h(Button, { id: 'reference-button', tabIndex: 0 }, 'Reference')));
 `;
 
@@ -144,6 +147,35 @@ for (const engine of browserEngines()) {
         assert.notEqual(resting.outline, transparent, 'a resting Input keeps the field border');
         assert.notEqual(resting.outline, focused.outline);
         await page.close();
+      });
+
+      // Every listed transition duration, as seconds, for the Input and the first Item.
+      const readDurations = (page) => page.evaluate(() => Object.fromEntries(['#palette-input', '.muxui-command-palette__item'].map((selector) => [
+        selector, getComputedStyle(document.querySelector(selector)).transitionDuration.split(',').map((value) => Number.parseFloat(value)),
+      ])));
+      const openPalette = async (page, { bare = false, setup } = {}) => {
+        await page.goto(`${url}/command-palette.html${bare ? '?bare' : ''}`, { waitUntil: 'load' });
+        if (setup) await page.evaluate(setup);
+        if (!bare) await page.locator('#palette-trigger').click();
+        await page.locator('#palette-input').waitFor();
+        return readDurations(page);
+      };
+      const moving = (durations) => Object.values(durations).every((list) => list.some((value) => value > 0));
+      const still = (durations) => Object.values(durations).every((list) => list.every((value) => value === 0));
+
+      await t.test('the Input and Items change colour at once under reduced motion', async () => {
+        const full = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US', reducedMotion: 'no-preference' });
+        const animated = await openPalette(full);
+        assert.ok(moving(animated), `with full motion the Input and Item transition: ${JSON.stringify(animated)}`);
+        const scoped = await openPalette(full, { bare: true, setup: () => { document.documentElement.dataset.muxuiMotion = 'reduced'; } });
+        assert.ok(still(scoped), `a reduced data-muxui-motion scope stops them: ${JSON.stringify(scoped)}`);
+        await full.close();
+        const reduced = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US', reducedMotion: 'reduce' });
+        for (const bare of [false, true]) {
+          const system = await openPalette(reduced, { bare });
+          assert.ok(still(system), `prefers-reduced-motion stops them ${bare ? 'without' : 'inside'} the overlay: ${JSON.stringify(system)}`);
+        }
+        await reduced.close();
       });
 
       // The popup is portalled out of the Root, so the width each size sets must be on the popup itself.

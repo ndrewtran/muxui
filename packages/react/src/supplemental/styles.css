@@ -1127,6 +1127,19 @@
   gap: var(--muxui-semantic-layout-tight-gap);
 }
 
+/* Under reduced motion the Input and Items change colour at once, with or without an overlay's reduced marker. */
+@media (prefers-reduced-motion: reduce) {
+  .muxui-command-palette__input,
+  .muxui-command-palette__item {
+    transition: none;
+  }
+}
+
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-command-palette__input,
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) .muxui-command-palette__item {
+  transition: none;
+}
+
 /* header-nav */
 .muxui-header-nav {
   display: flex;
