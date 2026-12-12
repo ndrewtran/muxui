@@ -181,8 +181,18 @@ class EmphasisTokenizer extends Tokenizer {
   override reflink(src: string, links: Parameters<Tokenizer['reflink']>[1]) { return this.#bracketed(() => super.reflink(src, links)); }
 }
 
+// A table cell as the renderer reads it: only its inline tokens.
+export type MarkdownCell = { tokens?: MarkdownToken[] };
+// A token as the renderer reads it: the fields it reads, each optional because the renderer checks it before use.
+// Every token the parser produces fits, as its own token union is closed shapes plus an open one; this type, not the
+// parser's, is what the module declares, so its declaration names no dependency.
+export type MarkdownToken = {
+  type: string; raw?: string; text?: string; escaped?: boolean; href?: string; autolink?: boolean; lang?: string; depth?: number; ordered?: boolean; start?: number | ''; loose?: boolean;
+  tokens?: MarkdownToken[]; items?: MarkdownToken[]; header?: MarkdownCell[]; rows?: MarkdownCell[][];
+};
+
 /** The tokens of `source`, read as the Markdown component reads them. */
-export function lexMarkdown(source: string): Token[] {
+export function lexMarkdown(source: string): MarkdownToken[] {
   const tokenizer = new EmphasisTokenizer();
   const lexer = new EmphasisLexer({ ...LEXER_OPTIONS, tokenizer });
   // The parser's own emphasis never opens. Its rule, set by the lexer, is replaced rather than its tokenizer method, as

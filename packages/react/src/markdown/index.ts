@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ForwardRefExoticComponent, HTMLAttributes, ReactElement, ReactNode, RefAttributes } from 'react';
 import { decodeNumeric, lexMarkdown } from './markdown-lexer.ts';
+import type { MarkdownCell, MarkdownToken } from './markdown-lexer.ts';
 
 // Annotated `: number`: inferred, each would be declared as its literal, narrower than the type consumers have.
 /** Longest accepted source, in UTF-16 code units. */
@@ -42,14 +43,6 @@ type MarkdownOwnProps = {
 
 export type MarkdownProps = HTMLAttributes<HTMLDivElement> & MarkdownOwnProps;
 
-// A table cell as the renderer reads it: only its inline tokens.
-type MarkdownCell = { tokens?: MarkdownToken[] };
-// A marked token as the renderer reads it: the fields it reads, each optional because the renderer checks it
-// before use. Every token marked produces fits, as its own Token union is closed shapes plus an open one.
-type MarkdownToken = {
-  type: string; raw?: string; text?: string; escaped?: boolean; href?: string; autolink?: boolean; lang?: string; depth?: number; ordered?: boolean; start?: number | ''; loose?: boolean;
-  tokens?: MarkdownToken[]; items?: MarkdownToken[]; header?: MarkdownCell[]; rows?: MarkdownCell[][];
-};
 // One rendered inline piece: text, or an element.
 type Piece = string | ReactElement;
 
