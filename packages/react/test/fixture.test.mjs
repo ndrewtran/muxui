@@ -275,7 +275,8 @@ const markupValues = {
     if (text !== undefined) return text.size;
     const circle = doc.querySelector('.muxui-progress-circle');
     if (circle !== null) return ['sm', 'lg'].find((size) => circle.classList.contains(`muxui-progress-circle--${size}`)) ?? 'md';
-    return doc.querySelector('[data-muxui-size]')?.getAttribute('data-muxui-size');
+    // A part's scope may be the sized element itself, as Menu.Trigger's button is.
+    return (doc.matches?.('[data-muxui-size]') ? doc : doc.querySelector('[data-muxui-size]'))?.getAttribute('data-muxui-size');
   },
   // ButtonGroup's resolved role, which is presentation unless it carries a name.
   role: (doc) => doc.querySelector('[role]')?.getAttribute('role'),

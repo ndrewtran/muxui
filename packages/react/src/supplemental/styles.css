@@ -431,24 +431,24 @@
 }
 
 
-/* The indicator's width, its two borders and the gap, so the text starts under the label's. Engines draw the 1.5px
-   borders 1px wide, except WebKit at 2x, which keeps 1.5px and leaves the description 1px left of the label. */
+/* The indicator's width, border included, and the button's gap, so the text starts under the label's. */
 .muxui-checkbox-field__description,
 .muxui-checkbox-field__error {
-  margin-left: calc(1.25rem + 2px + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1.25rem + 2 * var(--muxui-semantic-layout-control-gap));
 }
 
 .muxui-checkbox-field--sm .muxui-checkbox-field__description,
 .muxui-checkbox-field--sm .muxui-checkbox-field__error {
-  margin-left: calc(1rem + 2px + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1rem + 2 * var(--muxui-semantic-layout-control-gap));
 }
 
 
 
+/* Twice the control gap, 8px, so the 4px focus ring around the indicator stays 4px clear of the label. */
 .muxui-checkbox-field__button {
   display: inline-flex;
   align-items: center;
-  gap: var(--muxui-semantic-layout-control-gap);
+  gap: calc(2 * var(--muxui-semantic-layout-control-gap));
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
   cursor: pointer;
   outline: none;
@@ -2107,6 +2107,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
   width: 1rem;
   height: 1rem;
   border: 1.5px solid var(--muxui-semantic-color-neutral-30);
@@ -2430,24 +2431,24 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 
-/* The indicator's width, its two borders and the gap, so the text starts under the label's. Engines draw the 1.5px
-   borders 1px wide, except WebKit at 2x, which keeps 1.5px and leaves the description 1px left of the label. */
+/* The indicator's width, border included, and the button's gap, so the text starts under the label's. */
 .muxui-radio-field__description,
 .muxui-radio-field__error {
-  margin-left: calc(1.25rem + 2px + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1.25rem + 2 * var(--muxui-semantic-layout-control-gap));
 }
 
 .muxui-radio-field--sm .muxui-radio-field__description,
 .muxui-radio-field--sm .muxui-radio-field__error {
-  margin-left: calc(var(--muxui-semantic-layout-icon-size) + 2px + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(var(--muxui-semantic-layout-icon-size) + 2 * var(--muxui-semantic-layout-control-gap));
 }
 
 
 
+/* Twice the control gap, 8px, so the 4px focus ring around the indicator stays 4px clear of the label. */
 .muxui-radio-field__button {
   display: inline-flex;
   align-items: center;
-  gap: var(--muxui-semantic-layout-control-gap);
+  gap: calc(2 * var(--muxui-semantic-layout-control-gap));
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
   cursor: pointer;
   outline: none;
@@ -2456,7 +2457,9 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 
+/* The border sits inside the size, so the box is exactly 20px (16px small) in every engine. */
 .muxui-radio-field__indicator {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
