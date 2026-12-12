@@ -26,8 +26,8 @@ async function inSlot(work) {
  * The work one run of `calls` does in a process of its own: the blocks of the source beside `module` that run, plus
  * what the built-in methods they call cost by `linear-work-child.mjs`'s table, and the methods that table does not
  * name. Each call is `[exportName, ...arguments]`, or `[exportName]` to take the previous call's result. `slices` names
- * methods charged as a constant, such as `String.prototype.substring` where code cuts what it read off a long string,
- * which the engine makes as a slice in constant time rather than a copy.
+ * string methods to charge as a constant, `String.prototype.substring`, `slice` or `substr` only, where code cuts what
+ * it read off a flat source, which the engine makes as a slice rather than a copy; see `linear-work-child.mjs`.
  */
 export function countWork(module, calls, { slices = [] } = {}) {
   return new Promise((resolve, reject) => {

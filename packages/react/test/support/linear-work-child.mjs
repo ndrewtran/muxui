@@ -9,6 +9,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { prefixPattern } from './pattern-shapes.mjs';
 
 const { module, calls, slices = [] } = JSON.parse(readFileSync(0, 'utf8'));
+// The string methods a run may charge as a constant: the engine makes a long substring of a flat string as a slice of
+// it, so cutting what was read off a source costs nothing to copy, as the parser does. It copies a string made by
+// concatenation (a cons string) first, so this is only for code that slices a flat source.
+const SLICES = ['String.prototype.substring', 'String.prototype.slice', 'String.prototype.substr'];
+const other = slices.filter((name) => !SLICES.includes(name));
+if (other.length > 0) throw new Error(`slices may name only ${SLICES.join(', ')}, not ${other.join(', ')}`);
 // Scripts carry their real path, as the loader resolves links.
 const source = pathToFileURL(`${realpathSync(fileURLToPath(new URL('./', module)))}/`).href;
 const session = new Session();

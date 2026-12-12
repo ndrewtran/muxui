@@ -75,6 +75,10 @@ test('the work count passes linear work and fails quadratic work of every kind i
     // A sticky search that fails costs the text it could still have matched: here all of it.
     const [shorter, longer] = await Promise.all([400, 800].map((size) => countWork(module, [['sticky', 'a'.repeat(size)]])));
     assert.equal(longer.charged - shorter.charged, 400);
+    // A run may charge only the string slicing methods as a constant.
+    const [whole, sliced] = await Promise.all([[], ['String.prototype.slice']].map((slices) => countWork(module, [['copies', 'a'.repeat(400)]], { slices })));
+    assert.ok(sliced.charged < whole.charged);
+    await assert.rejects(countWork(module, [['loop', 'a']], { slices: ['Array.prototype.slice'] }), /slices may name only .*, not Array\.prototype\.slice/u);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

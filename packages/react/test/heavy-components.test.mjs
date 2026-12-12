@@ -70,8 +70,10 @@ test('Markdown reads emphasis in work linear in its source, also with many opene
   // time, so it is not charged as a copy. Stock marked scanned ahead from every opener and took seconds on these at
   // 9,000 characters. Emphasis nested ever deeper still costs more than linear work, as each level copies its text, and
   // a deep enough nesting ends in MARKDOWN_PARSER_FAILED as it did before; the depth limit bounds what renders, so that
-  // is left out here.
-  await Promise.all([' *a _a', ' *a**', 'a*a', '**~~a~~*b*c**d '].map((unit) => assertLinearWork(JSON.stringify(unit), MARKDOWN_LEXER, (size) => [['lexMarkdown', unit.repeat(size)]], 300, {
+  // is left out here. A unit with a space before a token other than text, such as `*a <i> `, cannot be counted so: the
+  // parser's line-break rule, anchored at the space, is charged for each failed try as a scan of the rest of the text,
+  // on main as here. Nor can `*a<i>b`, for the parser's String.prototype.slice when it masks a tag.
+  await Promise.all([' *a _a', ' *a**', 'a*a', '**~~a~~*b*c**d ', '*a[b](https://e/)c', '*a`c`b', '[*a*](u)b', '\\*a*b'].map((unit) => assertLinearWork(JSON.stringify(unit), MARKDOWN_LEXER, (size) => [['lexMarkdown', unit.repeat(size)]], 300, {
     slices: ['String.prototype.substring'],
     log: (line) => context.diagnostic(line),
   })));
