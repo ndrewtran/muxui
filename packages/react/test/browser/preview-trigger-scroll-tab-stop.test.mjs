@@ -60,9 +60,11 @@ async function openCard(page, query = '') {
   await awaitFontsAndFrames(page);
   await page.evaluate(() => document.querySelector('#before').focus());
   await page.keyboard.press('Tab');
+  // Opacity can reach 1 before the entry motion's transform ends; a layout read before then sees a line mid-move.
   await page.waitForFunction(() => {
     const card = document.querySelector('.muxui-preview-trigger');
-    return card && document.activeElement?.id === 'trigger' && Number(getComputedStyle(card).opacity) >= 0.9999;
+    return card && document.activeElement?.id === 'trigger' && Number(getComputedStyle(card).opacity) >= 0.9999
+      && card.getAnimations({ subtree: true }).every((animation) => animation.playState !== 'running');
   }, undefined, WAIT);
   await awaitFontsAndFrames(page);
 }
