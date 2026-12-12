@@ -74,12 +74,12 @@ anatomy records, the comparison with the library and the transport.
   file with a `// ci-shards: n` header runs as its n shards, three runs at a
   time, the Figma Chrome files one at a time among them, each run stopped at
   two minutes). The Chrome measurement tests need `MUXUI_CHROME_EXECUTABLE`:
-  without it they skip in `pnpm check`, while `pnpm verify` and CI, whose
-  runner sets it (the runner's Chrome in CI), fail them unrun. They are
-  `FIGMA_CHROME_FILES` in `tooling/audits/repository-policy/src/ci-jobs.mjs`,
-  which a policy test holds to every test file here that reads the variable:
-  locally they take turns, and in CI they are the `figma chrome` jobs. A new
-  shard count is set by timing each shard alone. The CLI (`figma:components report |
+  without it they skip in `pnpm check`, while `pnpm verify`, which sets it,
+  fails them unrun. They are `FIGMA_CHROME_FILES` in
+  `tooling/audits/repository-policy/src/ci-jobs.mjs`, which a policy test
+  holds to every test file here that reads the variable: locally they take
+  turns, and CI leaves them out until `FIGMA_CHROME_IN_CI` gives them jobs of
+  their own. Set a shard count by timing each shard alone. The CLI (`figma:components report |
   plan | batch <n|all> [--out <folder>] | parity [<family>...]`) never
   writes to Figma; `parity` prints each difference no exception excuses in
   the exceptions files' shape, then the exceptions that excuse nothing and
