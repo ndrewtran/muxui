@@ -1107,9 +1107,11 @@
 .muxui-radio-group__radio.muxui-radio-group__radio--sm { --muxui-control-target-size: var(--muxui-control-size-sm); }
 .muxui-radio-group__radio.muxui-radio-group__radio--lg { --muxui-control-target-size: var(--muxui-control-size-lg); }
 
+/* The border sits inside the size, so the box is exactly 20px (16px small) in every engine. */
 .muxui-radio-group__indicator {
   --muxui-component-radio-dot-size: 0.5rem;
 
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;

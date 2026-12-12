@@ -22,9 +22,15 @@ for (const engine of browserEngines()) {
             const row = document.body.appendChild(document.createElement('div'));
             row.setAttribute('role', 'row');
             let key = 0;
-            const timer = setInterval(() => row.setAttribute('data-key', String(key++)), 20);
+            let active = true;
+            const change = () => row.setAttribute('data-key', String(key++));
+            // Change on every frame as well as on the timer: a fast frame rate otherwise sees six quiet frames between ticks.
+            const timer = setInterval(change, 20);
+            const everyFrame = () => { if (active) { change(); requestAnimationFrame(everyFrame); } };
+            requestAnimationFrame(everyFrame);
             const started = performance.now();
             const failure = await window.__settled({ giveUp: 600 }).then(() => null, (error) => error.message);
+            active = false;
             clearInterval(timer);
             row.remove();
             return { failure, after: Math.round(performance.now() - started) };
