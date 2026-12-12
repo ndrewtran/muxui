@@ -619,10 +619,11 @@ const kinds = (kind: StateKind, list: readonly string[]): Record<string, StateCl
 
 /**
  * How each catalog state name relates to the contract: `state` is a boolean state, `enum` an enumerated state
- * and value, `prop` a reflected prop, `status` a status a family writes for its own lifecycle (data-muxui-<name>, not
- * a state React Aria drives), `derived` a state computed from others (a missing state, a value range, a lifecycle
- * phase, with no attribute of its own). A prop value or mode, such as a size, a variant, a colour scheme or a viewport,
- * is not a state, so no record lists one. A name used for two meanings (`collapsed`) takes the one with an attribute today. Every name is settled: `unresolved` remains a kind only so a new catalog
+ * and value, `prop` a run-time condition Mux reflects as a prop attribute (streaming, an activity's status, a detected
+ * card type), `status` a status a family writes for its own lifecycle (data-muxui-<name>, not a state React Aria drives),
+ * `derived` a state computed from others (a missing state, a value range, a lifecycle phase, with no attribute of its
+ * own). A fixed prop value or mode, such as a size, a variant, a colour scheme or a viewport, is not a state, and no
+ * record lists one. A name used for two meanings (`collapsed`) takes the one with an attribute today. Every name is settled: `unresolved` remains a kind only so a new catalog
  * state cannot pass without a reason and the PR that settles it.
  *
  * It lives beside the part map because the styling reference derives each family's state rows from both, and a change to
