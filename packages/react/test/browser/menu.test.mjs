@@ -7,7 +7,7 @@ import { pollUntil, warmUpServer } from './grid-list-probes.mjs';
 
 // Menu.Trigger draws Button's keyboard focus ring from the focus tokens, in place of the
 // browser's own outline, and draws none at rest or after a pointer click, including the
-// first click on a fresh page. An open Menu closes on Tab and Shift+Tab and lets focus move on
+// first click on a fresh page; in a Toolbar it draws as the Toolbar's own Buttons. An open Menu closes on Tab and Shift+Tab and lets focus move on
 // from its trigger, however it was opened, with a submenu open, and past a disabled fieldset,
 // a positive tabindex or a radio group; Escape still returns focus to the trigger. Runs in
 // every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs). The popup's placement and geometry fall back to the values
@@ -152,6 +152,28 @@ for (const engine of browserEngines()) {
         assert.notEqual(ring.outlineStyle, 'auto', "the browser's own outline gives way to the ring");
         await tab.keyboard.press('Tab');
         assert.equal((await paint(tab.locator('#reference-button'))).boxShadow, ring.boxShadow, 'the ring is the Button ring');
+        assert.deepEqual(errors, []);
+        await tab.close();
+      });
+
+      await t.test('a trigger in a Toolbar draws as the Toolbar\'s own Buttons, at rest and with keyboard focus', async () => {
+        const { tab, errors } = await open('?toolbar');
+        const look = (selector) => tab.locator(selector).evaluate(async (node) => {
+          await Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+          const style = getComputedStyle(node);
+          return {
+            height: node.getBoundingClientRect().height, background: style.backgroundColor, color: style.color, radius: style.borderRadius,
+            padding: style.padding, font: `${style.fontWeight} ${style.fontSize} ${style.lineHeight}`, shadow: style.boxShadow,
+          };
+        });
+        assert.deepEqual(await look('#menu-trigger'), await look('#toolbar-first'), 'at rest');
+        await tab.locator('#before').focus();
+        await tab.keyboard.press('Tab');
+        await tab.locator('#toolbar-first').focus();
+        const ring = await look('#toolbar-first');
+        await tab.locator('#menu-trigger').focus();
+        assert.deepEqual(await look('#menu-trigger'), ring, 'with keyboard focus');
+        assert.notEqual(ring.shadow, 'none');
         assert.deepEqual(errors, []);
         await tab.close();
       });
