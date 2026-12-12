@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:81082ce755b2f84e136fc1f872b5e0a5a531b14d16d08de14011d414da8cbcf2 -->
+<!-- @generated-content-sha256: sha256:0626aa0a5559843aa33b9c38640bcddd3ec948d623d1ea361b0952ab3742c683 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -287,7 +287,7 @@ These contracts are projected from the component bindings in the canonical catal
 - Menu.Popup accepts placement, offset, crossOffset, shouldFlip, containerPadding, anchorRef, and modal. Placement uses top, bottom, start, end, or a logical alignment such as bottom-start or end-top. Geometry numbers must be finite, containerPadding and delay must be nonnegative. Without a placement, a top-level popup opens at bottom-start and a popup inside a Menu.Submenu opens beside its item at end-top.
 - For context coordinates, position a consumer-owned element at the desired point and pass its element ref as anchorRef while controlling Menu.Root open. modal=false allows outside content to remain accessible.
 - Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled. The trigger also carries Button's classes and data-muxui-variant and data-muxui-size, and an icon-only trigger IconButton's.
-- Trigger refs target native buttons and preserve native handlers. Root, Popup, List, and Item refs target divs; Section and Header refs target section/header elements; Separator refs target an hr; Shortcut refs target a span.
+- Trigger refs target native buttons and preserve native handlers, as Button's do; the trigger takes onActivate in place of onClick. Root, Popup, List, and Item refs target divs; Section and Header refs target section/header elements; Separator refs target an hr; Shortcut refs target a span.
 
 Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `shortcut`, `submenu`, `section`, `header`, `separator`.
 

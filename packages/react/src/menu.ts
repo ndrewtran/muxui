@@ -82,7 +82,8 @@ type MenuTriggerForms =
   | { iconOnly?: never }
   | (Pick<MenuTriggerOwnProps, 'iconOnly'> & { iconOnly: true } & ({ 'aria-label': string; 'aria-labelledby'?: string } | { 'aria-label'?: string; 'aria-labelledby': string }));
 
-export type MenuTriggerProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & Omit<MenuTriggerOwnProps, 'iconOnly'> & MenuTriggerForms;
+// As ButtonProps, it takes onActivate in place of onClick, which Button does not forward.
+export type MenuTriggerProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled' | 'onClick'> & Omit<MenuTriggerOwnProps, 'iconOnly'> & MenuTriggerForms;
 
 /** The props Mux UI defines for Menu.Popup. Every other attribute of a div passes through to the popup. */
 export type MenuPopupOwnProps = {

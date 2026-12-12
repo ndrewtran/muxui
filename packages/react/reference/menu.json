@@ -215,7 +215,7 @@
           "natives": [
             {
               "type": "React.ButtonHTMLAttributes<HTMLButtonElement>",
-              "omit": ["disabled"]
+              "omit": ["disabled", "onClick"]
             }
           ],
           "alternatives": [
@@ -1039,7 +1039,7 @@
         { "entry": ".", "name": "MenuTriggerProps" }
       ],
       "owner": "menu",
-      "text": "type MenuTriggerProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & Omit<MenuTriggerOwnProps, 'iconOnly'> & MenuTriggerForms;",
+      "text": "type MenuTriggerProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'disabled' | 'onClick'> & Omit<MenuTriggerOwnProps, 'iconOnly'> & MenuTriggerForms;",
       "refs": ["menu#MenuTriggerOwnProps", "menu#MenuTriggerForms"]
     },
     {
