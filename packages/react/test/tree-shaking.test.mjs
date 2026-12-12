@@ -198,11 +198,11 @@ test('a bundle that uses ListBox keeps its own module, the collection item helpe
   assert.deepEqual((await bundledModules('ListBox', 'index.mjs')).sort(), kept);
 });
 
-// Menu keeps its own module, the item helpers it normalizes with, the trigger it renders, the shared class and name helper,
-// and its menu and popup motion. Through the barrel or the index, a bundle keeps exactly these package modules and no
+// Menu keeps its own module, the item helpers it normalizes with, the Button and IconButton its trigger renders, the shared
+// class and name helper, and its menu and popup motion. Through the barrel or the index, a bundle keeps exactly these package modules and no
 // other family's, which the three contexts and the geometry constant at the module's top level must not change.
 test('a bundle that uses Menu keeps its own module, the collection helpers, and the menu and popup motion modules', async () => {
-  const kept = ['collection-items.js', 'collection-trigger.js', 'control-utils.js', 'menu-motion.mjs', 'menu.js', 'motion-components.mjs', 'motion-geometry.mjs', 'motion.mjs', 'overlay-positioning.mjs', 'popover-motion.mjs', 'styling-contract.js', 'substrate.js'];
+  const kept = ['button.js', 'collection-items.js', 'control-utils.js', 'icon-button.js', 'menu-motion.mjs', 'menu.js', 'motion-components.mjs', 'motion-geometry.mjs', 'motion.mjs', 'overlay-positioning.mjs', 'popover-motion.mjs', 'styling-contract.js', 'substrate.js'];
   assert.deepEqual((await bundledModules('Menu', 'collections.mjs')).sort(), kept);
   assert.deepEqual((await bundledModules('Menu', 'index.mjs')).sort(), kept);
 });
