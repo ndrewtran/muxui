@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:92623a1aadac92a7fb4c889671ead50781aed079b48db16a1e248bc4a662d7f7 -->
+<!-- @generated-content-sha256: sha256:ae45d772881ec8db4d7c765774faab178fa983db17f1614fbc047444e09b5e65 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -409,7 +409,8 @@ Public parts: `root`, `label`, `input`, `clear`, `description`, `error`.
 ### CommandPalette
 
 - Search and collection navigation preserve React Aria keyboard semantics.
-- Escape closes the palette.
+- Escape closes the palette. Inside SearchField, Escape first clears a non-empty query and closes the palette only once the query is empty.
+- Phones have no Escape key and the browser's own search clear button is hidden, so add ClearButton to SearchField where touch input matters.
 - closeOnSelect controls whether activating an item closes the palette.
 - Trigger, Backdrop, Popup, Close, Input, ListBox, and Item throw outside Root, because they read its context; Root renders without any of them.
 - Input is a native input. It takes value, defaultValue, onChange, and keyboard, paste, composition, and selection handlers.
@@ -418,7 +419,7 @@ Public parts: `root`, `label`, `input`, `clear`, `description`, `error`.
 - Content keeps the application's filtering and ordering, and has no inputValue prop.
 - The optional useCommandPalette hook manages reusable command data.
 - Applications may compose loading content, Empty, Footer, and custom Item content.
-- Empty is a polite, atomic status region (role status). Keep one Empty mounted and change its text, such as from loading text to the no-match message.
+- Empty is a polite, atomic status region (role status). Keep one Empty mounted and change its text, such as from loading text to the no-match message; with no text it takes no space.
 - Enter during IME composition, or cancelled by Input onKeyDown, does not activate a command.
 - Input defaults autoFocus to true when the palette opens.
 - Collection takes items and a render function that returns an Item or Section element for each, and adds no element or class of its own.
@@ -430,7 +431,7 @@ Public parts: `root`, `label`, `input`, `clear`, `description`, `error`.
 - SearchField leads with a decorative search icon, as tall as the input's text, before its Input and ClearButton.
 - On a phone-width viewport the Popup is a full-width panel from the top of the visible viewport: it pads the top and side safe areas, follows the visible viewport as an on-screen keyboard scrolls it, ends above that viewport's foot, and its Input text is 16 px so iOS does not zoom it.
 - Popup translucent makes the popup a translucent, blurred surface.
-- The --muxui-command-palette-min-height custom property on the popup, unset by default, sets the popup's least height, so it keeps its height as results arrive or give way to Empty. The visual viewport height still caps it.
+- The --muxui-command-palette-min-height custom property, unset by default, sets the palette's least height, so it keeps its height as results arrive or give way to Empty. Set it through Popup's style or className, which reach the dialog inside the popup, or on any ancestor. The visual viewport height still caps it.
 - Content autoFocusFirst focuses the first enabled item while the search input has focus: when the list mounts, each time the query changes, and as items arrive, leave or are disabled, until the arrow, Home, End, Page Up or Page Down keys move the focus to another item. The palette does not move the focus on hover; an application that does ends it the same way. Enter always activates the focused item.
 - LoadMoreItem is a presentational div that loads nothing and tracks no scrolling, so the application owns pagination.
 - Chips, Chip, and ChipRemove are structural: they change neither the query nor the results.

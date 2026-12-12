@@ -17,7 +17,8 @@ Use CommandPalette for keyboard-first search and activation of application comma
 - Group commands under short nouns, such as Help and Workspace.
 - Keep the search placeholder short, such as Search commands. On a 390 px phone the input's text is 16 px and about 320 px wide after the search icon, which fits about 40 characters.
 - Make the empty message say that nothing matched, such as No matching commands.
-- While results load, show loading text, such as Loading commands, in Empty. Empty is a polite status region, so keep one Empty mounted and change its text from the loading text to the no-match message.
+- While results load, show loading text, such as Loading commands, in Empty. Empty is a polite status region, so keep one Empty mounted and change its text from the loading text to the no-match message. With no text it takes no space.
+- Inside SearchField, Escape clears a non-empty query first and closes the palette once the query is empty. Phones have no Escape key, so add CommandPalette.ClearButton to the SearchField where touch input matters.
 
 ## Commands that take time
 
@@ -35,7 +36,7 @@ Letting an asynchronous command fail with nothing on screen. Without `onError`, 
 
 ## Look
 
-The palette is a dense bar with a leading search icon. On wide screens it is scrimless: the Backdrop covers the window without dimming it, so the page stays readable behind the results. On a phone it is a full-width panel from the top of the screen and dims the page below it. Pass `scrim={false}` to the Backdrop to keep the page undimmed on phones too, `scrim` to dim it at every width, and `translucent` to the Popup for a blurred surface.
+The palette is a dense bar. SearchField draws a search icon before its input. On wide screens it is scrimless: the Backdrop covers the window without dimming it, so the page stays readable behind the results. On a phone it is a full-width panel from the top of the screen and dims the page below it. Pass `scrim={false}` to the Backdrop to keep the page undimmed on phones too, `scrim` to dim it at every width, and `translucent` to the Popup for a blurred surface.
 
 - Keep each row to one line: a title and a short description, such as a domain or a path, which gives way first.
 - Name what Enter does on the focused row with ItemAction, such as Switch to tab. It replaces the row's ItemMeta while the row is focused.
