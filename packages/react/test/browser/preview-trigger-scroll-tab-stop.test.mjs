@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { contrastRatio } from '../support/contrast.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { clearPadding, readLayout, readPaddingRows, systemColors } from './ring-band-support.mjs';
 
 // A preview card whose text scrolls and holds nothing Tab can reach puts a Tab stop on its content, which Tab from the
 // trigger reaches, so the keyboard can scroll it; the card then shows the Popover's inset ring in its text colour, and
@@ -166,6 +167,22 @@ for (const engine of browserEngines()) {
       }
     });
 
+    await t.test('scrolled part-way, the text passes under a band in the card colour and never crosses the ring, and no line moves', async () => {
+      const tab = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+      for (const scheme of ['light', 'dark']) {
+        await withPage(async (page) => {
+          await openCard(page, `scheme=${scheme}`);
+          await waitForStop(page, '0');
+          const ringless = await readLayout(page, '.muxui-preview-trigger');
+          await page.keyboard.press(tab);
+          await page.waitForFunction((selector) => document.activeElement === document.querySelector(selector), content, WAIT);
+          assert.deepEqual(await readLayout(page, '.muxui-preview-trigger'), ringless, `${scheme} page`);
+          const rows = await readPaddingRows(page, '.muxui-preview-trigger', 30);
+          assert.deepEqual(rows, { scrolled: 30, top: clearPadding(rows.top.length), bottom: clearPadding(rows.bottom.length) }, `${scheme} page`);
+        });
+      }
+    });
+
     // React Aria's focus scope sends Tab and Shift+Tab from the card to the controls around the trigger; WebKit's Option+Tab
     // on macOS, which the scope leaves alone, follows the document order instead. Either way focus reaches a control.
     for (const back of [false, true]) {
@@ -208,7 +225,7 @@ for (const engine of browserEngines()) {
       assert.equal(await isOpen(page), true, 'the card is still open');
     }));
 
-    await t.test('the ring is Highlight under forced colours', { skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, () => withPage(async (page) => {
+    await t.test('the ring is Highlight under forced colours, the band included', { skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, () => withPage(async (page) => {
       await openCard(page);
       await waitForStop(page, '0');
       await page.keyboard.press('Tab');
@@ -223,6 +240,10 @@ for (const engine of browserEngines()) {
         return { outline: { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor }, highlight };
       });
       assert.deepEqual(outline, { style: 'solid', width: '2px', color: highlight });
+      // The band over the text is Canvas and keeps the ring's top and bottom in Highlight.
+      const system = await systemColors(page, ['Canvas', 'Highlight']);
+      const rows = await readPaddingRows(page, '.muxui-preview-trigger', 30, { surface: [system.Canvas], ring: [system.Highlight] });
+      assert.deepEqual(rows, { scrolled: 30, top: clearPadding(rows.top.length), bottom: clearPadding(rows.bottom.length) });
     }, { forcedColors: 'active' }));
 
     await t.test('a pointer press on the text draws no ring', () => withPage(async (page) => {

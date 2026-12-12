@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { contrastRatio } from '../support/contrast.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, startServer } from './harness.mjs';
 import { ENTRY, WAIT, documentHtml, openPopover as openPopoverAt, readRingPaint, readSurface } from './overlay-tab-stop-support.mjs';
+import { clearPadding, readLayout, readPaddingRows, systemColors } from './ring-band-support.mjs';
 
 // A modal Popover takes focus on its surface when it opens. When its content scrolls and holds nothing Tab can reach,
 // that surface is also a Tab stop (axe's scrollable-region-focusable) and shows the same inset ring as a non-modal one
@@ -21,9 +22,9 @@ const openPopover = (page, query) => openPopoverAt(page, server.url, `modal=true
 
 for (const engine of browserEngines()) {
   let browser;
-  const withPage = async (body) => {
+  const withPage = async (body, options = {}) => {
     browser ??= await launchBrowser(engine);
-    const context = await browser.newContext({ viewport: { width: 1000, height: 300 } });
+    const context = await browser.newContext({ viewport: { width: 1000, height: 300 }, ...options });
     try {
       const page = await context.newPage();
       const errors = [];
@@ -57,6 +58,41 @@ for (const engine of browserEngines()) {
         });
       }
     });
+
+    await t.test('scrolled part-way, the text passes under a band in the surface colour and never crosses the ring', async () => {
+      for (const scheme of ['light', 'dark']) {
+        await withPage(async (page) => {
+          await openPopover(page, `content=text&scheme=${scheme}`);
+          const rows = await readPaddingRows(page, '.muxui-popover', 30);
+          assert.deepEqual(rows, { scrolled: 30, top: clearPadding(rows.top.length), bottom: clearPadding(rows.bottom.length) }, `${scheme} page`);
+        });
+      }
+    });
+
+    await t.test('the band moves no line: the ringed surface lays out as the ringless one', async () => {
+      const layouts = [];
+      await withPage(async (page) => {
+        await openPopover(page, 'content=text');
+        layouts.push(await readLayout(page, '.muxui-popover'));
+      });
+      await withPage(async (page) => {
+        await page.goto(`${server.url}/tab-stop.html?modal=true&content=text`, { waitUntil: 'load' });
+        await page.waitForFunction(() => document.documentElement.dataset.ready === 'true', undefined, WAIT);
+        await awaitFontsAndFrames(page);
+        await page.click('#trigger');
+        await page.waitForFunction(() => document.activeElement?.classList.contains('muxui-popover') && !document.activeElement.matches(':focus-visible'), undefined, WAIT);
+        await awaitFontsAndFrames(page);
+        layouts.push(await readLayout(page, '.muxui-popover'));
+      });
+      assert.deepEqual(layouts[0], layouts[1]);
+    });
+
+    await t.test('under forced colours the band is Canvas and keeps the ring in CanvasText', { skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, () => withPage(async (page) => {
+      await openPopover(page, 'content=text');
+      const system = await systemColors(page, ['Canvas', 'CanvasText']);
+      const rows = await readPaddingRows(page, '.muxui-popover', 30, { surface: [system.Canvas], ring: [system.CanvasText] });
+      assert.deepEqual(rows, { scrolled: 30, top: clearPadding(rows.top.length), bottom: clearPadding(rows.bottom.length) });
+    }, { forcedColors: 'active' }));
 
     await t.test('opened by a pointer press, the surface takes focus with no ring', () => withPage(async (page) => {
       await page.goto(`${server.url}/tab-stop.html?modal=true&content=text`, { waitUntil: 'load' });
