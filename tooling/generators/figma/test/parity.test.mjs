@@ -210,12 +210,12 @@ test('value parity compares the default variant\'s root layout and each own laye
     measurements: [{ family: 'button', variants: [{ key, parts: { root: { rect: { [DEFAULT_MODE]: { width: 300, height: 40.4 } } } } }] }],
     exported,
   });
-  assert.deepEqual(plan.families.button[0].layout, { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320, height: 40.4, rendered: { width: false } });
+  assert.deepEqual(plan.families.button[0].layout, { direction: 'VERTICAL', gap: 4, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320, height: 40.4, rendered: { width: false } });
   assert.deepEqual(Object.keys(plan.families.button[0].bindings), ['', 'item > text[0]', 'item > text[1]']);
   const paint = (bound) => ({ type: 'SOLID', bound });
   const snapshot = { families: { button: [{
     name: 'Button',
-    layout: { direction: 'VERTICAL', gap: 5.2, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320.4, height: 42 },
+    layout: { direction: 'VERTICAL', gap: 4, padding: [4, 0, 0, 0], sizing: ['FIXED', 'HUG'], width: 320.4, height: 42 },
     bindings: {
       fills: [paint('Colour/component/button/background')], itemSpacing: 'Size/layout/control-gap',
       layers: [
