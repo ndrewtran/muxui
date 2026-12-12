@@ -925,17 +925,30 @@
   display: inline-block;
 }
 
-/* The trigger draws the same keyboard ring as Button, from React Aria's modality-aware data-muxui-state-focus-visible alone: native :focus-visible also matches the first pointer click on a trigger that stays closed, so the browser's own outline is cleared. The transparent outline stays visible in forced colors. */
-.muxui-menu__trigger {
-  outline: none;
+/* Menu.Trigger is a Button, whose ring follows :focus-visible. A browser can match that on the first pointer click of a
+   fresh page, so the trigger draws the same ring from React Aria's keyboard focus instead. */
+.muxui-button.muxui-menu__trigger:focus-visible:not([data-muxui-state-focus-visible]) {
+  box-shadow: var(--muxui-button-shadow);
 }
 
-.muxui-menu__trigger[data-muxui-state-focus-visible] {
-  outline: 2px solid transparent;
-  outline-offset: 2px;
+.muxui-button.muxui-menu__trigger[data-muxui-state-focus-visible] {
   box-shadow:
     0 0 0 2px var(--muxui-semantic-focus-inner),
     0 0 0 4px var(--muxui-semantic-focus-ring);
+}
+
+/* Forced colours draw Button's ring as an outline, so the trigger moves that outline the same way. */
+@media (forced-colors: active) {
+  .muxui-button.muxui-menu__trigger:focus-visible:not([data-muxui-state-focus-visible]) {
+    outline: 1px solid var(--muxui-button-border);
+    outline-offset: -1px;
+  }
+
+  .muxui-button.muxui-menu__trigger[data-muxui-state-focus-visible] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
 }
 
 .muxui-menu__popup {
@@ -2843,12 +2856,15 @@
   align-items: stretch;
 }
 
-.muxui-toolbar[aria-orientation='vertical'] > .muxui-button {
+.muxui-toolbar[aria-orientation='vertical'] > .muxui-button,
+.muxui-toolbar[aria-orientation='vertical'] > :where(.muxui-menu__root) > .muxui-button {
   width: auto;
 }
 
-/* Direct button children use the compact neutral toolbar intent. */
-.muxui-toolbar > .muxui-button {
+/* Direct button children, and a Menu.Trigger in its Menu.Root, use the compact neutral toolbar intent. :where keeps the
+   trigger's selectors at the direct child's specificity, so IconButton's square sizing still wins as it does there. */
+.muxui-toolbar > .muxui-button,
+.muxui-toolbar > :where(.muxui-menu__root) > .muxui-button {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -2868,12 +2884,15 @@
   box-shadow: none;
 }
 
-.muxui-toolbar > .muxui-button:hover:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
+.muxui-toolbar > .muxui-button:hover:not([data-muxui-state-disabled], [data-muxui-state-pending]),
+.muxui-toolbar > :where(.muxui-menu__root) > .muxui-button:hover:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
   background: var(--muxui-semantic-action-neutral-background);
 }
 
 .muxui-toolbar > .muxui-button:active:not([data-muxui-state-disabled], [data-muxui-state-pending]),
-.muxui-toolbar > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
+.muxui-toolbar > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]),
+.muxui-toolbar > :where(.muxui-menu__root) > .muxui-button:active:not([data-muxui-state-disabled], [data-muxui-state-pending]),
+.muxui-toolbar > :where(.muxui-menu__root) > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
   background: var(--muxui-semantic-action-neutral-background-hover);
 }
 
@@ -3490,7 +3509,8 @@
 }
 
 @scope ([data-muxui-color-scheme]) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toolbar > .muxui-button {
+  :scope .muxui-toolbar > .muxui-button,
+  :scope .muxui-toolbar > :where(.muxui-menu__root) > .muxui-button {
     color: var(--muxui-semantic-content-label-muted);
   }
 }
@@ -3948,7 +3968,9 @@
   }
 }
 
-.muxui-toolbar > .muxui-button:focus-visible {
+/* A Menu.Trigger in a Toolbar takes the Toolbar ring from React Aria's keyboard focus, as the trigger does elsewhere. */
+.muxui-toolbar > .muxui-button:focus-visible,
+.muxui-toolbar > :where(.muxui-menu__root) > .muxui-button[data-muxui-state-focus-visible] {
   outline: none;
   box-shadow:
     0 0 0 2px var(--muxui-focus-ring-inner),

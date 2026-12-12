@@ -286,7 +286,8 @@ for (const engine of browserEngines()) {
           assert.ok(focused.width >= 2, `the outline is at least 2px wide (${focused.width}px)`);
           // Where the engine applies forced colors (it drops the shadow), the outline paints a system colour, not transparency.
           if (focused.shadow === 'none') assert.ok(!/^rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\)$/u.test(focused.color), `the outline is not transparent (${focused.color})`);
-          assert.equal((await read('.records-menu:not(:focus)')).style, 'none', 'a button at rest has no outline');
+          // At rest the row menu button keeps only Button's 1px border, which forced colors paint.
+          assert.equal((await read('.muxui-menu__trigger:not(:focus)')).width, 1, 'a button at rest has no focus outline');
           assert.deepEqual(errors, []);
         } finally {
           await context.close();

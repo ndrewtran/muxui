@@ -69,23 +69,6 @@ export function ChatPanelTabbedThreadExample() {
           block-size: 2.125rem;
         }
 
-        .chat-menu {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          inline-size: 2rem;
-          block-size: 2rem;
-          padding: 0;
-          border: 0;
-          border-radius: var(--muxui-semantic-control-radius);
-          background: transparent;
-          color: var(--muxui-semantic-content-default);
-        }
-
-        .chat-menu:hover {
-          background-color: var(--muxui-semantic-surface-hover);
-        }
-
         .chat-thread {
           display: flex;
           flex-direction: column;
@@ -140,7 +123,7 @@ export function ChatPanelTabbedThreadExample() {
             <IconButton aria-label="New chat" variant="ghost" size="sm"><Plus /></IconButton>
             <IconButton aria-label="History" variant="ghost" size="sm"><History /></IconButton>
             <Menu.Root>
-              <Menu.Trigger className="chat-menu" aria-label="More actions"><More /></Menu.Trigger>
+              <Menu.Trigger iconOnly size="sm" aria-label="More actions"><More /></Menu.Trigger>
               <Menu.Popup><Menu.List items={['Rename chat', 'Clear thread']} /></Menu.Popup>
             </Menu.Root>
           </div>
