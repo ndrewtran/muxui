@@ -360,6 +360,21 @@ test('a literal size more than 1 px from the rendered box compiles, as a mismatc
   assert.deepEqual(sizeMismatches(sized(132.6)), []);
 });
 
+test('a font size floored by max(<px>, token) is the token where the token clears the floor in every density', () => {
+  const floored = (value, tokens) => {
+    const measured = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'label' && longhand === 'font-size' ? { kind: 'expression', value, tokens, computed: '20px', rule: '.muxui-button' } : undefined));
+    const spec = compileComponentSpec({ resolvedSets: [resolved], measurements: [measured], source, exported });
+    return { text: spec.families[0].variants[0].node.children.find(({ part }) => part === 'label').text, notes: spec.coverage.button.exceptions.filter(({ part, field }) => part === 'label' && field === 'text.fontSize') };
+  };
+  // CommandPalette's input: text-l is 20 px in both densities, over the 16 px floor.
+  const clear = floored('max(16px, var(--muxui-semantic-typography-text-l-font-size))', ['semantic.typography.text-l-font-size']);
+  assert.deepEqual(clear.text.fontSize, { token: 'semantic.typography.text-l-font-size' });
+  assert.deepEqual(clear.notes.map(({ status }) => status), ['derived']);
+  // A floor above the token applies, so the size stays the computed literal.
+  const applies = floored('max(24px, var(--muxui-semantic-typography-text-l-font-size))', ['semantic.typography.text-l-font-size']);
+  assert.deepEqual([applies.text.fontSize, applies.notes.map(({ status }) => status)], [{ value: 20 }, ['literal']]);
+});
+
 test('an icon drawn at several sizes and strokes is one glyph; an instance with another stroke carries it', () => {
   const at = (size, stroke) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" class="lucide" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>`;
   assert.equal(normalizeSvg(at(12, 4)), normalizeSvg(at(16, 2)));

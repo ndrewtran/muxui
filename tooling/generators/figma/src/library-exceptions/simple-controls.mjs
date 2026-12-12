@@ -30,6 +30,7 @@ const hugPins = (family, set, direction, sizing) => [
   { family, set, field: 'layout.padding', library: null, generator: [0, 0, 0, 0], reason: HUGS, issue: 627 },
   { family, set, field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: sizing, reason: HUGS, issue: 627 },
 ];
+const INDICATOR_GAP = 'React spaces the indicator from the label by twice the control gap, 8 px, so the 4 px focus ring stays clear of the label (#630). Figma has no calc(), so the generator draws the 8 px unbound; the library still binds layout/control-gap, 4 px. Figma should take the 8 px gap.';
 const SAMPLE_WIDTH = 'The root hugs its sample text, which differs from the library\'s; the width follows whatever text a designer types.';
 const noStyle = (token, style) => `React sets this text with ${token}, which no text style binds, so the generator binds the font variables; the library uses the ${style} style. A React token change to the text style\'s tokens would remove this.`;
 const UNBOUND_HEIGHT = 'React sizes the square control with the same token on both axes; the library binds only the width and min height. Figma should bind the height.';
@@ -243,7 +244,6 @@ export default Object.freeze([
   { family: 'button', set: 'Button', field: 'bindings:muxui-button__label > text[0]', library: { fills: ['Colour/component/button/foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/button/foreground'], fontSize: 'Typography/typography/label-m-font-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.control-weight', 'Label/M'), issue: 627 },
   { family: 'checkbox', set: 'Checkbox', field: 'layout.gap', library: 9.9, generator: 12, reason: GRID, issue: 627 },
   { family: 'checkbox', set: 'Checkbox', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 627 },
-  { family: 'checkbox', set: 'Checkbox', field: 'layout.width', library: 179, generator: 75, reason: SAMPLE_WIDTH, issue: 627 },
   { family: 'switch', set: 'Switch', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 627 },
   { family: 'switch', set: 'Switch', field: 'layout.height', library: 61, generator: 60, reason: GRID, issue: 627 },
   {
@@ -272,4 +272,7 @@ export default Object.freeze([
   { family: "toggle-button", set: "ToggleButton", field: "modeConsistency:focus-outline.border-right-color", variant: "variant=quiet,size=sm,selected=true,state=idle", library: null, generator: {"light+comfortable": "semantic.content.strong", "light+compact": "semantic.content.strong", "dark+comfortable": "semantic.color.neutral-80", "dark+compact": "semantic.color.neutral-80"}, reason: TIE_FOCUS_OUTLINE, issue: 627 },
   { family: "toggle-button", set: "ToggleButton", field: "modeConsistency:focus-outline.border-bottom-color", variant: "variant=quiet,size=sm,selected=true,state=idle", library: null, generator: {"light+comfortable": "semantic.content.strong", "light+compact": "semantic.content.strong", "dark+comfortable": "semantic.color.neutral-80", "dark+compact": "semantic.color.neutral-80"}, reason: TIE_FOCUS_OUTLINE, issue: 627 },
   { family: "toggle-button", set: "ToggleButton", field: "modeConsistency:focus-outline.border-left-color", variant: "variant=quiet,size=sm,selected=true,state=idle", library: null, generator: {"light+comfortable": "semantic.content.strong", "light+compact": "semantic.content.strong", "dark+comfortable": "semantic.color.neutral-80", "dark+compact": "semantic.color.neutral-80"}, reason: TIE_FOCUS_OUTLINE, issue: 627 },
+  { family: "checkbox", set: "Checkbox", field: "layout.width", library: 179, generator: 73, reason: SAMPLE_WIDTH, issue: 627 },
+  { family: "checkbox-field", set: "CheckboxField", field: "bindings:muxui-checkbox-field__button", library: {"itemSpacing": "Size/layout/control-gap", "minHeight": "Size/control/size-md"}, generator: {"minHeight": "Size/control/size-md"}, reason: INDICATOR_GAP, issue: 627 },
+  { family: "radio-field", set: "RadioField", field: "bindings:muxui-radio-field__button", library: {"itemSpacing": "Size/layout/control-gap", "minHeight": "Size/control/size-md"}, generator: {"minHeight": "Size/control/size-md"}, reason: INDICATOR_GAP, issue: 627 },
 ]);

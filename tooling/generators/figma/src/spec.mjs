@@ -369,10 +369,21 @@ function compileSet(resolved, measured, tokens) {
       return { strokes, weights, align: offset === -outlineWidth ? 'INSIDE' : offset < 0 ? 'CENTER' : 'OUTSIDE' };
     };
 
+    // A font size floored by max(<px>, token) (CommandPalette's input, kept at least 16 px) is the token wherever the token
+    // clears the floor in both densities, as it does in the default theme; a floor that applies stays an expression.
+    const flooredSize = (part, measuredValue) => {
+      const match = measuredValue.kind === 'expression' && /^max\(\s*(\d*\.?\d+)px\s*,\s*var\(--muxui-([a-z0-9-]+)\)\s*\)$/u.exec(measuredValue.value ?? '');
+      const token = match && (measuredValue.tokens ?? []).find((id) => id.replaceAll('.', '-') === match[2]);
+      const floor = match && Number(match[1]);
+      if (!token || tokenPx(tokens, token) < floor || tokenPx({ graph: tokens.compact }, token) < floor) return measuredValue;
+      note(part, 'text.fontSize', 'derived', `CSS floors ${token} at ${floor}px, which it clears in every density, so the text takes the token.`, measuredValue.value);
+      return { kind: 'token', token, ...(measuredValue.rule ? { rule: measuredValue.rule } : {}) };
+    };
+
     const textOf = (partId, part, characters) => {
       const overlays = [];
       const fills = paint(part, 'text.fills', value(partId, 'color'), overlays);
-      const size = value(partId, 'font-size');
+      const size = flooredSize(part, value(partId, 'font-size'));
       const weight = value(partId, 'font-weight');
       const family = value(partId, 'font-family');
       const lineHeight = value(partId, 'line-height');

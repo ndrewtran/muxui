@@ -140,6 +140,8 @@ export default {
       ...framedText('description', 'margin-description', '.muxui-command-palette__description'),
       { id: 'content', parent: 'dialog', name: 'muxui-command-palette__content', node: 'FRAME', selector: '.muxui-command-palette__content', bind: ['padding', 'gap'], layout: { direction: 'VERTICAL' } },
       { id: 'search', parent: 'content', name: 'muxui-command-palette__search-field', node: 'FRAME', selector: '.muxui-command-palette__search-field', bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER' } },
+      // The field's decorative Search icon (#637), before the input.
+      { id: 'search-icon', parent: 'search', name: 'muxui-command-palette__search-icon', node: 'INSTANCE', of: 'lucide/search', selector: '.muxui-command-palette__search-icon', bind: ['size', 'text'] },
       { id: 'input', parent: 'search', name: 'muxui-command-palette__input', node: 'FRAME', selector: '.muxui-command-palette__input', bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER', centerInMinHeight: true } },
       { id: 'placeholder', parent: 'input', node: 'TEXT', selector: '.muxui-command-palette__input', pseudo: 'placeholder', bind: ['text'], when: allCommands },
       { id: 'query', parent: 'input', node: 'TEXT', selector: '.muxui-command-palette__input', bind: ['text'], when: filtered },
