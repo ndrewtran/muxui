@@ -156,7 +156,7 @@ for (const engine of browserEngines()) {
         await tab.close();
       });
 
-      await t.test('a trigger in a Toolbar draws as the Toolbar\'s own Buttons, at rest and with keyboard focus', async () => {
+      await t.test('a trigger in a Toolbar draws as the Toolbar\'s own Buttons, at rest, with keyboard focus and pressed', async () => {
         const { tab, errors } = await open('?toolbar');
         const look = (selector) => tab.locator(selector).evaluate(async (node) => {
           await Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
@@ -174,6 +174,17 @@ for (const engine of browserEngines()) {
         await tab.locator('#menu-trigger').focus();
         assert.deepEqual(await look('#menu-trigger'), ring, 'with keyboard focus');
         assert.notEqual(ring.shadow, 'none');
+        // An open trigger is pressed, and fills as a pressed Toolbar Button does.
+        await tab.keyboard.press('Enter');
+        await tab.locator('[role="menu"]').waitFor();
+        const openFill = (await look('#menu-trigger')).background;
+        await tab.keyboard.press('Escape');
+        await tab.locator('[role="menu"]').waitFor({ state: 'detached' });
+        const box = await tab.locator('#toolbar-first').boundingBox();
+        await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await tab.mouse.down();
+        assert.equal(openFill, (await look('#toolbar-first')).background, 'pressed');
+        await tab.mouse.up();
         assert.deepEqual(errors, []);
         await tab.close();
       });

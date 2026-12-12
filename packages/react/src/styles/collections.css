@@ -3515,18 +3515,14 @@
 
 @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toolbar > .muxui-button:active:not([data-muxui-state-disabled], [data-muxui-state-pending]),
-  :scope .muxui-toolbar > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]),
-  :scope .muxui-toolbar > :where(.muxui-menu__root) > .muxui-button:active:not([data-muxui-state-disabled], [data-muxui-state-pending]),
-  :scope .muxui-toolbar > :where(.muxui-menu__root) > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
+  :scope .muxui-toolbar > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
     background-color: var(--muxui-semantic-action-neutral-background-hover);
   }
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-toolbar > .muxui-button:active:not([data-muxui-state-disabled], [data-muxui-state-pending]),
-  :scope .muxui-toolbar > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]),
-  :scope .muxui-toolbar > :where(.muxui-menu__root) > .muxui-button:active:not([data-muxui-state-disabled], [data-muxui-state-pending]),
-  :scope .muxui-toolbar > :where(.muxui-menu__root) > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
+  :scope .muxui-toolbar > .muxui-button[data-muxui-state-pressed]:not([data-muxui-state-disabled], [data-muxui-state-pending]) {
     background-color: var(--muxui-semantic-action-neutral-background-hover);
   }
 }
