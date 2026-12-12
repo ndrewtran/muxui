@@ -68,6 +68,8 @@ function tokenContext(source, exported) {
   const graph = compileTokenGraph(source);
   const standIns = new Set(FIGMA_STAND_IN_KEYS);
   return {
+    // The Compact density's graph, to tell which bound lengths change with density.
+    compact: compileTokenGraph(source, { modes: { ...source.theme.defaultModes, density: 'compact' } }),
     exportDigest: exported.provenance.exportDigest,
     // Bindable variables: tokens by ID, stand-ins by key.
     variableTypes: new Map(exported.variables.filter(({ tokenId, key }) => tokenId || standIns.has(key)).map(({ tokenId, key, type }) => [tokenId ?? key, type])),
@@ -526,19 +528,27 @@ function compileSet(resolved, measured, tokens) {
       }
       if (has('size')) {
         // Figma frames are border-box; a content-box CSS size excludes the
-        // border and padding, so literal sizes add them back, a bound padding
-        // at its token's default-mode value.
+        // border and padding, so literal sizes add them back: the border the
+        // part measures, and its padding (bound or not, with or without auto
+        // layout), a bound padding at its token's default-mode value.
         // A `revert` declaration computes to the browser's value, so the computed sizing decides.
         const sizing = value(id, 'box-sizing');
         const contentBox = (sizing.computed ?? sizing.value) !== 'border-box';
-        const paddingPx = (side) => {
-          const padding = node.padding?.[side];
-          return padding?.token ? tokenPx(tokens, padding.token) : padding?.value ?? 0;
+        const measuredLength = (longhand) => {
+          const byMode = partRecord.properties[longhand];
+          if (!byMode) return undefined;
+          const measured = value(id, longhand);
+          if (measured.kind === 'token') return { token: measured.token, value: tokenPx(tokens, measured.token) };
+          return { value: lengthPx(measured.value) ?? lengthPx(measured.computed) ?? 0 };
         };
-        const extra = (axis) => {
-          const sides = axis === 'width' ? ['left', 'right'] : ['top', 'bottom'];
-          return sides.reduce((total, side) => total + (borders?.[side] ?? 0) + paddingPx(side), 0);
-        };
+        const edges = (axis) => (axis === 'width' ? ['left', 'right'] : ['top', 'bottom']).flatMap((side) => {
+          const padding = node.padding?.[side] ? { ...node.padding[side], value: node.padding[side].token ? tokenPx(tokens, node.padding[side].token) : node.padding[side].value } : measuredLength(`padding-${side}`);
+          const style = partRecord.properties[`border-${side}-style`] && value(id, `border-${side}-style`);
+          const border = borders ? { value: borders[side] ?? 0 } : style && style.value !== 'none' && style.kind !== 'none' ? measuredLength(`border-${side}-width`) : undefined;
+          return [padding, border].filter((edge) => edge?.value);
+        });
+        // A bound edge whose token changes with density: the added pixels hold in Comfortable only.
+        const densityBound = (added) => added.filter(({ token }) => token && tokenPx({ graph: tokens.compact }, token) !== tokenPx(tokens, token)).map(({ token }) => token);
         for (const [field, longhand] of [['width', 'width'], ['height', 'height'], ['minWidth', 'min-width'], ['minHeight', 'min-height']]) {
           if (layout.ignore?.[field]) {
             note(id, field, 'derived', layout.ignore[field]);
@@ -560,12 +570,22 @@ function compileSet(resolved, measured, tokens) {
             continue;
           }
           const resolvedSize = number(id, field, measuredSize);
-          const added = contentBox && resolvedSize && 'value' in resolvedSize && resolvedSize.value ? extra(/width/iu.test(field) ? 'width' : 'height') : 0;
-          if (added) {
-            note(id, field, 'derived', 'CSS sizes the content box; Figma sizes the frame, so the border and padding are added.', `+${round(added)}px`);
+          const addedEdges = contentBox && resolvedSize && (resolvedSize.token || resolvedSize.value) ? edges(/width/iu.test(field) ? 'width' : 'height') : [];
+          const added = round(addedEdges.reduce((total, edge) => total + edge.value, 0));
+          if (added && resolvedSize.token) {
+            note(id, field, 'lossy', `CSS sizes the content box with ${resolvedSize.token}; Figma binds the frame's border-box size to it, so the frame is the border and padding smaller than React's box.`, `-${added}px`);
+          } else if (added) {
+            const drifting = densityBound(addedEdges);
+            if (drifting.length) note(id, field, 'lossy', `CSS sizes the content box; Figma sizes the frame, so the border and padding are added at their Comfortable values, and ${drifting.join(', ')} change with density.`, `+${added}px`);
+            else note(id, field, 'derived', 'CSS sizes the content box; Figma sizes the frame, so the border and padding are added.', `+${added}px`);
             resolvedSize.value = round(resolvedSize.value + added);
           }
           if (resolvedSize && !('value' in resolvedSize && resolvedSize.value === 0)) node[field] = resolvedSize;
+          // A literal frame size must be the size React renders, or the arithmetic above missed an edge.
+          const rendered = partRecord.rect?.[DEFAULT_MODE]?.[field];
+          if ((field === 'width' || field === 'height') && node[field]?.value !== undefined && rendered !== undefined && !has('transform') && Math.abs(node[field].value - rendered) > 1) {
+            throw new Error(`MUXUI_FIGMA_COMPONENTS_SIZE: ${key} ${variant.key} ${id} ${field} compiles to ${node[field].value}px, but React renders ${rendered}px`);
+          }
         }
       }
       // A root without auto layout cannot hug its content, so it takes React's rendered size.

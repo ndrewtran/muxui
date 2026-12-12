@@ -8,7 +8,6 @@
  */
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { parseJsonStrict } from '@muxui/schema';
 import { compileTokenGraph } from '@muxui/tokens';
@@ -184,9 +183,11 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
    * the sum of each tint's weight times its share. It binds the colour and
    * the opacity variable that holds those alphas, as the library's composed
    * tag colours do; undefined when the mix is not of that shape, and a
-   * refusal when no one opacity variable holds the alphas.
+   * refusal when no one opacity variable holds the alphas, or when the
+   * alphas differ by mode outside a `background`, whose overlay layer alone
+   * can bind the opacity variable.
    */
-  const tintOf = (modes, values, refuse) => {
+  const tintOf = (modes, values, refuse, background) => {
     const [first] = values;
     if (!values.every(({ kind, value }) => kind === 'expression' && value === first.value)) return undefined;
     let base;
@@ -198,6 +199,7 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
       alphas[modeKey] = tint.percent;
     }
     if (typeOf(base) !== 'COLOR') return undefined;
+    if (!background && new Set(Object.values(alphas)).size > 1) return refuse('a tint whose alpha differs by mode binds its opacity variable only as a background overlay; this colour takes one opacity');
     const matches = opacityVariables.filter(({ percent }) => modes.every((modeKey) => Math.abs(percent(modeKey) - alphas[modeKey]) < 0.5));
     if (matches.length > 1) return refuse(`several opacity variables hold this tint's alphas: ${matches.map(({ ref }) => ref).join(', ')}`);
     if (!matches.length) return refuse(`no opacity variable holds this tint's alphas (${modes.map((modeKey) => `${modeKey} ${alphas[modeKey]}%`).join(', ')})`);
@@ -208,18 +210,26 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
   };
 
   const refusals = [];
+  // Only a background draws a tint as an overlay whose opacity binds the variable; a text, stroke or effect colour takes one opacity.
+  const TINT_BACKGROUNDS = new Set(['background-color', 'background-image']);
   const unify = (family, modes, variant, part, property, byMode) => {
     const values = modes.map((modeKey) => byMode[modeKey]);
-    if (values.every((value) => comparable(value) === comparable(values[0]))) return byMode;
-    if (NONE_INITIAL.has(property) && values.every(({ kind, value }) => kind === 'none' || (kind === 'literal' && value === 'none'))) {
-      return Object.fromEntries(modes.map((modeKey) => [modeKey, { kind: 'none', ...(byMode[modeKey].rule ? { rule: byMode[modeKey].rule } : {}) }]));
-    }
     const modeTokens = Object.fromEntries(modes.map((modeKey) => [modeKey, byMode[modeKey].token]));
     const refuse = (reason) => {
       refusals.push({ family, variant, part, property, modes: Object.fromEntries(modes.map((modeKey) => [modeKey, byMode[modeKey].token ?? comparable(byMode[modeKey])])), reason });
       return byMode;
     };
-    const tint = tintOf(modes, values, refuse);
+    // A shadow layer tinted with one alpha in light mode and another in dark (Tag's outline edge) draws the default mode's alpha everywhere.
+    const shadowTint = values[0].kind === 'shadow' && values[0].layers.some((_, layer) => {
+      const alphas = modes.map((modeKey) => mixTint(byMode[modeKey].layers?.[layer]?.color ?? {}, graphFor(modeKey))?.percent);
+      return alphas[0] !== undefined && alphas.some((alpha) => alpha !== alphas[0]);
+    });
+    if (shadowTint) return refuse('a shadow colour is a tint whose alpha differs by mode, and a bound effect colour takes one alpha');
+    if (values.every((value) => comparable(value) === comparable(values[0]))) return byMode;
+    if (NONE_INITIAL.has(property) && values.every(({ kind, value }) => kind === 'none' || (kind === 'literal' && value === 'none'))) {
+      return Object.fromEntries(modes.map((modeKey) => [modeKey, { kind: 'none', ...(byMode[modeKey].rule ? { rule: byMode[modeKey].rule } : {}) }]));
+    }
+    const tint = tintOf(modes, values, refuse, TINT_BACKGROUNDS.has(property));
     if (tint) return tint;
     if (!values.every(({ kind }) => kind === 'token')) return refuse('only a token in every mode can become one variable');
     const bind = (ref, alternatives = []) => Object.fromEntries(modes.map((modeKey) => {
@@ -513,7 +523,6 @@ export function pseudoText(content, at) {
  */
 async function measureVariants(cdp, resolved, variants, tokens, sources, modes) {
   const { key: setKey, anatomy } = resolved;
-  const rootPart = anatomy.parts[0];
   const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
   const query = async (nodeId, selector) => (await cdp.send('DOM.querySelector', { nodeId, selector })).nodeId;
   const html = await query(root.nodeId, 'html');
@@ -579,6 +588,14 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
     return placeholder;
   };
 
+  // Wait in the page for the transitions a change started (see settleInPage); a page error or an animation still running fails.
+  const settle = async (after) => {
+    const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', { expression: `(${settleInPage})({ rounds: 20, milliseconds: 5000 })`, awaitPromise: true, returnByValue: true });
+    if (exceptionDetails) throw new Error(`MUXUI_FIGMA_COMPONENTS_SETTLE: ${setKey} after ${after}: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
+    const stuck = result.value;
+    if (stuck) throw new Error(`MUXUI_FIGMA_COMPONENTS_SETTLE: ${setKey} after ${after}: ${stuck.name} on the element of class ${stuck.target} is still running after 20 rounds or 5 s`);
+  };
+
   // Attributes a state effect names that an element does not already carry.
   const missingAttributes = async (nodeId, attributes) => {
     const present = new Set((await cdp.send('DOM.getAttributes', { nodeId })).attributes.filter((_, index) => index % 2 === 0));
@@ -589,7 +606,7 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
     await cdp.send('DOM.setAttributeValue', { nodeId: html, name: 'data-muxui-color-scheme', value: mode.colorScheme });
     await cdp.send('DOM.setAttributeValue', { nodeId: html, name: 'data-muxui-density', value: mode.density });
     // A mode switch starts the CSS transitions on colours it changes; measure their end values.
-    await cdp.send('Runtime.evaluate', { expression: `(${settleInPage})({ rounds: 20, milliseconds: 5000 })`, awaitPromise: true });
+    await settle(`switching to ${mode.key}`);
     for (const [index, variant] of variants.entries()) {
       // A portal set's page renders one variant, whose parts may sit anywhere in the document.
       const wrapper = anatomy.portal ? root.nodeId : await query(root.nodeId, `[data-fixture="${variant.key}"]`);
@@ -611,7 +628,7 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
         added.push({ nodeId, attributes: missing });
       }
       // A forced state starts the transitions it changes (a hover fill); measure their end values.
-      if (target || added.length) await cdp.send('Runtime.evaluate', { expression: `(${settleInPage})({ rounds: 20, milliseconds: 5000 })`, awaitPromise: true });
+      if (target || added.length) await settle(`forcing ${variant.key} in ${mode.key}`);
 
       const matched = new Map();
       for (const part of anatomy.parts) {
@@ -629,8 +646,8 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
           for (const longhand of longhands) (record.properties[longhand] ??= {})[mode.key] = facts.resolutions[longhand];
           if (facts.box) (record.box ??= {})[mode.key] = facts.box;
           if (selector !== own) continue;
-          // The root's rendered size, for value parity; the audit compares only properties.
-          if (part === rootPart && !part.pseudo) (record.rect ??= {})[mode.key] = facts.rect;
+          // The rendered size: the root's for value parity, every part's for the compile's size check; the audit compares only properties.
+          if (!part.pseudo) (record.rect ??= {})[mode.key] = facts.rect;
           // A placeholder is an element; a ::before or ::after draws its content value.
           if (part.node === 'TEXT') record.text = part.pseudo && part.pseudo !== 'placeholder' ? pseudoText(facts.text, `${setKey} ${variant.key} part ${part.id} ::${part.pseudo}`) : facts.text;
           const glyph = glyphName(part, variant);
@@ -729,11 +746,20 @@ export function hasMotionStates(resolved) {
 }
 
 /**
- * Pages measured at once per set by default. Each browser context has its own
- * renderer, so the matched-styles calls run in parallel; the result is the
- * same for any count, as each page measures a contiguous slice of the variants.
+ * The locale every page renders in, whatever the machine's: date and number
+ * fixtures (Calendar's week, a DateField's segment order) depend on it.
+ * Australian English starts weeks on Monday and writes the day first, as the
+ * records assume.
  */
-const PARALLEL_PAGES = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 4)));
+export const MEASURE_LOCALE = 'en-AU';
+
+/**
+ * Pages measured at once per set by default. Each browser context has its own
+ * renderer, so the matched-styles calls run in parallel. The count is fixed,
+ * not taken from the machine's cores, so every machine slices a set's
+ * variants and modes over its pages the same way.
+ */
+const PARALLEL_PAGES = 4;
 
 /**
  * Wait in the page until every finite transition or animation has ended, for
@@ -753,7 +779,8 @@ async function settleInPage({ rounds, milliseconds }) {
   // getAnimations() brings style up to date, so a change that starts no transition returns at once.
   if (running().length === 0) return undefined;
   for (let round = 0; round < rounds && performance.now() < deadline; round += 1) {
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    // Two frames, or the deadline: a hidden page may not run frames at all.
+    await Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), new Promise((done) => setTimeout(done, Math.max(0, deadline - performance.now())))]);
     const finite = running();
     if (finite.length === 0) return undefined;
     const timeout = new Promise((done) => setTimeout(done, Math.max(0, deadline - performance.now())));
@@ -853,7 +880,7 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
     const measureSlice = async (resolved, slice, sliceModes = modes) => {
       const rendered = resolved.anatomy.portal ? slice : resolved.variants;
       const motion = hasMotionStates(resolved);
-      const context = await browser.newContext({ viewport: { width: 1600, height: 1200 }, reducedMotion: motion ? 'no-preference' : 'reduce' });
+      const context = await browser.newContext({ viewport: { width: 1600, height: 1200 }, locale: MEASURE_LOCALE, reducedMotion: motion ? 'no-preference' : 'reduce' });
       try {
         return await measurePage(resolved, slice, rendered, context, sliceModes);
       } finally {

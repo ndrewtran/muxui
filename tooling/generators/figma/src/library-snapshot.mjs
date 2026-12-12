@@ -440,10 +440,12 @@ export function compareStructure(plan, snapshot, { families = Object.keys(plan.f
  */
 export function applyExceptions(differences, exceptions) {
   const used = new Set();
-  const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+  // Sizes compare within 1 px, so a pinned size holds while the rendered one stays within a pixel of it.
+  const same = (left, right, field) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null)
+    || (/^layout\.(?:width|height)$/u.test(field) && typeof left === 'number' && typeof right === 'number' && Math.abs(left - right) <= 1);
   const remaining = differences.filter((difference) => {
     const index = exceptions.findIndex(({ family, set, field, variant, library, generator }) => family === difference.family && field === difference.field && (set === undefined || set === difference.set)
-      && (variant === undefined || variant === difference.variant) && same(library, difference.library) && same(generator, difference.generator));
+      && (variant === undefined || variant === difference.variant) && same(library, difference.library, field) && same(generator, difference.generator, field));
     if (index >= 0) used.add(index);
     return index < 0;
   });
