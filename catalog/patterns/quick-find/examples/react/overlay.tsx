@@ -69,11 +69,12 @@ export function QuickFindOverlayExample() {
                   </CommandPalette.Section>
                 ))}
               </CommandPalette.ListBox>
-              {palette.filteredCommands.length === 0 && (
-                <CommandPalette.Empty>
+              {/* One Empty stays mounted, a polite status whose content changes, so its message is announced. */}
+              <CommandPalette.Empty>
+                {palette.filteredCommands.length === 0 && (
                   <div className="find-empty"><span className="find-empty-icon"><SearchX /></span><Text variant="label">Nothing matches</Text><Text size="sm" color="muted">Try a different word</Text></div>
-                </CommandPalette.Empty>
-              )}
+                )}
+              </CommandPalette.Empty>
             </CommandPalette.Content>
           </CommandPalette.Popup>
         </CommandPalette.Backdrop>

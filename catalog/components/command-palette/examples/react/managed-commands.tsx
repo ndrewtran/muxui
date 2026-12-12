@@ -29,7 +29,8 @@ export function ManagedCommandsExample() {
                 </CommandPalette.Section>
               ))}
             </CommandPalette.ListBox>
-            {palette.filteredCommands.length === 0 && <CommandPalette.Empty>No matching commands</CommandPalette.Empty>}
+            {/* One Empty stays mounted, a polite status whose text changes, so its message is announced. */}
+            <CommandPalette.Empty>{palette.filteredCommands.length === 0 ? 'No matching commands' : null}</CommandPalette.Empty>
           </CommandPalette.Content>
         </CommandPalette.Popup>
       </CommandPalette.Backdrop>

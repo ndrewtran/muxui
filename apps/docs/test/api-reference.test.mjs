@@ -196,8 +196,10 @@ test('a derived family gives each part the defaults and events of its own partAp
 	// onActivate names the activate event on the parts whose entries list it, and on ClearButton, which takes it in its type and defines none, it names nothing.
 	for (const part of ['Trigger', 'Close', 'Item']) assert.equal(rowNamed(partNamed(palette, `CommandPalette.${part}`), 'onActivate').event, 'activate', part);
 	assert.equal(rowNamed(partNamed(palette, 'CommandPalette.ClearButton'), 'onActivate').event, undefined);
-	// scrim, translucent and autoFocusFirst are Backdrop's, Popup's and Content's own, each with its own default.
-	assert.deepEqual(rowNamed(partNamed(palette, 'CommandPalette.Backdrop'), 'scrim').default, { text: 'false', authored: false });
+	// scrim, translucent and autoFocusFirst are Backdrop's, Popup's and Content's own. scrim has no default, since left
+	// unset the viewport's width decides it; the other two each have their own.
+	const scrim = rowNamed(partNamed(palette, 'CommandPalette.Backdrop'), 'scrim');
+	assert.ok(scrim && scrim.default === undefined, 'scrim is listed with no default');
 	assert.deepEqual(rowNamed(partNamed(palette, 'CommandPalette.Popup'), 'translucent').default, { text: 'false', authored: false });
 	assert.deepEqual(rowNamed(partNamed(palette, 'CommandPalette.Content'), 'autoFocusFirst').default, { text: 'false', authored: false });
 	// A part that owns no props has no default at all.
