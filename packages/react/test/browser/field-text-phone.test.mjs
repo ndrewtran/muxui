@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { Card, Input, InputTags, NumberField, TextArea, TextField } from '../../generated/index.mjs';
+import { Card, Input, InputTags, NumberField, PromptComposer, TextArea, TextField } from '../../generated/index.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // Field text is Text/M, which a data-muxui-responsive scope makes fluid: 14 px on a phone. On a phone-width viewport,
@@ -19,6 +19,7 @@ const fixture = renderToString(h('main', { id: 'scope' },
   h(Input.Root, { size: 'lg' }, h(Input.Label, null, 'Large'), h(Input.Input, { id: 'input-lg' })),
   h(InputTags.Root, { size: 'lg', label: 'Tags', defaultValue: ['One'] }),
   h(Card.Root, null, h(Card.Body, { id: 'card-body' }, 'Body')),
+  h(PromptComposer, { onSend: () => {}, inputProps: { placeholder: 'Write a message' } }),
 ));
 
 const page = pageShell({
@@ -33,7 +34,7 @@ function readText(tab) {
     return {
       textField: read(document.querySelector('#text-input')),
       numberField: read(document.querySelector('.muxui-number-field .muxui-field-input')),
-      textArea: read(document.querySelector('textarea')),
+      textArea: read(document.querySelector('.muxui-text-area__textarea')),
       inputLg: read(document.querySelector('#input-lg')),
       inputTagsLg: read(document.querySelector('.muxui-input-tags__input')),
       cardBody: read(document.querySelector('#card-body')),
@@ -57,6 +58,20 @@ for (const engine of browserEngines()) {
       const media = await tab.evaluate(() => ({ coarse: matchMedia('(pointer: coarse)').matches, phone: matchMedia('(max-width: 30rem)').matches }));
       await context.close();
       return { fixed, responsive, media };
+    };
+    // PromptComposer's Text/S input takes the field floor too, without growing the empty composer.
+    const readComposer = async (options) => {
+      const context = await browser.newContext(options);
+      const tab = await context.newPage();
+      await tab.goto(`${url}/field-text-phone.html`, { waitUntil: 'load' });
+      await tab.locator('.muxui-prompt-composer__input').waitFor();
+      await awaitFontsAndFrames(tab);
+      const read = await tab.evaluate(() => {
+        const style = getComputedStyle(document.querySelector('.muxui-prompt-composer__input'));
+        return { text: `${style.fontSize}/${style.lineHeight}`, height: document.querySelector('.muxui-prompt-composer').getBoundingClientRect().height };
+      });
+      await context.close();
+      return read;
     };
     const fields = (read) => [read.textField, read.numberField, read.textArea];
     try {
@@ -88,6 +103,16 @@ for (const engine of browserEngines()) {
         assert.deepEqual(media, { coarse: false, phone: false });
         assert.ok(Number.parseFloat(responsive.cardBody) < 16, `the Card body is fluid: ${responsive.cardBody}`);
         assert.deepEqual(fields(responsive), [responsive.cardBody, responsive.cardBody, responsive.cardBody]);
+      });
+
+      await t.test('PromptComposer text is 16/24 on a phone and with a coarse pointer, 14 px with a fine one, at one empty height', async () => {
+        const phone = await readComposer({ viewport: { width: 375, height: 812 } });
+        const coarse = await readComposer({ viewport: { width: 900, height: 600 }, isMobile: true, hasTouch: true });
+        const fine = await readComposer({ viewport: { width: 900, height: 600 } });
+        assert.equal(phone.text, '16px/24px');
+        assert.equal(coarse.text, '16px/24px');
+        assert.equal(fine.text, '14px/20px');
+        assert.deepEqual([phone.height, coarse.height], [fine.height, fine.height], 'the padding absorbs the taller line');
       });
     } finally {
       await browser?.close();
