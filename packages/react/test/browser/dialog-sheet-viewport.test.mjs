@@ -73,7 +73,7 @@ for (const engine of browserEngines()) {
           const before = await titleTop();
           await page.locator('.muxui-dialog__description').hover();
           await page.mouse.wheel(0, 120);
-          await page.waitForFunction((top) => document.querySelector('.muxui-dialog__title').getBoundingClientRect().top < top - 20, before, { timeout: 3_000 });
+          await page.waitForFunction((top) => document.querySelector('.muxui-dialog__title')?.getBoundingClientRect().top < top - 20, before, { timeout: 3_000 });
           assert.deepEqual(await reach(page, '#done'), done, 'the action stays put while the title and description scroll');
           await page.locator('#done').click();
           await waitForClosed(page);
@@ -84,7 +84,7 @@ for (const engine of browserEngines()) {
           assert.ok(close.top >= 0 && close.bottom <= small.height && close.inPanel && close.hit, `the close button is in view and takes a press: ${JSON.stringify(close)}`);
           await page.locator('.muxui-dialog__description').hover();
           await page.mouse.wheel(0, 120);
-          await page.waitForFunction(() => document.querySelector('.muxui-dialog').scrollTop > 0, undefined, { timeout: 3_000 });
+          await page.waitForFunction(() => document.querySelector('.muxui-dialog')?.scrollTop > 0, undefined, { timeout: 3_000 });
           assert.deepEqual(await reach(page, '.muxui-dialog__close'), close, 'the close button stays put while the header scrolls');
         });
       });
@@ -111,9 +111,10 @@ for (const engine of browserEngines()) {
         await page.evaluate(() => window.__muxuiSheet.setProps({ presentation: 'center' }));
         await page.mouse.up();
         // The centred Dialog's own motion hands the panel back to its stylesheet when it settles.
+        // The panel can be briefly absent while the presentation swaps; a predicate that threw would fail at once.
         await page.waitForFunction(() => {
           const panel = document.querySelector('.muxui-dialog');
-          return panel.dataset.muxuiPresentation === 'center' && panel.style.opacity === '';
+          return panel?.dataset.muxuiPresentation === 'center' && panel.style.opacity === '';
         });
         const centred = await page.evaluate(() => {
           const panel = document.querySelector('.muxui-dialog');
@@ -173,7 +174,7 @@ for (const engine of browserEngines()) {
         };
         await withPage({ initScript }, async (page) => {
           const bottomAt = async (value) => {
-            await page.waitForFunction((target) => Math.abs(document.querySelector('.muxui-dialog').getBoundingClientRect().bottom - target) < 1, value, { timeout: 3_000 }).catch(() => {});
+            await page.waitForFunction((target) => Math.abs(document.querySelector('.muxui-dialog')?.getBoundingClientRect().bottom - target) < 1, value, { timeout: 3_000 }).catch(() => {});
             const { bottom } = await readSheet(page);
             assert.ok(Math.abs(bottom - value) < 1, `the sheet rests on the visible viewport's bottom edge at ${value}: ${bottom}`);
           };
@@ -232,7 +233,7 @@ for (const engine of browserEngines()) {
         await waitForRest(page, 3_000).catch(() => {});
         const ended = await readSheet(page);
         assert.deepEqual([ended.y, ended.dragging], [0, false], 'the resize ended the drag and the sheet settled');
-        await page.waitForFunction(() => Math.abs(document.querySelector('.muxui-dialog').getBoundingClientRect().bottom - 400) < 1, undefined, { timeout: 3_000 });
+        await page.waitForFunction(() => Math.abs(document.querySelector('.muxui-dialog')?.getBoundingClientRect().bottom - 400) < 1, undefined, { timeout: 3_000 });
         await page.mouse.move(VIEWPORT.width / 2, 390, { steps: 3 });
         assert.equal((await readSheet(page)).dragging, false, 'the pointer no longer moves the sheet');
         await page.mouse.up();
