@@ -102,17 +102,20 @@ export function WorkspaceNavigationFoldableExample() {
           overflow-y: auto;
         }
 
-        /* A ghost trigger laid out as a full-width row in the column's own text, with the switch icon at its end. */
+        /* A ghost trigger laid out as a full-width row in the column's own text, with the switch icon at its end. A long
+           workspace name wraps inside the column. */
         .workspace-switcher {
           inline-size: 100%;
           justify-content: flex-start;
           padding: var(--muxui-semantic-layout-inset-tiny);
           color: inherit;
-          font-weight: inherit;
+          font: inherit;
+          white-space: normal;
         }
 
         .workspace-switcher .muxui-button__label {
           flex: 1;
+          min-inline-size: 0;
         }
 
         .workspace-switcher .muxui-avatar {
