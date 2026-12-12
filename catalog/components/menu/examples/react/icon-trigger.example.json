@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:menu-icon-trigger-react",
+  "kind": "example",
+  "name": "Menu behind an icon-only trigger",
+  "summary": "Put a row's secondary actions behind an icon-only trigger, square and ghost beside the row's IconButtons, named by its aria-label.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:menu#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 1
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/menu/examples/react/icon-trigger.tsx"
+}

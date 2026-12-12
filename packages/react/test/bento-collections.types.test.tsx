@@ -53,8 +53,17 @@ const idsWithoutMode = <Menu aria-label="View" selectedIds={['grid']} onSelectio
 const allIds = <Menu aria-label="Style" selectionMode="single" selectedIds="all" onSelectionChange={() => {}} />;
 // @ts-expect-error A Menu list is plain actions or checkable; none is not a mode.
 const noneMode = <Menu aria-label="View" selectionMode="none" selectedIds={[]} onSelectionChange={() => {}} />;
+// Menu.Trigger takes Button's variant, size and pending, and an icon-only trigger requires a name as IconButton does.
+const styledTrigger = <Menu.Trigger variant="ghost" size="sm" pending={false}>Actions</Menu.Trigger>;
+const iconTrigger = <Menu.Trigger iconOnly aria-label="More actions" size="lg"><svg aria-hidden="true" /></Menu.Trigger>;
+// @ts-expect-error An icon-only Menu.Trigger requires aria-label or aria-labelledby.
+const unnamedIconTrigger = <Menu.Trigger iconOnly><svg aria-hidden="true" /></Menu.Trigger>;
+// @ts-expect-error Menu.Trigger takes onActivate in place of onClick, as Button does.
+const clickTrigger = <Menu.Trigger onClick={() => {}}>Actions</Menu.Trigger>;
+// @ts-expect-error Menu.Trigger takes Button's variants only.
+const unknownTriggerVariant = <Menu.Trigger variant="outline">Actions</Menu.Trigger>;
 // @ts-expect-error Logical placements do not admit physical left/right sides.
 const physicalPlacement = <Select label="City" placement="left" />;
 // @ts-expect-error Simple Select still requires an accessible name.
 const unnamed = <Select items={['one']} />;
-void [missingItemId, upstreamSelect, upstreamValue, submenuRef, submenuClass, checkable, checkableList, uncheckedIds, unhandledSelection, idsWithoutMode, allIds, noneMode, physicalPlacement, unnamed];
+void [styledTrigger, iconTrigger, clickTrigger, unnamedIconTrigger, unknownTriggerVariant, missingItemId, upstreamSelect, upstreamValue, submenuRef, submenuClass, checkable, checkableList, uncheckedIds, unhandledSelection, idsWithoutMode, allIds, noneMode, physicalPlacement, unnamed];

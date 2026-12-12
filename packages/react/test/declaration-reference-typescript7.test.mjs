@@ -37,5 +37,5 @@ test('the probe vocabulary tells optional, required, never, readonly and an any 
 test('the default and constraint of every type parameter are the declaration\'s own, as the compiler reads them', () => {
   const { checked, failures } = checkTypeParameters({ files, entries: typedEntries, declarations, manifest });
   assert.deepEqual(failures, []);
-  assert.equal(checked, 12, 'six generic parts, each with a default and a constraint to compare');
+  assert.equal(checked, 14, 'seven generic parts, each with a default and a constraint to compare');
 });

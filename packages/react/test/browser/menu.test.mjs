@@ -7,7 +7,7 @@ import { pollUntil, warmUpServer } from './grid-list-probes.mjs';
 
 // Menu.Trigger draws Button's keyboard focus ring from the focus tokens, in place of the
 // browser's own outline, and draws none at rest or after a pointer click, including the
-// first click on a fresh page. An open Menu closes on Tab and Shift+Tab and lets focus move on
+// first click on a fresh page; in a Toolbar it draws as the Toolbar's own Buttons. An open Menu closes on Tab and Shift+Tab and lets focus move on
 // from its trigger, however it was opened, with a submenu open, and past a disabled fieldset,
 // a positive tabindex or a radio group; Escape still returns focus to the trigger. Runs in
 // every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs). The popup's placement and geometry fall back to the values
@@ -156,11 +156,45 @@ for (const engine of browserEngines()) {
         await tab.close();
       });
 
+      await t.test('a trigger in a Toolbar draws as the Toolbar\'s own Buttons, at rest, with keyboard focus and pressed', async () => {
+        const { tab, errors } = await open('?toolbar');
+        const look = (selector) => tab.locator(selector).evaluate(async (node) => {
+          await Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+          const style = getComputedStyle(node);
+          return {
+            height: node.getBoundingClientRect().height, background: style.backgroundColor, color: style.color, radius: style.borderRadius,
+            padding: style.padding, font: `${style.fontWeight} ${style.fontSize} ${style.lineHeight}`, shadow: style.boxShadow,
+          };
+        });
+        assert.deepEqual(await look('#menu-trigger'), await look('#toolbar-first'), 'at rest');
+        await tab.locator('#before').focus();
+        await tab.keyboard.press('Tab');
+        await tab.locator('#toolbar-first').focus();
+        const ring = await look('#toolbar-first');
+        await tab.locator('#menu-trigger').focus();
+        assert.deepEqual(await look('#menu-trigger'), ring, 'with keyboard focus');
+        assert.notEqual(ring.shadow, 'none');
+        // An open trigger is pressed, and fills as a pressed Toolbar Button does.
+        await tab.keyboard.press('Enter');
+        await tab.locator('[role="menu"]').waitFor();
+        const openFill = (await look('#menu-trigger')).background;
+        await tab.keyboard.press('Escape');
+        await tab.locator('[role="menu"]').waitFor({ state: 'detached' });
+        const box = await tab.locator('#toolbar-first').boundingBox();
+        await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await tab.mouse.down();
+        assert.equal(openFill, (await look('#toolbar-first')).background, 'pressed');
+        await tab.mouse.up();
+        assert.deepEqual(errors, []);
+        await tab.close();
+      });
+
       // On a fresh page no element has been focused, which is where the browser's own :focus-visible
       // once matched the first pointer click on a trigger that stays closed.
       await t.test('the first pointer click on a fresh page draws no ring, and the keyboard then does', async () => {
         const { tab, errors } = await open('?closed');
         const trigger = tab.locator('#menu-trigger');
+        const resting = await paint(trigger);
         const box = await trigger.boundingBox();
         await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await tab.mouse.down();
@@ -168,7 +202,8 @@ for (const engine of browserEngines()) {
         assert.ok(await trigger.evaluate((node) => node === document.activeElement), 'the click focuses the trigger');
         const clicked = await paint(trigger);
         assert.equal(clicked.boxShadow, 'none', 'pointer focus draws no ring');
-        assert.equal(clicked.outlineStyle, 'none', 'pointer focus leaves no browser outline');
+        // The trigger keeps Button's transparent outline, which draws its border.
+        assert.deepEqual([clicked.outlineStyle, clicked.outlineColor], [resting.outlineStyle, resting.outlineColor], 'pointer focus leaves no browser outline');
 
         await tab.keyboard.press('Tab');
         await tab.keyboard.press('Shift+Tab');

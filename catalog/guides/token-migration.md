@@ -87,8 +87,13 @@ beside `font-size: var(--muxui-semantic-typography-text-s-font-size)` with
 size inherits its line, and a calculation that multiplied a unitless line
 height by a font size now reads the length or `1lh`. Scale shows each role's
 line height beside its size and no longer edits leading. Under opt-in
-responsive sizes (`data-muxui-responsive`) text sizes still shrink with the
-viewport while line heights stay fixed, so leading loosens at narrow widths.
+responsive sizes (`data-muxui-responsive`) the line heights from
+`line-height-m` to `line-height-8xl` shrink with their text sizes, each keeping
+its full-size ratio to its size and rounding to the nearest 4px: at a 474px
+viewport 48px text is 33.5px on a 40px line. `line-height-xs` and
+`line-height-s` stay fixed, and so does `semantic.typography.body-line-height`:
+it is its own 24px value rather than an alias of `line-height-m`, since
+`body-size` does not scale.
 
 Radii: `reference.dimension.radius-s` (6px) is removed, and with it the `s`
 multiplier of `theme.scale.radius`; `semantic.shape.radius-s` and

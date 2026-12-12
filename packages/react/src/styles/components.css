@@ -318,8 +318,10 @@
 .muxui-checkbox[data-muxui-size='sm'] { --muxui-control-target-size: var(--muxui-control-size-sm); }
 .muxui-checkbox[data-muxui-size='lg'] { --muxui-control-target-size: var(--muxui-control-size-lg); }
 
+/* The border sits inside the size, so the box is exactly 20px (16px small) in every engine. */
 .muxui-checkbox__indicator,
 .muxui-checkbox-field__indicator {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;

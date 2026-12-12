@@ -41,7 +41,7 @@ export function CompanyRecordsSortableExample() {
       tags: <TagGroup aria-label={`Tags for ${company.name}`} items={company.tags} />,
       actions: (
         <Menu.Root>
-          <Menu.Trigger className="records-menu" aria-label={`Actions for ${company.name}`}>
+          <Menu.Trigger iconOnly size="sm" aria-label={`Actions for ${company.name}`}>
             <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
               <circle cx="3" cy="8" r="1.25" />
               <circle cx="8" cy="8" r="1.25" />
@@ -91,23 +91,6 @@ export function CompanyRecordsSortableExample() {
         .records-scroll .muxui-table {
           min-inline-size: 44rem;
           white-space: nowrap;
-        }
-
-        .records-menu {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          inline-size: 2rem;
-          block-size: 2rem;
-          padding: 0;
-          border: 0;
-          border-radius: var(--muxui-semantic-control-radius);
-          background: transparent;
-          color: var(--muxui-semantic-content-default);
-        }
-
-        .records-menu:hover {
-          background-color: var(--muxui-semantic-action-neutral-background-hover);
         }
       `}</style>
       <div className="records-bar">

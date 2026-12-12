@@ -198,11 +198,11 @@ test('a bundle that uses ListBox keeps its own module, the collection item helpe
   assert.deepEqual((await bundledModules('ListBox', 'index.mjs')).sort(), kept);
 });
 
-// Menu keeps its own module, the item helpers it normalizes with, the trigger it renders, the shared class and name helper,
-// and its menu and popup motion. Through the barrel or the index, a bundle keeps exactly these package modules and no
+// Menu keeps its own module, the item helpers it normalizes with, the Button and IconButton its trigger renders, the shared
+// class and name helper, and its menu and popup motion. Through the barrel or the index, a bundle keeps exactly these package modules and no
 // other family's, which the three contexts and the geometry constant at the module's top level must not change.
 test('a bundle that uses Menu keeps its own module, the collection helpers, and the menu and popup motion modules', async () => {
-  const kept = ['collection-items.js', 'collection-trigger.js', 'control-utils.js', 'menu-motion.mjs', 'menu.js', 'motion-components.mjs', 'motion-geometry.mjs', 'motion.mjs', 'overlay-positioning.mjs', 'popover-motion.mjs', 'styling-contract.js', 'substrate.js'];
+  const kept = ['button.js', 'collection-items.js', 'control-utils.js', 'icon-button.js', 'menu-motion.mjs', 'menu.js', 'motion-components.mjs', 'motion-geometry.mjs', 'motion.mjs', 'overlay-positioning.mjs', 'popover-motion.mjs', 'styling-contract.js', 'substrate.js'];
   assert.deepEqual((await bundledModules('Menu', 'collections.mjs')).sort(), kept);
   assert.deepEqual((await bundledModules('Menu', 'index.mjs')).sort(), kept);
 });
@@ -376,11 +376,11 @@ test('a bundle that uses one supplemental family keeps its own module and only t
   }
 });
 
-// Markdown reads no MuxProvider labels and calls no hook, so a Server Component can import it: its module imports no other
-// package module, and a bundle of it keeps only markdown.js.
-test('a bundle of Markdown keeps its own module and not the labels module', async () => {
-  assert.doesNotMatch(readFileSync(resolve(generated, 'markdown.js'), 'utf8'), /from '\.\/(?!markdown)[^']*'/u);
-  assert.deepEqual(await bundledModules('Markdown', 'markdown.js'), ['markdown.js']);
+// Markdown reads no MuxProvider labels and calls no hook, so a Server Component can import it: its component module and the
+// lexer module it imports import no other package module, and a bundle of it keeps only those two.
+test('a bundle of Markdown keeps its own two modules and not the labels module', async () => {
+  for (const module of ['markdown.js', 'markdown-lexer.js']) assert.doesNotMatch(readFileSync(resolve(generated, module), 'utf8'), /from '\.\/(?!markdown)[^']*'/u, module);
+  assert.deepEqual(await bundledModules('Markdown', 'markdown.js'), ['markdown-lexer.js', 'markdown.js']);
 });
 
 // TextEditor's Root self-alias is assigned after its forwardRef, so the component is built in a pure-annotated function; without

@@ -140,11 +140,11 @@ test('the catalog example types are a CI job of their own, stopped 5 s after the
   assert.deepEqual([task.limitMs, job.name, job.tasks.length, job.lanes, job.deadlineMs, job.matrix], [LIMITS.task, path, 1, 1, LIMITS.task + 5_000, 'run']);
 });
 
-test('local limits are twice CI’s, at most 120 s, and code-block-highlight runs alone locally', () => {
+test('local limits are twice CI’s, at most 120 s, and only the Node 26 consumer check runs alone locally', () => {
   assert.equal(localLimitMs(LIMITS.task), 120_000);
   assert.deepEqual([35_000, 60_000, 90_000, 120_000, 220_000, 300_000].map(localLimitMs), [70_000, 120_000, 120_000, 120_000, 220_000, 300_000]);
-  assert.deepEqual(tasks.filter((task) => task.exclusive).map((task) => task.name).sort(), ['node-26-consumer', 'packages/react/test/code-block-highlight.test.mjs']);
-  // In CI it is an ordinary task in the react unit jobs.
+  assert.deepEqual(tasks.filter((task) => task.exclusive).map((task) => task.name).sort(), ['node-26-consumer']);
+  // The highlighter's time budget is an ordinary task, in CI in the react unit jobs.
   const highlight = ciJobs(tasks).find((job) => job.tasks.some((task) => task.path === 'packages/react/test/code-block-highlight.test.mjs'));
   assert.match(highlight.name, /^react unit \d+\/\d+$/u);
 });

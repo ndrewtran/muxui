@@ -22,7 +22,6 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { finished } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { findChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { CONSUMER_NODE, INHERITED_MUXUI_ENV, LIMITS, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, localLimitMs, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
 import { loadPolicy } from './policy.mjs';
 import { readPublishSet } from './release-set.mjs';

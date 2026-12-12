@@ -15,6 +15,8 @@ import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxNex
 import { installDom } from './support/dom.mjs';
 import { assertLinearWork } from './support/linear-work.mjs';
 
+const MARKDOWN_LEXER = new URL('../src/markdown/markdown-lexer.ts', import.meta.url);
+
 function reactProps(element) {
   const key = Object.keys(element).find((name) => name.startsWith('__reactProps'));
   return key ? element[key] : {};
@@ -27,6 +29,56 @@ test('Markdown renders its bounded subset without raw HTML or unsafe URLs', () =
   const mixed = renderToStaticMarkup(React.createElement(Markdown, { source: 'before <span>raw</span> after' }));
   assert.match(mixed, /before raw after/u); assert.doesNotMatch(mixed, /<span>|<\/span>/u);
 });
+test('Markdown pairs emphasis as CommonMark does, in dense runs, beside links and code, and in a link text', () => {
+  // Emphasis as `<em>`/`<strong>` and other elements as their name, so each case reads like CommonMark's output.
+  const render = (source) => renderToStaticMarkup(React.createElement(Markdown, { source }))
+    .replace(/<(\/?)(\w+)[^>]*>/gu, '<$1$2>').replace(/^<div><p>|<\/p><\/div>$/gu, '');
+  for (const [source, expected] of [
+    // Stock marked leaves these literal: the italic opens after punctuation inside bold.
+    ['**~~a~~*b*c**d', '<strong>~~a~~<em>b</em>c</strong>d'],
+    ['**[a](https://example.org/)*b*c**d', '<strong><a>a</a><em>b</em>c</strong>d'],
+    ['***a*,*c***d', '<strong><em>a</em>,<em>c</em></strong>d'],
+    ['**~~a~~*b*c**d**', '<strong>~~a~~<em>b</em>c</strong>d**'],
+    // Nesting, partly used runs, the multiple-of-three rule and intraword underscores. The rule adds the lengths of the
+    // whole runs, as the spec and the converters do; micromark adds what is left of them and leaves `**` here.
+    ['***a***', '<em><strong>a</strong></em>'],
+    ['***a**', '*<strong>a</strong>'],
+    ['a***a*a*a', 'a*<em><em>a</em>a</em>a'],
+    ['*a**b*', '<em>a**b</em>'],
+    ['_a_b_', '<em>a_b</em>'],
+    ['a_b_', 'a_b_'],
+    // Code, escapes and a link's text hide their delimiters, and a link's text pairs its own between its brackets,
+    // which count as punctuation: there `**` and `*` both can open and close, and their lengths add up to three.
+    ['*a `b*` c*', '<em>a <code>b*</code> c</em>'],
+    ['*a \\* b*', '<em>a * b</em>'],
+    ['*[a*](https://example.org/) b*', '<em><a>a*</a> b</em>'],
+    ['[**.*](https://example.org/)', '<a>**.*</a>'],
+    // A delimiter inside a link, its address or title, or a raw tag or comment never pairs with one outside it, also
+    // where the link's text holds brackets or the tag holds a `<`.
+    ['[a [*] c](https://example.org/) b*c*', '<a>a [*] c</a> b<em>c</em>'],
+    ['[x [1]](https://example.org/*) then b*c*', '<a>x [1]</a> then b<em>c</em>'],
+    ['[a](https://example.org/ "t (*") b*c*', '<a>a</a> b<em>c</em>'],
+    ['x <x t="<*">b*c*', 'x b<em>c</em>'],
+    ['a <!-- <*> --> b*c*', 'a  b<em>c</em>'],
+    // An emoji is a symbol, so it counts as punctuation beside a delimiter, as in CommonMark and the converters.
+    ['😀_!_', '😀<em>!</em>'],
+  ]) assert.equal(render(source), expected, source);
+});
+
+test('Markdown reads emphasis in work linear in its source, also with many openers that never close', async (context) => {
+  // The parser cuts each token off the rest of its source with substring, which the engine makes as a slice in constant
+  // time, so it is not charged as a copy. Stock marked scanned ahead from every opener and took seconds on these at
+  // 9,000 characters. Emphasis nested ever deeper still costs more than linear work, as each level copies its text, and
+  // a deep enough nesting ends in MARKDOWN_PARSER_FAILED as it did before; the depth limit bounds what renders, so that
+  // is left out here. A unit with a space before a token other than text, such as `*a <i> `, cannot be counted so: the
+  // parser's line-break rule, anchored at the space, is charged for each failed try as a scan of the rest of the text,
+  // on main as here. Nor can `*a<i>b`, for the parser's String.prototype.slice when it masks a tag.
+  await Promise.all([' *a _a', ' *a**', 'a*a', '**~~a~~*b*c**d ', '*a[b](https://e/)c', '*a`c`b', '[*a*](u)b', '\\*a*b'].map((unit) => assertLinearWork(JSON.stringify(unit), MARKDOWN_LEXER, (size) => [['lexMarkdown', unit.repeat(size)]], 300, {
+    slices: ['String.prototype.substring'],
+    log: (line) => context.diagnostic(line),
+  })));
+});
+
 test('Markdown exports its documented bounds', () => {
   assert.deepEqual(
     { MARKDOWN_SOURCE_LIMIT, MARKDOWN_LINE_LIMIT, MARKDOWN_LINE_LENGTH_LIMIT, MARKDOWN_DEPTH_LIMIT, MARKDOWN_NODE_LIMIT },

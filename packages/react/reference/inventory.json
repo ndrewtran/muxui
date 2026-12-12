@@ -1126,6 +1126,12 @@
         },
         { "name": "RadioGroup", "kind": "value", "owner": "radio-group", "module": "radio-group" },
         {
+          "name": "RadioGroupComponent",
+          "kind": "type",
+          "owner": "radio-group",
+          "module": "radio-group"
+        },
+        {
           "name": "RadioGroupProps",
           "kind": "type",
           "owner": "radio-group",

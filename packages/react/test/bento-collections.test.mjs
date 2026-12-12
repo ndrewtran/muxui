@@ -5,6 +5,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { DEFAULT_SLOT, PopoverContext } from 'react-aria-components';
 import { ListBox, Menu, Select } from '../src/collections.mjs';
+import { IconButton } from '../src/supplemental/icon-button.ts';
 import { createDom } from './support/dom.mjs';
 
 const h = React.createElement;
@@ -154,6 +155,65 @@ test('compound triggers preserve native pointer, context-menu, auxiliary-click h
     }
     assert.deepEqual(seen, ['menu', 'select'].flatMap((name) => ['pointerdown', 'contextmenu', 'auxclick'].map((type) => [name, type, 'BUTTON'])));
   } finally { await act(async () => root.unmount()); env.restore(); }
+});
+
+// Menu.Trigger is a Button, which runs React Aria's handlers whatever the caller's did, so a preventDefault on pointerdown does
+// not stop its menu opening; one on keydown does. Select.Trigger skips React Aria's handler after a prevented event, so it
+// honours both.
+test('a prevented pointerdown opens a Menu but not a Select, and a prevented keydown opens neither', async () => {
+  const prevent = (event) => event.preventDefault();
+  const open = (name) => (name === 'menu' ? document.querySelector('[role="menu"]') : document.querySelector('[role="listbox"]')) !== null;
+  const press = (target) => {
+    const init = { bubbles: true, cancelable: true, button: 0, pointerId: 1, pointerType: 'mouse', detail: 1 };
+    for (const [Type, type] of [[PointerEvent, 'pointerdown'], [MouseEvent, 'mousedown'], [PointerEvent, 'pointerup'], [MouseEvent, 'mouseup'], [MouseEvent, 'click']]) {
+      target.dispatchEvent(new Type(type, init));
+    }
+  };
+  const key = (target) => {
+    for (const type of ['keydown', 'keyup']) target.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, key: 'Enter' }));
+  };
+  const outcomes = {};
+  // Each press runs once unprevented, which opens either family, and once with the caller's handler preventing it.
+  for (const [how, handler, interact] of [['pointer', null, press], ['pointer', 'onPointerDown', press], ['key', null, key], ['key', 'onKeyDown', key]]) {
+    for (const name of ['menu', 'select']) {
+      const env = createDom(undefined, { layoutStubs: true });
+      const root = createRoot(document.getElementById('root'));
+      const ref = React.createRef();
+      const triggerProps = handler === null ? { ref } : { ref, [handler]: prevent };
+      try {
+        await act(async () => root.render(name === 'menu'
+          ? h(Menu.Root, null, h(Menu.Trigger, triggerProps, 'Actions'), h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Actions' }, h(Menu.Item, { id: 'one' }, 'One'))))
+          : h(Select.Root, { label: 'Choice' }, h(Select.Trigger, triggerProps, h(Select.Value)), h(Select.Popup, null, h(Select.List, { items: ['One'] })))));
+        await act(async () => ref.current.focus());
+        await act(async () => interact(ref.current));
+        outcomes[`${name} ${how}${handler === null ? '' : ' prevented'}`] = open(name);
+      } finally { await act(async () => root.unmount()); env.restore(); }
+    }
+  }
+  assert.deepEqual(outcomes, {
+    'menu pointer': true, 'select pointer': true, 'menu pointer prevented': true, 'select pointer prevented': false,
+    'menu key': true, 'select key': true, 'menu key prevented': false, 'select key prevented': false,
+  });
+});
+
+// An icon-only Menu.Trigger is an IconButton, so it requires a name exactly as IconButton does, and renders its classes.
+test('an icon-only Menu.Trigger requires a name as IconButton does', () => {
+  const icon = h('svg', { 'aria-hidden': 'true' });
+  const failure = (element) => { try { renderToString(element); } catch (error) { return error; } return null; };
+  for (const name of [{}, { 'aria-label': '' }, { 'aria-labelledby': ' ' }]) {
+    const expected = failure(h(IconButton, name, icon));
+    assert.ok(expected instanceof TypeError, 'an unnamed IconButton throws');
+    const actual = failure(h(Menu.Root, null, h(Menu.Trigger, { iconOnly: true, ...name }, icon)));
+    assert.ok(actual instanceof TypeError);
+    assert.equal(actual.message, expected.message);
+  }
+  const named = renderToString(h(Menu.Root, null, h(Menu.Trigger, { iconOnly: true, 'aria-label': 'More' }, icon)));
+  assert.match(named, /class="muxui-button muxui-icon-button muxui-menu__trigger"/u);
+  assert.match(named, /data-muxui-variant="ghost"/u);
+  const text = renderToString(h(Menu.Root, null, h(Menu.Trigger, null, 'Actions')));
+  assert.match(text, /class="muxui-button muxui-menu__trigger"/u);
+  assert.match(text, /data-muxui-variant="neutral"/u);
+  assert.match(text, /data-muxui-size="md"/u);
 });
 
 test('collection layout and popup geometry reject unsupported or nonfinite inputs', () => {

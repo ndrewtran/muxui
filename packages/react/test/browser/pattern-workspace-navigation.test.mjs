@@ -166,8 +166,11 @@ test('workspace navigation keeps its landmarks, workspace menu, menu layering, f
         await tab.locator('#before').focus();
         await tab.keyboard.press('Tab');
         await expectFocusIn(tab, '.workspace-switcher', 'Tab reaches the workspace button');
-        const read = (selector) => tab.evaluate((css) => {
-          const style = getComputedStyle(document.querySelector(css));
+        // Button eases its outline colour in, so the outline is read once its transitions have finished.
+        const read = (selector) => tab.evaluate(async (css) => {
+          const node = document.querySelector(css);
+          await Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+          const style = getComputedStyle(node);
           return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), color: style.outlineColor, shadow: style.boxShadow };
         }, selector);
         const focused = await read('.workspace-switcher:focus');
@@ -177,7 +180,8 @@ test('workspace navigation keeps its landmarks, workspace menu, menu layering, f
         assert.equal(focused.shadow, 'none', 'forced colors drops the box-shadow ring');
         assert.ok(!/^rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\)$/u.test(focused.color), `the outline is not transparent (${focused.color})`);
         await tab.locator('#after').focus();
-        assert.equal((await read('.workspace-switcher:not(:focus)')).style, 'none', 'a button at rest has no outline');
+        // At rest the workspace button keeps only Button's 1px border, which forced colors paint.
+        assert.equal((await read('.workspace-switcher:not(:focus)')).width, 1, 'a button at rest has no focus outline');
         assert.deepEqual(errors, []);
       } finally {
         await context.close();

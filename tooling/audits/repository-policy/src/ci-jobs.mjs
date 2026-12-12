@@ -82,10 +82,6 @@ export const SKIPPED_TEST_FILES = Object.freeze({});
 const SINGLE_FILES = new Set([
   'packages/react/test/catalog-examples-types.test.mjs',
 ]);
-/** Files a local run runs one at a time before the pool. code-block-highlight holds a time budget that failed under load and passed alone. */
-const LOCAL_EXCLUSIVE_FILES = new Set([
-  'packages/react/test/code-block-highlight.test.mjs',
-]);
 /**
  * Whether CI runs the `figma chrome` group, in jobs of its own on the runner's Chrome. Off: on a hosted runner these
  * files took 3 to 5 times their local time even one at a time (measure-browser 62 s against 11-27 s here). Measured
@@ -206,7 +202,7 @@ export function discoverTasks(root = repositoryRoot) {
     const cwd = packageOf(path);
     const base = {
       kind: 'file', cwd, file: posix.relative(cwd === '.' ? '' : cwd, path), path, needs, env: {}, limitMs: LIMITS.task,
-      ...(SINGLE_FILES.has(path) ? { single: true } : {}), ...(LOCAL_EXCLUSIVE_FILES.has(path) ? { exclusive: true } : {}),
+      ...(SINGLE_FILES.has(path) ? { single: true } : {}),
     };
     const variants = [];
     if (path.startsWith('packages/react/test/browser/')) {

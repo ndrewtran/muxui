@@ -79,6 +79,15 @@ test('type parameters are read at their constraint, and the exported signature k
   assert.deepEqual(extract({ declarations: genericThing({ own: '', members: "  size?: 'sm' | 'md';", props: '', args: '', signature: '', call: '' }) }).props, ['size']);
 });
 
+test('the default library\'s NoInfer is read as its argument, so a member written NoInfer<T> is recorded as T is', () => {
+  const plain = extract({ declarations: genericThing({ members: '  pick?: T;\n  choice?: T | \'all\';' }) });
+  const noInfer = extract({ declarations: genericThing({ members: '  pick?: NoInfer<T>;\n  choice?: NoInfer<T> | \'all\';' }) });
+  assert.deepEqual(noInfer, plain);
+  assert.deepEqual(noInfer.propDetails.pick.type, rowReference);
+  // A local type named NoInfer is Mux UI-owned, so it takes no type arguments.
+  rejects(genericThing({ declarations: `${ROW}export type NoInfer<T> = T;\n`, members: '  pick?: NoInfer<T>;' }), /Thing\.pick -> NoInfer: NoInfer is a Mux UI-owned type; it takes no type arguments/u);
+});
+
 test('a lost, added, or changed type parameter fails extraction, whether or not a member uses it', () => {
   const lostBinder = /Thing: ThingOwnProps declares 1 type parameters and the exported Thing 0/u;
   // A constraint and a default that are unions, as OwnProps declares them and as the signature does; the parameter is unused.

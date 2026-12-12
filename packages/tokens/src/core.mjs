@@ -111,6 +111,10 @@ export function cssValue(token) {
   if (effect) return effectCssValue(effect);
   if (token.type === 'easing') return formatEasingValue(token.value);
   if (token.type === 'transition') return formatTransitionValue(token.value);
+  if (token.fluid?.token) {
+    const { token: targetId, targetValue, round, lengthUnit } = token.fluid;
+    return `round(nearest, calc(var(${cssName(targetId)}) * ${formatNumber(token.value)} / ${formatNumber(targetValue)}), ${formatNumber(round)}${lengthUnit})`;
+  }
   if (token.fluid) {
     const { min, max, coefficient, offset, lengthUnit, viewportUnit } = token.fluid;
     return `clamp(${formatNumber(min)}${lengthUnit}, calc(${formatNumber(coefficient)}${viewportUnit} + ${formatNumber(offset)}${lengthUnit}), ${formatNumber(max)}${lengthUnit})`;
@@ -281,7 +285,13 @@ function validateDecoration(definition, type, path, fail) {
   if (decorations.length > 1) fail('MUXUI_TOKEN_DECORATION_INVALID', `${path} cannot combine ${decorations.join(', ')}`, { path });
   if (definition.fluid !== undefined) {
     const value = definition.fluid;
-    if (type !== 'dimension' || !isRecord(value) || Object.keys(value).some((key) => !['min', 'max', 'coefficient', 'offset', 'lengthUnit', 'viewportUnit', 'default'].includes(key)) || !['rem', 'px'].includes(value.lengthUnit) || value.viewportUnit !== 'vw' || ['min', 'max', 'coefficient', 'offset'].some((key) => !Number.isFinite(value[key]))) fail('MUXUI_TOKEN_DECORATION_INVALID', `${path}.fluid is not a supported fluid recipe`, { path });
+    // A fluid recipe clamps a viewport-relative length, or follows another token (`token`) at this token's
+    // full-size ratio to it, rounded to a multiple of `round`.
+    const follows = isRecord(value) && Object.hasOwn(value, 'token');
+    const supported = type === 'dimension' && isRecord(value) && (follows
+      ? Object.keys(value).every((key) => ['token', 'round', 'lengthUnit', 'default'].includes(key)) && TOKEN_ID.test(value.token) && Number.isFinite(value.round) && value.round > 0 && value.lengthUnit === 'rem'
+      : Object.keys(value).every((key) => ['min', 'max', 'coefficient', 'offset', 'lengthUnit', 'viewportUnit', 'default'].includes(key)) && ['rem', 'px'].includes(value.lengthUnit) && value.viewportUnit === 'vw' && ['min', 'max', 'coefficient', 'offset'].every((key) => Number.isFinite(value[key])));
+    if (!supported) fail('MUXUI_TOKEN_DECORATION_INVALID', `${path}.fluid is not a supported fluid recipe`, { path });
     if (value.default !== undefined && (!isRecord(value.default) || Object.keys(value.default).some((key) => !['value', 'unit'].includes(key)) || !Number.isFinite(value.default.value) || value.default.unit !== 'rem')) fail('MUXUI_TOKEN_DECORATION_INVALID', `${path}.fluid.default must be a typed static rem length`, { path });
   }
   if (definition.formula !== undefined) {
@@ -481,6 +491,15 @@ export function compilePureTokenGraph(source, { modes, responsive = false, overr
       } else {
         validatePureLiteral(definition.type, definition.unit, branch.value, `tokens/${tokenId}`, fail); value = branch.value; dependencies.set(tokenId, []);
         if (definition.type === 'color') exact.set(tokenId, hexChannels(value));
+        if (branch.fluid?.token) {
+          const targetId = branch.fluid.token; const target = source.tokens[targetId];
+          if (!target) fail('MUXUI_TOKEN_FLUID_MISSING', `${tokenId} fluid recipe references missing ${targetId}`, { tokenId, targetId });
+          if (LAYER_RANK[target.layer] > LAYER_RANK[definition.layer]) fail('MUXUI_TOKEN_LAYER_DIRECTION', `${tokenId} fluid recipe cannot reference forward to ${targetId}`, { tokenId, targetId });
+          if (target.type !== definition.type || target.unit !== definition.unit) fail('MUXUI_TOKEN_TYPE_MISMATCH', `${tokenId} fluid recipe target has incompatible type or unit`, { tokenId, targetId });
+          decoration.fluid = { ...branch.fluid, targetValue: resolveToken(targetId).value };
+          // Only the responsive declaration reads the target; the static one is the recipe's default.
+          if (responsive || !branch.fluid.default) dependencies.set(tokenId, [targetId]);
+        }
       }
     }
     // Static dimensions remain defaults; fluid recipes are opt-in.

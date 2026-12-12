@@ -96,7 +96,9 @@ test('component spacing declarations keep gaps separate from padding and geometr
         if (/(?:^|-)gap$/u.test(property) && /(?:padding|inset|radius|typography)/u.test(ref)) {
           failures.push(`${path}: ${property} must not borrow ${ref}`);
         }
-        if (/^margin(?:-|$)/u.test(property) && /(?:padding|inset|radius)/u.test(ref)) {
+        // A bleed, a negative margin of exactly an inset, takes a box out through its container's padding to the edge.
+        const bleed = /^--muxui-semantic-layout-inset-/u.test(ref) && value.includes(`calc(-1 * var(${ref}))`);
+        if (/^margin(?:-|$)/u.test(property) && /(?:padding|inset|radius)/u.test(ref) && !bleed) {
           failures.push(`${path}: ${property} must not borrow ${ref}`);
         }
         if (property.includes('radius') && /(?:layout|padding|typography)/u.test(ref)) {
