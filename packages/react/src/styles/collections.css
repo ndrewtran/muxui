@@ -926,13 +926,13 @@
 }
 
 /* The trigger draws the same keyboard ring as Button, from React Aria's modality-aware data-muxui-state-focus-visible alone: native :focus-visible also matches the first pointer click on a trigger that stays closed, so the browser's own outline is cleared. The transparent outline stays visible in forced colors. */
-.muxui-menu__trigger {
-  outline: none;
+/* Menu.Trigger is a Button, whose ring follows :focus-visible. A browser can match that on the first pointer click of a
+   fresh page, so the trigger draws the same ring from React Aria's keyboard focus instead. */
+.muxui-button.muxui-menu__trigger:focus-visible:not([data-muxui-state-focus-visible]) {
+  box-shadow: var(--muxui-button-shadow);
 }
 
-.muxui-menu__trigger[data-muxui-state-focus-visible] {
-  outline: 2px solid transparent;
-  outline-offset: 2px;
+.muxui-button.muxui-menu__trigger[data-muxui-state-focus-visible] {
   box-shadow:
     0 0 0 2px var(--muxui-semantic-focus-inner),
     0 0 0 4px var(--muxui-semantic-focus-ring);

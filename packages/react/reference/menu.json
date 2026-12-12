@@ -182,6 +182,28 @@
               "doc": "Disables the trigger: it can be neither focused nor activated. A disabled menu disables it whatever this says."
             },
             {
+              "name": "pending",
+              "optional": true,
+              "type": "boolean",
+              "doc": "Marks an action in flight, as Button's `pending` does: the trigger shows a spinner, stays focusable, and does not open the menu."
+            },
+            {
+              "name": "variant",
+              "optional": true,
+              "type": "ButtonVariant",
+              "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"],
+              "refs": ["button#ButtonVariant"],
+              "doc": "Button's visual recipe. Left unset, a text trigger is `neutral` and an icon-only trigger is `ghost`, as IconButton is."
+            },
+            {
+              "name": "size",
+              "optional": true,
+              "type": "ButtonSize",
+              "values": ["sm", "md", "lg"],
+              "refs": ["button#ButtonSize"],
+              "doc": "Button's control size. An icon-only trigger is square at every size."
+            },
+            {
               "name": "onActivate",
               "optional": true,
               "type": "(event: ButtonActivationEvent) => void",
@@ -191,7 +213,41 @@
           ],
           "ref": { "type": "HTMLButtonElement" },
           "natives": [
-            { "type": "React.ButtonHTMLAttributes<HTMLButtonElement>" }
+            {
+              "type": "React.ButtonHTMLAttributes<HTMLButtonElement>",
+              "omit": ["disabled"]
+            }
+          ],
+          "alternatives": [
+            {
+              "members": [
+                { "name": "iconOnly", "optional": true, "never": true, "type": "never" }
+              ]
+            },
+            {
+              "members": [
+                {
+                  "name": "iconOnly",
+                  "type": "true",
+                  "values": [true],
+                  "doc": "Renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`."
+                },
+                { "name": "aria-label", "type": "string" },
+                { "name": "aria-labelledby", "optional": true, "type": "string" }
+              ]
+            },
+            {
+              "members": [
+                {
+                  "name": "iconOnly",
+                  "type": "true",
+                  "values": [true],
+                  "doc": "Renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`."
+                },
+                { "name": "aria-label", "optional": true, "type": "string" },
+                { "name": "aria-labelledby", "type": "string" }
+              ]
+            }
           ]
         },
         {
@@ -473,6 +529,20 @@
       ],
       "owner": "button",
       "text": "type ButtonPointerType = 'mouse' | 'pen' | 'touch' | 'keyboard' | 'virtual' | undefined;"
+    },
+    {
+      "id": "button#ButtonSize",
+      "name": "ButtonSize",
+      "module": "button",
+      "text": "type ButtonSize = 'sm' | 'md' | 'lg';",
+      "values": ["sm", "md", "lg"]
+    },
+    {
+      "id": "button#ButtonVariant",
+      "name": "ButtonVariant",
+      "module": "button",
+      "text": "type ButtonVariant = 'primary' | 'neutral' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse';",
+      "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"]
     },
     {
       "id": "collection-items#MuxUICollectionItem",
@@ -903,10 +973,17 @@
       "refs": ["menu#MenuSubmenuOwnProps"]
     },
     {
+      "id": "menu#MenuTriggerForms",
+      "name": "MenuTriggerForms",
+      "module": "menu",
+      "text": "type MenuTriggerForms = {\n  iconOnly?: never;\n} | (Pick<MenuTriggerOwnProps, 'iconOnly'> & { iconOnly: true } & ({ 'aria-label': string; 'aria-labelledby'?: string } | { 'aria-label'?: string; 'aria-labelledby': string }));",
+      "refs": ["menu#MenuTriggerOwnProps"]
+    },
+    {
       "id": "menu#MenuTriggerOwnProps",
       "name": "MenuTriggerOwnProps",
       "module": "menu",
-      "text": "type MenuTriggerOwnProps = {\n  disabled?: boolean | undefined;\n  onActivate?: (event: ButtonActivationEvent) => void;\n};",
+      "text": "type MenuTriggerOwnProps = {\n  disabled?: boolean | undefined;\n  pending?: boolean;\n  variant?: ButtonVariant;\n  size?: ButtonSize;\n  iconOnly?: true;\n  onActivate?: (event: ButtonActivationEvent) => void;\n};",
       "members": [
         {
           "name": "disabled",
@@ -916,6 +993,35 @@
           "doc": "Disables the trigger: it can be neither focused nor activated. A disabled menu disables it whatever this says."
         },
         {
+          "name": "pending",
+          "optional": true,
+          "type": "boolean",
+          "doc": "Marks an action in flight, as Button's `pending` does: the trigger shows a spinner, stays focusable, and does not open the menu."
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "ButtonVariant",
+          "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"],
+          "refs": ["button#ButtonVariant"],
+          "doc": "Button's visual recipe. Left unset, a text trigger is `neutral` and an icon-only trigger is `ghost`, as IconButton is."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "ButtonSize",
+          "values": ["sm", "md", "lg"],
+          "refs": ["button#ButtonSize"],
+          "doc": "Button's control size. An icon-only trigger is square at every size."
+        },
+        {
+          "name": "iconOnly",
+          "optional": true,
+          "type": "true",
+          "values": [true],
+          "doc": "Renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`."
+        },
+        {
           "name": "onActivate",
           "optional": true,
           "type": "(event: ButtonActivationEvent) => void",
@@ -923,7 +1029,7 @@
           "doc": "Called when the user activates the trigger, before the menu opens or closes. It is not called while the trigger is disabled."
         }
       ],
-      "refs": ["button#ButtonActivationEvent"]
+      "refs": ["button#ButtonVariant", "button#ButtonSize", "button#ButtonActivationEvent"]
     },
     {
       "id": "menu#MenuTriggerProps",
@@ -933,8 +1039,8 @@
         { "entry": ".", "name": "MenuTriggerProps" }
       ],
       "owner": "menu",
-      "text": "type MenuTriggerProps = React.ButtonHTMLAttributes<HTMLButtonElement> & MenuTriggerOwnProps;",
-      "refs": ["menu#MenuTriggerOwnProps"]
+      "text": "type MenuTriggerProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & Omit<MenuTriggerOwnProps, 'iconOnly'> & MenuTriggerForms;",
+      "refs": ["menu#MenuTriggerOwnProps", "menu#MenuTriggerForms"]
     },
     {
       "id": "overlays#MuxUIPlacement",

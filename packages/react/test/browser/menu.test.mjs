@@ -161,6 +161,7 @@ for (const engine of browserEngines()) {
       await t.test('the first pointer click on a fresh page draws no ring, and the keyboard then does', async () => {
         const { tab, errors } = await open('?closed');
         const trigger = tab.locator('#menu-trigger');
+        const resting = await paint(trigger);
         const box = await trigger.boundingBox();
         await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await tab.mouse.down();
@@ -168,7 +169,8 @@ for (const engine of browserEngines()) {
         assert.ok(await trigger.evaluate((node) => node === document.activeElement), 'the click focuses the trigger');
         const clicked = await paint(trigger);
         assert.equal(clicked.boxShadow, 'none', 'pointer focus draws no ring');
-        assert.equal(clicked.outlineStyle, 'none', 'pointer focus leaves no browser outline');
+        // The trigger keeps Button's transparent outline, which draws its border.
+        assert.deepEqual([clicked.outlineStyle, clicked.outlineColor], [resting.outlineStyle, resting.outlineColor], 'pointer focus leaves no browser outline');
 
         await tab.keyboard.press('Tab');
         await tab.keyboard.press('Shift+Tab');

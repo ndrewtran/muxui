@@ -5,6 +5,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { DEFAULT_SLOT, PopoverContext } from 'react-aria-components';
 import { ListBox, Menu, Select } from '../src/collections.mjs';
+import { IconButton } from '../src/supplemental/icon-button.ts';
 import { createDom } from './support/dom.mjs';
 
 const h = React.createElement;
@@ -154,6 +155,26 @@ test('compound triggers preserve native pointer, context-menu, auxiliary-click h
     }
     assert.deepEqual(seen, ['menu', 'select'].flatMap((name) => ['pointerdown', 'contextmenu', 'auxclick'].map((type) => [name, type, 'BUTTON'])));
   } finally { await act(async () => root.unmount()); env.restore(); }
+});
+
+// An icon-only Menu.Trigger is an IconButton, so it requires a name exactly as IconButton does, and renders its classes.
+test('an icon-only Menu.Trigger requires a name as IconButton does', () => {
+  const icon = h('svg', { 'aria-hidden': 'true' });
+  const failure = (element) => { try { renderToString(element); } catch (error) { return error; } return null; };
+  for (const name of [{}, { 'aria-label': '' }, { 'aria-labelledby': ' ' }]) {
+    const expected = failure(h(IconButton, name, icon));
+    assert.ok(expected instanceof TypeError, 'an unnamed IconButton throws');
+    const actual = failure(h(Menu.Root, null, h(Menu.Trigger, { iconOnly: true, ...name }, icon)));
+    assert.ok(actual instanceof TypeError);
+    assert.equal(actual.message, expected.message);
+  }
+  const named = renderToString(h(Menu.Root, null, h(Menu.Trigger, { iconOnly: true, 'aria-label': 'More' }, icon)));
+  assert.match(named, /class="muxui-button muxui-icon-button muxui-menu__trigger"/u);
+  assert.match(named, /data-muxui-variant="ghost"/u);
+  const text = renderToString(h(Menu.Root, null, h(Menu.Trigger, null, 'Actions')));
+  assert.match(text, /class="muxui-button muxui-menu__trigger"/u);
+  assert.match(text, /data-muxui-variant="neutral"/u);
+  assert.match(text, /data-muxui-size="md"/u);
 });
 
 test('collection layout and popup geometry reject unsupported or nonfinite inputs', () => {

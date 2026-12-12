@@ -24,11 +24,13 @@ import { overlayGeometry, normalizeBoolean } from './overlay-positioning.mjs';
 import { createFocusManager } from 'react-aria/private/focus/FocusScope';
 import { usePress } from 'react-aria/usePress';
 import { PopoverMotion } from './popover-motion.mjs';
-import type { ButtonActivationEvent } from './button.ts';
+import { Button } from './button.ts';
+import type { ButtonActivationEvent, ButtonSize, ButtonVariant } from './button.ts';
+import { IconButton } from './supplemental/icon-button.ts';
+import type { IconButtonProps } from './supplemental/icon-button.ts';
 import { classNames, accessibleName, withHostAttributes } from './control-utils.ts';
 import { textContent, normalizeItems, collectionItem } from './collection-items.ts';
 import type { MuxUICollectionItem, MuxUIItems, NormalizedItem } from './collection-items.ts';
-import { CollectionTrigger } from './collection-trigger.ts';
 import type { MuxUIAriaAccessibleName } from './fields.ts';
 import type { MuxUIPlacement } from './overlays.ts';
 
@@ -62,11 +64,25 @@ export type MenuRootProps = Omit<HTMLAttributes<HTMLDivElement>, 'onSelect'> & M
 export type MenuTriggerOwnProps = {
   /** Disables the trigger: it can be neither focused nor activated. A disabled menu disables it whatever this says. */
   disabled?: boolean | undefined;
+  /** Marks an action in flight, as Button's `pending` does: the trigger shows a spinner, stays focusable, and does not open the menu. */
+  pending?: boolean;
+  /** Button's visual recipe. Left unset, a text trigger is `neutral` and an icon-only trigger is `ghost`, as IconButton is. */
+  variant?: ButtonVariant;
+  /** Button's control size. An icon-only trigger is square at every size. */
+  size?: ButtonSize;
+  /** Renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`. */
+  iconOnly?: true;
   /** Called when the user activates the trigger, before the menu opens or closes. It is not called while the trigger is disabled. */
   onActivate?: (event: ButtonActivationEvent) => void;
 };
 
-export type MenuTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & MenuTriggerOwnProps;
+// A text trigger takes its name from its children; an icon-only trigger requires one, as IconButton's props do. The
+// icon-only arm picks the flag from MenuTriggerOwnProps and requires it, as MenuSelectionArms does.
+type MenuTriggerForms =
+  | { iconOnly?: never }
+  | (Pick<MenuTriggerOwnProps, 'iconOnly'> & { iconOnly: true } & ({ 'aria-label': string; 'aria-labelledby'?: string } | { 'aria-label'?: string; 'aria-labelledby': string }));
+
+export type MenuTriggerProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & Omit<MenuTriggerOwnProps, 'iconOnly'> & MenuTriggerForms;
 
 /** The props Mux UI defines for Menu.Popup. Every other attribute of a div passes through to the popup. */
 export type MenuPopupOwnProps = {
@@ -287,10 +303,15 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       }));
   });
 
-  const MenuTrigger = React.forwardRef<HTMLButtonElement, MenuTriggerProps>(function MenuTrigger({ disabled = false, onActivate, className, children, ...props }, ref) {
+  // The trigger is a Button, or an IconButton when icon-only, so it has their look, sizes and states. React Aria's MenuTrigger
+  // gives the button its menu semantics and press handling through the PressResponder around Menu.Root's children.
+  const MenuTrigger = React.forwardRef<HTMLButtonElement, MenuTriggerProps>(function MenuTrigger({ disabled = false, pending, variant, size = 'md', iconOnly, onActivate, className, children, ...props }, ref) {
     const context = React.useContext(MenuContext);
     const effectiveDisabled = disabled ? disabled : context.disabled;
-    return React.createElement(CollectionTrigger, { ...props, ref, disabled: effectiveDisabled, onActivate, className: classNames('muxui-menu__trigger', className) }, children);
+    const buttonProps = { ...props, ref, disabled: effectiveDisabled, pending, size, onActivate, className: classNames('muxui-menu__trigger', className) };
+    // IconButton checks the name the icon-only arm of the props requires, and falls back to its own ghost variant.
+    if (iconOnly) return React.createElement(IconButton, { ...buttonProps, variant } as IconButtonProps, children);
+    return React.createElement(Button, { ...buttonProps, variant: variant === undefined ? 'neutral' : variant }, children);
   });
 
   const MenuPopup = /*#__PURE__*/ React.forwardRef<HTMLDivElement, MenuPopupProps>(function MenuPopup({ children, placement, offset = MENU_POPUP_GEOMETRY.offset, crossOffset = MENU_POPUP_GEOMETRY.crossOffset, shouldFlip = MENU_POPUP_GEOMETRY.shouldFlip, containerPadding = MENU_POPUP_GEOMETRY.containerPadding, anchorRef, modal = true, className, ...props }, ref) {
