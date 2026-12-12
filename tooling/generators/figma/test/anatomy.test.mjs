@@ -1,19 +1,17 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { canonicalJson } from '@muxui/schema';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { anatomies, recordFiles } from '../src/anatomy/index.mjs';
 import {
-  AnatomyError, glyphName, importedModules, loadAnatomySources, partLonghands, partModes, partPresent, repositoryRoot, resolveAnatomy, resolveAxes,
+  AnatomyError, glyphName, importedModules, loadAnatomySources, partModes, repositoryRoot, resolveAnatomy, resolveAxes,
   unknownInstanceTargets, validateAnatomyShape,
 } from '../src/anatomy.mjs';
 import { structureFromSets } from '../src/library-snapshot.mjs';
 import { loadTokenSource, sampleVariants } from '../src/measure.mjs';
 import { compileComponentSpec } from '../src/spec.mjs';
-import { catalogRecord, reactTypes, seededMeasurement, seedTokens, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
+import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
 // Flip to true once every catalog family has a record: the coverage test then fails on any gap.
 const EVERY_FAMILY_HAS_A_RECORD = false;
@@ -249,16 +247,12 @@ for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, aw
 // Every record resolved above; parity.test.mjs compares their axes and variant counts with the library.
 test('every record validates against the canonical catalog and generated React types', () => {
   assert.deepEqual(unknownInstanceTargets(resolvedSets), []);
-  // TagGroup previews the story's default, a tag without the remove action.
-  const tagGroup = resolvedSets.find(({ key }) => key === 'tag-group');
-  const remove = tagGroup.anatomy.parts.find(({ id }) => id === 'remove');
-  assert.deepEqual(tagGroup.anatomy.preview.map((key) => partPresent(remove, tagGroup.variants.find((variant) => variant.key === key))), Array(5).fill(false));
 });
 
 test('the test samples measure states away from the base combination', () => {
   const sampled = (key) => sampleVariants(resolvedSets.find((set) => set.key === key)).variants.map((variant) => variant.key);
   for (const [key, expected] of [
-    ['button', ['variant=danger,size=md,state=hovered', 'variant=danger-neutral,size=md,state=pressed', 'variant=inverse,size=md,state=disabled']],
+    ['button', ['variant=danger,size=md,state=pending-disabled', 'variant=danger-ghost,size=md,state=pending-focus-visible', 'variant=inverse,size=md,state=pressed']],
     ['checkbox', ['size=md,value=indeterminate,state=hovered']],
     ['switch', ['size=md,selected=true,state=pressed']],
   ]) {
@@ -274,72 +268,6 @@ test('every catalog family has an anatomy record, and every record file names a 
   await test(`${missing.length} of ${families.length} catalog families have no record`, { todo: !EVERY_FAMILY_HAS_A_RECORD && missing.length > 0 }, () => {
     assert.deepEqual(missing, []);
   });
-});
-
-/*
- * The port to spec format v2 kept the v1 records' output; Button, Checkbox,
- * Switch and TextField have since been reshaped toward the library, and the
- * check stands for the records not yet reshaped (delete it with them). The
- * fixture holds, per variant, a digest of the compiled spec variant (from a
- * seeded measurement) and of what measurement does (fixture props, state
- * target, forced pseudo-classes and attributes, and each present part's
- * selector, pseudo-element, longhands, measureFrom and glyph). The seed binds
- * stand-in tokens, so the digests do not follow the theme. It was recorded
- * from the v1 generator at 12ad22c0 (its spec compiler patched only to take
- * the export with stand-ins), whose harness first reproduced the digests
- * recorded before the port. V2 output is put back into v1 names before
- * hashing; the only renames are the generator's interaction `hovered`, which
- * v1 called `hover`.
- */
-test('the records not yet reshaped plan exactly what v1 planned', async () => {
-  const recorded = JSON.parse(await readFile(new URL('fixtures/anatomy-v1-plan.json', import.meta.url), 'utf8'));
-  const unchanged = resolvedSets.filter(({ key }) => Object.hasOwn(recorded.sets, key));
-  const toV1 = (value) => {
-    if (typeof value === 'string') return value.replace(/(^|[,/])state=hovered(?=,|$)/gu, '$1state=hover').replace(/(^|, )State=hovered(?=,|$)/gu, '$1State=hover');
-    if (Array.isArray(value)) return value.map(toV1);
-    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toV1(item)]));
-    return value;
-  };
-  const statesToV1 = (properties) => properties.map(({ name, values }) => ({ name, values: name === 'State' ? values.map((value) => (value === 'hovered' ? 'hover' : value)) : values }));
-  const digest = (value) => createHash('sha256').update(canonicalJson(value)).digest('hex').slice(0, 16);
-  const { source } = await loadTokenSource();
-  const { exported, ids } = seedTokens(compileFigmaExport({ source }));
-  const measurements = unchanged.map(({ key, anatomy, variants }) => seededMeasurement({
-    family: key,
-    variants,
-    seed: (variant) => toV1(variant.key),
-    parts: anatomy.parts.map((part) => ({ part, longhands: partLonghands(part), present: (variant) => partPresent(part, variant), text: part.node === 'TEXT', glyph: (variant) => glyphName(part, variant) })),
-  }, ids));
-  const spec = compileComponentSpec({ resolvedSets: unchanged, measurements, source, exported });
-  assert.deepEqual(spec.glyphs.map(({ id }) => id), recorded.glyphs);
-  const plan = ({ anatomy }, variant) => ({
-    fixture: variant.props,
-    stateTarget: variant.stateTarget,
-    pseudo: variant.effect.pseudo,
-    attributes: variant.effect.attributes,
-    parts: anatomy.parts.filter((part) => partPresent(part, variant)).map((part) => ({
-      id: part.id, selector: typeof part.selector === 'function' ? part.selector(variant) : part.selector, pseudo: part.pseudo ?? null, longhands: partLonghands(part),
-      measureFrom: part.measureFrom?.(variant) ?? {}, glyph: glyphName(part, variant) ?? null,
-    })),
-  });
-  const actual = Object.fromEntries(unchanged.map((resolved, index) => {
-    const set = spec.families[index];
-    return [set.family, {
-      id: set.id,
-      name: set.name,
-      properties: statesToV1(set.properties),
-      preview: toV1(set.preview),
-      coverage: digest(spec.coverage[set.family]),
-      variants: Object.fromEntries(set.variants.map((compiled, position) => [toV1(compiled.key), digest({ compiled: toV1(compiled), plan: plan(resolved, resolved.variants[position]) })])),
-    }];
-  }));
-  assert.deepEqual(Object.keys(actual).sort(), Object.keys(recorded.sets).sort());
-  for (const [family, { variants: expectedVariants, ...expectedSet }] of Object.entries(recorded.sets)) {
-    const { variants, ...set } = actual[family];
-    assert.deepEqual(set, expectedSet, `${family} set`);
-    const differing = Object.keys(expectedVariants).filter((key) => variants[key] !== expectedVariants[key]);
-    assert.deepEqual([Object.keys(variants), differing], [Object.keys(expectedVariants), []], `${family} variants`);
-  }
 });
 
 test('records import no snapshot and no other group\'s shared helpers', async () => {

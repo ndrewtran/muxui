@@ -37,7 +37,9 @@ const GRID = 'The library is not yet synced to the 4 px grid (#625).';
 const MODE_SWAP = 'React paints this with one token in light mode and another through a dark-scope rule; no library variable holds both values, so the compile binds the light token in every mode. One React token per mode, or a library variable with both values, would clear it.';
 const AVATAR_TINT = 'React tints the fallback with color-mix(in srgb, currentColor 5%, transparent), which no token names, so the fill stays unbound.';
 const SAMPLE_COLOUR = 'The swatch paints the colour it shows, the fixture\'s sample #4967d8, which is a value rather than a token, so the fill stays unbound.';
-const MODE_AMBIGUOUS = 'React rings the selected quiet button content/strong in light mode and neutral-80 through a dark-scope rule; two library variables (component/switch/label and component/tabs/panel-foreground) hold those values in every mode, so the compile cannot choose one and binds the light token in every mode.';
+const BUTTON_SAMPLE_ICONS = 'The fixture renders a sample icon on each side of the label so the content slots measure; Figma hides both slots by default, so the library\'s button is narrower. The width also follows the sample text.';
+const BUTTON_SLOT_GAP = 'The library\'s content slot binds the control gap as its own item spacing, which shows only with more than one item in it; React has no wrapper around an icon, so the slot measures the icon and has no gap.';
+const MODE_AMBIGUOUS ='React rings the selected quiet button content/strong in light mode and neutral-80 through a dark-scope rule; two library variables (component/switch/label and component/tabs/panel-foreground) hold those values in every mode, so the compile cannot choose one and binds the light token in every mode.';
 
 export default Object.freeze([
   { family: 'icon-button', set: 'IconButton', field: 'instances', library: [{ path: ['muxui-button__label', 'muxui-icon-button__icon', 'svg'], of: 'foundations/Icon / svg@24' }], generator: [], reason: FOUNDATIONS, issue: 534 },
@@ -236,7 +238,42 @@ export default Object.freeze([
 
   { family: 'button', set: 'Button', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
   { family: 'button', set: 'Button', field: 'layout.padding', library: [0, 14, 0, 14], generator: [0, 16, 0, 16], reason: GRID, issue: 534 },
+  { family: 'button', set: 'Button', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  { family: 'button', set: 'Button', field: 'layout.width', library: 66, generator: 130, reason: BUTTON_SAMPLE_ICONS, issue: 534 },
+  {
+    family: 'button', set: 'Button', field: 'bindings:CSS shadow 0 · inside',
+    library: { bottomLeftRadius: 'Size/component/button/radius', bottomRightRadius: 'Size/component/button/radius', strokes: ['#0a0d12'], topLeftRadius: 'Size/component/button/radius', topRightRadius: 'Size/component/button/radius' },
+    generator: null,
+    reason: 'The library draws the control elevation\'s edge as a rectangle layer with a literal stroke; React paints it as the root\'s box shadow, which the generator draws as an effect, not a layer.', issue: 534,
+  },
+  { family: 'button', set: 'Button', field: 'bindings:Leading content', library: { itemSpacing: 'Size/layout/control-gap' }, generator: null, reason: BUTTON_SLOT_GAP, issue: 534 },
+  { family: 'button', set: 'Button', field: 'bindings:Trailing content', library: { itemSpacing: 'Size/layout/control-gap' }, generator: null, reason: BUTTON_SLOT_GAP, issue: 534 },
+  { family: 'button', set: 'Button', field: 'bindings:muxui-button__label > text[0]', library: { fills: ['Colour/component/button/foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/button/foreground'], fontSize: 'Typography/typography/label-m-font-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.control-weight', 'Label/M'), issue: 534 },
   { family: 'checkbox', set: 'Checkbox', field: 'layout.gap', library: 9.9, generator: 12, reason: GRID, issue: 534 },
+  { family: 'checkbox', set: 'Checkbox', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
+  { family: 'checkbox', set: 'Checkbox', field: 'layout.width', library: 179, generator: 75, reason: SAMPLE_WIDTH, issue: 534 },
+  { family: 'switch', set: 'Switch', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 534 },
+  { family: 'switch', set: 'Switch', field: 'layout.height', library: 61, generator: 60, reason: GRID, issue: 534 },
+  {
+    family: 'switch', set: 'Switch', field: 'bindings:muxui-switch',
+    library: { itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/control/size-md' },
+    generator: { itemSpacing: 'Size/layout/inset-tiny', minHeight: 'Size/control/size-md' },
+    reason: 'React reserves the track in the start padding and spaces the label from it by layout/inset-tiny; the record draws the track as a child with that spacing. The library binds layout/control-gap, the CSS gap, which separates nothing in React.', issue: 534,
+  },
+  {
+    family: 'switch', set: 'Switch', field: 'bindings:muxui-switch > ::before',
+    library: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/color/neutral-20'], strokes: ['Colour/color/neutral-30'], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius', width: 'Size/control/size-lg' },
+    generator: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/color/neutral-20'], strokes: ['Colour/color/neutral-30'], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius' },
+    reason: SWITCH_THUMB, issue: 534,
+  },
+  { family: 'switch', set: 'Switch', field: 'bindings:muxui-switch > ::before > muxui-switch__indicator', library: null, generator: { fills: ['Colour/surface/emphasis'] }, reason: SWITCH_THUMB, issue: 534 },
+  {
+    family: 'switch', set: 'Switch', field: 'bindings:muxui-switch > muxui-switch__indicator',
+    library: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/surface/emphasis'], height: 'Primitives/dimension/space-xs', topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius', width: 'Primitives/dimension/space-xs' },
+    generator: null, reason: SWITCH_THUMB, issue: 534,
+  },
+  { family: 'switch', set: 'Switch', field: 'bindings:muxui-switch > muxui-switch__label > text[0]', library: { fills: ['Colour/component/switch/label'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/switch/label'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.body-size and control-weight', 'Label/M'), issue: 534 },
+  { family: 'switch', set: 'Switch', field: 'bindings:muxui-field-description > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/body-weight' }, reason: noStyle('semantic.typography.small-size', 'Text/S'), issue: 534 },
   { family: 'color-swatch', set: 'ColorSwatch', field: 'unbound:root.fills', library: null, generator: 'Painted colour rgb(73, 103, 216) has no token.', reason: SAMPLE_COLOUR, issue: 534 },
   { family: 'meter', set: 'Meter', field: 'layout.height', library: 42, generator: 40, reason: GRID, issue: 534 },
   { family: 'progress-bar', set: 'ProgressBar', field: 'layout.height', library: 42, generator: 40, reason: GRID, issue: 534 },]);
