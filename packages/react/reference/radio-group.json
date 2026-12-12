@@ -11,7 +11,10 @@
       "parts": [
         {
           "member": null,
-          "form": "forwardRef",
+          "form": "call",
+          "typeParameters": [
+            { "name": "T", "constraint": "string", "default": "string" }
+          ],
           "members": [
             {
               "name": "errorMessage",
@@ -35,19 +38,19 @@
             {
               "name": "value",
               "optional": true,
-              "type": "string",
+              "type": "NoInfer<T>",
               "doc": "The value of the selected radio, when the caller controls it."
             },
             {
               "name": "defaultValue",
               "optional": true,
-              "type": "string",
+              "type": "NoInfer<T>",
               "doc": "The value of the radio that starts selected, when the group controls itself."
             },
             {
               "name": "onChange",
               "optional": true,
-              "type": "(value: string) => void",
+              "type": "(value: T) => void",
               "doc": "Called with the value of the radio each time one is selected. A disabled or read-only group does not call it."
             },
             {
@@ -136,10 +139,24 @@
       "text": "type MuxUIAccessibleName = {\n  label: Exclude<React.ReactNode, null | undefined | boolean>;\n  'aria-label'?: never;\n  'aria-labelledby'?: never;\n} | {\n  label?: never;\n  'aria-label': string;\n  'aria-labelledby'?: never;\n} | {\n  label?: never;\n  'aria-label'?: never;\n  'aria-labelledby': string;\n};"
     },
     {
+      "id": "radio-group#RadioGroupComponent",
+      "name": "RadioGroupComponent",
+      "module": "radio-group",
+      "public": [
+        { "entry": ".", "name": "RadioGroupComponent" }
+      ],
+      "owner": "radio-group",
+      "text": "interface RadioGroupComponent {\n  <T extends string = string>(props: RadioGroupProps<T> & React.RefAttributes<HTMLDivElement>): React.ReactElement | null;\n}",
+      "refs": ["radio-group#RadioGroupProps"]
+    },
+    {
       "id": "radio-group#RadioGroupOwnProps",
       "name": "RadioGroupOwnProps",
       "module": "radio-group",
-      "text": "type RadioGroupOwnProps = {\n  label?: Exclude<React.ReactNode, null | undefined | boolean>;\n  errorMessage?: React.ReactNode;\n  options?: RadioOption[];\n  children?: React.ReactNode;\n  value?: string;\n  defaultValue?: string;\n  onChange?: (value: string) => void;\n  disabled?: boolean;\n  readOnly?: boolean;\n  required?: boolean;\n  invalid?: boolean;\n  orientation?: 'vertical' | 'horizontal';\n  size?: 'sm' | 'md' | 'lg';\n  name?: string;\n};",
+      "typeParameters": [
+        { "name": "T", "constraint": "string", "default": "string" }
+      ],
+      "text": "type RadioGroupOwnProps<T extends string = string> = {\n  label?: Exclude<React.ReactNode, null | undefined | boolean>;\n  errorMessage?: React.ReactNode;\n  options?: RadioOption[];\n  children?: React.ReactNode;\n  value?: NoInfer<T>;\n  defaultValue?: NoInfer<T>;\n  onChange?: (value: T) => void;\n  disabled?: boolean;\n  readOnly?: boolean;\n  required?: boolean;\n  invalid?: boolean;\n  orientation?: 'vertical' | 'horizontal';\n  size?: 'sm' | 'md' | 'lg';\n  name?: string;\n};",
       "members": [
         {
           "name": "label",
@@ -169,19 +186,19 @@
         {
           "name": "value",
           "optional": true,
-          "type": "string",
+          "type": "NoInfer<T>",
           "doc": "The value of the selected radio, when the caller controls it."
         },
         {
           "name": "defaultValue",
           "optional": true,
-          "type": "string",
+          "type": "NoInfer<T>",
           "doc": "The value of the radio that starts selected, when the group controls itself."
         },
         {
           "name": "onChange",
           "optional": true,
-          "type": "(value: string) => void",
+          "type": "(value: T) => void",
           "doc": "Called with the value of the radio each time one is selected. A disabled or read-only group does not call it."
         },
         {
@@ -239,7 +256,10 @@
         { "entry": ".", "name": "RadioGroupProps" }
       ],
       "owner": "radio-group",
-      "text": "type RadioGroupProps = Omit<RadioGroupOwnProps, 'label'> & {\n  className?: string;\n} & MuxUIAccessibleName;",
+      "typeParameters": [
+        { "name": "T", "constraint": "string", "default": "string" }
+      ],
+      "text": "type RadioGroupProps<T extends string = string> = Omit<RadioGroupOwnProps<T>, 'label'> & {\n  className?: string;\n} & MuxUIAccessibleName;",
       "refs": ["radio-group#RadioGroupOwnProps", "fields#MuxUIAccessibleName"]
     },
     {

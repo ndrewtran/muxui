@@ -48,7 +48,7 @@ function parse(source, flags) {
       const alts = alternatives();
       if (source[at] !== ')') throw new Error(`unclosed group at ${start} in /${source}/`);
       at += 1;
-      return { type: 'group', alts, lookaround };
+      return { type: 'group', alts, lookaround, opening: prefix?.[0] ?? '', text: source.slice(start, at) };
     }
     if (next === '[') {
       at += 1;
@@ -77,7 +77,7 @@ function parse(source, flags) {
     if (node.type === 'anchor' || node.lookaround) throw new Error(`a quantified anchor or lookaround in /${source}/`);
     const [min, max] = match[1] === '*' ? [0, Infinity] : match[1] === '+' ? [1, Infinity] : match[1] === '?' ? [0, 1]
       : [Number(match[2]), match[3] ? (match[4] === '' ? Infinity : Number(match[4])) : Number(match[2])];
-    return { type: 'quantifier', min, max, node, text: source.slice(start, at) };
+    return { type: 'quantifier', min, max, node, text: source.slice(start, at), suffix: match[0] };
   };
   const tree = alternatives();
   if (at !== source.length) throw new Error(`unexpected ) at ${at} in /${source}/`);
@@ -164,4 +164,23 @@ export function backtrackingShapes(pattern) {
     }
   }
   return shapes;
+}
+
+/**
+ * A sticky pattern that matches, from where `pattern` starts, exactly the text a match of `pattern` could begin with: each
+ * character may instead be the end of the text. A negative lookahead is left out and `$` matches at the end, so this can
+ * take a little more than `pattern` could; a lookbehind is kept as written, as it reads only text before.
+ */
+export function prefixPattern(pattern) {
+  const sequence = (items) => items.map(render).join('');
+  const render = (node) => {
+    if (node.type === 'anchor') return node.text;
+    if (node.type === 'char') return `(?:${node.text}|$)`;
+    if (node.type === 'quantifier') return `(?:${render(node.node)})${node.suffix}`;
+    if (node.opening === '?!') return '';
+    if (node.opening.startsWith('?<')) return node.text;
+    return `(${node.opening === '?=' ? '?=' : '?:'}${node.alts.map(sequence).join('|')})`;
+  };
+  const tree = parse(pattern.source, pattern.flags);
+  return new RegExp(`(?:${tree.map(sequence).join('|')})$`, `${pattern.flags.replace(/[gy]/g, '')}y`);
 }

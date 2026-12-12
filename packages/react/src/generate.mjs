@@ -412,7 +412,7 @@ export type { ToggleButtonGroupProps } from './toggle-button-group.js';
 export { Slider } from './slider.js';
 export type { SliderProps } from './slider.js';
 export { RadioGroup } from './radio-group.js';
-export type { RadioGroupProps, RadioOption } from './radio-group.js';
+export type { RadioGroupComponent, RadioGroupProps, RadioOption } from './radio-group.js';
 export { TokenField } from './token-field.js';
 export type { TokenFieldProps } from './token-field.js';
 export type { MuxUIColorChannel, MuxUIColorSpace, MuxUIColorValue } from './color-context.js';

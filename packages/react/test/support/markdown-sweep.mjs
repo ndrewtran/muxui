@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Markdown } from '../../src/markdown/index.ts';
 import { fromMarkdown, toMarkdown } from '../../src/text-editor/text-editor-markdown.ts';
 
 // Every paragraph of four one-character runs, each with any of bold, italic and strike, and a link over none or any
-// span of them: 45,056 documents for each text. Markdown cannot write all of them, so the sweep tests pin how many read
-// back unchanged and how many Mux UI's `Markdown` renders with the marks they read back with, and a change to the writer
-// that keeps fewer of either fails there, naming the first documents it lost.
+// span of them: 45,056 documents for each text. Markdown cannot write all of them, so the sweep tests pin which documents
+// lose a mark when read back and which Mux UI's `Markdown` renders without one, by their numbers in this order, and fail
+// on any change to either set, naming the documents that changed. They also pin a fingerprint of the documents, so a
+// change to this order or to the documents fails on its own rather than as every number moving.
 const SETS = [[], ['bold'], ['italic'], ['strike'], ['bold', 'italic'], ['bold', 'strike'], ['italic', 'strike'], ['bold', 'italic', 'strike']];
 const HREF = 'https://example.org/';
 
@@ -76,26 +79,57 @@ function rendered(markdown) {
   return characters.join('|');
 }
 
-/**
- * Writes every document of the text, with `prefix` as plain text before it or `around` setting it apart between spaces,
- * checks each reaches a fixed point, and counts those kept and those rendering as they read.
- */
-export function sweep(text, options = {}) {
-  let documentCount = 0;
-  let kept = 0;
-  let rendering = 0;
-  const lost = [];
-  const misrendered = [];
-  for (const value of documents(text, options)) {
-    documentCount += 1;
-    const written = toMarkdown(value);
-    const read = fromMarkdown(written);
-    assert.equal(toMarkdown(read), written, written);
-    if (JSON.stringify(read) === JSON.stringify(value)) kept += 1;
-    else if (lost.length < 5) lost.push(written);
-    if (rendered(written) === styled(read)) rendering += 1;
-    else if (misrendered.length < 5) misrendered.push(written);
-  }
-  return { documentCount, kept, rendering, lost, misrendered };
+/** A set of document numbers as a deflated bitmap in base64, short enough to pin in a test. */
+export function encodeDocuments(numbers, count) {
+  const bits = Buffer.alloc(Math.ceil(count / 8));
+  for (const number of numbers) bits[number >> 3] |= 1 << (number & 7);
+  return deflateRawSync(bits, { level: 9 }).toString('base64');
 }
 
+function decodeDocuments(encoded) {
+  const bits = inflateRawSync(Buffer.from(encoded, 'base64'));
+  const numbers = new Set();
+  for (let number = 0; number < bits.length * 8; number += 1) if (bits[number >> 3] & (1 << (number & 7))) numbers.add(number);
+  return numbers;
+}
+
+/**
+ * Writes every document of the text, with `prefix` as plain text before it or `around` setting it apart between spaces,
+ * and checks each reaches a fixed point. Returns the documents, by number, that read back with a mark lost or changed
+ * (`lost`), and that `Markdown` renders other than with the bold, italic and links they hold (`misrendered`); that
+ * renderer shows no strike, so strike counts only in `lost`. `disagreeing` lists written Markdown that `Markdown` renders
+ * other than as the converters read it, and `fingerprint` identifies the documents and their order.
+ */
+export function sweep(text, options = {}) {
+  const hash = createHash('sha256');
+  const written = [];
+  const lost = [];
+  const misrendered = [];
+  const disagreeing = [];
+  for (const value of documents(text, options)) {
+    hash.update(`${JSON.stringify(value)}\n`);
+    const number = written.length;
+    const markdown = toMarkdown(value);
+    written.push(markdown);
+    const read = fromMarkdown(markdown);
+    assert.equal(toMarkdown(read), markdown, markdown);
+    if (JSON.stringify(read) !== JSON.stringify(value)) lost.push(number);
+    const shown = rendered(markdown);
+    if (shown !== styled(value)) misrendered.push(number);
+    if (shown !== styled(read) && disagreeing.length < 5) disagreeing.push(markdown);
+  }
+  return { fingerprint: hash.digest('hex').slice(0, 16), written, lost, misrendered, disagreeing };
+}
+
+/** Fails when `numbers` differ from the pinned set, naming the documents that joined or left it and the set to pin. */
+export function assertPinned(label, numbers, pinned, written) {
+  const expected = decodeDocuments(pinned);
+  const actual = new Set(numbers);
+  const joined = numbers.filter((number) => !expected.has(number));
+  const left = [...expected].filter((number) => !actual.has(number));
+  const list = (changed) => changed.slice(0, 5).map((number) => `#${number} ${written[number]}`).join('  ');
+  assert.ok(
+    joined.length === 0 && left.length === 0,
+    `${label}: ${joined.length} documents joined (${list(joined)}) and ${left.length} left (${list(left)}); pin ${encodeDocuments(numbers, written.length)}`,
+  );
+}

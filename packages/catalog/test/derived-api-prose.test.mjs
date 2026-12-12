@@ -179,9 +179,10 @@ const GUIDES = {
   'tag-group': {},
   table: {},
   tree: {},
-  // **bold** is the Markdown a paste is measured after; the three helpers are exports of the module whose declarations the derived
-  // API does not read; preventScroll is the native focus option the handle's focus takes, whose methods the handle type declares.
-  'text-editor': { native: ['**bold**', 'isTextEditorDocument', 'normalizeTextEditorDocument', 'normalizeTextEditorUrl', 'fromMarkdown', 'toMarkdown', 'preventScroll'], reference: { TextEditorHandle: ['execute', 'focus'] } },
+  // **bold** is the Markdown a paste is measured after, and &#10; and &#13; are character references the converters read as a
+  // space; the three helpers are exports of the module whose declarations the derived API does not read; preventScroll is the
+  // native focus option the handle's focus takes, whose methods the handle type declares.
+  'text-editor': { native: ['**bold**', '&#10;', '&#13;', 'isTextEditorDocument', 'normalizeTextEditorDocument', 'normalizeTextEditorUrl', 'fromMarkdown', 'toMarkdown', 'preventScroll'], reference: { TextEditorHandle: ['execute', 'focus'] } },
   // null is the value a controlled selectedId takes to mean nothing selected.
   'combo-box': { native: ['null'] },
   // onSubmit is the form's native event, @ and / are the characters that open suggestions, and placeholder and maxLength are the native textarea attributes inputProps takes.

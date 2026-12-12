@@ -160,7 +160,8 @@ export function crossCheckDerived({ files, components = DERIVED_API_COMPONENTS }
       // A type parameter of the callable is recorded at its constraint (D3): the catalog's type is the declared one with each parameter
       // replaced by its constraint, and a member that is exactly the parameter has the constraint's finite values.
       const parameters = (model.typeParameters ?? []).filter(({ constraint }) => constraint !== undefined);
-      const atConstraint = (text) => parameters.reduce((read, { name, constraint }) => read.replace(new RegExp(`\\b${name}\\b`, 'gu'), constraint), text);
+      // The extraction reads the default library's NoInfer<X> as X, so the projection drops it too.
+      const atConstraint = (text) => parameters.reduce((read, { name, constraint }) => read.replace(new RegExp(`\\b${name}\\b`, 'gu'), constraint), text).replace(/\bNoInfer<([^<>]*)>/gu, '$1');
       const valuesOf = (member) => member.values ?? byId.get(parameters.find(({ name }) => name === member.type)?.refs?.[0])?.values;
 
       for (const prop of part.props) {
@@ -220,7 +221,12 @@ export function crossCheckDerived({ files, components = DERIVED_API_COMPONENTS }
         }
         const catalogText = catalogTypeText(event.type);
         const texts = [...new Set(members.map((member) => member.type))];
-        if (!(texts.length === 1 && texts[0] === catalogText)) {
+        const projectedEvent = [...new Set(members.map((member) => atConstraint(member.type)))];
+        // A handler that takes the callable's type parameter, as RadioGroup's onChange does, is recorded at its constraint like a prop.
+        if (members.some((member) => atConstraint(member.type) !== member.type)) {
+          if (projectedEvent.length === 1 && projectedEvent[0] === catalogText) explain('binder-constraint', key);
+          else problems.push(`${key}: catalog event type ${catalogText}, declared ${texts.join(' || ')}, at its constraint ${projectedEvent.join(' || ')}`);
+        } else if (!(texts.length === 1 && texts[0] === catalogText)) {
           // React's UIEventHandler<E> and ChangeEventHandler<E> are the aliases of (event: UIEvent<E>) => void and (event: ChangeEvent<E>) => void; the compiler probes assert them.
           const alias = /^\(event: React\.(UI|Change)Event<(\w+)>\) => void$/u.exec(catalogText);
           if (alias && texts.length === 1 && texts[0] === `React.${alias[1]}EventHandler<${alias[2]}>`) explain('event-alias', key);
