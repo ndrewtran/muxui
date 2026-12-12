@@ -16,6 +16,7 @@ Use CommandPalette for keyboard-first search and activation of application comma
 - Give a command a `subtitle` for one line of context, and `keywords` for words people search that the title does not contain.
 - Group commands under short nouns, such as Help and Workspace.
 - Make the empty message say that nothing matched, such as No matching commands.
+- While results load, render Empty with loading text, such as Loading commands. Empty is a polite status, so screen readers announce its text.
 
 ## Commands that take time
 

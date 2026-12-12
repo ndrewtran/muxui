@@ -543,7 +543,8 @@ const CommandPaletteShortcut = /*#__PURE__*/ React.forwardRef<HTMLSpanElement, C
   return nativePart('span', 'muxui-command-palette__shortcut', { ...props, 'aria-hidden': ariaHidden }, ref, keys ? keys.map((key) => h('kbd', { key, className: 'muxui-command-palette__shortcut-key' }, key)) : children);
 });
 const CommandPaletteLoadMoreItem = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteLoadMoreItemProps>(function CommandPaletteLoadMoreItem(props, ref) { return nativePart('div', 'muxui-command-palette__load-more-item', { ...props, role: 'presentation' }, ref); });
-const CommandPaletteEmpty = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteEmptyProps>(function CommandPaletteEmpty(props, ref) { return nativePart('div', 'muxui-command-palette__empty', props, ref); });
+// Empty is a polite status, as PromptComposer's pending text is, so its no-results or loading text is announced.
+const CommandPaletteEmpty = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteEmptyProps>(function CommandPaletteEmpty(props, ref) { return nativePart('div', 'muxui-command-palette__empty', { role: 'status', 'aria-live': 'polite', 'aria-atomic': true, ...props }, ref); });
 const CommandPaletteFooter = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteFooterProps>(function CommandPaletteFooter(props, ref) { return nativePart('div', 'muxui-command-palette__footer', props, ref); });
 const CommandPaletteChips = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteChipsProps>(function CommandPaletteChips(props, ref) { return nativePart('div', 'muxui-command-palette__chips', props, ref); });
 const CommandPaletteChip = /*#__PURE__*/ React.forwardRef<HTMLSpanElement, CommandPaletteChipProps>(function CommandPaletteChip(props, ref) { return nativePart('span', 'muxui-command-palette__chip', props, ref); });

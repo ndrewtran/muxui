@@ -20,11 +20,12 @@ const h = React.createElement;
 // ?closed keeps the palette closed whatever is clicked, so a pointer click only focuses the Trigger.
 // ?scrim and ?translucent set those props; ?variant=default draws the search field's box; ?size sets the Root's size.
 // ?bare renders Content straight in the Root, with no Backdrop or Popup to reflect a reduced-motion marker.
+// ?empty renders no Items and an Empty in their place.
 const params = new URLSearchParams(location.search);
 const closed = params.has('closed');
 const content = h(CommandPalette.Content, null,
   h(CommandPalette.SearchField, { variant: params.get('variant') ?? undefined }, h(CommandPalette.Input, { id: 'palette-input', placeholder: 'Search commands' })),
-  h(CommandPalette.ListBox, null,
+  params.has('empty') ? h(React.Fragment, null, h(CommandPalette.ListBox, null), h(CommandPalette.Empty, null, 'No matching commands')) : h(CommandPalette.ListBox, null,
     h(CommandPalette.Item, { id: 'alpha', title: 'Alpha' }),
     h(CommandPalette.Item, { id: 'beta', textValue: 'Beta' },
       h(CommandPalette.ItemIcon, null),
@@ -201,6 +202,17 @@ for (const engine of browserEngines()) {
         await page.close();
         assert.equal(inPopup.row, '40px', 'a palette row is 40 px');
         assert.deepEqual(bare, inPopup, 'parts outside a Popup read the popup values');
+      });
+
+      await t.test('Empty is a polite status, so its text is announced', async () => {
+        const page = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US' });
+        await page.goto(`${url}/command-palette.html?empty`, { waitUntil: 'load' });
+        await page.locator('#palette-trigger').click();
+        const empty = page.locator('.muxui-command-palette__empty');
+        await empty.waitFor();
+        assert.deepEqual(await empty.evaluate((node) => ['role', 'aria-live', 'aria-atomic'].map((name) => node.getAttribute(name))), ['status', 'polite', 'true']);
+        assert.equal(await page.getByRole('status').filter({ hasText: 'No matching commands' }).count(), 1, 'Empty is exposed as a status');
+        await page.close();
       });
 
       // The popup is portalled out of the Root, so the width each size sets must be on the popup itself.
