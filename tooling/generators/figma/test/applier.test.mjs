@@ -453,21 +453,39 @@ test('an auto-layout frame placed to fill its parent reruns unchanged', async ()
   assert.deepEqual([rerun.created, rerun.updated, rerun.errors, state.writes], [0, 0, [], writes]);
 });
 
-test('a centred layer sits with its centre on its point, and moves back there on a rerun', async () => {
+test('a centred layer sits with its centre on its point, pinned to the edge it sits on, and moves back there on a rerun', async () => {
   const { figma, pages, state } = createFakeFigma(source);
   const centred = structuredClone(spec);
-  const root = centred.families[0].variants[0].node;
-  // A slider thumb at value 100: centred on the end of a 300 px track.
-  root.children.push({ part: 'thumb', type: 'FRAME', name: 'thumb', width: { value: 20 }, height: { value: 20 }, layout: { mode: 'NONE', positioning: 'ABSOLUTE', placement: 'centre', at: { x: 300, y: 2 } }, fills: [] });
-  const plan = planFor(centred);
-  await applyAll(figma, plan);
-  const thumb = byTag(pages[2], `${centred.families[0].variants[0].id}/thumb`);
-  assert.deepEqual([thumb.layoutPositioning, thumb.x, thumb.y, thumb.width, thumb.height], ['ABSOLUTE', 290, -8, 20, 20]);
+  const [first, second] = centred.families[0].variants;
+  const thumb = (at) => ({ part: 'thumb', type: 'FRAME', name: 'thumb', width: { value: 20 }, height: { value: 20 }, layout: { mode: 'NONE', positioning: 'ABSOLUTE', placement: 'centre', at }, fills: [] });
+  const plan = (at, other) => {
+    first.node.children = [...first.node.children.filter(({ part }) => part !== 'thumb'), thumb(at)];
+    second.node.children = [...second.node.children.filter(({ part }) => part !== 'thumb'), thumb(other)];
+    return planFor(centred);
+  };
+  const placed = (variant) => {
+    const node = byTag(pages[2], `${variant.id}/thumb`);
+    return { node, parent: node.parent, values: [node.layoutPositioning, node.x, node.y, node.width, node.height, node.constraints.horizontal, node.constraints.vertical] };
+  };
+  // In a 100 px square parent: a horizontal thumb at value 100 (the end) and at value 0 (the start), on the middle line.
+  const horizontal = plan({ x: 100, y: 50 }, { x: 0, y: 50 });
+  await applyAll(figma, horizontal);
+  assert.deepEqual([placed(first).parent.width, placed(first).parent.height], [100, 100]);
+  assert.deepEqual(placed(first).values, ['ABSOLUTE', 90, 40, 20, 20, 'MAX', 'CENTER']);
+  assert.deepEqual(placed(second).values, ['ABSOLUTE', -10, 40, 20, 20, 'MIN', 'CENTER']);
   const writes = state.writes;
-  assert.deepEqual([(await applyAll(figma, plan)).updated, state.writes], [0, writes]);
-  thumb.x = 0;
+  assert.deepEqual([(await applyAll(figma, horizontal)).updated, state.writes], [0, writes]);
+  placed(first).node.x = 0;
   // The parent places its absolute children, so the move counts as its update.
-  assert.deepEqual([(await applyAll(figma, plan)).updatedIds, thumb.x], [[centred.families[0].variants[0].id], 290]);
+  assert.deepEqual([(await applyAll(figma, horizontal)).updatedIds, placed(first).node.x], [[first.id], 90]);
+  // Vertical thumbs on the middle line: at value 60, 40% from the top, and at value 0, on the bottom edge.
+  await applyAll(figma, plan({ x: 50, y: 40 }, { x: 50, y: 100 }));
+  assert.deepEqual(placed(first).values.slice(1), [40, 30, 20, 20, 'CENTER', 'CENTER']);
+  assert.deepEqual(placed(second).values.slice(1), [40, 90, 20, 20, 'CENTER', 'MAX']);
+  // Resized, a thumb follows the edge or centre it is pinned to and keeps its size.
+  const bottom = placed(second);
+  bottom.parent.resize(bottom.parent.width + 100, bottom.parent.height + 100);
+  assert.deepEqual([bottom.node.x, bottom.node.y, bottom.node.width, bottom.node.height], [90, 190, 20, 20]);
 });
 
 test('a glyph instance draws its own stroke where React sets one, scaled like the component\'s', async () => {

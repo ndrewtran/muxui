@@ -3,7 +3,9 @@ import test from 'node:test';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { exceptionProblems } from '../src/library-exceptions/index.mjs';
 import { AUDIT_PART_BUDGET, AUDIT_SAMPLE_LIMIT, auditEntries, auditModes, auditVariants, compareValues, familyParity, shardItems, valuesFromSpec } from '../src/library-values.mjs';
-import { DEFAULT_MODE, MODES, loadTokenSource } from '../src/measure.mjs';
+import { DEFAULT_MODE, MODES, libraryPreferences, loadTokenSource } from '../src/measure.mjs';
+import { loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
+import { anatomies } from '../src/anatomy/index.mjs';
 import { RENDERED_SIZE, unusedModePins } from '../src/spec.mjs';
 
 const { source } = await loadTokenSource();
@@ -54,6 +56,23 @@ test('a set the library lacks is left to structure parity, and its family does n
   assert.deepEqual(familyParity({ plan, failures: {}, families: ['button'], snapshot, exceptions: [] }).button, { failures: [], remaining: [], unused: [] });
 });
 
+test('the tie-break prefers the variables the library binds on the part\'s own layer, by default-variant layer path', async () => {
+  const anatomy = anatomies.find(({ family }) => family === 'tag-group');
+  const [tag] = resolveAnatomy(anatomy, await loadAnatomySources(anatomy));
+  const layer = (path, fields) => ({ path, node: 'FRAME', ...fields });
+  const snapshot = { families: { 'tag-group': [{ name: 'Tag', bindings: { paddingLeft: 'Size/layout/inset-small', layers: [
+    layer(['Content', 'Label box', 'text[0]'], { node: 'TEXT', fills: [{ type: 'SOLID', bound: 'Colour/component/taggroup/tag-foreground' }] }),
+    // A repeated path the snapshot numbers is not matched to a part.
+    layer(['Content'], { itemSpacing: 'Size/layout/tight-gap' }),
+    layer(['Content [2]'], { itemSpacing: 'Size/layout/control-gap' }),
+  ] } }] } };
+  const preferred = libraryPreferences([tag], { exported, snapshot }).get('tag-group/Tag');
+  assert.deepEqual([...preferred].map(([part, refs]) => [part, [...refs]]), [
+    ['root', ['semantic.layout.inset-small']],
+    ['label-text', ['component.taggroup.tag-foreground']],
+  ]);
+});
+
 test('unused exceptions are reported per family, and only for families that measured', () => {
   const plan = planFor({ type: 'FRAME', name: 'root', layout: { mode: 'VERTICAL' }, fills: fill });
   const snapshot = librarySet({ direction: 'VERTICAL', gap: 0, padding: [0, 0, 0, 0], sizing: ['HUG', 'HUG'], width: 300, height: 40 }, { fills: [{ type: 'SOLID', bound: 'Colour/component/button/background' }] });
@@ -90,7 +109,7 @@ test('the mode audit reports what unifyModes refuses, and unbound fields, pinned
   const spec = { coverage: { 'list-box': { exceptions: [{ part: 'label', field: 'fills', status: 'unbound', reason: 'The colour comes from outside the component instance.', value: 'a (x:1)' }, { part: 'root', field: 'fills', status: 'literal', reason: 'Transparent.' }] } } };
   const audit = auditEntries({ measurement: audited.measurement, inconsistencies, spec });
   assert.deepEqual(audit, [
-    { field: 'modeConsistency:item-1.background-color', variant: key, generator: byMode('semantic.color.neutral-90', 'semantic.color.neutral-default-94') },
+    { field: 'modeConsistency:item-1.background-color', variant: key, variants: [key], generator: byMode('semantic.color.neutral-90', 'semantic.color.neutral-default-94') },
     { field: 'unbound:label.fills', generator: 'The colour comes from outside the component instance.' },
   ]);
   // Reported whether or not the library has the set, and pinned like any value field (with a set).
@@ -102,13 +121,24 @@ test('the mode audit reports what unifyModes refuses, and unbound fields, pinned
     'exception 0 (list-box modeConsistency:item-1.background-color): modeConsistency:item-1.background-color needs a set',
     'exception 1 (list-box modeConsistency:item-1.background-color): a modeConsistency pin names the variant it was found in',
   ]);
-  // A mode pin that pins nothing fails value parity when the audit measured its variant; another variant is the full compile's to judge.
-  const stalePin = { ...pin, set: 'ListBox', field: 'modeConsistency:item-2.background-color' };
+  // A mode pin matches on field and values whatever variant it names; the variant is its witness.
+  const other = 'state=hovered';
+  const setPin = { ...pin, set: 'ListBox' };
+  const witnessPlan = (variants) => ({ families: { 'list-box': [{ name: 'ListBox', layout: {}, bindings: {}, audit: [{ ...audit[0], variants }], audited: [key, other] }] } });
+  const parityOf = (plan, exceptions) => familyParity({ plan, failures: {}, families: ['list-box'], snapshot: { families: {} }, exceptions })['list-box'];
+  assert.deepEqual(parityOf(witnessPlan([key, other]), [{ ...setPin, variant: other }]), { failures: [], remaining: [], unused: [] });
+  // A measured witness without the refusal fails, even when the pin matches it in another variant; an unmeasured one is the full compile's to judge.
+  assert.deepEqual(parityOf(witnessPlan([key]), [{ ...setPin, variant: other }]).unused, [{ ...setPin, variant: other }]);
+  assert.deepEqual(parityOf(witnessPlan([key]), [{ ...setPin, variant: 'state=pressed' }]).unused, []);
+  // A mode pin that pins nothing fails value parity when the audit measured its variant.
+  const stalePin = { ...setPin, field: 'modeConsistency:item-2.background-color' };
   const elsewhere = { ...stalePin, variant: 'variant=secondary,state=rest' };
-  const parity = familyParity({ plan: { families: { 'list-box': [{ name: 'ListBox', layout: {}, bindings: {}, audited: [key] }] } }, failures: {}, families: ['list-box'], snapshot: { families: {} }, exceptions: [stalePin, elsewhere] });
-  assert.deepEqual(parity['list-box'].unused, [stalePin]);
+  assert.deepEqual(parityOf({ families: { 'list-box': [{ name: 'ListBox', layout: {}, bindings: {}, audited: [key] }] } }, [stalePin, elsewhere]).unused, [stalePin]);
+  // The full compile fails a pin that pins nothing, and one whose named variant lacks the refusal it pins elsewhere.
   const resolvedSets = [{ key: 'list-box', family: 'list-box', name: 'ListBox' }];
-  assert.deepEqual(unusedModePins({ resolvedSets, measurements: [measurement], source, exported, exceptions: [{ ...pin, set: 'ListBox' }, stalePin] }), [stalePin]);
+  const wrongWitness = { ...setPin, variant: other };
+  assert.deepEqual(unusedModePins({ resolvedSets, measurements: [measurement], source, exported, preferred: new Map(), exceptions: [setPin, stalePin] }), [stalePin]);
+  assert.deepEqual(unusedModePins({ resolvedSets, measurements: [measurement], source, exported, preferred: new Map(), exceptions: [wrongWitness] }), [wrongWitness]);
 });
 
 test('the mode audit measures the default variant and a capped sample spread over states and axes', () => {

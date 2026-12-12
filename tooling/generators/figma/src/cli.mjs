@@ -2,8 +2,10 @@
  * Figma component export CLI. Measures every recorded family in headless
  * Chrome, compiles the component spec (which fails on a property that
  * differs by mode where no one variable and no library exception carries
- * it, and on a `modeConsistency` exception that pins nothing, which value
- * parity tells only for the variants it measures), and prints the coverage report or the
+ * it, on a `modeConsistency` exception whose named variant has no refusal it
+ * pins, which value parity tells only for the variants it measures, and on
+ * an unbound paint; `report` also fails on a literal size more than 1 px from
+ * React's, which `plan` and `batch` only warn of), and prints the coverage report or the
  * batch plan, or writes applier scripts. Nothing touches Figma.
  *
  * `plan` and `batch` build scripts, which run only in one sandbox file: they
@@ -38,7 +40,7 @@ import { LIBRARY_EXCEPTIONS, PIN_ISSUE, isValueField } from './library-exception
 import { applyExceptions, compareStructure, structureFromSets } from './library-snapshot.mjs';
 import { loadLibrarySnapshot, valueParity } from './library-values.mjs';
 import { loadTokenSource, measureFamilies } from './measure.mjs';
-import { bindingCoverageErrors, compileComponentSpec, unusedModePins } from './spec.mjs';
+import { bindingCoverageErrors, compileComponentSpec, sizeMismatches, unusedModePins } from './spec.mjs';
 
 const usage = 'usage: figma:components report | plan | batch <n|all> [--out <folder>] | parity [<family>...]';
 const [command = 'report', argument, flag, out] = process.argv.slice(2);
@@ -73,23 +75,32 @@ for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, aw
 const measurements = await measureFamilies(resolvedSets);
 const { source } = await loadTokenSource();
 const exported = compileFigmaExport({ source });
+// Every failing list is printed before the run exits, so one run of the full compile shows them all.
+let failed = false;
 let spec;
 try {
   spec = compileComponentSpec({ resolvedSets, measurements, source, exported });
 } catch (error) {
   console.error(error.message);
-  process.exit(1);
+  failed = true;
 }
 const stale = unusedModePins({ resolvedSets, measurements, source, exported });
 if (stale.length) {
-  console.error(`MUXUI_FIGMA_UNUSED_MODE_PINS: ${stale.length} modeConsistency exceptions pin nothing the compile refuses\n${stale.map((exception) => JSON.stringify(exception)).join('\n')}`);
-  process.exit(1);
+  console.error(`MUXUI_FIGMA_UNUSED_MODE_PINS: ${stale.length} modeConsistency exceptions have no refusal they pin in the variant they name\n${stale.map((exception) => JSON.stringify(exception)).join('\n')}`);
+  failed = true;
 }
-const unbound = bindingCoverageErrors(spec);
+const unbound = spec ? bindingCoverageErrors(spec) : [];
 if (unbound.length) {
   console.error(`MUXUI_FIGMA_BINDING_COVERAGE: ${unbound.length} painted fields are unbound\n${JSON.stringify(unbound, null, 2)}`);
-  process.exit(1);
+  failed = true;
 }
+// A literal size React does not render fails the report; plans and batches warn and go on.
+const mismatched = spec ? sizeMismatches(spec) : [];
+if (mismatched.length) {
+  console.error(`MUXUI_FIGMA_COMPONENTS_SIZE: ${mismatched.length} literal sizes differ from React's rendered size by more than 1 px\n${mismatched.map((entry) => JSON.stringify(entry)).join('\n')}`);
+  if (command === 'report') failed = true;
+}
+if (failed) process.exit(1);
 
 if (command === 'report') {
   console.log(JSON.stringify({ provenance: spec.provenance, audit: auditSummary(measurements), coverage: spec.coverage }, null, 2));

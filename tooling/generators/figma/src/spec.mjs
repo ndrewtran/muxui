@@ -57,6 +57,26 @@ const UNBOUND_PAINT_REASONS = Object.freeze(Object.fromEntries([
   ['text-editor.textbox.effects', 'the focus glow layer is a 0 px shadow, which paints nothing; its colour, the neutral halo token, reaches it through nested custom properties the measurement does not resolve'],
 ]));
 
+/** Why `unifyModes` took one of several variables, by its `decidedBy`. */
+const TIE_RULES = Object.freeze({
+  library: 'the library binds this one on the same layer.',
+  alias: 'it or another of them aliases each of the others, and nothing aliases it.',
+  own: 'this one is the set\'s own component variable.',
+  semantic: 'this one is the only semantic token among them.',
+});
+
+/**
+ * The one tint a `color-mix` of tints gives a share to (Tag's outline edge
+ * mixes the weak tint at 0% and the heavy at 80%), with that share, or
+ * undefined when it mixes several.
+ */
+function ringTint(measured) {
+  const terms = [...(measured.value ?? '').matchAll(/var\(--muxui-([a-z0-9-]+)\)\s+(\d*\.?\d+)%/gu)]
+    .map(([, name, percent]) => ({ token: (measured.tokens ?? []).find((id) => id.replaceAll('.', '-') === name), percent: Number(percent) }))
+    .filter(({ percent }) => percent > 0);
+  return terms.length === 1 && terms[0].token ? terms[0] : undefined;
+}
+
 /** The layer field each component property type references. */
 const REFERENCE_FIELDS = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
@@ -168,11 +188,13 @@ function compileSet(resolved, measured, tokens) {
       }
       if ((measuredValue.modeTokens || measuredValue.pinned) && !unified.has(`${partId} ${longhand}`)) {
         unified.add(`${partId} ${longhand}`);
-        if (measuredValue.pinned) {
-          note(partId, longhand, 'lossy', `The modes resolve differently and no one variable carries them; the library exception ${measuredValue.pinned} accepts the default mode's value in every mode.`, measuredValue.token ?? measuredValue.value);
+        const tokensByMode = measuredValue.modeTokens && Object.entries(measuredValue.modeTokens).map(([mode, token]) => `${mode} ${token}`).join(', ');
+        if (measuredValue.pinned && measuredValue.alternatives) {
+          note(partId, longhand, 'derived', `CSS uses a different token per mode (${tokensByMode}); ${[measuredValue.token, ...measuredValue.alternatives].join(', ')} each carry them all and no rule prefers one, so the library exception ${measuredValue.pinned} takes the first by key.`, measuredValue.token);
+        } else if (measuredValue.pinned) {
+          note(partId, longhand, 'lossy', `The modes resolve differently and no one variable carries them; the library exception ${measuredValue.pinned} accepts the default mode's value, compiled the same in every mode.`, measuredValue.token ?? measuredValue.value);
         } else {
-          const tokensByMode = Object.entries(measuredValue.modeTokens).map(([mode, token]) => `${mode} ${token}`).join(', ');
-          const tie = measuredValue.alternatives ? ` ${measuredValue.alternatives.join(', ')} carry them too; the tie-break takes a variable the library binds in this set, then the set's own component variable, then a semantic token, then the first by key.` : '';
+          const tie = measuredValue.alternatives ? ` ${measuredValue.alternatives.join(', ')} carry them too; ${TIE_RULES[measuredValue.decidedBy]}` : '';
           note(partId, longhand, 'derived', `CSS uses a different token per mode (${tokensByMode}); one variable carries them all.${tie}`, measuredValue.token);
         }
       }
@@ -230,14 +252,11 @@ function compileSet(resolved, measured, tokens) {
         return [{ ...bound, opacity }];
       }
       if (measuredValue.kind === 'tint') {
-        // A tint of one colour whose alpha differs by mode: the colour, at an opacity variable's value.
-        const bound = variable(part, field, measuredValue.token, 'COLOR');
-        if (background) {
-          overlays.push({ token: measuredValue.token, opacity: variable(part, `${field}.opacity`, measuredValue.opacity, 'FLOAT'), tint: true });
-          return [];
-        }
-        note(part, `${field}.opacity`, 'lossy', `A paint's opacity binds no variable; the default mode's ${measuredValue.percent}% stands for ${measuredValue.opacity} in every mode.`, `${measuredValue.percent}%`);
-        return [{ ...bound, opacity: round(measuredValue.percent / 100) }];
+        // A tint of one colour (`unifyModes` makes one only for a background): the colour on an overlay at an opacity variable's value.
+        if (!background) throw new Error(`MUXUI_FIGMA_COMPONENTS_TINT: ${key} ${part} ${field} is a tint outside a background`);
+        variable(part, field, measuredValue.token, 'COLOR');
+        overlays.push({ token: measuredValue.token, opacity: variable(part, `${field}.opacity`, measuredValue.opacity, 'FLOAT'), tint: true });
+        return [];
       }
       if (measuredValue.kind === 'overlay') return paint(part, field, measuredValue.paint, overlays);
       if (isTransparent(measuredValue)) return [];
@@ -273,11 +292,16 @@ function compileSet(resolved, measured, tokens) {
           const [x = 0, y = 0, blur = 0, spread = 0] = layer.lengths.map((length) => lengthPx(length) ?? 0);
           let color;
           const tint = mixTint(layer.color, tokens.graph);
+          const ring = tint && ringTint(layer.color);
           if (layer.color.kind === 'token') color = variable(part, field, layer.color.token, 'COLOR');
-          else if (tint) {
-            // A tint ring (Tag's outline edge): the colour bound, its default-mode alpha lost like a color-mix's.
+          else if (ring) {
+            // A tint ring (Tag's outline edge, 80% of the heavy tint): the one tint it mixes, bound, whose alpha follows the mode.
+            color = variable(part, field, ring.token, 'COLOR');
+            note(part, `${field}.alpha`, 'lossy', `A bound effect colour takes its variable's alpha: the ring draws ${ring.token} at its own alpha in each mode, where React draws ${ring.percent}% of it (${tint.percent}% in the default mode).`, `${ring.percent}% of ${ring.token}`);
+          } else if (tint) {
+            // Several tints mixed: the colour bound at full alpha.
             color = variable(part, field, tint.token, 'COLOR');
-            note(part, `${field}.alpha`, 'lossy', `A bound effect colour takes the variable's alpha; the tint's ${tint.percent}% alpha is not kept.`, `${tint.percent}%`);
+            note(part, `${field}.alpha`, 'lossy', `A bound effect colour takes the variable's alpha: the ring draws ${tint.token} opaque, where React draws ${tint.percent}% in the default mode.`, `${tint.percent}%`);
           }
           else if (layer.color.kind === 'mix') {
             variable(part, field, layer.color.token, 'COLOR');
@@ -591,10 +615,11 @@ function compileSet(resolved, measured, tokens) {
             resolvedSize.value = round(resolvedSize.value + added);
           }
           if (resolvedSize && !('value' in resolvedSize && resolvedSize.value === 0)) node[field] = resolvedSize;
-          // A literal frame size must be the size React renders, or the arithmetic above missed an edge.
+          // A literal frame size should be the size React renders, or the arithmetic above missed an edge (or an
+          // ancestor's transform, a flex or min-size override changed the box): a `mismatch` the CLI's report fails on.
           const rendered = partRecord.rect?.[DEFAULT_MODE]?.[field];
           if ((field === 'width' || field === 'height') && node[field]?.value !== undefined && rendered !== undefined && !has('transform') && Math.abs(node[field].value - rendered) > 1) {
-            throw new Error(`MUXUI_FIGMA_COMPONENTS_SIZE: ${key} ${variant.key} ${id} ${field} compiles to ${node[field].value}px, but React renders ${rendered}px`);
+            note(id, field, 'mismatch', `The literal size compiles to ${node[field].value}px, but React renders ${rendered}px (${variant.key}).`, `${node[field].value}px`);
           }
         }
       }
@@ -654,7 +679,7 @@ function compileSet(resolved, measured, tokens) {
           ...(node.radii ? { radii: node.radii } : {}),
         });
         note(id, 'overlay', 'derived', overlay.tint
-          ? `A tint whose alpha differs by mode becomes an overlay layer with the colour bound and its opacity bound to ${overlay.opacity.token}.`
+          ? `A tint becomes an overlay layer with the colour bound and its opacity bound to ${overlay.opacity.token}.`
           : overlay.mixed
             ? `color-mix(token ${round(overlay.opacity.value * 100)}%, transparent) becomes an overlay layer at that opacity with the token bound.`
             : 'A single-colour background image becomes an overlay layer with the token bound.');
@@ -718,7 +743,7 @@ function compileSet(resolved, measured, tokens) {
 
 // Count every field by status and keep one entry per distinct exception.
 function summarizeCoverage(entries) {
-  const counts = { bound: 0, literal: 0, derived: 0, lossy: 0, unbound: 0 };
+  const counts = { bound: 0, literal: 0, derived: 0, lossy: 0, unbound: 0, mismatch: 0 };
   const exceptions = new Map();
   for (const entry of entries) {
     counts[entry.status] += 1;
@@ -738,13 +763,16 @@ function summarizeCoverage(entries) {
  * the refused set's, its field `modeConsistency:<part>.<property>`, and its
  * `generator` the per-mode values as value parity reports them (whatever the
  * variant). A pinned property takes its default mode's value in every mode,
- * marked `pinned` with the field; the other refusals are returned.
+ * or a pinned tie its first candidate, marked `pinned` with the field; the
+ * other refusals are returned.
  */
 function applyModePins(measurements, refusals, resolvedSets, exceptions) {
   const sets = new Map(resolvedSets.map((resolved) => [resolved.key, resolved]));
   const pinned = new Map();
   const used = new Set();
-  const unpinned = refusals.filter(({ family: setKey, variant, part, property }) => {
+  // Pins whose named variant has a refusal they pin.
+  const witnessed = new Set();
+  const unpinned = refusals.filter(({ family: setKey, variant, part, property, candidates }) => {
     const resolved = sets.get(setKey);
     const measurement = measurements.find(({ family }) => family === setKey);
     const byMode = measurement.variants.find(({ key }) => key === variant).parts[part].properties[property];
@@ -754,14 +782,16 @@ function applyModePins(measurements, refusals, resolvedSets, exceptions) {
       && (exception.library ?? null) === null && JSON.stringify(exception.generator ?? null) === generator);
     if (pin) {
       used.add(pin);
-      pinned.set(JSON.stringify([setKey, variant, part, property]), field);
+      if (pin.variant === variant) witnessed.add(pin);
+      pinned.set(JSON.stringify([setKey, variant, part, property]), { field, candidates });
     }
     return !pin;
   });
-  if (!pinned.size) return { measurements, unpinned, used };
+  if (!pinned.size) return { measurements, unpinned, used, witnessed };
   return {
     unpinned,
     used,
+    witnessed,
     measurements: measurements.map((measurement) => (measurement.error ? measurement : {
       ...measurement,
       variants: measurement.variants.map((variant) => ({
@@ -769,8 +799,14 @@ function applyModePins(measurements, refusals, resolvedSets, exceptions) {
         parts: Object.fromEntries(Object.entries(variant.parts).map(([part, record]) => [part, {
           ...record,
           properties: Object.fromEntries(Object.entries(record.properties).map(([property, byMode]) => {
-            const field = pinned.get(JSON.stringify([measurement.family, variant.key, part, property]));
-            return [property, field ? Object.fromEntries(measurement.modes.map((mode) => [mode, { ...byMode[DEFAULT_MODE], pinned: field }])) : byMode];
+            const pin = pinned.get(JSON.stringify([measurement.family, variant.key, part, property]));
+            if (!pin) return [property, byMode];
+            // A tie no rule decides binds its first candidate, which carries every mode; any other refusal the default mode's value.
+            const [first, ...alternatives] = pin.candidates ?? [];
+            const modeTokens = first && Object.fromEntries(measurement.modes.map((mode) => [mode, byMode[mode].token]));
+            return [property, Object.fromEntries(measurement.modes.map((mode) => [mode, first
+              ? { kind: 'token', token: first, modeTokens, alternatives, pinned: pin.field }
+              : { ...byMode[DEFAULT_MODE], pinned: pin.field }]))];
           })),
         }])),
       })),
@@ -791,12 +827,11 @@ export function compileComponentSpec({ resolvedSets, measurements, source, expor
   const unifiedModes = unifyModes(measurements, { source, exported, preferred });
   const { measurements: unified, unpinned: refusals } = applyModePins(unifiedModes.measurements, unifiedModes.refusals, resolvedSets, exceptions);
   if (refusals.length) {
-    const lines = refusals.slice(0, 20).map(({ family, variant, part, property, modes, reason }) => [
+    const lines = refusals.map(({ family, variant, part, property, modes, reason }) => [
       `${family} ${part} ${property} (${variant}): ${reason}`,
       ...Object.entries(modes).map(([mode, token]) => `  ${mode}: ${token}`),
     ].join('\n'));
-    const more = refusals.length > 20 ? `\n...and ${refusals.length - 20} more` : '';
-    throw new Error(`MUXUI_FIGMA_MODE_INCONSISTENT: ${refusals.length} part properties cannot bind one variable in every mode\n${lines.join('\n')}${more}`);
+    throw new Error(`MUXUI_FIGMA_MODE_INCONSISTENT: ${refusals.length} part properties cannot bind one variable in every mode\n${lines.join('\n')}`);
   }
   const bySet = new Map(unified.map((measurement) => [measurement.family, measurement]));
   const families = [];
@@ -830,14 +865,22 @@ export function compileComponentSpec({ resolvedSets, measurements, source, expor
 
 /**
  * The `modeConsistency` exceptions of the compiled families (`resolvedSets`)
- * that pin no refusal of their four-mode measurements: value parity audits
- * only a sample of variants, so the full compile finds these.
+ * whose named variant has no refusal they pin in the four-mode measurements
+ * (whether or not they pin one elsewhere): value parity audits only a sample
+ * of variants, so the full compile finds these.
  */
 export function unusedModePins({ resolvedSets, measurements, source, exported = compileFigmaExport({ source }), exceptions = LIBRARY_EXCEPTIONS, preferred = libraryPreferences(resolvedSets, { exported }) }) {
   const { measurements: unified, refusals } = unifyModes(measurements, { source, exported, preferred });
-  const { used } = applyModePins(unified, refusals, resolvedSets, exceptions);
+  const { witnessed } = applyModePins(unified, refusals, resolvedSets, exceptions);
   const families = new Set(resolvedSets.map(({ family }) => family));
-  return exceptions.filter((exception) => families.has(exception.family) && exception.field.startsWith('modeConsistency:') && !used.has(exception));
+  return exceptions.filter((exception) => families.has(exception.family) && exception.field.startsWith('modeConsistency:') && !witnessed.has(exception));
+}
+
+/** Literal frame sizes more than 1 px from the size React renders (`mismatch` coverage entries). */
+export function sizeMismatches(spec) {
+  return Object.entries(spec.coverage).flatMap(([family, { exceptions }]) => exceptions
+    .filter(({ status }) => status === 'mismatch')
+    .map((exception) => ({ family, ...exception })));
 }
 
 /** Painted colours that are not bound to a variable or style and have no documented reason. */

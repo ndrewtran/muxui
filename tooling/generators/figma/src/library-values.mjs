@@ -16,7 +16,6 @@
  * leaves unbound. Layers inside instances, the instances themselves and effects are
  * not compared.
  */
-import { readFile } from 'node:fs/promises';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { loadAnatomySources, partPresent, resolveAnatomy } from './anatomy.mjs';
 import { anatomies } from './anatomy/index.mjs';
@@ -25,7 +24,7 @@ import { variableNames } from './batches.mjs';
 import { groupOf } from './library-exceptions/groups.mjs';
 import { LIBRARY_EXCEPTIONS, isValueField } from './library-exceptions/index.mjs';
 import { applyExceptions } from './library-snapshot.mjs';
-import { DEFAULT_MODE, libraryPreferences, loadTokenSource, measureFamilies, sampleVariants, unifyModes } from './measure.mjs';
+import { DEFAULT_MODE, libraryPreferences, librarySnapshot, loadTokenSource, measureFamilies, sampleVariants, unifyModes } from './measure.mjs';
 import { RENDERED_SIZE, bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
 
 // Flip to true once the records draw the library: a family with a record then fails on any value difference.
@@ -244,22 +243,26 @@ function defaultModeOnly(measurement) {
 
 /**
  * A set's audit entries for `compareValues`: each inconsistent part property
- * with its value per mode, once with the first measured variant that has it
- * (the pin's witness, which value parity checks when it measures that
- * variant), and each painted field the compiled default variant leaves
- * unbound, with the reason.
+ * with its value per mode, once, with the first measured variant that has it
+ * (`variant`, which `parity` prints as a pin's witness) and every one
+ * (`variants`, which value parity checks a pin's witness against), and each
+ * painted field the compiled default variant leaves unbound, with the reason.
  */
 export function auditEntries({ measurement, inconsistencies, spec }) {
   const byVariant = new Map(measurement.variants.map((variant) => [variant.key, variant.parts]));
-  const entries = [
-    ...inconsistencies.map(({ variant, part, property, modes }) => ({
-      field: `modeConsistency:${part}.${property}`,
-      variant,
-      generator: Object.fromEntries(Object.keys(modes).map((mode) => [mode, pinnedValue(byVariant.get(variant)[part].properties[property][mode])])),
-    })),
-    ...bindingCoverageErrors(spec).map(({ part, field, reason }) => ({ field: `unbound:${part}.${field}`, generator: reason })),
-  ];
-  return [...new Map(entries.map((entry) => [JSON.stringify([entry.field, entry.generator]), entry])).values()];
+  const entries = new Map();
+  for (const { variant, part, property, modes } of inconsistencies) {
+    const field = `modeConsistency:${part}.${property}`;
+    const generator = Object.fromEntries(Object.keys(modes).map((mode) => [mode, pinnedValue(byVariant.get(variant)[part].properties[property][mode])]));
+    const key = JSON.stringify([field, generator]);
+    if (entries.has(key)) entries.get(key).variants.push(variant);
+    else entries.set(key, { field, variant, variants: [variant], generator });
+  }
+  for (const { part, field, reason } of bindingCoverageErrors(spec)) {
+    const key = JSON.stringify([`unbound:${part}.${field}`, reason]);
+    if (!entries.has(key)) entries.set(key, { field: `unbound:${part}.${field}`, generator: reason });
+  }
+  return [...entries.values()];
 }
 
 /** Sampled variants the mode audit measures beside each set's default variant. */
@@ -355,8 +358,10 @@ export async function defaultVariantValues(resolvedSets) {
  * `remaining` (differences no exception excuses) and `unused` (the family's
  * value exceptions that excuse nothing; checked only when the family
  * measured, so a measuring failure is not hidden behind its pins). A
- * `modeConsistency` pin names the variant it was found in; one whose variant
- * the audit did not measure is left to the full compile (`unusedModePins`).
+ * `modeConsistency` pin's variant is its witness: where the audit measured
+ * that variant, the pin is unused unless that variant has a difference the
+ * pin matches; any other variant is the full compile's to judge
+ * (`unusedModePins`).
  */
 export async function valueParity(resolvedSets, snapshot, exceptions = LIBRARY_EXCEPTIONS) {
   const families = [...new Set(resolvedSets.map(({ family }) => family))].sort();
@@ -370,15 +375,21 @@ export function familyParity({ plan, failures, families, snapshot, exceptions = 
     const own = differences.filter((difference) => difference.family === family);
     const { remaining, unused } = applyExceptions(own, exceptions.filter((exception) => exception.family === family && isValueField(exception.field)));
     const failed = [...failures[family] ?? []];
-    const audited = new Set((plan.families[family] ?? []).flatMap(({ name, audited: keys = [] }) => keys.map((key) => JSON.stringify([name, key]))));
-    const checked = ({ field, set, variant }) => !field.startsWith('modeConsistency:') || audited.has(JSON.stringify([set, variant]));
-    return [family, { failures: failed, remaining, unused: failed.length ? [] : unused.filter(checked) }];
+    const sets = plan.families[family] ?? [];
+    const audited = new Set(sets.flatMap(({ name, audited: keys = [] }) => keys.map((key) => JSON.stringify([name, key]))));
+    const witnessed = new Set(sets.flatMap(({ name, audit = [] }) => audit.flatMap(({ field, generator, variants = [] }) => variants.map((variant) => JSON.stringify([name, field, variant, generator])))));
+    const modePin = ({ field }) => field.startsWith('modeConsistency:');
+    // A mode pin whose witness was measured stands only if the witness has the refusal; one used elsewhere but not there is unused too.
+    const unwitnessed = exceptions.filter((exception) => exception.family === family && modePin(exception) && audited.has(JSON.stringify([exception.set, exception.variant]))
+      && !witnessed.has(JSON.stringify([exception.set, exception.field, exception.variant, exception.generator])));
+    const reported = [...unused.filter((exception) => !modePin(exception) || audited.has(JSON.stringify([exception.set, exception.variant]))), ...unwitnessed.filter((exception) => !unused.includes(exception))];
+    return [family, { failures: failed, remaining, unused: failed.length ? [] : reported }];
   }));
 }
 
 /** The library snapshot the parity tests and the CLI compare with. */
 export async function loadLibrarySnapshot() {
-  return JSON.parse(await readFile(new URL('../test/fixtures/library-structure.json', import.meta.url), 'utf8'));
+  return librarySnapshot();
 }
 
 /**

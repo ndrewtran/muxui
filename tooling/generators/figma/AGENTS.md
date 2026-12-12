@@ -15,7 +15,8 @@ anatomy records, the comparison with the library and the transport.
   (`ownText`), and an absolute part can sit centred on its measured `left`
   and `top` (`placement: 'centre'`); the types in `src/anatomy.mjs` say how.
 - `test/parity.test.mjs` compares the generator's plan with the checked-in
-  library snapshot, `test/fixtures/library-structure.json`, and
+  library snapshot, `src/library-structure.json` (in `src/` because the
+  compile's tie-break reads it), and
   `test/value-parity-<group>.test.mjs` (one per record group, sharded by
   family) measures each set's default variant and compares its root layout
   and every own layer's bound variables with the snapshot's
@@ -54,7 +55,7 @@ anatomy records, the comparison with the library and the transport.
   3. `node export/merge.mjs "$OUT/pages" "$OUT/library-structure.json"`.
   4. `node src/library-snapshot.mjs "$OUT/library-structure.json" >
      "$OUT/snapshot.json"`, then move it to
-     `test/fixtures/library-structure.json`. The Figma sync job does this
+     `src/library-structure.json`. The Figma sync job does this
      after every library write, and its diff is reviewed in that pull
      request.
 - The applier is assembled per job from `src/applier-*.mjs` by

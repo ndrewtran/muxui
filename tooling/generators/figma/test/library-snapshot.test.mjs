@@ -182,7 +182,7 @@ test('the snapshot keeps no sample text, ids, keys or file key', () => {
   for (const leak of [...textLayerNames, sample.fileKey, sample.fileName, 'Sample description']) assert.ok(!text.includes(leak), leak);
 });
 
-const snapshot = await readJson('library-structure.json').catch((error) => {
+const snapshot = await readFile(new URL('../src/library-structure.json', import.meta.url), 'utf8').then(JSON.parse).catch((error) => {
   if (error.code === 'ENOENT') return undefined;
   throw error;
 });

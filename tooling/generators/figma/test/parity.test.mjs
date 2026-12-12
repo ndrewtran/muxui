@@ -163,12 +163,12 @@ test('repeated layer paths are numbered by document order the same way in the pl
   ]);
 });
 
-const snapshot = await readJson('library-structure.json').catch((error) => {
+const snapshot = await readFile(new URL('../src/library-structure.json', import.meta.url), 'utf8').then(JSON.parse).catch((error) => {
   if (error.code === 'ENOENT') return undefined;
   throw error;
 });
 
-test('the generator plans the library structure snapshot', { skip: snapshot ? false : 'no library snapshot yet (test/fixtures/library-structure.json)' }, async (t) => {
+test('the generator plans the library structure snapshot', { skip: snapshot ? false : 'no library snapshot yet (src/library-structure.json)' }, async (t) => {
   assert.deepEqual(exceptionProblems(LIBRARY_EXCEPTIONS), []);
   // Value exceptions belong to the value-parity-<group>.test.mjs files.
   const exceptions = LIBRARY_EXCEPTIONS.filter(({ field }) => !isValueField(field));
@@ -186,6 +186,14 @@ test('the generator plans the library structure snapshot', { skip: snapshot ? fa
     const pending = !PARITY_ENFORCED || !plan.families[family];
     await t.test(`${family}: ${gaps.length} differences`, { todo: pending && gaps.length > 0 }, () => assert.deepEqual(gaps, []));
   }
+});
+
+test('every modeConsistency pin names a variant of its set', async () => {
+  const resolvedSets = [];
+  for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
+  const variants = new Map(resolvedSets.map(({ family, name, variants: list }) => [JSON.stringify([family, name]), new Set(list.map(({ key }) => key))]));
+  const missing = LIBRARY_EXCEPTIONS.filter(({ field, family, set, variant }) => field.startsWith('modeConsistency:') && !variants.get(JSON.stringify([family, set]))?.has(variant));
+  assert.deepEqual(missing.map(({ family, set, field, variant }) => `${family} ${set} ${field} ${variant}`), []);
 });
 
 test('value parity compares the default variant\'s root layout and each own layer\'s bindings by Figma name', async () => {

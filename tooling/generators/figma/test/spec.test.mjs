@@ -208,23 +208,33 @@ test('a token that differs by mode binds the one variable whose modes carry each
     && error.message.includes('  dark+compact: semantic.color.neutral-default-94'));
   // A variable aliasing each mode's token wins over others equal by value.
   assert.deepEqual(primary(compiled(byScheme('root', 'background-color', 'semantic.color.neutral-default-22', 'semantic.color.neutral-default-88'))).fills, [{ token: 'semantic.color.neutral-22' }]);
-  // Two unrelated variables have these values per mode in every preset: a variable the library binds in the set, else the first by key.
+  // Two unrelated semantic variables have these values per mode in every preset: the one the library binds on the layer, else a refusal a pin settles.
   const tied = byScheme('root', 'background-color', 'semantic.border.default', 'semantic.action.nav-background-current');
-  const first = compiled(tied);
-  assert.deepEqual(primary(first).fills, [{ token: 'semantic.border.divider' }]);
-  assert.ok(first.coverage.button.exceptions.some(({ part, status, reason }) => part === 'root' && status === 'derived' && reason.includes('semantic.color.neutral-22 carry them too')));
-  assert.deepEqual(primary(compiled(tied, new Map([['button', new Set(['semantic.color.neutral-22'])]]))).fills, [{ token: 'semantic.color.neutral-22' }]);
+  assert.throws(() => compiled(tied), (error) => error.message.includes('several variables have these values per mode (semantic.border.divider, semantic.color.neutral-22)'));
+  const libraryBound = compiled(tied, new Map([['button', new Map([['root', new Set(['semantic.color.neutral-22'])]])]]));
+  assert.deepEqual(primary(libraryBound).fills, [{ token: 'semantic.color.neutral-22' }]);
+  assert.ok(libraryBound.coverage.button.exceptions.some(({ part, status, reason }) => part === 'root' && status === 'derived' && reason.includes('semantic.border.divider carry them too; the library binds this one on the same layer.')));
+  // On another layer the library's binding decides nothing.
+  assert.throws(() => compiled(tied, new Map([['button', new Map([['label', new Set(['semantic.color.neutral-22'])]])]])), /MUXUI_FIGMA_MODE_INCONSISTENT/u);
+  // Pinned, the tie binds the first by key, which carries every mode, and says so.
+  const generator = Object.fromEntries(MODES.map(({ key, colorScheme }) => [key, colorScheme === 'dark' ? 'semantic.action.nav-background-current' : 'semantic.border.default']));
+  const pin = { family: 'button', set: 'Button', field: 'modeConsistency:root.background-color', variant: 'variant=primary,state=rest', library: null, generator, reason: 'Two semantic variables carry the pair.', issue: 627 };
+  const pinned = compileComponentSpec({ resolvedSets: [resolved], measurements: [tied], source, exported, preferred: new Map(), exceptions: [pin] });
+  assert.deepEqual(primary(pinned).fills, [{ token: 'semantic.border.divider' }]);
+  assert.ok(pinned.coverage.button.exceptions.some(({ part, status, reason }) => part === 'root' && status === 'derived' && reason.includes('semantic.border.divider, semantic.color.neutral-22 each carry them all and no rule prefers one, so the library exception modeConsistency:root.background-color takes the first by key.')));
 });
 
-test('a tie prefers the library\'s variable, then the set\'s own component variable, then a semantic token', () => {
+test('a tie takes the library\'s variable on the same layer, then the set\'s own component variable, then the only semantic token, else refuses', () => {
   const modes = MODES.map(({ key }) => key);
   // Two variables alias the label colour each mode's token names (Virtualizer's rows): component.selectnative.disabled-label and component.textfield.label.
   const label = Object.fromEntries(modes.map((mode) => [mode, { kind: 'token', token: mode.startsWith('dark') ? 'semantic.content.label' : 'semantic.content.default' }]));
-  const bound = (family, preferred = new Map()) => unifyModes([{ family, modes, variants: [{ key: 'state=rest', parts: { label: { properties: { color: label } } } }] }], { source, exported, preferred })
-    .measurements[0].variants[0].parts.label.properties.color[modes[0]];
-  assert.deepEqual([bound('virtualizer').token, bound('virtualizer').alternatives], ['component.selectnative.disabled-label', ['component.textfield.label']]);
-  assert.equal(bound('text-field').token, 'component.textfield.label');
-  assert.equal(bound('virtualizer', new Map([['virtualizer', new Set(['component.textfield.label'])]])).token, 'component.textfield.label');
+  const unified = (family, preferred = new Map()) => unifyModes([{ family, modes, variants: [{ key: 'state=rest', parts: { label: { properties: { color: label } } } }] }], { source, exported, preferred });
+  const bound = (...input) => unified(...input).measurements[0].variants[0].parts.label.properties.color[modes[0]];
+  // Neither is Virtualizer's own, and neither is semantic: a refusal naming both.
+  assert.deepEqual(unified('virtualizer').refusals.map(({ candidates }) => candidates), [['component.selectnative.disabled-label', 'component.textfield.label']]);
+  assert.deepEqual([bound('text-field').token, bound('text-field').decidedBy], ['component.textfield.label', 'own']);
+  const preferred = new Map([['virtualizer', new Map([['label', new Set(['component.textfield.label'])]])]]);
+  assert.deepEqual([bound('virtualizer', preferred).token, bound('virtualizer', preferred).decidedBy], ['component.textfield.label', 'library']);
 });
 
 test('values compare with the opacity each alias step adds, so translucent variables of one colour do not match', () => {
@@ -362,19 +372,21 @@ test('a mix of one colour\'s tints binds the colour and the opacity variable hol
   assert.deepEqual(refusals, []);
   assert.deepEqual(Object.values(soft.variants[0].parts.root.properties['background-color']).map(({ kind, token, opacity, percent }) => [kind, token, opacity, percent]),
     MODES.map(() => ['tint', 'reference.color.cyan-50', 'color:component/taggroup/opacity/soft/default', 12]));
-  // Outside a background the alpha cannot follow the mode: a text tint, and a tint ring (Tag's outline edge, 32% light and 40% dark), refuse.
-  const text = { ...measured(mix(40, 20)), variants: [{ key: 'state=idle', parts: { label: { properties: { color: fill(mix(40, 20)) } } } }] };
-  assert.match(unifyModes([text], { source, exported }).refusals[0].reason, /binds its opacity variable only as a background overlay/u);
+  // Outside a background a tint refuses, its alpha the same in every mode or not: the library draws no paint opacity over a bound colour.
+  const text = (value) => ({ ...measured(value), variants: [{ key: 'state=idle', parts: { label: { properties: { color: fill(value) } } } }] });
+  assert.match(unifyModes([text(mix(40, 20))], { source, exported }).refusals[0].reason, /binds its opacity variable only as a background overlay/u);
+  // A tint ring (Tag's outline edge, 80% of the heavy tint: 32% light and 40% dark) refuses too.
   const ring = { kind: 'shadow', rule: '.muxui-tag', layers: [{ inset: true, lengths: ['0', '0', '0', '1px'], color: fill(mix(0, 80))['light+comfortable'] }] };
   const ringMeasurement = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && longhand === 'box-shadow' ? ring : undefined));
   const ringed = (exceptions) => compileComponentSpec({ resolvedSets: [resolved], measurements: [ringMeasurement], source, exported, exceptions });
   assert.throws(() => ringed([]), /a shadow colour is a tint whose alpha differs by mode/u);
-  // Pinned, the ring binds the colour and the default mode's alpha is noted as lost.
+  // Pinned, the ring binds the heavy tint, whose alpha follows the mode (40% light, 50% dark), and notes React's 80% of it as lost.
   const { rule, ...pinned } = ring;
   const pin = { family: 'button', set: 'Button', field: 'modeConsistency:root.box-shadow', variant: 'variant=primary,state=rest', library: null, generator: Object.fromEntries(MODES.map(({ key }) => [key, pinned])), reason: 'A bound effect colour takes one alpha.', issue: 627 };
   const spec = ringed([pin]);
-  assert.deepEqual(spec.families[0].variants[0].node.effects[0].color, { token: 'reference.color.cyan-50' });
-  assert.ok(spec.coverage.button.exceptions.some(({ field, status, value }) => field === 'effects[0].alpha' && status === 'lossy' && value === '32%'));
+  assert.deepEqual(spec.families[0].variants[0].node.effects[0].color, { token: 'component.taggroup.cyan-tint-heavy' });
+  assert.ok(spec.coverage.button.exceptions.some(({ field, status, value, reason }) => field === 'effects[0].alpha' && status === 'lossy' && value === '80% of component.taggroup.cyan-tint-heavy'
+    && reason.includes('where React draws 80% of it (32% in the default mode)')));
   // No opacity variable holds 25% light and 37.5% dark.
   assert.match(unifyModes([measured(mix(50, 50))], { source, exported }).refusals[0].reason, /no opacity variable holds this tint's alphas \(light\+comfortable 25%/u);
 });

@@ -45,23 +45,61 @@ const AXIS_MODES = Object.freeze({
   size: ({ density }) => (density === 'compact' ? 'Compact' : 'Comfortable'),
 });
 
-/** The checked-in library snapshot (test/fixtures), read once. */
+/**
+ * The library snapshot (`src/library-structure.json`, refreshed from the
+ * library by the steps in AGENTS.md), read once. The compile reads it for
+ * `libraryPreferences`, so it lives with the source, not the tests.
+ */
 let snapshotCache;
-const librarySnapshot = () => (snapshotCache ??= JSON.parse(readFileSync(new URL('../test/fixtures/library-structure.json', import.meta.url), 'utf8')));
+export const librarySnapshot = () => (snapshotCache ??= JSON.parse(readFileSync(new URL('./library-structure.json', import.meta.url), 'utf8')));
 
 /**
- * The variables (token IDs and stand-in keys) the library binds anywhere in
- * each resolved set's default variant, by set key, for `unifyModes`' tie-break.
- * The snapshot holds only default-variant bindings, by layer path, and a part's
- * layer path is known only after the compile, so this is per set, not per layer.
- * @param {{ key: string, family: string, name: string }[]} resolvedSets
+ * Each part's layer path in a set's default variant, as the snapshot names
+ * layers, by part ID: the root `[]`, and TEXT layers `text[n]` by document
+ * order among the TEXT layers whose parent has the same path (as
+ * `layerBindings` in library-values.mjs names them). The snapshot numbers
+ * other repeated paths among bound layers only, so a path two parts share is
+ * left out rather than guessed.
+ */
+export function partPaths(resolved) {
+  const variant = resolved.defaultVariant;
+  const parts = resolved.anatomy.parts.filter((part) => partPresent(part, variant));
+  const texts = new Map();
+  const paths = [];
+  const visit = (part, path) => {
+    paths.push([part.id, path.join(' > ')]);
+    for (const child of parts.filter(({ parent }) => parent === part.id)) {
+      const key = path.join(' > ');
+      const index = texts.get(key) ?? 0;
+      if (child.node === 'TEXT') texts.set(key, index + 1);
+      visit(child, [...path, child.node === 'TEXT' ? `text[${index}]` : child.name ?? child.id]);
+    }
+  };
+  visit(parts[0], []);
+  const counts = new Map();
+  for (const [, joined] of paths) counts.set(joined, (counts.get(joined) ?? 0) + 1);
+  return new Map(paths.filter(([, joined]) => counts.get(joined) === 1));
+}
+
+/**
+ * The variables (token IDs and stand-in keys) the library binds on each
+ * part's layer in the set's default variant, by set key and part ID, for
+ * `unifyModes`' tie-break. The snapshot holds default-variant bindings only,
+ * so a part takes its default-variant layer's bindings in every variant; a
+ * layer the snapshot numbers (` [2]`) is left out.
+ * @param {ReturnType<typeof import('./anatomy.mjs').resolveAnatomy>} resolvedSets
  */
 export function libraryPreferences(resolvedSets, { exported, snapshot = librarySnapshot() }) {
   const refs = new Map(Object.entries(figmaTokenMap(exported)).map(([ref, { collection, name }]) => [`${collection}/${name}`, ref]));
   const strings = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
-  return new Map(resolvedSets.map(({ key, family, name }) => {
-    const set = (snapshot.families[family] ?? []).find((candidate) => candidate.name === name && !candidate.occurrence);
-    return [key, new Set(strings(set?.bindings).map((text) => refs.get(text)).filter(Boolean))];
+  const variables = (layer) => new Set(strings({ ...layer, path: undefined, node: undefined }).map((text) => refs.get(text)).filter(Boolean));
+  return new Map(resolvedSets.map((resolved) => {
+    const set = (snapshot.families[resolved.family] ?? []).find((candidate) => candidate.name === resolved.name && !candidate.occurrence);
+    const { layers = [], ...root } = set?.bindings ?? {};
+    const byPath = new Map([['', variables(root)], ...layers.map((layer) => [layer.path.join(' > '), variables(layer)])]);
+    const numbered = new Set(layers.filter(({ path }) => / \[\d+\]$/u.test(path.at(-1))).map(({ path }) => [...path.slice(0, -1), path.at(-1).replace(/ \[\d+\]$/u, '')].join(' > ')));
+    const byPart = [...partPaths(resolved)].filter(([, path]) => byPath.has(path) && !numbered.has(path)).map(([part, path]) => [part, byPath.get(path)]);
+    return [resolved.key, new Map(byPart)];
   }));
 }
 
@@ -75,17 +113,22 @@ export function libraryPreferences(resolvedSets, { exported, snapshot = libraryS
  *   3. else the variable whose value equals each mode's token's in that mode.
  * Values compare as the token export resolves them in that mode's Colour and
  * Size modes under every Theme and Theme monochrome mode, so a match holds for
- * every preset; a token the export has no variable for matches nothing.
- * Where several variables qualify, one that another aliases is dropped, and a
- * tie left is broken in order by: a variable the library binds in the same
- * set (`preferred`, from `libraryPreferences`), the set's own component
- * variable (`component.<family>.` or `component/<family>/`), a semantic token,
- * then the first by key; the binding lists the others as `alternatives`. A
- * non-token value or no variable is a refusal and the property stays as
- * measured, for the mode audit to name. An accepted binding keeps each mode's
- * rule and lists `modeTokens`. Returns new measurements; entries with an
- * `error` pass through.
- * @param {{ source: any, exported?: any, preferred?: Map<string, Set<string>> }} options
+ * every preset, alpha included; a token the export has no variable for
+ * matches nothing. Where several variables qualify, the first rule that
+ * leaves exactly one decides (`decidedBy`):
+ *   `library`: the one the library binds on the same layer (`preferred`,
+ *     from `libraryPreferences`);
+ *   `alias`: the one no other qualifying variable aliases;
+ *   `own`: the set's own component variable (`component.<family>.` or
+ *     `component/<family>/`);
+ *   `semantic`: the one semantic token.
+ * The binding lists the others as `alternatives`. A tie no rule decides is
+ * refused with its `candidates` sorted by key, and needs a pin, which binds
+ * the first. A non-token value or no variable is a refusal and the property
+ * stays as measured, for the mode audit to name. An accepted binding keeps
+ * each mode's rule and lists `modeTokens`. Returns new measurements; entries
+ * with an `error` pass through.
+ * @param {{ source: any, exported?: any, preferred?: Map<string, Map<string, Set<string>>> }} options
  */
 export function unifyModes(measurements, { source, exported = undefined, preferred = new Map() }) {
   const graphs = new Map();
@@ -186,9 +229,9 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
    * the sum of each tint's weight times its share. It binds the colour and
    * the opacity variable that holds those alphas, as the library's composed
    * tag colours do; undefined when the mix is not of that shape, and a
-   * refusal when no one opacity variable holds the alphas, or when the
-   * alphas differ by mode outside a `background`, whose overlay layer alone
-   * can bind the opacity variable.
+   * refusal when no one opacity variable holds the alphas, or outside a
+   * `background`: only a background's overlay layer binds the opacity
+   * variable, and the library draws no paint opacity over a bound colour.
    */
   const tintOf = (modes, values, refuse, background) => {
     const [first] = values;
@@ -202,7 +245,7 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
       alphas[modeKey] = tint.percent;
     }
     if (typeOf(base) !== 'COLOR') return undefined;
-    if (!background && new Set(Object.values(alphas)).size > 1) return refuse('a tint whose alpha differs by mode binds its opacity variable only as a background overlay; this colour takes one opacity');
+    if (!background) return refuse('a tint binds its opacity variable only as a background overlay; this colour would need a paint opacity over a bound colour, which the library does not draw');
     const matches = opacityVariables.filter(({ percent }) => modes.every((modeKey) => Math.abs(percent(modeKey) - alphas[modeKey]) < 0.5));
     if (matches.length > 1) return refuse(`several opacity variables hold this tint's alphas: ${matches.map(({ ref }) => ref).join(', ')}`);
     if (!matches.length) return refuse(`no opacity variable holds this tint's alphas (${modes.map((modeKey) => `${modeKey} ${alphas[modeKey]}%`).join(', ')})`);
@@ -218,16 +261,17 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
   const unify = (family, modes, variant, part, property, byMode) => {
     const values = modes.map((modeKey) => byMode[modeKey]);
     const modeTokens = Object.fromEntries(modes.map((modeKey) => [modeKey, byMode[modeKey].token]));
-    const refuse = (reason) => {
-      refusals.push({ family, variant, part, property, modes: Object.fromEntries(modes.map((modeKey) => [modeKey, byMode[modeKey].token ?? comparable(byMode[modeKey])])), reason });
+    const refuse = (reason, candidates) => {
+      refusals.push({ family, variant, part, property, modes: Object.fromEntries(modes.map((modeKey) => [modeKey, byMode[modeKey].token ?? comparable(byMode[modeKey])])), reason, ...(candidates ? { candidates } : {}) });
       return byMode;
     };
-    // A shadow layer tinted with one alpha in light mode and another in dark (Tag's outline edge) draws the default mode's alpha everywhere.
+    // A shadow layer tinted with one alpha in light mode and another in dark (Tag's outline edge): a bound effect colour takes its
+    // variable's alpha, so the compile can follow the mode only through a tint variable whose alphas are not React's (see spec.mjs).
     const shadowTint = values[0].kind === 'shadow' && values[0].layers.some((_, layer) => {
       const alphas = modes.map((modeKey) => mixTint(byMode[modeKey].layers?.[layer]?.color ?? {}, graphFor(modeKey))?.percent);
       return alphas[0] !== undefined && alphas.some((alpha) => alpha !== alphas[0]);
     });
-    if (shadowTint) return refuse('a shadow colour is a tint whose alpha differs by mode, and a bound effect colour takes one alpha');
+    if (shadowTint) return refuse('a shadow colour is a tint whose alpha differs by mode, and a bound effect colour takes its variable\'s alpha, not the tint\'s');
     if (values.every((value) => comparable(value) === comparable(values[0]))) return byMode;
     if (NONE_INITIAL.has(property) && values.every(({ kind, value }) => kind === 'none' || (kind === 'literal' && value === 'none'))) {
       return Object.fromEntries(modes.map((modeKey) => [modeKey, { kind: 'none', ...(byMode[modeKey].rule ? { rule: byMode[modeKey].rule } : {}) }]));
@@ -235,9 +279,9 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
     const tint = tintOf(modes, values, refuse, TINT_BACKGROUNDS.has(property));
     if (tint) return tint;
     if (!values.every(({ kind }) => kind === 'token')) return refuse('only a token in every mode can become one variable');
-    const bind = (ref, alternatives = []) => Object.fromEntries(modes.map((modeKey) => {
+    const bind = (ref, alternatives = [], decidedBy = undefined) => Object.fromEntries(modes.map((modeKey) => {
       const { rule, via } = byMode[modeKey];
-      return [modeKey, { kind: 'token', token: ref, modeTokens, ...(alternatives.length ? { alternatives } : {}), ...(rule ? { rule } : {}), ...(via ? { via } : {}) }];
+      return [modeKey, { kind: 'token', token: ref, modeTokens, ...(alternatives.length ? { alternatives, decidedBy } : {}), ...(rule ? { rule } : {}), ...(via ? { via } : {}) }];
     }));
     const fallback = modeTokens[modes[0]];
     if (modes.every((modeKey) => sameEverywhere(modeKey, fallback, modeTokens[modeKey]))) return bind(fallback);
@@ -249,25 +293,23 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
       typed.filter((candidate) => modes.every((modeKey) => sameEverywhere(modeKey, candidate.ref, modeTokens[modeKey]))),
     ]) {
       if (!matches.length) continue;
-      const [chosen, ...others] = tieBreak(outermost(matches, modes).map(({ ref }) => ref), family);
-      return bind(chosen, others);
+      const refs = matches.map(({ ref }) => ref).sort();
+      if (refs.length === 1) return bind(refs[0]);
+      const others = (chosen) => refs.filter((ref) => ref !== chosen);
+      const library = preferred.get(family)?.get(part) ?? new Set();
+      const own = family.split('/')[0].replaceAll('-', '');
+      const outer = outermost(matches, modes).map(({ ref }) => ref).sort();
+      for (const [decidedBy, left] of [
+        ['library', refs.filter((ref) => library.has(ref))],
+        ['alias', outer],
+        ['own', outer.filter((ref) => ref.startsWith(`component.${own}.`) || ref.includes(`:component/${own}/`))],
+        ['semantic', outer.filter((ref) => ref.startsWith('semantic.'))],
+      ]) {
+        if (left.length === 1) return bind(left[0], others(left[0]), decidedBy);
+      }
+      return refuse(`several variables have these values per mode (${outer.join(', ')}), and none is the one the library binds on this layer, the set's own or the only semantic token`, outer);
     }
     return refuse('no variable has these values per mode');
-  };
-  // The tied refs in tie-break order (see above).
-  const tieBreak = (refs, setKey) => {
-    const own = setKey.split('/')[0].replaceAll('-', '');
-    const library = preferred.get(setKey) ?? new Set();
-    const rank = (ref) => [
-      library.has(ref) ? 0 : 1,
-      ref.startsWith(`component.${own}.`) || ref.includes(`:component/${own}/`) ? 0 : 1,
-      ref.startsWith('semantic.') ? 0 : 1,
-    ];
-    return [...refs].sort((left, right) => {
-      const [a, b] = [rank(left), rank(right)];
-      const index = a.findIndex((value, at) => value !== b[at]);
-      return index >= 0 ? a[index] - b[index] : left < right ? -1 : left > right ? 1 : 0;
-    });
   };
 
   const unified = measurements.map((measurement) => (measurement.error || measurement.modes.length < 2 ? measurement : {

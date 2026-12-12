@@ -12,11 +12,13 @@
  * that brings React (or the record) into line. Nothing else excuses a
  * difference; an exception stops matching once either value changes, and an
  * exception that excuses nothing fails. A `modeConsistency` exception also
- * lets the compile bind the default mode's value where no one variable
- * carries every mode, in any variant (see `compileComponentSpec`). It names
- * the `variant` it was first found in: value parity fails one that pins
- * nothing when it measures that variant, and the CLI's full compile fails
- * any that pins nothing (`unusedModePins`).
+ * lets the compile bind the default mode's value (or a tie's first
+ * candidate) where no one variable carries every mode, in any variant with
+ * the same values (see `compileComponentSpec`). It names a `variant` that has
+ * the refusal, its witness, and matches on field and values only: value
+ * parity fails one whose variant it measures without that refusal, and the
+ * CLI's full compile fails any whose variant has no such refusal
+ * (`unusedModePins`).
  *
  * Exceptions are discovered like records: every `<group>.mjs` in this folder
  * default-exports a frozen list for one group of `groups.mjs`, and holds only

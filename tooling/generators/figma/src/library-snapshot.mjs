@@ -436,7 +436,8 @@ export function compareStructure(plan, snapshot, { families = Object.keys(plan.f
  * and list exceptions that excuse nothing. An exception matches a
  * difference's family and field, its set when it names one, and the exact
  * `library` and `generator` values it pins, so it stops matching once the
- * difference changes.
+ * difference changes. A mode pin's `variant` names its witness and plays no
+ * part in matching (see `familyParity`).
  */
 export function applyExceptions(differences, exceptions) {
   const used = new Set();
@@ -444,8 +445,8 @@ export function applyExceptions(differences, exceptions) {
   const same = (left, right, field) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null)
     || (/^layout\.(?:width|height)$/u.test(field) && typeof left === 'number' && typeof right === 'number' && Math.abs(left - right) <= 1);
   const remaining = differences.filter((difference) => {
-    const index = exceptions.findIndex(({ family, set, field, variant, library, generator }) => family === difference.family && field === difference.field && (set === undefined || set === difference.set)
-      && (variant === undefined || variant === difference.variant) && same(library, difference.library, field) && same(generator, difference.generator, field));
+    const index = exceptions.findIndex(({ family, set, field, library, generator }) => family === difference.family && field === difference.field && (set === undefined || set === difference.set)
+      && same(library, difference.library, field) && same(generator, difference.generator, field));
     if (index >= 0) used.add(index);
     return index < 0;
   });

@@ -181,6 +181,7 @@ export function createFakeFigma(source, options = {}) {
                 own[axis] = deltas[axis];
               }
               if (child.constraints?.[axis] === 'MAX') child.raw[position] += deltas[axis];
+              if (child.constraints?.[axis] === 'CENTER') child.raw[position] += deltas[axis] / 2;
             }
             if (own.horizontal || own.vertical) follow(child, own);
           }

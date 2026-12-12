@@ -101,7 +101,7 @@ export async function applierNodes(figma, payload) {
       }
     }
     var inFlow = node.parent && node.parent.layoutMode && node.parent.layoutMode !== 'NONE' && layout.positioning !== 'ABSOLUTE';
-    // A placed layer is sized by place(), whose resize() fixes both axes.
+    // A placed layer has a fixed size: place() resizes a fill, outset or bar layer, and a centred one keeps its own.
     var placed = layout.positioning === 'ABSOLUTE' && Boolean(layout.placement);
     for (var s = 0; s < axes.length; s += 1) {
       var sizing = spec[axes[s][0]] || placed ? 'FIXED' : (layout[axes[s][2]] && inFlow ? 'FILL' : (layout.mode !== 'NONE' ? 'HUG' : 'FIXED'));
@@ -168,7 +168,9 @@ export async function applierNodes(figma, payload) {
 
   // Absolute children: overlays fill their parent, rings sit outset around it
   // by `outset`, bars sit along its bottom edge, and centred layers have their
-  // centre on the point `at`.
+  // centre on the point `at`, pinned per axis to the edge it sits on (a slider
+  // thumb at 0 or 100) or else to the centre, so they keep their size when
+  // the component is resized.
   function place(node, spec, parent) {
     var changed = false;
     changed = setValue(node, 'layoutPositioning', 'ABSOLUTE') || changed;
@@ -180,6 +182,8 @@ export async function applierNodes(figma, payload) {
     } else if (spec.layout.placement === 'centre') {
       var cx = spec.layout.at.x - node.width / 2;
       var cy = spec.layout.at.y - node.height / 2;
+      var pin = function (at, extent) { return near(at, 0) ? 'MIN' : near(at, extent) ? 'MAX' : 'CENTER'; };
+      changed = setValue(node, 'constraints', { horizontal: pin(spec.layout.at.x, parent.width), vertical: pin(spec.layout.at.y, parent.height) }) || changed;
       if (!near(node.x, cx) || !near(node.y, cy)) { node.x = cx; node.y = cy; changed = true; }
     } else if (spec.layout.placement === 'bottom-bar') {
       changed = setValue(node, 'constraints', { horizontal: 'STRETCH', vertical: 'MAX' }) || changed;
