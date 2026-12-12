@@ -5,9 +5,11 @@ import { renderToString } from 'react-dom/server';
 import { Card, NumberField, TextArea, TextField } from '../../generated/index.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
-// Field text is Text/M, which a data-muxui-responsive scope makes fluid: 14 px on a phone. On a phone-width viewport
-// field text keeps 16/24, the smallest size at which iOS does not zoom a focused field, while other Text/M text, a Card
-// body here, follows the scale. Without the attribute both stay 16 px. Server-rendered markup; no script runs.
+// Field text is Text/M, which a data-muxui-responsive scope makes fluid: 14 px on a phone. On a phone-width viewport,
+// and wider with a coarse primary pointer (a phone in landscape, a tablet), field text keeps 16/24, the smallest size at
+// which iOS does not zoom a focused field, while other Text/M text, a Card body here, follows the scale. With a fine
+// pointer at that width fields follow it too. Without the attribute both stay 16 px. Server-rendered markup; no script
+// runs. Every engine emulates a coarse pointer from isMobile and hasTouch; each case reads the media query to prove it.
 
 const h = React.createElement;
 const fixture = renderToString(h('main', null,
@@ -36,22 +38,46 @@ function readText(tab) {
 }
 
 for (const engine of browserEngines()) {
-  test(`field text keeps 16 px on a phone under responsive sizes in ${engine}`, { timeout: 120_000 }, async () => {
+  test(`field text keeps 16 px on a phone and a touch device under responsive sizes in ${engine}`, { timeout: 120_000 }, async (t) => {
     const { url, close } = await startServer({ pages: { '/field-text-phone.html': page } });
     let browser;
-    try {
-      browser = await launchBrowser(engine);
-      const tab = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    const open = async (options) => {
+      const context = await browser.newContext(options);
+      const tab = await context.newPage();
       await tab.goto(`${url}/field-text-phone.html`, { waitUntil: 'load' });
       await tab.locator('#card-body').waitFor();
       await awaitFontsAndFrames(tab);
-
       const fixed = await readText(tab);
       await tab.evaluate(() => document.documentElement.setAttribute('data-muxui-responsive', ''));
       const responsive = await readText(tab);
+      const media = await tab.evaluate(() => ({ coarse: matchMedia('(pointer: coarse)').matches, phone: matchMedia('(max-width: 30rem)').matches }));
+      await context.close();
+      return { fixed, responsive, media };
+    };
+    const fields = (read) => [read.textField, read.numberField, read.textArea];
+    try {
+      browser = await launchBrowser(engine);
 
-      assert.deepEqual(fixed, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', cardBody: '16px/24px' });
-      assert.deepEqual(responsive, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', cardBody: '14px/20px' });
+      await t.test('on a phone-width viewport fields keep 16/24 and a Card body follows the scale', async () => {
+        const { fixed, responsive, media } = await open({ viewport: { width: 375, height: 812 } });
+        assert.equal(media.phone, true);
+        assert.deepEqual(fixed, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', cardBody: '16px/24px' });
+        assert.deepEqual(responsive, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', cardBody: '14px/20px' });
+      });
+
+      await t.test('wider than a phone with a coarse pointer fields keep 16/24 and a Card body follows the scale', async () => {
+        const { responsive, media } = await open({ viewport: { width: 900, height: 600 }, isMobile: true, hasTouch: true });
+        assert.deepEqual(media, { coarse: true, phone: false });
+        assert.deepEqual(fields(responsive), ['16px/24px', '16px/24px', '16px/24px']);
+        assert.ok(Number.parseFloat(responsive.cardBody) < 16, `the Card body is fluid: ${responsive.cardBody}`);
+      });
+
+      await t.test('wider than a phone with a fine pointer fields follow the scale as a Card body does', async () => {
+        const { responsive, media } = await open({ viewport: { width: 900, height: 600 } });
+        assert.deepEqual(media, { coarse: false, phone: false });
+        assert.ok(Number.parseFloat(responsive.cardBody) < 16, `the Card body is fluid: ${responsive.cardBody}`);
+        assert.deepEqual(fields(responsive), [responsive.cardBody, responsive.cardBody, responsive.cardBody]);
+      });
     } finally {
       await browser?.close();
       await close();
