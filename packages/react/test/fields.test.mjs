@@ -554,7 +554,7 @@ test('DateRangePicker renders its visual separator without exposing it to assist
   assert.equal(separator.textContent, '–');
   assert.equal(separator.getAttribute('aria-hidden'), 'true');
   const styles = await readFile(new URL('../generated/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.muxui-date-range-picker__separator\s*\{[^}]*inline-size:\s*auto;[^}]*font-size:\s*var\(--muxui-semantic-typography-text-m-font-size\);/u);
+  assert.match(styles, /\.muxui-date-range-picker__separator\s*\{[^}]*inline-size:\s*auto;[^}]*font-size:\s*var\(--muxui-field-font-size\);[^}]*line-height:\s*var\(--muxui-field-line-height\);/u);
   assert.doesNotMatch(styles, /\.muxui-date-range-picker__separator\s*\{[^}]*font-size:\s*0/u);
   assert.doesNotMatch(styles, /\.muxui-date-range-picker__separator\s*\{[^}]*inline-size:\s*0/u);
   dom.window.close();

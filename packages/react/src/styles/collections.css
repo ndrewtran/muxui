@@ -3145,6 +3145,9 @@
   border-radius: var(--muxui-field-radius);
   background: var(--muxui-field-bg);
 	color: var(--muxui-field-color);
+  /* Field text, so the editable area and its placeholder keep the field floor on a phone. */
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
 	transition:
 	  outline-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),
 	  box-shadow var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),

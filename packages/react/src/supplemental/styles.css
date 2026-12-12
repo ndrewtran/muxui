@@ -1816,6 +1816,17 @@ header.muxui-header-nav.muxui-header-nav--background {
   line-height: var(--muxui-semantic-typography-text-l-line-height);
 }
 
+/* Large field text keeps the field floor (base.css): never below 16/24 on a phone or a touch-first device, where a
+   responsive Text/L would fall under the 16 px at which iOS stops zooming a focused field. */
+@media (max-width: 30rem), (pointer: coarse) {
+  .muxui-input--lg,
+  .muxui-input-tags--lg .muxui-input-tags__group,
+  .muxui-input-tags--lg .muxui-input-tags__input {
+    font-size: max(16px, var(--muxui-semantic-typography-text-l-font-size));
+    line-height: max(24px, var(--muxui-semantic-typography-text-l-line-height));
+  }
+}
+
 /* multi-select */
 .muxui-multi-select {
   display: flex;
