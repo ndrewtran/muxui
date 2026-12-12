@@ -96,8 +96,10 @@ const LOCAL_EXCLUSIVE_FILES = new Set([
  * Whether CI runs the `figma chrome` group, in jobs of its own on the runner's Chrome. Off: on a hosted runner these
  * files took 3 to 5 times their local time even one at a time (measure-browser 62 s against 11-27 s here). Measured
  * alone on this Mac on 2026-12-12 (load 7 to 33), the 58 runs took 1,021 s, 18 s on average and up to 36 s; at 4 times
- * that is 68 runner-minutes, and 13 runs, some a single record family, would pass the 90 s task limit. With
- * LIMITS.figmaChrome and 5 runs a job it would be 12 more jobs on every run.
+ * that is 68 runner-minutes. 13 runs would pass the 90 s task limit, some of them a single record family that no shard
+ * count splits, hence LIMITS.figmaChrome; 5 runs a job keep a job of runs at that limit inside the deadline (12 more
+ * jobs on every run, or 10 at 6 a job). Turning it on also needs the tests' own timeouts (60 s in measure-*, 110 s in
+ * value parity) raised to fit it.
  */
 export const FIGMA_CHROME_IN_CI = false;
 export const FIGMA_CHROME_FILES = new Set([
