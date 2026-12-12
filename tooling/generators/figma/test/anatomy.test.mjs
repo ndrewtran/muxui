@@ -14,7 +14,7 @@ import { compileComponentSpec } from '../src/spec.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
 // Flip to true once every catalog family has a record: the coverage test then fails on any gap.
-const EVERY_FAMILY_HAS_A_RECORD = false;
+const EVERY_FAMILY_HAS_A_RECORD = true;
 
 const sources = { catalogRecord, reactTypes };
 const isAnatomyError = (pattern) => (error) => error instanceof AnatomyError && pattern.test(error.message);

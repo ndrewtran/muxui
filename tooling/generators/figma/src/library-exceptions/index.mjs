@@ -52,7 +52,7 @@ const VALUE_FIELD = /^(?:layout\.(?:direction|gap|padding|sizing|width|height)|b
 const SET_FIELDS = /^(?:instances|modes|propertyReferences|defaultVariant|layout\..+|bindings(?::.+)?|modeConsistency:.+|unbound:.+)$/u;
 
 /** The follow-up issue the pins `figma:components parity` prints cite. */
-export const PIN_ISSUE = 534;
+export const PIN_ISSUE = 627;
 
 /** Whether a field is one value parity compares; the rest are structure fields. */
 export const isValueField = (field) => VALUE_FIELD.test(field ?? '');

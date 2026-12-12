@@ -29,7 +29,7 @@ import { DEFAULT_MODE, loadTokenSource, measureFamilies, sampleVariants, unifyMo
 import { RENDERED_SIZE, bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
 
 // Flip to true once the records draw the library: a family with a record then fails on any value difference.
-export const VALUE_PARITY_ENFORCED = false;
+export const VALUE_PARITY_ENFORCED = true;
 
 const SIDES = ['top', 'right', 'bottom', 'left'];
 const CORNERS = [['topLeft', 'topLeftRadius'], ['topRight', 'topRightRadius'], ['bottomRight', 'bottomRightRadius'], ['bottomLeft', 'bottomLeftRadius']];

@@ -12,7 +12,7 @@ import { DEFAULT_MODE, loadTokenSource } from '../src/measure.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy } from './support.mjs';
 
 // Flip to true once the records describe the library: a family with a record then fails on any difference.
-const PARITY_ENFORCED = false;
+const PARITY_ENFORCED = true;
 
 const readJson = async (name) => JSON.parse(await readFile(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
 const sample = await readJson('library-export-sample.json');

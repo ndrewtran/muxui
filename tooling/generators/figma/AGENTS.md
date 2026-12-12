@@ -18,9 +18,8 @@ anatomy records, the comparison with the library and the transport.
   (`src/library-values.mjs`); its mode audit also reads up to eight of the
   set's sampled variants, fewer for a set of many parts (`auditVariants`). A difference stands only through
   `src/library-exceptions/<group>.mjs` (family, field, set, the exact
-  `library` and `generator` values, reason, follow-up issue); that will be,
-  once `PARITY_ENFORCED` and `VALUE_PARITY_ENFORCED` are on, the only way
-  Figma leads React. Each group file holds only its group's families
+  `library` and `generator` values, reason, follow-up issue #627); that is
+  the only way Figma leads React. Each group file holds only its group's families
   (`src/library-exceptions/groups.mjs`), so record lanes never share one.
   A `modeConsistency` pin also governs the compile: a property that differs
   by mode where no one variable carries every mode's token binds its default
@@ -61,13 +60,12 @@ anatomy records, the comparison with the library and the transport.
   properties no layer references any more.
   Every script refuses any file but the sandbox named by
   `MUXUI_FIGMA_SANDBOX_FILE_KEY`; never write a file key in this repository.
-- Not enforced yet: `EVERY_FAMILY_HAS_A_RECORD` in `test/anatomy.test.mjs`
-  turns the missing-record count from a todo into a failure, and
-  `PARITY_ENFORCED` in `test/parity.test.mjs` and `VALUE_PARITY_ENFORCED` in
-  `src/library-values.mjs` do the same for differences in families that
-  have a record. Flip each when the records are complete. A record whose
-  default variant cannot be measured (a part's selector matches nothing)
-  fails value parity already.
+- Enforced: every catalog family needs a record (`EVERY_FAMILY_HAS_A_RECORD`
+  in `test/anatomy.test.mjs`), and an unpinned or unused difference fails
+  structure parity (`PARITY_ENFORCED` in `test/parity.test.mjs`) and value
+  parity (`VALUE_PARITY_ENFORCED` in `src/library-values.mjs`). A React or
+  token change that moves a measured value updates its group's pins in the
+  same PR: `node src/cli.mjs parity <families>` prints them.
 - `pnpm check --package @muxui/figma` runs the tests (`test/check.mjs`: a
   file with a `// ci-shards: n` header runs as its n shards, three runs at a
   time); the Chrome measurement tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
