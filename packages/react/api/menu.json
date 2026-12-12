@@ -179,13 +179,18 @@
       "trigger": {
         "member": "Trigger",
         "props": [
-          "disabled"
+          "disabled",
+          "pending",
+          "variant",
+          "size",
+          "iconOnly"
         ],
         "events": [
           "activate"
         ],
         "defaults": {
-          "disabled": false
+          "disabled": false,
+          "size": "md"
         },
         "propDetails": {
           "disabled": {
@@ -202,6 +207,54 @@
             },
             "required": false,
             "description": "Disables the trigger: it can be neither focused nor activated. A disabled menu disables it whatever this says."
+          },
+          "pending": {
+            "type": {
+              "kind": "boolean"
+            },
+            "required": false,
+            "description": "Marks an action in flight, as Button's `pending` does: the trigger shows a spinner, stays focusable, and does not open the menu."
+          },
+          "variant": {
+            "type": {
+              "kind": "reference",
+              "name": "ButtonVariant"
+            },
+            "required": false,
+            "enum": [
+              "primary",
+              "neutral",
+              "ghost",
+              "danger",
+              "danger-neutral",
+              "danger-ghost",
+              "inverse"
+            ],
+            "description": "Button's visual recipe. Left unset, a text trigger is `neutral` and an icon-only trigger is `ghost`, as IconButton is."
+          },
+          "size": {
+            "type": {
+              "kind": "reference",
+              "name": "ButtonSize"
+            },
+            "required": false,
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ],
+            "description": "Button's control size. An icon-only trigger is square at every size."
+          },
+          "iconOnly": {
+            "type": {
+              "kind": "literal",
+              "value": true
+            },
+            "required": false,
+            "enum": [
+              true
+            ],
+            "description": "Renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`."
           }
         },
         "eventDetails": {
@@ -292,6 +345,62 @@
                 }
               ]
             }
+          },
+          "ButtonSize": {
+            "type": {
+              "kind": "union",
+              "members": [
+                {
+                  "kind": "literal",
+                  "value": "sm"
+                },
+                {
+                  "kind": "literal",
+                  "value": "md"
+                },
+                {
+                  "kind": "literal",
+                  "value": "lg"
+                }
+              ]
+            },
+            "description": "The control sizes Button and IconButton share."
+          },
+          "ButtonVariant": {
+            "type": {
+              "kind": "union",
+              "members": [
+                {
+                  "kind": "literal",
+                  "value": "primary"
+                },
+                {
+                  "kind": "literal",
+                  "value": "neutral"
+                },
+                {
+                  "kind": "literal",
+                  "value": "ghost"
+                },
+                {
+                  "kind": "literal",
+                  "value": "danger"
+                },
+                {
+                  "kind": "literal",
+                  "value": "danger-neutral"
+                },
+                {
+                  "kind": "literal",
+                  "value": "danger-ghost"
+                },
+                {
+                  "kind": "literal",
+                  "value": "inverse"
+                }
+              ]
+            },
+            "description": "The visual recipes Button and IconButton share."
           }
         }
       },
