@@ -1169,7 +1169,7 @@ test('a Select.Item takes its Select\'s disabled state and follows it across a r
 test('MuxUI styles bind states and public theme hooks', async () => {
   const css = await readFile(resolve(import.meta.dirname, '../generated/styles.css'), 'utf8');
 
-  assert.match(css, /\.muxui-button[\s\S]*border: 0;[\s\S]*outline: 1px solid transparent;[\s\S]*font-size: var\(--muxui-semantic-typography-body-size\)/u);
+  assert.match(css, /\n\.muxui-button \{[^}]*border: 0;[^}]*outline: 1px solid transparent;[^}]*font-size: var\(--muxui-semantic-typography-label-m-font-size\);[^}]*font-weight: var\(--muxui-semantic-typography-label-font-weight\);[^}]*line-height: var\(--muxui-semantic-typography-label-m-line-height\);/u);
   assert.match(css, /\.muxui-button[\s\S]*box-shadow: var\(--muxui-button-shadow\)/u);
   assert.match(css, /--muxui-button-shadow: var\(--muxui-semantic-elevation-control\)/u);
   assert.match(css, /\.muxui-button\[data-muxui-state-hovered\][\s\S]*var\(--muxui-semantic-action-background-hover\)/u);
@@ -1195,7 +1195,7 @@ test('MuxUI styles bind states and public theme hooks', async () => {
   assert.match(css, /\.muxui-toast\s*\{[\s\S]*transition: none;/u);
   assert.match(css, /\.muxui-toast\[data-muxui-toast-exiting\][\s\S]*pointer-events: none;/u);
   assert.match(css, /\.muxui-dialog__backdrop\s*\{[\s\S]*position: fixed;[\s\S]*inset: 0;/u);
-  assert.match(css, /\.muxui-dialog__content\s*\{[\s\S]*font-weight: var\(--muxui-semantic-typography-body-weight\)/u);
+  assert.match(css, /\.muxui-dialog__content\s*\{[\s\S]*font-weight: var\(--muxui-semantic-typography-text-font-weight\)/u);
   assert.match(css, /\.muxui-field-description\s*\{[\s\S]*color: var\(--muxui-semantic-content-default\)/u);
   assert.match(css, /\.muxui-button\[data-muxui-state-pending\] \.muxui-button__label\s*\{[^}]*opacity:\s*0;/u);
   assert.match(css, /\.muxui-button\[data-muxui-state-pending\]::after[\s\S]*content: none;/u);

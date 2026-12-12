@@ -395,10 +395,10 @@
 
 
 .muxui-card__header {
-  font-size: var(--muxui-semantic-typography-body-size);
+  font-size: var(--muxui-semantic-typography-strong-m-font-size);
   font-weight: var(--muxui-semantic-typography-strong-font-weight);
   color: var(--muxui-semantic-color-neutral-90);
-  line-height: var(--muxui-semantic-typography-body-line-height);
+  line-height: var(--muxui-semantic-typography-strong-m-line-height);
 }
 
 
@@ -406,8 +406,8 @@
 .muxui-card__body {
   flex: 1;
   color: var(--muxui-semantic-color-neutral-70);
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
+  font-size: var(--muxui-semantic-typography-text-m-font-size);
+  line-height: var(--muxui-semantic-typography-text-m-line-height);
 }
 
 .muxui-card__header + .muxui-card__body {
@@ -954,8 +954,8 @@
   --muxui-item-padding-block: var(--muxui-semantic-layout-inset-tiny);
   --muxui-item-padding-inline: var(--muxui-semantic-layout-inset-medium);
   --muxui-item-gap: var(--muxui-semantic-layout-action-gap);
-  --muxui-item-font-size: var(--muxui-semantic-typography-body-size);
-  --muxui-item-line-height: var(--muxui-semantic-typography-body-line-height);
+  --muxui-item-font-size: var(--muxui-semantic-typography-text-m-font-size);
+  --muxui-item-line-height: var(--muxui-semantic-typography-text-m-line-height);
 }
 
 .muxui-command-palette__section {
@@ -1241,14 +1241,14 @@
     overscroll-behavior: contain;
   }
 
-  /* 16 px on a phone, kept at least 16 px as the base rule does. The icon takes the same size. */
+  /* Field text on a phone, which the field size keeps at least 16 px. The icon takes the same size. */
   .muxui-command-palette__input {
-    font-size: max(16px, var(--muxui-semantic-typography-text-m-font-size));
-    line-height: var(--muxui-semantic-typography-text-m-line-height);
+    font-size: var(--muxui-field-font-size);
+    line-height: var(--muxui-field-line-height);
   }
 
   .muxui-command-palette__search-field {
-    --muxui-command-palette-search-icon-size: max(16px, var(--muxui-semantic-typography-text-m-font-size));
+    --muxui-command-palette-search-icon-size: var(--muxui-field-font-size);
   }
 }
 
@@ -1816,6 +1816,17 @@ header.muxui-header-nav.muxui-header-nav--background {
   line-height: var(--muxui-semantic-typography-text-l-line-height);
 }
 
+/* Large field text keeps the field floor (base.css): never below 16/24 on a phone or a touch-first device, where a
+   responsive Text/L would fall under the 16 px at which iOS stops zooming a focused field. */
+@media (max-width: 30rem), (pointer: coarse) {
+  .muxui-input--lg,
+  .muxui-input-tags--lg .muxui-input-tags__group,
+  .muxui-input-tags--lg .muxui-input-tags__input {
+    font-size: max(16px, var(--muxui-semantic-typography-text-l-font-size));
+    line-height: max(24px, var(--muxui-semantic-typography-text-l-line-height));
+  }
+}
+
 /* multi-select */
 .muxui-multi-select {
   display: flex;
@@ -1897,8 +1908,8 @@ header.muxui-header-nav.muxui-header-nav--background {
   min-block-size: var(--muxui-control-size-lg);
   padding-block: max(0px, calc((var(--muxui-control-size-lg) - 1lh) / 2));
   padding-inline: var(--muxui-semantic-layout-inset-medium);
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
+  font-size: var(--muxui-semantic-typography-text-m-font-size);
+  line-height: var(--muxui-semantic-typography-text-m-line-height);
 }
 
 
@@ -2191,9 +2202,9 @@ header.muxui-header-nav.muxui-header-nav--background {
   margin: 0;
   color: var(--muxui-semantic-color-neutral-80);
   font-family: var(--muxui-semantic-typography-text-font-family);
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
-  font-weight: var(--muxui-semantic-typography-control-weight);
+  font-size: var(--muxui-semantic-typography-label-m-font-size);
+  line-height: var(--muxui-semantic-typography-label-m-line-height);
+  font-weight: var(--muxui-semantic-typography-label-font-weight);
 }
 
 .muxui-multi-select__empty-description {
@@ -4274,8 +4285,8 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-tag-select__group--lg .muxui-tag-select__input {
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
 }
 
 
@@ -4306,8 +4317,9 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-tag-select__tag--lg {
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
+  font-size: var(--muxui-semantic-typography-label-m-font-size);
+  line-height: var(--muxui-semantic-typography-label-m-line-height);
+  font-weight: var(--muxui-semantic-typography-label-font-weight);
   border-radius: var(--muxui-semantic-control-radius, var(--muxui-semantic-shape-option-radius));
 }
 
@@ -4460,8 +4472,8 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   background-color: var(--muxui-field-bg);
   color: var(--muxui-field-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
   resize: vertical;
   transition:
     outline-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),

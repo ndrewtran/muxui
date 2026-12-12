@@ -39,6 +39,15 @@
   color: inherit;
   font: inherit;
 }
+/* The text is Text/S, below the 16 px at which iOS stops zooming a focused field. On a phone or a touch-first device
+   it takes the field size, at least 16/24 there (base.css); the padding absorbs the taller line, so an empty composer
+   keeps its height. A desktop with a mouse keeps Text/S. */
+@media (max-width: 30rem), (pointer: coarse) {
+  .muxui-prompt-composer__input {
+    font-size: var(--muxui-field-font-size);
+    line-height: var(--muxui-field-line-height);
+  }
+}
 .muxui-prompt-composer__input::placeholder { color: var(--muxui-semantic-content-muted); opacity: 1; }
 .muxui-prompt-composer__controls { display: flex; align-items: center; flex: none; gap: var(--muxui-semantic-layout-action-gap); }
 .muxui-prompt-composer button.muxui-button:disabled { pointer-events: auto; }

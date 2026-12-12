@@ -99,9 +99,8 @@ function renderThemeFixture() {
       'data-muxui-density': 'compact',
       style: {
         '--muxui-semantic-layout-control-gap': '31px',
-        '--muxui-semantic-typography-body-size': '19px',
         '--muxui-semantic-typography-label-m-font-size': '19px',
-        '--muxui-field-font-size': '19px',
+        '--muxui-semantic-typography-text-m-font-size': '19px',
         '--muxui-semantic-motion-interaction-transition-duration': '123ms',
       },
     },
