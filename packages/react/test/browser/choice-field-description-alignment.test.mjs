@@ -92,9 +92,11 @@ for (const engine of browserEngines()) {
         await tab.keyboard.press('Tab');
         await tab.keyboard.press('Tab');
         await tab.waitForSelector('[data-case="checkbox-md"] [data-muxui-state-focus-visible]');
-        const clearance = await tab.evaluate(() => {
+        const clearance = await tab.evaluate(async () => {
           const field = document.querySelector('[data-case="checkbox-md"]');
           const indicator = field.querySelector('.muxui-checkbox-field__indicator');
+          // The ring transitions in from no spread.
+          await Promise.all(indicator.getAnimations().map((animation) => animation.finished));
           const lengths = [...getComputedStyle(indicator).boxShadow.matchAll(/(-?[\d.]+)px/g)].map((match) => Number(match[1]));
           // No shadow gives NaN, which fails the assertion below.
           const spread = Math.max(...lengths.filter((_, index) => index % 4 === 3)) || Number.NaN;
