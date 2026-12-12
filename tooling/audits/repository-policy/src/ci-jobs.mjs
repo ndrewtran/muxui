@@ -27,6 +27,9 @@ export const LIMITS = Object.freeze({
   docsBuild: 90_000,
   // The release pack and the Node 26 consumer (a named exception).
   node26: 220_000,
+  // A Figma Chrome run in its own CI jobs (FIGMA_CHROME_IN_CI), not locally: about 4 times its time alone on this Mac,
+  // whose slowest runs (one record family each) took up to 36 s.
+  figmaChrome: 150_000,
   // A pooled job's runner stops its tasks here. With 23 browser files a job, as now, four live runs measured Firefox
   // jobs at 6.6-9.3 minutes, Chromium at 5.7-7.4 and WebKit at 6.1-8.1, setup included, and the same job varied by a
   // third between runs. No file stalls for this long (each has its own limit), so this only stops a job that has grown
@@ -57,10 +60,9 @@ export const JOB_SHAPES = Object.freeze({
   unit: { lanes: 3, perJob: 54 },
   storybook: { lanes: 1, perJob: 18 },
   storybookServed: { lanes: 1, perJob: 14 },
-  // One at a time (they share a mutex), and few enough that a job whose every task reached the 90 s limit (630 s) still
-  // ends before the deadline. Alone on this Mac under load (2026-12-12) a run took 8-64 s, 26 s on average; at 4 CPUs
-  // in Playwright's Linux image 1.5-2.2 times that. At 2.3 times, 7 runs make a job of about 7 minutes.
-  figmaChrome: { lanes: 1, perJob: 7 },
+  // One at a time (they share a mutex), and few enough that a job whose every task reached its 150 s limit (750 s)
+  // still ends before the deadline.
+  figmaChrome: { lanes: 1, perJob: 5 },
 });
 /** GitHub's cap on the jobs one matrix may expand to. */
 export const MATRIX_CAP = 256;
@@ -86,10 +88,18 @@ const LOCAL_EXCLUSIVE_FILES = new Set([
 ]);
 /**
  * The Figma Chrome tests: each launches Chrome and measures in four modes, and skips without MUXUI_CHROME_EXECUTABLE,
- * which the runner sets (Playwright's headless shell locally, the runner's Chrome in CI) and refuses to run them
- * without. They take turns (the `figma-chrome` mutex) locally while the pool runs, and in CI form the `figma chrome`
- * group: three side by side in one unit job each took about 60 s on a hosted runner and reached their 60 s timeout.
+ * which the runner sets locally (Playwright's headless shell) and refuses to run them without. Locally they take turns
+ * (the `figma-chrome` mutex) while the pool runs. They form the `figma chrome` group, which CI leaves out unless
+ * FIGMA_CHROME_IN_CI is on.
  */
+/**
+ * Whether CI runs the `figma chrome` group, in jobs of its own on the runner's Chrome. Off: on a hosted runner these
+ * files took 3 to 5 times their local time even one at a time (measure-browser 62 s against 11-27 s here). Measured
+ * alone on this Mac on 2026-12-12 (load 7 to 33), the 58 runs took 1,021 s, 18 s on average and up to 36 s; at 4 times
+ * that is 68 runner-minutes, and 13 runs, some a single record family, would pass the 90 s task limit. With
+ * LIMITS.figmaChrome and 5 runs a job it would be 12 more jobs on every run.
+ */
+export const FIGMA_CHROME_IN_CI = false;
 export const FIGMA_CHROME_FILES = new Set([
   'tooling/generators/figma/test/measure-browser.test.mjs',
   'tooling/generators/figma/test/measure-pages.test.mjs',
@@ -281,16 +291,19 @@ function groupShape(group, tasks) {
 }
 
 /** Groups that must never be empty: an empty list would make `node --test` run everything. */
-const REQUIRED_GROUPS = ['browser chromium', 'browser firefox', 'browser webkit', 'browser chromium-only', 'browser scale', 'react unit', 'packages unit', 'tooling unit', 'apps unit', 'figma chrome'];
+const REQUIRED_GROUPS = ['browser chromium', 'browser firefox', 'browser webkit', 'browser chromium-only', 'browser scale', 'react unit', 'packages unit', 'tooling unit', 'apps unit'];
 
 /**
  * The CI jobs: { name, group, matrix ('browser' | 'run' | 'built' | null), lanes, deadlineMs, timeout? (minutes, a
  * matrix job's only: ci.yml times the node-26-consumer job itself), engine?, tasks }. A `single` task is a job named
- * after itself; any other group of n tasks becomes ceil(n / perJob) jobs, dealt round-robin over its sorted tasks.
+ * after itself; any other group of n tasks becomes ceil(n / perJob) jobs, dealt round-robin over its sorted tasks. The
+ * `figma chrome` group is left out unless `figmaChromeInCi`, and then its tasks take LIMITS.figmaChrome.
  */
-export function ciJobs(tasks = discoverTasks()) {
-  const groups = Map.groupBy(tasks, (task) => task.group);
-  for (const group of REQUIRED_GROUPS) if (!groups.has(group)) throw new Error(`CI_GROUP_EMPTY: no tasks in ${group}`);
+export function ciJobs(tasks = discoverTasks(), { figmaChromeInCi = FIGMA_CHROME_IN_CI } = {}) {
+  const inCi = figmaChromeInCi ? tasks.map((task) => (task.group === 'figma chrome' ? { ...task, limitMs: LIMITS.figmaChrome } : task))
+    : tasks.filter((task) => task.group !== 'figma chrome');
+  const groups = Map.groupBy(inCi, (task) => task.group);
+  for (const group of [...REQUIRED_GROUPS, ...(figmaChromeInCi ? ['figma chrome'] : [])]) if (!groups.has(group)) throw new Error(`CI_GROUP_EMPTY: no tasks in ${group}`);
   const jobs = [];
   const job = (name, group, { matrix, lanes, deadlineMs }, own) => ({
     name, group, matrix, lanes, deadlineMs, ...(matrix ? { timeout: timeoutMinutes(deadlineMs) } : {}), engine: own[0].engine, tasks: own,

@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { CONSUMER_NODE, FIGMA_CHROME_FILES, JOB_SHAPES, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
+import { CONSUMER_NODE, FIGMA_CHROME_FILES, FIGMA_CHROME_IN_CI, JOB_SHAPES, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
 import {
   addProofCommit, clearStaleLock, flagProblem, needsEveryEngine, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
   scopeLine, selectionInputs, selectionMisses, takeLock, verifiedTrailer,
@@ -90,7 +90,7 @@ test('CI jobs: no empty group, unique names, matrices within GitHub’s cap', ()
   assert.throws(() => ciMatrices(jobs.filter((job) => job.matrix !== 'built')), /CI_MATRIX_EMPTY: no jobs in built/u);
   // Every task is in one job. A browser job runs at most 23 files one at a time, a Storybook served job 14 tasks, a
   // unit job three lanes; every pooled job stops at the job deadline.
-  assert.equal(jobs.flatMap((job) => job.tasks).length, tasks.length);
+  assert.equal(jobs.flatMap((job) => job.tasks).length, tasks.filter((task) => FIGMA_CHROME_IN_CI || task.group !== 'figma chrome').length);
   const most = { browser: [23, 1], 'storybook served': [14, 1], storybook: [18, 1], 'figma chrome': [JOB_SHAPES.figmaChrome.perJob, 1], unit: [54, 3] };
   for (const job of jobs) {
     // Each task fits inside its job's deadline, which `run-ci --job` enforces.
@@ -149,7 +149,7 @@ test('local limits are twice CI’s, at most 120 s, and code-block-highlight run
   assert.match(highlight.name, /^react unit \d+\/\d+$/u);
 });
 
-test('the Figma Chrome files, every shard, take turns locally and are their own CI jobs, one at a time', () => {
+test('the Figma Chrome files, every shard, take turns locally, and CI runs them only in jobs of their own', () => {
   const figma = tasks.filter((task) => task.group === 'figma chrome');
   // Every measuring file the generator has: a new one must join the list, or it would run beside the others.
   const measuring = tracked.filter((path) => /^tooling\/generators\/figma\/test\/[^/]+\.test\.mjs$/u.test(path) && /\bMUXUI_CHROME_EXECUTABLE\b/u.test(readFileSync(join(repositoryRoot, path), 'utf8')));
@@ -158,11 +158,19 @@ test('the Figma Chrome files, every shard, take turns locally and are their own 
   assert.ok(figma.length > FIGMA_CHROME_FILES.size);
   assert.ok(figma.every((task) => task.mutex === 'figma-chrome' && !task.exclusive && !task.single), 'they share the mutex and run in the pool');
   assert.deepEqual(tasks.filter((task) => task.mutex === 'figma-chrome'), figma);
-  const jobs = ciJobs(tasks).filter((job) => job.group === 'figma chrome');
+  // Locally each answers within two minutes like any file.
+  assert.ok(figma.every((task) => task.limitMs === LIMITS.task));
+  assert.equal(ciJobs(tasks).some((job) => job.group === 'figma chrome'), FIGMA_CHROME_IN_CI);
+  // Switched on, they are jobs of their own, one run at a time at the raised limit.
+  const jobs = ciJobs(tasks, { figmaChromeInCi: true }).filter((job) => job.group === 'figma chrome');
   assert.equal(jobs.length, Math.ceil(figma.length / JOB_SHAPES.figmaChrome.perJob));
-  for (const job of jobs) assert.deepEqual([job.matrix, job.lanes, job.deadlineMs, job.tasks.length <= JOB_SHAPES.figmaChrome.perJob], ['run', 1, LIMITS.jobDeadline, true], job.name);
+  for (const job of jobs) {
+    assert.deepEqual([job.matrix, job.lanes, job.deadlineMs, job.tasks.length <= JOB_SHAPES.figmaChrome.perJob], ['run', 1, LIMITS.jobDeadline, true], job.name);
+    assert.ok(job.tasks.every((task) => task.limitMs === LIMITS.figmaChrome), job.name);
+  }
   // A job whose every task ran to its limit still ends before the job deadline.
-  assert.ok(JOB_SHAPES.figmaChrome.perJob * LIMITS.task < LIMITS.jobDeadline);
+  assert.ok(JOB_SHAPES.figmaChrome.perJob * LIMITS.figmaChrome < LIMITS.jobDeadline);
+  assert.equal(ciJobNames(ciJobs(tasks, { figmaChromeInCi: true })).length, ciJobNames(ciJobs(tasks, { figmaChromeInCi: false })).length + jobs.length);
 });
 
 test('ci-jobs.mjs imports only node builtins and the browser file list', () => {

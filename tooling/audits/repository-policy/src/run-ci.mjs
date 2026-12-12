@@ -12,7 +12,7 @@
 //
 // --jobs N sets the local pool size; --no-record skips the ledger and the proof commit.
 // No task is ever retried. Off CI every limit is localLimitMs of its CI limit. Chromium (MUXUI_CHROME_EXECUTABLE), unless
-// one is already set, is Playwright's headless shell off CI and the runner's Chrome on CI.
+// one is already set, is Playwright's headless shell off CI, and on CI the runner's Chrome in the `figma chrome` jobs only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -720,6 +720,7 @@ async function runJob(name, signal) {
   const job = ciJobs().find((entry) => entry.name === name);
   if (!job) throw new Error(`no CI job named ${JSON.stringify(name)}; see --list`);
   if (job.tasks.length === 0) throw new Error(`CI job ${name} has no tasks`);
+  if (job.group === 'figma chrome') process.env.MUXUI_CHROME_EXECUTABLE ||= findChrome() ?? '';
   const logDir = join(process.env.RUNNER_TEMP || tmpdir(), 'run-ci-logs', name.replace(/[^\w.-]+/gu, '_'));
   const deadline = new AbortController();
   const timer = setTimeout(() => { say(`job deadline of ${seconds(job.deadlineMs)} reached`); deadline.abort('job deadline reached'); }, job.deadlineMs);
@@ -905,8 +906,9 @@ if (import.meta.main) {
   });
   // Only a CI job is handed a docs build (the downloaded one); every other run builds its own from the tree it tests.
   if (values.job === undefined) delete process.env.MUXUI_DOCS_DIST;
-  // Every browser test finds the same Chrome itself; the Figma measurement tests run only when it is named.
-  process.env.MUXUI_CHROME_EXECUTABLE ||= (local ? newestHeadlessShell() : findChrome()) ?? '';
+  // Every browser test finds its Chrome itself; the Figma measurement tests run only when one is named, which the local
+  // run does and CI only in their own jobs (FIGMA_CHROME_IN_CI in ci-jobs.mjs, see runJob).
+  if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= newestHeadlessShell() ?? '';
   if (!process.env.MUXUI_CHROME_EXECUTABLE) delete process.env.MUXUI_CHROME_EXECUTABLE;
   const size = values.jobs !== undefined ? Number(values.jobs) : defaultPool();
   let ok = true;

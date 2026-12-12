@@ -241,8 +241,7 @@ jobs:
           path: ${{ steps.logs.outputs.dir }}
           retention-days: 3
 
-  # Unit files, the named commands, the Storybook files and the Figma Chrome
-  # files (one at a time on the runner's Chrome).
+  # Unit files, the named commands and the Storybook files.
   run:
     name: ${{ matrix.name }}
     needs: generate
