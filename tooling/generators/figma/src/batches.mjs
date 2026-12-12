@@ -18,7 +18,7 @@ import { figmaTokenMap } from '@muxui/tokens/figma';
 import { applierCode } from './applier.mjs';
 
 /** Default per-script budget, matching the `use_figma` script limit. */
-const COMPONENT_BATCH_BUDGET_BYTES = 40_000;
+export const COMPONENT_BATCH_BUDGET_BYTES = 40_000;
 const GENERATED_PAGE = 'Generated';
 const GENERATED = '.Generated/';
 const FILE_KEY = /^[A-Za-z0-9]{8,64}$/u;

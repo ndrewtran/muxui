@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { CONSUMER_NODE, FIGMA_CHROME_FILES, FIGMA_CHROME_IN_CI, JOB_SHAPES, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
 import {
-  addProofCommit, clearStaleLock, flagProblem, needsEveryEngine, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
+  addProofCommit, clearStaleLock, flagProblem, heaviestFirst, needsEveryEngine, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
   scopeLine, selectionInputs, selectionMisses, takeLock, verifiedTrailer,
 } from '../src/run-ci.mjs';
 
@@ -305,7 +305,7 @@ test('without Chrome a Figma Chrome task fails unrun instead of skipping its tes
   const task = (name, env) => ({ name, group: 'figma chrome', kind: 'command', cwd: '.', command: 'true', needs: [], env, limitMs: 10_000, mutex: 'figma-chrome' });
   const results = await withEnv({ MUXUI_CHROME_EXECUTABLE: undefined }, () => runTasks([task('bare', {}), task('given', { MUXUI_CHROME_EXECUTABLE: '/chrome' })], { root, logDir: join(root, 'logs'), size: 2 }));
   assert.deepEqual(results.map(({ name, exitCode, notRun }) => [name, exitCode, notRun]).sort(), [
-    ['bare', null, 'no MUXUI_CHROME_EXECUTABLE, so its tests would skip'],
+    ['bare', null, 'no Chrome found (run `pnpm verify --setup`, or set MUXUI_CHROME_EXECUTABLE), so its tests would skip'],
     ['given', 0, undefined],
   ]);
 });
@@ -482,9 +482,9 @@ test('the self-check names failed tasks a scoped selection leaves out, apart fro
   assert.deepEqual([selectionMisses(results, { ...scoped, scope: 'full' }, all), selectionMisses(results, undefined, all)], [none, none]);
   // A Chromium-only run that also holds a changed React test file's own WebKit task says so.
   assert.deepEqual([scopeLine(scoped, all), scopeLine(chromium, all), scopeLine({ scope: 'scoped', tasks: all }, all), scopeLine({ ...scoped, scope: 'full' }, all)], [
-    'the tasks the change can affect (scoped): 1 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
-    'every task on Chromium only (scoped): 5 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
-    'every task on Chromium only, plus 1 on Firefox and WebKit (scoped): 6 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
+    'the tasks the change can affect (scoped): 1 of 6 tasks; GitHub CI runs every task but the figma chrome group on Chromium, Firefox and WebKit on the pull request',
+    'every task on Chromium only (scoped): 5 of 6 tasks; GitHub CI runs every task but the figma chrome group on Chromium, Firefox and WebKit on the pull request',
+    'every task on Chromium only, plus 1 on Firefox and WebKit (scoped): 6 of 6 tasks; GitHub CI runs every task but the figma chrome group on Chromium, Firefox and WebKit on the pull request',
     'every task on every engine (full): 6 tasks',
   ]);
 });
@@ -736,4 +736,12 @@ test('the run tree reset moves only the run tree, even with an inherited GIT_DIR
   rmSync(tree, { recursive: true, force: true });
   assert.equal(resetRunTree(caller, second, { cacheRoot }), tree);
   assert.equal(git(tree, 'rev-parse', 'HEAD'), second);
+});
+
+test('the local pool starts the Figma Chrome chain before every other task', () => {
+  const ordered = heaviestFirst(tasks).map(({ group }) => group);
+  const chain = ordered.filter((group) => group === 'figma chrome').length;
+  assert.ok(chain > 0);
+  assert.deepEqual([...new Set(ordered.slice(0, chain))], ['figma chrome']);
+  assert.equal(ordered[chain], 'storybook');
 });

@@ -75,8 +75,10 @@ anatomy records, the comparison with the library and the transport.
   file with a `// ci-shards: n` header runs as its n shards, three runs at a
   time, the Figma Chrome files one at a time among them, each run stopped at
   two minutes). The Chrome measurement tests need `MUXUI_CHROME_EXECUTABLE`:
-  without it they skip in `pnpm check`, while `pnpm verify`, which sets it,
-  fails them unrun. They are `FIGMA_CHROME_FILES` in
+  without it they skip in `pnpm check`, while `pnpm verify` sets it to the
+  cached headless shell or any Chrome it finds, and fails them unrun only
+  when it finds none (`pnpm verify --setup` installs one). They are
+  `FIGMA_CHROME_FILES` in
   `tooling/audits/repository-policy/src/ci-jobs.mjs`, which a policy test
   holds to every test file here that reads the variable: locally they take
   turns, and CI leaves them out until `FIGMA_CHROME_IN_CI` gives them jobs of

@@ -87,12 +87,6 @@ const LOCAL_EXCLUSIVE_FILES = new Set([
   'packages/react/test/code-block-highlight.test.mjs',
 ]);
 /**
- * The Figma Chrome tests: each launches Chrome and measures in four modes, and skips without MUXUI_CHROME_EXECUTABLE,
- * which the runner sets locally (Playwright's headless shell) and refuses to run them without. Locally they take turns
- * (the `figma-chrome` mutex) while the pool runs. They form the `figma chrome` group, which CI leaves out unless
- * FIGMA_CHROME_IN_CI is on.
- */
-/**
  * Whether CI runs the `figma chrome` group, in jobs of its own on the runner's Chrome. Off: on a hosted runner these
  * files took 3 to 5 times their local time even one at a time (measure-browser 62 s against 11-27 s here). Measured
  * alone on this Mac on 2026-12-12 (load 7 to 33), the 58 runs took 1,021 s, 18 s on average and up to 36 s; at 4 times
@@ -102,6 +96,12 @@ const LOCAL_EXCLUSIVE_FILES = new Set([
  * value parity) raised to fit it.
  */
 export const FIGMA_CHROME_IN_CI = false;
+/**
+ * The Figma Chrome tests: each launches Chrome and measures in four modes, and skips without MUXUI_CHROME_EXECUTABLE,
+ * which the runner sets locally (Playwright's headless shell, else any Chrome) and refuses to run them without. Locally they take turns
+ * (the `figma-chrome` mutex) while the pool runs. They form the `figma chrome` group, which CI leaves out unless
+ * FIGMA_CHROME_IN_CI is on.
+ */
 export const FIGMA_CHROME_FILES = new Set([
   'tooling/generators/figma/test/measure-browser.test.mjs',
   'tooling/generators/figma/test/measure-pages.test.mjs',

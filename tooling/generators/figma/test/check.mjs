@@ -24,26 +24,31 @@ for (const file of (await readdir(folder)).filter((name) => name.endsWith('.test
   const chrome = FIGMA_CHROME_FILES.has(relative(repositoryRoot, path));
   for (let shard = 1; shard <= shards; shard += 1) runs.push({ file, chrome, shard: shards > 1 ? `${shard}/${shards}` : undefined });
 }
-if (!process.env.MUXUI_CHROME_EXECUTABLE) console.log('# MUXUI_CHROME_EXECUTABLE is not set: the Figma Chrome files skip (`pnpm verify` and CI fail them instead)');
+if (!process.env.MUXUI_CHROME_EXECUTABLE) console.log('# MUXUI_CHROME_EXECUTABLE is not set: the Figma Chrome files skip (`pnpm verify` finds a Chrome, and fails them unrun without one; CI leaves them out)');
 
 const run = ({ file, shard }) => new Promise((done) => {
   const started = Date.now();
   const label = `${file}${shard ? ` (shard ${shard})` : ''}`;
   const env = { ...process.env, ...(shard ? { MUXUI_TEST_SHARD: shard } : {}) };
-  // Its own process group, so a stop also ends the Chrome it launched.
+  // Its own process group, so a stop reaches the test runner and every file process it forks. Playwright launches
+  // Chrome detached, in a group of its own, and closes it when the file's process ends.
   const child = spawn(process.execPath, ['--test', join(folder, file)], { cwd: join(folder, '..'), env, detached: true });
   let output = '';
   let timedOut = false;
   const stop = (signal) => { try { process.kill(-child.pid, signal); } catch { /* already gone */ } };
+  let kill;
   const limit = setTimeout(() => {
     timedOut = true;
     stop('SIGTERM');
-    setTimeout(() => stop('SIGKILL'), KILL_GRACE_MS).unref();
+    kill = setTimeout(() => stop('SIGKILL'), KILL_GRACE_MS);
   }, LIMIT_MS);
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });
   child.on('close', (code) => {
+    // The runner has exited; a member of its group that outlived it (one that ignored SIGTERM) goes too, as run-ci's endGroup does.
     clearTimeout(limit);
+    clearTimeout(kill);
+    stop('SIGKILL');
     const seconds = Math.round((Date.now() - started) / 100) / 10;
     const verdict = timedOut ? `TIMED OUT at ${LIMIT_MS / 1000} s` : code === 0 ? 'ok' : 'FAILED';
     process.stdout.write(`${output}\n# ${verdict} ${label} in ${seconds} s\n`);

@@ -4,12 +4,11 @@ import test from 'node:test';
 import { anatomies } from '../src/anatomy/index.mjs';
 import { instanceOf, loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
 import { APPLIER_JOBS, applierCode } from '../src/applier.mjs';
-import { planComponentBatches } from '../src/batches.mjs';
+import { COMPONENT_BATCH_BUDGET_BYTES, planComponentBatches } from '../src/batches.mjs';
 import { shardItems } from '../src/library-values.mjs';
 import { loadTokenSource } from '../src/measure.mjs';
 import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, seededSpec, tokenExport } from './fake-figma.mjs';
 
-const BUDGET_BYTES = 40_000;
 const { source } = await loadTokenSource();
 const allSets = [];
 for (const anatomy of anatomies) allSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
@@ -34,7 +33,7 @@ const plan = planComponentBatches(spec, { exported: tokenExport(source), fileKey
 
 test('every script for the records fits the budget and uses only syntax the plugin sandbox runs', () => {
   assert.deepEqual(spec.families.map(({ family }) => family), resolvedSets.map(({ key }) => key));
-  const oversized = plan.filter(({ bytes }) => bytes > BUDGET_BYTES).map(({ batch, bytes }) => `${batch}: ${bytes}`);
+  const oversized = plan.filter(({ bytes }) => bytes > COMPONENT_BATCH_BUDGET_BYTES).map(({ batch, bytes }) => `${batch}: ${bytes}`);
   assert.deepEqual(oversized, []);
   assert.deepEqual([...new Set(plan.map(({ job }) => job))].filter((job) => !['glyphs', 'variants+properties', 'variants', 'layout', 'preview'].includes(job)), []);
   for (const job of Object.keys(APPLIER_JOBS)) assert.doesNotMatch(applierCode(job), /\?\.|\?\?|\.\.\.|=>/u, job);

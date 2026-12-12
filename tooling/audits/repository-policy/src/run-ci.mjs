@@ -240,7 +240,7 @@ async function runPool(tasks, { size, root, logDir, shared, signal, onStart = ()
   // A Figma Chrome test skips without Chrome, which would pass vacuously.
   const blocked = (task) => (task.needs.includes('docs-dist') && docsState === 'failed' ? 'the docs build failed'
     : task.needs.includes('storybook') && !shared.storybookUrl ? 'Storybook did not start'
-      : task.group === 'figma chrome' && !taskEnv(task, root, shared).MUXUI_CHROME_EXECUTABLE ? 'no MUXUI_CHROME_EXECUTABLE, so its tests would skip' : null);
+      : task.group === 'figma chrome' && !taskEnv(task, root, shared).MUXUI_CHROME_EXECUTABLE ? 'no Chrome found (run `pnpm verify --setup`, or set MUXUI_CHROME_EXECUTABLE), so its tests would skip' : null);
   await new Promise((finish) => {
     const pump = () => {
       while (running.size < size && !signal?.aborted) {
@@ -663,7 +663,7 @@ export function scopeLine(selection, tasks) {
   const others = selection.tasks.filter(leftToCi).length;
   const kind = !isChromiumOnly(selection, tasks) ? 'the tasks the change can affect'
     : others > 0 ? `every task on Chromium only, plus ${others} on Firefox and WebKit` : 'every task on Chromium only';
-  return `${kind} (scoped): ${selection.tasks.length} of ${tasks.length} tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request`;
+  return `${kind} (scoped): ${selection.tasks.length} of ${tasks.length} tasks; GitHub CI runs every task but the figma chrome group on Chromium, Firefox and WebKit on the pull request`;
 }
 
 /**
@@ -696,9 +696,11 @@ export function flagProblem(values) {
 /** Pool size: half the cores, at most 9. */
 const defaultPool = () => Math.max(1, Math.min(9, Math.floor(availableParallelism() / 2)));
 // Heaviest first: the one-at-a-time Storybook chain and the browser engines start before the quick unit files.
-const order = ['docs build', 'storybook', 'storybook served', 'browser firefox', 'browser webkit', 'browser chromium', 'browser chromium-only', 'browser scale', 'browser scale docs'];
+// The local pool's start order, heaviest first. The Figma Chrome chain runs its files one at a time under one mutex
+// (about 17 minutes alone), so it starts first, beside the docs build.
+const order = ['figma chrome', 'docs build', 'storybook', 'storybook served', 'browser firefox', 'browser webkit', 'browser chromium', 'browser chromium-only', 'browser scale', 'browser scale docs'];
 const weight = (task) => { const index = order.findIndex((group) => task.group === group || task.group.startsWith(`${group} `)); return index < 0 ? order.length + (task.single ? 0 : 1) : index; };
-const heaviestFirst = (tasks) => [...tasks].sort((a, b) => weight(a) - weight(b));
+export const heaviestFirst = (tasks) => [...tasks].sort((a, b) => weight(a) - weight(b));
 
 /** The local order: each `exclusive` task alone first (a time budget or an import budget), then the pool. */
 async function runLocally(tasks, { root, logDir, size, signal }) {
@@ -907,8 +909,9 @@ if (import.meta.main) {
   // Only a CI job is handed a docs build (the downloaded one); every other run builds its own from the tree it tests.
   if (values.job === undefined) delete process.env.MUXUI_DOCS_DIST;
   // Every browser test finds its Chrome itself; the Figma measurement tests run only when one is named, which the local
-  // run does and CI only in their own jobs (FIGMA_CHROME_IN_CI in ci-jobs.mjs, see runJob).
-  if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= newestHeadlessShell() ?? '';
+  // run does (the cached headless shell, else any Chrome) and CI only in their own jobs (FIGMA_CHROME_IN_CI in
+  // ci-jobs.mjs, see runJob).
+  if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= newestHeadlessShell() ?? findChrome() ?? '';
   if (!process.env.MUXUI_CHROME_EXECUTABLE) delete process.env.MUXUI_CHROME_EXECUTABLE;
   const size = values.jobs !== undefined ? Number(values.jobs) : defaultPool();
   let ok = true;

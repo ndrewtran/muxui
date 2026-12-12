@@ -206,8 +206,8 @@ text, so a path built at run time escapes it.
   `, plus <k> on Firefox and WebKit` before `(scoped)` when a changed React
   test file adds its own, or
   `the tasks the change can affect (scoped): <n> of <total> tasks`; a scoped
-  line adds that GitHub CI runs every task on Chromium, Firefox and WebKit on
-  the pull request), and the reason. `--plan` prints the same for HEAD, each
+  line adds that GitHub CI runs every task but the `figma chrome` group on
+  Chromium, Firefox and WebKit on the pull request), and the reason. `--plan` prints the same for HEAD, each
   task with the rule that kept it, and runs and records nothing. It reads the
   tasks, the policy, the packages and the publish set from the working tree,
   not from HEAD, and ignores the ledger, so with uncommitted edits, or for a
@@ -215,7 +215,11 @@ text, so a path built at run time escapes it.
 - A scoped run does not run what the change cannot affect, so it no longer
   catches a `main` that is already red, and a Chromium-only run does not catch
   a failure only Firefox or WebKit shows. GitHub CI still runs every task on
-  all three engines on every pull request.
+  all three engines on every pull request, except the `figma chrome` group
+  (the Figma generator's Chrome measurements), which only `pnpm verify` runs.
+  CI does not test that group on the merge result, so two pull requests that
+  each passed value parity can leave `main`'s local verify red; a failure
+  there is fixed in its own pull request, like any baseline.
 - A `--full` run also works out the selection a run without `--full` would
   have made and names each failed task it would have skipped as
   `possible selection miss: <task>`. It may be a wrong rule, or a red `main`,
