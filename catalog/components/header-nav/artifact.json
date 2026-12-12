@@ -23,10 +23,6 @@
     "mobile-trigger"
   ],
   "states": [
-    "inverse",
-    "background",
-    "desktop",
-    "mobile",
     "current",
     "focused"
   ],

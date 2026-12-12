@@ -27,10 +27,7 @@
     "disabled",
     "required",
     "invalid",
-    "focused",
-    "sm",
-    "md",
-    "lg"
+    "focused"
   ],
   "accessibility": {
     "nameRequired": true,

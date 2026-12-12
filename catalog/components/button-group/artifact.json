@@ -23,7 +23,6 @@
   "states": [
     "horizontal",
     "vertical",
-    "attached",
     "disabled"
   ],
   "accessibility": {
