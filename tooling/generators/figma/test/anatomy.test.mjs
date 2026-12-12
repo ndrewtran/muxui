@@ -249,6 +249,24 @@ test('every record validates against the canonical catalog and generated React t
   assert.deepEqual(unknownInstanceTargets(resolvedSets), []);
 });
 
+test('calendar records find dates by attribute, since the locale decides where a date sits in the grid', () => {
+  for (const key of ['calendar', 'range-calendar']) {
+    const { variants } = resolvedSets.find((set) => set.key === key);
+    assert.deepEqual(variants.filter(({ stateTarget }) => /nth-child/u.test(stateTarget)).map(({ key: variant }) => variant), [], key);
+  }
+  // A standalone Calendar paints the selected date on a span inside the transparent cell.
+  const calendar = resolvedSets.find((set) => set.key === 'calendar');
+  const cell = calendar.anatomy.parts.find(({ id }) => id === 'cell-3-5');
+  assert.match(cell.measureFrom(calendar.variants[0])['background-color'], /muxui-calendar__selection-paint/u);
+});
+
+test('TextEditor shows its placeholder in every state whose document is empty and editable', () => {
+  const editor = resolvedSets.find((set) => set.key === 'text-editor');
+  const placeholder = editor.anatomy.parts.find(({ id }) => id === 'placeholder');
+  const shown = editor.variants.filter((variant) => variant.axes.toolbar === 'simple' && placeholder.when(variant)).map(({ state }) => state);
+  assert.deepEqual(shown, ['empty', 'focus-visible', 'invalid', 'required']);
+});
+
 test('the test samples measure states away from the base combination', () => {
   const sampled = (key) => sampleVariants(resolvedSets.find((set) => set.key === key)).variants.map((variant) => variant.key);
   for (const [key, expected] of [

@@ -61,8 +61,11 @@ export function actionButton(id, parent, selector, iconColour) {
 }
 
 /**
- * The month every calendar fixture shows: August 2026 starts on a Saturday,
- * so a Monday-first grid has the six weeks the library draws (42 cells).
+ * The month every calendar fixture shows: August 2026 starts on a Saturday
+ * and ends on a Monday, so its grid has the six weeks the library draws (42
+ * cells) whether the week starts on Sunday or Monday. Grid parts follow
+ * position; which date sits where depends on the locale the measurement
+ * pins, so records target a date's cell by its attributes, never its place.
  */
 export const CALENDAR_MONTH = Object.freeze({ focused: '2026-08-15', date: '2026-08-14', range: Object.freeze({ start: '2026-08-10', end: '2026-08-14' }) });
 
@@ -73,8 +76,11 @@ export const CALENDAR_MONTH = Object.freeze({ focused: '2026-08-15', date: '2026
  * `muxui-range-calendar__selection-motion` for a range) holding the "Calendar
  * grid" slot: the weekday row, then six weeks of seven cells. A standalone
  * Calendar's cell holds its date in a `muxui-calendar__date` span
- * (`dateSpan`); a RangeCalendar's cell, and a popover calendar's, holds the
- * text itself. Part ids start with `prefix`.
+ * (`dateSpan`) beside the selected date's `muxui-calendar__selection-paint`,
+ * which paints the selection while the cell stays transparent, so a cell
+ * takes its fill from the paint when it has one. A RangeCalendar's cell, and
+ * a popover calendar's, holds the text itself and paints its own selection.
+ * Part ids start with `prefix`.
  */
 export function calendarParts({ prefix = '', parent, scope, range = false, dateSpan = !range, when }) {
   const gate = when ? { when } : {};
@@ -111,10 +117,13 @@ export function calendarParts({ prefix = '', parent, scope, range = false, dateS
     for (let day = 1; day <= 7; day += 1) {
       const cell = at(`.muxui-calendar__grid-body tr:nth-child(${week}) td:nth-child(${day}) .${cellClass}`);
       const key = `${week}-${day}`;
-      parts.push(
-        frame(`gridcell-${key}`, id(`week-${week}`), 'gridcell', at(`.muxui-calendar__grid-body tr:nth-child(${week}) td:nth-child(${day})`)),
-        frame(`cell-${key}`, id(`gridcell-${key}`), cellClass, cell, ['fill', 'overlay', 'stroke', 'radius', 'size', 'shadow'], { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }),
-      );
+      const cellPart = frame(`cell-${key}`, id(`gridcell-${key}`), cellClass, cell, ['fill', 'overlay', 'stroke', 'radius', 'size', 'shadow'], { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' });
+      if (dateSpan) {
+        // The selected cell's paint, else the cell itself: whichever cell holds the selection, wherever the locale puts it.
+        const paint = `${cell} > .muxui-calendar__selection > .muxui-calendar__selection-paint, ${cell}:not(:has(> .muxui-calendar__selection))`;
+        cellPart.measureFrom = () => ({ 'background-color': paint, 'background-image': paint });
+      }
+      parts.push(frame(`gridcell-${key}`, id(`week-${week}`), 'gridcell', at(`.muxui-calendar__grid-body tr:nth-child(${week}) td:nth-child(${day})`)), cellPart);
       if (!dateSpan) parts.push(text(`date-${key}`, id(`cell-${key}`), cell));
       else parts.push(frame(`date-${key}`, id(`cell-${key}`), 'muxui-calendar__date', `${cell} > .muxui-calendar__date`), text(`date-${key}-text`, id(`date-${key}`), `${cell} > .muxui-calendar__date`));
     }
@@ -122,8 +131,8 @@ export function calendarParts({ prefix = '', parent, scope, range = false, dateS
   return parts;
 }
 
-/** A calendar cell's selector in the fixture month, by week and weekday (both from 1). */
-export const calendarCell = (scope, week, day) => `${scope} .muxui-calendar__grid-body tr:nth-child(${week}) td:nth-child(${day}) [role='button']`;
+/** A RangeCalendar cell by its ISO date, which React sets as `data-muxui-date` on range cells only. */
+export const rangeCalendarCell = (scope, date) => `${scope} .muxui-range-calendar__cell[data-muxui-date='${date}']`;
 
 const isOpen = (variant) => variant.state?.includes('open') ?? false;
 const isInvalid = (variant) => variant.state?.startsWith('invalid') ?? false;
