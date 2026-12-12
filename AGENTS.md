@@ -54,8 +54,12 @@ Read the nearest local `AGENTS.md` when one exists.
 - Every task `pnpm verify` selects passes on this machine before any push:
   the session that pushes commits, runs `pnpm verify` and pushes the commit
   it adds; every selected task passes in that one run, and none is retried.
-  Merging `origin/main` first is not required. GitHub CI runs every task on
-  the pull request. Which change runs which tasks is the table in
+  Merging `origin/main` first is not required. GitHub CI runs every task
+  except the `figma chrome` group (the Figma generator's Chrome
+  measurements), which only `pnpm verify` runs. CI does not test that group
+  on the merge result, so two pull requests that each passed value parity
+  can leave `main`'s local verify red; fix such a failure in its own pull
+  request, like any baseline. Which change runs which tasks is the table in
   `tooling/audits/repository-policy/README.md`, "The local run". Run
   `pnpm verify --full` for a change whose reach you doubt, or to reproduce a
   CI failure locally.

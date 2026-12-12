@@ -65,7 +65,11 @@ shard), and each named command is a task. The module owns how tasks group into
 jobs (`JOB_SHAPES`): a browser job holds up to 23 files and runs them one at a
 time; a unit job (`react`, `packages`, `tooling` or `apps unit`) holds up to 54
 tasks and runs three side by side; a `storybook` job holds up to 18 and a
-`storybook served` job up to 14, one at a time. Each named command and the
+`storybook served` job up to 14, one at a time. The Figma Chrome files (the
+`figma chrome` group) run only locally: on a hosted runner they took 3 to 5
+times their local time, and `FIGMA_CHROME_IN_CI` (off) would give them jobs
+of their own, up to 5 runs each on the runner's Chrome with a 150 s limit
+each (`LIMITS.figmaChrome`); its comment has the measured cost. Each named command and the
 one file that runs alone (the catalog example types) is a job named after
 itself. No step
 assumes how many jobs a matrix holds. Each matrix job runs `node
@@ -201,8 +205,8 @@ text, so a path built at run time escapes it.
   `, plus <k> on Firefox and WebKit` before `(scoped)` when a changed React
   test file adds its own, or
   `the tasks the change can affect (scoped): <n> of <total> tasks`; a scoped
-  line adds that GitHub CI runs every task on Chromium, Firefox and WebKit on
-  the pull request), and the reason. `--plan` prints the same for HEAD, each
+  line adds that GitHub CI runs every task but the `figma chrome` group on
+  Chromium, Firefox and WebKit on the pull request), and the reason. `--plan` prints the same for HEAD, each
   task with the rule that kept it, and runs and records nothing. It reads the
   tasks, the policy, the packages and the publish set from the working tree,
   not from HEAD, and ignores the ledger, so with uncommitted edits, or for a
@@ -210,7 +214,11 @@ text, so a path built at run time escapes it.
 - A scoped run does not run what the change cannot affect, so it no longer
   catches a `main` that is already red, and a Chromium-only run does not catch
   a failure only Firefox or WebKit shows. GitHub CI still runs every task on
-  all three engines on every pull request.
+  all three engines on every pull request, except the `figma chrome` group
+  (the Figma generator's Chrome measurements), which only `pnpm verify` runs.
+  CI does not test that group on the merge result, so two pull requests that
+  each passed value parity can leave `main`'s local verify red; a failure
+  there is fixed in its own pull request, like any baseline.
 - A `--full` run also works out the selection a run without `--full` would
   have made and names each failed task it would have skipped as
   `possible selection miss: <task>`. It may be a wrong rule, or a red `main`,
@@ -222,8 +230,11 @@ text, so a path built at run time escapes it.
 - Each task is its own process group with a limit of twice its CI limit, at
   most two minutes (the release pack keeps its 220 s); at the limit the group
   is stopped and the task named. No task is retried.
-- The release pack and the Figma Chrome measurements run alone before the
-  pool when selected. A selected file that
+- The release pack runs alone before the pool when selected. The Figma Chrome files (`FIGMA_CHROME_FILES`, every
+  shard) take turns among themselves (the `figma-chrome` mutex) while the pool
+  runs, and fail unrun when no Chrome is named (the run names Playwright's
+  headless shell), where their tests would otherwise skip and pass. A
+  selected file that
   carries `// ci-needs: docs-dist` or `// ci-needs: storybook` gets the one
   docs build or the one Storybook the run starts.
 - A pass appends `<tree> <time> <seconds>s <scope>` to the ledger, the scope

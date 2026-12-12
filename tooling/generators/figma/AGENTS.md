@@ -7,21 +7,42 @@ anatomy records, the comparison with the library and the transport.
 
 - Every catalog family gets a record: `src/anatomy/<slug>.mjs` default-exports
   it, and `src/anatomy/index.mjs` discovers records by file name. Helpers
-  shared by a group of records live in `src/anatomy/shared/`, which is not
-  scanned.
+  shared by a group of records live in `src/anatomy/shared/<group>.mjs`
+  (groups in `src/library-exceptions/groups.mjs`), helpers for every group in
+  `src/anatomy/shared/common.mjs`; the folder is not scanned. A record's
+  fixture can render an `after` element after the component (for CSS that
+  styles a last child), a TEXT part can read only its element's own text
+  (`ownText`), and an absolute part can sit centred on its measured `left`
+  and `top` (`placement: 'centre'`); the types in `src/anatomy.mjs` say how.
 - `test/parity.test.mjs` compares the generator's plan with the checked-in
-  library snapshot, `test/fixtures/library-structure.json`. A difference
-  stands only through `src/library-exceptions.mjs` (family, field, set for
-  the list fields, the exact `library` and `generator` values, reason,
-  follow-up issue); that will be, once `PARITY_ENFORCED` is on, the only way
-  Figma leads React.
+  library snapshot, `src/library-structure.json` (in `src/` because the
+  compile's tie-break reads it), and
+  `test/value-parity-<group>.test.mjs` (one per record group, sharded by
+  family) measures each set's default variant and compares its root layout
+  and every own layer's bound variables with the snapshot's
+  (`src/library-values.mjs`); its mode audit also reads up to eight of the
+  set's sampled variants, fewer for a set of many parts (`auditVariants`). A difference stands only through
+  `src/library-exceptions/<group>.mjs` (family, field, set, the exact
+  `library` and `generator` values, reason, follow-up issue #627); that is
+  the only way Figma leads React. Each group file holds only its group's families
+  (`src/library-exceptions/groups.mjs`), so record lanes never share one.
+  A property that differs by mode binds the one variable that carries every
+  mode's token; where several do, the one the library binds on the same
+  layer, the outermost alias, the set's own or the only semantic token wins
+  (`unifyModes`), and any other tie refuses. A `modeConsistency` pin governs
+  a refusal: it binds the default mode's value, or a tie's first candidate
+  by key, with a coverage note naming the pin; unpinned, `report`, `plan`
+  and `batch` fail. A mode pin matches on field and values in any variant,
+  and names a `variant` that has the refusal, its witness: value parity
+  fails a pin whose witness it measured without the refusal, and the full
+  compile (`report`, `plan`, `batch`) fails any such pin. A literal size
+  more than 1 px from React's rendered box is a `mismatch` that `report`
+  fails on and `plan` and `batch` warn of.
 - The snapshot is public: no node ids, file key or sample text. The reducer
   copies layout, bindings and mode summaries from explicit field lists and
   throws on any other field; add a field only if it carries no text, id or
   key. `test/library-snapshot.test.mjs` checks every key by position and
   every string for ids, keys, links, addresses, card numbers and sample text.
-  `layout` and `bindings` are not compared yet: they are kept for value
-  parity, which a later change adds.
 - Repeated set names are numbered by page order (`<name> [2]`). Foundations
   helpers sharing a name add their size and their position among namesakes
   (`Icon / muxui-icon@24 [3]`). A swap default the export cannot tie to one
@@ -40,7 +61,7 @@ anatomy records, the comparison with the library and the transport.
   3. `node export/merge.mjs "$OUT/pages" "$OUT/library-structure.json"`.
   4. `node src/library-snapshot.mjs "$OUT/library-structure.json" >
      "$OUT/snapshot.json"`, then move it to
-     `test/fixtures/library-structure.json`. The Figma sync job does this
+     `src/library-structure.json`. The Figma sync job does this
      after every library write, and its diff is reviewed in that pull
      request.
 - The applier is assembled per job from `src/applier-*.mjs` by
@@ -50,14 +71,29 @@ anatomy records, the comparison with the library and the transport.
   properties no layer references any more.
   Every script refuses any file but the sandbox named by
   `MUXUI_FIGMA_SANDBOX_FILE_KEY`; never write a file key in this repository.
-- Not enforced yet: `EVERY_FAMILY_HAS_A_RECORD` in `test/anatomy.test.mjs`
-  turns the missing-record count from a todo into a failure, and
-  `PARITY_ENFORCED` in `test/parity.test.mjs` does the same for differences
-  in families that have a record. Flip each when the records are complete.
-- `pnpm check --package @muxui/figma` runs the tests; the Chrome measurement
-  tests need `MUXUI_CHROME_EXECUTABLE`, which `pnpm verify` sets; CI does
-  not, so they run only locally for now. The CLI (`figma:components report |
-  plan | batch <n|all> [--out <folder>]`) never writes to Figma; `batch`
+- Enforced: every catalog family needs a record (`EVERY_FAMILY_HAS_A_RECORD`
+  in `test/anatomy.test.mjs`), and an unpinned or unused difference fails
+  structure parity (`PARITY_ENFORCED` in `test/parity.test.mjs`) and value
+  parity (`VALUE_PARITY_ENFORCED` in `src/library-values.mjs`). A React or
+  token change that moves a measured value updates its group's pins in the
+  same PR: `node src/cli.mjs parity <families>` prints them.
+- `pnpm check --package @muxui/figma` runs the tests (`test/check.mjs`: a
+  file with a `// ci-shards: n` header runs as its n shards, three runs at a
+  time, the Figma Chrome files one at a time among them, each run stopped at
+  two minutes). The Chrome measurement tests need `MUXUI_CHROME_EXECUTABLE`:
+  without it they skip in `pnpm check`, while `pnpm verify` sets it to the
+  cached headless shell or any Chrome it finds, and fails them unrun only
+  when it finds none (`pnpm verify --setup` installs one). They are
+  `FIGMA_CHROME_FILES` in
+  `tooling/audits/repository-policy/src/ci-jobs.mjs`, which a policy test
+  holds to every test file here that reads the variable: locally they take
+  turns, and CI leaves them out until `FIGMA_CHROME_IN_CI` gives them jobs of
+  their own. Set a shard count by timing each shard alone. The CLI (`figma:components report |
+  plan | batch <n|all> [--out <folder>] | parity [<family>...]`) never
+  writes to Figma; `parity` prints each difference no exception excuses in
+  the exceptions files' shape, then the exceptions that excuse nothing and
+  the families it could not compare, and exits 1 if any of the three lists
+  is not empty; `batch`
   writes scripts to a temporary folder and prints it. Writing any Figma file needs
   Andrew's yes for that file.
 

@@ -217,7 +217,7 @@ test('real: a docs file adds the docs check and every docs build reader', () => 
 test('real: a Figma generator file adds its own dear tasks', () => {
   const result = real(modified('tooling/generators/figma/src/measure.mjs'));
   assert.deepEqual(names(result.tasks), expect((task) => task.cwd === 'tooling/generators/figma'));
-  assert.ok(result.tasks.some((task) => task.cwd === 'tooling/generators/figma' && task.exclusive && !always.includes(task)));
+  assert.ok(result.tasks.some((task) => task.group === 'figma chrome' && !always.includes(task)));
 });
 
 test('real: a Storybook source file adds every Storybook task', () => {

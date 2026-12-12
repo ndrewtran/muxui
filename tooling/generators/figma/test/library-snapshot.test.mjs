@@ -16,7 +16,7 @@ const bindingFields = [
 ];
 const KEYS = {
   snapshot: ['format', 'families'],
-  set: ['name', 'occurrence', 'private', 'kind', 'variantCount', 'variantProperties', 'componentProperties', 'instances', 'modes', 'propertyReferences', 'nestedModes', 'nestedModeOverrides', 'modeCollections', 'controls', 'layout', 'bindings'],
+  set: ['name', 'occurrence', 'private', 'kind', 'variantCount', 'defaultVariant', 'variantProperties', 'componentProperties', 'instances', 'modes', 'propertyReferences', 'nestedModes', 'nestedModeOverrides', 'modeCollections', 'controls', 'layout', 'bindings'],
   variantProperties: ['name', 'values'],
   componentProperties: ['name', 'type', 'default', 'preferred'],
   instances: ['path', 'of', 'exposed'],
@@ -182,7 +182,7 @@ test('the snapshot keeps no sample text, ids, keys or file key', () => {
   for (const leak of [...textLayerNames, sample.fileKey, sample.fileName, 'Sample description']) assert.ok(!text.includes(leak), leak);
 });
 
-const snapshot = await readJson('library-structure.json').catch((error) => {
+const snapshot = await readFile(new URL('../src/library-structure.json', import.meta.url), 'utf8').then(JSON.parse).catch((error) => {
   if (error.code === 'ENOENT') return undefined;
   throw error;
 });

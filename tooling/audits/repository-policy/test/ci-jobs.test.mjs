@@ -7,9 +7,9 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { CONSUMER_NODE, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
+import { CONSUMER_NODE, FIGMA_CHROME_FILES, FIGMA_CHROME_IN_CI, JOB_SHAPES, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
 import {
-  addProofCommit, clearStaleLock, flagProblem, needsEveryEngine, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
+  addProofCommit, clearStaleLock, flagProblem, heaviestFirst, needsEveryEngine, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
   scopeLine, selectionInputs, selectionMisses, takeLock, verifiedTrailer,
 } from '../src/run-ci.mjs';
 
@@ -90,8 +90,8 @@ test('CI jobs: no empty group, unique names, matrices within GitHub’s cap', ()
   assert.throws(() => ciMatrices(jobs.filter((job) => job.matrix !== 'built')), /CI_MATRIX_EMPTY: no jobs in built/u);
   // Every task is in one job. A browser job runs at most 23 files one at a time, a Storybook served job 14 tasks, a
   // unit job three lanes; every pooled job stops at the job deadline.
-  assert.equal(jobs.flatMap((job) => job.tasks).length, tasks.length);
-  const most = { browser: [23, 1], 'storybook served': [14, 1], storybook: [18, 1], unit: [54, 3] };
+  assert.equal(jobs.flatMap((job) => job.tasks).length, tasks.filter((task) => FIGMA_CHROME_IN_CI || task.group !== 'figma chrome').length);
+  const most = { browser: [23, 1], 'storybook served': [14, 1], storybook: [18, 1], 'figma chrome': [JOB_SHAPES.figmaChrome.perJob, 1], unit: [54, 3] };
   for (const job of jobs) {
     // Each task fits inside its job's deadline, which `run-ci --job` enforces.
     for (const task of job.tasks) assert.ok(task.limitMs < job.deadlineMs, `${task.name} in ${job.name}`);
@@ -99,7 +99,7 @@ test('CI jobs: no empty group, unique names, matrices within GitHub’s cap', ()
       assert.deepEqual([job.tasks.length, job.lanes, job.deadlineMs], [1, 1, job.tasks[0].limitMs + 5_000], job.name);
       continue;
     }
-    const kind = job.group.startsWith('browser ') ? 'browser' : job.group.startsWith('storybook') ? job.group : 'unit';
+    const kind = job.group.startsWith('browser ') ? 'browser' : job.group.startsWith('storybook') || job.group === 'figma chrome' ? job.group : 'unit';
     assert.ok(job.tasks.length <= most[kind][0], `${job.name} holds ${job.tasks.length} tasks`);
     assert.deepEqual([job.lanes, job.deadlineMs], [most[kind][1], LIMITS.jobDeadline], job.name);
   }
@@ -140,15 +140,37 @@ test('the catalog example types are a CI job of their own, stopped 5 s after the
   assert.deepEqual([task.limitMs, job.name, job.tasks.length, job.lanes, job.deadlineMs, job.matrix], [LIMITS.task, path, 1, 1, LIMITS.task + 5_000, 'run']);
 });
 
-test('local limits are twice CI’s, at most 120 s, and the Figma Chrome measurement runs alone locally', () => {
+test('local limits are twice CI’s, at most 120 s, and only the Node 26 consumer check runs alone locally', () => {
   assert.equal(localLimitMs(LIMITS.task), 120_000);
   assert.deepEqual([35_000, 60_000, 90_000, 120_000, 220_000, 300_000].map(localLimitMs), [70_000, 120_000, 120_000, 120_000, 220_000, 300_000]);
-  assert.deepEqual(tasks.filter((task) => task.exclusive).map((task) => task.name).sort(), ['node-26-consumer', 'tooling/generators/figma/test/measure-browser.test.mjs']);
-  // The Figma Chrome tests take turns, in CI too; other tooling files do not wait on them.
-  assert.deepEqual(tasks.filter((task) => task.mutex === 'figma-chrome').map((task) => task.name).sort(), ['tooling/generators/figma/test/measure-browser.test.mjs', 'tooling/generators/figma/test/measure-pages.test.mjs', 'tooling/generators/figma/test/measure-switch.test.mjs']);
-  // In CI it is an ordinary task in the react unit jobs.
+  assert.deepEqual(tasks.filter((task) => task.exclusive).map((task) => task.name).sort(), ['node-26-consumer']);
+  // The highlighter's time budget is an ordinary task, in CI in the react unit jobs.
   const highlight = ciJobs(tasks).find((job) => job.tasks.some((task) => task.path === 'packages/react/test/code-block-highlight.test.mjs'));
   assert.match(highlight.name, /^react unit \d+\/\d+$/u);
+});
+
+test('the Figma Chrome files, every shard, take turns locally, and CI runs them only in jobs of their own', () => {
+  const figma = tasks.filter((task) => task.group === 'figma chrome');
+  // Every measuring file the generator has: a new one must join the list, or it would run beside the others.
+  const measuring = tracked.filter((path) => /^tooling\/generators\/figma\/test\/[^/]+\.test\.mjs$/u.test(path) && /\bMUXUI_CHROME_EXECUTABLE\b/u.test(readFileSync(join(repositoryRoot, path), 'utf8')));
+  assert.deepEqual([...new Set(figma.map((task) => task.path))].sort(), [...FIGMA_CHROME_FILES].sort());
+  assert.deepEqual(measuring.sort(), [...FIGMA_CHROME_FILES].sort());
+  assert.ok(figma.length > FIGMA_CHROME_FILES.size);
+  assert.ok(figma.every((task) => task.mutex === 'figma-chrome' && !task.exclusive && !task.single), 'they share the mutex and run in the pool');
+  assert.deepEqual(tasks.filter((task) => task.mutex === 'figma-chrome'), figma);
+  // Locally each answers within two minutes like any file.
+  assert.ok(figma.every((task) => task.limitMs === LIMITS.task));
+  assert.equal(ciJobs(tasks).some((job) => job.group === 'figma chrome'), FIGMA_CHROME_IN_CI);
+  // Switched on, they are jobs of their own, one run at a time at the raised limit.
+  const jobs = ciJobs(tasks, { figmaChromeInCi: true }).filter((job) => job.group === 'figma chrome');
+  assert.equal(jobs.length, Math.ceil(figma.length / JOB_SHAPES.figmaChrome.perJob));
+  for (const job of jobs) {
+    assert.deepEqual([job.matrix, job.lanes, job.deadlineMs, job.tasks.length <= JOB_SHAPES.figmaChrome.perJob], ['run', 1, LIMITS.jobDeadline, true], job.name);
+    assert.ok(job.tasks.every((task) => task.limitMs === LIMITS.figmaChrome), job.name);
+  }
+  // A job whose every task ran to its limit still ends before the job deadline.
+  assert.ok(JOB_SHAPES.figmaChrome.perJob * LIMITS.figmaChrome < LIMITS.jobDeadline);
+  assert.equal(ciJobNames(ciJobs(tasks, { figmaChromeInCi: true })).length, ciJobNames(ciJobs(tasks, { figmaChromeInCi: false })).length + jobs.length);
 });
 
 test('ci-jobs.mjs imports only node builtins and the browser file list', () => {
@@ -275,6 +297,16 @@ test('at the job deadline the running task is stopped and the rest are named as 
   assert.deepEqual(results.map(({ name, timedOut, stoppedBy, notRun }) => ({ name, timedOut, stoppedBy, notRun })), [
     { name: 'first', timedOut: true, stoppedBy: 'job deadline reached', notRun: undefined },
     { name: 'second', timedOut: false, stoppedBy: undefined, notRun: 'never started: job deadline reached' },
+  ]);
+});
+
+test('without Chrome a Figma Chrome task fails unrun instead of skipping its tests', async (t) => {
+  const root = scratch(t);
+  const task = (name, env) => ({ name, group: 'figma chrome', kind: 'command', cwd: '.', command: 'true', needs: [], env, limitMs: 10_000, mutex: 'figma-chrome' });
+  const results = await withEnv({ MUXUI_CHROME_EXECUTABLE: undefined }, () => runTasks([task('bare', {}), task('given', { MUXUI_CHROME_EXECUTABLE: '/chrome' })], { root, logDir: join(root, 'logs'), size: 2 }));
+  assert.deepEqual(results.map(({ name, exitCode, notRun }) => [name, exitCode, notRun]).sort(), [
+    ['bare', null, 'no Chrome found (run `pnpm verify --setup`, or set MUXUI_CHROME_EXECUTABLE), so its tests would skip'],
+    ['given', 0, undefined],
   ]);
 });
 
@@ -450,9 +482,9 @@ test('the self-check names failed tasks a scoped selection leaves out, apart fro
   assert.deepEqual([selectionMisses(results, { ...scoped, scope: 'full' }, all), selectionMisses(results, undefined, all)], [none, none]);
   // A Chromium-only run that also holds a changed React test file's own WebKit task says so.
   assert.deepEqual([scopeLine(scoped, all), scopeLine(chromium, all), scopeLine({ scope: 'scoped', tasks: all }, all), scopeLine({ ...scoped, scope: 'full' }, all)], [
-    'the tasks the change can affect (scoped): 1 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
-    'every task on Chromium only (scoped): 5 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
-    'every task on Chromium only, plus 1 on Firefox and WebKit (scoped): 6 of 6 tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request',
+    'the tasks the change can affect (scoped): 1 of 6 tasks; GitHub CI runs every task but the figma chrome group on Chromium, Firefox and WebKit on the pull request',
+    'every task on Chromium only (scoped): 5 of 6 tasks; GitHub CI runs every task but the figma chrome group on Chromium, Firefox and WebKit on the pull request',
+    'every task on Chromium only, plus 1 on Firefox and WebKit (scoped): 6 of 6 tasks; GitHub CI runs every task but the figma chrome group on Chromium, Firefox and WebKit on the pull request',
     'every task on every engine (full): 6 tasks',
   ]);
 });
@@ -704,4 +736,12 @@ test('the run tree reset moves only the run tree, even with an inherited GIT_DIR
   rmSync(tree, { recursive: true, force: true });
   assert.equal(resetRunTree(caller, second, { cacheRoot }), tree);
   assert.equal(git(tree, 'rev-parse', 'HEAD'), second);
+});
+
+test('the local pool starts the Figma Chrome chain before every other task', () => {
+  const ordered = heaviestFirst(tasks).map(({ group }) => group);
+  const chain = ordered.filter((group) => group === 'figma chrome').length;
+  assert.ok(chain > 0);
+  assert.deepEqual([...new Set(ordered.slice(0, chain))], ['figma chrome']);
+  assert.equal(ordered[chain], 'storybook');
 });

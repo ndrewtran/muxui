@@ -33,6 +33,8 @@ export async function applierGlyphs(figma, payload) {
         } else {
           var stale = nodes.get(glyphSpec.id + '/vector');
           if (stale && isOwned(stale)) stale.remove();
+          // The vector scales with its constraints, so the component takes the new SVG's size first.
+          if (!near(component.width, imported.width) || !near(component.height, imported.height)) component.resize(imported.width, imported.height);
           component.appendChild(vector);
           imported.remove();
           glyphChanged = true;

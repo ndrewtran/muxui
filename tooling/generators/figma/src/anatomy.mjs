@@ -15,7 +15,7 @@ import { parseAst } from 'vite';
 export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
 
 /** @typedef {'FRAME' | 'TEXT' | 'INSTANCE'} NodeKind */
-/** @typedef {'fill' | 'overlay' | 'stroke' | 'radius' | 'padding' | 'gap' | 'size' | 'shadow' | 'text' | 'inset' | 'transform'} BindGroup */
+/** @typedef {'fill' | 'overlay' | 'stroke' | 'radius' | 'padding' | 'margin' | 'gap' | 'size' | 'shadow' | 'text' | 'inset' | 'transform'} BindGroup */
 /** @typedef {'hovered' | 'pressed' | 'focus-visible' | 'focused'} Interaction */
 /**
  * @typedef {string | string[]} StateSpec
@@ -29,33 +29,41 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   name: string,
  *   axes: Record<string, string>,
  *   state?: string,
+ *   component: string,
  *   props: Record<string, unknown>,
  *   stateTarget?: string,
  *   effect: { pseudo: string[], attributes: string[], parts: { part: string, attributes: string[] }[] },
  * }} Variant
  *   `axes` holds each axis's value by axis key: a catalog prop name, or a record
- *   axis's name in lower case. `props` are the fixture props; `effect` is what
+ *   axis's name in lower case. `component` is the React export path the
+ *   fixture renders and `props` are its props; `effect` is what
  *   measurement forces on `stateTarget` and on named parts.
  */
 /**
  * @typedef {{
- *   direction?: 'HORIZONTAL' | 'VERTICAL',
+ *   direction?: 'HORIZONTAL' | 'VERTICAL' | ((variant: Variant) => 'HORIZONTAL' | 'VERTICAL'),
  *   align?: 'MIN' | 'CENTER' | 'MAX',
  *   justify?: 'MIN' | 'CENTER' | 'MAX' | 'SPACE_BETWEEN' | ((variant: Variant) => 'MIN' | 'CENTER' | 'MAX'),
  *   centerInMinHeight?: boolean,
- *   placement?: 'bottom-bar' | 'fill',
+ *   placement?: 'bottom-bar' | 'fill' | 'centre',
  *   previewWidth?: number,
  *   expressionTokens?: { itemSpacing: string, from?: string },
  *   paddingFrom?: { part: string, longhand: 'left' | 'top' },
+ *   marginAsPadding?: boolean,
  *   ignore?: Record<string, string>,
  * }} Layout
  *   `centerInMinHeight`: vertical padding is a calc() of the bound min height;
  *   Figma centres content instead. `placement: 'bottom-bar'` positions an
  *   absolute indicator along the parent's bottom edge; `'fill'` stretches an
- *   absolute layer over its parent. `previewWidth` is the fixed Figma width
- *   of a root that fills its container in CSS. `expressionTokens`
+ *   absolute layer over its parent; `'centre'` centres an absolute layer on its
+ *   measured `left` and `top` (the part binds `inset` and `size`), as a slider thumb's
+ *   translate(-50%, -50%) does. `previewWidth` is the fixed Figma width
+ *   of a root that fills its container in CSS (100% wide, or a block with no
+ *   declared width). `expressionTokens`
  *   binds a Figma field to a token that a measured calc() names.
  *   `paddingFrom` takes horizontal padding from a child's measured inset.
+ *   `marginAsPadding` draws the element's margins as this frame's padding:
+ *   the library wraps a part in a `Margin / <part>` frame for its margin.
  *   `ignore` maps a Figma field to the reason it is intentionally not set.
  */
 /**
@@ -65,7 +73,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   parent?: string,
  *   node: NodeKind,
  *   selector: string | ((variant: Variant) => string),
- *   pseudo?: 'before' | 'after',
+ *   pseudo?: 'before' | 'after' | 'placeholder',
  *   bind: BindGroup[],
  *   layout?: Layout,
  *   of?: string | ((variant: Variant) => string),
@@ -74,6 +82,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   modes?: { collection: string, mode: string | ((variant: Variant) => string) }[],
  *   when?: (variant: Variant) => boolean,
  *   measureFrom?: (variant: Variant) => Record<string, string>,
+ *   ownText?: true,
  * }} Part
  *   `name` is the Figma layer name (the part id by default). An `INSTANCE`
  *   part instances `of`: `<family>/<component name>` from another record, or
@@ -82,12 +91,16 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   on this component. `modes` sets explicit variable modes on the layer.
  *   `measureFrom` measures named longhands on another element, for example
  *   a label whose visible colour comes from an animated foreground copy.
+ *   A `modes` function may return undefined: no explicit mode in that variant.
+ *   `pseudo: 'placeholder'` measures an input's placeholder text. `ownText`
+ *   reads a TEXT part's text from its element's own text nodes only, leaving
+ *   out the text of child elements beside it (a marker, a visually hidden summary).
  */
 /**
  * @typedef {{
  *   name: string,
  *   type: 'TEXT' | 'BOOLEAN' | 'INSTANCE_SWAP' | 'SLOT',
- *   part: string,
+ *   part: string | string[],
  *   default?: string | boolean | { instanceOf: string, count: number, values?: (index: number) => Record<string, string> },
  *   preferred?: string[],
  * }} ComponentProperty
@@ -95,51 +108,80 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   part's visibility (BOOLEAN), an INSTANCE part's main component
  *   (INSTANCE_SWAP, default and preferred values in `of` form), or a FRAME
  *   part's slot content (SLOT, default content built in the component master).
- *   A TEXT default is the measured text unless given.
+ *   A TEXT default is the measured text unless given. Only a BOOLEAN may
+ *   name several parts, whose layers all show and hide with it.
  */
 /**
  * @typedef {string
  *   | { prop: string, name?: string, values?: string[], default?: string }
- *   | { name: string, values: Record<string, Record<string, unknown>> }} AxisSpec
+ *   | { name: string, values: Record<string, Record<string, unknown>>, order?: string[], default?: string }} AxisSpec
  *   A catalog prop (its name capitalised unless `name` is given; `values`
- *   picks and orders a subset, the first being the default; `default` names
- *   the leading value of a prop the catalog states no default for), or a
- *   record axis mapping each value to fixture props.
+ *   picks and orders a subset and must include the catalog default; `default`
+ *   names the default variant's value, which without `values` leads; it is
+ *   needed when the catalog states no default, and with `values` may only
+ *   repeat a catalog default), or a record axis mapping
+ *   each value to fixture props (`order` lists its values when JavaScript
+ *   would reorder the object's keys, as it puts integer keys such as `3`
+ *   first). With `values`, the default is the catalog
+ *   default, else `default`, else the first value: the library lists Size as
+ *   sm, md, lg with md as the default variant's. A library default that
+ *   differs from React's is a `defaultVariant` exception, never a record
+ *   default.
  */
 /**
  * @typedef {{
  *   name: string,
- *   component: string,
+ *   component: string | ((variant: Variant) => string),
+ *   portal?: boolean,
  *   axes: AxisSpec[],
  *   rest?: string,
  *   states?: StateSpec[],
+ *   statePosition?: number,
  *   semantics?: Record<string, Record<string, unknown>>,
  *   targets?: Record<string, string | ((variant: Variant) => string)>,
  *   scenarios?: Record<string, Record<string, unknown>>,
  *   partEffects?: Record<string, { part: string, attributes: string[] }[]>,
  *   stateTarget?: string | ((variant: Variant) => string),
  *   fixture: Record<string, unknown>,
+ *   after?: { $h: string } & Record<string, unknown>,
  *   parts: Part[],
  *   properties?: ComponentProperty[],
  *   exclude?: (variant: Variant) => boolean,
  *   preview?: string[],
+ *   private?: true,
  *   notes: string[],
  * }} Component
  *   One Figma component set (or standalone component when it has a single
- *   variant). A name starting with `.` is private. `component` is the React
- *   export the fixture renders. Without `states` the set has no State
- *   property. With them, `rest` names the first state, which has no effect;
+ *   variant). A name starting with `.` is private, and so is one with
+ *   `private: true`, which the library leaves unpublished (Menu). Privacy is
+ *   compared with the library only: every generated node is named under
+ *   `.Generated/`, so none is published. `component` is the React
+ *   export the fixture renders, by name or path (`Input.Root`), or a function
+ *   of the variant. Fixture props are JSON: `'$noop'` becomes a no-op
+ *   function, and an object with `$h` (an export path, or a lower-case tag)
+ *   becomes an element whose other fields are its props, so a fixture can
+ *   pass compound parts as children. `after` is such an element rendered
+ *   after the component in each fixture, for CSS that styles a last child
+ *   differently (a lone Disclosure would lose its bottom border). `portal` marks a component that renders
+ *   its parts outside the fixture (an open overlay): each variant is then
+ *   measured on its own page, with parts found in the whole document.
+ *   Without `states` the set has no State
+ *   property. With them, `rest` names the rest state, which has no effect
+ *   and may stand anywhere in `states`, as the library orders them;
  *   `semantics` gives each catalog state's fixture props (the segment must be
  *   in the catalog record's `states`), `targets` names elements an interaction
  *   may apply to instead of `stateTarget`, `scenarios` gives fixture props for
  *   record-only situations, and `partEffects` adds data attributes to named
- *   parts whenever a state has that segment. `preview` lists the variant keys
+ *   parts whenever a state has that segment. `statePosition` puts the State
+ *   property at that index among the variant properties (last by default),
+ *   as the library orders them, in each variant's key and name too. `preview` lists the variant keys
  *   the Light/Dark/Compact preview shows, in order.
  */
 /** @typedef {{ family: string, components: Component[] }} Anatomy */
 
 const NODE_KINDS = Object.freeze(['FRAME', 'TEXT', 'INSTANCE']);
-const BIND_GROUPS = Object.freeze(['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size', 'shadow', 'text', 'inset', 'transform']);
+const DIRECTIONS = Object.freeze(['HORIZONTAL', 'VERTICAL']);
+const BIND_GROUPS = Object.freeze(['fill', 'overlay', 'stroke', 'radius', 'padding', 'margin', 'gap', 'size', 'shadow', 'text', 'inset', 'transform']);
 const PROPERTY_TYPES = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
 
 /** The interactions the generator owns: forced pseudo-classes and React Aria data attributes on the state target. */
@@ -160,6 +202,7 @@ const BIND_LONGHANDS = Object.freeze({
   ],
   radius: ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'],
   padding: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
+  margin: ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'],
   gap: ['column-gap', 'row-gap'],
   size: ['width', 'height', 'min-width', 'min-height', 'box-sizing'],
   shadow: ['box-shadow'],
@@ -209,6 +252,7 @@ const FOUNDATIONS_PROBLEM = 'names a Foundations helper, which the applier canno
 const isInstanceOf = (value) => typeof value === 'string' && INSTANCE_OF.test(value) && !value.startsWith(FOUNDATIONS);
 const ofProblem = (value) => (typeof value === 'string' && value.startsWith(FOUNDATIONS) ? FOUNDATIONS_PROBLEM : undefined);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const EXPORT_PATH = /^[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)*$/u;
 const isSelector = (value) => ['string', 'function'].includes(typeof value);
 
 /** A record axis's key in variant keys and `variant.axes`: its name in lower case, spaces as hyphens. */
@@ -263,13 +307,17 @@ export function validateAnatomyShape(anatomy) {
       fail('components', `${component?.name} must be a component name (a leading . makes it private; no / , = or #)`);
     }
     if (names.has(component.name)) fail('components', `duplicate component ${component.name}`);
+    if (component.private !== undefined && (component.private !== true || component.name.startsWith('.'))) {
+      fail('components', `${component.name}.private must be true, and only on a name without a leading .`);
+    }
     names.add(component.name);
     validateComponent(component, (field, message) => fail(`${component.name}.${field}`, message));
   }
 }
 
 function validateComponent(component, fail) {
-  if (typeof component.component !== 'string' || !component.component) fail('component', 'must name the React export the fixture renders');
+  if (!(typeof component.component === 'function' || EXPORT_PATH.test(component.component ?? ''))) fail('component', 'must name the React export the fixture renders (`Input.Root` for a compound part), or be a function of the variant');
+  if (component.portal !== undefined && typeof component.portal !== 'boolean') fail('portal', 'must be a boolean');
   if (!Array.isArray(component.axes)) fail('axes', 'must list catalog props or record axes');
   const designerNames = new Map();
   const claim = (name, field) => {
@@ -287,17 +335,23 @@ function validateComponent(component, fail) {
       if (axis.values !== undefined && (!Array.isArray(axis.values) || axis.values.length === 0 || axis.values.some((value) => typeof value !== 'string') || new Set(axis.values).size !== axis.values.length)) {
         fail(`${at}.values`, 'must list distinct string values');
       }
-      if (axis.default !== undefined && (typeof axis.default !== 'string' || axis.values !== undefined)) fail(`${at}.default`, 'must be a string, and not given with values (the first value leads)');
+      if (axis.default !== undefined && (typeof axis.default !== 'string' || (axis.values !== undefined && !axis.values.includes(axis.default)))) fail(`${at}.default`, 'must be a string, and one of values when both are given');
       return claim(axis.name ?? axis.prop[0].toUpperCase() + axis.prop.slice(1), at);
     }
-    if (!isObject(axis.values) || Object.keys(axis.values).length < 2 || Object.values(axis.values).some((props) => !isObject(props))) {
-      fail(`${at}.values`, 'a record axis must map at least two values to fixture props');
+    // One value is allowed: the library makes some components sets of one variant (Default=Default).
+    if (!isObject(axis.values) || Object.keys(axis.values).length < 1 || Object.values(axis.values).some((props) => !isObject(props))) {
+      fail(`${at}.values`, 'a record axis must map at least one value to fixture props');
     }
+    if (axis.order !== undefined && (!Array.isArray(axis.order) || axis.order.length !== Object.keys(axis.values).length || new Set(axis.order).size !== axis.order.length || axis.order.some((value) => !Object.hasOwn(axis.values, value)))) {
+      fail(`${at}.order`, 'must list each record axis value once');
+    }
+    if (axis.default !== undefined && !Object.hasOwn(axis.values, axis.default)) fail(`${at}.default`, 'must be one of the record axis values');
     return claim(axis.name, at);
   });
   validateStates(component, fail);
   if (component.states) claim('State', 'states');
   if (!isObject(component.fixture)) fail('fixture', 'must be an object of fixture props');
+  if (component.after !== undefined && !(isObject(component.after) && typeof component.after.$h === 'string')) fail('after', 'must be a fixture element ({ $h, ...props })');
   if (component.exclude !== undefined && typeof component.exclude !== 'function') fail('exclude', 'must be a function of the variant');
   if (component.preview !== undefined && (!Array.isArray(component.preview) || component.preview.some((key) => typeof key !== 'string'))) fail('preview', 'must list variant keys');
   if (!Array.isArray(component.notes)) fail('notes', 'must list the anatomy judgement notes');
@@ -314,12 +368,16 @@ function validateComponent(component, fail) {
     const at = `properties[${index}]`;
     if (!Object.hasOwn(PROPERTY_TYPES, property?.type)) fail(`${at}.type`, `must be one of ${Object.keys(PROPERTY_TYPES).join(', ')}`);
     claim(property.name, `${at}.name`);
-    const part = parts.get(property.part);
-    if (!part) fail(`${at}.part`, `${property.part} is not a part`);
-    if (part === component.parts[0]) fail(`${at}.part`, `${property.part} is the root, which the applier does not build properties on; reference a child part`);
-    const reference = `${property.part}.${PROPERTY_TYPES[property.type]}`;
-    if (referenced.has(reference)) fail(`${at}.part`, `${property.part} already references a ${property.type} property`);
-    referenced.add(reference);
+    if (Array.isArray(property.part) && (property.type !== 'BOOLEAN' || property.part.length < 2)) fail(`${at}.part`, 'only a BOOLEAN names several parts, at least two');
+    for (const id of propertyParts(property)) {
+      const target = parts.get(id);
+      if (!target) fail(`${at}.part`, `${id} is not a part`);
+      if (target === component.parts[0]) fail(`${at}.part`, `${id} is the root, which the applier does not build properties on; reference a child part`);
+      const reference = `${id}.${PROPERTY_TYPES[property.type]}`;
+      if (referenced.has(reference)) fail(`${at}.part`, `${id} already references a ${property.type} property`);
+      referenced.add(reference);
+    }
+    const part = parts.get(propertyParts(property)[0]);
     if (['INSTANCE_SWAP', 'SLOT'].includes(property.type)) {
       const targets = [property.default, property.default?.instanceOf, ...(Array.isArray(property.preferred) ? property.preferred : [])];
       for (const of of targets) if (ofProblem(of)) fail(at, `${of} ${FOUNDATIONS_PROBLEM}`);
@@ -347,14 +405,17 @@ function validateComponent(component, fail) {
 
 function validateStates(component, fail) {
   if (component.states === undefined) {
-    for (const field of ['rest', 'semantics', 'targets', 'scenarios', 'partEffects', 'stateTarget']) {
+    for (const field of ['rest', 'statePosition', 'semantics', 'targets', 'scenarios', 'partEffects', 'stateTarget']) {
       if (component[field] !== undefined) fail(field, 'needs states');
     }
     return;
   }
   if (!Array.isArray(component.states) || component.states.length === 0) fail('states', 'must list at least the rest state');
   if (typeof component.rest !== 'string' || !SLUG.test(component.rest)) fail('rest', 'must name the rest state');
-  if (component.states[0] !== component.rest) fail('states', `must start with the rest state ${component.rest}`);
+  if (!component.states.includes(component.rest)) fail('states', `must list the rest state ${component.rest}`);
+  if (component.statePosition !== undefined && !(Number.isInteger(component.statePosition) && component.statePosition >= 0 && component.statePosition <= component.axes.length)) {
+    fail('statePosition', `must be an index among the variant properties, 0 to ${component.axes.length}`);
+  }
   if (!isSelector(component.stateTarget)) fail('stateTarget', 'must be a selector or a function of the variant');
   for (const field of ['semantics', 'scenarios']) {
     if (component[field] !== undefined && (!isObject(component[field]) || Object.values(component[field]).some((props) => !isObject(props)))) fail(field, 'must map segments to fixture props');
@@ -375,7 +436,7 @@ function validateStates(component, fail) {
     const { segments, name } = stateSegments(spec);
     if (seen.has(name)) fail(at, `duplicate state ${name}`);
     seen.add(name);
-    if (index === 0) return;
+    if (spec === component.rest) return;
     const kinds = segments.map((segment) => words.get(segment));
     if (kinds.some((kind) => kind === undefined)) {
       fail(at, `${segments.filter((segment) => !words.has(segment)).join(', ')} is not an interaction (${Object.keys(STATE_EFFECTS).join(', ')}) or a semantic, target or scenario of this component`);
@@ -399,7 +460,7 @@ function validateParts(component, fail) {
     if (part.name !== undefined && (typeof part.name !== 'string' || !part.name.trim())) fail(`${part.id}.name`, 'must be a layer name');
     if (!NODE_KINDS.includes(part.node)) fail(`${part.id}.node`, `must be one of ${NODE_KINDS.join(', ')}`);
     if (!isSelector(part.selector)) fail(`${part.id}.selector`, 'must be a selector or a function of the variant');
-    if (part.pseudo !== undefined && !['before', 'after'].includes(part.pseudo)) fail(`${part.id}.pseudo`, 'must be before or after');
+    if (part.pseudo !== undefined && !['before', 'after', 'placeholder'].includes(part.pseudo)) fail(`${part.id}.pseudo`, 'must be before, after or placeholder');
     if (!Array.isArray(part.bind) || part.bind.some((group) => !BIND_GROUPS.includes(group))) {
       fail(`${part.id}.bind`, `must list bind groups from ${BIND_GROUPS.join(', ')}`);
     }
@@ -419,8 +480,13 @@ function validateParts(component, fail) {
     }
     if (part.when !== undefined && typeof part.when !== 'function') fail(`${part.id}.when`, 'must be a function of the variant');
     if (part.measureFrom !== undefined && typeof part.measureFrom !== 'function') fail(`${part.id}.measureFrom`, 'must be a function of the variant');
+    if (part.ownText !== undefined && (part.ownText !== true || part.node !== 'TEXT' || part.pseudo)) fail(`${part.id}.ownText`, 'must be true on a TEXT part without a pseudo-element');
+    const direction = part.layout?.direction;
+    if (direction !== undefined && typeof direction !== 'function' && !DIRECTIONS.includes(direction)) fail(`${part.id}.layout.direction`, `must be ${DIRECTIONS.join(' or ')}, or a function of the variant`);
     const previewWidth = part.layout?.previewWidth;
     if (previewWidth !== undefined && !(Number.isFinite(previewWidth) && previewWidth > 0)) fail(`${part.id}.layout.previewWidth`, 'must be a positive number of pixels');
+    if (part.layout?.marginAsPadding !== undefined && (part.layout.marginAsPadding !== true || !part.bind.includes('margin') || !part.layout.direction)) fail(`${part.id}.layout.marginAsPadding`, 'must be true on an auto-layout frame that binds margin');
+    if (part.layout?.placement === 'centre' && !(part.bind.includes('inset') && part.bind.includes('size'))) fail(`${part.id}.layout.placement`, 'centre needs the part to bind inset and size');
     const from = part.layout?.paddingFrom;
     if (from && !component.parts.some((candidate) => candidate.parent === part.id && candidate.id === from.part && candidate.bind.includes('inset'))) {
       fail(`${part.id}.layout.paddingFrom`, `${from.part} must be a child that binds inset`);
@@ -485,7 +551,8 @@ function unionValues(source, type, seen) {
  * web.react prop of the family's catalog record: its listed `values`, or the
  * default first and then the remaining finite values in declaration order. A
  * record axis keeps its own values. Each axis has a `key` (prop, or lower-case
- * name), a Figma `name` and its `values`; a record axis also maps values to `props`.
+ * name), a Figma `name`, its `values` and the `default` variant's value; a
+ * record axis also maps values to `props`.
  * @param {string} family
  * @param {Component} component
  * @param {{ catalogRecord: any, reactTypes: string }} sources
@@ -497,27 +564,33 @@ export function resolveAxes(family, component, { catalogRecord, reactTypes }) {
   if (!api) throw new AnatomyError(family, 'family', 'catalog record has no web.react binding');
   const axes = component.axes.map((spec) => {
     if (typeof spec !== 'string' && spec.prop === undefined) {
-      return { key: axisKey(spec.name), name: spec.name, values: Object.keys(spec.values), props: spec.values };
+      const values = spec.order ?? Object.keys(spec.values);
+      return { key: axisKey(spec.name), name: spec.name, values, default: spec.default ?? values[0], props: spec.values };
     }
     const { prop, name, values: listed, default: named } = typeof spec === 'string' ? { prop: spec } : spec;
     if (!api.props.includes(prop)) fail(`axes.${prop}`, `is not a web.react prop in the catalog record (${api.props.join(', ')})`);
     const derived = api.propDetails?.[prop];
-    const values = derived ? derived.enum : propValues(reactTypes, `${component.component}Props`, prop);
+    // `Input.Root` is typed as InputRootProps; a component chosen per variant must take its values from a derived API.
+    const typeName = typeof component.component === 'string' ? `${component.component.replaceAll('.', '')}Props` : 'the per-variant component\'s props';
+    const values = derived ? derived.enum : typeof component.component === 'string' ? propValues(reactTypes, typeName, prop) : undefined;
     if (!values?.length || values.some((value) => typeof value !== 'string')) {
-      fail(`axes.${prop}`, `${component.component}Props.${prop} has no finite string values in ${derived ? 'its derived API' : 'the React types'}`);
+      fail(`axes.${prop}`, `${typeName}.${prop} has no finite string values in ${derived ? 'its derived API' : 'the React types'}`);
     }
     const figmaName = name ?? prop[0].toUpperCase() + prop.slice(1);
+    const catalogDefault = api.defaults?.[prop];
     if (listed) {
       const unknown = listed.filter((value) => !values.includes(value));
       if (unknown.length) fail(`axes.${prop}.values`, `${unknown.join(', ')} is not a React value (${values.join(', ')})`);
-      return { key: prop, prop, name: figmaName, values: listed };
+      // The default variant is React's: a library default that differs shows as a pinnable defaultVariant difference.
+      if (catalogDefault !== undefined && !listed.includes(catalogDefault)) fail(`axes.${prop}.values`, `must include the catalog default ${catalogDefault}`);
+      if (catalogDefault !== undefined && named !== undefined && named !== catalogDefault) fail(`axes.${prop}.default`, `${named} differs from the catalog default ${catalogDefault}; pin the library's defaultVariant as an exception instead`);
+      return { key: prop, prop, name: figmaName, values: listed, default: catalogDefault ?? named ?? listed[0] };
     }
-    const catalogDefault = api.defaults?.[prop];
     if (catalogDefault !== undefined && named !== undefined) fail(`axes.${prop}.default`, 'restates a default the catalog record states');
     const fallback = catalogDefault ?? named;
     if (typeof fallback !== 'string') fail(`axes.${prop}`, 'has no string default in the catalog record or the anatomy');
     if (!values.includes(fallback)) fail(`axes.${prop}`, `${catalogDefault === undefined ? 'anatomy' : 'catalog'} default ${fallback} is not a React value (${values.join(', ')})`);
-    return { key: prop, prop, name: figmaName, values: [fallback, ...values.filter((value) => value !== fallback)] };
+    return { key: prop, prop, name: figmaName, values: [fallback, ...values.filter((value) => value !== fallback)], default: fallback };
   });
   const keys = axes.map(({ key }) => key);
   const repeated = keys.find((key, index) => keys.indexOf(key) !== index);
@@ -552,6 +625,9 @@ function stateEffect(component, segments) {
   return effect;
 }
 
+/** Where the State property goes among a component's `axes` (listed in axis order): `statePosition`, else last. */
+export const statePosition = (component, axes) => component.statePosition ?? axes.length;
+
 /** The key of a component's set: the family slug for the set named like the catalog record, else `<family>/<name>`. */
 function setKey(family, component, catalogRecord) {
   return component.name === catalogRecord.name ? family : `${family}/${component.name}`;
@@ -561,7 +637,8 @@ function setKey(family, component, catalogRecord) {
  * Validate an anatomy record against its catalog record and React types, then
  * expand each component's variants in axis order, then state. Returns one
  * resolved set per component: `key` identifies it in the spec and in
- * measurements, `anatomy` is the component record.
+ * measurements, `anatomy` is the component record, and `defaultVariant` is
+ * the variant Figma shows for an instance.
  * @param {Anatomy} anatomy
  * @param {{ catalogRecord: any, reactTypes: string }} sources
  */
@@ -589,22 +666,27 @@ export function resolveAnatomy(anatomy, sources) {
         for (const axis of axes) Object.assign(props, axis.props ? axis.props[combination[axis.key]] : { [axis.prop]: combination[axis.key] });
         Object.assign(props, effect.props);
         const segments = axes.map((axis) => [axis.key, axis.name, combination[axis.key]]);
-        if (state) segments.push(['state', 'State', state.name]);
+        if (state) segments.splice(statePosition(component, segments), 0, ['state', 'State', state.name]);
         variants.push(Object.assign(variant, {
           key: segments.map(([key, , value]) => `${key}=${value}`).join(','),
           name: segments.map(([, name, value]) => `${name}=${value}`).join(', '),
           props,
+          component: selectorFor(component.component, variant),
           ...(states.length ? { stateTarget: selectorFor(effect.target ?? component.stateTarget, variant) } : {}),
           effect: { pseudo: effect.pseudo, attributes: effect.attributes, parts: effect.parts },
         }));
       }
     }
     if (variants.length === 0) fail('exclude', 'excludes every variant');
+    // Figma's default variant: every axis at its default, in the rest state.
+    const defaultVariant = variants.find((variant) => axes.every((axis) => variant.axes[axis.key] === axis.default) && variant.state === (states.length ? component.rest : undefined));
+    if (!defaultVariant) fail('exclude', 'excludes the default variant (every axis at its default, in the rest state)');
     for (const key of component.preview ?? []) {
       if (!variants.some((variant) => variant.key === key)) fail('preview', `${key} is not a variant key`);
     }
     for (const variant of variants) {
       if (states.length && (typeof variant.stateTarget !== 'string' || !variant.stateTarget)) fail('stateTarget', `returned no selector for ${variant.key}`);
+      if (!EXPORT_PATH.test(variant.component ?? '')) fail('component', `returned no React export path for ${variant.key}`);
       for (const part of component.parts) {
         const present = partPresent(part, variant);
         if (typeof present !== 'boolean') fail(`${part.id}.when`, 'must return a boolean');
@@ -618,9 +700,12 @@ export function resolveAnatomy(anatomy, sources) {
           const values = instanceValues(part, variant);
           if (!isObject(values) || Object.values(values).some((value) => typeof value !== 'string')) fail(`${part.id}.values`, `returned no variant values for ${variant.key}`);
         }
-        for (const { collection, mode } of partModes(part, variant)) {
-          if (typeof mode !== 'string' || !mode) fail(`${part.id}.modes`, `returned no ${collection} mode for ${variant.key}`);
+        for (const { collection, mode } of part.modes ?? []) {
+          const name = typeof mode === 'function' ? mode(variant) : mode;
+          if (name !== undefined && (typeof name !== 'string' || !name)) fail(`${part.id}.modes`, `returned no ${collection} mode name for ${variant.key}`);
         }
+        // A function that returns nothing would draw a frame without auto layout.
+        if (typeof part.layout?.direction === 'function' && !DIRECTIONS.includes(part.layout.direction(variant))) fail(`${part.id}.layout.direction`, `returned no ${DIRECTIONS.join(' or ')} for ${variant.key}`);
         const sources = part.measureFrom?.(variant) ?? {};
         for (const [longhand, from] of Object.entries(sources)) {
           if (!partLonghands(part).includes(longhand)) fail(`${part.id}.measureFrom`, `${longhand} is not a bound longhand`);
@@ -639,11 +724,12 @@ export function resolveAnatomy(anatomy, sources) {
       key: setKey(anatomy.family, component, sources.catalogRecord),
       family: anatomy.family,
       name: component.name,
-      private: component.name.startsWith('.'),
+      private: component.name.startsWith('.') || component.private === true,
       anatomy: component,
       axes,
       states: states.map(({ name }) => name),
       variants,
+      defaultVariant,
     };
   });
 }
@@ -696,9 +782,14 @@ export function glyphName(part, variant) {
   return of.startsWith('lucide/') ? `lucide-${of.slice('lucide/'.length)}` : undefined;
 }
 
-/** Explicit variable modes a part sets in a variant. */
+/** Explicit variable modes a part sets in a variant; a mode function that returns undefined sets none. */
 export function partModes(part, variant) {
-  return (part.modes ?? []).map(({ collection, mode }) => ({ collection, mode: typeof mode === 'function' ? mode(variant) : mode }));
+  return (part.modes ?? []).map(({ collection, mode }) => ({ collection, mode: typeof mode === 'function' ? mode(variant) : mode })).filter(({ mode }) => mode !== undefined);
+}
+
+/** The parts a component property references: one, or several for a BOOLEAN. */
+export function propertyParts(property) {
+  return Array.isArray(property.part) ? property.part : [property.part];
 }
 
 // The installed @muxui/react dependency, resolved as a consumer's type checker would.

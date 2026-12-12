@@ -437,3 +437,118 @@ test('per-corner radii set each corner and rerun unchanged', async () => {
   const rerun = await applyAll(figma, plan);
   assert.deepEqual([rerun.created, rerun.updated, rerun.errors], [0, 0, []]);
 });
+
+test('an auto-layout frame placed to fill its parent reruns unchanged', async () => {
+  const { figma, pages, state } = createFakeFigma(source);
+  const filled = structuredClone(spec);
+  const root = filled.families[0].variants[0].node;
+  // A Tabs-like selection surface: absolute, stretched over the root, laying out its own content.
+  root.children.push({ part: 'surface', type: 'FRAME', name: 'surface', layout: { mode: 'HORIZONTAL', primary: 'MIN', counter: 'MIN', positioning: 'ABSOLUTE', placement: 'fill' }, fills: [] });
+  const plan = planFor(filled);
+  await applyAll(figma, plan);
+  const surface = byTag(pages[2], `${filled.families[0].variants[0].id}/surface`);
+  assert.deepEqual([surface.layoutPositioning, surface.width, surface.height, surface.layoutSizingHorizontal, surface.layoutSizingVertical], ['ABSOLUTE', surface.parent.width, surface.parent.height, 'FIXED', 'FIXED']);
+  const writes = state.writes;
+  const rerun = await applyAll(figma, plan);
+  assert.deepEqual([rerun.created, rerun.updated, rerun.errors, state.writes], [0, 0, [], writes]);
+});
+
+test('a centred layer sits with its centre on its point, pinned to the edge it sits on, and moves back there on a rerun', async () => {
+  const { figma, pages, state } = createFakeFigma(source);
+  const centred = structuredClone(spec);
+  const [first, second] = centred.families[0].variants;
+  const thumb = (at) => ({ part: 'thumb', type: 'FRAME', name: 'thumb', width: { value: 20 }, height: { value: 20 }, layout: { mode: 'NONE', positioning: 'ABSOLUTE', placement: 'centre', at }, fills: [] });
+  const plan = (at, other) => {
+    first.node.children = [...first.node.children.filter(({ part }) => part !== 'thumb'), thumb(at)];
+    second.node.children = [...second.node.children.filter(({ part }) => part !== 'thumb'), thumb(other)];
+    return planFor(centred);
+  };
+  const placed = (variant) => {
+    const node = byTag(pages[2], `${variant.id}/thumb`);
+    return { node, parent: node.parent, values: [node.layoutPositioning, node.x, node.y, node.width, node.height, node.constraints.horizontal, node.constraints.vertical] };
+  };
+  // In a 100 px square parent: a horizontal thumb at value 100 (the end) and at value 0 (the start), on the middle line.
+  const horizontal = plan({ x: 100, y: 50 }, { x: 0, y: 50 });
+  await applyAll(figma, horizontal);
+  assert.deepEqual([placed(first).parent.width, placed(first).parent.height], [100, 100]);
+  assert.deepEqual(placed(first).values, ['ABSOLUTE', 90, 40, 20, 20, 'MAX', 'CENTER']);
+  assert.deepEqual(placed(second).values, ['ABSOLUTE', -10, 40, 20, 20, 'MIN', 'CENTER']);
+  const writes = state.writes;
+  assert.deepEqual([(await applyAll(figma, horizontal)).updated, state.writes], [0, writes]);
+  placed(first).node.x = 0;
+  // The parent places its absolute children, so the move counts as its update.
+  assert.deepEqual([(await applyAll(figma, horizontal)).updatedIds, placed(first).node.x], [[first.id], 90]);
+  // Vertical thumbs on the middle line: at value 60, 40% from the top, and at value 0, on the bottom edge.
+  await applyAll(figma, plan({ x: 50, y: 40 }, { x: 50, y: 100 }));
+  assert.deepEqual(placed(first).values.slice(1), [40, 30, 20, 20, 'CENTER', 'CENTER']);
+  assert.deepEqual(placed(second).values.slice(1), [40, 90, 20, 20, 'CENTER', 'MAX']);
+  // Resized, a thumb follows the edge or centre it is pinned to and keeps its size.
+  const bottom = placed(second);
+  bottom.parent.resize(bottom.parent.width + 100, bottom.parent.height + 100);
+  assert.deepEqual([bottom.node.x, bottom.node.y, bottom.node.width, bottom.node.height], [90, 190, 20, 20]);
+});
+
+test('a glyph instance draws its own stroke where React sets one, scaled like the component\'s', async () => {
+  // 24 px icons over 12 px glyphs, so a stroke scaled the wrong way, or not at all, is caught.
+  const size = { kind: 'literal', value: '1.5rem', computed: '24px', rule: '.muxui-button' };
+  const measured = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'icon' && (longhand === 'width' || longhand === 'height') ? size : undefined));
+  for (const variant of measured.variants) if (variant.key.startsWith('variant=ghost')) variant.parts.icon.glyphStroke = 4;
+  const stroked = compileComponentSpec({ resolvedSets: [resolved], measurements: [measured], source, exported: tokenExport(source) });
+  const { figma, state, pages } = createFakeFigma(source);
+  const plan = planFor(stroked);
+  assert.deepEqual((await applyAll(figma, plan)).errors, []);
+  const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
+  // The fake imports every SVG at 12 px with a 1 px stroke; the icons are twice that.
+  const icon = (key) => byTag(page, `component:button/${key}/icon`);
+  assert.deepEqual([icon('variant=primary,state=rest').width, icon('variant=primary,state=rest').mainComponent.width], [24, 12]);
+  const weight = (key) => icon(key).children[0].strokeWeight;
+  assert.deepEqual([weight('variant=primary,state=rest'), weight('variant=ghost,state=rest')], [2, 8]);
+  const writes = state.writes;
+  const again = await applyAll(figma, plan);
+  assert.deepEqual([again.created, again.updated, state.writes], [0, 0, writes]);
+});
+
+test('a variant over the budget is built by several scripts into the same tree, and a rerun writes nothing', async () => {
+  const whole = planFor(spec);
+  // The smallest budget the plan accepts: below the largest variant's whole script, so it is split.
+  let [low, high] = [1, Math.max(...whole.map(({ bytes }) => bytes))];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    try {
+      planFor(spec, { budgetBytes: middle });
+      high = middle;
+    } catch {
+      low = middle + 1;
+    }
+  }
+  const split = planFor(spec, { budgetBytes: low });
+  assert.ok(split.every(({ bytes }) => bytes <= low));
+  assert.ok(split.some(({ script }) => script.includes('"stub":true')));
+  const tree = (node) => ({
+    tag: node.getSharedPluginData('muxui', 'id'), type: node.type, name: node.name,
+    ...Object.fromEntries(['x', 'y', 'width', 'height', 'fills', 'strokes', 'effects', 'opacity', 'layoutMode', 'layoutPositioning', 'characters', 'boundVariables'].map((field) => [field, node[field]])),
+    children: node.children.filter((child) => child.getSharedPluginData('muxui', 'id')).map(tree),
+  });
+  const build = async (plan) => {
+    const { figma, state, pages } = createFakeFigma(source);
+    const first = await applyAll(figma, plan);
+    assert.deepEqual([first.errors, first.orphans], [[], []]);
+    const writes = state.writes;
+    const again = await applyAll(figma, plan);
+    assert.deepEqual([again.created, again.updated, again.errors, state.writes], [0, 0, [], writes]);
+    const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
+    return page.children.filter(({ type }) => type !== 'FRAME').map(tree);
+  };
+  assert.deepEqual(JSON.parse(JSON.stringify(await build(split)).replace(/"(?:VARIABLE|[A-Z_]+):\d+"/gu, '"id"')), JSON.parse(JSON.stringify(await build(whole)).replace(/"(?:VARIABLE|[A-Z_]+):\d+"/gu, '"id"')));
+});
+
+test('a tint fill draws an overlay of its colour with its opacity bound to the opacity variable', async () => {
+  const opacity = 'color:component/taggroup/opacity/soft/default';
+  const tint = { kind: 'tint', token: 'reference.color.cyan-50', opacity, percent: 12, rule: '.muxui-button' };
+  const tinted = compileComponentSpec({ resolvedSets: [resolved], measurements: [syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && longhand === 'background-color' ? tint : undefined))], source, exported: tokenExport(source) });
+  const { figma, pages, variableId } = createFakeFigma(source);
+  assert.deepEqual((await applyAll(figma, planFor(tinted))).errors, []);
+  const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
+  const overlay = byTag(page, 'component:button/variant=primary,state=rest/root-overlay');
+  assert.deepEqual([overlay.fills[0].boundVariables.color.id, overlay.boundVariables.opacity.id], [variableId('reference.color.cyan-50'), variableId(opacity)]);
+});

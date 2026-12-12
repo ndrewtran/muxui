@@ -216,7 +216,12 @@ test('stand-ins name existing tokens and are hidden', () => {
 
 test('the token map resolves every bindable token to a library variable by name', () => {
   const names = new Map(document.collections.map(({ key, name }) => [name, key]));
-  for (const [id, { collection, name }] of Object.entries(map)) assert.equal(byKey.get(`${names.get(collection)}:${name}`).tokenId, id);
+  for (const [id, { collection, name }] of Object.entries(map)) {
+    const variable = byKey.get(`${names.get(collection)}:${name}`);
+    assert.equal(variable.tokenId ?? variable.key, id);
+  }
+  // Stand-ins bind by key.
+  assert.deepEqual(map['color:component/listbox/item-1-foreground'], { collection: 'Colour', name: 'component/listbox/item-1-foreground' });
   // The real guarantee: every source token that becomes a variable is in the map.
   for (const [id, token] of Object.entries(source.tokens)) {
     if (token.type !== 'effect') assert.ok(map[id], id);

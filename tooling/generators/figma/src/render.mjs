@@ -66,6 +66,9 @@ export function pageShell({ attributes, entry, stillMotion = false }) {
   return `<!doctype html><html ${attributes}><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="${STYLESHEET_PATH}">${stillMotion ? STILL_MOTION : ''}</head><body><div id="root"></div><script type="module" src="${entry}"></script></body></html>`;
 }
 
+/** The public entries whose exports a fixture names: the main entry and the entries it does not re-export. */
+export const FIXTURE_ENTRIES = Object.freeze(['@muxui/react', '@muxui/react/markdown', '@muxui/react/text-editor']);
+
 /**
  * Serve `pages` (HTML keyed by pathname) and `modules` (virtual module source
  * keyed by request path) on a random local port. The public entry is
@@ -81,7 +84,7 @@ export async function startServer({ pages, modules }) {
     cacheDir,
     logLevel: 'error',
     resolve: { dedupe: ['react', 'react-dom'] },
-    optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', '@muxui/react'] },
+    optimizeDeps: { noDiscovery: true, include: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', ...FIXTURE_ENTRIES] },
     server: { host: '127.0.0.1', port: 0, fs: { allow: [packageRoot, cacheDir] } },
     plugins: [{
       name: 'muxui-figma-render',
