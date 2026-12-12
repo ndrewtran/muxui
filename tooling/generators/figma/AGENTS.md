@@ -16,7 +16,7 @@ anatomy records, the comparison with the library and the transport.
   family) measures each set's default variant and compares its root layout
   and every own layer's bound variables with the snapshot's
   (`src/library-values.mjs`); its mode audit also reads up to eight of the
-  set's sampled variants (`auditVariants`). A difference stands only through
+  set's sampled variants, fewer for a set of many parts (`auditVariants`). A difference stands only through
   `src/library-exceptions/<group>.mjs` (family, field, set, the exact
   `library` and `generator` values, reason, follow-up issue); that will be,
   once `PARITY_ENFORCED` and `VALUE_PARITY_ENFORCED` are on, the only way
@@ -26,7 +26,7 @@ anatomy records, the comparison with the library and the transport.
   by mode where no one variable carries every mode's token binds its default
   mode's value, with a coverage note naming the pin; unpinned, `report`,
   `plan` and `batch` fail. Value parity's mode audit reads each set's
-  default variant and at most eight sampled variants, so those commands, not
+  default variant and a few sampled variants, so those commands, not
   value parity, also fail a `modeConsistency` pin that pins nothing.
 - The snapshot is public: no node ids, file key or sample text. The reducer
   copies layout, bindings and mode summaries from explicit field lists and
@@ -68,8 +68,9 @@ anatomy records, the comparison with the library and the transport.
   have a record. Flip each when the records are complete. A record whose
   default variant cannot be measured (a part's selector matches nothing)
   fails value parity already.
-- `pnpm check --package @muxui/figma` runs the tests; the Chrome measurement
-  tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
+- `pnpm check --package @muxui/figma` runs the tests (`test/check.mjs`: a
+  file with a `// ci-shards: n` header runs as its n shards, three runs at a
+  time); the Chrome measurement tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
   plan | batch <n|all> [--out <folder>] | parity [<family>...]`) never
   writes to Figma; `parity` prints each difference no exception excuses in
   the exceptions files' shape, then the exceptions that excuse nothing and

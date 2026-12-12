@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { exceptionProblems } from '../src/library-exceptions/index.mjs';
-import { AUDIT_SAMPLE_LIMIT, auditEntries, auditModes, auditVariants, compareValues, familyParity, shardItems, valuesFromSpec } from '../src/library-values.mjs';
+import { AUDIT_PART_BUDGET, AUDIT_SAMPLE_LIMIT, auditEntries, auditModes, auditVariants, compareValues, familyParity, shardItems, valuesFromSpec } from '../src/library-values.mjs';
 import { DEFAULT_MODE, MODES, loadTokenSource } from '../src/measure.mjs';
 import { RENDERED_SIZE, unusedModePins } from '../src/spec.mjs';
 
@@ -112,7 +112,7 @@ test('the mode audit measures the default variant and a capped sample spread ove
   for (const size of ['sm', 'md', 'lg']) for (const tone of ['a', 'b', 'c', 'd']) for (const state of ['idle', 'hovered', 'pressed', 'disabled']) {
     variants.push({ key: `size=${size},tone=${tone},state=${state}`, axes: { size, tone }, state, effect: { pseudo: [], attributes: [], parts: [] } });
   }
-  const resolved = { anatomy: { rest: 'idle' }, variants, defaultVariant: variants[0] };
+  const resolved = { anatomy: { rest: 'idle', parts: [{ id: 'root' }] }, variants, defaultVariant: variants[0] };
   // The sample beside the default: three more states of the base, two sizes and three tones at rest, and a diagonal of three states.
   assert.equal(auditVariants(resolved, 20).length, 12);
   // Capped, one from each state and changed-axes group: every state, and both axes at rest.
@@ -123,6 +123,12 @@ test('the mode audit measures the default variant and a capped sample spread ove
     'size=md,tone=a,state=idle',
   ]);
   assert.equal(AUDIT_SAMPLE_LIMIT, 8);
+  // A set of many parts samples only what its part budget holds, the most spread first: here the default and three more.
+  const heavy = { ...resolved, anatomy: { ...resolved.anatomy, parts: Array.from({ length: AUDIT_PART_BUDGET / 4 }, (_, index) => ({ id: `part-${index}` })) } };
+  assert.deepEqual(auditVariants(heavy).map(({ key }) => key), [
+    'size=sm,tone=a,state=idle',
+    'size=sm,tone=a,state=hovered', 'size=sm,tone=a,state=pressed', 'size=sm,tone=a,state=disabled',
+  ]);
 });
 
 test('a group file\'s shards split its sorted families between them', () => {

@@ -1,10 +1,10 @@
-// ci-shards: 3
+// ci-shards: 6
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VALUE_PARITY_ENFORCED, groupValueParity } from '../src/library-values.mjs';
 
 // Opt-in like measure-browser.test.mjs: runs only when MUXUI_CHROME_EXECUTABLE is set.
-// The simple-controls group's records (a shard of its families under MUXUI_TEST_SHARD), each set's default variant alone in every mode;
+// The simple-controls group's records (a shard of its families under MUXUI_TEST_SHARD), each set's default variant and its capped sample in every mode;
 // a family that cannot be measured fails whatever the flag.
 test('the generator draws the library\'s default variants: simple-controls', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 110_000 }, async (t) => {
   const { families, orphaned } = await groupValueParity('simple-controls', { shard: process.env.MUXUI_TEST_SHARD });

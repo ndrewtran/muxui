@@ -260,15 +260,22 @@ export function auditEntries({ measurement, inconsistencies, spec }) {
 
 /** Sampled variants the mode audit measures beside each set's default variant. */
 export const AUDIT_SAMPLE_LIMIT = 8;
+/**
+ * Parts the mode audit measures per set, summed over its variants: each
+ * takes about 0.1 to 0.2 s in four modes, so a set of many parts (Calendar's
+ * 42 cells) samples fewer variants and its value parity shard stays near 30 s.
+ */
+export const AUDIT_PART_BUDGET = 160;
 
 /**
  * The variants the mode audit measures for a set: its default variant, then
  * at most `limit` of its sample (`sampleVariants`), taken in turn from each
  * group of sampled variants that share a state and the axes they change from
- * the sample's base, so the cap spreads over states and axes. The CLI's
- * `report` audits every variant.
+ * the sample's base, so the cap spreads over states and axes, and only while
+ * the parts they draw fit `partBudget`. The CLI's `report` audits every
+ * variant.
  */
-export function auditVariants(resolved, limit = AUDIT_SAMPLE_LIMIT) {
+export function auditVariants(resolved, limit = AUDIT_SAMPLE_LIMIT, partBudget = AUDIT_PART_BUDGET) {
   const sample = sampleVariants(resolved).variants.filter(({ key }) => key !== resolved.defaultVariant.key);
   const base = resolved.defaultVariant.axes;
   const groups = new Map();
@@ -277,9 +284,17 @@ export function auditVariants(resolved, limit = AUDIT_SAMPLE_LIMIT) {
     const group = JSON.stringify([variant.state ?? null, changed]);
     groups.set(group, [...(groups.get(group) ?? []), variant]);
   }
+  const order = [];
+  for (let round = 0; order.length < sample.length; round += 1) {
+    for (const members of groups.values()) if (round < members.length) order.push(members[round]);
+  }
+  const parts = (variant) => resolved.anatomy.parts.filter((part) => partPresent(part, variant)).length;
+  let measured = parts(resolved.defaultVariant);
   const picked = [];
-  for (let round = 0; picked.length < Math.min(limit, sample.length); round += 1) {
-    for (const members of groups.values()) if (round < members.length && picked.length < limit) picked.push(members[round]);
+  for (const variant of order) {
+    if (picked.length === limit || measured + parts(variant) > partBudget) break;
+    measured += parts(variant);
+    picked.push(variant);
   }
   // Measured in the sample's order.
   const keys = new Set(picked.map(({ key }) => key));

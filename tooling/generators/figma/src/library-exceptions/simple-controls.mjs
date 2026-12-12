@@ -78,7 +78,6 @@ export default Object.freeze([
     generator: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', height: 'Size/control/size-md', topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius', width: 'Size/control/size-md' },
     reason: 'React paints the disc as the current text colour at 5% (color-mix), which no token names, so the generator binds no fill; the library binds component/avatar/fallback-background. React should paint the disc with that token.', issue: 534,
   },
-  { family: 'avatar', set: 'Avatar', field: 'unbound:root.fills', library: null, generator: 'Painted colour color-mix(in srgb, currentColor 5%, transparent) has no token.', reason: AVATAR_TINT, issue: 534 },
   { family: 'link', set: 'Link', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 534 },
   { family: 'link', set: 'Link', field: 'layout.width', library: 63, generator: 31, reason: SAMPLE_WIDTH, issue: 534 },
   { family: 'link', set: 'Link', field: 'bindings:text[0]', library: { fills: ['Colour/content/link'], textStyle: 'Text/M/Underline' }, generator: { fills: ['Colour/content/link'], textStyle: 'Text/M' }, reason: 'React underlines the link with text-decoration, which the generator does not carry into the text style; the library uses Text/M/Underline. The generator should pick the underlined style.', issue: 534 },
@@ -274,6 +273,5 @@ export default Object.freeze([
   },
   { family: 'switch', set: 'Switch', field: 'bindings:muxui-switch > muxui-switch__label > text[0]', library: { fills: ['Colour/component/switch/label'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/switch/label'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.body-size and control-weight', 'Label/M'), issue: 534 },
   { family: 'switch', set: 'Switch', field: 'bindings:muxui-field-description > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/body-weight' }, reason: noStyle('semantic.typography.small-size', 'Text/S'), issue: 534 },
-  { family: 'color-swatch', set: 'ColorSwatch', field: 'unbound:root.fills', library: null, generator: 'Painted colour rgb(73, 103, 216) has no token.', reason: SAMPLE_COLOUR, issue: 534 },
   { family: 'meter', set: 'Meter', field: 'layout.height', library: 42, generator: 40, reason: GRID, issue: 534 },
   { family: 'progress-bar', set: 'ProgressBar', field: 'layout.height', library: 42, generator: 40, reason: GRID, issue: 534 },]);
