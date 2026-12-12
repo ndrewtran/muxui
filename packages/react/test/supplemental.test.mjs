@@ -356,7 +356,7 @@ test('supplemental CSS does not leak external API names or selectors', async () 
   assert.match(styles, /--muxui-semantic-elevation-(?:floating|overlay|modal)/u);
   assert.doesNotMatch(styles, /--muxui-reference-effect-shadow-/u);
   assert.doesNotMatch(styles, /var\(--(?:text-line-height|mono-font-family|mono-xs-font-size|text-font-weight|transparent)\b/u);
-  assert.match(styles, /--muxui-semantic-typography-body-line-height/u);
+  assert.match(styles, /--muxui-semantic-typography-text-m-line-height/u);
   assert.match(styles, /--muxui-semantic-typography-text-font-weight/u);
   assert.match(styles, /\.muxui-multi-select__value--placeholder\s*\{\s*color:\s*var\(--muxui-field-placeholder-color\);/u);
   assert.match(styles, /\btransparent\b/u);
