@@ -227,6 +227,16 @@ test('a tie prefers the library\'s variable, then the set\'s own component varia
   assert.equal(bound('virtualizer', new Map([['virtualizer', new Set(['component.textfield.label'])]])).token, 'component.textfield.label');
 });
 
+test('values compare with the opacity each alias step adds, so translucent variables of one colour do not match', () => {
+  const modes = MODES.map(({ key }) => key);
+  const refused = (light, dark) => unifyModes([{ family: 'synthetic', modes, variants: [{ key: 'state=rest', parts: { root: { properties: {
+    'background-color': Object.fromEntries(modes.map((mode) => [mode, { kind: 'token', token: mode.startsWith('dark') ? dark : light }])),
+  } } } }] }], { source, exported }).refusals.map(({ reason }) => reason);
+  // surface/strong at 12% and at 16%; at 8% and at 4%: one colour, different alphas.
+  assert.deepEqual(refused('semantic.action.neutral-background-hover', 'semantic.action.neutral-background-pressed'), ['no variable has these values per mode']);
+  assert.deepEqual(refused('semantic.action.neutral-background', 'semantic.action.neutral-background-subtle'), ['no variable has these values per mode']);
+});
+
 test('mode unification leaves a measurement alone unless one binding can stand for every mode', () => {
   const modes = MODES.map(({ key }) => key);
   const unify = (byMode) => unifyModes([{ family: 'synthetic', modes, variants: [{ key: 'state=rest', parts: { root: { properties: byMode } } }] }], { source, exported });

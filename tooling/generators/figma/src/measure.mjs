@@ -112,11 +112,14 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
         const cacheKey = `${mode}|${key}`;
         if (!cache.has(cacheKey)) {
           const selected = MODES.find(({ key: measured }) => measured === mode);
+          // An alias step may add an opacity (a percent), which multiplies the alpha of the colour it reaches.
           const raw = (preset) => {
             let variable = variables.get(key);
+            let alpha = 1;
             for (let depth = 0; variable && depth < 20; depth += 1) {
               const value = variable.values[(AXIS_MODES[variable.collection]?.(selected)) ?? preset[variable.collection] ?? modesOf.get(variable.collection)[0]];
-              if (value?.alias === undefined) return value?.raw;
+              if (value?.alias === undefined) return value?.raw && typeof value.raw === 'object' ? { ...value.raw, a: (value.raw.a ?? 1) * alpha } : value?.raw;
+              alpha *= (value.opacity ?? 100) / 100;
               variable = variables.get(value.alias);
             }
             return undefined;
