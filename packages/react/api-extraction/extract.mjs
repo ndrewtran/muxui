@@ -78,6 +78,8 @@ const FIELD_INPUT_OWNED_PROPS = Object.freeze([
  * of a supplemental part's activation, and React.ChangeEvent<HTMLInputElement> with React.ComponentType<SidebarIconProps>
  * for the change event of Sidebar.Search and the icon of a Sidebar nav item or button, and React.Key, Set<React.Key>, and
  * Iterable<MultiSelectItem> for the keys of MultiSelect and TagSelect and the items of MultiSelect.
+ * The default library's NoInfer<X> is no entry: it is read as X (RadioGroup's value and defaultValue), since it changes
+ * only what the compiler infers, so the list stays the host types the catalog records.
  */
 export const HOST_ALLOWLIST = Object.freeze([
   'HTMLButtonElement',
@@ -546,6 +548,7 @@ function sameType(left, right) {
  *  - a union, one-to-one with equal cardinality, so the order and the spelling of the arms do not matter and a lost, extra or
  *    swapped arm does;
  *  - a type reference (an array, `Set<K>`, `Iterable<T>`), with the same target and arguments that match in order;
+ *  - a substitution (`NoInfer<T>`), with a matching base and constraint;
  *  - a callback: one call signature each, with no type parameters or `this`, the same optional and rest parameters, matching
  *    parameter types and a matching return, and written the same way: a method's parameters are compared bivariantly and a
  *    function type's contravariantly, so one cannot stand for the other;
@@ -618,6 +621,8 @@ function bindingMatcher(project, pairs) {
     if (own.id === pub.id) return true;
     if (own.isTypeParameter()) return pub.isTypeParameter() && pairs.get(own.id) === pub.id;
     if (pub.isTypeParameter()) return false;
+    // NoInfer<T> is a substitution of T; two match when their bases and constraints do.
+    if (own.isSubstitutionType()) return pub.isSubstitutionType() && matches(own.getBaseType(), pub.getBaseType()) && matches(own.getConstraint(), pub.getConstraint());
     if (own.isUnionType()) return pub.isUnionType() && unionMatches(own.getTypes(), pub.getTypes());
     if (own.isTypeReference()) {
       if (!pub.isTypeReference() || own.getTarget().id !== pub.getTarget().id) return false;
@@ -840,6 +845,9 @@ function declarationReader({ project, declarationRoot, allowed, binders = new Ma
       return namedType(symbol, hop);
     }
     const host = hostName(symbol);
+    // The default library's NoInfer<X> is X to every reader but the compiler's inference, so it is read as its argument and
+    // never recorded: RadioGroup's value is NoInfer<T> so that only onChange or an explicit argument picks T. It is no allowlist entry.
+    if (host === 'NoInfer' && node.typeArguments?.length === 1) return typeOf(node.typeArguments[0], hop);
     if (host === null) {
       const merged = paths.some((path) => isUnder(path, declarationRoot));
       throw new ApiExtractionError(hop, merged
