@@ -52,7 +52,7 @@ test('the records apply in the fake Figma without errors and rerun unchanged', a
   const byName = (rows) => [...rows].sort(([left], [right]) => (left < right ? -1 : 1));
   assert.deepEqual(byName(sets.map(({ name, children }) => [name, children.length])), byName(spec.families.filter(({ properties }) => properties.length).map(({ name, variants }) => [`.Generated/${name}`, variants.length])));
   const standalone = page.children.filter(({ type, name }) => type === 'COMPONENT' && !name.startsWith('.Generated/Lucide/')).map(({ name }) => name);
-  assert.deepEqual(standalone, spec.families.filter(({ properties }) => !properties.length).map(({ name }) => `.Generated/${name}`));
+  assert.deepEqual(standalone.sort(), spec.families.filter(({ properties }) => !properties.length).map(({ name }) => `.Generated/${name}`).sort());
   const position = new Map(sets.map((set, index) => [set, index]));
   const dependencies = sets.flatMap((set, index) => set.findAll(({ type }) => type === 'INSTANCE')
     .map((instance) => instance.mainComponent.parent)

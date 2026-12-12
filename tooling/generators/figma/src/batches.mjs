@@ -312,6 +312,29 @@ function batchScript(payload, job, fileKey) {
   ].join('\n');
 }
 
+const emptySlice = () => ({ glyphs: [], sets: [] });
+const jobOf = (slice) => {
+  if (slice.expected) return 'layout';
+  if (slice.preview) return 'preview';
+  if (slice.glyphs.length) return 'glyphs';
+  return slice.sets.some((set) => set.componentProperties) ? 'variants+properties' : 'variants';
+};
+/** A slice's script size, with three-digit batch numbers. */
+const sliceBytes = (slice, specDigest, fileKey) => byteLength(batchScript({ specDigest, batch: 999, total: 999, page: GENERATED_PAGE, ...slice }, jobOf(slice), fileKey));
+/** The last two slices, the orphan check with the layout and the previews: each covers the whole spec and never splits. */
+const closingSlices = (plan) => [{ ...emptySlice(), expected: plan.expected }, { ...emptySlice(), preview: plan.preview }];
+
+/**
+ * The byte sizes of a spec's layout and preview scripts, without planning its variants' scripts: a cheap check that
+ * the full spec still fits the budget.
+ * @param {ReturnType<typeof import('./spec.mjs').compileComponentSpec>} spec
+ * @param {{ exported: ReturnType<typeof import('@muxui/tokens/figma').compileFigmaExport>, fileKey: string }} options
+ */
+export function closingScriptBytes(spec, { exported, fileKey }) {
+  const [layout, preview] = closingSlices(figmaPlan(spec, exported)).map((slice) => sliceBytes(slice, spec.provenance.specDigest, fileKey));
+  return { layout, preview };
+}
+
 /**
  * Plan the applier scripts for a spec. `exported` is the token export the
  * spec was compiled against; `fileKey` is the sandbox file's key, which only
@@ -323,17 +346,9 @@ export function planComponentBatches(spec, { exported, fileKey, budgetBytes = CO
   if (typeof fileKey !== 'string' || !FILE_KEY.test(fileKey)) fail('SANDBOX_KEY', 'scripts are built only for a sandbox file; give its key, letters and digits');
   const plan = figmaPlan(spec, exported);
   const specDigest = spec.provenance.specDigest;
-  const base = { specDigest, batch: 999, total: 999, page: GENERATED_PAGE };
-  const jobOf = (slice) => {
-    if (slice.expected) return 'layout';
-    if (slice.preview) return 'preview';
-    if (slice.glyphs.length) return 'glyphs';
-    return slice.sets.some((set) => set.componentProperties) ? 'variants+properties' : 'variants';
-  };
-  const size = (slice) => byteLength(batchScript({ ...base, ...slice }, jobOf(slice), fileKey));
-  const empty = () => ({ glyphs: [], sets: [] });
+  const size = (slice) => sliceBytes(slice, specDigest, fileKey);
   const fits = (set, variant) => {
-    const slice = empty();
+    const slice = emptySlice();
     add(slice, ['variant', variant, set]);
     return size(slice) <= budgetBytes;
   };
@@ -356,7 +371,7 @@ export function planComponentBatches(spec, { exported, fileKey, budgetBytes = CO
   }
   const tooLarge = (what) => fail('BATCH_ITEM_TOO_LARGE', `${what} exceeds the ${budgetBytes}-byte batch budget`);
   const slices = [];
-  let current = empty();
+  let current = emptySlice();
   let count = 0;
   for (const item of items) {
     const candidate = structuredClone(current);
@@ -370,20 +385,19 @@ export function planComponentBatches(spec, { exported, fileKey, budgetBytes = CO
     }
     if (count === 0) tooLarge(item[1].id);
     slices.push(current);
-    current = empty();
+    current = emptySlice();
     add(current, item);
     count = 1;
     if (size(current) > budgetBytes) tooLarge(item[1].id);
   }
   if (count) slices.push(current);
-  const orphanSlice = { ...empty(), expected: plan.expected };
-  const previewSlice = { ...empty(), preview: plan.preview };
+  const [orphanSlice, previewSlice] = closingSlices(plan);
   if (size(orphanSlice) > budgetBytes) tooLarge('the orphan check');
   if (size(previewSlice) > budgetBytes) tooLarge('the preview');
   slices.push(orphanSlice, previewSlice);
   return slices.map((slice, index) => {
     const job = jobOf(slice);
-    const script = batchScript({ ...base, batch: index + 1, total: slices.length, ...slice }, job, fileKey);
+    const script = batchScript({ specDigest, batch: index + 1, total: slices.length, page: GENERATED_PAGE, ...slice }, job, fileKey);
     return {
       batch: index + 1,
       job,

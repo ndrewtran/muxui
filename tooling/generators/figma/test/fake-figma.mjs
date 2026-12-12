@@ -169,9 +169,11 @@ export function createFakeFigma(source, options = {}) {
       findAll,
       resize(width, height) {
         write();
-        // Children follow their constraints, as in Figma, and a stretched child's children follow theirs.
+        // Children follow their constraints, as in Figma, and a stretched child's children follow theirs. An auto-layout
+        // frame's in-flow children ignore constraints; only its absolute ones follow them.
         const follow = (parent, deltas) => {
           for (const child of parent.children) {
+            if (parent.layoutMode !== 'NONE' && child.layoutPositioning !== 'ABSOLUTE') continue;
             const own = { horizontal: 0, vertical: 0 };
             for (const [axis, [position, size]] of Object.entries({ horizontal: ['x', 'width'], vertical: ['y', 'height'] })) {
               if (child.constraints?.[axis] === 'STRETCH') {

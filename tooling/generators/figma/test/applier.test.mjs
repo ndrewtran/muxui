@@ -454,16 +454,20 @@ test('an auto-layout frame placed to fill its parent reruns unchanged', async ()
 });
 
 test('a glyph instance draws its own stroke where React sets one, scaled like the component\'s', async () => {
-  const measured = syntheticMeasurement(resolved);
+  // 24 px icons over 12 px glyphs, so a stroke scaled the wrong way, or not at all, is caught.
+  const size = { kind: 'literal', value: '1.5rem', computed: '24px', rule: '.muxui-button' };
+  const measured = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'icon' && (longhand === 'width' || longhand === 'height') ? size : undefined));
   for (const variant of measured.variants) if (variant.key.startsWith('variant=ghost')) variant.parts.icon.glyphStroke = 4;
   const stroked = compileComponentSpec({ resolvedSets: [resolved], measurements: [measured], source, exported: tokenExport(source) });
   const { figma, state, pages } = createFakeFigma(source);
   const plan = planFor(stroked);
   assert.deepEqual((await applyAll(figma, plan)).errors, []);
   const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
-  // The fake imports every SVG at 12 px with a 1 px stroke; the icons are 12 px.
-  const weight = (key) => byTag(page, `component:button/${key}/icon`).children[0].strokeWeight;
-  assert.deepEqual([weight('variant=primary,state=rest'), weight('variant=ghost,state=rest')], [1, 4]);
+  // The fake imports every SVG at 12 px with a 1 px stroke; the icons are twice that.
+  const icon = (key) => byTag(page, `component:button/${key}/icon`);
+  assert.deepEqual([icon('variant=primary,state=rest').width, icon('variant=primary,state=rest').mainComponent.width], [24, 12]);
+  const weight = (key) => icon(key).children[0].strokeWeight;
+  assert.deepEqual([weight('variant=primary,state=rest'), weight('variant=ghost,state=rest')], [2, 8]);
   const writes = state.writes;
   const again = await applyAll(figma, plan);
   assert.deepEqual([again.created, again.updated, state.writes], [0, 0, writes]);
