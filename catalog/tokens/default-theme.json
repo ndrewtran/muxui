@@ -2163,9 +2163,13 @@
       "layer": "semantic",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height paired with `body-size` utility text.",
+      "meaning": "Fixed line height paired with `body-size` utility text. A literal, since `line-height-m` scales with responsive sizes and `body-size` does not.",
       "overridePolicy": "theme",
-      "alias": "reference.dimension.line-height-m"
+      "value": 24,
+      "relative": {
+        "value": 1.5,
+        "unit": "rem"
+      }
     },
     "semantic.typography.small-line-height": {
       "layer": "semantic",
