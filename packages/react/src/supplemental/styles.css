@@ -4306,8 +4306,9 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-tag-select__tag--lg {
-  font-size: var(--muxui-semantic-typography-text-m-font-size);
-  line-height: var(--muxui-semantic-typography-text-m-line-height);
+  font-size: var(--muxui-semantic-typography-label-m-font-size);
+  line-height: var(--muxui-semantic-typography-label-m-line-height);
+  font-weight: var(--muxui-semantic-typography-label-font-weight);
   border-radius: var(--muxui-semantic-control-radius, var(--muxui-semantic-shape-option-radius));
 }
 
