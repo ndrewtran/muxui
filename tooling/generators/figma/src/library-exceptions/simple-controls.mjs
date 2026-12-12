@@ -201,7 +201,6 @@ export default Object.freeze([
   })),
   { family: 'breadcrumbs', set: 'Breadcrumbs', field: 'bindings:Items > muxui-breadcrumbs__item > muxui-breadcrumbs__current > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Strong/M' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/body-size', fontWeight: 'Typography/typography/strong-font-weight' }, reason: noStyle('semantic.typography.body-size', 'Strong/M'), issue: 627 },
   { family: 'disclosure', set: 'Disclosure', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 627 },
-  { family: 'disclosure', set: 'Disclosure', field: 'bindings', library: { strokes: ['Colour/border/subtle'] }, generator: null, reason: 'A lone Disclosure is its parent\'s last child, which React draws without its bottom border (.muxui-disclosure:last-child); the library strokes the root with border/subtle.', issue: 627 },
   {
     family: 'disclosure', set: 'Disclosure', field: 'bindings:muxui-disclosure__trigger',
     library: { bottomLeftRadius: 'Size/control/radius', bottomRightRadius: 'Size/control/radius', fills: ['Colour/action/neutral-background'], itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/control/size-md', paddingBottom: 'Size/layout/navigation-inset-inline', paddingLeft: 'Size/control/padding-inline', paddingRight: 'Size/control/padding-inline', paddingTop: 'Size/layout/navigation-inset-inline', topLeftRadius: 'Size/control/radius', topRightRadius: 'Size/control/radius' },
