@@ -157,7 +157,7 @@ function PresetMenu({ family, settings, chromeAttributes, onSelect }) {
   const current = presets.find(([id]) => settings.family === family && settings.presetId === id);
   const label = family === 'standard' ? 'Standard themes' : 'Monochrome themes';
   return <Menu.Root>
-    <Menu.Trigger className={`preset-trigger preset-${family}`} aria-label={label}>{current?.[1] ?? (family === 'standard' ? 'Standard themes' : 'Monochrome')}<span aria-hidden="true">⌄</span></Menu.Trigger>
+    <Menu.Trigger variant="ghost" size="sm" className={`preset-trigger preset-${family}`} aria-label={label}>{current?.[1] ?? (family === 'standard' ? 'Standard themes' : 'Monochrome')}<span aria-hidden="true">⌄</span></Menu.Trigger>
     <Menu.Popup className="scale-chrome scale-preset-popup" {...chromeAttributes}>
       <Menu.List aria-label={label}>
         {presets.map(([id, name, namedColor, neutralColor]) => <Menu.Item key={id} id={id} textValue={name} onAction={() => onSelect(family, id)}>
