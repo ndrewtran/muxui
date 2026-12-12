@@ -1981,6 +1981,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
   width: 1rem;
   height: 1rem;
   border: 1.5px solid var(--muxui-semantic-color-neutral-30);
