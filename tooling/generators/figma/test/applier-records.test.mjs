@@ -1,16 +1,34 @@
+// ci-shards: 4
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { anatomies } from '../src/anatomy/index.mjs';
-import { loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
+import { instanceOf, loadAnatomySources, resolveAnatomy } from '../src/anatomy.mjs';
 import { APPLIER_JOBS, applierCode } from '../src/applier.mjs';
 import { planComponentBatches } from '../src/batches.mjs';
+import { shardItems } from '../src/library-values.mjs';
 import { loadTokenSource } from '../src/measure.mjs';
 import { applyAll, createFakeFigma, SANDBOX_FILE_KEY, seededSpec, tokenExport } from './fake-figma.mjs';
 
 const BUDGET_BYTES = 40_000;
 const { source } = await loadTokenSource();
-const resolvedSets = [];
-for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
+const allSets = [];
+for (const anatomy of anatomies) allSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
+
+// A shard (MUXUI_TEST_SHARD) applies its families' sets and every set they instance, which the plan needs first.
+const byOf = new Map(allSets.map((resolved) => [`${resolved.family}/${resolved.name}`, resolved]));
+const targets = (resolved) => [
+  ...resolved.anatomy.parts.filter(({ node }) => node === 'INSTANCE').flatMap((part) => resolved.variants.map((variant) => instanceOf(part, variant))),
+  ...(resolved.anatomy.properties ?? []).flatMap(({ default: fallback, preferred = [] }) => [typeof fallback === 'string' ? fallback : fallback?.instanceOf, ...preferred]),
+].filter((of) => byOf.has(of)).map((of) => byOf.get(of));
+const chosen = new Set(shardItems([...new Set(anatomies.map(({ family }) => family))], process.env.MUXUI_TEST_SHARD));
+const included = new Set();
+const include = (resolved) => {
+  if (included.has(resolved)) return;
+  included.add(resolved);
+  targets(resolved).forEach(include);
+};
+allSets.filter(({ family }) => chosen.has(family)).forEach(include);
+const resolvedSets = allSets.filter((resolved) => included.has(resolved));
 const spec = seededSpec(resolvedSets, source);
 const plan = planComponentBatches(spec, { exported: tokenExport(source), fileKey: SANDBOX_FILE_KEY });
 
@@ -18,7 +36,7 @@ test('every script for the records fits the budget and uses only syntax the plug
   assert.deepEqual(spec.families.map(({ family }) => family), resolvedSets.map(({ key }) => key));
   const oversized = plan.filter(({ bytes }) => bytes > BUDGET_BYTES).map(({ batch, bytes }) => `${batch}: ${bytes}`);
   assert.deepEqual(oversized, []);
-  assert.deepEqual([...new Set(plan.map(({ job }) => job))], ['glyphs', 'variants+properties', 'variants', 'layout', 'preview']);
+  assert.deepEqual([...new Set(plan.map(({ job }) => job))].filter((job) => !['glyphs', 'variants+properties', 'variants', 'layout', 'preview'].includes(job)), []);
   for (const job of Object.keys(APPLIER_JOBS)) assert.doesNotMatch(applierCode(job), /\?\.|\?\?|\.\.\.|=>/u, job);
 });
 
