@@ -2,7 +2,9 @@
  * Mode-consistency audit: Figma binds one variable per part property and lets
  * variable modes vary the value, so every measured mode must resolve a part
  * property to the same token (or the same literal). A component-local
- * override that swaps tokens per mode fails here with its winning rules.
+ * override that swaps tokens per mode is first rewritten to one variable
+ * where one carries every mode's token (`unifyModes` in measure.mjs); a swap
+ * it refuses is reported here with its winning rules.
  */
 
 /** A literal relative length, which the spec converts through its computed pixels. */
@@ -21,6 +23,11 @@ function usesComputed(measured) {
 export function comparable(measured) {
   const { rule, via, computed, ...value } = measured;
   return JSON.stringify(usesComputed(measured) ? { ...value, computed } : value);
+}
+
+/** A measured value as a pinned `modeConsistency` difference shows it: the token, else the value without its rule (stable across stylesheet edits). */
+export function pinnedValue(measured) {
+  return measured?.kind === 'token' ? measured.token : JSON.parse(comparable(measured ?? { kind: 'none' }));
 }
 
 function describe(measured) {
@@ -54,20 +61,6 @@ export function modeInconsistencies(measurements) {
     }
   }
   return findings;
-}
-
-/** Throw a diagnostic naming the family, part, property, and winning rule per mode. */
-export function assertModeConsistency(measurements, { limit = 20 } = {}) {
-  const findings = modeInconsistencies(measurements);
-  if (!findings.length) return;
-  const lines = findings.slice(0, limit).map(({ family, variant, part, property, modes }) => [
-    `${family} ${part} ${property} (${variant}):`,
-    ...Object.entries(modes).map(([mode, text]) => `  ${mode}: ${text}`),
-  ].join('\n'));
-  const more = findings.length > limit ? `\n...and ${findings.length - limit} more` : '';
-  const error = new Error(`MUXUI_FIGMA_MODE_INCONSISTENT: ${findings.length} part properties resolve to different values across modes\n${lines.join('\n')}${more}`);
-  error.findings = findings;
-  throw error;
 }
 
 /** Per-family audit summary for reports. */

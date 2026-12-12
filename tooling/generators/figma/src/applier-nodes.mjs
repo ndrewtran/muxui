@@ -101,8 +101,10 @@ export async function applierNodes(figma, payload) {
       }
     }
     var inFlow = node.parent && node.parent.layoutMode && node.parent.layoutMode !== 'NONE' && layout.positioning !== 'ABSOLUTE';
+    // A placed layer has a fixed size: place() resizes a fill, outset or bar layer, and a centred one keeps its own.
+    var placed = layout.positioning === 'ABSOLUTE' && Boolean(layout.placement);
     for (var s = 0; s < axes.length; s += 1) {
-      var sizing = spec[axes[s][0]] ? 'FIXED' : (layout[axes[s][2]] && inFlow ? 'FILL' : (layout.mode !== 'NONE' ? 'HUG' : 'FIXED'));
+      var sizing = spec[axes[s][0]] || placed ? 'FIXED' : (layout[axes[s][2]] && inFlow ? 'FILL' : (layout.mode !== 'NONE' ? 'HUG' : 'FIXED'));
       if ((layout.mode !== 'NONE' || inFlow) && node[axes[s][1]] !== sizing) {
         node[axes[s][1]] = sizing;
         changed = true;
@@ -134,13 +136,15 @@ export async function applierNodes(figma, payload) {
       changed = true;
     }
     if (spec.type === 'INSTANCE') return setValue(node, 'isExposedInstance', Boolean(spec.expose)) || changed;
-    // A glyph's stroke is styled on its single Vector, with the weight scaled
+    // A glyph's stroke is styled on its single Vector: the component's, or
+    // the instance's own `strokeWidth`, in the component's viewBox units, scaled
     // with the instance, since SVG strokes scale with the viewBox and Figma's do not.
     var vector = node.children.filter(function (child) { return child.name === 'Vector'; })[0];
     var source = main.children.filter(function (child) { return child.name === 'Vector'; })[0];
     if (!vector || !source) throw new Error('glyph ' + spec.glyph + ' has no Vector layer; rerun the glyph batch');
     changed = setPaints(vector, 'strokes', spec.strokes) || changed;
-    return setValue(vector, 'strokeWeight', Math.round(source.strokeWeight * (node.width / main.width) * 1000) / 1000) || changed;
+    var stroke = spec.strokeWidth === undefined ? source.strokeWeight : spec.strokeWidth;
+    return setValue(vector, 'strokeWeight', Math.round(stroke * (node.width / main.width) * 1000) / 1000) || changed;
   }
 
   function isSlot(spec) { return Boolean(spec.componentPropertyReferences && spec.componentPropertyReferences.slotContentId); }
@@ -163,7 +167,10 @@ export async function applierNodes(figma, payload) {
   }
 
   // Absolute children: overlays fill their parent, rings sit outset around it
-  // by `outset`, and bars sit along its bottom edge.
+  // by `outset`, bars sit along its bottom edge, and centred layers have their
+  // centre on the point `at`, pinned per axis to the edge it sits on (a slider
+  // thumb at 0 or 100) or else to the centre, so they keep their size when
+  // the component is resized.
   function place(node, spec, parent) {
     var changed = false;
     changed = setValue(node, 'layoutPositioning', 'ABSOLUTE') || changed;
@@ -172,6 +179,12 @@ export async function applierNodes(figma, payload) {
       changed = setValue(node, 'constraints', { horizontal: 'STRETCH', vertical: 'STRETCH' }) || changed;
       if (!near(node.x, -out) || !near(node.y, -out)) { node.x = -out; node.y = -out; changed = true; }
       if (!near(node.width, parent.width + 2 * out) || !near(node.height, parent.height + 2 * out)) { node.resize(parent.width + 2 * out, parent.height + 2 * out); changed = true; }
+    } else if (spec.layout.placement === 'centre') {
+      var cx = spec.layout.at.x - node.width / 2;
+      var cy = spec.layout.at.y - node.height / 2;
+      var pin = function (at, extent) { return near(at, 0) ? 'MIN' : near(at, extent) ? 'MAX' : 'CENTER'; };
+      changed = setValue(node, 'constraints', { horizontal: pin(spec.layout.at.x, parent.width), vertical: pin(spec.layout.at.y, parent.height) }) || changed;
+      if (!near(node.x, cx) || !near(node.y, cy)) { node.x = cx; node.y = cy; changed = true; }
     } else if (spec.layout.placement === 'bottom-bar') {
       changed = setValue(node, 'constraints', { horizontal: 'STRETCH', vertical: 'MAX' }) || changed;
       var inset = parent.paddingLeft || 0;
@@ -210,6 +223,11 @@ export async function applierNodes(figma, payload) {
       if (conflicts.has(childId)) continue;
       var child = nodes.get(childId);
       var created = false;
+      // A stub is built by another script of the variant; it keeps its place, and an absolute one is placed again.
+      if (childSpec.stub) {
+        if (child && childSpec.layout && child.parent.id === node.id) placed.push([child, childSpec]);
+        continue;
+      }
       try {
         if (child && child.type !== nodeType(childSpec)) {
           error(childId, 'existing ' + child.type + ' should be a ' + nodeType(childSpec) + '; left unchanged. Delete it by hand and rerun.');
@@ -259,27 +277,30 @@ export async function applierNodes(figma, payload) {
     var setConflict = !standalone && conflicts.has(setSpec.id);
     // Find or create each component, empty and named, so a new set can be combined first.
     var ready = [];
-    var fresh = [];
     for (var i = 0; i < setSpec.variants.length; i += 1) {
       var variantSpec = setSpec.variants[i];
       if (conflicts.has(variantSpec.id)) continue;
       var variant = nodes.get(variantSpec.id);
-      if (!variant) {
+      var made = !variant;
+      if (made) {
         variant = figma.createComponent();
         page.appendChild(variant);
         variant.name = standalone ? GENERATED + setSpec.name : variantSpec.name;
         tag(variant, variantSpec.id);
         nodes.set(variantSpec.id, variant);
-        fresh.push(variant);
       }
-      ready.push([variant, variantSpec, fresh.indexOf(variant) >= 0]);
+      // A variant split across pieces arrives more than once; only its first piece created it.
+      ready.push([variant, variantSpec, made]);
     }
     if (!standalone && !setConflict) {
       try {
         if (!set) {
           // A new set, or one removed while its components remain: combine
           // every component of this batch that no set holds.
-          var loose = ready.filter(function (entry) { return entry[0].parent.type !== 'COMPONENT_SET'; }).map(function (entry) { return entry[0]; });
+          // A variant split over pieces is ready once per piece; it is combined once.
+          var loose = ready.filter(function (entry, at) {
+            return entry[0].parent.type !== 'COMPONENT_SET' && ready.findIndex(function (other) { return other[0].id === entry[0].id; }) === at;
+          }).map(function (entry) { return entry[0]; });
           if (!loose.length) throw new Error('component set has no components to combine');
           set = figma.combineAsVariants(loose, page);
           tag(set, setSpec.id);

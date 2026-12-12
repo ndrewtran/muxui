@@ -34,6 +34,32 @@ test('Button measures mode-consistently in Chrome and applies idempotently', { s
   assert.deepEqual([second.created, second.updated, state.writes], [0, 0, writes]);
 });
 
+// A present part whose selector matches nothing fails, naming the set, variant, part and selector; so does the root,
+// after its grace for an overlay that opens late. With `isolate`, the other sets are still measured.
+test('a part or root that matches nothing fails by name, and isolation keeps the other sets', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 60_000 }, async () => {
+  const [full] = resolveAnatomy(button, await loadAnatomySources(button));
+  const one = { ...full, variants: [full.defaultVariant] };
+  const broken = (id) => ({ ...one, anatomy: { ...one.anatomy, parts: one.anatomy.parts.map((part) => (part.id === id ? { ...part, selector: '.muxui-nothing' } : part)) } });
+  const [label, root, good] = await measureFamilies([broken('label'), broken('root'), one], { isolate: true });
+  const key = full.defaultVariant.key;
+  assert.match(label.error, new RegExp(`^MUXUI_FIGMA_COMPONENTS_PART_MISSING: button ${key} part label matches nothing for \\.muxui-nothing$`, 'u'));
+  assert.match(root.error, new RegExp(`^MUXUI_FIGMA_COMPONENTS_PART_MISSING: button ${key} part root matches nothing for \\.muxui-nothing$`, 'u'));
+  assert.equal(good.variants[0].parts.root.rect['light+comfortable'].height > 0, true);
+});
+
+// A fixture may name an export of @muxui/react/markdown or @muxui/react/text-editor, which the main entry does not re-export.
+test('a fixture renders Markdown and TextEditor from their own entries', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 60_000 }, async () => {
+  const [full] = resolveAnatomy(button, await loadAnatomySources(button));
+  const set = (key, component, selector, props) => ({
+    ...full,
+    key,
+    anatomy: { ...full.anatomy, parts: [{ id: 'root', node: 'FRAME', selector, bind: ['fill'] }] },
+    variants: [{ ...full.defaultVariant, component, props, stateTarget: undefined, effect: { pseudo: [], attributes: [], parts: [] } }],
+  });
+  const measured = await measureFamilies([set('markdown', 'Markdown', '.muxui-markdown', { source: 'Text' }), set('text-editor', 'TextEditor', '.muxui-text-editor', { label: 'Label' })], { modes: ['light+comfortable'] });
+  assert.deepEqual(measured.map(({ variants }) => variants[0].parts.root.rect['light+comfortable'].height > 0), [true, true]);
+});
+
 // Settling waits out finite animations, leaves infinite ones running, and gives up on one that outlasts its limit.
 test('settling names an animation that outlasts the limit, and its target\'s class', { skip: !process.env.MUXUI_CHROME_EXECUTABLE, timeout: 30_000 }, async () => {
   const browser = await launchBrowser();

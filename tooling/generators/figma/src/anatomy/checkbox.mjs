@@ -1,4 +1,5 @@
 import { partSelector } from '../../../../../packages/react/test/support/styling-parts.ts';
+import { framedText } from './shared/common.mjs';
 
 /** @type {import('../anatomy.mjs').Anatomy} */
 export default {
@@ -7,7 +8,8 @@ export default {
     name: 'Checkbox',
     component: 'Checkbox',
     axes: [
-      { prop: 'size', values: ['sm', 'md', 'lg'] },
+      // Checkbox inherits its size from a group, so the catalog states no default; React renders md.
+      { prop: 'size', values: ['sm', 'md', 'lg'], default: 'md' },
       { name: 'Value', values: { unchecked: {}, checked: { defaultChecked: true }, indeterminate: { indeterminate: true } } },
     ],
     rest: 'idle',
@@ -15,12 +17,13 @@ export default {
     semantics: { disabled: { disabled: true }, invalid: { invalid: true } },
     stateTarget: '.muxui-checkbox',
     fixture: { children: 'Label' },
-    properties: [{ name: 'Label', type: 'TEXT', part: 'label' }],
+    properties: [{ name: 'Label', type: 'TEXT', part: 'label-text' }],
     parts: [
       { id: 'root', node: 'FRAME', selector: partSelector('checkbox', 'root'), bind: ['gap', 'size'], layout: { direction: 'HORIZONTAL', align: 'CENTER' } },
       {
         id: 'indicator',
         parent: 'root',
+        name: 'muxui-checkbox__indicator',
         node: 'FRAME',
         selector: partSelector('checkbox', 'indicator'),
         bind: ['fill', 'overlay', 'stroke', 'radius', 'size', 'shadow'],
@@ -35,7 +38,7 @@ export default {
         of: (variant) => (variant.axes.value === 'indeterminate' ? 'lucide/minus' : 'lucide/check'),
         when: (variant) => variant.axes.value !== 'unchecked',
       },
-      { id: 'label', parent: 'root', node: 'TEXT', selector: partSelector('checkbox', 'label'), bind: ['text'] },
+      ...framedText('label', 'root', partSelector('checkbox', 'label')),
     ],
     preview: [
       'size=md,value=unchecked,state=idle',

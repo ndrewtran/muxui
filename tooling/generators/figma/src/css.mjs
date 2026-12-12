@@ -94,7 +94,7 @@ export const LONGHAND_SOURCES = (() => {
         `border-${logical}-${part}`, `border-${logical}`, `border-${axis}-${part}`, `border-${axis}`,
       ];
     }
-    sources[`padding-${side}`] = [`padding-${side}`, 'padding', `padding-${axis}`, `padding-${logical}`];
+    for (const box of ['padding', 'margin']) sources[`${box}-${side}`] = [`${box}-${side}`, box, `${box}-${axis}`, `${box}-${logical}`];
   }
   return Object.freeze(sources);
 })();
@@ -184,14 +184,14 @@ function longhandValue(longhand, declaration) {
     return value;
   }
 
-  const match = /^(border|padding)-(top|right|bottom|left)(?:-(color|width|style))?$/u.exec(longhand);
+  const match = /^(border|padding|margin)-(top|right|bottom|left)(?:-(color|width|style))?$/u.exec(longhand);
   if (!match) return undefined;
   const [, box, side, part] = match;
   const [axis, index] = AXIS_INDEX[side];
-  if (box === 'padding') {
-    if (name === 'padding') return boxValue(splitTop(value, ' '), side);
-    if (name === `padding-${axis}`) return pairValue(splitTop(value, ' '), index);
-    return name === `padding-${LOGICAL_SIDE[side]}` ? value : undefined;
+  if (box !== 'border') {
+    if (name === box) return boxValue(splitTop(value, ' '), side);
+    if (name === `${box}-${axis}`) return pairValue(splitTop(value, ' '), index);
+    return name === `${box}-${LOGICAL_SIDE[side]}` ? value : undefined;
   }
   if (name === `border-${part}`) return boxValue(splitTop(value, ' '), side);
   if (name === `border-${axis}-${part}`) return pairValue(splitTop(value, ' '), index);

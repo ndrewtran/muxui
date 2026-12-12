@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertModeConsistency, modeInconsistencies } from '../src/audit.mjs';
+import { modeInconsistencies } from '../src/audit.mjs';
 import { resolveProperty } from '../src/css.mjs';
 import { MODES } from '../src/measure.mjs';
 import { cssLevel, resolveCss, tokens } from './support.mjs';
@@ -124,9 +124,6 @@ test('the mode audit names the family, part, property, and winning rule when a d
   assert.deepEqual([finding.family, finding.part, finding.property], ['synthetic', 'root', 'background-color']);
   assert.match(finding.modes['light+comfortable'], /^semantic\.surface\.raised by \.muxui-x$/u);
   assert.match(finding.modes['dark+compact'], /^semantic\.surface\.strong by \.muxui-x via --muxui-semantic-surface-raised from @scope dark \.muxui-x$/u);
-  assert.throws(() => assertModeConsistency(measurements), (error) => /MUXUI_FIGMA_MODE_INCONSISTENT/u.test(error.message)
-    && error.message.includes('synthetic root background-color (state=rest)')
-    && error.message.includes('@scope dark .muxui-x'));
 });
 
 test('an undeclared token paints its var() fallback, as the browser does', () => {

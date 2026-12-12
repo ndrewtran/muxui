@@ -18,7 +18,7 @@ import { figmaTokenMap } from '@muxui/tokens/figma';
 import { applierCode } from './applier.mjs';
 
 /** Default per-script budget, matching the `use_figma` script limit. */
-const COMPONENT_BATCH_BUDGET_BYTES = 40_000;
+export const COMPONENT_BATCH_BUDGET_BYTES = 40_000;
 const GENERATED_PAGE = 'Generated';
 const GENERATED = '.Generated/';
 const FILE_KEY = /^[A-Za-z0-9]{8,64}$/u;
@@ -79,6 +79,33 @@ const fail = (code, message) => {
   throw new Error(`MUXUI_FIGMA_COMPONENTS_${code}: ${message}`);
 };
 
+/** Token id to Figma variable name, `<collection>/<variable>`, as the library and its snapshot name bindings. */
+export const variableNames = (exported) => Object.fromEntries(Object.entries(figmaTokenMap(exported)).map(([token, { collection, name }]) => [token, `${collection}/${name}`]));
+
+/**
+ * A set's component tag keys (`axis=value` segments, the same axes in every
+ * key) as `[[axis, values]...]` and one string of base-36 value indexes; a
+ * lone key without axes (`_`) as no axes and the key itself.
+ */
+function expectedKeys(setKey, keys) {
+  if (keys.length === 1 && !keys[0].includes('=')) return [[], keys[0]];
+  const axes = keys[0].split(',').map((segment) => [segment.slice(0, segment.indexOf('=')), []]);
+  const codes = keys.map((key) => {
+    const segments = key.split(',');
+    if (segments.length !== axes.length) fail('EXPECTED_KEYS', `${setKey} has keys with different axes`);
+    return segments.map((segment, index) => {
+      const [axis, values] = axes[index];
+      const split = segment.indexOf('=');
+      if (segment.slice(0, split) !== axis) fail('EXPECTED_KEYS', `${setKey} has keys with different axes`);
+      const value = segment.slice(split + 1);
+      if (!values.includes(value)) values.push(value);
+      if (values.length > 36) fail('EXPECTED_KEYS', `${setKey} axis ${axis} has more than 36 values`);
+      return values.indexOf(value).toString(36);
+    }).join('');
+  });
+  return [axes, codes.join('')];
+}
+
 /**
  * The spec in the applier's terms: tags from escaped keys, Figma names for
  * tokens and styles, resolved instance targets and slot content, sets in
@@ -90,7 +117,7 @@ export function figmaPlan(spec, exported) {
   if (exported.provenance.exportDigest !== spec.provenance.tokenExportDigest) {
     fail('TOKEN_EXPORT', 'the token export is not the one the spec was compiled against');
   }
-  const variables = Object.fromEntries(Object.entries(figmaTokenMap(exported)).map(([token, { collection, name }]) => [token, `${collection}/${name}`]));
+  const variables = variableNames(exported);
   const textStyles = new Map(exported.textStyles.map(({ id, name }) => [id, name]));
   const effectStyles = new Map(exported.effectStyles.map(({ tokenId, name }) => [tokenId, name]));
   const collections = new Map(exported.collections.map(({ name, modes }) => [name, modes]));
@@ -215,15 +242,11 @@ export function figmaPlan(spec, exported) {
       ...(set.properties ? { componentProperties: set.properties } : {}),
       variants: set.variants,
     })),
-    // Each set's component keys as dot-joined indexes into its `axis=value` segments.
+    // Each set's axes with their values, then every component key as one base-36 value index per axis, concatenated.
     expected: {
       glyphs: spec.glyphs.map(({ id }) => id.slice('glyph:'.length)),
       sets: ordered.map((set) => [set.key, set.standalone ? 1 : 0]),
-      variants: Object.fromEntries(ordered.map((set) => {
-        const keys = [...set.ids.values()].map(({ key }) => key);
-        const segments = [...new Set(keys.flatMap((key) => key.split(',')))];
-        return [set.key, [segments, keys.map((key) => key.split(',').map((segment) => segments.indexOf(segment)).join('.'))]];
-      })),
+      variants: Object.fromEntries(ordered.map((set) => [set.key, expectedKeys(set.key, [...set.ids.values()].map(({ key }) => key))])),
     },
     preview: {
       canvas: rewriteTokens('preview', 'fills', { token: PREVIEW.canvas }).token,
@@ -236,6 +259,42 @@ export function figmaPlan(spec, exported) {
       })),
     },
   };
+}
+
+/**
+ * A variant whose script would pass the budget, as several copies of it that
+ * each build part of its tree: every copy holds the path from the root down
+ * to the parts it builds, and stands in for the rest with stubs (`{ part,
+ * stub: true }`, with the layout of an absolute part), which the applier
+ * keeps in order and places but does not build. A variant that fits, or a
+ * part with no children to split off, is returned whole.
+ */
+export function variantPieces(variant, fits) {
+  if (fits(variant)) return [variant];
+  const stub = (node) => ({ part: node.part, stub: true, ...(node.layout?.positioning === 'ABSOLUTE' ? { layout: node.layout } : {}) });
+  const split = (node, wrap) => {
+    const kids = node.children ?? [];
+    const piece = (built) => wrap({ ...node, children: kids.map((kid, index) => (built.has(index) ? kid : stub(kid))) });
+    if (!kids.length) return [wrap(node)];
+    const pieces = [];
+    let built = new Set();
+    kids.forEach((kid, index) => {
+      const more = new Set([...built, index]);
+      if (fits(piece(more))) {
+        built = more;
+        return;
+      }
+      if (built.size) pieces.push(piece(built));
+      built = new Set([index]);
+      if (fits(piece(built))) return;
+      // Too large alone: its own children are split off, beside stubs of its siblings.
+      built = new Set();
+      pieces.push(...split(kid, (part) => wrap({ ...node, children: kids.map((other, at) => (at === index ? part : stub(other))) })));
+    });
+    if (built.size) pieces.push(piece(built));
+    return pieces;
+  };
+  return split(variant.node, (node) => ({ ...variant, node }));
 }
 
 function batchScript(payload, job, fileKey) {
@@ -253,6 +312,29 @@ function batchScript(payload, job, fileKey) {
   ].join('\n');
 }
 
+const emptySlice = () => ({ glyphs: [], sets: [] });
+const jobOf = (slice) => {
+  if (slice.expected) return 'layout';
+  if (slice.preview) return 'preview';
+  if (slice.glyphs.length) return 'glyphs';
+  return slice.sets.some((set) => set.componentProperties) ? 'variants+properties' : 'variants';
+};
+/** A slice's script size, with three-digit batch numbers. */
+const sliceBytes = (slice, specDigest, fileKey) => byteLength(batchScript({ specDigest, batch: 999, total: 999, page: GENERATED_PAGE, ...slice }, jobOf(slice), fileKey));
+/** The last two slices, the orphan check with the layout and the previews: each covers the whole spec and never splits. */
+const closingSlices = (plan) => [{ ...emptySlice(), expected: plan.expected }, { ...emptySlice(), preview: plan.preview }];
+
+/**
+ * The byte sizes of a spec's layout and preview scripts, without planning its variants' scripts: a cheap check that
+ * the full spec still fits the budget.
+ * @param {ReturnType<typeof import('./spec.mjs').compileComponentSpec>} spec
+ * @param {{ exported: ReturnType<typeof import('@muxui/tokens/figma').compileFigmaExport>, fileKey: string }} options
+ */
+export function closingScriptBytes(spec, { exported, fileKey }) {
+  const [layout, preview] = closingSlices(figmaPlan(spec, exported)).map((slice) => sliceBytes(slice, spec.provenance.specDigest, fileKey));
+  return { layout, preview };
+}
+
 /**
  * Plan the applier scripts for a spec. `exported` is the token export the
  * spec was compiled against; `fileKey` is the sandbox file's key, which only
@@ -264,20 +346,17 @@ export function planComponentBatches(spec, { exported, fileKey, budgetBytes = CO
   if (typeof fileKey !== 'string' || !FILE_KEY.test(fileKey)) fail('SANDBOX_KEY', 'scripts are built only for a sandbox file; give its key, letters and digits');
   const plan = figmaPlan(spec, exported);
   const specDigest = spec.provenance.specDigest;
-  const base = { specDigest, batch: 999, total: 999, page: GENERATED_PAGE };
-  const jobOf = (slice) => {
-    if (slice.expected) return 'layout';
-    if (slice.preview) return 'preview';
-    if (slice.glyphs.length) return 'glyphs';
-    return slice.sets.some((set) => set.componentProperties) ? 'variants+properties' : 'variants';
+  const size = (slice) => sliceBytes(slice, specDigest, fileKey);
+  const fits = (set, variant) => {
+    const slice = emptySlice();
+    add(slice, ['variant', variant, set]);
+    return size(slice) <= budgetBytes;
   };
-  const size = (slice) => byteLength(batchScript({ ...base, ...slice }, jobOf(slice), fileKey));
   const items = [
     ...plan.glyphs.map((glyph) => ['glyph', glyph]),
-    ...plan.sets.flatMap((set) => set.variants.map((variant) => ['variant', variant, set])),
+    ...plan.sets.flatMap((set) => set.variants.flatMap((variant) => variantPieces(variant, (piece) => fits(set, piece)).map((piece) => ['variant', piece, set]))),
   ];
-  const empty = () => ({ glyphs: [], sets: [] });
-  const add = (slice, [kind, item, set]) => {
+  function add(slice, [kind, item, set]) {
     if (kind === 'glyph') {
       slice.glyphs.push(item);
       return;
@@ -289,10 +368,10 @@ export function planComponentBatches(spec, { exported, fileKey, budgetBytes = CO
       slice.sets.push(current);
     }
     current.variants.push(item);
-  };
+  }
   const tooLarge = (what) => fail('BATCH_ITEM_TOO_LARGE', `${what} exceeds the ${budgetBytes}-byte batch budget`);
   const slices = [];
-  let current = empty();
+  let current = emptySlice();
   let count = 0;
   for (const item of items) {
     const candidate = structuredClone(current);
@@ -306,20 +385,19 @@ export function planComponentBatches(spec, { exported, fileKey, budgetBytes = CO
     }
     if (count === 0) tooLarge(item[1].id);
     slices.push(current);
-    current = empty();
+    current = emptySlice();
     add(current, item);
     count = 1;
     if (size(current) > budgetBytes) tooLarge(item[1].id);
   }
   if (count) slices.push(current);
-  const orphanSlice = { ...empty(), expected: plan.expected };
-  const previewSlice = { ...empty(), preview: plan.preview };
+  const [orphanSlice, previewSlice] = closingSlices(plan);
   if (size(orphanSlice) > budgetBytes) tooLarge('the orphan check');
   if (size(previewSlice) > budgetBytes) tooLarge('the preview');
   slices.push(orphanSlice, previewSlice);
   return slices.map((slice, index) => {
     const job = jobOf(slice);
-    const script = batchScript({ ...base, batch: index + 1, total: slices.length, ...slice }, job, fileKey);
+    const script = batchScript({ specDigest, batch: index + 1, total: slices.length, page: GENERATED_PAGE, ...slice }, job, fileKey);
     return {
       batch: index + 1,
       job,

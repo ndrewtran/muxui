@@ -11,8 +11,8 @@
 //   node run-ci.mjs --setup             once per machine: the Playwright browsers and the consumer Node
 //
 // --jobs N sets the local pool size; --no-record skips the ledger and the proof commit.
-// No task is ever retried. Off CI every limit is localLimitMs of its CI limit, and Chromium is Playwright's headless
-// shell (MUXUI_CHROME_EXECUTABLE) unless one is already set.
+// No task is ever retried. Off CI every limit is localLimitMs of its CI limit. Chromium (MUXUI_CHROME_EXECUTABLE), unless
+// one is already set, is Playwright's headless shell off CI, and on CI the runner's Chrome in the `figma chrome` jobs only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -222,7 +222,8 @@ async function startStorybook(root, logFile, signal) {
 /**
  * Runs `tasks` at most `size` at a time, in order, with three constraints: tasks that share a `mutex` never overlap,
  * `ci-needs: docs-dist` tasks wait for the docs build task, and `ci-needs: storybook` tasks for the shared Storybook.
- * A task whose service failed is reported as failed without running. Resolves every result.
+ * A task whose service failed, or a Figma Chrome task without Chrome, is reported as failed without running. Resolves
+ * every result.
  */
 async function runPool(tasks, { size, root, logDir, shared, signal, onStart = () => {}, onEnd = () => {} }) {
   const results = [];
@@ -235,8 +236,10 @@ async function runPool(tasks, { size, root, logDir, shared, signal, onStart = ()
     if (task.needs.includes('docs-dist') && docsState === 'pending') return false;
     return true;
   };
+  // A Figma Chrome test skips without Chrome, which would pass vacuously.
   const blocked = (task) => (task.needs.includes('docs-dist') && docsState === 'failed' ? 'the docs build failed'
-    : task.needs.includes('storybook') && !shared.storybookUrl ? 'Storybook did not start' : null);
+    : task.needs.includes('storybook') && !shared.storybookUrl ? 'Storybook did not start'
+      : task.group === 'figma chrome' && !taskEnv(task, root, shared).MUXUI_CHROME_EXECUTABLE ? 'no Chrome found (run `pnpm verify --setup`, or set MUXUI_CHROME_EXECUTABLE), so its tests would skip' : null);
   await new Promise((finish) => {
     const pump = () => {
       while (running.size < size && !signal?.aborted) {
@@ -659,7 +662,7 @@ export function scopeLine(selection, tasks) {
   const others = selection.tasks.filter(leftToCi).length;
   const kind = !isChromiumOnly(selection, tasks) ? 'the tasks the change can affect'
     : others > 0 ? `every task on Chromium only, plus ${others} on Firefox and WebKit` : 'every task on Chromium only';
-  return `${kind} (scoped): ${selection.tasks.length} of ${tasks.length} tasks; GitHub CI runs every task on Chromium, Firefox and WebKit on the pull request`;
+  return `${kind} (scoped): ${selection.tasks.length} of ${tasks.length} tasks; GitHub CI runs every task but the figma chrome group on Chromium, Firefox and WebKit on the pull request`;
 }
 
 /**
@@ -692,9 +695,11 @@ export function flagProblem(values) {
 /** Pool size: half the cores, at most 9. */
 const defaultPool = () => Math.max(1, Math.min(9, Math.floor(availableParallelism() / 2)));
 // Heaviest first: the one-at-a-time Storybook chain and the browser engines start before the quick unit files.
-const order = ['docs build', 'storybook', 'storybook served', 'browser firefox', 'browser webkit', 'browser chromium', 'browser chromium-only', 'browser scale', 'browser scale docs'];
+// The local pool's start order, heaviest first. The Figma Chrome chain runs its files one at a time under one mutex
+// (about 17 minutes alone), so it starts first, beside the docs build.
+const order = ['figma chrome', 'docs build', 'storybook', 'storybook served', 'browser firefox', 'browser webkit', 'browser chromium', 'browser chromium-only', 'browser scale', 'browser scale docs'];
 const weight = (task) => { const index = order.findIndex((group) => task.group === group || task.group.startsWith(`${group} `)); return index < 0 ? order.length + (task.single ? 0 : 1) : index; };
-const heaviestFirst = (tasks) => [...tasks].sort((a, b) => weight(a) - weight(b));
+export const heaviestFirst = (tasks) => [...tasks].sort((a, b) => weight(a) - weight(b));
 
 /** The local order: each `exclusive` task alone first (a time budget or an import budget), then the pool. */
 async function runLocally(tasks, { root, logDir, size, signal }) {
@@ -716,6 +721,7 @@ async function runJob(name, signal) {
   const job = ciJobs().find((entry) => entry.name === name);
   if (!job) throw new Error(`no CI job named ${JSON.stringify(name)}; see --list`);
   if (job.tasks.length === 0) throw new Error(`CI job ${name} has no tasks`);
+  if (job.group === 'figma chrome') process.env.MUXUI_CHROME_EXECUTABLE ||= findChrome() ?? '';
   const logDir = join(process.env.RUNNER_TEMP || tmpdir(), 'run-ci-logs', name.replace(/[^\w.-]+/gu, '_'));
   const deadline = new AbortController();
   const timer = setTimeout(() => { say(`job deadline of ${seconds(job.deadlineMs)} reached`); deadline.abort('job deadline reached'); }, job.deadlineMs);
@@ -901,10 +907,10 @@ if (import.meta.main) {
   });
   // Only a CI job is handed a docs build (the downloaded one); every other run builds its own from the tree it tests.
   if (values.job === undefined) delete process.env.MUXUI_DOCS_DIST;
-  // The Figma measurement tests run only when a Chrome is named, which only the local run does: on a hosted runner the
-  // Button measurement took over 60 s even alone among them (runs 48939775858 and 48952869643), so CI skips them until
-  // the generator gives them CI jobs of their own. Every browser test finds its Chrome itself.
-  if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= newestHeadlessShell() ?? '';
+  // Every browser test finds its Chrome itself; the Figma measurement tests run only when one is named, which the local
+  // run does (the cached headless shell, else any Chrome) and CI only in their own jobs (FIGMA_CHROME_IN_CI in
+  // ci-jobs.mjs, see runJob).
+  if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= newestHeadlessShell() ?? findChrome() ?? '';
   if (!process.env.MUXUI_CHROME_EXECUTABLE) delete process.env.MUXUI_CHROME_EXECUTABLE;
   const size = values.jobs !== undefined ? Number(values.jobs) : defaultPool();
   let ok = true;
