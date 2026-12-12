@@ -11,9 +11,9 @@
  * default modes), sizing, and width and height within 1 px; per layer, the
  * variables and styles bound to fills, strokes, spacing, padding, radii,
  * sizes and text; every part property the mode audit finds inconsistent
- * across the four measured modes in the default variant or the set's sample
- * (`sampleVariants`); and every painted field the default variant leaves
- * unbound. Layers inside instances, the instances themselves and effects are
+ * across the four measured modes in the default variant or the set's capped
+ * sample (`auditVariants`); and every painted field the default variant
+ * leaves unbound. Layers inside instances, the instances themselves and effects are
  * not compared.
  */
 import { readFile } from 'node:fs/promises';
@@ -258,9 +258,37 @@ export function auditEntries({ measurement, inconsistencies, spec }) {
   return [...new Map(entries.map((entry) => [JSON.stringify(entry), entry])).values()];
 }
 
+/** Sampled variants the mode audit measures beside each set's default variant. */
+export const AUDIT_SAMPLE_LIMIT = 8;
+
 /**
- * Measure each resolved set's default variant and its sample
- * (`sampleVariants`) in every mode, describe the default variant as
+ * The variants the mode audit measures for a set: its default variant, then
+ * at most `limit` of its sample (`sampleVariants`), taken in turn from each
+ * group of sampled variants that share a state and the axes they change from
+ * the sample's base, so the cap spreads over states and axes. The CLI's
+ * `report` audits every variant.
+ */
+export function auditVariants(resolved, limit = AUDIT_SAMPLE_LIMIT) {
+  const sample = sampleVariants(resolved).variants.filter(({ key }) => key !== resolved.defaultVariant.key);
+  const base = resolved.defaultVariant.axes;
+  const groups = new Map();
+  for (const variant of sample) {
+    const changed = Object.keys(base).filter((axis) => variant.axes[axis] !== base[axis]).join();
+    const group = JSON.stringify([variant.state ?? null, changed]);
+    groups.set(group, [...(groups.get(group) ?? []), variant]);
+  }
+  const picked = [];
+  for (let round = 0; picked.length < Math.min(limit, sample.length); round += 1) {
+    for (const members of groups.values()) if (round < members.length && picked.length < limit) picked.push(members[round]);
+  }
+  // Measured in the sample's order.
+  const keys = new Set(picked.map(({ key }) => key));
+  return [resolved.defaultVariant, ...sample.filter(({ key }) => keys.has(key))];
+}
+
+/**
+ * Measure each resolved set's default variant and its capped sample
+ * (`auditVariants`) in every mode, describe the default variant as
  * `valuesFromSpec` does (layout and bindings in Figma's default modes), and
  * add the set's `audit` entries: each part property the mode audit finds
  * inconsistent in any measured variant, with its value per mode, and each
@@ -276,11 +304,8 @@ export async function defaultVariantValues(resolvedSets) {
     const properties = (resolved.anatomy.properties ?? []).filter(({ type, part }) => type !== 'TEXT' || partPresent(resolved.anatomy.parts.find(({ id }) => id === part), variant));
     return { ...resolved, anatomy: { ...resolved.anatomy, properties, preview: [] }, variants: [variant] };
   });
-  // The mode audit also reads the sample, so a pin on a state other than the default one is checked.
-  const audited = resolvedSets.map((resolved, index) => ({
-    ...sets[index],
-    variants: [resolved.defaultVariant, ...sampleVariants(resolved).variants.filter(({ key }) => key !== resolved.defaultVariant.key)],
-  }));
+  // The mode audit also reads a capped sample, so a pin on a state other than the default one is checked.
+  const audited = resolvedSets.map((resolved, index) => ({ ...sets[index], variants: auditVariants(resolved) }));
   const measurements = await measureFamilies(audited, { isolate: true });
   const { source } = await loadTokenSource();
   const exported = compileFigmaExport({ source });
@@ -308,7 +333,9 @@ export async function defaultVariantValues(resolvedSets) {
  * be measured or compiled),
  * `remaining` (differences no exception excuses) and `unused` (the family's
  * value exceptions that excuse nothing; checked only when the family
- * measured, so a measuring failure is not hidden behind its pins).
+ * measured, so a measuring failure is not hidden behind its pins). A
+ * `modeConsistency` pin may pin a variant outside the audit's sample, so the
+ * full compile, not value parity, finds the unused ones (`unusedModePins`).
  */
 export async function valueParity(resolvedSets, snapshot, exceptions = LIBRARY_EXCEPTIONS) {
   const families = [...new Set(resolvedSets.map(({ family }) => family))].sort();
@@ -322,7 +349,7 @@ export function familyParity({ plan, failures, families, snapshot, exceptions = 
     const own = differences.filter((difference) => difference.family === family);
     const { remaining, unused } = applyExceptions(own, exceptions.filter((exception) => exception.family === family && isValueField(exception.field)));
     const failed = [...failures[family] ?? []];
-    return [family, { failures: failed, remaining, unused: failed.length ? [] : unused }];
+    return [family, { failures: failed, remaining, unused: failed.length ? [] : unused.filter(({ field }) => !field.startsWith('modeConsistency:')) }];
   }));
 }
 

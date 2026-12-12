@@ -651,20 +651,25 @@ function summarizeCoverage(entries) {
 function applyModePins(measurements, refusals, resolvedSets, exceptions) {
   const sets = new Map(resolvedSets.map((resolved) => [resolved.key, resolved]));
   const pinned = new Map();
+  const used = new Set();
   const unpinned = refusals.filter(({ family: setKey, variant, part, property }) => {
     const resolved = sets.get(setKey);
     const measurement = measurements.find(({ family }) => family === setKey);
     const byMode = measurement.variants.find(({ key }) => key === variant).parts[part].properties[property];
     const field = `modeConsistency:${part}.${property}`;
     const generator = JSON.stringify(Object.fromEntries(measurement.modes.map((mode) => [mode, pinnedValue(byMode[mode])])));
-    const pin = resolved && exceptions.some((exception) => exception.family === resolved.family && exception.set === resolved.name && exception.field === field
+    const pin = resolved && exceptions.find((exception) => exception.family === resolved.family && exception.set === resolved.name && exception.field === field
       && (exception.library ?? null) === null && JSON.stringify(exception.generator ?? null) === generator);
-    if (pin) pinned.set(JSON.stringify([setKey, variant, part, property]), field);
+    if (pin) {
+      used.add(pin);
+      pinned.set(JSON.stringify([setKey, variant, part, property]), field);
+    }
     return !pin;
   });
-  if (!pinned.size) return { measurements, unpinned };
+  if (!pinned.size) return { measurements, unpinned, used };
   return {
     unpinned,
+    used,
     measurements: measurements.map((measurement) => (measurement.error ? measurement : {
       ...measurement,
       variants: measurement.variants.map((variant) => ({
@@ -729,6 +734,18 @@ export function compileComponentSpec({ resolvedSets, measurements, source, expor
     coverage,
   };
   return { ...body, provenance: { ...body.provenance, specDigest: canonicalDigest(body) } };
+}
+
+/**
+ * The `modeConsistency` exceptions of the compiled families (`resolvedSets`)
+ * that pin no refusal of their four-mode measurements: value parity audits
+ * only a sample of variants, so the full compile finds these.
+ */
+export function unusedModePins({ resolvedSets, measurements, source, exported = compileFigmaExport({ source }), exceptions = LIBRARY_EXCEPTIONS }) {
+  const { measurements: unified, refusals } = unifyModes(measurements, { source, exported });
+  const { used } = applyModePins(unified, refusals, resolvedSets, exceptions);
+  const families = new Set(resolvedSets.map(({ family }) => family));
+  return exceptions.filter((exception) => families.has(exception.family) && exception.field.startsWith('modeConsistency:') && !used.has(exception));
 }
 
 /** Painted colours that are not bound to a variable or style and have no documented reason. */

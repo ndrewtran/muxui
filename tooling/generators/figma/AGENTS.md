@@ -15,8 +15,8 @@ anatomy records, the comparison with the library and the transport.
   `test/value-parity-<group>.test.mjs` (one per record group, sharded by
   family) measures each set's default variant and compares its root layout
   and every own layer's bound variables with the snapshot's
-  (`src/library-values.mjs`); its mode audit also reads the set's sample of
-  variants. A difference stands only through
+  (`src/library-values.mjs`); its mode audit also reads up to eight of the
+  set's sampled variants (`auditVariants`). A difference stands only through
   `src/library-exceptions/<group>.mjs` (family, field, set, the exact
   `library` and `generator` values, reason, follow-up issue); that will be,
   once `PARITY_ENFORCED` and `VALUE_PARITY_ENFORCED` are on, the only way
@@ -25,7 +25,9 @@ anatomy records, the comparison with the library and the transport.
   A `modeConsistency` pin also governs the compile: a property that differs
   by mode where no one variable carries every mode's token binds its default
   mode's value, with a coverage note naming the pin; unpinned, `report`,
-  `plan` and `batch` fail.
+  `plan` and `batch` fail. Value parity's mode audit reads each set's
+  default variant and at most eight sampled variants, so those commands, not
+  value parity, also fail a `modeConsistency` pin that pins nothing.
 - The snapshot is public: no node ids, file key or sample text. The reducer
   copies layout, bindings and mode summaries from explicit field lists and
   throws on any other field; add a field only if it carries no text, id or

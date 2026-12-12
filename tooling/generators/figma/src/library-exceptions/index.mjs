@@ -13,7 +13,9 @@
  * difference; an exception stops matching once either value changes, and an
  * exception that excuses nothing fails. A `modeConsistency` exception also
  * lets the compile bind the default mode's value where no one variable
- * carries every mode (see `compileComponentSpec`).
+ * carries every mode (see `compileComponentSpec`); it may pin a variant value
+ * parity does not sample, so the CLI's full compile, not value parity, fails
+ * one that pins nothing (`unusedModePins`).
  *
  * Exceptions are discovered like records: every `<group>.mjs` in this folder
  * default-exports a frozen list for one group of `groups.mjs`, and holds only

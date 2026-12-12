@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { exceptionProblems } from '../src/library-exceptions/index.mjs';
-import { auditEntries, auditModes, compareValues, familyParity, shardItems, valuesFromSpec } from '../src/library-values.mjs';
+import { AUDIT_SAMPLE_LIMIT, auditEntries, auditModes, auditVariants, compareValues, familyParity, shardItems, valuesFromSpec } from '../src/library-values.mjs';
 import { DEFAULT_MODE, MODES, loadTokenSource } from '../src/measure.mjs';
-import { RENDERED_SIZE } from '../src/spec.mjs';
+import { RENDERED_SIZE, unusedModePins } from '../src/spec.mjs';
 
 const { source } = await loadTokenSource();
 const exported = compileFigmaExport({ source });
@@ -99,6 +99,30 @@ test('the mode audit reports what unifyModes refuses, and unbound fields, pinned
   const pin = { family: 'list-box', field: 'modeConsistency:item-1.background-color', library: null, generator: audit[0].generator, reason: 'No library variable has these colours per mode.', issue: 534 };
   assert.deepEqual(exceptionProblems([{ ...pin, set: 'ListBox' }]), []);
   assert.deepEqual(exceptionProblems([pin]), ['exception 0 (list-box modeConsistency:item-1.background-color): modeConsistency:item-1.background-color needs a set']);
+  // A mode pin value parity leaves unused may pin a variant outside its sample: the full compile judges it.
+  const stalePin = { ...pin, set: 'ListBox', field: 'modeConsistency:item-2.background-color' };
+  const parity = familyParity({ plan: { families: { 'list-box': [] } }, failures: {}, families: ['list-box'], snapshot: { families: {} }, exceptions: [stalePin] });
+  assert.deepEqual(parity['list-box'].unused, []);
+  const resolvedSets = [{ key: 'list-box', family: 'list-box', name: 'ListBox' }];
+  assert.deepEqual(unusedModePins({ resolvedSets, measurements: [measurement], source, exported, exceptions: [{ ...pin, set: 'ListBox' }, stalePin] }), [stalePin]);
+});
+
+test('the mode audit measures the default variant and a capped sample spread over states and axes', () => {
+  const variants = [];
+  for (const size of ['sm', 'md', 'lg']) for (const tone of ['a', 'b', 'c', 'd']) for (const state of ['idle', 'hovered', 'pressed', 'disabled']) {
+    variants.push({ key: `size=${size},tone=${tone},state=${state}`, axes: { size, tone }, state, effect: { pseudo: [], attributes: [], parts: [] } });
+  }
+  const resolved = { anatomy: { rest: 'idle' }, variants, defaultVariant: variants[0] };
+  // The sample beside the default: three more states of the base, two sizes and three tones at rest, and a diagonal of three states.
+  assert.equal(auditVariants(resolved, 20).length, 12);
+  // Capped, one from each state and changed-axes group: every state, and both axes at rest.
+  assert.deepEqual(auditVariants(resolved).map(({ key }) => key), [
+    'size=sm,tone=a,state=idle',
+    'size=sm,tone=a,state=hovered', 'size=sm,tone=a,state=pressed', 'size=sm,tone=a,state=disabled',
+    'size=sm,tone=b,state=idle', 'size=sm,tone=b,state=hovered', 'size=sm,tone=c,state=pressed', 'size=sm,tone=d,state=disabled',
+    'size=md,tone=a,state=idle',
+  ]);
+  assert.equal(AUDIT_SAMPLE_LIMIT, 8);
 });
 
 test('a group file\'s shards split its sorted families between them', () => {
