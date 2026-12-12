@@ -431,23 +431,24 @@
 }
 
 
-/* The indicator's width, border included, and the gap, so the text starts under the label's. */
+/* The indicator's width, border included, and the button's gap, so the text starts under the label's. */
 .muxui-checkbox-field__description,
 .muxui-checkbox-field__error {
-  margin-left: calc(1.25rem + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1.25rem + var(--muxui-semantic-layout-inset-tiny));
 }
 
 .muxui-checkbox-field--sm .muxui-checkbox-field__description,
 .muxui-checkbox-field--sm .muxui-checkbox-field__error {
-  margin-left: calc(1rem + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1rem + var(--muxui-semantic-layout-inset-tiny));
 }
 
 
 
+/* 8px, so the 4px focus ring around the indicator stays 4px clear of the label. */
 .muxui-checkbox-field__button {
   display: inline-flex;
   align-items: center;
-  gap: var(--muxui-semantic-layout-control-gap);
+  gap: var(--muxui-semantic-layout-inset-tiny);
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
   cursor: pointer;
   outline: none;
@@ -2305,23 +2306,24 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 
-/* The indicator's width, border included, and the gap, so the text starts under the label's. */
+/* The indicator's width, border included, and the button's gap, so the text starts under the label's. */
 .muxui-radio-field__description,
 .muxui-radio-field__error {
-  margin-left: calc(1.25rem + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(1.25rem + var(--muxui-semantic-layout-inset-tiny));
 }
 
 .muxui-radio-field--sm .muxui-radio-field__description,
 .muxui-radio-field--sm .muxui-radio-field__error {
-  margin-left: calc(var(--muxui-semantic-layout-icon-size) + var(--muxui-semantic-layout-control-gap));
+  margin-left: calc(var(--muxui-semantic-layout-icon-size) + var(--muxui-semantic-layout-inset-tiny));
 }
 
 
 
+/* 8px, so the 4px focus ring around the indicator stays 4px clear of the label. */
 .muxui-radio-field__button {
   display: inline-flex;
   align-items: center;
-  gap: var(--muxui-semantic-layout-control-gap);
+  gap: var(--muxui-semantic-layout-inset-tiny);
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
   cursor: pointer;
   outline: none;

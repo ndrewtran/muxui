@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
-// Cross-engine proof that a CheckboxField's or RadioField's indicator is exactly its size, border included, and that its
-// description starts where its label text starts, at every size and at 1x and 2x. WebKit at 2x draws the 1.5px border at
-// its full width, which once left the description 1px left of the label.
+// Cross-engine proof that a CheckboxField's or RadioField's indicator is exactly its size, border included, that its label
+// text starts 8px after it, and that its description starts exactly under the label, at every size and at 1x and 2x.
+// WebKit at 2x draws the 1.5px border at its full width, which once left the description 1px left of the label. The
+// keyboard focus ring around the indicator stays at least 4px clear of the label.
 
 const entry = `
 import React from 'react';
@@ -47,6 +48,7 @@ after(async () => {
 });
 
 const indicatorSizes = { sm: 16, md: 20, lg: 20 };
+const labelGap = 8;
 
 for (const engine of browserEngines()) {
   test(`CheckboxField and RadioField descriptions start under their label text in ${engine}`, { timeout: 120_000 }, async () => {
@@ -70,19 +72,37 @@ for (const engine of browserEngines()) {
               name: field.dataset.case,
               width: indicator.width,
               height: indicator.height,
+              right: indicator.right,
               label: textLeft(field.querySelector('.label')),
               description: textLeft(field.querySelector('[class$="-field__description"]')),
             };
           });
         });
         assert.equal(cases.length, 6);
-        for (const { name, width, height, label, description } of cases) {
+        for (const { name, width, height, right, label, description } of cases) {
           const at = `${name} at ${deviceScaleFactor}x`;
           const size = indicatorSizes[name.split('-')[1]];
           assert.equal(width, size, `${at}: indicator is ${width}px wide`);
           assert.equal(height, size, `${at}: indicator is ${height}px tall`);
+          assert.equal(label - right, labelGap, `${at}: label text starts ${label - right}px after the indicator`);
           assert.equal(description, label, `${at}: label text starts at ${label}px, description at ${description}px`);
         }
+
+        // Tab twice reaches the md checkbox; its ring is the widest box-shadow spread around the indicator.
+        await tab.keyboard.press('Tab');
+        await tab.keyboard.press('Tab');
+        await tab.waitForSelector('[data-case="checkbox-md"] [data-muxui-state-focus-visible]');
+        const clearance = await tab.evaluate(() => {
+          const field = document.querySelector('[data-case="checkbox-md"]');
+          const indicator = field.querySelector('.muxui-checkbox-field__indicator');
+          const lengths = [...getComputedStyle(indicator).boxShadow.matchAll(/(-?[\d.]+)px/g)].map((match) => Number(match[1]));
+          // No shadow gives NaN, which fails the assertion below.
+          const spread = Math.max(...lengths.filter((_, index) => index % 4 === 3)) || Number.NaN;
+          const range = document.createRange();
+          range.selectNodeContents(field.querySelector('.label'));
+          return range.getClientRects()[0].left - (indicator.getBoundingClientRect().right + spread);
+        });
+        assert.ok(clearance >= 4, `checkbox-md at ${deviceScaleFactor}x: the focus ring ends ${clearance}px before the label`);
         await tab.close();
       }
     } finally {
