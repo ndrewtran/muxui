@@ -214,6 +214,11 @@ export async function applierNodes(figma, payload) {
       if (conflicts.has(childId)) continue;
       var child = nodes.get(childId);
       var created = false;
+      // A stub is built by another script of the variant; it keeps its place, and an absolute one is placed again.
+      if (childSpec.stub) {
+        if (child && childSpec.layout && child.parent.id === node.id) placed.push([child, childSpec]);
+        continue;
+      }
       try {
         if (child && child.type !== nodeType(childSpec)) {
           error(childId, 'existing ' + child.type + ' should be a ' + nodeType(childSpec) + '; left unchanged. Delete it by hand and rerun.');
@@ -263,20 +268,20 @@ export async function applierNodes(figma, payload) {
     var setConflict = !standalone && conflicts.has(setSpec.id);
     // Find or create each component, empty and named, so a new set can be combined first.
     var ready = [];
-    var fresh = [];
     for (var i = 0; i < setSpec.variants.length; i += 1) {
       var variantSpec = setSpec.variants[i];
       if (conflicts.has(variantSpec.id)) continue;
       var variant = nodes.get(variantSpec.id);
-      if (!variant) {
+      var made = !variant;
+      if (made) {
         variant = figma.createComponent();
         page.appendChild(variant);
         variant.name = standalone ? GENERATED + setSpec.name : variantSpec.name;
         tag(variant, variantSpec.id);
         nodes.set(variantSpec.id, variant);
-        fresh.push(variant);
       }
-      ready.push([variant, variantSpec, fresh.indexOf(variant) >= 0]);
+      // A variant split across pieces arrives more than once; only its first piece created it.
+      ready.push([variant, variantSpec, made]);
     }
     if (!standalone && !setConflict) {
       try {

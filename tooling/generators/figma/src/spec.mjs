@@ -29,12 +29,17 @@ const FONT_STYLES = Object.freeze({
   100: 'Thin', 200: 'Extra Light', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semi Bold', 700: 'Bold', 800: 'Extra Bold', 900: 'Black',
 });
 
-/** Reasons a painted colour may stay literal, by `<set key>.<part>.<field>`. Anything else fails binding coverage. */
+/**
+ * Reasons a painted field may stay unbound, by `<set key>.<part>.<field>`:
+ * `fills`, `strokes`, `text.fills`, `glyph.strokes`, `overlay` (a background
+ * image) or `effects` (a shadow colour). A documented field is reported
+ * `literal` with its reason; any other unbound paint fails binding coverage.
+ */
 const PRESET_SWATCH = 'a theme preset\'s sample colour, passed inline';
-const LITERAL_PAINT_REASONS = Object.freeze(Object.fromEntries([
-  ...Array.from({ length: 8 }, (_, index) => `theme-picker.standard-${index + 1}-swatch.fills`),
-  ...Array.from({ length: 7 }, (_, index) => `theme-picker.monochrome-${index + 1}-swatch.fills`),
-].map((key) => [key, PRESET_SWATCH])));
+const UNBOUND_PAINT_REASONS = Object.freeze(Object.fromEntries([
+  ...Array.from({ length: 8 }, (_, index) => [`theme-picker.standard-${index + 1}-swatch.fills`, PRESET_SWATCH]),
+  ...Array.from({ length: 7 }, (_, index) => [`theme-picker.monochrome-${index + 1}-swatch.fills`, PRESET_SWATCH]),
+]));
 
 /** The layer field each component property type references. */
 const REFERENCE_FIELDS = Object.freeze({ TEXT: 'characters', BOOLEAN: 'visible', INSTANCE_SWAP: 'mainComponent', SLOT: 'slotContentId' });
@@ -62,14 +67,12 @@ function round(value) {
 }
 
 /**
- * A bound FLOAT's pixels in the default mode: a dimension token's value, or
- * 0 for a variable the token graph has no value for (the tests' stand-ins).
+ * A bound FLOAT's value in the default mode, in pixels for a dimension, or 0
+ * for a variable the token graph has no numeric value for (the tests' stand-ins).
  */
 function tokenPx(tokens, id) {
   const token = tokens.graph.tokens[id];
-  if (!token) return 0;
-  if (token.type !== 'dimension') throw new Error(`MUXUI_FIGMA_COMPONENTS_BINDING_TYPE: ${id} is not a dimension token`);
-  return round(token.relative ? token.relative.value * ROOT_FONT_SIZE_PX : Number(token.value));
+  return round(token?.relative ? token.relative.value * ROOT_FONT_SIZE_PX : Number(token?.value) || 0);
 }
 
 // Pixels for a CSS length literal, or undefined when it is not a fixed length.
@@ -103,6 +106,11 @@ function compileSet(resolved, measured, tokens) {
   const { key, anatomy, axes, states, variants } = resolved;
   const coverage = [];
   const note = (part, field, status, reason, value) => coverage.push({ part, field, status, reason, ...(value === undefined ? {} : { value }) });
+  // An unbound paint, unless the table documents why it stays so.
+  const unbound = (part, field, reason, value) => {
+    const documented = UNBOUND_PAINT_REASONS[`${key}.${part}.${field.replace(/\[\d+\]$/u, '')}`];
+    note(part, field, documented ? 'literal' : 'unbound', documented ?? reason, value);
+  };
   const variable = (part, field, token, type) => {
     if (tokens.variableTypes.get(token) !== type) {
       throw new Error(`MUXUI_FIGMA_COMPONENTS_BINDING_TYPE: ${key} ${part} ${field} resolves to ${token}, which is not a ${type} variable`);
@@ -206,12 +214,11 @@ function compileSet(resolved, measured, tokens) {
       if (isTransparent(measuredValue)) return [];
       if (measuredValue.kind === 'none' || measuredValue.kind === 'outside') {
         if (background) return [];
-        note(part, field, 'unbound', measuredValue.kind === 'none' ? 'No colour declaration resolves for this painted field.' : 'The colour comes from outside the component instance.', measuredValue.rule);
+        unbound(part, field, measuredValue.kind === 'none' ? 'No colour declaration resolves for this painted field.' : 'The colour comes from outside the component instance.', measuredValue.rule);
         return [];
       }
-      const reason = LITERAL_PAINT_REASONS[`${key}.${part}.${field}`];
       const color = parseRgba(measuredValue.computed);
-      note(part, field, reason ? 'literal' : 'unbound', reason ?? `Painted colour ${measuredValue.value ?? measuredValue.kind} has no token.`, measuredValue.value);
+      unbound(part, field, `Painted colour ${measuredValue.value ?? measuredValue.kind} has no token.`, measuredValue.value);
       return color ? [{ color }] : [];
     };
 
@@ -242,7 +249,7 @@ function compileSet(resolved, measured, tokens) {
             note(part, `${field}.alpha`, 'lossy', `A bound effect colour takes the variable's alpha; the ${layer.color.percent}% color-mix alpha is not kept.`, `${layer.color.percent}%`);
             color = { token: layer.color.token };
           } else {
-            note(part, field, 'unbound', 'Shadow colour has no token.', layer.color.value);
+            unbound(part, field, 'Shadow colour has no token.', layer.color.value);
             color = { color: parseRgba(layer.color.value) ?? { r: 0, g: 0, b: 0, a: 1 } };
           }
           if (layer.lengths.some((length) => lengthPx(length) !== 0)) note(part, `${field}.geometry`, 'literal', 'CSS declares literal shadow offsets, blur, and spread.', layer.lengths.join(' '));
@@ -414,7 +421,7 @@ function compileSet(resolved, measured, tokens) {
         // A plain token overlay paints at full opacity; a color-mix one at its percent.
         if (image.kind === 'overlay' && image.paint.kind === 'token') overlays.push({ token: variable(id, 'overlay', image.paint.token, 'COLOR').token, opacity: 1, mixed: false });
         else if (image.kind === 'overlay') paint(id, 'overlay', image, overlays);
-        else if (!(image.kind === 'literal' && image.value === 'none') && image.kind !== 'none') note(id, 'overlay', 'unbound', 'Background image is not a single-colour overlay.', image.value);
+        else if (!(image.kind === 'literal' && image.value === 'none') && image.kind !== 'none') unbound(id, 'overlay', 'Background image is not a single-colour overlay.', image.value);
       }
       if (has('stroke')) {
         const stroke = strokeOf(id, id);

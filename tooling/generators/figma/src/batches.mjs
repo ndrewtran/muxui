@@ -261,6 +261,42 @@ export function figmaPlan(spec, exported) {
   };
 }
 
+/**
+ * A variant whose script would pass the budget, as several copies of it that
+ * each build part of its tree: every copy holds the path from the root down
+ * to the parts it builds, and stands in for the rest with stubs (`{ part,
+ * stub: true }`, with the layout of an absolute part), which the applier
+ * keeps in order and places but does not build. A variant that fits, or a
+ * part with no children to split off, is returned whole.
+ */
+export function variantPieces(variant, fits) {
+  if (fits(variant)) return [variant];
+  const stub = (node) => ({ part: node.part, stub: true, ...(node.layout?.positioning === 'ABSOLUTE' ? { layout: node.layout } : {}) });
+  const split = (node, wrap) => {
+    const kids = node.children ?? [];
+    const piece = (built) => wrap({ ...node, children: kids.map((kid, index) => (built.has(index) ? kid : stub(kid))) });
+    if (!kids.length) return [wrap(node)];
+    const pieces = [];
+    let built = new Set();
+    kids.forEach((kid, index) => {
+      const more = new Set([...built, index]);
+      if (fits(piece(more))) {
+        built = more;
+        return;
+      }
+      if (built.size) pieces.push(piece(built));
+      built = new Set([index]);
+      if (fits(piece(built))) return;
+      // Too large alone: its own children are split off, beside stubs of its siblings.
+      built = new Set();
+      pieces.push(...split(kid, (part) => wrap({ ...node, children: kids.map((other, at) => (at === index ? part : stub(other))) })));
+    });
+    if (built.size) pieces.push(piece(built));
+    return pieces;
+  };
+  return split(variant.node, (node) => ({ ...variant, node }));
+}
+
 function batchScript(payload, job, fileKey) {
   const { defs, value: sets } = internSubtrees(payload.sets);
   return [
@@ -295,12 +331,17 @@ export function planComponentBatches(spec, { exported, fileKey, budgetBytes = CO
     return slice.sets.some((set) => set.componentProperties) ? 'variants+properties' : 'variants';
   };
   const size = (slice) => byteLength(batchScript({ ...base, ...slice }, jobOf(slice), fileKey));
+  const empty = () => ({ glyphs: [], sets: [] });
+  const fits = (set, variant) => {
+    const slice = empty();
+    add(slice, ['variant', variant, set]);
+    return size(slice) <= budgetBytes;
+  };
   const items = [
     ...plan.glyphs.map((glyph) => ['glyph', glyph]),
-    ...plan.sets.flatMap((set) => set.variants.map((variant) => ['variant', variant, set])),
+    ...plan.sets.flatMap((set) => set.variants.flatMap((variant) => variantPieces(variant, (piece) => fits(set, piece)).map((piece) => ['variant', piece, set]))),
   ];
-  const empty = () => ({ glyphs: [], sets: [] });
-  const add = (slice, [kind, item, set]) => {
+  function add(slice, [kind, item, set]) {
     if (kind === 'glyph') {
       slice.glyphs.push(item);
       return;
@@ -312,7 +353,7 @@ export function planComponentBatches(spec, { exported, fileKey, budgetBytes = CO
       slice.sets.push(current);
     }
     current.variants.push(item);
-  };
+  }
   const tooLarge = (what) => fail('BATCH_ITEM_TOO_LARGE', `${what} exceeds the ${budgetBytes}-byte batch budget`);
   const slices = [];
   let current = empty();

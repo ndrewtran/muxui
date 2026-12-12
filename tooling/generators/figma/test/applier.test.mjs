@@ -468,3 +468,37 @@ test('a glyph instance draws its own stroke where React sets one, scaled like th
   const again = await applyAll(figma, plan);
   assert.deepEqual([again.created, again.updated, state.writes], [0, 0, writes]);
 });
+
+test('a variant over the budget is built by several scripts into the same tree, and a rerun writes nothing', async () => {
+  const whole = planFor(spec);
+  // The smallest budget the plan accepts: below the largest variant's whole script, so it is split.
+  let [low, high] = [1, Math.max(...whole.map(({ bytes }) => bytes))];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    try {
+      planFor(spec, { budgetBytes: middle });
+      high = middle;
+    } catch {
+      low = middle + 1;
+    }
+  }
+  const split = planFor(spec, { budgetBytes: low });
+  assert.ok(split.every(({ bytes }) => bytes <= low));
+  assert.ok(split.some(({ script }) => script.includes('"stub":true')));
+  const tree = (node) => ({
+    tag: node.getSharedPluginData('muxui', 'id'), type: node.type, name: node.name,
+    ...Object.fromEntries(['x', 'y', 'width', 'height', 'fills', 'strokes', 'effects', 'opacity', 'layoutMode', 'layoutPositioning', 'characters', 'boundVariables'].map((field) => [field, node[field]])),
+    children: node.children.filter((child) => child.getSharedPluginData('muxui', 'id')).map(tree),
+  });
+  const build = async (plan) => {
+    const { figma, state, pages } = createFakeFigma(source);
+    const first = await applyAll(figma, plan);
+    assert.deepEqual([first.errors, first.orphans], [[], []]);
+    const writes = state.writes;
+    const again = await applyAll(figma, plan);
+    assert.deepEqual([again.created, again.updated, again.errors, state.writes], [0, 0, [], writes]);
+    const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
+    return page.children.filter(({ type }) => type !== 'FRAME').map(tree);
+  };
+  assert.deepEqual(JSON.parse(JSON.stringify(await build(split)).replace(/"(?:VARIABLE|[A-Z_]+):\d+"/gu, '"id"')), JSON.parse(JSON.stringify(await build(whole)).replace(/"(?:VARIABLE|[A-Z_]+):\d+"/gu, '"id"')));
+});

@@ -30,8 +30,11 @@ test('the records apply in the fake Figma without errors and rerun unchanged', a
   assert.deepEqual(page.children.filter(({ name }) => !name.startsWith('.Generated/')).map(({ name }) => name), []);
   const sets = page.children.filter(({ type }) => type === 'COMPONENT_SET');
   // Every set is built once; the applier builds the sets a set instances first (Button before Banner), so not in spec order.
+  // A set without variant properties is a standalone component (PreviewTrigger).
   const byName = (rows) => [...rows].sort(([left], [right]) => (left < right ? -1 : 1));
-  assert.deepEqual(byName(sets.map(({ name, children }) => [name, children.length])), byName(spec.families.map(({ name, variants }) => [`.Generated/${name}`, variants.length])));
+  assert.deepEqual(byName(sets.map(({ name, children }) => [name, children.length])), byName(spec.families.filter(({ properties }) => properties.length).map(({ name, variants }) => [`.Generated/${name}`, variants.length])));
+  const standalone = page.children.filter(({ type, name }) => type === 'COMPONENT' && !name.startsWith('.Generated/Lucide/')).map(({ name }) => name);
+  assert.deepEqual(standalone, spec.families.filter(({ properties }) => !properties.length).map(({ name }) => `.Generated/${name}`));
   const position = new Map(sets.map((set, index) => [set, index]));
   const dependencies = sets.flatMap((set, index) => set.findAll(({ type }) => type === 'INSTANCE')
     .map((instance) => instance.mainComponent.parent)
@@ -41,5 +44,5 @@ test('the records apply in the fake Figma without errors and rerun unchanged', a
   assert.deepEqual(dependencies.filter(([, , before]) => !before), []);
   const writes = state.writes;
   const second = await applyAll(figma, plan);
-  assert.deepEqual([second.created, second.updated, second.errors, second.orphans, state.writes], [0, 0, [], [], writes]);
+  assert.deepEqual([second.created, second.updated, second.updatedIds, second.errors, second.orphans, state.writes], [0, 0, [], [], [], writes]);
 });

@@ -13,7 +13,7 @@
  * a new node ID, instances and their sublayers read their main component's
  * plugin data until they set their own (probed in Figma, October 2026),
  * resize() fixes both auto-layout axes and moves or stretches children by
- * their constraints, `rotation` reads back from -180 to 180 degrees (the
+ * their constraints (a stretched child's own children following theirs), `rotation` reads back from -180 to 180 degrees (the
  * Plugin API documentation), and `figma.fileKey` is the file's key.
  * `figma.root` carries the sandbox marker (`muxui` / `sandbox` = `1`) unless
  * `options.sandbox` is false. Writes of the run lock (`muxui` / `lock`) are
@@ -169,14 +169,21 @@ export function createFakeFigma(source, options = {}) {
       findAll,
       resize(width, height) {
         write();
-        // Children follow their constraints, as in Figma.
-        const grow = { horizontal: ['x', 'width', width - target.width], vertical: ['y', 'height', height - target.height] };
-        for (const child of target.children) {
-          for (const [axis, [position, size, delta]] of Object.entries(grow)) {
-            if (child.constraints?.[axis] === 'STRETCH') child.raw[size] += delta;
-            if (child.constraints?.[axis] === 'MAX') child.raw[position] += delta;
+        // Children follow their constraints, as in Figma, and a stretched child's children follow theirs.
+        const follow = (parent, deltas) => {
+          for (const child of parent.children) {
+            const own = { horizontal: 0, vertical: 0 };
+            for (const [axis, [position, size]] of Object.entries({ horizontal: ['x', 'width'], vertical: ['y', 'height'] })) {
+              if (child.constraints?.[axis] === 'STRETCH') {
+                child.raw[size] += deltas[axis];
+                own[axis] = deltas[axis];
+              }
+              if (child.constraints?.[axis] === 'MAX') child.raw[position] += deltas[axis];
+            }
+            if (own.horizontal || own.vertical) follow(child, own);
           }
-        }
+        };
+        follow(target, { horizontal: width - target.width, vertical: height - target.height });
         target.width = width;
         target.height = height;
         if (target.layoutMode !== 'NONE') Object.assign(target, { layoutSizingHorizontal: 'FIXED', layoutSizingVertical: 'FIXED' });
