@@ -111,6 +111,45 @@ export function unifyModes(measurements, { source, exported = undefined }) {
     return matches.filter(({ ref }) => !aliased.has(ref));
   };
 
+  // Opacity stand-ins (`component/taggroup/opacity/...`) with their percent per mode.
+  const opacityVariables = FIGMA_STAND_INS
+    .filter(([collection, , type, scopes, byMode]) => type === 'FLOAT' && scopes.includes('OPACITY') && AXIS_MODES[collection] && Object.values(byMode).every((value) => typeof value === 'number'))
+    .map(([collection, name, , , byMode]) => ({ ref: `${collection}:${name}`, percent: (modeKey) => byMode[AXIS_MODES[collection](MODES.find(({ key }) => key === modeKey))] }));
+  /**
+   * A `color-mix` in srgb of tints of one colour (each its mix with
+   * transparent, as the tag tints are) is that colour at an alpha per mode:
+   * the sum of each tint's weight times its share. It binds the colour and
+   * the opacity variable that holds those alphas, as the library's composed
+   * tag colours do; undefined when the mix is not of that shape, and a
+   * refusal when no one opacity variable holds the alphas.
+   */
+  const tintOf = (modes, values, refuse) => {
+    const [first] = values;
+    if (!values.every(({ kind, value }) => kind === 'expression' && value === first.value) || !/^color-mix\(in srgb,/u.test(first.value)) return undefined;
+    const terms = [...first.value.matchAll(/var\(--muxui-([a-z0-9-]+)\)\s+(\d*\.?\d+)%/gu)].map(([, name, percent]) => ({
+      id: (first.tokens ?? []).find((id) => id.replaceAll('.', '-') === name),
+      share: Number(percent) / 100,
+    }));
+    if (terms.length !== 2 || terms.some(({ id }) => !id)) return undefined;
+    const total = terms.reduce((sum, { share }) => sum + share, 0);
+    let base;
+    const alphas = {};
+    for (const modeKey of modes) {
+      const mixes = terms.map(({ id }) => graphFor(modeKey).tokens[id]?.mix);
+      if (mixes.some((mix) => !mix || !/^#[0-9a-f]{6}00$/iu.test(mix.color) || mix.token !== (base ?? mixes[0].token))) return undefined;
+      base = mixes[0].token;
+      alphas[modeKey] = Math.round((terms.reduce((sum, { share }, index) => sum + share * mixes[index].weight, 0) / total) * Math.min(total, 1) * 10000) / 100;
+    }
+    if (typeOf(base) !== 'COLOR') return undefined;
+    const matches = opacityVariables.filter(({ percent }) => modes.every((modeKey) => Math.abs(percent(modeKey) - alphas[modeKey]) < 0.5));
+    if (matches.length > 1) return refuse(`several opacity variables hold this tint's alphas: ${matches.map(({ ref }) => ref).join(', ')}`);
+    if (!matches.length) return refuse(`no opacity variable holds this tint's alphas (${modes.map((modeKey) => `${modeKey} ${alphas[modeKey]}%`).join(', ')})`);
+    return Object.fromEntries(modes.map((modeKey, index) => {
+      const { rule, via } = values[index];
+      return [modeKey, { kind: 'tint', token: base, opacity: matches[0].ref, percent: alphas[modes[0]], ...(rule ? { rule } : {}), ...(via ? { via } : {}) }];
+    }));
+  };
+
   const refusals = [];
   const unify = (family, modes, variant, part, property, byMode) => {
     const values = modes.map((modeKey) => byMode[modeKey]);
@@ -123,6 +162,8 @@ export function unifyModes(measurements, { source, exported = undefined }) {
       refusals.push({ family, variant, part, property, modes: Object.fromEntries(modes.map((modeKey) => [modeKey, byMode[modeKey].token ?? comparable(byMode[modeKey])])), reason });
       return byMode;
     };
+    const tint = tintOf(modes, values, refuse);
+    if (tint) return tint;
     if (!values.every(({ kind }) => kind === 'token')) return refuse('only a token in every mode can become one variable');
     const bind = (ref) => Object.fromEntries(modes.map((modeKey) => {
       const { rule, via } = byMode[modeKey];
@@ -498,6 +539,8 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
         for (const attribute of missing) await cdp.send('DOM.setAttributeValue', { nodeId, name: attribute, value: '' });
         added.push({ nodeId, attributes: missing });
       }
+      // A forced state starts the transitions it changes (a hover fill); measure their end values.
+      if (target || added.length) await cdp.send('Runtime.evaluate', { expression: `(${settleInPage})({ rounds: 20, milliseconds: 5000 })`, awaitPromise: true });
 
       const matched = new Map();
       for (const part of anatomy.parts) {
@@ -636,6 +679,8 @@ export async function settleAnimations(page, { rounds = 20, milliseconds = 5000 
 async function settleInPage({ rounds, milliseconds }) {
   const deadline = performance.now() + milliseconds;
   const running = () => document.getAnimations().filter((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
+  // getAnimations() brings style up to date, so a change that starts no transition returns at once.
+  if (running().length === 0) return undefined;
   for (let round = 0; round < rounds && performance.now() < deadline; round += 1) {
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const finite = running();

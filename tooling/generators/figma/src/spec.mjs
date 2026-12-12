@@ -219,11 +219,21 @@ function compileSet(resolved, measured, tokens) {
         const bound = variable(part, field, measuredValue.token, 'COLOR');
         const opacity = round(measuredValue.percent / 100);
         if (background) {
-          overlays.push({ token: measuredValue.token, opacity, mixed: true });
+          overlays.push({ token: measuredValue.token, opacity: { value: opacity }, mixed: true });
           return [];
         }
         note(part, `${field}.opacity`, 'derived', `color-mix(token ${measuredValue.percent}%, transparent) becomes the bound paint at that opacity.`, `${measuredValue.percent}%`);
         return [{ ...bound, opacity }];
+      }
+      if (measuredValue.kind === 'tint') {
+        // A tint of one colour whose alpha differs by mode: the colour, at an opacity variable's value.
+        const bound = variable(part, field, measuredValue.token, 'COLOR');
+        if (background) {
+          overlays.push({ token: measuredValue.token, opacity: variable(part, `${field}.opacity`, measuredValue.opacity, 'FLOAT'), tint: true });
+          return [];
+        }
+        note(part, `${field}.opacity`, 'lossy', `A paint's opacity binds no variable; the default mode's ${measuredValue.percent}% stands for ${measuredValue.opacity} in every mode.`, `${measuredValue.percent}%`);
+        return [{ ...bound, opacity: round(measuredValue.percent / 100) }];
       }
       if (measuredValue.kind === 'overlay') return paint(part, field, measuredValue.paint, overlays);
       if (isTransparent(measuredValue)) return [];
@@ -434,7 +444,7 @@ function compileSet(resolved, measured, tokens) {
       if (has('overlay')) {
         const image = value(id, 'background-image');
         // A plain token overlay paints at full opacity; a color-mix one at its percent.
-        if (image.kind === 'overlay' && image.paint.kind === 'token') overlays.push({ token: variable(id, 'overlay', image.paint.token, 'COLOR').token, opacity: 1, mixed: false });
+        if (image.kind === 'overlay' && image.paint.kind === 'token') overlays.push({ token: variable(id, 'overlay', image.paint.token, 'COLOR').token, opacity: { value: 1 } });
         else if (image.kind === 'overlay') paint(id, 'overlay', image, overlays);
         else if (!(image.kind === 'literal' && image.value === 'none') && image.kind !== 'none') unbound(id, 'overlay', 'Background image is not a single-colour overlay.', image.value);
       }
@@ -601,13 +611,15 @@ function compileSet(resolved, measured, tokens) {
           name: 'overlay',
           layout: { mode: 'NONE', positioning: 'ABSOLUTE', placement: 'fill' },
           fills: [{ token: overlay.token }],
-          opacity: { value: overlay.opacity },
+          opacity: overlay.opacity,
           ...(node.radius ? { radius: node.radius } : {}),
           ...(node.radii ? { radii: node.radii } : {}),
         });
-        note(id, 'overlay', 'derived', overlay.mixed
-          ? `color-mix(token ${round(overlay.opacity * 100)}%, transparent) becomes an overlay layer at that opacity with the token bound.`
-          : 'A single-colour background image becomes an overlay layer with the token bound.');
+        note(id, 'overlay', 'derived', overlay.tint
+          ? `A tint whose alpha differs by mode becomes an overlay layer with the colour bound and its opacity bound to ${overlay.opacity.token}.`
+          : overlay.mixed
+            ? `color-mix(token ${round(overlay.opacity.value * 100)}%, transparent) becomes an overlay layer at that opacity with the token bound.`
+            : 'A single-colour background image becomes an overlay layer with the token bound.');
       });
       for (const child of children(id)) {
         if (!partPresent(child, variant)) continue;

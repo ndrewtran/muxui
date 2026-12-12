@@ -260,7 +260,8 @@ export function createFakeFigma(source, options = {}) {
       createInstance() {
         assert.equal(target.type, 'COMPONENT');
         const instance = node('INSTANCE', { mainComponent: proxy, width: target.width, height: target.height, isExposedInstance: false }, proxy);
-        for (const child of target.children) instance.appendChild(node(child.type, { name: child.name, strokes: structuredClone(child.strokes), strokeWeight: child.strokeWeight }, child));
+        // A nested instance's copy keeps its main component, as in Figma.
+        for (const child of target.children) instance.appendChild(node(child.type, { name: child.name, strokes: structuredClone(child.strokes), strokeWeight: child.strokeWeight, ...(child.type === 'INSTANCE' ? { mainComponent: child.mainComponent } : {}) }, child));
         state.createdOn.add(figma.currentPage.name);
         return instance;
       },

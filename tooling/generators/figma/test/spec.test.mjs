@@ -321,3 +321,17 @@ test('an icon drawn at several sizes and strokes is one glyph; an instance with 
   const icons = both.families.map(({ variants }) => variants[0].node.children.find(({ part }) => part === 'icon'));
   assert.deepEqual(icons.map(({ type, strokeWidth }) => [type, strokeWidth]), [['GLYPH', 4], ['GLYPH', undefined]]);
 });
+
+test('a mix of one colour\'s tints binds the colour and the opacity variable holding its alpha per mode', () => {
+  const mix = (weak, heavy) => `color-mix(in srgb, var(--muxui-component-taggroup-cyan-tint-weak) ${weak}%, var(--muxui-component-taggroup-cyan-tint-heavy) ${heavy}%)`;
+  // The computed alpha differs by colour scheme, so the modes disagree until the rule binds them.
+  const fill = (value) => Object.fromEntries(MODES.map(({ key, colorScheme }) => [key, { kind: 'expression', value, tokens: ['component.taggroup.cyan-tint-heavy', 'component.taggroup.cyan-tint-weak'], computed: `alpha in ${colorScheme}`, rule: '.muxui-tag' }]));
+  const measured = (value) => ({ family: 'tag', modes: MODES.map(({ key }) => key), variants: [{ key: 'state=idle', parts: { root: { properties: { 'background-color': fill(value) } } } }] });
+  // Light 40% of 10% and 20% of 40% is 12%; dark 40% of 25% and 20% of 50% is 20%: the soft tag's opacity.
+  const { measurements: [soft], refusals } = unifyModes([measured(mix(40, 20))], { source, exported });
+  assert.deepEqual(refusals, []);
+  assert.deepEqual(Object.values(soft.variants[0].parts.root.properties['background-color']).map(({ kind, token, opacity, percent }) => [kind, token, opacity, percent]),
+    MODES.map(() => ['tint', 'reference.color.cyan-50', 'color:component/taggroup/opacity/soft/default', 12]));
+  // No opacity variable holds 25% light and 37.5% dark.
+  assert.match(unifyModes([measured(mix(50, 50))], { source, exported }).refusals[0].reason, /no opacity variable holds this tint's alphas \(light\+comfortable 25%/u);
+});
