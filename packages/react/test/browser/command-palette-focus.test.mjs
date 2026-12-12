@@ -8,6 +8,8 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // data-muxui-motion scope, the Input and Items have no colour transition. The Backdrop paints no scrim unless asked,
 // Popup translucent reaches the popup, and ItemAction replaces ItemMeta on the focused Item.
 // The Title starts where the Description does and ends before the Close button. The popup is as wide as its size says.
+// Parts outside a Popup keep its row height, icon and key sizes and focus fill. Empty is a polite status. The popup and
+// list end above a shortened visual viewport, and --muxui-command-palette-min-height holds the popup's height under it.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `
