@@ -70,8 +70,7 @@ one file that runs alone (the catalog example types) is a job named after
 itself. No step
 assumes how many jobs a matrix holds. Each matrix job runs `node
 src/run-ci.mjs --job "<name>"`, which runs every task in its own process group and sets every
-task's variables (Storybook audit mode, worker counts, engines, the runner's
-Chrome as `MUXUI_CHROME_EXECUTABLE`), so the job
+task's variables (Storybook audit mode, worker counts, engines), so the job
 passes it only `JOB` and, in `run-built`, `MUXUI_DOCS_DIST`; a test holds that.
 Nothing is retried.
 
@@ -223,8 +222,8 @@ text, so a path built at run time escapes it.
 - Each task is its own process group with a limit of twice its CI limit, at
   most two minutes (the release pack keeps its 220 s); at the limit the group
   is stopped and the task named. No task is retried.
-- The release pack, the syntax highlighter's time budget and the Figma Chrome
-  measurements run alone before the pool when selected. A selected file that
+- The release pack and the Figma Chrome measurements run alone before the
+  pool when selected. A selected file that
   carries `// ci-needs: docs-dist` or `// ci-needs: storybook` gets the one
   docs build or the one Storybook the run starts.
 - A pass appends `<tree> <time> <seconds>s <scope>` to the ledger, the scope
