@@ -26,12 +26,18 @@ anatomy records, the comparison with the library and the transport.
   `library` and `generator` values, reason, follow-up issue #627); that is
   the only way Figma leads React. Each group file holds only its group's families
   (`src/library-exceptions/groups.mjs`), so record lanes never share one.
-  A `modeConsistency` pin also governs the compile: a property that differs
-  by mode where no one variable carries every mode's token binds its default
-  mode's value, with a coverage note naming the pin; unpinned, `report`,
-  `plan` and `batch` fail. Each mode pin names the `variant` it was found
-  in. Value parity fails an unused mode pin whose variant it measured; the
-  full compile (`report`, `plan`, `batch`) judges the rest.
+  A property that differs by mode binds the one variable that carries every
+  mode's token; where several do, the one the library binds on the same
+  layer, the outermost alias, the set's own or the only semantic token wins
+  (`unifyModes`), and any other tie refuses. A `modeConsistency` pin governs
+  a refusal: it binds the default mode's value, or a tie's first candidate
+  by key, with a coverage note naming the pin; unpinned, `report`, `plan`
+  and `batch` fail. A mode pin matches on field and values in any variant,
+  and names a `variant` that has the refusal, its witness: value parity
+  fails a pin whose witness it measured without the refusal, and the full
+  compile (`report`, `plan`, `batch`) fails any such pin. A literal size
+  more than 1 px from React's rendered box is a `mismatch` that `report`
+  fails on and `plan` and `batch` warn of.
 - The snapshot is public: no node ids, file key or sample text. The reducer
   copies layout, bindings and mode summaries from explicit field lists and
   throws on any other field; add a field only if it carries no text, id or

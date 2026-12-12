@@ -4,7 +4,7 @@ import { canonicalJson } from '@muxui/schema';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { resolveAnatomy } from '../src/anatomy.mjs';
 import { MODES, loadTokenSource, normalizeSvg, unifyModes } from '../src/measure.mjs';
-import { RENDERED_SIZE, bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
+import { RENDERED_SIZE, bindingCoverageErrors, compileComponentSpec, sizeMismatches } from '../src/spec.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
 const { source } = await loadTokenSource();
@@ -345,6 +345,21 @@ test('a content-box size adds the padding a token binds, at the token\'s default
   assert.deepEqual(compileComponentSpec({ resolvedSets: [resolved], measurements: [reverted], source, exported }).families[0].variants[0].node.width, { value: 100 });
 });
 
+test('a literal size more than 1 px from the rendered box compiles, as a mismatch the report fails on', () => {
+  const sized = (renderedWidth) => {
+    const measured = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && longhand === 'width' ? { kind: 'literal', value: '100px', computed: '100px', rule: '.muxui-button' } : undefined));
+    for (const variant of measured.variants) variant.parts.root.rect = { [MODES[0].key]: { width: renderedWidth, height: 40 } };
+    return compileComponentSpec({ resolvedSets: [resolved], measurements: [measured], source, exported });
+  };
+  // The 100 px content box plus 16 px of padding a side compiles to 132 px.
+  const off = sized(140);
+  assert.equal(off.families[0].variants[0].node.width.value, 132);
+  const mismatches = sizeMismatches(off);
+  assert.equal(off.coverage.button.mismatch, mismatches.length);
+  assert.ok(mismatches.length > 0 && mismatches.every(({ family, part, field, value, reason }) => family === 'button' && part === 'root' && field === 'width' && value === '132px' && reason.includes('React renders 140px')));
+  assert.deepEqual(sizeMismatches(sized(132.6)), []);
+});
+
 test('an icon drawn at several sizes and strokes is one glyph; an instance with another stroke carries it', () => {
   const at = (size, stroke) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" class="lucide" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>`;
   assert.equal(normalizeSvg(at(12, 4)), normalizeSvg(at(16, 2)));
@@ -372,9 +387,12 @@ test('a mix of one colour\'s tints binds the colour and the opacity variable hol
   assert.deepEqual(refusals, []);
   assert.deepEqual(Object.values(soft.variants[0].parts.root.properties['background-color']).map(({ kind, token, opacity, percent }) => [kind, token, opacity, percent]),
     MODES.map(() => ['tint', 'reference.color.cyan-50', 'color:component/taggroup/opacity/soft/default', 12]));
-  // Outside a background a tint refuses, its alpha the same in every mode or not: the library draws no paint opacity over a bound colour.
+  // Outside a background a tint refuses (the library draws no paint opacity over a bound colour), and the compile will not draw one.
   const text = (value) => ({ ...measured(value), variants: [{ key: 'state=idle', parts: { label: { properties: { color: fill(value) } } } }] });
   assert.match(unifyModes([text(mix(40, 20))], { source, exported }).refusals[0].reason, /binds its opacity variable only as a background overlay/u);
+  const textTint = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'label' && longhand === 'color'
+    ? { kind: 'tint', token: 'reference.color.cyan-50', opacity: 'color:component/taggroup/opacity/soft/default', percent: 12 } : undefined));
+  assert.throws(() => compileComponentSpec({ resolvedSets: [resolved], measurements: [textTint], source, exported }), /MUXUI_FIGMA_COMPONENTS_TINT: button label text\.fills is a tint outside a background/u);
   // A tint ring (Tag's outline edge, 80% of the heavy tint: 32% light and 40% dark) refuses too.
   const ring = { kind: 'shadow', rule: '.muxui-tag', layers: [{ inset: true, lengths: ['0', '0', '0', '1px'], color: fill(mix(0, 80))['light+comfortable'] }] };
   const ringMeasurement = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && longhand === 'box-shadow' ? ring : undefined));
