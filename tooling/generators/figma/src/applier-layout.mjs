@@ -10,12 +10,18 @@ export async function applierLayout(figma, payload) {
   var expected = new Set();
   expectedSpec.glyphs.forEach(function (name) { expected.add('glyph:' + name); });
   expectedSpec.sets.forEach(function (entry) { if (!entry[1]) expected.add('component-set:' + entry[0]); });
-  // Component keys arrive as dot-joined indexes into each set's `axis=value` segments.
+  // Component keys arrive as each set's axes with their values and one base-36 value index per axis per key.
   function componentIds(key) {
-    var segments = expectedSpec.variants[key][0];
-    return expectedSpec.variants[key][1].map(function (code) {
-      return 'component:' + key + '/' + code.split('.').map(function (index) { return segments[Number(index)]; }).join(',');
-    });
+    var axes = expectedSpec.variants[key][0];
+    var codes = expectedSpec.variants[key][1];
+    if (!axes.length) return ['component:' + key + '/' + codes];
+    var ids = [];
+    for (var c = 0; c < codes.length; c += axes.length) {
+      var segments = [];
+      for (var a = 0; a < axes.length; a += 1) segments.push(axes[a][0] + '=' + axes[a][1][parseInt(codes.charAt(c + a), 36)]);
+      ids.push('component:' + key + '/' + segments.join(','));
+    }
+    return ids;
   }
   Object.keys(expectedSpec.variants).forEach(function (key) { componentIds(key).forEach(function (id) { expected.add(id); }); });
   var owned = Array.from(nodes.keys()).filter(function (id) {
