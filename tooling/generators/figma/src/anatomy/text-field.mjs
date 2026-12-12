@@ -1,4 +1,7 @@
-import { partSelector } from '../../../../../packages/react/test/support/styling-parts.ts';
+import { controlParts, FIELD_STATES, fieldProperties, fieldTexts, SIZE_AXIS } from './shared/fields.mjs';
+
+const isPassword = (variant) => variant.axes.content === 'password';
+const texts = fieldTexts('root');
 
 /** @type {import('../anatomy.mjs').Anatomy} */
 export default {
@@ -6,43 +9,39 @@ export default {
   components: [{
     name: 'TextField',
     component: 'TextField',
-    axes: [{ prop: 'size', values: ['sm', 'md', 'lg'] }],
+    axes: [
+      SIZE_AXIS,
+      // A password field masks its value; the sample value is the mask, so the measured text is what the field shows.
+      { name: 'Content', values: { empty: {}, filled: { defaultValue: 'Value' }, password: { type: 'password', defaultValue: '••••••••' } } },
+    ],
     rest: 'idle',
-    states: ['idle', 'hovered', 'focused', 'disabled', 'invalid', ['invalid', 'focused']],
+    states: FIELD_STATES,
     semantics: { disabled: { disabled: true }, invalid: { invalid: true } },
     stateTarget: '.muxui-field-input',
-    fixture: { label: 'Label', description: 'Description', defaultValue: 'Value' },
-    properties: [
-      { name: 'Label', type: 'TEXT', part: 'label' },
-      { name: 'Value', type: 'TEXT', part: 'value' },
-      { name: 'Description', type: 'TEXT', part: 'description' },
-    ],
+    // The error text renders only while the field is invalid.
+    fixture: { label: 'Label', description: 'Description', placeholder: 'Placeholder', errorMessage: 'Error' },
+    properties: [...fieldProperties(), { name: 'Masked value', type: 'TEXT', part: 'masked' }],
     parts: [
-      { id: 'root', node: 'FRAME', selector: partSelector('text-field', 'root'), bind: ['gap', 'size'], layout: { direction: 'VERTICAL', previewWidth: 208 } },
-      { id: 'label', parent: 'root', node: 'TEXT', selector: partSelector('text-field', 'label'), bind: ['text'] },
-      {
-        id: 'input',
-        parent: 'root',
-        node: 'FRAME',
-        selector: partSelector('text-field', 'input'),
-        bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'size', 'shadow'],
-        layout: { direction: 'HORIZONTAL', align: 'CENTER', centerInMinHeight: true },
-      },
-      { id: 'value', parent: 'input', node: 'TEXT', selector: partSelector('text-field', 'input'), bind: ['text'] },
-      { id: 'description', parent: 'root', node: 'TEXT', selector: partSelector('text-field', 'description'), bind: ['text'] },
+      { id: 'root', node: 'FRAME', selector: '.muxui-text-field', bind: ['gap', 'size'], layout: { direction: 'VERTICAL', previewWidth: 320 } },
+      ...texts.label,
+      ...controlParts('input', 'root', '.muxui-field-input'),
+      { id: 'masked', parent: 'input', node: 'TEXT', selector: '.muxui-field-input', bind: ['text'], when: isPassword },
+      ...texts.description,
+      ...texts.error,
     ],
     preview: [
-      'size=md,state=idle',
-      'size=md,state=hovered',
-      'size=md,state=focused',
-      'size=md,state=invalid',
-      'size=md,state=disabled',
+      'size=md,content=empty,state=idle',
+      'size=md,content=empty,state=hovered',
+      'size=md,content=filled,state=focused',
+      'size=md,content=password,state=idle',
+      'size=md,content=filled,state=invalid',
+      'size=md,content=empty,state=disabled',
     ],
     notes: [
-      'The input value is a text child of the input frame, measured on the input element.',
-      'The field is 100% wide in CSS; the component takes a fixed 208px preview width and the input fills it.',
-      'Pressed does not apply to a text input; the error message part is not modelled in this batch.',
-      'The library also has a Content axis (empty, filled, password), Show label and Show description booleans, and Error, Placeholder and Masked value texts; they wait for those fixtures and parts.',
+      'Content shows the placeholder (empty), the value (filled) or the masked value (password).',
+      'The input draws its border with an inset outline; the library draws it as a Focus outline frame over the input, and so does the record.',
+      'The field is 100% wide in CSS; the component takes the library\'s 320px preview width.',
+      'Pressed does not apply to a text input.',
     ],
   }],
 };
