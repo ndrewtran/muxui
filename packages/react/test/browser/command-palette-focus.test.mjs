@@ -162,6 +162,7 @@ for (const engine of browserEngines()) {
         if (setup) await page.evaluate(setup);
         if (!bare) await page.locator('#palette-trigger').click();
         await page.locator('#palette-input').waitFor();
+        await awaitFontsAndFrames(page);
         return readDurations(page);
       };
       const moving = (durations) => Object.values(durations).every((list) => list.some((value) => value > 0));
@@ -259,11 +260,18 @@ for (const engine of browserEngines()) {
         const empty = await height();
         await openPalette(page);
         await hold('2000px');
-        const edges = await shortenViewport(page, 0);
+        const capped = await page.evaluate(() => {
+          const style = document.createElement('style');
+          style.textContent = '.muxui-command-palette__backdrop { --visual-viewport-height: 500px !important; }';
+          document.head.append(style);
+          const popup = document.querySelector('.muxui-command-palette__popup');
+          return { bottom: popup.getBoundingClientRect().bottom, height: Number.parseFloat(getComputedStyle(popup).height), bound: 500 - window.innerHeight * 0.16 };
+        });
         await page.close();
         assert.ok(unset < 400, `the fixture popup is shorter than the held height: ${unset}`);
         assert.deepEqual([results, empty], [400, 400], 'the popup holds 400 px with two results and with Empty');
-        assert.ok(edges.popup <= edges.viewport, `a held popup ends at ${edges.popup}, below the viewport at ${edges.viewport}`);
+        assert.ok(capped.bottom <= 500, `a popup held to 2000 px ends at ${capped.bottom}, below a 500 px visual viewport`);
+        assert.ok(Math.abs(capped.height - capped.bound) < 0.5, `a popup held to 2000 px is ${capped.height} px, not the ${capped.bound} px bound`);
       });
 
       // The popup is portalled out of the Root, so the width each size sets must be on the popup itself.
