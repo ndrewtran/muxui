@@ -5,7 +5,7 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // CommandPalette.Trigger draws Button's keyboard focus ring, never for the first pointer
 // click on a fresh page. The default inline CommandPalette.Input draws no field box, and the
 // default variant draws the field focus border. Under reduced motion, from the media query or a
-// data-muxui-motion scope, the Input and Items have no colour transition. The Backdrop paints no scrim unless asked,
+// data-muxui-motion scope, the Input and Items have no colour transition. The Backdrop paints no scrim at this desktop width unless asked,
 // Popup translucent reaches the popup, and ItemAction replaces ItemMeta on the focused Item.
 // The Title starts where the Description does and ends before the Close button. The popup is as wide as its size says.
 // Parts outside a Popup keep its row height, icon and key sizes and focus fill. Empty is a polite status. The popup and

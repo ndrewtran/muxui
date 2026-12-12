@@ -1199,20 +1199,22 @@
     transform: translateY(var(--muxui-modal-y, 0px));
   }
 
-  .muxui-command-palette__listbox {
+  /* The panel bounds its list; a ListBox outside a Popup keeps its own cap. */
+  .muxui-command-palette__popup .muxui-command-palette__listbox {
     max-height: none;
     overscroll-behavior: contain;
   }
 
-  /* 16 px, the smallest size at which iOS does not zoom a focused field, with the icon at the same size. */
+  /* At least 16 px, the smallest size at which iOS does not zoom a focused field, which the fluid text-m size of a
+     data-muxui-responsive scope falls below on a phone. The icon takes the same size. */
   .muxui-command-palette__input {
-    font-size: var(--muxui-semantic-typography-text-m-font-size);
+    font-size: max(16px, var(--muxui-semantic-typography-text-m-font-size));
     line-height: var(--muxui-semantic-typography-text-m-line-height);
   }
 
   .muxui-command-palette__search-icon {
-    width: var(--muxui-semantic-typography-text-m-font-size);
-    height: var(--muxui-semantic-typography-text-m-font-size);
+    width: max(16px, var(--muxui-semantic-typography-text-m-font-size));
+    height: max(16px, var(--muxui-semantic-typography-text-m-font-size));
   }
 }
 

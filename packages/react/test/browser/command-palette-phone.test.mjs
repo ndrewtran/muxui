@@ -3,7 +3,7 @@ import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // On a 390 px phone the CommandPalette popup is a full-width panel from the top of the visible viewport, with a 16 px
-// input and a 16 px leading search icon. It ends above a shortened visual viewport, as an on-screen keyboard leaves, and
+// input, also in a data-muxui-responsive scope, and a 16 px leading search icon. It ends above a shortened visual viewport, as an on-screen keyboard leaves, and
 // follows that viewport as it scrolls down the page. Backdrop scrim left unset paints the modal scrim there, scrim={false}
 // keeps it transparent. At a desktop width the popup stays the 12vh card, unset scrim is transparent, and the icon is 20 px.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
@@ -106,8 +106,14 @@ for (const engine of browserEngines()) {
       await t.test('on a phone the popup spans the width from the top, with a 16 px input and icon and the scrim', async () => {
         const { tab, done } = await open(phone);
         const read = await readPalette(tab);
+        // A data-muxui-responsive scope makes text-m fluid, below 16 px on a phone; the input keeps 16 px there too.
+        const responsive = await tab.evaluate(() => {
+          document.documentElement.setAttribute('data-muxui-responsive', '');
+          return getComputedStyle(document.querySelector('#palette-input')).fontSize;
+        });
         await done();
         assert.deepEqual([read.popup.top, read.popup.left, read.popup.width], [0, 0, read.viewportWidth], 'a full-width panel from the top edge');
+        assert.equal(responsive, '16px', 'a responsive scope keeps the 16 px input');
         assert.ok(read.transform === 'none' || read.transform === 'matrix(1, 0, 0, 1, 0, 0)', `the panel rests unscaled: ${read.transform}`);
         assert.equal(read.inputFont, '16px');
         assert.deepEqual(read.icon, { width: 16, height: 16, hidden: 'true', first: true }, 'a decorative 16 px icon leads the field');
