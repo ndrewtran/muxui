@@ -177,6 +177,7 @@ for (const engine of browserEngines()) {
           await page.keyboard.press(tab);
           await page.waitForFunction((selector) => document.activeElement === document.querySelector(selector), content, WAIT);
           assert.deepEqual(await readLayout(page, '.muxui-preview-trigger'), ringless, `${scheme} page`);
+          assert.equal(await page.locator(content).evaluate((node) => getComputedStyle(node).outlineStyle), 'none', 'the content draws no ring of its own');
           const rows = await readPaddingRows(page, '.muxui-preview-trigger', 30);
           assert.deepEqual(rows, { scrolled: 30, top: clearPadding(rows.top.length), bottom: clearPadding(rows.bottom.length) }, `${scheme} page`);
         });
