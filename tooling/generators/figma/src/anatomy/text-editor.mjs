@@ -4,7 +4,8 @@ import { iconButtonFrames } from './shared/scenarios.mjs';
 const toolbar = '.muxui-text-editor__toolbar';
 const hasToolbar = (variant) => variant.axes.toolbar !== 'none';
 const isAdvanced = (variant) => variant.axes.toolbar.startsWith('advanced');
-const isEmpty = (variant) => variant.state === 'empty';
+// React shows the placeholder while the document is empty and editable: no document given, not disabled or read-only.
+const showsPlaceholder = ({ props }) => !props.defaultValue && !props.disabled && !props.readOnly;
 const isInvalid = (variant) => variant.state === 'invalid';
 const isLimited = (variant) => variant.state === 'limited';
 // The toolbar in document order: its tools by their default labels, and its separators. Advanced adds the font
@@ -61,11 +62,7 @@ export default {
     ],
     // An empty document is the library's rest state; idle holds text.
     rest: 'empty',
-    states: [
-      'idle', 'empty', 'focus-visible', 'disabled', 'read-only', 'invalid', 'required', 'limited', 'text-color-open', 'bubble-menu',
-      'selection-idle', 'selection-instruction', 'selection-expanded', 'selection-pending', 'selection-error', 'selection-review',
-      'text-color-custom-focused', 'text-color-custom-value',
-    ],
+    states: ['idle', 'empty', 'focus-visible', 'disabled', 'read-only', 'invalid', 'required', 'limited'],
     semantics: {
       idle: { defaultValue: '<p>Text</p>' },
       disabled: { disabled: true },
@@ -73,21 +70,9 @@ export default {
       invalid: { invalid: true, errorMessage: 'Error message' },
       required: { required: true },
     },
-    // The colour popup, the bubble menu and the selection actions open on a press or a text selection, which no prop
-    // makes: those states set what props they can and draw the editor at rest.
-    scenarios: {
-      limited: { limit: 200, defaultValue: '<p>Text</p>' },
-      'text-color-open': {},
-      'bubble-menu': { bubbleMenu: true, defaultValue: '<p>Text</p>' },
-      'selection-idle': { onSelectionRequest: '$noop', defaultValue: '<p>Text</p>' },
-      'selection-instruction': { onSelectionRequest: '$noop', defaultValue: '<p>Text</p>' },
-      'selection-expanded': { onSelectionRequest: '$noop', defaultValue: '<p>Text</p>' },
-      'selection-pending': { onSelectionRequest: '$noop', defaultValue: '<p>Text</p>' },
-      'selection-error': { onSelectionRequest: '$noop', defaultValue: '<p>Text</p>' },
-      'selection-review': { onSelectionRequest: '$noop', defaultValue: '<p>Text</p>' },
-      'text-color-custom-focused': {},
-      'text-color-custom-value': {},
-    },
+    // The library's colour popup, custom colour, bubble menu and selection-action states are left out: they open on a
+    // press or a text selection, which a fixture cannot make.
+    scenarios: { limited: { limit: 200, defaultValue: '<p>Text</p>' } },
     stateTarget: '.muxui-text-editor__content .ProseMirror',
     // Every state on the simple toolbar; the other toolbars at rest, with content, focused, unavailable and invalid.
     exclude: (variant) => variant.axes.toolbar !== 'simple' && !['empty', 'idle', 'focus-visible', 'disabled', 'read-only', 'invalid'].includes(variant.state),
@@ -112,8 +97,8 @@ export default {
       { id: 'textbox', parent: 'surface', name: 'textbox', node: 'FRAME', selector: '.muxui-text-editor__content .ProseMirror', bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'size', 'shadow'], layout: { direction: 'VERTICAL' } },
       { id: 'paragraph', parent: 'textbox', name: 'p', node: 'FRAME', selector: '.muxui-text-editor__content .ProseMirror > p', bind: [], layout: { direction: 'HORIZONTAL' } },
       // An empty paragraph shows the placeholder from its ::before.
-      { id: 'placeholder', parent: 'paragraph', node: 'TEXT', selector: '.muxui-text-editor__content .ProseMirror > p', pseudo: 'before', bind: ['text'], when: isEmpty },
-      { id: 'text', parent: 'paragraph', node: 'TEXT', selector: '.muxui-text-editor__content .ProseMirror > p', bind: ['text'], when: (variant) => !isEmpty(variant) },
+      { id: 'placeholder', parent: 'paragraph', node: 'TEXT', selector: '.muxui-text-editor__content .ProseMirror > p', pseudo: 'before', bind: ['text'], when: showsPlaceholder },
+      { id: 'text', parent: 'paragraph', node: 'TEXT', selector: '.muxui-text-editor__content .ProseMirror > p', bind: ['text'], when: (variant) => !showsPlaceholder(variant) },
       ...framedText('description', 'root', '.muxui-text-editor__description'),
       ...framedText('error', 'root', '.muxui-text-editor__error', { when: isInvalid }),
       ...framedText('hint', 'root', '.muxui-text-editor__hint', { when: isLimited }),
@@ -122,7 +107,8 @@ export default {
     notes: [
       'TextEditor is exported from @muxui/react/text-editor; the fixture renders it with a label, a description and a placeholder.',
       'Toolbar maps to the toolbar and floating props: floating is the simple toolbar floating, none is no toolbar.',
-      'The colour popup, the bubble menu and the selection actions open on a press or a text selection, which no prop makes, so those states draw the editor at rest with what props they take.',
+      'The placeholder shows whenever the document is empty and editable (empty, focus-visible, invalid, required), as React shows it.',
+      'The library\'s text-color-open, text-color-custom-focused, text-color-custom-value, bubble-menu and selection-* states are left out: the colour popup, bubble menu and selection actions open only on a press or a text selection, which a fixture cannot make.',
       'Each tool is an IconButton drawn as frames, as the library draws it; the tool glyphs are Foundations helpers in the library, which the generator does not plan. Separators keep their CSS margins as Margin frames.',
       'The editor fills its container; the component takes the library\'s 640px preview width.',
     ],
