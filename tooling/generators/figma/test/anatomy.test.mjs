@@ -58,6 +58,14 @@ test('anatomy validation names the family, component and field of each structura
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], parts[1], { ...parts[2], bind: ['text', 'transform'] }] })), /button\.Button\.label\.bind: only a FRAME part can bind transform/u);
 });
 
+test('a fixture may render an element after the component, and only a plain TEXT part reads its own text', () => {
+  validateAnatomyShape(withComponent(() => ({ after: { $h: 'Button', children: 'Next' } })));
+  rejects(withComponent(() => ({ after: 'Button' })), /button\.Button\.after: must be a fixture element/u);
+  const label = { id: 'label', parent: 'root', node: 'TEXT', selector: '.muxui-button__label', bind: ['text'] };
+  validateAnatomyShape(withComponent(({ parts }) => ({ parts: [...parts.filter(({ id }) => id !== 'label'), { ...label, ownText: true }] })));
+  rejects(withComponent(({ parts }) => ({ parts: [...parts, { ...content, ownText: true }] })), /content\.ownText: must be true on a TEXT part without a pseudo-element/u);
+});
+
 test('states are a grammar of generator interactions and record semantics, targets and scenarios', () => {
   const state = (states, extra = {}) => withComponent(() => ({ states: ['rest', ...states], preview: [], ...extra }));
   // Compounds are listed as segments; their name joins them.
@@ -247,6 +255,24 @@ for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, aw
 // Every record resolved above; parity.test.mjs compares their axes and variant counts with the library.
 test('every record validates against the canonical catalog and generated React types', () => {
   assert.deepEqual(unknownInstanceTargets(resolvedSets), []);
+});
+
+test('calendar records find dates by attribute, since the locale decides where a date sits in the grid', () => {
+  for (const key of ['calendar', 'range-calendar']) {
+    const { variants } = resolvedSets.find((set) => set.key === key);
+    assert.deepEqual(variants.filter(({ stateTarget }) => /nth-child/u.test(stateTarget)).map(({ key: variant }) => variant), [], key);
+  }
+  // A standalone Calendar paints the selected date on a span inside the transparent cell.
+  const calendar = resolvedSets.find((set) => set.key === 'calendar');
+  const cell = calendar.anatomy.parts.find(({ id }) => id === 'cell-3-5');
+  assert.match(cell.measureFrom(calendar.variants[0])['background-color'], /muxui-calendar__selection-paint/u);
+});
+
+test('TextEditor shows its placeholder in every state whose document is empty and editable', () => {
+  const editor = resolvedSets.find((set) => set.key === 'text-editor');
+  const placeholder = editor.anatomy.parts.find(({ id }) => id === 'placeholder');
+  const shown = editor.variants.filter((variant) => variant.axes.toolbar === 'simple' && placeholder.when(variant)).map(({ state }) => state);
+  assert.deepEqual(shown, ['empty', 'focus-visible', 'invalid', 'required']);
 });
 
 test('the test samples measure states away from the base combination', () => {

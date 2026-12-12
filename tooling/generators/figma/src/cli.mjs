@@ -3,7 +3,7 @@
  * Chrome, compiles the component spec (which fails on a property that
  * differs by mode where no one variable and no library exception carries
  * it, and on a `modeConsistency` exception that pins nothing, which value
- * parity's sampled audit cannot tell), and prints the coverage report or the
+ * parity tells only for the variants it measures), and prints the coverage report or the
  * batch plan, or writes applier scripts. Nothing touches Figma.
  *
  * `plan` and `batch` build scripts, which run only in one sandbox file: they
@@ -23,8 +23,8 @@
  * shape (fill in the reason; the issue is `PIN_ISSUE`), then on stderr the
  * exceptions of the compared families that excuse nothing and the families
  * whose default variants could not be measured or compiled (their value
- * exceptions are not checked). It exits 1 when either list is not empty. It
- * needs no sandbox key.
+ * exceptions are not checked). It exits 1 when any of the three is not
+ * empty. It needs no sandbox key.
  *
  * Requires `pnpm generate --package @muxui/react` and Chrome (or
  * MUXUI_CHROME_EXECUTABLE), as the React browser tests do.
@@ -51,11 +51,12 @@ if (command === 'parity') {
   const structure = applyExceptions(compareStructure(structureFromSets(resolvedSets), snapshot), LIBRARY_EXCEPTIONS.filter(({ family, field }) => compared.has(family) && !isValueField(field)));
   const values = Object.entries(await valueParity(resolvedSets, snapshot));
   for (const difference of [...structure.remaining, ...values.flatMap(([, { remaining }]) => remaining)]) console.log(`${JSON.stringify({ ...difference, reason: '', issue: PIN_ISSUE })},`);
+  const remaining = structure.remaining.length + values.reduce((total, [, family]) => total + family.remaining.length, 0);
   const unused = [...structure.unused, ...values.flatMap(([, family]) => family.unused)];
   for (const exception of unused) console.error(`unused exception: ${JSON.stringify(exception)}`);
   const failed = values.filter(([, { failures }]) => failures.length);
   for (const [family, { failures }] of failed) console.error(`${family} cannot be compared:\n  ${failures.join('\n  ')}`);
-  process.exit(unused.length || failed.length ? 1 : 0);
+  process.exit(remaining || unused.length || failed.length ? 1 : 0);
 }
 if (!['report', 'plan', 'batch'].includes(command) || (flag !== undefined && (flag !== '--out' || !out))) {
   console.error(usage);

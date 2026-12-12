@@ -46,7 +46,8 @@ const palette = ({ query, commands = 'all', chips = false, disabled = false } = 
               ...(commands === 'none' ? [{ $h: 'CommandPalette.Empty', children: 'No results' }] : []),
             ],
           },
-          ...(chips ? [{ $h: 'CommandPalette.Footer', children: { $h: 'span', children: ['Open ', { $h: 'CommandPalette.Shortcut', keys: ['Enter'] }] } }] : []),
+          // The hint's words sit in their own span, so the text part reads them without the key.
+          ...(chips ? [{ $h: 'CommandPalette.Footer', children: { $h: 'span', children: [{ $h: 'span', children: 'Open' }, { $h: 'CommandPalette.Shortcut', keys: ['Enter'] }] } }] : []),
         ],
       },
     },
@@ -73,6 +74,31 @@ const itemParts = (id, parent, key, { when } = {}) => {
   ];
 };
 const section = (index) => `.muxui-command-palette__section:nth-child(${index})`;
+const CHIP = '.muxui-command-palette__chip';
+const HINT = '.muxui-command-palette__footer > span';
+
+/** Chips-footer's chip row and footer: a chip with its remove button, and the footer's hint with its Enter key. */
+const chipsFooterParts = () => {
+  const gate = { when: chipsFooter };
+  return [
+    { id: 'chips', parent: 'content', name: 'Chips', node: 'FRAME', selector: '.muxui-command-palette__chips', bind: ['fill', 'stroke', 'padding', 'gap'], layout: { direction: 'HORIZONTAL', align: 'CENTER' }, ...gate },
+    { id: 'chip', parent: 'chips', name: 'muxui-command-palette__chip', node: 'FRAME', selector: CHIP, bind: ['fill', 'stroke', 'radius', 'padding', 'gap'], layout: { direction: 'HORIZONTAL', align: 'CENTER' }, ...gate },
+    { id: 'chip-text', parent: 'chip', node: 'TEXT', selector: CHIP, bind: ['text'], ...gate },
+    ...iconButtonFrames('chip-remove', 'chip', `${CHIP} .muxui-command-palette__chip-remove`, gate),
+    { id: 'chip-remove-glyph', parent: 'chip-remove-icon', name: 'muxui-command-palette__chip-remove-icon', node: 'INSTANCE', of: 'lucide/x', selector: `${CHIP} .muxui-command-palette__chip-remove svg`, bind: ['size', 'text'], ...gate },
+  ];
+};
+const footerParts = () => {
+  const gate = { when: chipsFooter };
+  return [
+    { id: 'footer', parent: 'dialog', name: 'Footer', node: 'FRAME', selector: '.muxui-command-palette__footer', bind: ['fill', 'stroke', 'padding', 'gap'], layout: { direction: 'HORIZONTAL', align: 'CENTER' }, ...gate },
+    { id: 'hint', parent: 'footer', name: 'span', node: 'FRAME', selector: HINT, bind: ['gap'], layout: { direction: 'HORIZONTAL', align: 'CENTER' }, ...gate },
+    { id: 'hint-text', parent: 'hint', node: 'TEXT', selector: `${HINT} > span`, bind: ['text'], ...gate },
+    { id: 'hint-shortcut', parent: 'hint', name: 'muxui-command-palette__shortcut', node: 'FRAME', selector: `${HINT} > .muxui-command-palette__shortcut`, bind: ['gap'], layout: { direction: 'HORIZONTAL', align: 'CENTER' }, ...gate },
+    ...namedText('hint-key', 'hint-shortcut', `${HINT} .muxui-command-palette__shortcut-key`, 'muxui-command-palette__shortcut-key', gate)
+      .map((part) => (part.node === 'FRAME' ? { ...part, bind: ['fill', 'stroke', 'radius', 'padding', 'size'] } : part)),
+  ];
+};
 
 /** @type {import('../anatomy.mjs').Anatomy} */
 export default {
@@ -118,7 +144,7 @@ export default {
       { id: 'placeholder', parent: 'input', node: 'TEXT', selector: '.muxui-command-palette__input', pseudo: 'placeholder', bind: ['text'], when: allCommands },
       { id: 'query', parent: 'input', node: 'TEXT', selector: '.muxui-command-palette__input', bind: ['text'], when: filtered },
       { id: 'empty-query', parent: 'input', node: 'TEXT', selector: '.muxui-command-palette__input', bind: ['text'], when: empty },
-      { id: 'chips', parent: 'content', name: 'Chips', node: 'FRAME', selector: '.muxui-command-palette__chips', bind: ['padding', 'gap'], layout: { direction: 'HORIZONTAL', align: 'CENTER' }, when: chipsFooter },
+      ...chipsFooterParts(),
       { id: 'commands', parent: 'content', name: 'Commands', node: 'FRAME', selector: '.muxui-command-palette__listbox', bind: ['padding', 'gap'], layout: { direction: 'VERTICAL' } },
       { id: 'section-1', parent: 'commands', name: 'muxui-command-palette__section', node: 'FRAME', selector: section(1), bind: ['padding', 'gap'], layout: { direction: 'VERTICAL' }, when: (variant) => !empty(variant) },
       ...namedText('header-1', 'section-1', `${section(1)} > .muxui-command-palette__section-header`, 'muxui-command-palette__section-header', { when: (variant) => !empty(variant) }),
@@ -133,14 +159,14 @@ export default {
       ...namedText('header-2', 'section-2', `${section(2)} > .muxui-command-palette__section-header`, 'muxui-command-palette__section-header', { when: allCommands }),
       ...itemParts('third', 'section-2', 'third', { when: allCommands }),
       ...namedText('empty', 'content', '.muxui-command-palette__empty', 'muxui-command-palette__empty', { when: empty }),
-      { id: 'footer', parent: 'dialog', name: 'Footer', node: 'FRAME', selector: '.muxui-command-palette__footer', bind: ['fill', 'stroke', 'padding', 'gap'], layout: { direction: 'HORIZONTAL', align: 'CENTER' }, when: chipsFooter },
+      ...footerParts(),
       ...iconButtonFrames('close', 'dialog', '.muxui-command-palette__close'),
       { id: 'close-glyph', parent: 'close-icon', name: 'muxui-command-palette__close-icon', node: 'INSTANCE', of: 'lucide/x', selector: '.muxui-command-palette__close svg', bind: ['size', 'text'] },
     ],
     preview: ['size=md,state=default', 'size=md,state=filtered', 'size=md,state=empty', 'size=md,state=hovered', 'size=md,state=chips-footer'],
     notes: [
       'The popup only: the backdrop and trigger are not part of the library component. The fixture opens the palette on mount with two sections of commands; the first command has meta text and a Ctrl K shortcut.',
-      'Filtered shows the query First and only the first command, as an application filters its own list; empty shows a query nothing matches and the empty message. Chips-footer adds a chip row and a footer.',
+      'Filtered shows the query First and only the first command, as an application filters its own list; empty shows a query nothing matches and the empty message. Chips-footer adds a chip row (one chip with its remove button) and a footer whose hint reads Open with the Enter key.',
       'The library\'s Translucent and Search axes are not planned: they set props on the Popup and the SearchField inside the fixture\'s children, and the fixture props of axes and states merge shallowly, so they cannot combine with the states that change the children.',
       'The title and description sit in Margin frames, as the library draws them. CSS places the close button absolutely; the record draws it last in the dialog\'s auto layout.',
     ],

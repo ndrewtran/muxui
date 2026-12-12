@@ -17,15 +17,17 @@ const isSelected = (variant, index) => hasRows(variant) && variant.state !== 'un
 
 /**
  * The selection cell of a row (`row` is the row's selector) with its checkbox drawn as frames, as the library draws it,
- * and, for a selected body row (`index` from 1), the track its ::before draws down the cell's start edge.
+ * and, for a selected body row (`index` from 1), the track its ::before draws down the cell's start edge. The header's
+ * select-all cell renders without rows too; a body row's only with rows.
  */
 function selection(id, parent, row, index) {
   const at = `${row} > .muxui-data-diff__selection`;
+  const gate = index ? { when: hasRows } : {};
   return [
-    { ...classFrame(id, parent, at, { bind: ['fill', 'overlay', 'padding', 'size'], align: 'CENTER' }), when: hasRows },
+    { ...classFrame(id, parent, at, { bind: ['fill', 'overlay', 'padding', 'size'], align: 'CENTER' }), ...gate },
     ...(index ? [{ id: `${id}-track`, parent: id, name: '::before', node: 'FRAME', selector: at, pseudo: 'before', bind: ['stroke'], layout: { placement: 'fill' }, when: (variant) => isSelected(variant, index) }] : []),
-    { ...classFrame(`${id}-checkbox`, id, `${at} .muxui-checkbox`, { bind: ['gap', 'size'], align: 'CENTER' }), when: hasRows },
-    { ...classFrame(`${id}-indicator`, `${id}-checkbox`, `${at} .muxui-checkbox__indicator`, { bind: ['fill', 'overlay', 'stroke', 'radius', 'size'], align: 'CENTER' }), when: hasRows },
+    { ...classFrame(`${id}-checkbox`, id, `${at} .muxui-checkbox`, { bind: ['gap', 'size'], align: 'CENTER' }), ...gate },
+    { ...classFrame(`${id}-indicator`, `${id}-checkbox`, `${at} .muxui-checkbox__indicator`, { bind: ['fill', 'overlay', 'stroke', 'radius', 'size'], align: 'CENTER' }), ...gate },
   ];
 }
 
@@ -56,7 +58,8 @@ function bodyRow(index) {
         ...classText(`${cellId}-added`, `${cellId}-after`, `${at} .muxui-data-diff__added`, { when: hasRows }),
       );
     } else {
-      parts.push({ id: `${cellId}-text`, parent: cellId, node: 'TEXT', selector: at, bind: ['text'], when: hasRows });
+      // The first cell's value is a bare text node beside the change marker and the visually hidden row summary.
+      parts.push({ id: `${cellId}-text`, parent: cellId, node: 'TEXT', selector: at, bind: ['text'], when: hasRows, ...(column === 0 ? { ownText: true } : {}) });
     }
   });
   return parts;
@@ -100,6 +103,13 @@ export default {
       ]),
       classFrame('body', 'table', '.muxui-data-diff__body', { direction: 'VERTICAL' }),
       ...rows.flatMap((_, index) => bodyRow(index + 1)),
+      // Without rows the body holds one row whose cell, spanning every column, shows the empty message.
+      { ...classFrame('empty-row', 'body', '.muxui-data-diff__empty-row'), when: (variant) => !hasRows(variant) },
+      {
+        id: 'empty', parent: 'empty-row', name: 'muxui-data-diff__empty', node: 'FRAME', selector: '.muxui-data-diff__empty', bind: ['padding'],
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER' }, when: (variant) => !hasRows(variant),
+      },
+      { id: 'empty-text', parent: 'empty', node: 'TEXT', selector: '.muxui-data-diff__empty', bind: ['text'], when: (variant) => !hasRows(variant) },
       classFrame('footer', 'root', '.muxui-data-diff__footer', { bind: ['fill', 'overlay', 'padding', 'gap'], align: 'CENTER' }),
       ...framedText('totals', 'footer', '.muxui-data-diff__totals'),
       { id: 'apply', parent: 'footer', name: 'muxui-button', node: 'FRAME', selector: '.muxui-data-diff__apply', bind: ['fill', 'overlay', 'stroke', 'radius', 'padding', 'gap', 'size', 'shadow'], layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', centerInMinHeight: true } },
@@ -108,7 +118,7 @@ export default {
     preview: ['state=selected', 'state=mixed', 'state=pending', 'state=empty'],
     notes: [
       'The fixture shows one removed, one updated and one added row over three columns; every change starts selected. The library also draws an unchanged row first, which the record leaves out so each variant fits the applier\'s script budget.',
-      'Unselected is a record scenario (no ids selected at first); mixed, pending, disabled and empty are the catalog states.',
+      'Unselected is a record scenario (no ids selected at first); mixed, pending, disabled and empty are the catalog states. Empty keeps the header\'s select-all cell and shows the empty message in the body, as React renders it.',
       'Each selection checkbox and the Apply button are drawn as frames, as the library draws them. The check, change and arrow icons are Foundations helpers in the library, which the generator does not plan.',
       'The table is drawn as rows of cells in auto layout; the DataDiff fills its container, so the component takes the library\'s 680px preview width.',
     ],

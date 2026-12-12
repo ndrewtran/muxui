@@ -80,6 +80,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   modes?: { collection: string, mode: string | ((variant: Variant) => string) }[],
  *   when?: (variant: Variant) => boolean,
  *   measureFrom?: (variant: Variant) => Record<string, string>,
+ *   ownText?: true,
  * }} Part
  *   `name` is the Figma layer name (the part id by default). An `INSTANCE`
  *   part instances `of`: `<family>/<component name>` from another record, or
@@ -89,7 +90,9 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   `measureFrom` measures named longhands on another element, for example
  *   a label whose visible colour comes from an animated foreground copy.
  *   A `modes` function may return undefined: no explicit mode in that variant.
- *   `pseudo: 'placeholder'` measures an input's placeholder text.
+ *   `pseudo: 'placeholder'` measures an input's placeholder text. `ownText`
+ *   reads a TEXT part's text from its element's own text nodes only, leaving
+ *   out the text of child elements beside it (a marker, a visually hidden summary).
  */
 /**
  * @typedef {{
@@ -138,6 +141,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   partEffects?: Record<string, { part: string, attributes: string[] }[]>,
  *   stateTarget?: string | ((variant: Variant) => string),
  *   fixture: Record<string, unknown>,
+ *   after?: { $h: string } & Record<string, unknown>,
  *   parts: Part[],
  *   properties?: ComponentProperty[],
  *   exclude?: (variant: Variant) => boolean,
@@ -154,7 +158,9 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   of the variant. Fixture props are JSON: `'$noop'` becomes a no-op
  *   function, and an object with `$h` (an export path, or a lower-case tag)
  *   becomes an element whose other fields are its props, so a fixture can
- *   pass compound parts as children. `portal` marks a component that renders
+ *   pass compound parts as children. `after` is such an element rendered
+ *   after the component in each fixture, for CSS that styles a last child
+ *   differently (a lone Disclosure would lose its bottom border). `portal` marks a component that renders
  *   its parts outside the fixture (an open overlay): each variant is then
  *   measured on its own page, with parts found in the whole document.
  *   Without `states` the set has no State
@@ -343,6 +349,7 @@ function validateComponent(component, fail) {
   validateStates(component, fail);
   if (component.states) claim('State', 'states');
   if (!isObject(component.fixture)) fail('fixture', 'must be an object of fixture props');
+  if (component.after !== undefined && !(isObject(component.after) && typeof component.after.$h === 'string')) fail('after', 'must be a fixture element ({ $h, ...props })');
   if (component.exclude !== undefined && typeof component.exclude !== 'function') fail('exclude', 'must be a function of the variant');
   if (component.preview !== undefined && (!Array.isArray(component.preview) || component.preview.some((key) => typeof key !== 'string'))) fail('preview', 'must list variant keys');
   if (!Array.isArray(component.notes)) fail('notes', 'must list the anatomy judgement notes');
@@ -471,6 +478,7 @@ function validateParts(component, fail) {
     }
     if (part.when !== undefined && typeof part.when !== 'function') fail(`${part.id}.when`, 'must be a function of the variant');
     if (part.measureFrom !== undefined && typeof part.measureFrom !== 'function') fail(`${part.id}.measureFrom`, 'must be a function of the variant');
+    if (part.ownText !== undefined && (part.ownText !== true || part.node !== 'TEXT' || part.pseudo)) fail(`${part.id}.ownText`, 'must be true on a TEXT part without a pseudo-element');
     const direction = part.layout?.direction;
     if (direction !== undefined && typeof direction !== 'function' && !DIRECTIONS.includes(direction)) fail(`${part.id}.layout.direction`, `must be ${DIRECTIONS.join(' or ')}, or a function of the variant`);
     const previewWidth = part.layout?.previewWidth;

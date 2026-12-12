@@ -50,26 +50,24 @@ export default {
       { name: 'Layout', values: { expanded: {}, collapsed: { defaultCollapsed: true }, mobile: { children: [{ $h: 'Sidebar.MobileTrigger', children: content() }, root('default')] } } },
     ],
     rest: 'default',
-    states: ['default', 'group-closed', 'hovered', 'focus-visible', 'no-border', 'not-current', 'nav-keyboard-focus', 'offline', 'external', 'account-menu-open', 'mobile-closed', 'mobile-open'],
+    // The library's account-menu-open and mobile-open are left out: the account menu and the drawer open only on a
+    // press, which no prop does. Its nav-keyboard-focus is left out too: keyboard focus on a row is focus-visible.
+    states: ['default', 'group-closed', 'hovered', 'focus-visible', 'no-border', 'not-current', 'offline', 'external', 'mobile-closed'],
     semantics: { external: tree('default', { external: true }) },
-    // The account menu and the drawer open on a press, and keyboard focus moves by arrow keys, which no prop does:
-    // those states draw the sidebar at rest.
     scenarios: {
       'group-closed': tree('default', { open: false }),
       'no-border': tree('default', {}, { hideBorder: true }),
       'not-current': tree('default', { current: false }),
-      'nav-keyboard-focus': {},
       offline: tree('default', { status: 'offline' }),
-      'account-menu-open': {},
+      // The mobile layout at rest: the drawer trigger shows and the drawer is closed.
       'mobile-closed': {},
-      'mobile-open': {},
     },
     // Hover and focus land on the first row's link.
     stateTarget: `${topItem(1)} .muxui-sidebar__nav-link`,
-    // Every rail state on the default density, open; each density open and folded at rest; the drawer states on mobile.
+    // Every rail state on the default density, open; each density open and folded at rest; the closed drawer on mobile.
     exclude: (variant) => {
       const { density, layout } = variant.axes;
-      const drawerState = variant.state.startsWith('mobile-');
+      const drawerState = variant.state === 'mobile-closed';
       if (layout === 'mobile') return !drawerState || density !== 'default';
       if (drawerState) return true;
       if (layout === 'collapsed' || density === 'compact') return variant.state !== 'default';
@@ -125,7 +123,7 @@ export default {
       marginFrame('nav-divider-margin', 'navigation', 'muxui-sidebar__nav-divider', '.muxui-sidebar__nav-divider'),
       classFrame('nav-divider', 'nav-divider-margin', '.muxui-sidebar__nav-divider', { bind: ['padding'] }),
       { id: 'nav-divider-line', parent: 'nav-divider', name: '::before', node: 'FRAME', selector: '.muxui-sidebar__nav-divider', pseudo: 'before', bind: ['stroke', 'size'], layout: { direction: 'HORIZONTAL' } },
-      // A section with one row that has a row action (an IconButton, whose record lands with the simple-controls lane).
+      // A section with one row that has a row action, an instance of the IconButton record.
       marginFrame('section-margin', 'navigation', 'muxui-sidebar__section', '.muxui-sidebar__section'),
       classFrame('section', 'section-margin', '.muxui-sidebar__section', { bind: ['gap'], direction: 'VERTICAL' }),
       ...classText('section-label', 'section', '.muxui-sidebar__section-label'),
@@ -165,8 +163,9 @@ export default {
     preview: ['density=default,layout=expanded,state=default', 'density=compact,layout=expanded,state=default', 'density=default,layout=collapsed,state=default', 'density=default,layout=expanded,state=group-closed'],
     notes: [
       'The fixture is a Provider around the Root, with a header, search, divider, a nav list (a current row with a badge, an open group of three, a divider and a section whose row has an action), a footer list, an account card with its menu, and a feature card, in the library\'s order.',
-      'Collapsed folds the rail through the Provider; mobile adds the drawer trigger. The account menu, the drawer and arrow-key focus open or move only on input, which no prop sets, so those states draw the sidebar at rest.',
-      'Rows are drawn without icons: the nav icons, chevrons, search, account and drawer glyphs are Foundations helpers in the library, which the generator does not plan. The row action IconButton waits for its record.',
+      'Collapsed folds the rail through the Provider; mobile adds the drawer trigger, with the drawer closed.',
+      'The library\'s account-menu-open and mobile-open states are left out: the account menu and the drawer open only on a press, which no prop does. Its nav-keyboard-focus is left out as well: keyboard focus on a nav row is the focus-visible state.',
+      'Rows are drawn without icons: the nav icons, chevrons, search, account and drawer glyphs are Foundations helpers in the library, which the generator does not plan. The row action is an IconButton instance.',
       'The rail fills its container; the component takes a 256px preview width, the 16rem the examples use.',
     ],
   }],

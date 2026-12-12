@@ -90,19 +90,23 @@ test('the mode audit reports what unifyModes refuses, and unbound fields, pinned
   const spec = { coverage: { 'list-box': { exceptions: [{ part: 'label', field: 'fills', status: 'unbound', reason: 'The colour comes from outside the component instance.', value: 'a (x:1)' }, { part: 'root', field: 'fills', status: 'literal', reason: 'Transparent.' }] } } };
   const audit = auditEntries({ measurement: audited.measurement, inconsistencies, spec });
   assert.deepEqual(audit, [
-    { field: 'modeConsistency:item-1.background-color', generator: byMode('semantic.color.neutral-90', 'semantic.color.neutral-default-94') },
+    { field: 'modeConsistency:item-1.background-color', variant: key, generator: byMode('semantic.color.neutral-90', 'semantic.color.neutral-default-94') },
     { field: 'unbound:label.fills', generator: 'The colour comes from outside the component instance.' },
   ]);
   // Reported whether or not the library has the set, and pinned like any value field (with a set).
-  const plan = { families: { 'list-box': [{ name: 'ListBox', layout: {}, bindings: {}, audit }] } };
-  assert.deepEqual(compareValues(plan, { families: {} }).map(({ field }) => field), ['modeConsistency:item-1.background-color', 'unbound:label.fills']);
-  const pin = { family: 'list-box', field: 'modeConsistency:item-1.background-color', library: null, generator: audit[0].generator, reason: 'No library variable has these colours per mode.', issue: 534 };
+  const plan = { families: { 'list-box': [{ name: 'ListBox', layout: {}, bindings: {}, audit, audited: [key] }] } };
+  assert.deepEqual(compareValues(plan, { families: {} }).map(({ field, variant }) => [field, variant]), [['modeConsistency:item-1.background-color', key], ['unbound:label.fills', undefined]]);
+  const pin = { family: 'list-box', field: 'modeConsistency:item-1.background-color', variant: key, library: null, generator: audit[0].generator, reason: 'No library variable has these colours per mode.', issue: 534 };
   assert.deepEqual(exceptionProblems([{ ...pin, set: 'ListBox' }]), []);
-  assert.deepEqual(exceptionProblems([pin]), ['exception 0 (list-box modeConsistency:item-1.background-color): modeConsistency:item-1.background-color needs a set']);
-  // A mode pin value parity leaves unused may pin a variant outside its sample: the full compile judges it.
+  assert.deepEqual(exceptionProblems([pin, { ...pin, set: 'ListBox', variant: undefined }]), [
+    'exception 0 (list-box modeConsistency:item-1.background-color): modeConsistency:item-1.background-color needs a set',
+    'exception 1 (list-box modeConsistency:item-1.background-color): a modeConsistency pin names the variant it was found in',
+  ]);
+  // A mode pin that pins nothing fails value parity when the audit measured its variant; another variant is the full compile's to judge.
   const stalePin = { ...pin, set: 'ListBox', field: 'modeConsistency:item-2.background-color' };
-  const parity = familyParity({ plan: { families: { 'list-box': [] } }, failures: {}, families: ['list-box'], snapshot: { families: {} }, exceptions: [stalePin] });
-  assert.deepEqual(parity['list-box'].unused, []);
+  const elsewhere = { ...stalePin, variant: 'variant=secondary,state=rest' };
+  const parity = familyParity({ plan: { families: { 'list-box': [{ name: 'ListBox', layout: {}, bindings: {}, audited: [key] }] } }, failures: {}, families: ['list-box'], snapshot: { families: {} }, exceptions: [stalePin, elsewhere] });
+  assert.deepEqual(parity['list-box'].unused, [stalePin]);
   const resolvedSets = [{ key: 'list-box', family: 'list-box', name: 'ListBox' }];
   assert.deepEqual(unusedModePins({ resolvedSets, measurements: [measurement], source, exported, exceptions: [{ ...pin, set: 'ListBox' }, stalePin] }), [stalePin]);
 });
