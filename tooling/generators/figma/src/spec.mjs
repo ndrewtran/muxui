@@ -449,6 +449,16 @@ function compileSet(resolved, measured, tokens) {
         } : {}),
         ...(layout.placement ? { positioning: 'ABSOLUTE', placement: layout.placement } : {}),
       };
+      // A centred layer sits with its centre on its measured left and top, as translate(-50%, -50%) puts it in CSS.
+      if (layout.placement === 'centre') {
+        const offset = (longhand) => {
+          const measured = value(id, longhand);
+          const px = lengthPx(measured.computed ?? measured.value);
+          if (px === undefined) throw new Error(`MUXUI_FIGMA_COMPONENTS_PLACEMENT: ${key} ${variant.key} ${id} ${longhand} is ${measured.computed ?? measured.value}, not a length in pixels`);
+          return round(px);
+        };
+        node.layout.at = { x: offset('left'), y: offset('top') };
+      }
       const overlays = [];
       node.fills = has('fill') ? paint(id, 'fills', value(id, 'background-color'), overlays) : [];
       if (has('overlay')) {

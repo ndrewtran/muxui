@@ -56,6 +56,9 @@ test('anatomy validation names the family, component and field of each structura
   validateAnatomyShape(withComponent(({ parts }) => ({ parts: [{ ...parts[0], bind: [...parts[0].bind, 'transform'] }, ...parts.slice(1)] })));
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...parts[1], bind: ['size', 'transform'] }, parts[2]] })), /button\.Button\.icon\.bind: only a FRAME part can bind transform/u);
   rejects(withComponent(({ parts }) => ({ parts: [parts[0], parts[1], { ...parts[2], bind: ['text', 'transform'] }] })), /button\.Button\.label\.bind: only a FRAME part can bind transform/u);
+  // A centred layer sits on its measured left and top.
+  rejects(withComponent(({ parts }) => ({ parts: [parts[0], { ...content, layout: { placement: 'centre' } }] })), /button\.Button\.content\.layout\.placement: centre needs the part to bind inset/u);
+  validateAnatomyShape(withComponent(({ parts }) => ({ parts: [parts[0], { ...content, bind: ['inset'], layout: { placement: 'centre' } }] })));
 });
 
 test('a fixture may render an element after the component, and only a plain TEXT part reads its own text', () => {

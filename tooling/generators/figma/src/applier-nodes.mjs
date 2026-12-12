@@ -167,7 +167,8 @@ export async function applierNodes(figma, payload) {
   }
 
   // Absolute children: overlays fill their parent, rings sit outset around it
-  // by `outset`, and bars sit along its bottom edge.
+  // by `outset`, bars sit along its bottom edge, and centred layers have their
+  // centre on the point `at`.
   function place(node, spec, parent) {
     var changed = false;
     changed = setValue(node, 'layoutPositioning', 'ABSOLUTE') || changed;
@@ -176,6 +177,10 @@ export async function applierNodes(figma, payload) {
       changed = setValue(node, 'constraints', { horizontal: 'STRETCH', vertical: 'STRETCH' }) || changed;
       if (!near(node.x, -out) || !near(node.y, -out)) { node.x = -out; node.y = -out; changed = true; }
       if (!near(node.width, parent.width + 2 * out) || !near(node.height, parent.height + 2 * out)) { node.resize(parent.width + 2 * out, parent.height + 2 * out); changed = true; }
+    } else if (spec.layout.placement === 'centre') {
+      var cx = spec.layout.at.x - node.width / 2;
+      var cy = spec.layout.at.y - node.height / 2;
+      if (!near(node.x, cx) || !near(node.y, cy)) { node.x = cx; node.y = cy; changed = true; }
     } else if (spec.layout.placement === 'bottom-bar') {
       changed = setValue(node, 'constraints', { horizontal: 'STRETCH', vertical: 'MAX' }) || changed;
       var inset = parent.paddingLeft || 0;

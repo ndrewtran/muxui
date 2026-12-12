@@ -453,6 +453,23 @@ test('an auto-layout frame placed to fill its parent reruns unchanged', async ()
   assert.deepEqual([rerun.created, rerun.updated, rerun.errors, state.writes], [0, 0, [], writes]);
 });
 
+test('a centred layer sits with its centre on its point, and moves back there on a rerun', async () => {
+  const { figma, pages, state } = createFakeFigma(source);
+  const centred = structuredClone(spec);
+  const root = centred.families[0].variants[0].node;
+  // A slider thumb at value 100: centred on the end of a 300 px track.
+  root.children.push({ part: 'thumb', type: 'FRAME', name: 'thumb', width: { value: 20 }, height: { value: 20 }, layout: { mode: 'NONE', positioning: 'ABSOLUTE', placement: 'centre', at: { x: 300, y: 2 } }, fills: [] });
+  const plan = planFor(centred);
+  await applyAll(figma, plan);
+  const thumb = byTag(pages[2], `${centred.families[0].variants[0].id}/thumb`);
+  assert.deepEqual([thumb.layoutPositioning, thumb.x, thumb.y, thumb.width, thumb.height], ['ABSOLUTE', 290, -8, 20, 20]);
+  const writes = state.writes;
+  assert.deepEqual([(await applyAll(figma, plan)).updated, state.writes], [0, writes]);
+  thumb.x = 0;
+  // The parent places its absolute children, so the move counts as its update.
+  assert.deepEqual([(await applyAll(figma, plan)).updatedIds, thumb.x], [[centred.families[0].variants[0].id], 290]);
+});
+
 test('a glyph instance draws its own stroke where React sets one, scaled like the component\'s', async () => {
   // 24 px icons over 12 px glyphs, so a stroke scaled the wrong way, or not at all, is caught.
   const size = { kind: 'literal', value: '1.5rem', computed: '24px', rule: '.muxui-button' };

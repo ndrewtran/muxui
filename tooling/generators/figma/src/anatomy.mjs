@@ -45,7 +45,7 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   align?: 'MIN' | 'CENTER' | 'MAX',
  *   justify?: 'MIN' | 'CENTER' | 'MAX' | 'SPACE_BETWEEN' | ((variant: Variant) => 'MIN' | 'CENTER' | 'MAX'),
  *   centerInMinHeight?: boolean,
- *   placement?: 'bottom-bar' | 'fill',
+ *   placement?: 'bottom-bar' | 'fill' | 'centre',
  *   previewWidth?: number,
  *   expressionTokens?: { itemSpacing: string, from?: string },
  *   paddingFrom?: { part: string, longhand: 'left' | 'top' },
@@ -55,7 +55,9 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   `centerInMinHeight`: vertical padding is a calc() of the bound min height;
  *   Figma centres content instead. `placement: 'bottom-bar'` positions an
  *   absolute indicator along the parent's bottom edge; `'fill'` stretches an
- *   absolute layer over its parent. `previewWidth` is the fixed Figma width
+ *   absolute layer over its parent; `'centre'` centres an absolute layer on its
+ *   measured `left` and `top` (the part binds `inset`), as a slider thumb's
+ *   translate(-50%, -50%) does. `previewWidth` is the fixed Figma width
  *   of a root that fills its container in CSS (100% wide, or a block with no
  *   declared width). `expressionTokens`
  *   binds a Figma field to a token that a measured calc() names.
@@ -484,6 +486,7 @@ function validateParts(component, fail) {
     const previewWidth = part.layout?.previewWidth;
     if (previewWidth !== undefined && !(Number.isFinite(previewWidth) && previewWidth > 0)) fail(`${part.id}.layout.previewWidth`, 'must be a positive number of pixels');
     if (part.layout?.marginAsPadding !== undefined && (part.layout.marginAsPadding !== true || !part.bind.includes('margin') || !part.layout.direction)) fail(`${part.id}.layout.marginAsPadding`, 'must be true on an auto-layout frame that binds margin');
+    if (part.layout?.placement === 'centre' && !part.bind.includes('inset')) fail(`${part.id}.layout.placement`, 'centre needs the part to bind inset');
     const from = part.layout?.paddingFrom;
     if (from && !component.parts.some((candidate) => candidate.parent === part.id && candidate.id === from.part && candidate.bind.includes('inset'))) {
       fail(`${part.id}.layout.paddingFrom`, `${from.part} must be a child that binds inset`);
