@@ -30,7 +30,8 @@ export function ControlledQueryCommandPaletteExample() {
                 <CommandPalette.Item key={command.id} id={command.id} title={command.title} onActivate={() => setSelected(command.title)} />
               ))}
             </CommandPalette.ListBox>
-            {results.length === 0 && <CommandPalette.Empty>No commands found</CommandPalette.Empty>}
+            {/* One Empty stays mounted, a polite status whose text changes, so its message is announced. */}
+            <CommandPalette.Empty>{results.length === 0 ? 'No commands found' : null}</CommandPalette.Empty>
           </CommandPalette.Content>
         </CommandPalette.Popup>
       </CommandPalette.Backdrop>

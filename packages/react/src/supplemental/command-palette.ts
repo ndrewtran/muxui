@@ -13,6 +13,7 @@ import type {
   SearchFieldProps as AriaSearchFieldProps,
 } from 'react-aria-components';
 import CornerDownLeftIcon from 'lucide-react/dist/esm/icons/corner-down-left.mjs';
+import SearchIcon from 'lucide-react/dist/esm/icons/search.mjs';
 import XIcon from 'lucide-react/dist/esm/icons/x.mjs';
 import { Button as MuxUIButton } from '../button.ts';
 import type { ButtonActivationEvent } from '../button.ts';
@@ -53,7 +54,7 @@ type CommandPaletteTriggerOwnProps = {
 type CommandPaletteBackdropOwnProps = {
   /** Whether pressing outside the popup closes the palette. */
   dismissable?: boolean;
-  /** Whether the backdrop paints the modal scrim. Without it the backdrop is transparent but still covers the window, so an outside press still dismisses. */
+  /** Whether the backdrop paints the modal scrim: `true` at every width, `false` at none. Unset, it paints it only on a phone-width viewport (30rem or narrower). A transparent backdrop still covers the window, so an outside press still dismisses. */
   scrim?: boolean;
 };
 
@@ -323,16 +324,42 @@ const CommandPaletteTrigger = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, 
   const setRef = React.useCallback((node: HTMLButtonElement | null) => { triggerRef.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }, [ref, triggerRef]);
   return h(AriaButton, { ...(props as AriaButtonProps), ref: setRef, isDisabled: disabled, onPress: (event) => { pressHandler(onActivate)?.(event); setOpen(true); }, ...{ 'data-muxui-size': size }, className: cx('muxui-command-palette__trigger', className) });
 });
-const CommandPaletteBackdrop = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteBackdropProps>(function CommandPaletteBackdrop({ dismissable = true, scrim = false, className, ...props }, ref) {
+const CommandPaletteBackdrop = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteBackdropProps>(function CommandPaletteBackdrop({ dismissable = true, scrim, className, ...props }, ref) {
   const { open, setOpen, triggerRef, rootRef } = useCommandPart('Backdrop');
-  return h(MotionModalBackdropForwardRef, { ...props, ref, triggerRef, isOpen: open, onOpenChange: setOpen, isDismissable: dismissable, className: cx('muxui-command-palette__backdrop', !scrim && 'muxui-command-palette__backdrop--transparent', className), declarationRef: rootRef });
+  // Unset, the --auto modifier lets the stylesheet paint the scrim on a phone-width viewport only.
+  const scrimClass = scrim === undefined ? 'muxui-command-palette__backdrop--auto' : !scrim && 'muxui-command-palette__backdrop--transparent';
+  return h(MotionModalBackdropForwardRef, { ...props, ref, triggerRef, isOpen: open, onOpenChange: setOpen, isDismissable: dismissable, className: cx('muxui-command-palette__backdrop', scrimClass, className), declarationRef: rootRef });
 });
+// On a phone-width viewport the popup is a panel at the top of the visible viewport, which iOS scrolls down the page as
+// an on-screen keyboard opens. This writes that scroll on the popup for the stylesheet, held while the page is
+// pinch-zoomed, as the Dialog sheet does for its bottom edge.
+const VIEWPORT_TOP_VARIABLE = '--muxui-command-palette-viewport-top';
+function useVisualViewportTop(node: HTMLElement | null) {
+  useIsomorphicLayoutEffect(() => {
+    const viewport = node?.ownerDocument.defaultView?.visualViewport;
+    if (!node || !viewport) return undefined;
+    const update = () => {
+      if (viewport.scale > 1) return;
+      node.style.setProperty(VIEWPORT_TOP_VARIABLE, `${viewport.offsetTop}px`);
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+      node.style.removeProperty(VIEWPORT_TOP_VARIABLE);
+    };
+  }, [node]);
+}
 const CommandPalettePopup = /*#__PURE__*/ React.forwardRef<HTMLElement, CommandPalettePopupProps>(function CommandPalettePopup({ translucent = false, className, children, ...props }, ref) {
   // className reaches the dialog inside the popup, so the translucent modifier is the popup's own prop. A translucent
   // popup opens and closes at full opacity: a fade would show the page through it unblurred. The popup is portalled out
   // of the Root, so the width the size sets is a modifier on the popup itself.
   const { size } = useCommandPart('Popup');
-  return h(MotionModalPopupForwardRef, { className: cx('muxui-command-palette__popup', size !== 'md' && `muxui-command-palette__popup--${size}`, translucent && 'muxui-command-palette__popup--translucent'), fade: !translucent }, h(AriaDialog, { ...(props as AriaDialogProps), ref, className: cx('muxui-command-palette__dialog', className) }, children));
+  const [popupNode, setPopupNode] = React.useState<HTMLDivElement | null>(null);
+  useVisualViewportTop(popupNode);
+  return h(MotionModalPopupForwardRef, { ref: setPopupNode, className: cx('muxui-command-palette__popup', size !== 'md' && `muxui-command-palette__popup--${size}`, translucent && 'muxui-command-palette__popup--translucent'), fade: !translucent }, h(AriaDialog, { ...(props as AriaDialogProps), ref, className: cx('muxui-command-palette__dialog', className) }, children));
 });
 const CommandPaletteTitle = /*#__PURE__*/ React.forwardRef<HTMLHeadingElement, CommandPaletteTitleProps>(function CommandPaletteTitle({ className, ...props }, ref) {
   return h(AriaHeading, { ...props, ref, slot: 'title', className: cx('muxui-command-palette__title', className) });
@@ -476,9 +503,11 @@ function CommandPaletteFocusFirstList({ domProps, state, query }: { domProps: HT
   }, []);
   return h('div', { ...props, ref });
 }
-const CommandPaletteSearchField = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteSearchFieldProps>(function CommandPaletteSearchField({ variant = 'inline', className, ...props }, ref) {
+const CommandPaletteSearchField = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteSearchFieldProps>(function CommandPaletteSearchField({ variant = 'inline', className, children, ...props }, ref) {
   const labels = useMuxLabels();
-  return h(AriaSearchField, { ...(props as AriaSearchFieldProps), ref, 'aria-label': props['aria-label'] ?? labels.commandPaletteSearch, className: cx('muxui-command-palette__search-field', `muxui-command-palette__search-field--${variant}`, className) });
+  // The field leads with a decorative search icon at every size, before the application's Input and ClearButton.
+  const icon = h(SearchIcon, { className: 'muxui-command-palette__search-icon', 'aria-hidden': true, focusable: 'false' });
+  return h(AriaSearchField, { ...(props as AriaSearchFieldProps), ref, 'aria-label': props['aria-label'] ?? labels.commandPaletteSearch, className: cx('muxui-command-palette__search-field', `muxui-command-palette__search-field--${variant}`, className) }, icon, children);
 });
 const CommandPaletteInput = /*#__PURE__*/ React.forwardRef<HTMLInputElement, CommandPaletteInputProps>(function CommandPaletteInput({ disabled, className, onKeyDown, ...props }, ref) {
   const { size } = useCommandPart('Input');
@@ -543,7 +572,8 @@ const CommandPaletteShortcut = /*#__PURE__*/ React.forwardRef<HTMLSpanElement, C
   return nativePart('span', 'muxui-command-palette__shortcut', { ...props, 'aria-hidden': ariaHidden }, ref, keys ? keys.map((key) => h('kbd', { key, className: 'muxui-command-palette__shortcut-key' }, key)) : children);
 });
 const CommandPaletteLoadMoreItem = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteLoadMoreItemProps>(function CommandPaletteLoadMoreItem(props, ref) { return nativePart('div', 'muxui-command-palette__load-more-item', { ...props, role: 'presentation' }, ref); });
-const CommandPaletteEmpty = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteEmptyProps>(function CommandPaletteEmpty(props, ref) { return nativePart('div', 'muxui-command-palette__empty', props, ref); });
+// Empty is a polite status, as PromptComposer's pending text is, so its no-results or loading text is announced.
+const CommandPaletteEmpty = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteEmptyProps>(function CommandPaletteEmpty(props, ref) { return nativePart('div', 'muxui-command-palette__empty', { role: 'status', 'aria-live': 'polite', 'aria-atomic': true, ...props }, ref); });
 const CommandPaletteFooter = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteFooterProps>(function CommandPaletteFooter(props, ref) { return nativePart('div', 'muxui-command-palette__footer', props, ref); });
 const CommandPaletteChips = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteChipsProps>(function CommandPaletteChips(props, ref) { return nativePart('div', 'muxui-command-palette__chips', props, ref); });
 const CommandPaletteChip = /*#__PURE__*/ React.forwardRef<HTMLSpanElement, CommandPaletteChipProps>(function CommandPaletteChip(props, ref) { return nativePart('span', 'muxui-command-palette__chip', props, ref); });

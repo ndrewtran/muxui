@@ -211,6 +211,7 @@ export const partRows: readonly PartRow[] = [
   { family: 'command-palette', part: 'close', disposition: 'class', hook: 'muxui-command-palette__close' },
   { family: 'command-palette', part: 'content', disposition: 'class', hook: 'muxui-command-palette__content' },
   { family: 'command-palette', part: 'search-field', disposition: 'class', hook: 'muxui-command-palette__search-field' },
+  { family: 'command-palette', part: 'search-icon', disposition: 'class', hook: 'muxui-command-palette__search-icon' },
   { family: 'command-palette', part: 'input', disposition: 'class', hook: 'muxui-command-palette__input' },
   { family: 'command-palette', part: 'clear-button', disposition: 'class', hook: 'muxui-command-palette__clear-button' },
   { family: 'command-palette', part: 'listbox', disposition: 'class', hook: 'muxui-command-palette__listbox' },

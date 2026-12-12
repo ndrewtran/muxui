@@ -1421,7 +1421,8 @@ function CommandPalettePreview({
               );
             }),
           ))),
-          palette.filteredCommands.length === 0 ? e(MuxUI.CommandPalette.Empty, null, 'No matching commands') : null,
+          // One Empty stays mounted, a polite status whose text changes, so its message is announced.
+          e(MuxUI.CommandPalette.Empty, null, palette.filteredCommands.length === 0 ? 'No matching commands' : null),
         ),
         e(MuxUI.CommandPalette.Close),
       ),

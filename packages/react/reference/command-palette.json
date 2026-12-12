@@ -92,7 +92,7 @@
               "name": "scrim",
               "optional": true,
               "type": "boolean",
-              "doc": "Whether the backdrop paints the modal scrim. Without it the backdrop is transparent but still covers the window, so an outside press still dismisses."
+              "doc": "Whether the backdrop paints the modal scrim: `true` at every width, `false` at none. Unset, it paints it only on a phone-width viewport (30rem or narrower). A transparent backdrop still covers the window, so an outside press still dismisses."
             }
           ],
           "ref": { "type": "HTMLDivElement" },
@@ -628,7 +628,7 @@
           "name": "scrim",
           "optional": true,
           "type": "boolean",
-          "doc": "Whether the backdrop paints the modal scrim. Without it the backdrop is transparent but still covers the window, so an outside press still dismisses."
+          "doc": "Whether the backdrop paints the modal scrim: `true` at every width, `false` at none. Unset, it paints it only on a phone-width viewport (30rem or narrower). A transparent backdrop still covers the window, so an outside press still dismisses."
         }
       ]
     },
