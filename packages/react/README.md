@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:aa7ef1bdd3a2bc2d92a6cd05fba1d23cd098fd147f84ede0e7c15aae6e0ace2e -->
+<!-- @generated-content-sha256: sha256:81082ce755b2f84e136fc1f872b5e0a5a531b14d16d08de14011d414da8cbcf2 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -273,6 +273,7 @@ These contracts are projected from the component bindings in the canonical catal
 
 - Existing Menu items render a named action list, and the standalone Menu takes the props of Menu.List. Menu.Root, Trigger, Popup, List, Item, Submenu, Section, Header, and Separator compose a triggered or nested menu without upstream imports.
 - Menu.Root supports open, defaultOpen, and onOpenChange. Root disabled state disables its trigger and all items; a child disabled=false cannot enable a disabled ancestor.
+- Menu.Trigger renders as a Button and takes its variant, size, and pending; left unset, a text trigger is neutral. With iconOnly it renders as an IconButton: its children are the icon, it is square at every size and ghost unless given a variant, and it requires a non-empty aria-label or aria-labelledby. A pending trigger stays focusable and does not open the menu.
 - Arrow keys and typeahead navigate enabled items. Submenus open after the configured hover delay or the direction-aware forward arrow; the backward arrow returns to the parent item. Escape or selection closes the menu and restores trigger focus.
 - Tab or Shift+Tab closes the menu and any open submenu and moves focus on from the trigger by the browser's own tab order.
 - Without a Menu.Trigger, Tab or Shift+Tab moves focus on from the control that opened the menu, else from the popup's anchor.
@@ -285,7 +286,7 @@ These contracts are projected from the component bindings in the canonical catal
 - Menu.Shortcut shows key caps at the end of an item, one kbd per entry of keys, or its children when keys is empty or absent, and is hidden from assistive technology. Give the item its real shortcut with aria-keyshortcuts.
 - Menu.Popup accepts placement, offset, crossOffset, shouldFlip, containerPadding, anchorRef, and modal. Placement uses top, bottom, start, end, or a logical alignment such as bottom-start or end-top. Geometry numbers must be finite, containerPadding and delay must be nonnegative. Without a placement, a top-level popup opens at bottom-start and a popup inside a Menu.Submenu opens beside its item at end-top.
 - For context coordinates, position a consumer-owned element at the desired point and pass its element ref as anchorRef while controlling Menu.Root open. modal=false allows outside content to remain accessible.
-- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled.
+- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled. The trigger also carries Button's classes and data-muxui-variant and data-muxui-size, and an icon-only trigger IconButton's.
 - Trigger refs target native buttons and preserve native handlers. Root, Popup, List, and Item refs target divs; Section and Header refs target section/header elements; Separator refs target an hr; Shortcut refs target a span.
 
 Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `shortcut`, `submenu`, `section`, `header`, `separator`.

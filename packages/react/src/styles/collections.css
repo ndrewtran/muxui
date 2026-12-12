@@ -938,6 +938,20 @@
     0 0 0 4px var(--muxui-semantic-focus-ring);
 }
 
+/* Forced colours draw Button's ring as an outline, so the trigger moves that outline the same way. */
+@media (forced-colors: active) {
+  .muxui-button.muxui-menu__trigger:focus-visible:not([data-muxui-state-focus-visible]) {
+    outline: 1px solid var(--muxui-button-border);
+    outline-offset: -1px;
+  }
+
+  .muxui-button.muxui-menu__trigger[data-muxui-state-focus-visible] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}
+
 .muxui-menu__popup {
   outline: none;
   max-block-size: var(--available-height);

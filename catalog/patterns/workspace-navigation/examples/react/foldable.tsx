@@ -25,7 +25,7 @@ const navigation = (workspace: string, setWorkspace: (workspace: string) => void
   <>
     <Sidebar.Header>
       <Menu.Root>
-        <Menu.Trigger className="workspace-switcher">
+        <Menu.Trigger variant="ghost" className="workspace-switcher">
           <Avatar.Root size="sm" aria-hidden="true"><Avatar.Fallback>{workspace[0]}</Avatar.Fallback></Avatar.Root>
           {workspace}
           <Switch />
@@ -102,20 +102,15 @@ export function WorkspaceNavigationFoldableExample() {
           overflow-y: auto;
         }
 
+        /* A ghost trigger laid out as a full-width row, with the switch icon at its end. */
         .workspace-switcher {
-          display: flex;
-          align-items: center;
-          gap: var(--muxui-semantic-layout-control-gap);
           inline-size: 100%;
+          justify-content: flex-start;
           padding: var(--muxui-semantic-layout-inset-tiny);
-          border: 0;
-          border-radius: var(--muxui-semantic-control-radius);
-          background: transparent;
-          color: inherit;
         }
 
-        .workspace-switcher:hover {
-          background-color: var(--muxui-semantic-surface-hover);
+        .workspace-switcher .muxui-button__label {
+          flex: 1;
         }
 
         .workspace-switcher .muxui-avatar {
