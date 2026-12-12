@@ -12,6 +12,8 @@ export default {
     semantics: { disabled: { disabled: true } },
     stateTarget: '.muxui-disclosure__trigger',
     fixture: { title: 'Title', children: 'Content' },
+    // A following Disclosure, so this one is not its parent's last child, which CSS draws without its bottom border.
+    after: { $h: 'Disclosure', title: 'Next', children: 'Content' },
     properties: [
       { name: 'Title', type: 'TEXT', part: 'title' },
       { name: 'Content', type: 'SLOT', part: 'content' },

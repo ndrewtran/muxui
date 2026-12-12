@@ -280,7 +280,8 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
   return { measurements: unified, refusals };
 }
 
-// Fixture props are JSON: '$noop' is a no-op function and an object with `$h` an element (see anatomy.mjs).
+// Fixture props are JSON: '$noop' is a no-op function and an object with `$h` an element (see anatomy.mjs);
+// a component's `after` element renders after it in the fixture.
 // Export paths name the exports of every fixture entry (render.mjs).
 const entryModule = (fixtures) => `import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -307,7 +308,7 @@ const value = (item, key) => {
 const props = (values) => Object.fromEntries(Object.entries(values).map(([key, item]) => [key, value(item, key)]));
 createRoot(document.getElementById('root')).render(h('div', { 'data-figma-fixtures': '' },
   fixtures.map((fixture) => h('div', { key: fixture.key, 'data-fixture': fixture.key, style: { padding: '12px', boxSizing: 'content-box', width: fixture.width ? fixture.width + 'px' : 'max-content' } },
-    h(lookup(fixture.component), props(fixture.props))))));
+    h(lookup(fixture.component), props(fixture.props)), fixture.after ? value(fixture.after, 'after') : null))));
 `;
 
 // Stable rule description: at-rule context, selector, and stylesheet location.
@@ -533,7 +534,7 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
   // Resolve `longhands` for one element (or its pseudo-element) in the current
   // mode. `matched` keeps one matched-styles payload per element for the
   // variant and mode: the call is slow, as it carries the whole theme.
-  const measureElement = async (wrapper, selector, pseudo, longhands, at, matched) => {
+  const measureElement = async (wrapper, selector, pseudo, longhands, at, matched, ownText = false) => {
     const found = await query(wrapper, selector);
     if (!found) throw new Error(`MUXUI_FIGMA_COMPONENTS_PART_MISSING: ${at.family} ${at.variant} part ${at.part} matches nothing for ${selector}`);
     // An input's placeholder is an element in its user-agent shadow root, which CDP does not list as a pseudo-element.
@@ -543,8 +544,8 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
     const facts = await cdp.send('Runtime.callFunctionOn', {
       objectId: object.objectId,
       returnByValue: true,
-      arguments: [{ value: longhands }, { value: pseudo ? `::${pseudo}` : null }],
-      functionDeclaration: `function (longhands, pseudo) {
+      arguments: [{ value: longhands }, { value: pseudo ? `::${pseudo}` : null }, { value: ownText }],
+      functionDeclaration: `function (longhands, pseudo, ownText) {
         // A portalled part's ancestors up to the body count as the component's; a shadow root's host is its parent.
         const up = (node) => node.parentElement ?? (node.parentNode instanceof ShadowRoot ? node.parentNode.host : null);
         let depth = 0;
@@ -556,7 +557,9 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
           depth,
           computed: Object.fromEntries(longhands.map((name) => [name, style.getPropertyValue(name)])),
           // A pseudo-element's text is its content value, which pseudoText reads.
-          text: pseudo ? style.content : 'value' in this && typeof this.value === 'string' ? this.value : this.textContent.trim(),
+          // An own-text part reads only the element's own text nodes, not its children's.
+          text: pseudo ? style.content : ownText ? [...this.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('').trim()
+            : 'value' in this && typeof this.value === 'string' ? this.value : this.textContent.trim(),
           svg: this instanceof SVGElement ? this.outerHTML : null,
           strokeWidth: style.getPropertyValue('stroke-width'),
           // The untransformed border box, which a transform scales.
@@ -642,7 +645,7 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
         }
         const record = (output[index].parts[part.id] ??= { properties: {} });
         for (const [selector, longhands] of groups) {
-          const facts = await measureElement(wrapper, selector, selector === own ? part.pseudo : undefined, longhands, { family: setKey, variant: variant.key, part: part.id }, matched);
+          const facts = await measureElement(wrapper, selector, selector === own ? part.pseudo : undefined, longhands, { family: setKey, variant: variant.key, part: part.id }, matched, selector === own && part.ownText);
           for (const longhand of longhands) (record.properties[longhand] ??= {})[mode.key] = facts.resolutions[longhand];
           if (facts.box) (record.box ??= {})[mode.key] = facts.box;
           if (selector !== own) continue;
@@ -747,11 +750,11 @@ export function hasMotionStates(resolved) {
 
 /**
  * The locale every page renders in, whatever the machine's: date and number
- * fixtures (Calendar's week, a DateField's segment order) depend on it.
- * Australian English starts weeks on Monday and writes the day first, as the
- * records assume.
+ * fixtures (Calendar's week start, a DateField's segment order) depend on it.
+ * US English is headless Chrome's own default, which the pins were taken in;
+ * calendar records find a date's cell by its attributes, not its place.
  */
-export const MEASURE_LOCALE = 'en-AU';
+export const MEASURE_LOCALE = 'en-US';
 
 /**
  * Pages measured at once per set by default. Each browser context has its own
@@ -864,7 +867,7 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
     for (const variants of rendered) {
       const page = pageOf(resolved, variants[0]);
       // A root with a preview width renders at that width, as Figma draws it.
-      modules[`/${page}.mjs`] = entryModule(variants.map((variant) => ({ key: variant.key, component: variant.component, props: variant.props, width: resolved.anatomy.parts[0].layout?.previewWidth })));
+      modules[`/${page}.mjs`] = entryModule(variants.map((variant) => ({ key: variant.key, component: variant.component, props: variant.props, width: resolved.anatomy.parts[0].layout?.previewWidth, after: resolved.anatomy.after })));
       pages[`/${page}.html`] = pageShell({
         attributes: `data-muxui-color-scheme="${MODES[0].colorScheme}" data-muxui-density="${MODES[0].density}"`,
         entry: `/${page}.mjs`,

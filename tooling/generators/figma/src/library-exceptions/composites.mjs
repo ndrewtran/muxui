@@ -6,7 +6,6 @@ const HUG_HEIGHT = 'The library fixes the root\'s height by hand while its width
 const INSTANCE_TEXT = 'No layer of the library\'s default variant references this text property: its text sits inside a nested instance, which a property of this set cannot reference. The record leaves it out.';
 const CALC_MIN_HEIGHT = 'React sizes a grouped toggle\'s height as calc(control size + divider), which binds no single variable, so the slot\'s min height stays unbound; the library binds the control size.';
 
-const PREVIEW_HEIGHT = 'The library gives the set a fixed preview height; React takes its height from its container or content, and the fixture sets none, so the generator hugs the content.';
 
 
 const FIXED_WIDTH = 'The library fixes the root\'s width by hand; React sizes the field to its content (max-content), so the generator hugs it. Figma should hug once the sync job rebuilds the set.';
@@ -73,8 +72,6 @@ export default Object.freeze([
   { family: 'radio-group', set: 'RadioGroup', field: 'bindings:muxui-radio-group > First radio > muxui-radio-group__indicator', library: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/surface/subtle'], strokes: ['Colour/component/checkbox/indicator-border'], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius' }, generator: { fills: ['Colour/surface/subtle'], strokes: ['Colour/component/checkbox/indicator-border'] }, reason: RADIO_INDICATOR, issue: 627 },
   { family: 'radio-group', set: 'RadioGroup', field: 'bindings:muxui-radio-group > Second radio > muxui-radio-group__indicator', library: { bottomLeftRadius: 'Size/shape/pill-radius', bottomRightRadius: 'Size/shape/pill-radius', fills: ['Colour/surface/subtle'], strokes: ['Colour/component/checkbox/indicator-border'], topLeftRadius: 'Size/shape/pill-radius', topRightRadius: 'Size/shape/pill-radius' }, generator: { fills: ['Colour/surface/subtle'], strokes: ['Colour/component/checkbox/indicator-border'] }, reason: RADIO_INDICATOR, issue: 627 },
   { family: 'radio-group', set: 'RadioGroup', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 627 },
-  { family: 'resizable', set: 'Resizable', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: PREVIEW_HEIGHT, issue: 627 },
-  { family: 'resizable', set: 'Resizable', field: 'layout.height', library: 240, generator: 24, reason: PREVIEW_HEIGHT, issue: 627 },
   { family: 'toolbar', set: 'Toolbar', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 627 },
   { family: 'toolbar', set: 'Toolbar', field: 'bindings:Actions', library: { itemSpacing: 'Primitives/dimension/space-4xs' }, generator: { itemSpacing: 'Size/layout/tight-gap' }, reason: 'React spaces the actions by the toolbar gap (layout/tight-gap); the library binds the Actions slot to a primitive space. Figma should bind the semantic gap.', issue: 627 },
   { family: 'toolbar', set: 'Toolbar', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 627 },

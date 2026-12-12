@@ -58,7 +58,8 @@ function bodyRow(index) {
         ...classText(`${cellId}-added`, `${cellId}-after`, `${at} .muxui-data-diff__added`, { when: hasRows }),
       );
     } else {
-      parts.push({ id: `${cellId}-text`, parent: cellId, node: 'TEXT', selector: at, bind: ['text'], when: hasRows });
+      // The first cell's value is a bare text node beside the change marker and the visually hidden row summary.
+      parts.push({ id: `${cellId}-text`, parent: cellId, node: 'TEXT', selector: at, bind: ['text'], when: hasRows, ...(column === 0 ? { ownText: true } : {}) });
     }
   });
   return parts;
