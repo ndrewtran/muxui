@@ -77,14 +77,13 @@ const SINGLE_FILES = new Set([
   'packages/react/test/catalog-examples-types.test.mjs',
 ]);
 /**
- * Files a local run runs one at a time before the pool. code-block-highlight holds a time budget that failed under
- * load and passed alone. The Figma Chrome measurement reached the two-minute limit inside the pool on a busy machine
+ * Files a local run runs one at a time before the pool.
+ * The Figma Chrome measurement reached the two-minute limit inside the pool on a busy machine
  * when it measured all of Button (64-76 s alone); it now measures a sample, about 11 s alone under load. The Figma
  * Chrome tests run only where MUXUI_CHROME_EXECUTABLE is given, which the runner sets locally and in CI (the
  * runner's Chrome). In CI each is an ordinary task.
  */
 const LOCAL_EXCLUSIVE_FILES = new Set([
-  'packages/react/test/code-block-highlight.test.mjs',
   'tooling/generators/figma/test/measure-browser.test.mjs',
 ]);
 
