@@ -20,8 +20,8 @@ export const decodeNumeric = (value: string): string => (NUMERIC_REFERENCE.test(
 // inline source with its emphasis turned off, and the `*` and `_` runs of the text it leaves are paired afterwards, as
 // CommonMark pairs them once links, code, raw HTML, autolinks and escapes are read.
 const WHITESPACE = /[\t\n\f\r\p{Zs}]/u;
-// A pattern that matches nothing.
-const NEVER = /(?!)/u;
+// A pattern that matches nothing, sticky so each try fails where it starts rather than scanning the rest of the text.
+const NEVER = /(?!)/y;
 const PUNCTUATION = /[\p{P}\p{S}]/u;
 // A pair as seen from its opening delimiters: one for emphasis or two for strong emphasis, and where its closing ones end.
 type EmphasisPair = { size: 1 | 2; end: number };
