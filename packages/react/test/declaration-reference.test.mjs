@@ -232,8 +232,11 @@ const EXPLAINED_DIFFERENCES = [
   // The unpersisted arm re-declares mode as required without its comment, beside the persisted arm's picked one.
   'arm-comment color-mode-toggle.mode',
   'arm-comment color-mode-picker.mode',
-  // A type parameter is recorded at its constraint (D3): the catalog writes Text's `as` as TextElement, MultiSelect's items as Iterable<MultiSelectItem> and TagSelect's as TagSelectItem[], and the declaration through the parameter T.
+  // A type parameter is recorded at its constraint (D3): the catalog writes Text's `as` as TextElement, MultiSelect's items as Iterable<MultiSelectItem>, TagSelect's as TagSelectItem[] and RadioGroup's value as string, and the declaration through the parameter T.
   'binder-constraint multi-select.items',
+  'binder-constraint radio-group.change',
+  'binder-constraint radio-group.defaultValue',
+  'binder-constraint radio-group.value',
   'binder-constraint tag-select.getItemLabel',
   'binder-constraint tag-select.items',
   'binder-constraint text.as',
