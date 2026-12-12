@@ -15,7 +15,7 @@ Use CommandPalette for keyboard-first search and activation of application comma
 - Title each command with a verb and its object, such as Open settings or Export report.
 - Give a command a `subtitle` for one line of context, and `keywords` for words people search that the title does not contain.
 - Group commands under short nouns, such as Help and Workspace.
-- Keep the search placeholder short, such as Search commands. On a 390 px phone the search field is about 310 px wide, which fits about 29 characters at its text size.
+- Keep the search placeholder short, such as Search commands. On a 390 px phone the input's text is 16 px and about 320 px wide after the search icon, which fits about 40 characters.
 - Make the empty message say that nothing matched, such as No matching commands.
 - While results load, show loading text, such as Loading commands, in Empty. Empty is a polite status region, so keep one Empty mounted and change its text from the loading text to the no-match message.
 
