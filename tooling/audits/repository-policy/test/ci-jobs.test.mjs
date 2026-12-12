@@ -144,6 +144,8 @@ test('local limits are twice CI’s, at most 120 s, and the Figma Chrome measure
   assert.equal(localLimitMs(LIMITS.task), 120_000);
   assert.deepEqual([35_000, 60_000, 90_000, 120_000, 220_000, 300_000].map(localLimitMs), [70_000, 120_000, 120_000, 120_000, 220_000, 300_000]);
   assert.deepEqual(tasks.filter((task) => task.exclusive).map((task) => task.name).sort(), ['node-26-consumer', 'tooling/generators/figma/test/measure-browser.test.mjs']);
+  // The Figma Chrome tests take turns, in CI too; other tooling files do not wait on them.
+  assert.deepEqual(tasks.filter((task) => task.mutex === 'figma-chrome').map((task) => task.name).sort(), ['tooling/generators/figma/test/measure-browser.test.mjs', 'tooling/generators/figma/test/measure-pages.test.mjs', 'tooling/generators/figma/test/measure-switch.test.mjs']);
   // In CI it is an ordinary task in the react unit jobs.
   const highlight = ciJobs(tasks).find((job) => job.tasks.some((task) => task.path === 'packages/react/test/code-block-highlight.test.mjs'));
   assert.match(highlight.name, /^react unit \d+\/\d+$/u);

@@ -86,6 +86,15 @@ const SINGLE_FILES = new Set([
 const LOCAL_EXCLUSIVE_FILES = new Set([
   'tooling/generators/figma/test/measure-browser.test.mjs',
 ]);
+/**
+ * The Figma Chrome tests take turns, in CI as locally: three side by side in a unit job each took about 60 s on a
+ * hosted runner and reached their own 60 s test timeout.
+ */
+const FIGMA_CHROME_FILES = new Set([
+  'tooling/generators/figma/test/measure-browser.test.mjs',
+  'tooling/generators/figma/test/measure-pages.test.mjs',
+  'tooling/generators/figma/test/measure-switch.test.mjs',
+]);
 
 /**
  * The only MUXUI_* variables a child inherits: the Chromium build and the consumer Node. Every other one is what the
@@ -193,7 +202,7 @@ export function discoverTasks(root = repositoryRoot) {
       variants.push(needs.includes('storybook')
         ? { group: 'storybook served', env: storybookEnv }
         : { group: 'storybook', env: storybookEnv, mutex: 'storybook' });
-    } else variants.push({ group: `${unitArea(path)} unit` });
+    } else variants.push({ group: `${unitArea(path)} unit`, ...(FIGMA_CHROME_FILES.has(path) ? { mutex: 'figma-chrome' } : {}) });
     for (const variant of variants) {
       for (let shard = 1; shard <= markers.shards; shard += 1) {
         const sharded = markers.shards > 1;
