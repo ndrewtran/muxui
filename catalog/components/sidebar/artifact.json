@@ -37,11 +37,8 @@
     "footer"
   ],
   "states": [
-    "desktop",
-    "mobile",
     "current",
     "pressed",
-    "external",
     "expanded",
     "collapsed",
     "focused"

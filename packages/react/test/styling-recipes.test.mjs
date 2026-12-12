@@ -465,7 +465,7 @@ test('reachable public targets need a consumer wrapper, not a provider DOM root;
 test('a missing state step names the reason that holds: no boolean state, none the example shows or you set by hand, no hook to put it on, or a hook it does not render or cannot show inside the root', () => {
   const note = (slug) => notesOf(slug, 'No state step')[0];
   const noRule = (list, verb) => `No state step: ${list} ${verb} declared, but no Mux rule selects`;
-  assert.equal(note('avatar'), 'No state step: none of Avatar\'s declared states (loading, loaded, fallback, error, sm, md, lg) is a boolean data-muxui-state-* attribute, which a state step needs.');
+  assert.equal(note('avatar'), 'No state step: none of Avatar\'s declared states (loading, loaded, fallback, error) is a boolean data-muxui-state-* attribute, which a state step needs.');
   assert.equal(note('activity'), 'No state step: Activity\'s Basic example shows none of its boolean states (focused) on a documented hook inside its root, and none is one a recipe sets by hand (disabled, read-only, required, invalid, selected, expanded, open).');
   assert.equal(note('alert-dialog'), 'No state step: open, disabled are declared, but no Mux rule selects them on a hook of AlertDialog, so the recipe has no hook to put them on.');
   assert.equal(note('virtualizer'), 'No state step: disabled is declared and selected on .muxui-virtualizer__item, but the Basic example does not render that hook.');

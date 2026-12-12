@@ -32,8 +32,6 @@
   ],
   "states": [
     "default",
-    "diff",
-    "wrap",
     "focused"
   ],
   "accessibility": {

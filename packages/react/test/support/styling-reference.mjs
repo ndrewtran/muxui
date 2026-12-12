@@ -1103,7 +1103,7 @@ function hookRows({ slug, rows, observed, facts }) {
   });
 }
 
-/** Where a catalog state name lands: an attribute, or nothing (a prop, an environment, a derived state). */
+/** Where a catalog state name lands: an attribute, or nothing (a prop or a derived state). */
 function catalogAttributes(states, facts) {
   const attributes = new Map();
   for (const name of states) {

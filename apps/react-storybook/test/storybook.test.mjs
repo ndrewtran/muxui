@@ -1057,12 +1057,9 @@ test('named adapter state specimens render actual items, progress values, and or
   assert.equal(progress.querySelector('[data-muxui-storybook-state="unavailable"]'), null);
   assert.equal(section(progress, 'indeterminate').querySelector('[role="progressbar"]').hasAttribute('aria-valuenow'), false);
   for (const [state, value] of [['zero', '0'], ['partial', '50'], ['complete', '100']]) assert.equal(section(progress, state).querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), value);
-  for (const [state, width] of [['sm', '32'], ['md', '48'], ['lg', '64']]) assert.match(section(progress, state).querySelector('svg').getAttribute('viewBox'), new RegExp(`0 0 ${width} ${width}`, 'u'));
   for (const value of [null, undefined]) assert.doesNotMatch(renderToStaticMarkup(renderFamily('ProgressCircle', { value })), /aria-valuenow=/u);
   const separator = stateDocument('Separator');
   assert.equal(section(separator, 'vertical').querySelector('[role="separator"]').getAttribute('aria-orientation'), 'vertical');
-  const mode = stateDocument('ColorModeToggle');
-  for (const state of ['light', 'dark']) assert.equal(section(mode, state).querySelector('.muxui-color-mode-toggle').getAttribute('data-muxui-mode'), state);
 });
 
 test('controls offer only what the public types admit and match their value kinds', () => {
@@ -1125,7 +1122,6 @@ test('Avatar routes image inputs to Image and shows its lifecycle and size state
   assert.equal(bare.querySelector('.muxui-avatar__fallback').textContent, 'WS');
 
   const storyArgs = createStory(currentRecord('Avatar'), 'states').args;
-  assert.equal(Object.hasOwn(storyArgs, 'size'), false, 'the States story leaves the size the rows set unset');
   const { document: states, sections } = stateSections('Avatar');
   const unavailable = [...states.querySelectorAll('[data-muxui-storybook-state="unavailable"]')];
   // Only loading is unavailable: no public prop holds an image mid-load.
@@ -1133,12 +1129,10 @@ test('Avatar routes image inputs to Image and shows its lifecycle and size state
   // The loaded row carries a real picture, so a load shows an image over the initials instead of an invisible pixel.
   assert.equal(sections.get('loaded').querySelector('.muxui-avatar__image').getAttribute('src'), AVATAR_LOADED_SRC);
   assert.match(AVATAR_LOADED_SRC, /^data:image\/png;base64,/u);
-  for (const size of ['sm', 'md', 'lg']) assert.equal(sections.get(size).querySelector('.muxui-avatar').getAttribute('data-muxui-size'), size);
   assert.equal(sections.get('fallback').querySelector('.muxui-avatar').getAttribute('data-muxui-image-state'), 'fallback');
   assert.match(sections.get('error').querySelector('img').getAttribute('src'), /^data:image\/png/u);
-  // A supplied value wins in every row, including one that equals the row's own default.
-  assert.equal(stateSections('Avatar', { ...storyArgs, size: 'lg' }).sections.get('sm').querySelector('.muxui-avatar').getAttribute('data-muxui-size'), 'lg');
-  assert.equal(stateSections('Avatar', { ...storyArgs, size: 'md' }).sections.get('sm').querySelector('.muxui-avatar').getAttribute('data-muxui-size'), 'md');
+  // A supplied value reaches every row.
+  assert.equal(stateSections('Avatar', { ...storyArgs, size: 'lg' }).sections.get('loaded').querySelector('.muxui-avatar').getAttribute('data-muxui-size'), 'lg');
 
   await withRuntime(async ({ host, root: reactRoot }) => {
     const events = [];
@@ -1176,18 +1170,15 @@ test('Card routes variant and padding to both roots and selection, pending, disa
   assert.equal(cards({ disabled: true })[0].querySelector('button').disabled, false, 'the footer action does not carry the state');
 
   const { sections } = stateSections('Card');
-  for (const variant of ['elevated', 'outlined', 'filled']) {
-    assert.ok(sections.get(variant).querySelector(`.muxui-card--button.muxui-card--${variant}`), variant);
-  }
   assert.equal(sections.get('selected').querySelector('.muxui-card--button').getAttribute('aria-pressed'), 'true');
   assert.equal(sections.get('pending').querySelector('.muxui-card--button').hasAttribute('data-muxui-state-pending'), true);
   assert.equal(sections.get('disabled').querySelector('.muxui-card--button').disabled, true);
   // The States story leaves the props the rows set unset, and a supplied false wins in every row.
   const cardStoryArgs = createStory(currentRecord('Card'), 'states').args;
-  for (const name of ['disabled', 'pending', 'variant']) assert.equal(Object.hasOwn(cardStoryArgs, name), false, name);
-  const forced = stateSections('Card', { ...cardStoryArgs, disabled: false, variant: 'outlined' }).sections;
+  for (const name of ['disabled', 'pending']) assert.equal(Object.hasOwn(cardStoryArgs, name), false, name);
+  const forced = stateSections('Card', { ...cardStoryArgs, disabled: false, variant: 'filled' }).sections;
   assert.equal(forced.get('disabled').querySelector('.muxui-card--button').disabled, false);
-  assert.ok(forced.get('elevated').querySelector('.muxui-card--button.muxui-card--outlined'), 'a supplied variant wins, even when it is the default');
+  assert.ok(forced.get('selected').querySelector('.muxui-card--button.muxui-card--filled'), 'a supplied variant reaches every row');
   assert.equal(forced.get('pending').querySelector('.muxui-card--button').hasAttribute('data-muxui-state-pending'), true, 'rows the user left alone keep their state');
 
   await withRuntime(async ({ host, root: reactRoot }) => {
@@ -1394,7 +1385,6 @@ test('Sidebar routes each prop to its part and the mobile drawer carries the sam
   assert.ok(root.querySelector('.muxui-sidebar__account-status--online'));
   const sections = stateSections('Sidebar').sections;
   assert.equal(sections.get('current').querySelector('.muxui-sidebar__nav-link').getAttribute('aria-current'), 'page');
-  assert.ok(sections.get('external').querySelector('.muxui-sidebar__nav-external'));
   assert.equal(sections.get('expanded').querySelector('details').open, true);
   // collapsed folds the rail through Provider, not the Roadmap group.
   const rail = sections.get('collapsed');
@@ -1403,7 +1393,7 @@ test('Sidebar routes each prop to its part and the mobile drawer carries the sam
   assert.equal(sections.get('expanded').querySelector('.muxui-sidebar').hasAttribute('data-muxui-collapsed'), false);
   assert.equal(sections.get('expanded').querySelector('.muxui-sidebar__toggle').getAttribute('aria-expanded'), 'true');
   const sidebarStoryArgs = createStory(currentRecord('Sidebar'), 'states').args;
-  for (const name of ['current', 'defaultCollapsed', 'defaultExpanded', 'external']) assert.equal(Object.hasOwn(sidebarStoryArgs, name), false, name);
+  for (const name of ['current', 'defaultCollapsed', 'defaultExpanded']) assert.equal(Object.hasOwn(sidebarStoryArgs, name), false, name);
   // A supplied defaultCollapsed wins over the row, even when it is the default value.
   assert.equal(stateSections('Sidebar', { ...sidebarStoryArgs, defaultCollapsed: false }).sections.get('collapsed').querySelector('.muxui-sidebar').hasAttribute('data-muxui-collapsed'), false);
 
@@ -1519,12 +1509,10 @@ test('InputTags keeps supplied seeds and copy, and offers placement and tag-focu
   const disabledRow = sections.get('disabled');
   assert.equal(disabledRow.querySelector('input').disabled, true);
   assert.equal(disabledRow.querySelector('.muxui-input-tags__label').control, disabledRow.querySelector('input'));
-  assert.equal(sections.get('inline').querySelector('.muxui-input-tags').classList.contains('muxui-input-tags--below'), false);
-  assert.equal(sections.get('below').querySelector('.muxui-input-tags').classList.contains('muxui-input-tags--below'), true);
   assert.equal(sections.get('invalid').querySelector('.muxui-input-tags').hasAttribute('data-muxui-state-invalid'), true);
   // A changed control still wins over the named state.
   const emptied = stateSections('InputTags', { ...createStory(currentRecord('InputTags'), 'states').args, defaultValue: [] }).sections;
-  assert.equal(emptied.get('inline').querySelectorAll('.muxui-input-tags__tag').length, 0);
+  assert.equal(emptied.get('invalid').querySelectorAll('.muxui-input-tags__tag').length, 0);
 
   await withRuntime(async ({ host, root: reactRoot }) => {
     const story = createStory(currentRecord('InputTags'), 'states');
@@ -1868,17 +1856,11 @@ test('Menu uses the triggered composition for open-state stories and keeps the p
 });
 
 test('Image shows fallback recovery and final failure, and names the source it ended on', async () => {
-  const { document: states, sections } = stateSections('Image');
-  // Every row has a specimen. A radius row frames the transparent image in a token fill, so the rounding shows.
+  const { document: states } = stateSections('Image');
+  // Every row has a specimen.
   assert.equal(states.querySelectorAll('[data-muxui-storybook-state="unavailable"]').length, 0);
-  for (const radius of ['sm', 'md', 'lg', 'full']) {
-    const framed = sections.get(`radius-${radius}`).querySelector('img');
-    assert.ok(framed.classList.contains(`muxui-image--radius-${radius}`), radius);
-    assert.equal(framed.style.background, 'var(--muxui-semantic-surface-strong)', `${radius} row paints the image box with a token`);
-  }
-  assert.equal(sections.get('fallback').querySelector('img').style.background, '', 'the other rows stay unframed');
-  // A radius the user sets wins in every row.
-  assert.ok(stateSections('Image', { ...createStory(currentRecord('Image'), 'states').args, radius: 'lg' }).sections.get('radius-sm').querySelector('img').classList.contains('muxui-image--radius-lg'));
+  // A radius the user sets reaches every row.
+  assert.ok(stateSections('Image', { ...createStory(currentRecord('Image'), 'states').args, radius: 'lg' }).sections.get('fallback').querySelector('img').classList.contains('muxui-image--radius-lg'));
 
   await withRuntime(async ({ host, root: reactRoot }) => {
     const story = createStory(currentRecord('Image'), 'states');
@@ -1977,14 +1959,6 @@ test('a value the user sets wins over a named state at render time, even false, 
   const streaming = (sections) => sections.get('streaming').querySelector('.muxui-message').hasAttribute('data-muxui-streaming');
   assert.equal(streaming(rows('Message', {})), true);
   assert.equal(streaming(rows('Message', { streaming: false })), false);
-
-  const codeBlock = (sections, row) => sections.get(row).querySelector('.muxui-code-block');
-  const codeStock = rows('CodeBlock', {});
-  assert.equal(codeBlock(codeStock, 'wrap').getAttribute('data-muxui-wrap'), 'true');
-  assert.equal(codeBlock(codeStock, 'diff').getAttribute('data-muxui-mode'), 'diff');
-  const codeOverridden = rows('CodeBlock', { wrap: false, mode: 'code' });
-  assert.equal(codeBlock(codeOverridden, 'wrap').hasAttribute('data-muxui-wrap'), false, 'wrap: false wins in the wrap row');
-  assert.equal(codeBlock(codeOverridden, 'diff').getAttribute('data-muxui-mode'), 'code', 'a mode equal to the default wins in the diff row');
 
   const composerError = (sections) => sections.get('error').querySelector('.muxui-prompt-composer__error');
   assert.equal(composerError(rows('PromptComposer', {})).textContent, 'Unable to send. Try again.');
@@ -2599,8 +2573,8 @@ test('a prop update that only writes or removes a reflected attribute updates th
     await act(async () => root.render(story.render({ ...story.args, wrap: true })));
     await settleRuntime();
     const blocks = [...host.querySelectorAll('.muxui-code-block')];
-    assert.equal(carriers(), 4, 'wrap is on in the four code blocks');
-    assert.equal(hookCells(host, 'data-muxui-wrap').live, '4');
+    assert.equal(carriers(), 2, 'wrap is on in the two code blocks');
+    assert.equal(hookCells(host, 'data-muxui-wrap').live, '2');
     await act(async () => root.render(story.render({ ...story.args, wrap: false })));
     await settleRuntime();
     assert.deepEqual([...host.querySelectorAll('.muxui-code-block')], blocks, 'the same code blocks');
@@ -2608,7 +2582,7 @@ test('a prop update that only writes or removes a reflected attribute updates th
     assert.equal(hookCells(host, 'data-muxui-wrap').live, '0', 'the cell followed it');
     await act(async () => root.render(story.render({ ...story.args, wrap: true })));
     await settleRuntime();
-    assert.equal(hookCells(host, 'data-muxui-wrap').live, '4', 'and back');
+    assert.equal(hookCells(host, 'data-muxui-wrap').live, '2', 'and back');
   });
 });
 

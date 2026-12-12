@@ -609,7 +609,7 @@ export function partSelector(family: string, part: string): string {
 }
 
 /** How a catalog state name relates to the state contract (see `catalogStateKinds`). */
-export type StateKind = 'state' | 'enum' | 'prop' | 'status' | 'environment' | 'derived' | 'unresolved';
+export type StateKind = 'state' | 'enum' | 'prop' | 'status' | 'derived' | 'unresolved';
 
 /** A kind and its target: `['state', name]`, `['enum', name, value]`, `['status', attribute]`, or the kind alone. */
 export type StateClassification = readonly [kind: StateKind, ...target: string[]];
@@ -619,10 +619,11 @@ const kinds = (kind: StateKind, list: readonly string[]): Record<string, StateCl
 
 /**
  * How each catalog state name relates to the contract: `state` is a boolean state, `enum` an enumerated state
- * and value, `prop` a reflected prop, `status` a status a family writes for its own lifecycle (data-muxui-<name>, not
- * a state React Aria drives), `environment` a scheme or viewport, `derived` a state computed from others (a missing
- * state, a value range, a lifecycle phase, with no attribute of its own). A name used for two meanings (`collapsed`)
- * takes the one with an attribute today. Every name is settled: `unresolved` remains a kind only so a new catalog
+ * and value, `prop` a run-time condition Mux reflects as a prop attribute (streaming, an activity's status, a detected
+ * card type), `status` a status a family writes for its own lifecycle (data-muxui-<name>, not a state React Aria drives),
+ * `derived` a state computed from others (a missing state, a value range, a lifecycle phase, with no attribute of its
+ * own). A fixed prop value or mode, such as a size, a variant, a colour scheme or a viewport, is not a state, and no
+ * record lists one. A name used for two meanings (`collapsed`) takes the one with an attribute today. Every name is settled: `unresolved` remains a kind only so a new catalog
  * state cannot pass without a reason and the PR that settles it.
  *
  * It lives beside the part map because the styling reference derives each family's state rows from both, and a change to
@@ -637,12 +638,7 @@ export const catalogStateKinds: Readonly<Record<string, StateClassification>> = 
   closing: ['state', 'exiting'],
   horizontal: ['enum', 'orientation', 'horizontal'],
   vertical: ['enum', 'orientation', 'vertical'],
-  ...kinds('prop', [
-    'sm', 'md', 'lg', 'radius-full', 'radius-lg', 'radius-md', 'radius-sm', 'elevated', 'outlined', 'attached',
-    'below', 'inline', 'wrap', 'diff', 'truncated', 'external', 'collapsed', 'streaming', 'running', 'failed',
-    'timed', 'visa', 'mastercard', 'amex', 'discover', 'unknown', 'inverse', 'background', 'sheet',
-  ]),
-  ...kinds('environment', ['dark', 'light', 'desktop', 'mobile']),
+  ...kinds('prop', ['collapsed', 'streaming', 'running', 'failed', 'visa', 'mastercard', 'amex', 'discover', 'unknown']),
   ...kinds('derived', [
     'checked', 'unchecked', 'unselected', 'mixed', 'closed', 'dismissed', 'visible', 'idle', 'default', 'complete',
     'partial', 'zero', 'progress', 'filled', 'filtered', 'submitting', 'tag-focused', 'color-open',
