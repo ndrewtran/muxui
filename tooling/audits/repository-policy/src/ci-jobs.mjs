@@ -77,15 +77,22 @@ const SINGLE_FILES = new Set([
   'packages/react/test/catalog-examples-types.test.mjs',
 ]);
 /**
- * Files a local run runs one at a time before the pool. code-block-highlight holds a time budget that failed under
- * load and passed alone. The Figma Chrome measurement reached the two-minute limit inside the pool on a busy machine
+ * Files a local run runs one at a time before the pool.
+ * The Figma Chrome measurement reached the two-minute limit inside the pool on a busy machine
  * when it measured all of Button (64-76 s alone); it now measures a sample, about 11 s alone under load. The Figma
- * Chrome tests run only where MUXUI_CHROME_EXECUTABLE is given, which the runner sets locally and in CI (the
- * runner's Chrome). In CI each is an ordinary task.
+ * Chrome tests run only where MUXUI_CHROME_EXECUTABLE is given, which only the local runner sets, so CI skips them.
  */
 const LOCAL_EXCLUSIVE_FILES = new Set([
-  'packages/react/test/code-block-highlight.test.mjs',
   'tooling/generators/figma/test/measure-browser.test.mjs',
+]);
+/**
+ * The Figma Chrome tests take turns, so they never load the machine together. Side by side on a hosted runner each
+ * took about 60 s and reached its own 60 s test timeout; CI skips them for now (see run-ci.mjs).
+ */
+const FIGMA_CHROME_FILES = new Set([
+  'tooling/generators/figma/test/measure-browser.test.mjs',
+  'tooling/generators/figma/test/measure-pages.test.mjs',
+  'tooling/generators/figma/test/measure-switch.test.mjs',
 ]);
 
 /**
@@ -194,7 +201,7 @@ export function discoverTasks(root = repositoryRoot) {
       variants.push(needs.includes('storybook')
         ? { group: 'storybook served', env: storybookEnv }
         : { group: 'storybook', env: storybookEnv, mutex: 'storybook' });
-    } else variants.push({ group: `${unitArea(path)} unit` });
+    } else variants.push({ group: `${unitArea(path)} unit`, ...(FIGMA_CHROME_FILES.has(path) ? { mutex: 'figma-chrome' } : {}) });
     for (const variant of variants) {
       for (let shard = 1; shard <= markers.shards; shard += 1) {
         const sharded = markers.shards > 1;
