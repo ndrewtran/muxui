@@ -297,6 +297,12 @@ test('a content-box size adds the padding a token binds, at the token\'s default
   // component.button.padding-inline is 16 px on each side in the default mode.
   assert.deepEqual([root.padding.left, root.padding.right, root.width], [{ token: 'component.button.padding-inline' }, { token: 'component.button.padding-inline' }, { value: 132 }]);
   assert.ok(sizedSpec.coverage.button.exceptions.some(({ part, field, status, value }) => `${part} ${field} ${status} ${value}` === 'root width derived +32px'));
+  // `box-sizing: revert` that computes to border-box adds nothing.
+  const reverted = syntheticMeasurement(resolved, (variant, part, longhand) => {
+    if (part === 'root' && longhand === 'box-sizing') return { kind: 'literal', value: 'revert', computed: 'border-box', rule: '.muxui-button' };
+    return part === 'root' && longhand === 'width' ? { kind: 'literal', value: '100px', computed: '100px', rule: '.muxui-button' } : undefined;
+  });
+  assert.deepEqual(compileComponentSpec({ resolvedSets: [resolved], measurements: [reverted], source, exported }).families[0].variants[0].node.width, { value: 100 });
 });
 
 test('an icon drawn at several sizes and strokes is one glyph; an instance with another stroke carries it', () => {

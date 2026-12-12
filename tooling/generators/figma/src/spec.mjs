@@ -36,9 +36,24 @@ const FONT_STYLES = Object.freeze({
  * `literal` with its reason; any other unbound paint fails binding coverage.
  */
 const PRESET_SWATCH = 'a theme preset\'s sample colour, passed inline';
+const INLINE_HUE = 'React Aria paints the value\'s hue inline; no token names a value';
+const INLINE_VALUE = 'React Aria paints the value inline; no token names a value';
+const CURRENT_TINT = 'a tint of currentColor (color-mix with transparent), which follows the text around it; no token names it';
 const UNBOUND_PAINT_REASONS = Object.freeze(Object.fromEntries([
   ...Array.from({ length: 8 }, (_, index) => [`theme-picker.standard-${index + 1}-swatch.fills`, PRESET_SWATCH]),
   ...Array.from({ length: 7 }, (_, index) => [`theme-picker.monochrome-${index + 1}-swatch.fills`, PRESET_SWATCH]),
+  ['avatar.root.fills', CURRENT_TINT],
+  ['sidebar.item-1-link.overlay', CURRENT_TINT],
+  ['color-area.area.fills', INLINE_HUE],
+  ['color-picker.area.fills', INLINE_HUE],
+  ['color-wheel.face.fills', INLINE_HUE],
+  ['color-area.area-thumb.fills', INLINE_VALUE],
+  ['color-picker.area-thumb.fills', INLINE_VALUE],
+  ['color-slider.thumb-face.fills', INLINE_VALUE],
+  ['color-slider.track.overlay', 'React Aria paints the channel\'s range as an inline gradient from the value; no token names a value'],
+  ['color-swatch.root.fills', 'the swatch paints the colour it shows, a value passed as a prop; no token names a value'],
+  ['color-swatch.root.overlay', 'a two-colour swatch splits its value\'s colours in an inline gradient; no token names a value'],
+  ['text-editor.textbox.effects', 'the focus glow layer is a 0 px shadow, which paints nothing; its colour, the neutral halo token, reaches it through nested custom properties the measurement does not resolve'],
 ]));
 
 /** The layer field each component property type references. */
@@ -495,7 +510,9 @@ function compileSet(resolved, measured, tokens) {
         // Figma frames are border-box; a content-box CSS size excludes the
         // border and padding, so literal sizes add them back, a bound padding
         // at its token's default-mode value.
-        const contentBox = value(id, 'box-sizing').value !== 'border-box';
+        // A `revert` declaration computes to the browser's value, so the computed sizing decides.
+        const sizing = value(id, 'box-sizing');
+        const contentBox = (sizing.computed ?? sizing.value) !== 'border-box';
         const paddingPx = (side) => {
           const padding = node.padding?.[side];
           return padding?.token ? tokenPx(tokens, padding.token) : padding?.value ?? 0;
