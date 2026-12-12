@@ -179,7 +179,7 @@ test('every catalog state is classified by meaning, none is left open, and a sta
 
 test('the state classification refuses an unclassified name, a stale entry and a target outside the closed list', () => {
   assert.match(stateFailures(new Set([...catalog.states, 'glowing']), catalogStateKinds).join(), /unclassified state glowing/u);
-  assert.match(stateFailures(new Set([...catalog.states].filter((name) => name !== 'wrap')), catalogStateKinds).join(), /stale classification wrap/u);
+  assert.match(stateFailures(new Set([...catalog.states].filter((name) => name !== 'streaming')), catalogStateKinds).join(), /stale classification streaming/u);
   assert.match(stateFailures(catalog.states, { ...catalogStateKinds, hovered: ['state', 'hover'] }).join(), /hovered names hover/u);
   assert.match(stateFailures(catalog.states, { ...catalogStateKinds, vertical: ['enum', 'orientation', 'sideways'] }).join(), /vertical names orientation=sideways/u);
   assert.match(stateFailures(catalog.states, { ...catalogStateKinds, error: ['unresolved'] }).join(), /error is unresolved without a reason and a PR/u);

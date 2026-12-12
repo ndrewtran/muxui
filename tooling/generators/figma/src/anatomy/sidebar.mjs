@@ -53,8 +53,8 @@ export default {
     // The library's account-menu-open and mobile-open are left out: the account menu and the drawer open only on a
     // press, which no prop does. Its nav-keyboard-focus is left out too: keyboard focus on a row is focus-visible.
     states: ['default', 'group-closed', 'hovered', 'focus-visible', 'no-border', 'not-current', 'offline', 'external', 'mobile-closed'],
-    semantics: { external: tree('default', { external: true }) },
     scenarios: {
+      external: tree('default', { external: true }),
       'group-closed': tree('default', { open: false }),
       'no-border': tree('default', {}, { hideBorder: true }),
       'not-current': tree('default', { current: false }),

@@ -24,10 +24,7 @@
     "loading",
     "loaded",
     "fallback",
-    "error",
-    "sm",
-    "md",
-    "lg"
+    "error"
   ],
   "accessibility": {
     "nameRequired": false,

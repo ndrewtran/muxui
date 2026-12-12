@@ -26,9 +26,6 @@
     "footer"
   ],
   "states": [
-    "elevated",
-    "outlined",
-    "filled",
     "selected",
     "pending",
     "disabled",
