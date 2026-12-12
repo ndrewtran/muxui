@@ -7,8 +7,9 @@ import { clearPadding, readLayout, readPaddingRows, systemColors } from './ring-
 
 // A modal Popover takes focus on its surface when it opens. When its content scrolls and holds nothing Tab can reach,
 // that surface is also a Tab stop (axe's scrollable-region-focusable) and shows the same inset ring as a non-modal one
-// when its focus is visible; otherwise its mount focus stays ringless. Runs in every engine named by
-// MUXUI_BROWSER_ENGINES (see harness.mjs).
+// when its focus is visible; otherwise its mount focus stays ringless. While the ring shows, its text scrolls under
+// bands in the block padding and never crosses the ring. Runs in every engine named by MUXUI_BROWSER_ENGINES (see
+// harness.mjs).
 
 let server;
 before(async () => {
@@ -59,6 +60,25 @@ for (const engine of browserEngines()) {
       }
     });
 
+    await t.test('opened by a pointer press, the surface takes focus with no ring', () => withPage(async (page) => {
+      await page.goto(`${server.url}/tab-stop.html?modal=true&content=text`, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.documentElement.dataset.ready === 'true', undefined, WAIT);
+      await awaitFontsAndFrames(page);
+      await page.click('#trigger');
+      await page.waitForFunction(() => document.activeElement?.classList.contains('muxui-popover'), undefined, WAIT);
+      const surface = await readSurface(page);
+      assert.deepEqual({ tabIndex: surface.tabIndex, focusVisible: surface.focusVisible, style: surface.outline.style }, { tabIndex: '0', focusVisible: false, style: 'none' });
+    }));
+
+    await t.test('content with a link keeps the surface out of the Tab order and its mount focus ringless', () => withPage(async (page) => {
+      await openPopover(page, 'content=link');
+      const surface = await readSurface(page);
+      assert.deepEqual({ tabIndex: surface.tabIndex, focused: surface.focused, overflows: surface.overflows, style: surface.outline.style },
+        { tabIndex: '-1', focused: true, overflows: true, style: 'none' });
+    }));
+  });
+
+  test(`a focused scrolling modal Popover keeps its text off the ring in ${engine}`, { timeout: 60_000 }, async (t) => {
     await t.test('scrolled part-way, the text passes under a band in the surface colour and never crosses the ring', async () => {
       for (const scheme of ['light', 'dark']) {
         await withPage(async (page) => {
@@ -87,29 +107,14 @@ for (const engine of browserEngines()) {
       assert.deepEqual(layouts[0], layouts[1]);
     });
 
-    await t.test('under forced colours the band is Canvas and keeps the ring in CanvasText', { skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, () => withPage(async (page) => {
+    await t.test('under forced colours the ring is Highlight, and the band is Canvas and keeps the ring', { skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, () => withPage(async (page) => {
       await openPopover(page, 'content=text');
-      const system = await systemColors(page, ['Canvas', 'CanvasText']);
-      const rows = await readPaddingRows(page, '.muxui-popover', 30, { surface: [system.Canvas], ring: [system.CanvasText] });
+      const surface = await readSurface(page);
+      assert.equal(surface.outline.color, surface.highlight);
+      const system = await systemColors(page, ['Canvas', 'Highlight']);
+      const rows = await readPaddingRows(page, '.muxui-popover', 30, { surface: [system.Canvas], ring: [system.Highlight] });
       assert.deepEqual(rows, { scrolled: 30, top: clearPadding(rows.top.length), bottom: clearPadding(rows.bottom.length) });
     }, { forcedColors: 'active' }));
-
-    await t.test('opened by a pointer press, the surface takes focus with no ring', () => withPage(async (page) => {
-      await page.goto(`${server.url}/tab-stop.html?modal=true&content=text`, { waitUntil: 'load' });
-      await page.waitForFunction(() => document.documentElement.dataset.ready === 'true', undefined, WAIT);
-      await awaitFontsAndFrames(page);
-      await page.click('#trigger');
-      await page.waitForFunction(() => document.activeElement?.classList.contains('muxui-popover'), undefined, WAIT);
-      const surface = await readSurface(page);
-      assert.deepEqual({ tabIndex: surface.tabIndex, focusVisible: surface.focusVisible, style: surface.outline.style }, { tabIndex: '0', focusVisible: false, style: 'none' });
-    }));
-
-    await t.test('content with a link keeps the surface out of the Tab order and its mount focus ringless', () => withPage(async (page) => {
-      await openPopover(page, 'content=link');
-      const surface = await readSurface(page);
-      assert.deepEqual({ tabIndex: surface.tabIndex, focused: surface.focused, overflows: surface.overflows, style: surface.outline.style },
-        { tabIndex: '-1', focused: true, overflows: true, style: 'none' });
-    }));
   });
 
   after(async () => {

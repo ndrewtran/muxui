@@ -6,9 +6,9 @@ import { clearPadding, readLayout, readPaddingRows, systemColors } from './ring-
 
 // A preview card whose text scrolls and holds nothing Tab can reach puts a Tab stop on its content, which Tab from the
 // trigger reaches, so the keyboard can scroll it; the card then shows the Popover's inset ring in its text colour, and
-// a scroll key at either end stays in the card. React Aria writes tabIndex -1 on the card itself and its Tab search
-// from the trigger skips the card, so the stop is the content inside it. Runs in every engine named by
-// MUXUI_BROWSER_ENGINES (see harness.mjs).
+// a scroll key at either end stays in the card, and its text scrolls under bands in the block padding without crossing
+// the ring. React Aria writes tabIndex -1 on the card itself and its Tab search from the trigger skips the card, so the
+// stop is the content inside it. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -167,23 +167,6 @@ for (const engine of browserEngines()) {
       }
     });
 
-    await t.test('scrolled part-way, the text passes under a band in the card colour and never crosses the ring, and no line moves', async () => {
-      const tab = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
-      for (const scheme of ['light', 'dark']) {
-        await withPage(async (page) => {
-          await openCard(page, `scheme=${scheme}`);
-          await waitForStop(page, '0');
-          const ringless = await readLayout(page, '.muxui-preview-trigger');
-          await page.keyboard.press(tab);
-          await page.waitForFunction((selector) => document.activeElement === document.querySelector(selector), content, WAIT);
-          assert.deepEqual(await readLayout(page, '.muxui-preview-trigger'), ringless, `${scheme} page`);
-          assert.equal(await page.locator(content).evaluate((node) => getComputedStyle(node).outlineStyle), 'none', 'the content draws no ring of its own');
-          const rows = await readPaddingRows(page, '.muxui-preview-trigger', 30);
-          assert.deepEqual(rows, { scrolled: 30, top: clearPadding(rows.top.length), bottom: clearPadding(rows.bottom.length) }, `${scheme} page`);
-        });
-      }
-    });
-
     // React Aria's focus scope sends Tab and Shift+Tab from the card to the controls around the trigger; WebKit's Option+Tab
     // on macOS, which the scope leaves alone, follows the document order instead. Either way focus reaches a control.
     for (const back of [false, true]) {
@@ -254,6 +237,25 @@ for (const engine of browserEngines()) {
       const card = await readCard(page);
       assert.deepEqual({ focusVisible: card.focusVisible, style: card.outline.style }, { focusVisible: false, style: 'none' });
     }));
+  });
+
+  test(`a focused scrolling preview card keeps its text off the ring in ${engine}`, { timeout: 60_000 }, async (t) => {
+    await t.test('scrolled part-way, the text passes under a band in the card colour and never crosses the ring, and no line moves', async () => {
+      const tab = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+      for (const scheme of ['light', 'dark']) {
+        await withPage(async (page) => {
+          await openCard(page, `scheme=${scheme}`);
+          await waitForStop(page, '0');
+          const ringless = await readLayout(page, '.muxui-preview-trigger');
+          await page.keyboard.press(tab);
+          await page.waitForFunction((selector) => document.activeElement === document.querySelector(selector), content, WAIT);
+          assert.deepEqual(await readLayout(page, '.muxui-preview-trigger'), ringless, `${scheme} page`);
+          assert.equal(await page.locator(content).evaluate((node) => getComputedStyle(node).outlineStyle), 'none', 'the content draws no ring of its own');
+          const rows = await readPaddingRows(page, '.muxui-preview-trigger', 30);
+          assert.deepEqual(rows, { scrolled: 30, top: clearPadding(rows.top.length), bottom: clearPadding(rows.bottom.length) }, `${scheme} page`);
+        });
+      }
+    });
   });
 
   after(async () => {

@@ -472,10 +472,11 @@
 }
 
 /* While the ring shows, sticky bands in the surface colour fill the top and bottom padding over the content, so text
-   scrolls under them and never crosses the ring. A band paints over the surface's own outline, so it redraws its edge
-   and corners of the ring as an inset shadow inside a 1px transparent border, where the outline lies. Each band is 4px
-   deeper than the padding and clips those 4px, which cuts the redrawn ring off along the content side; the outline
-   still draws the sides. Their margins cancel their depth, so no line moves. */
+   scrolls under them and never crosses the ring. A band is as wide as the content and as deep as the padding, so it
+   leaves the ring's sides and corners to the outline, and redraws the stretch of the ring's edge it covers as an inset
+   shadow inside a 1px transparent border, where the outline lies, and masks off the 1px that border adds to its depth
+   (a clip-path there leaves Chromium drawing the bottom band off the pixel grid). Its margins cancel its depth, so no
+   line moves. */
 :is(
   .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible,
   .muxui-popover__positioner[data-muxui-modal='true'] > .muxui-popover[tabindex='0']:focus-visible
@@ -489,11 +490,8 @@
   position: sticky;
   z-index: 1;
   box-sizing: border-box;
-  block-size: calc(var(--muxui-semantic-layout-inset-small) + 4px);
-  margin-inline: calc(-1 * var(--muxui-semantic-layout-inset-small));
-  border: 1px solid transparent;
+  block-size: 0;
   background-color: inherit;
-  box-shadow: inset 0 0 0 2px currentColor;
   pointer-events: none;
 }
 
@@ -502,9 +500,11 @@
   .muxui-popover__positioner[data-muxui-modal='true'] > .muxui-popover[tabindex='0']:focus-visible
 )::before {
   inset-block-start: calc(-1 * var(--muxui-semantic-layout-inset-small));
-  margin-block: calc(-1 * var(--muxui-semantic-layout-inset-small)) -4px;
-  border-radius: calc(var(--muxui-semantic-control-radius) - 1px) calc(var(--muxui-semantic-control-radius) - 1px) 0 0;
-  clip-path: inset(0 0 4px);
+  margin-block: calc(-1 * var(--muxui-semantic-layout-inset-small)) -1px;
+  border-block-start: 1px solid transparent;
+  padding-block-start: inherit;
+  box-shadow: inset 0 2px currentColor;
+  mask: linear-gradient(black, black) top / 100% calc(100% - 1px) no-repeat;
 }
 
 :is(
@@ -512,9 +512,11 @@
   .muxui-popover__positioner[data-muxui-modal='true'] > .muxui-popover[tabindex='0']:focus-visible
 )::after {
   inset-block-end: calc(-1 * var(--muxui-semantic-layout-inset-small));
-  margin-block: -4px calc(-1 * var(--muxui-semantic-layout-inset-small));
-  border-radius: 0 0 calc(var(--muxui-semantic-control-radius) - 1px) calc(var(--muxui-semantic-control-radius) - 1px);
-  clip-path: inset(4px 0 0);
+  margin-block: -1px calc(-1 * var(--muxui-semantic-layout-inset-small));
+  border-block-end: 1px solid transparent;
+  padding-block-end: inherit;
+  box-shadow: inset 0 -2px currentColor;
+  mask: linear-gradient(black, black) bottom / 100% calc(100% - 1px) no-repeat;
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
@@ -581,8 +583,7 @@
   outline-offset: -4px;
 }
 
-/* While the ring shows, the card keeps its block padding clear with a Popover's bands (see popover.css), as deep as
-   the card's padding. */
+/* While the ring shows, the card keeps its block padding clear with a Popover's bands (see popover.css). */
 .muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible)::before,
 .muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible)::after {
   content: '';
@@ -590,26 +591,27 @@
   position: sticky;
   z-index: 1;
   box-sizing: border-box;
-  block-size: calc(var(--muxui-semantic-layout-inset-medium) + 4px);
-  margin-inline: calc(-1 * var(--muxui-semantic-layout-inset-medium));
-  border: 1px solid transparent;
+  block-size: 0;
   background-color: inherit;
-  box-shadow: inset 0 0 0 2px currentColor;
   pointer-events: none;
 }
 
 .muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible)::before {
   inset-block-start: calc(-1 * var(--muxui-semantic-layout-inset-medium));
-  margin-block: calc(-1 * var(--muxui-semantic-layout-inset-medium)) -4px;
-  border-radius: calc(var(--muxui-semantic-shape-container-radius) - 1px) calc(var(--muxui-semantic-shape-container-radius) - 1px) 0 0;
-  clip-path: inset(0 0 4px);
+  margin-block: calc(-1 * var(--muxui-semantic-layout-inset-medium)) -1px;
+  border-block-start: 1px solid transparent;
+  padding-block-start: inherit;
+  box-shadow: inset 0 2px currentColor;
+  mask: linear-gradient(black, black) top / 100% calc(100% - 1px) no-repeat;
 }
 
 .muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible)::after {
   inset-block-end: calc(-1 * var(--muxui-semantic-layout-inset-medium));
-  margin-block: -4px calc(-1 * var(--muxui-semantic-layout-inset-medium));
-  border-radius: 0 0 calc(var(--muxui-semantic-shape-container-radius) - 1px) calc(var(--muxui-semantic-shape-container-radius) - 1px);
-  clip-path: inset(4px 0 0);
+  margin-block: -1px calc(-1 * var(--muxui-semantic-layout-inset-medium));
+  border-block-end: 1px solid transparent;
+  padding-block-end: inherit;
+  box-shadow: inset 0 -2px currentColor;
+  mask: linear-gradient(black, black) bottom / 100% calc(100% - 1px) no-repeat;
 }
 
 /* MuxUI component source: toast.css */
@@ -997,13 +999,13 @@
     outline-offset: 2px;
   }
 
+  .muxui-popover__positioner[data-muxui-modal='true'] > .muxui-popover[tabindex='0']:focus-visible,
   .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible,
   .muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible) {
     outline-color: Highlight;
   }
 
-  /* Forced colours drop box shadows, so the bands keep their colours and paint the ring's top and bottom in the
-     outline's system colour: the modal surface's text colour, or Highlight. */
+  /* The bands keep their colours: Canvas, with the ring's edge in Highlight. */
   :is(
     .muxui-popover__positioner[data-muxui-modal='true'] > .muxui-popover[tabindex='0']:focus-visible,
     .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible,
@@ -1016,22 +1018,7 @@
   )::after {
     forced-color-adjust: none;
     background-color: Canvas;
-  }
-
-  .muxui-popover__positioner[data-muxui-modal='true'] > .muxui-popover[tabindex='0']:focus-visible::before,
-  .muxui-popover__positioner[data-muxui-modal='true'] > .muxui-popover[tabindex='0']:focus-visible::after {
-    box-shadow: inset 0 0 0 2px CanvasText;
-  }
-
-  :is(
-    .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible,
-    .muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible)
-  )::before,
-  :is(
-    .muxui-popover__positioner[data-muxui-modal='false'] > .muxui-popover:focus-visible,
-    .muxui-preview-trigger:has(> .muxui-preview-trigger__content:focus-visible)
-  )::after {
-    box-shadow: inset 0 0 0 2px Highlight;
+    color: Highlight;
   }
 
   .muxui-dialog__backdrop {
