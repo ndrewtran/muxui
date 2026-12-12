@@ -223,8 +223,8 @@ export function compareValues(plan, snapshot, { families = Object.keys(plan.fami
  * one variable wherever one carries every mode's token. It returns the
  * rewritten measurement, which the default-mode compile then reads.
  */
-export function auditModes(measurement, { source, exported }) {
-  const { measurements: [unified] } = unifyModes([measurement], { source, exported });
+export function auditModes(measurement, { source, exported, preferred }) {
+  const { measurements: [unified] } = unifyModes([measurement], { source, exported, preferred });
   return { measurement: unified, inconsistencies: modeInconsistencies([unified]) };
 }
 

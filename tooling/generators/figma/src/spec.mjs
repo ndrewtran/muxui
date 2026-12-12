@@ -17,7 +17,7 @@ import { canonicalDigest } from '@muxui/schema';
 import { compileTokenGraph } from '@muxui/tokens';
 import { FIGMA_STAND_IN_KEYS, compileFigmaExport } from '@muxui/tokens/figma';
 import { glyphName, instanceOf, instanceValues, partModes, partPresent, propertyParts, selectorFor, statePosition } from './anatomy.mjs';
-import { DEFAULT_MODE, GLYPH_STROKE, mixTint, unifyModes } from './measure.mjs';
+import { DEFAULT_MODE, GLYPH_STROKE, libraryPreferences, mixTint, unifyModes } from './measure.mjs';
 import { comparable, pinnedValue, RELATIVE_LENGTH } from './audit.mjs';
 import { LIBRARY_EXCEPTIONS } from './library-exceptions/index.mjs';
 import { transformScaleRotation } from './css.mjs';
@@ -170,7 +170,8 @@ function compileSet(resolved, measured, tokens) {
           note(partId, longhand, 'lossy', `The modes resolve differently and no one variable carries them; the library exception ${measuredValue.pinned} accepts the default mode's value in every mode.`, measuredValue.token ?? measuredValue.value);
         } else {
           const tokensByMode = Object.entries(measuredValue.modeTokens).map(([mode, token]) => `${mode} ${token}`).join(', ');
-          note(partId, longhand, 'derived', `CSS uses a different token per mode (${tokensByMode}); one variable carries them all.`, measuredValue.token);
+          const tie = measuredValue.alternatives ? ` ${measuredValue.alternatives.join(', ')} carry them too; the tie-break takes a variable the library binds in this set, then the set's own component variable, then a semantic token, then the first by key.` : '';
+          note(partId, longhand, 'derived', `CSS uses a different token per mode (${tokensByMode}); one variable carries them all.${tie}`, measuredValue.token);
         }
       }
       const { pinned, ...unpinned } = measuredValue;
@@ -755,9 +756,9 @@ function applyModePins(measurements, refusals, resolvedSets, exceptions) {
  * or a property differs by mode in a way no one variable can carry
  * (`unifyModes`) and no `modeConsistency` library exception pins.
  */
-export function compileComponentSpec({ resolvedSets, measurements, source, exported = compileFigmaExport({ source }), exceptions = LIBRARY_EXCEPTIONS }) {
+export function compileComponentSpec({ resolvedSets, measurements, source, exported = compileFigmaExport({ source }), exceptions = LIBRARY_EXCEPTIONS, preferred = libraryPreferences(resolvedSets, { exported }) }) {
   const tokens = tokenContext(source, exported);
-  const unifiedModes = unifyModes(measurements, { source, exported });
+  const unifiedModes = unifyModes(measurements, { source, exported, preferred });
   const { measurements: unified, unpinned: refusals } = applyModePins(unifiedModes.measurements, unifiedModes.refusals, resolvedSets, exceptions);
   if (refusals.length) {
     const lines = refusals.slice(0, 20).map(({ family, variant, part, property, modes, reason }) => [
@@ -802,8 +803,8 @@ export function compileComponentSpec({ resolvedSets, measurements, source, expor
  * that pin no refusal of their four-mode measurements: value parity audits
  * only a sample of variants, so the full compile finds these.
  */
-export function unusedModePins({ resolvedSets, measurements, source, exported = compileFigmaExport({ source }), exceptions = LIBRARY_EXCEPTIONS }) {
-  const { measurements: unified, refusals } = unifyModes(measurements, { source, exported });
+export function unusedModePins({ resolvedSets, measurements, source, exported = compileFigmaExport({ source }), exceptions = LIBRARY_EXCEPTIONS, preferred = libraryPreferences(resolvedSets, { exported }) }) {
+  const { measurements: unified, refusals } = unifyModes(measurements, { source, exported, preferred });
   const { used } = applyModePins(unified, refusals, resolvedSets, exceptions);
   const families = new Set(resolvedSets.map(({ family }) => family));
   return exceptions.filter((exception) => families.has(exception.family) && exception.field.startsWith('modeConsistency:') && !used.has(exception));

@@ -6,13 +6,14 @@
  * Output is deterministic for one rendering environment: stable ordering,
  * stylesheet paths instead of protocol IDs, and no timestamps.
  */
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { parseJsonStrict } from '@muxui/schema';
 import { compileTokenGraph } from '@muxui/tokens';
 import { cssName } from '@muxui/tokens/core';
-import { FIGMA_STAND_INS, compileFigmaExport } from '@muxui/tokens/figma';
+import { FIGMA_STAND_INS, compileFigmaExport, figmaTokenMap } from '@muxui/tokens/figma';
 import { TRANSFORM_LONGHANDS, glyphName, partLonghands, partPresent, repositoryRoot, selectorFor } from './anatomy.mjs';
 import { comparable } from './audit.mjs';
 import { LONGHAND_SOURCES, resolveProperty } from './css.mjs';
@@ -45,6 +46,26 @@ const AXIS_MODES = Object.freeze({
   size: ({ density }) => (density === 'compact' ? 'Compact' : 'Comfortable'),
 });
 
+/** The checked-in library snapshot (test/fixtures), read once. */
+let snapshotCache;
+const librarySnapshot = () => (snapshotCache ??= JSON.parse(readFileSync(new URL('../test/fixtures/library-structure.json', import.meta.url), 'utf8')));
+
+/**
+ * The variables (token IDs and stand-in keys) the library binds anywhere in
+ * each resolved set's default variant, by set key, for `unifyModes`' tie-break.
+ * The snapshot holds only default-variant bindings, by layer path, and a part's
+ * layer path is known only after the compile, so this is per set, not per layer.
+ * @param {{ key: string, family: string, name: string }[]} resolvedSets
+ */
+export function libraryPreferences(resolvedSets, { exported, snapshot = librarySnapshot() }) {
+  const refs = new Map(Object.entries(figmaTokenMap(exported)).map(([ref, { collection, name }]) => [`${collection}/${name}`, ref]));
+  const strings = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
+  return new Map(resolvedSets.map(({ key, family, name }) => {
+    const set = (snapshot.families[family] ?? []).find((candidate) => candidate.name === name && !candidate.occurrence);
+    return [key, new Set(strings(set?.bindings).map((text) => refs.get(text)).filter(Boolean))];
+  }));
+}
+
 /**
  * Figma binds one variable per part property and lets its modes vary the
  * value, so a property that CSS points at different tokens per measured mode
@@ -53,14 +74,21 @@ const AXIS_MODES = Object.freeze({
  *   2. else the variable (token or stand-in, by its key) that resolves
  *      through each mode's token in that mode, as an alias chain;
  *   3. else the variable whose value equals each mode's token's in that mode.
- * Values compare as the token graph resolves them per measured mode (8-bit
- * colours), Base theme only. Where several variables qualify, one that
- * another aliases is dropped; any tie left, a non-token value, or no variable
- * is a refusal and the property stays as measured, for the mode audit to
- * name. An accepted binding keeps each mode's rule and lists `modeTokens`.
- * Returns new measurements; entries with an `error` pass through.
+ * Values compare as the token export resolves them in that mode's Colour and
+ * Size modes under every Theme and Theme monochrome mode, so a match holds for
+ * every preset; a token the export has no variable for matches nothing.
+ * Where several variables qualify, one that another aliases is dropped, and a
+ * tie left is broken in order by: a variable the library binds in the same
+ * set (`preferred`, from `libraryPreferences`), the set's own component
+ * variable (`component.<family>.` or `component/<family>/`), a semantic token,
+ * then the first by key; the binding lists the others as `alternatives`. A
+ * non-token value or no variable is a refusal and the property stays as
+ * measured, for the mode audit to name. An accepted binding keeps each mode's
+ * rule and lists `modeTokens`. Returns new measurements; entries with an
+ * `error` pass through.
+ * @param {{ source: any, exported?: any, preferred?: Map<string, Set<string>> }} options
  */
-export function unifyModes(measurements, { source, exported = undefined }) {
+export function unifyModes(measurements, { source, exported = undefined, preferred = new Map() }) {
   const graphs = new Map();
   const graphFor = (modeKey) => {
     if (!graphs.has(modeKey)) {
@@ -69,9 +97,44 @@ export function unifyModes(measurements, { source, exported = undefined }) {
     }
     return graphs.get(modeKey);
   };
-  const resolvedValue = (modeKey, id) => {
-    const token = graphFor(modeKey).tokens[id];
-    return token && JSON.stringify([token.value, token.relative ?? null]);
+  // A variable's raw value, by key, in a measured mode's Colour and Size modes under every Theme and Theme monochrome mode.
+  let everywhere;
+  const exportValues = (modeKey, ref) => {
+    if (!everywhere) {
+      exported ??= compileFigmaExport({ source });
+      const variables = new Map(exported.variables.map((variable) => [variable.key, variable]));
+      const keys = new Map(exported.variables.filter(({ tokenId }) => tokenId).map(({ tokenId, key }) => [tokenId, key]));
+      const modesOf = new Map(exported.collections.map(({ key, modes }) => [key, modes]));
+      const presets = modesOf.get('theme').flatMap((theme) => modesOf.get('theme-monochrome').map((monochrome) => ({ theme, 'theme-monochrome': monochrome })));
+      const cache = new Map();
+      everywhere = (mode, id) => {
+        const key = keys.get(id) ?? (variables.has(id) ? id : undefined);
+        if (!key) return undefined;
+        const cacheKey = `${mode}|${key}`;
+        if (!cache.has(cacheKey)) {
+          const selected = MODES.find(({ key: measured }) => measured === mode);
+          const raw = (preset) => {
+            let variable = variables.get(key);
+            for (let depth = 0; variable && depth < 20; depth += 1) {
+              const value = variable.values[(AXIS_MODES[variable.collection]?.(selected)) ?? preset[variable.collection] ?? modesOf.get(variable.collection)[0]];
+              if (value?.alias === undefined) return value?.raw;
+              variable = variables.get(value.alias);
+            }
+            return undefined;
+          };
+          // Colours compare in 8-bit channels, as CSS draws them; numbers to four places.
+          const rounded = (value) => (typeof value === 'number' ? Math.round(value * 1e4) / 1e4 : value && typeof value === 'object' ? ['r', 'g', 'b', 'a'].map((channel) => Math.round(value[channel] * 255)) : value);
+          cache.set(cacheKey, JSON.stringify(presets.map((preset) => rounded(raw(preset)))));
+        }
+        return cache.get(cacheKey);
+      };
+    }
+    return everywhere(modeKey, ref);
+  };
+  // Whether two variables draw alike in a measured mode under every preset.
+  const sameEverywhere = (modeKey, left, right) => {
+    const value = exportValues(modeKey, left);
+    return value !== undefined && value === exportValues(modeKey, right);
   };
   // The token and every token it aliases in a mode.
   const chain = (modeKey, id) => {
@@ -159,25 +222,39 @@ export function unifyModes(measurements, { source, exported = undefined }) {
     const tint = tintOf(modes, values, refuse);
     if (tint) return tint;
     if (!values.every(({ kind }) => kind === 'token')) return refuse('only a token in every mode can become one variable');
-    const bind = (ref) => Object.fromEntries(modes.map((modeKey) => {
+    const bind = (ref, alternatives = []) => Object.fromEntries(modes.map((modeKey) => {
       const { rule, via } = byMode[modeKey];
-      return [modeKey, { kind: 'token', token: ref, modeTokens, ...(rule ? { rule } : {}), ...(via ? { via } : {}) }];
+      return [modeKey, { kind: 'token', token: ref, modeTokens, ...(alternatives.length ? { alternatives } : {}), ...(rule ? { rule } : {}), ...(via ? { via } : {}) }];
     }));
     const fallback = modeTokens[modes[0]];
-    if (modes.every((modeKey) => resolvedValue(modeKey, fallback) === resolvedValue(modeKey, modeTokens[modeKey]))) return bind(fallback);
+    if (modes.every((modeKey) => sameEverywhere(modeKey, fallback, modeTokens[modeKey]))) return bind(fallback);
     const type = typeOf(fallback);
     if (!type) return refuse(`${fallback} is not a variable`);
     const typed = candidates.filter((candidate) => candidate.type === type && modes.every((modeKey) => candidate.token(modeKey)));
-    for (const [tier, matches] of [
-      ['alias each mode\'s token', typed.filter((candidate) => modes.every((modeKey) => chain(modeKey, candidate.token(modeKey)).includes(modeTokens[modeKey])))],
-      ['equal each mode\'s token in value', typed.filter((candidate) => modes.every((modeKey) => resolvedValue(modeKey, candidate.token(modeKey)) === resolvedValue(modeKey, modeTokens[modeKey])))],
+    for (const matches of [
+      typed.filter((candidate) => modes.every((modeKey) => chain(modeKey, candidate.token(modeKey)).includes(modeTokens[modeKey]))),
+      typed.filter((candidate) => modes.every((modeKey) => sameEverywhere(modeKey, candidate.ref, modeTokens[modeKey]))),
     ]) {
       if (!matches.length) continue;
-      const [only, ...others] = outermost(matches, modes);
-      if (!others.length) return bind(only.ref);
-      return refuse(`several variables ${tier}: ${[only, ...others].map(({ ref }) => ref).join(', ')}`);
+      const [chosen, ...others] = tieBreak(outermost(matches, modes).map(({ ref }) => ref), family);
+      return bind(chosen, others);
     }
     return refuse('no variable has these values per mode');
+  };
+  // The tied refs in tie-break order (see above).
+  const tieBreak = (refs, setKey) => {
+    const own = setKey.split('/')[0].replaceAll('-', '');
+    const library = preferred.get(setKey) ?? new Set();
+    const rank = (ref) => [
+      library.has(ref) ? 0 : 1,
+      ref.startsWith(`component.${own}.`) || ref.includes(`:component/${own}/`) ? 0 : 1,
+      ref.startsWith('semantic.') ? 0 : 1,
+    ];
+    return [...refs].sort((left, right) => {
+      const [a, b] = [rank(left), rank(right)];
+      const index = a.findIndex((value, at) => value !== b[at]);
+      return index >= 0 ? a[index] - b[index] : left < right ? -1 : left > right ? 1 : 0;
+    });
   };
 
   const unified = measurements.map((measurement) => (measurement.error || measurement.modes.length < 2 ? measurement : {
@@ -851,7 +928,9 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
     for (const resolved of resolvedFamilies) {
       results.push(isolate ? await measureSet(resolved).catch((error) => ({ family: resolved.key, error: error.message })) : await measureSet(resolved));
     }
-    return modes.length > 1 ? unifyModes(results, { source }).measurements : results;
+    if (modes.length < 2) return results;
+    const exported = compileFigmaExport({ source });
+    return unifyModes(results, { source, exported, preferred: libraryPreferences(resolvedFamilies, { exported }) }).measurements;
   } finally {
     await browser?.close();
     await server.close();

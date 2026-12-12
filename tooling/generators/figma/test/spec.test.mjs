@@ -188,7 +188,7 @@ test('a token that differs by mode binds the one variable whose modes carry each
   // The label colour of the primary rest variant: `light` in both light modes, `dark` in both dark ones.
   const byScheme = (part, longhand, light, dark) => syntheticMeasurement(resolved, (variant, measuredPart, measuredLonghand, mode) => (primaryRest(variant) && measuredPart === part && measuredLonghand === longhand
     ? { kind: 'token', token: mode.startsWith('dark') ? dark : light, rule: mode.startsWith('dark') ? '@scope dark .muxui-button' : '.muxui-button' } : undefined));
-  const compiled = (measurement) => compileComponentSpec({ resolvedSets: [resolved], measurements: [measurement], source, exported });
+  const compiled = (measurement, preferred = new Map()) => compileComponentSpec({ resolvedSets: [resolved], measurements: [measurement], source, exported, preferred });
   const primary = (spec) => spec.families[0].variants.find(primaryRest).node;
   const label = (spec) => primary(spec).children.find(({ part }) => part === 'label').text.fills;
 
@@ -208,8 +208,23 @@ test('a token that differs by mode binds the one variable whose modes carry each
     && error.message.includes('  dark+compact: semantic.color.neutral-default-94'));
   // A variable aliasing each mode's token wins over others equal by value.
   assert.deepEqual(primary(compiled(byScheme('root', 'background-color', 'semantic.color.neutral-default-22', 'semantic.color.neutral-default-88'))).fills, [{ token: 'semantic.color.neutral-22' }]);
-  // Two unrelated variables have these values per mode, and neither aliases the tokens: no guess.
-  assert.throws(() => compiled(byScheme('root', 'background-color', 'semantic.border.default', 'semantic.action.nav-background-current')), /several variables equal each mode's token in value: semantic\.border\.divider, semantic\.color\.neutral-22/u);
+  // Two unrelated variables have these values per mode in every preset: a variable the library binds in the set, else the first by key.
+  const tied = byScheme('root', 'background-color', 'semantic.border.default', 'semantic.action.nav-background-current');
+  const first = compiled(tied);
+  assert.deepEqual(primary(first).fills, [{ token: 'semantic.border.divider' }]);
+  assert.ok(first.coverage.button.exceptions.some(({ part, status, reason }) => part === 'root' && status === 'derived' && reason.includes('semantic.color.neutral-22 carry them too')));
+  assert.deepEqual(primary(compiled(tied, new Map([['button', new Set(['semantic.color.neutral-22'])]]))).fills, [{ token: 'semantic.color.neutral-22' }]);
+});
+
+test('a tie prefers the library\'s variable, then the set\'s own component variable, then a semantic token', () => {
+  const modes = MODES.map(({ key }) => key);
+  // Two variables alias the label colour each mode's token names (Virtualizer's rows): component.selectnative.disabled-label and component.textfield.label.
+  const label = Object.fromEntries(modes.map((mode) => [mode, { kind: 'token', token: mode.startsWith('dark') ? 'semantic.content.label' : 'semantic.content.default' }]));
+  const bound = (family, preferred = new Map()) => unifyModes([{ family, modes, variants: [{ key: 'state=rest', parts: { label: { properties: { color: label } } } }] }], { source, exported, preferred })
+    .measurements[0].variants[0].parts.label.properties.color[modes[0]];
+  assert.deepEqual([bound('virtualizer').token, bound('virtualizer').alternatives], ['component.selectnative.disabled-label', ['component.textfield.label']]);
+  assert.equal(bound('text-field').token, 'component.textfield.label');
+  assert.equal(bound('virtualizer', new Map([['virtualizer', new Set(['component.textfield.label'])]])).token, 'component.textfield.label');
 });
 
 test('mode unification leaves a measurement alone unless one binding can stand for every mode', () => {
