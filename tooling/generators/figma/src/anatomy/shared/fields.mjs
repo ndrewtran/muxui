@@ -195,7 +195,7 @@ export function segmentField({ family, name, value, count, empty = [], notes }) 
       ],
       preview: ['size=md,state=empty', 'size=md,state=default', 'size=md,state=focus-visible', 'size=md,state=invalid', 'size=md,state=disabled'],
       notes: [
-        `The input is the Input slot; it holds the ${count} segments (literals included) of an en-US ${name === 'DateField' ? 'date' : 'time'}, each a frame with its text.`,
+        `The input is the Input slot; it holds the ${count} segments (literals included) of a ${name === 'DateField' ? 'date' : 'time'} in the locale the measurement pins, each a frame with its text.`,
         'The description and error are the Description content and Error content slots, as the library draws them.',
         'The field is as wide as its content (max-content), so the component hugs it.',
         ...notes,

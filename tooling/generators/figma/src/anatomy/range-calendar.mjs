@@ -1,5 +1,5 @@
 import { framedText } from './shared/common.mjs';
-import { CALENDAR_MONTH, calendarCell, calendarParts } from './shared/overlays.mjs';
+import { CALENDAR_MONTH, calendarParts, rangeCalendarCell } from './shared/overlays.mjs';
 
 const selected = { defaultValue: CALENDAR_MONTH.range };
 
@@ -15,8 +15,8 @@ export default {
     states: ['empty', 'default', 'hovered', 'focus-visible', 'disabled', 'limited', ['selected', 'hovered']],
     semantics: { selected, disabled: { disabled: true } },
     scenarios: { default: selected, limited: { minValue: '2026-08-05', maxValue: '2026-08-25' } },
-    // Wednesday 19 August carries an interaction; Wednesday 12 August sits inside the selected range.
-    stateTarget: (variant) => calendarCell('.muxui-range-calendar', variant.state === 'selected-hovered' ? 3 : 4, 3),
+    // Wednesday 19 August carries an interaction; Wednesday 12 August sits inside the selected range. Each is found by date.
+    stateTarget: (variant) => rangeCalendarCell('.muxui-range-calendar', variant.state === 'selected-hovered' ? '2026-08-12' : '2026-08-19'),
     fixture: { label: 'Label', focusedValue: CALENDAR_MONTH.focused },
     properties: [
       { name: 'Show label', type: 'BOOLEAN', part: 'label', default: true },
@@ -31,7 +31,7 @@ export default {
     ],
     preview: ['state=empty', 'state=default', 'state=hovered', 'state=selected-hovered'],
     notes: [
-      'Every variant shows August 2026, whose Monday-first grid has six weeks, so the 42 cells the library draws all render.',
+      'Every variant shows August 2026, whose grid has six weeks whether the week starts on Sunday or Monday, so the 42 cells the library draws all render. The measurement pins the locale, which decides where each date sits; the interactions target cells by date.',
       'Selected-hovered hovers a cell inside the selected range, which takes the selected hover fill.',
       'The library\'s unavailable and today states are not planned: unavailable dates need a matcher function, which a JSON fixture cannot pass, and today depends on the clock, which measurement does not fix.',
       'The selection bands behind the grid paint only while a range is selected and are not drawn.',
