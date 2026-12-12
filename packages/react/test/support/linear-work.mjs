@@ -25,9 +25,11 @@ async function inSlot(work) {
 /**
  * The work one run of `calls` does in a process of its own: the blocks of the source beside `module` that run, plus
  * what the built-in methods they call cost by `linear-work-child.mjs`'s table, and the methods that table does not
- * name. Each call is `[exportName, ...arguments]`, or `[exportName]` to take the previous call's result.
+ * name. Each call is `[exportName, ...arguments]`, or `[exportName]` to take the previous call's result. `slices` names
+ * methods charged as a constant, such as `String.prototype.substring` where code cuts what it read off a long string,
+ * which the engine makes as a slice in constant time rather than a copy.
  */
-export function countWork(module, calls) {
+export function countWork(module, calls, { slices = [] } = {}) {
   return new Promise((resolve, reject) => {
     const run = spawn(process.execPath, ['--no-warnings', child], { stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
     let result = '';
@@ -46,27 +48,33 @@ export function countWork(module, calls) {
         resolve({ total: blocks + charged, blocks, charged, unlisted });
       }
     });
-    run.stdin.end(JSON.stringify({ module: module.href, calls }));
+    run.stdin.end(JSON.stringify({ module: module.href, calls, slices }));
   });
 }
+
+/**
+ * How much more than linear work may add from twice to four times the input, in units of work. A term that steps with
+ * the size, such as one pass per 1,024 characters, adds a unit or two; a quadratic scan over one character in fifty,
+ * under a five-hundredth of the work, adds about 190 at 400 characters.
+ */
+export const EXCESS_LIMIT = 16;
 
 /**
  * Checks that the work of `prepare(size)`'s calls grows linearly with `size` by counting it, rather than timing it, at
  * `size`, twice and four times that. The counts are exact, so a busy machine cannot change them: linear work adds
  * exactly twice as much from twice to four times the size as from once to twice, and any step that grows faster adds
- * more, however little, which fails. Every fixture of the converters and the editor adds exactly twice as much; a
- * quadratic scan over one character in fifty, under a five-hundredth of the work, adds a little more. A fixed cost
- * such as loading the module drops out of the differences, so `prepare` must make inputs that grow in proportion to
- * `size`. `log`, when given, receives the counts.
+ * more, which fails past `EXCESS_LIMIT`. Every fixture of the converters, the editor and Markdown adds exactly twice as
+ * much. A fixed cost such as loading the module drops out of the differences, so `prepare` must make inputs that grow in
+ * proportion to `size`. `log`, when given, receives the counts, and `slices` goes to countWork.
  */
-export async function assertLinearWork(label, module, prepare, size, { log } = {}) {
+export async function assertLinearWork(label, module, prepare, size, { log, slices } = {}) {
   const sizes = [size, size * 2, size * 4];
-  const counts = await Promise.all(sizes.map((each) => inSlot(() => countWork(module, prepare(each)))));
+  const counts = await Promise.all(sizes.map((each) => inSlot(() => countWork(module, prepare(each), { slices }))));
   const [once, twice, four] = counts.map((count) => count.total);
   const excess = four - twice - 2 * (twice - once);
   log?.(`${label}: ${counts.map((count, index) => `${count.total} at ${sizes[index]} (${count.blocks} blocks, ${count.charged} in built-in methods)`).join('; ')}; excess ${excess}`);
   const unlisted = [...new Set(counts.flatMap((count) => count.unlisted))];
   assert.deepEqual(unlisted, [], `${label}: built-in methods the work count does not charge: ${unlisted.join(', ')}`);
   assert.ok(twice > once, `${label}: twice the input did no more work (${once}, ${twice}, ${four})`);
-  assert.ok(excess <= 0, `${label}: from twice to four times the input the work grew by ${four - twice}, ${excess} more than twice the ${twice - once} it grew from once to twice (${once}, ${twice}, ${four})`);
+  assert.ok(excess <= EXCESS_LIMIT, `${label}: from twice to four times the input the work grew by ${four - twice}, ${excess} more than twice the ${twice - once} it grew from once to twice (${once}, ${twice}, ${four})`);
 }

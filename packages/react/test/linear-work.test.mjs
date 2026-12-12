@@ -10,7 +10,8 @@ import { assertLinearWork, countWork } from './support/linear-work.mjs';
 // search, a regular expression search, a copy, a failed sticky search, and steps of an iterator in a spread or in a set
 // or map made from a list. The diluted kind does the quadratic loop under a hundred times its linear work, which a check
 // of the growth ratio alone passed (2.32 against a limit of 3); the sparse kind visits one character in fifty, under a
-// five-hundredth of its work, which a bound of 1% of the whole passed.
+// five-hundredth of its work, which a bound of 1% of the whole passed. The steps kind adds a pass per 1,024 characters,
+// which is not quadratic and passes.
 const SOURCE = `
 export const loop = (text) => { let sum = 0; for (let index = 0; index < text.length; index += 1) sum += text.charCodeAt(index); return sum; };
 export const loops = (text) => { let sum = 0; for (let start = 0; start < text.length; start += 1) for (let index = start; index < text.length; index += 1) sum += 1; return sum; };
@@ -24,6 +25,12 @@ export const sparse = (text) => {
   let sum = 0;
   for (let index = 0; index < text.length * 100; index += 1) sum += 1;
   for (let start = 0; start < text.length; start += 50) for (let index = start; index < text.length; index += 50) sum += 1;
+  return sum;
+};
+export const steps = (text) => {
+  let sum = 0;
+  for (let index = 0; index < text.length; index += 1) sum += 1;
+  for (let step = 0; step < Math.ceil(text.length / 1024); step += 1) sum += 1;
   return sum;
 };
 export const search = (text) => text.indexOf('b');
@@ -61,7 +68,7 @@ test('the work count passes linear work and fails quadratic work of every kind i
     const module = pathToFileURL(join(directory, 'work.mjs'));
     writeFileSync(module, SOURCE);
     const check = (name) => assertLinearWork(name, module, (size) => [[name, 'a'.repeat(size)]], 400);
-    await Promise.all(['loop', 'search', 'pattern', 'sticky', 'spread'].map((name) => check(name)));
+    await Promise.all(['loop', 'steps', 'search', 'pattern', 'sticky', 'spread'].map((name) => check(name)));
     await Promise.all(['loops', 'diluted', 'sparse', 'searches', 'behind', 'patterns', 'copies', 'stickies', 'spreads', 'sets', 'maps'].map((name) => assert.rejects(check(name), /more than twice/u, name)));
     await assert.rejects(check('unlisted'), /does not charge: String\.prototype\.isWellFormed/u);
     await assert.rejects(check('unread'), /does not charge: RegExp \/\\ba\*b\/y: a failed sticky search the pattern reader cannot measure/u);

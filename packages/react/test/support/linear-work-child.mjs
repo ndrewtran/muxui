@@ -8,7 +8,7 @@ import { readFileSync, realpathSync, writeSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { prefixPattern } from './pattern-shapes.mjs';
 
-const { module, calls } = JSON.parse(readFileSync(0, 'utf8'));
+const { module, calls, slices = [] } = JSON.parse(readFileSync(0, 'utf8'));
 // Scripts carry their real path, as the loader resolves links.
 const source = pathToFileURL(`${realpathSync(fileURLToPath(new URL('./', module)))}/`).href;
 const session = new Session();
@@ -131,8 +131,8 @@ function wrap(target, table, label) {
     const descriptor = Object.getOwnPropertyDescriptor(target, key);
     if (key === 'constructor' || typeof descriptor.value !== 'function') continue;
     const original = descriptor.value;
-    const charge = table[key];
     const name = `${label}.${String(key)}`;
+    const charge = slices.includes(name) ? constant : table[key];
     originals.push([target, key, descriptor]);
     Object.defineProperty(target, key, { ...descriptor, value: function counted(...args) {
       if (charging) return Reflect.apply(original, this, args);
