@@ -23,7 +23,9 @@ export type RadioOption = {
  * The props Mux UI defines for RadioGroup. The group is named by label, aria-label, or aria-labelledby,
  * and it takes no description. Its radios come from options, or from RadioField children.
  * It is generic over its value, a string or a union of string literals, which value, defaultValue and
- * onChange share; the catalog records it at its constraint, string. Option and RadioField values stay plain strings.
+ * onChange share. Only onChange's parameter or an explicit type argument picks it, so a literal value
+ * or defaultValue never narrows it; otherwise it is string. The catalog records it at its constraint,
+ * string. Option and RadioField values stay plain strings.
  */
 export type RadioGroupOwnProps<T extends string = string> = {
   /** The visible label, which also names the group. Without one, the group needs an aria-label or aria-labelledby, and an empty label does not count. */
@@ -35,9 +37,9 @@ export type RadioGroupOwnProps<T extends string = string> = {
   /** RadioField radios, when the group does not build them from options. They cannot be combined with a non-empty options. */
   children?: ReactNode;
   /** The value of the selected radio, when the caller controls it. */
-  value?: T;
+  value?: NoInfer<T>;
   /** The value of the radio that starts selected, when the group controls itself. */
-  defaultValue?: T;
+  defaultValue?: NoInfer<T>;
   /** Called with the value of the radio each time one is selected. A disabled or read-only group does not call it. */
   onChange?: (value: T) => void;
   /** Disables the group and every radio in it. */

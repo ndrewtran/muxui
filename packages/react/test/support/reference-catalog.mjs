@@ -160,7 +160,8 @@ export function crossCheckDerived({ files, components = DERIVED_API_COMPONENTS }
       // A type parameter of the callable is recorded at its constraint (D3): the catalog's type is the declared one with each parameter
       // replaced by its constraint, and a member that is exactly the parameter has the constraint's finite values.
       const parameters = (model.typeParameters ?? []).filter(({ constraint }) => constraint !== undefined);
-      const atConstraint = (text) => parameters.reduce((read, { name, constraint }) => read.replace(new RegExp(`\\b${name}\\b`, 'gu'), constraint), text);
+      // The extraction reads the default library's NoInfer<X> as X, so the projection drops it too.
+      const atConstraint = (text) => parameters.reduce((read, { name, constraint }) => read.replace(new RegExp(`\\b${name}\\b`, 'gu'), constraint), text).replace(/\bNoInfer<([^<>]*)>/gu, '$1');
       const valuesOf = (member) => member.values ?? byId.get(parameters.find(({ name }) => name === member.type)?.refs?.[0])?.values;
 
       for (const prop of part.props) {

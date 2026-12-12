@@ -2,60 +2,55 @@ import { useState } from 'react';
 import { RadioField, RadioGroup, type RadioGroupComponent, type RadioGroupProps, type RadioOption } from '@muxui/react';
 
 // RadioGroup is generic over its value, so a caller's union of string literals reaches value, defaultValue and onChange
-// without a cast. Option values and RadioField values stay plain strings.
+// without a cast. Only onChange's parameter or an explicit type argument picks the type: value and defaultValue never
+// narrow it. Option values and RadioField values stay plain strings.
 type Density = 'comfortable' | 'compact';
 const densityOptions: RadioOption[] = [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }];
 
+// An explicit type argument, which a state setter needs: its parameter is SetStateAction<Density>, not Density.
 function Explicit() {
-  const [density, setDensity] = useState<Density>('comfortable');
-  return <RadioGroup<Density> label="Density" options={densityOptions} value={density} onChange={setDensity} />;
-}
-void Explicit;
-
-// Inferred from value, so the state setter is accepted and the handler sees the union.
-function FromValue() {
   const [density, setDensity] = useState<Density>('comfortable');
   return (
     <>
-      <RadioGroup label="Density" options={densityOptions} value={density} onChange={setDensity} />
-      <RadioGroup label="Density" options={densityOptions} value={density} onChange={(next) => { const chosen: Density = next; setDensity(chosen); }} />
+      <RadioGroup<Density> label="Density" options={densityOptions} value={density} onChange={setDensity} />
+      <RadioGroup<Density> label="Density" defaultValue="compact" onChange={setDensity}>
+        <RadioField.Root value="comfortable"><RadioField.Button>Comfortable</RadioField.Button></RadioField.Root>
+        <RadioField.Root value="compact"><RadioField.Button>Compact</RadioField.Button></RadioField.Root>
+      </RadioGroup>
     </>
   );
 }
-void FromValue;
+void Explicit;
 
-// Inferred from defaultValue.
-function FromDefault({ initial }: { initial: Density }) {
-  return (
-    <RadioGroup label="Density" defaultValue={initial} onChange={(next) => { const chosen: Density = next; void chosen; }}>
-      <RadioField.Root value="comfortable"><RadioField.Button>Comfortable</RadioField.Button></RadioField.Root>
-      <RadioField.Root value="compact"><RadioField.Button>Compact</RadioField.Button></RadioField.Root>
-    </RadioGroup>
-  );
+// Inferred from a handler typed for the union.
+function FromHandler() {
+  const [density, setDensity] = useState<Density>('comfortable');
+  const choose = (next: Density) => setDensity(next);
+  return <RadioGroup label="Density" options={densityOptions} value={density} onChange={choose} />;
 }
-void FromDefault;
+void FromHandler;
 
-// A lone literal defaultValue infers that literal, so an inline handler that compares against another value names the
-// union or types its parameter as string.
-// @ts-expect-error next is 'compact', which never equals 'comfortable'.
-const literalDefault = <RadioGroup aria-label="Density" defaultValue="compact" onChange={(next) => { if (next === 'comfortable') void next; }} />;
+// A lone literal never narrows the type, so an inline handler sees string and may compare against any value.
+const literalDefault = <RadioGroup aria-label="Density" defaultValue="compact" onChange={(next) => { const plain: string = next; if (next === 'comfortable') void plain; }} />;
 void literalDefault;
-const literalDefaultUnion = <RadioGroup<Density> aria-label="Density" defaultValue="compact" onChange={(next) => { if (next === 'comfortable') void next; }} />;
-void literalDefaultUnion;
-const literalDefaultString = <RadioGroup aria-label="Density" defaultValue="compact" onChange={(next: string) => { if (next === 'comfortable') void next; }} />;
-void literalDefaultString;
+const literalValue = <RadioGroup aria-label="Density" value="compact" onChange={(next) => { if (next === 'comfortable') void next; }} />;
+void literalValue;
 
-// A literal outside the union is refused, in value, in defaultValue, and in the handler's parameter.
+// A literal outside the union is refused, whether the union is explicit or inferred from the handler.
 // @ts-expect-error 'spacious' is not a Density.
 const wrongValue = <RadioGroup<Density> aria-label="Density" value="spacious" />;
 void wrongValue;
 // @ts-expect-error 'spacious' is not a Density.
 const wrongDefault = <RadioGroup<Density> aria-label="Density" defaultValue="spacious" />;
 void wrongDefault;
+const chooseDensity = (next: Density) => { void next; };
+// @ts-expect-error 'spacious' is not a Density, the type the handler picks.
+const wrongInferred = <RadioGroup aria-label="Density" value="spacious" onChange={chooseDensity} />;
+void wrongInferred;
 function WrongSetter() {
   const [, setDensity] = useState<Density>('comfortable');
-  // @ts-expect-error a plain string value cannot reach a Density setter.
-  return <RadioGroup aria-label="Density" value={'compact' as string} onChange={setDensity} />;
+  // @ts-expect-error without a type argument the value is string, which a Density setter does not take.
+  return <RadioGroup aria-label="Density" onChange={setDensity} />;
 }
 void WrongSetter;
 

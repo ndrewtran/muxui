@@ -38,13 +38,13 @@
             {
               "name": "value",
               "optional": true,
-              "type": "T",
+              "type": "NoInfer<T>",
               "doc": "The value of the selected radio, when the caller controls it."
             },
             {
               "name": "defaultValue",
               "optional": true,
-              "type": "T",
+              "type": "NoInfer<T>",
               "doc": "The value of the radio that starts selected, when the group controls itself."
             },
             {
@@ -156,7 +156,7 @@
       "typeParameters": [
         { "name": "T", "constraint": "string", "default": "string" }
       ],
-      "text": "type RadioGroupOwnProps<T extends string = string> = {\n  label?: Exclude<React.ReactNode, null | undefined | boolean>;\n  errorMessage?: React.ReactNode;\n  options?: RadioOption[];\n  children?: React.ReactNode;\n  value?: T;\n  defaultValue?: T;\n  onChange?: (value: T) => void;\n  disabled?: boolean;\n  readOnly?: boolean;\n  required?: boolean;\n  invalid?: boolean;\n  orientation?: 'vertical' | 'horizontal';\n  size?: 'sm' | 'md' | 'lg';\n  name?: string;\n};",
+      "text": "type RadioGroupOwnProps<T extends string = string> = {\n  label?: Exclude<React.ReactNode, null | undefined | boolean>;\n  errorMessage?: React.ReactNode;\n  options?: RadioOption[];\n  children?: React.ReactNode;\n  value?: NoInfer<T>;\n  defaultValue?: NoInfer<T>;\n  onChange?: (value: T) => void;\n  disabled?: boolean;\n  readOnly?: boolean;\n  required?: boolean;\n  invalid?: boolean;\n  orientation?: 'vertical' | 'horizontal';\n  size?: 'sm' | 'md' | 'lg';\n  name?: string;\n};",
       "members": [
         {
           "name": "label",
@@ -186,13 +186,13 @@
         {
           "name": "value",
           "optional": true,
-          "type": "T",
+          "type": "NoInfer<T>",
           "doc": "The value of the selected radio, when the caller controls it."
         },
         {
           "name": "defaultValue",
           "optional": true,
-          "type": "T",
+          "type": "NoInfer<T>",
           "doc": "The value of the radio that starts selected, when the group controls itself."
         },
         {
