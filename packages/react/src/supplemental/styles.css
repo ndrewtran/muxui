@@ -774,12 +774,32 @@
 }
 
 /* The field's leading icon, as tall as the input's text, as MultiSelect's search icon is drawn. */
+.muxui-command-palette__search-field {
+  --muxui-command-palette-search-icon-size: var(--muxui-semantic-typography-text-l-font-size);
+}
+
 .muxui-command-palette__search-icon {
   display: block;
   flex: 0 0 auto;
-  width: var(--muxui-semantic-typography-text-l-font-size);
-  height: var(--muxui-semantic-typography-text-l-font-size);
+  width: var(--muxui-command-palette-search-icon-size);
+  height: var(--muxui-command-palette-search-icon-size);
   color: var(--muxui-semantic-color-neutral-60);
+}
+
+/* The default variant's field box holds the icon, as MultiSelect's search box does. The icon gives back its width and
+   the gap, so the input's box starts at the row's edge and spans it; the icon then moves a medium inset into the box,
+   over the input's start padding, which leaves 8 px (two tight insets, as the inline variant's gap and padding make)
+   between the icon and the text. The icon takes no press, so a press there focuses the input. */
+.muxui-command-palette__search-field--default .muxui-command-palette__search-icon {
+  position: relative;
+  z-index: 1;
+  inset-inline-start: var(--muxui-semantic-layout-inset-medium);
+  margin-inline-end: calc(-1 * (var(--muxui-command-palette-search-icon-size) + var(--muxui-semantic-layout-control-gap)));
+  pointer-events: none;
+}
+
+.muxui-command-palette__search-field--default .muxui-command-palette__input {
+  padding-inline-start: calc(var(--muxui-semantic-layout-inset-medium) + var(--muxui-command-palette-search-icon-size) + 2 * var(--muxui-semantic-layout-inset-tight));
 }
 
 /* The inline input draws no field box at rest, on hover or on focus: the hairline under the search row separates it. */
@@ -812,8 +832,10 @@
   color: var(--muxui-field-placeholder-color);
 }
 
-/* Where a ClearButton is the field's clear action, drop the cancel button Chromium and WebKit add to a search input. */
-.muxui-command-palette__search-field:has(.muxui-command-palette__clear-button) .muxui-command-palette__input::-webkit-search-cancel-button {
+/* Drop the cancel button and decoration Chromium and WebKit add to a search input, as SearchField does: a ClearButton is
+   the palette's clear control, and without one the query clears as any text does. */
+.muxui-command-palette__input::-webkit-search-cancel-button,
+.muxui-command-palette__input::-webkit-search-decoration {
   appearance: none;
   display: none;
 }
@@ -1212,9 +1234,8 @@
     line-height: var(--muxui-semantic-typography-text-m-line-height);
   }
 
-  .muxui-command-palette__search-icon {
-    width: max(16px, var(--muxui-semantic-typography-text-m-font-size));
-    height: max(16px, var(--muxui-semantic-typography-text-m-font-size));
+  .muxui-command-palette__search-field {
+    --muxui-command-palette-search-icon-size: max(16px, var(--muxui-semantic-typography-text-m-font-size));
   }
 }
 

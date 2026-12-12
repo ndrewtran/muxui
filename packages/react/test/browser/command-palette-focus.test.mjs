@@ -153,6 +153,50 @@ for (const engine of browserEngines()) {
         await page.close();
       });
 
+      // The search icon's box, the input's box (the field box in the default variant), where its text starts, and the row's
+      // content box.
+      const readSearchRow = (page) => page.evaluate(() => {
+        const field = document.querySelector('.muxui-command-palette__search-field');
+        const input = document.querySelector('#palette-input');
+        const icon = document.querySelector('.muxui-command-palette__search-icon').getBoundingClientRect();
+        const box = input.getBoundingClientRect();
+        const row = field.getBoundingClientRect();
+        const rowStyle = getComputedStyle(field);
+        return {
+          icon: { left: icon.left, right: icon.right, top: icon.top, bottom: icon.bottom },
+          box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom },
+          textStart: box.left + Number.parseFloat(getComputedStyle(input).paddingLeft),
+          rowStart: row.left + Number.parseFloat(rowStyle.paddingLeft),
+          rowEnd: row.right - Number.parseFloat(rowStyle.paddingRight),
+        };
+      });
+      const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 0.5, `${message}: ${actual}, not ${expected}`);
+
+      await t.test('the default variant holds the search icon inside its field box, and the inline variant keeps it before the input', async () => {
+        // Reduced motion opens the popup at its full scale at once, so the measures are its resting geometry.
+        const page = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US', reducedMotion: 'reduce' });
+        await page.goto(`${url}/command-palette.html?variant=default`, { waitUntil: 'load' });
+        await page.locator('#palette-trigger').click();
+        await page.locator('#palette-input').waitFor();
+        await awaitFontsAndFrames(page);
+        const boxed = await readSearchRow(page);
+        await page.goto(`${url}/command-palette.html`, { waitUntil: 'load' });
+        await page.locator('#palette-trigger').click();
+        await page.locator('#palette-input').waitFor();
+        await awaitFontsAndFrames(page);
+        const inline = await readSearchRow(page);
+        await page.close();
+        const { icon, box } = boxed;
+        assert.ok(icon.left >= box.left && icon.right <= box.right && icon.top >= box.top && icon.bottom <= box.bottom, `the icon ${JSON.stringify(icon)} lies inside the field box ${JSON.stringify(box)}`);
+        near(box.left, boxed.rowStart, 'the field box starts at the row\'s content edge');
+        near(box.right, boxed.rowEnd, 'the field box ends at the row\'s content edge');
+        near(icon.left - box.left, 16, 'the icon sits a medium inset inside the box');
+        near(boxed.textStart - icon.right, 8, 'the text starts 8 px after the icon');
+        near(inline.icon.left, inline.rowStart, 'the inline icon starts at the row\'s content edge');
+        near(inline.box.left - inline.icon.right, 4, 'the inline input follows the icon by the control gap');
+        near(inline.textStart - inline.icon.right, 8, 'the inline text starts 8 px after the icon');
+      });
+
       // Every listed transition duration, as seconds, for the Input and the first Item.
       const readDurations = (page) => page.evaluate(() => Object.fromEntries(['#palette-input', '.muxui-command-palette__item'].map((selector) => [
         selector, getComputedStyle(document.querySelector(selector)).transitionDuration.split(',').map((value) => Number.parseFloat(value)),
@@ -375,9 +419,9 @@ for (const engine of browserEngines()) {
   });
 }
 
-// A search field with ClearButton draws it as its only clear control: the cancel button Chromium and WebKit add to a
-// search input stays hidden, and a field without ClearButton keeps that native button. Keyboard focus scrolls a row only
-// as far as the list's block padding, never to its edge. ?noclear leaves ClearButton out.
+// The cancel button Chromium and WebKit add to a search input stays hidden, with or without ClearButton and in either
+// variant. Keyboard focus scrolls a row only as far as the list's block padding, never to its edge. ?noclear leaves
+// ClearButton out, and ?variant=default draws the field box.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 const listEntry = `
 import React from 'react';
@@ -385,13 +429,14 @@ import { createRoot } from 'react-dom/client';
 import { CommandPalette } from '/src/supplemental/command-palette.ts';
 
 const h = React.createElement;
-const clear = !new URLSearchParams(location.search).has('noclear');
+const params = new URLSearchParams(location.search);
+const clear = !params.has('noclear');
 const items = Array.from({ length: 30 }, (_, index) => h(CommandPalette.Item, { key: index, id: \`item-\${index}\`, title: \`Item \${index}\` }));
 createRoot(document.getElementById('root')).render(h(CommandPalette.Root, { defaultOpen: true },
   h(CommandPalette.Backdrop, null, h(CommandPalette.Popup, null,
     h(CommandPalette.Title, null, 'Commands'),
     h(CommandPalette.Content, null,
-      h(CommandPalette.SearchField, null, h(CommandPalette.Input, { id: 'palette-input' }), clear && h(CommandPalette.ClearButton, { id: 'palette-clear' })),
+      h(CommandPalette.SearchField, { variant: params.get('variant') ?? undefined }, h(CommandPalette.Input, { id: 'palette-input' }), clear && h(CommandPalette.ClearButton, { id: 'palette-clear' })),
       h(CommandPalette.ListBox, { id: 'palette-list' }, items))))));
 `;
 
@@ -460,11 +505,14 @@ for (const engine of browserEngines()) {
         near(row.bottom, row.paddingBottom, 'an arrow key past the fold leaves the bottom padding under the row');
       });
 
-      // Shots of the Input with a query: as it is, and with the native cancel button forced on and forced off, which
-      // differ, so the comparison can see the button.
+      // Shots of the Input's end, where the browser draws its cancel button, with a query: as it is, and with the native
+      // cancel button forced on and forced off, which differ, so the comparison can see the button. The clip leaves out
+      // the leading search icon, whose edges can render a shade apart between two shots.
       const cancelShots = async (page, field) => {
         await field.fill('Item');
-        const shot = () => field.screenshot({ animations: 'disabled', caret: 'hide' });
+        const box = await field.boundingBox();
+        const clip = { x: box.x + box.width - 48, y: box.y, width: 48, height: box.height };
+        const shot = () => page.screenshot({ clip, animations: 'disabled', caret: 'hide' });
         const pseudo = '.muxui-command-palette__input::-webkit-search-cancel-button';
         const resting = await shot();
         const on = await page.addStyleTag({ content: `${pseudo} { display: block !important; -webkit-appearance: searchfield-cancel-button !important; appearance: auto !important; }` });
@@ -477,7 +525,7 @@ for (const engine of browserEngines()) {
         return { resting, hidden };
       };
 
-      // Firefox draws no native cancel button on a search input, so there is nothing to hide or keep there.
+      // Firefox draws no native cancel button on a search input, so there is nothing to hide there.
       const cancelSkip = engine === 'firefox' && 'Firefox draws no native cancel button on a search input';
 
       await t.test('the Input draws no native cancel button beside ClearButton', { skip: cancelSkip }, async () => {
@@ -487,16 +535,19 @@ for (const engine of browserEngines()) {
         assert.ok(resting.equals(hidden), 'the Input draws no native cancel button');
       });
 
-      await t.test('the Input keeps the native cancel button without ClearButton', { skip: cancelSkip }, async () => {
-        const page = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US' });
+      await t.test('the Input draws no native cancel button without ClearButton, in either variant', { skip: cancelSkip }, async () => {
+        // Reduced motion opens the popup at rest at once, so the clipped shots see no part of its opening.
+        const page = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US', reducedMotion: 'reduce' });
         page.on('pageerror', (error) => errors.push(error.message));
-        await page.goto(`${url}/command-palette-list.html?noclear`, { waitUntil: 'load' });
-        const field = page.locator('#palette-input');
-        await field.waitFor();
-        await awaitFontsAndFrames(page);
-        assert.equal(await page.locator('.muxui-command-palette__clear-button').count(), 0, 'the field has no ClearButton');
-        const { resting, hidden } = await cancelShots(page, field);
-        assert.ok(!resting.equals(hidden), 'the Input draws the native cancel button');
+        for (const variant of ['inline', 'default']) {
+          await page.goto(`${url}/command-palette-list.html?noclear&variant=${variant}`, { waitUntil: 'load' });
+          const field = page.locator('#palette-input');
+          await field.waitFor();
+          await awaitFontsAndFrames(page);
+          assert.equal(await page.locator('.muxui-command-palette__clear-button').count(), 0, 'the field has no ClearButton');
+          const { resting, hidden } = await cancelShots(page, field);
+          assert.ok(resting.equals(hidden), `the ${variant} Input draws no native cancel button`);
+        }
         await page.close();
       });
       assert.deepEqual(errors, []);
