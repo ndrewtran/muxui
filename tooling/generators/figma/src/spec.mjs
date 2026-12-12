@@ -17,7 +17,7 @@ import { canonicalDigest } from '@muxui/schema';
 import { compileTokenGraph } from '@muxui/tokens';
 import { FIGMA_STAND_IN_KEYS, compileFigmaExport } from '@muxui/tokens/figma';
 import { glyphName, instanceOf, instanceValues, partModes, partPresent, propertyParts, selectorFor, statePosition } from './anatomy.mjs';
-import { DEFAULT_MODE, GLYPH_STROKE, unifyModes } from './measure.mjs';
+import { DEFAULT_MODE, GLYPH_STROKE, mixTint, unifyModes } from './measure.mjs';
 import { comparable, pinnedValue, RELATIVE_LENGTH } from './audit.mjs';
 import { LIBRARY_EXCEPTIONS } from './library-exceptions/index.mjs';
 import { transformScaleRotation } from './css.mjs';
@@ -43,6 +43,7 @@ const UNBOUND_PAINT_REASONS = Object.freeze(Object.fromEntries([
   ...Array.from({ length: 8 }, (_, index) => [`theme-picker.standard-${index + 1}-swatch.fills`, PRESET_SWATCH]),
   ...Array.from({ length: 7 }, (_, index) => [`theme-picker.monochrome-${index + 1}-swatch.fills`, PRESET_SWATCH]),
   ['avatar.root.fills', CURRENT_TINT],
+  ['tag-group/Tag.dot.fills', 'a selected tag\'s dot paints currentColor, the tag\'s text colour; the measurement reads the keyword, not the token behind the text colour'],
   ['sidebar.item-1-link.overlay', CURRENT_TINT],
   ['color-area.area.fills', INLINE_HUE],
   ['color-picker.area.fills', INLINE_HUE],
@@ -268,7 +269,13 @@ function compileSet(resolved, measured, tokens) {
           }
           const [x = 0, y = 0, blur = 0, spread = 0] = layer.lengths.map((length) => lengthPx(length) ?? 0);
           let color;
+          const tint = mixTint(layer.color, tokens.graph);
           if (layer.color.kind === 'token') color = variable(part, field, layer.color.token, 'COLOR');
+          else if (tint) {
+            // A tint ring (Tag's outline edge): the colour bound, its default-mode alpha lost like a color-mix's.
+            color = variable(part, field, tint.token, 'COLOR');
+            note(part, `${field}.alpha`, 'lossy', `A bound effect colour takes the variable's alpha; the tint's ${tint.percent}% alpha is not kept.`, `${tint.percent}%`);
+          }
           else if (layer.color.kind === 'mix') {
             variable(part, field, layer.color.token, 'COLOR');
             note(part, `${field}.alpha`, 'lossy', `A bound effect colour takes the variable's alpha; the ${layer.color.percent}% color-mix alpha is not kept.`, `${layer.color.percent}%`);

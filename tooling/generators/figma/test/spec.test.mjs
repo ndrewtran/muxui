@@ -332,6 +332,11 @@ test('a mix of one colour\'s tints binds the colour and the opacity variable hol
   assert.deepEqual(refusals, []);
   assert.deepEqual(Object.values(soft.variants[0].parts.root.properties['background-color']).map(({ kind, token, opacity, percent }) => [kind, token, opacity, percent]),
     MODES.map(() => ['tint', 'reference.color.cyan-50', 'color:component/taggroup/opacity/soft/default', 12]));
+  // A tint ring binds the colour; an effect colour takes the variable's alpha, so the tint's is noted as lost.
+  const ring = { kind: 'shadow', rule: '.muxui-tag', layers: [{ inset: true, lengths: ['0', '0', '0', '1px'], color: fill(mix(0, 80))['light+comfortable'] }] };
+  const ringed = compileComponentSpec({ resolvedSets: [resolved], measurements: [syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && longhand === 'box-shadow' ? ring : undefined))], source, exported });
+  assert.deepEqual(ringed.families[0].variants[0].node.effects[0].color, { token: 'reference.color.cyan-50' });
+  assert.ok(ringed.coverage.button.exceptions.some(({ field, status, value }) => field === 'effects[0].alpha' && status === 'lossy' && value === '32%'));
   // No opacity variable holds 25% light and 37.5% dark.
   assert.match(unifyModes([measured(mix(50, 50))], { source, exported }).refusals[0].reason, /no opacity variable holds this tint's alphas \(light\+comfortable 25%/u);
 });

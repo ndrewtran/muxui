@@ -125,20 +125,14 @@ export function unifyModes(measurements, { source, exported = undefined }) {
    */
   const tintOf = (modes, values, refuse) => {
     const [first] = values;
-    if (!values.every(({ kind, value }) => kind === 'expression' && value === first.value) || !/^color-mix\(in srgb,/u.test(first.value)) return undefined;
-    const terms = [...first.value.matchAll(/var\(--muxui-([a-z0-9-]+)\)\s+(\d*\.?\d+)%/gu)].map(([, name, percent]) => ({
-      id: (first.tokens ?? []).find((id) => id.replaceAll('.', '-') === name),
-      share: Number(percent) / 100,
-    }));
-    if (terms.length !== 2 || terms.some(({ id }) => !id)) return undefined;
-    const total = terms.reduce((sum, { share }) => sum + share, 0);
+    if (!values.every(({ kind, value }) => kind === 'expression' && value === first.value)) return undefined;
     let base;
     const alphas = {};
     for (const modeKey of modes) {
-      const mixes = terms.map(({ id }) => graphFor(modeKey).tokens[id]?.mix);
-      if (mixes.some((mix) => !mix || !/^#[0-9a-f]{6}00$/iu.test(mix.color) || mix.token !== (base ?? mixes[0].token))) return undefined;
-      base = mixes[0].token;
-      alphas[modeKey] = Math.round((terms.reduce((sum, { share }, index) => sum + share * mixes[index].weight, 0) / total) * Math.min(total, 1) * 10000) / 100;
+      const tint = mixTint(first, graphFor(modeKey));
+      if (!tint || tint.token !== (base ?? tint.token)) return undefined;
+      base = tint.token;
+      alphas[modeKey] = tint.percent;
     }
     if (typeOf(base) !== 'COLOR') return undefined;
     const matches = opacityVariables.filter(({ percent }) => modes.every((modeKey) => Math.abs(percent(modeKey) - alphas[modeKey]) < 0.5));
@@ -695,6 +689,27 @@ async function settleInPage({ rounds, milliseconds }) {
 
 /** The fixtures whose root selector matches nothing, in the page: in the fixture, or anywhere for a portal set. */
 const absentRoots = ({ roots, portal }) => roots.filter(({ key, selector }) => !(portal ? document : document.querySelector(`[data-fixture="${key}"]`))?.querySelector(selector));
+
+/**
+ * A measured `color-mix` in srgb of two tints of one colour (each that colour
+ * mixed with transparent, as the tag tints are), in one token graph's mode:
+ * the colour and its alpha in percent (each tint's weight times its share,
+ * scaled down when the shares sum under 100%), or undefined for any other value.
+ * @param {{ kind: string, value?: string, tokens?: string[] }} measured
+ * @param {ReturnType<typeof compileTokenGraph>} graph
+ */
+export function mixTint(measured, graph) {
+  if (measured.kind !== 'expression' || !/^color-mix\(in srgb,/u.test(measured.value ?? '')) return undefined;
+  const terms = [...measured.value.matchAll(/var\(--muxui-([a-z0-9-]+)\)\s+(\d*\.?\d+)%/gu)].map(([, name, percent]) => ({
+    mix: graph.tokens[(measured.tokens ?? []).find((id) => id.replaceAll('.', '-') === name)]?.mix,
+    share: Number(percent) / 100,
+  }));
+  if (terms.length !== 2 || terms.some(({ mix }) => !mix || !/^#[0-9a-f]{6}00$/iu.test(mix.color) || mix.token !== terms[0].mix?.token)) return undefined;
+  const total = terms.reduce((sum, { share }) => sum + share, 0);
+  if (!total) return undefined;
+  const alpha = (terms.reduce((sum, { share, mix }) => sum + share * mix.weight, 0) / total) * Math.min(total, 1);
+  return { token: terms[0].mix.token, percent: Math.round(alpha * 10000) / 100 };
+}
 
 /**
  * One slice's measurements taken on several pages, each in some of the
