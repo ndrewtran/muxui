@@ -2,44 +2,80 @@
  * The package check: every test file, and a file with a `// ci-shards: n`
  * header as n runs with MUXUI_TEST_SHARD=i/n, as CI and `pnpm verify` run it,
  * so a value parity group stays within its per-test limit. Runs go a few at
- * a time; each run's output is printed when it ends, and the check fails if
- * any run fails.
+ * a time, the Figma Chrome files one at a time among themselves; each run is
+ * stopped at two minutes, its output printed when it ends, and the failed
+ * runs listed again at the end.
  */
 import { spawn } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { FIGMA_CHROME_FILES, readMarkers, repositoryRoot } from '../../../audits/repository-policy/src/ci-jobs.mjs';
 
 const folder = import.meta.dirname;
 // Browser runs share the machine; more at once makes each slower than its limit allows.
 const CONCURRENCY = 3;
+const LIMIT_MS = 120_000;
+const KILL_GRACE_MS = 5_000;
 
 const runs = [];
 for (const file of (await readdir(folder)).filter((name) => name.endsWith('.test.mjs')).sort()) {
-  const header = (await readFile(join(folder, file), 'utf8')).split('\n').filter((line) => line.startsWith('//'));
-  const shards = Number(header.map((line) => /^\/\/\s*ci-shards:\s*(\d+)$/u.exec(line)?.[1]).find(Boolean) ?? 1);
-  for (let shard = 1; shard <= shards; shard += 1) runs.push({ file, shard: shards > 1 ? `${shard}/${shards}` : undefined });
+  const path = join(folder, file);
+  const { shards } = readMarkers(await readFile(path, 'utf8'));
+  const chrome = FIGMA_CHROME_FILES.has(relative(repositoryRoot, path));
+  for (let shard = 1; shard <= shards; shard += 1) runs.push({ file, chrome, shard: shards > 1 ? `${shard}/${shards}` : undefined });
 }
+if (!process.env.MUXUI_CHROME_EXECUTABLE) console.log('# MUXUI_CHROME_EXECUTABLE is not set: the Figma Chrome files skip (`pnpm verify` and CI fail them instead)');
 
 const run = ({ file, shard }) => new Promise((done) => {
   const started = Date.now();
+  const label = `${file}${shard ? ` (shard ${shard})` : ''}`;
   const env = { ...process.env, ...(shard ? { MUXUI_TEST_SHARD: shard } : {}) };
-  const child = spawn(process.execPath, ['--test', join(folder, file)], { cwd: join(folder, '..'), env });
+  // Its own process group, so a stop also ends the Chrome it launched.
+  const child = spawn(process.execPath, ['--test', join(folder, file)], { cwd: join(folder, '..'), env, detached: true });
   let output = '';
+  let timedOut = false;
+  const stop = (signal) => { try { process.kill(-child.pid, signal); } catch { /* already gone */ } };
+  const limit = setTimeout(() => {
+    timedOut = true;
+    stop('SIGTERM');
+    setTimeout(() => stop('SIGKILL'), KILL_GRACE_MS).unref();
+  }, LIMIT_MS);
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });
   child.on('close', (code) => {
+    clearTimeout(limit);
     const seconds = Math.round((Date.now() - started) / 100) / 10;
-    process.stdout.write(`${output}\n# ${code === 0 ? 'ok' : 'FAILED'} ${file}${shard ? ` (shard ${shard})` : ''} in ${seconds} s\n`);
-    done(code === 0);
+    const verdict = timedOut ? `TIMED OUT at ${LIMIT_MS / 1000} s` : code === 0 ? 'ok' : 'FAILED';
+    process.stdout.write(`${output}\n# ${verdict} ${label} in ${seconds} s\n`);
+    done({ label, verdict, passed: !timedOut && code === 0 });
   });
 });
 
-const queue = [...runs];
-const results = await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-  const passed = [];
-  while (queue.length) passed.push(await run(queue.shift()));
-  return passed;
-}));
-const failed = results.flat().filter((passed) => !passed).length;
-console.log(`# ${runs.length - failed} of ${runs.length} runs passed`);
-process.exitCode = failed ? 1 : 0;
+// Figma Chrome runs first, so their one-at-a-time chain starts while the rest share the other places.
+const queue = [...runs.filter(({ chrome }) => chrome), ...runs.filter(({ chrome }) => !chrome)];
+const results = [];
+await new Promise((finish) => {
+  let running = 0;
+  let chromeRunning = false;
+  const pump = () => {
+    while (running < CONCURRENCY) {
+      const index = queue.findIndex(({ chrome }) => !(chrome && chromeRunning));
+      if (index < 0) break;
+      const [item] = queue.splice(index, 1);
+      running += 1;
+      if (item.chrome) chromeRunning = true;
+      run(item).then((result) => {
+        running -= 1;
+        if (item.chrome) chromeRunning = false;
+        results.push(result);
+        pump();
+      });
+    }
+    if (running === 0 && queue.length === 0) finish();
+  };
+  pump();
+});
+const failed = results.filter(({ passed }) => !passed);
+for (const { label, verdict } of failed) console.log(`# ${verdict} ${label}`);
+console.log(`# ${runs.length - failed.length} of ${runs.length} runs passed`);
+process.exitCode = failed.length ? 1 : 0;
