@@ -215,6 +215,28 @@ for (const engine of browserEngines()) {
         await page.close();
       });
 
+      // Stands in for an on-screen keyboard: a stylesheet rule, which outlasts React Aria's inline value, shortens the
+      // visual viewport height the Backdrop carries. Returns the popup's and the list's bottom edges and that height.
+      const shortenViewport = (page, shrink) => page.evaluate((by) => {
+        const popup = document.querySelector('.muxui-command-palette__popup');
+        const { top, height } = popup.getBoundingClientRect();
+        const viewport = Math.round(top + height - by + window.innerHeight * 0.04);
+        const style = document.createElement('style');
+        style.textContent = `.muxui-command-palette__backdrop { --visual-viewport-height: ${viewport}px !important; }`;
+        document.head.append(style);
+        const list = document.querySelector('.muxui-command-palette__listbox');
+        return { viewport, popup: popup.getBoundingClientRect().bottom, list: list.getBoundingClientRect().bottom };
+      }, shrink);
+
+      await t.test('the popup and its list end above a shortened visual viewport', async () => {
+        const page = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US', reducedMotion: 'reduce' });
+        await openPalette(page);
+        const edges = await shortenViewport(page, 40);
+        await page.close();
+        assert.ok(edges.popup <= edges.viewport, `the popup ends at ${edges.popup}, below the viewport at ${edges.viewport}`);
+        assert.ok(edges.list <= edges.popup + 0.5, `the list ends at ${edges.list}, below the popup at ${edges.popup}`);
+      });
+
       // The popup is portalled out of the Root, so the width each size sets must be on the popup itself.
       await t.test('sm, md and lg popups are 30, 40 and 50 rem wide', async () => {
         const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: 'en-US' });

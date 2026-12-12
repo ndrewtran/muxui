@@ -650,7 +650,9 @@
   display: flex;
   flex-direction: column;
   width: min(92vw, 40rem);
-  max-height: min(84vh, 45rem);
+  /* The popup ends 4vh above the bottom of the visual viewport, which React Aria measures on the Backdrop, so an
+     on-screen keyboard shortens it rather than covering the list. Without the measure, the dynamic viewport stands in. */
+  max-height: min(calc(var(--visual-viewport-height, 100dvh) - 16vh), 45rem);
   overflow: hidden;
   border: 1px solid var(--muxui-semantic-color-neutral-20);
   border-radius: var(--muxui-semantic-shape-overlay-radius);
@@ -871,7 +873,7 @@
 .muxui-command-palette__listbox {
   display: flex;
   min-height: 0;
-  max-height: 30rem;
+  max-height: min(30rem, calc(var(--visual-viewport-height, 100dvh) - 16vh));
   flex-direction: column;
   padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-small);
   /* Keyboard focus scrolls a row only as far as the block padding, so it never meets the list's edge. */
