@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:284b96044a55061168452499c1780d96347c277af2dad39a722d2e97e4310af8 -->
+<!-- @generated-content-sha256: sha256:0907dcb625419dc593191a52f42f482f0f8bbe14e8fd5bd04d49d7ebe40bbe04 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -418,6 +418,7 @@ Public parts: `root`, `label`, `input`, `clear`, `description`, `error`.
 - Content keeps the application's filtering and ordering, and has no inputValue prop.
 - The optional useCommandPalette hook manages reusable command data.
 - Applications may compose loading content, Empty, Footer, and custom Item content.
+- Empty is a polite, atomic status region (role status). Keep one Empty mounted and change its text, such as from loading text to the no-match message.
 - Enter during IME composition, or cancelled by Input onKeyDown, does not activate a command.
 - Input defaults autoFocus to true when the palette opens.
 - Collection takes items and a render function that returns an Item or Section element for each, and adds no element or class of its own.
@@ -427,6 +428,7 @@ Public parts: `root`, `label`, `input`, `clear`, `description`, `error`.
 - The ItemAction label joins the focused option's accessible name; the key cap is hidden from assistive technology.
 - Backdrop is transparent by default and still covers the window, so an outside press dismisses; scrim paints the modal scrim.
 - Popup translucent makes the popup a translucent, blurred surface.
+- The --muxui-command-palette-min-height custom property on the popup, unset by default, sets the popup's least height, so it keeps its height as results arrive or give way to Empty. The visual viewport height still caps it.
 - Content autoFocusFirst focuses the first enabled item while the search input has focus: when the list mounts, each time the query changes, and as items arrive, leave or are disabled, until the arrow, Home, End, Page Up or Page Down keys move the focus to another item. The palette does not move the focus on hover; an application that does ends it the same way. Enter always activates the focused item.
 - LoadMoreItem is a presentational div that loads nothing and tracks no scrolling, so the application owns pagination.
 - Chips, Chip, and ChipRemove are structural: they change neither the query nor the results.
