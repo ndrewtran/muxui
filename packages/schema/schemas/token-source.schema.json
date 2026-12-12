@@ -293,18 +293,34 @@
       "pattern": "^(reference|semantic|component)\\.[a-z][a-z0-9]*(?:\\.[a-z][a-z0-9-]*)+$"
     },
     "fluidRecipe": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["min", "max", "coefficient", "offset", "lengthUnit", "viewportUnit"],
-      "properties": {
-        "min": { "type": "number" },
-        "max": { "type": "number" },
-        "coefficient": { "type": "number" },
-        "offset": { "type": "number" },
-        "lengthUnit": { "enum": ["rem", "px"] },
-        "viewportUnit": { "const": "vw" },
-        "default": { "$ref": "#/$defs/relativeDimension" }
-      }
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max", "coefficient", "offset", "lengthUnit", "viewportUnit"],
+          "properties": {
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "coefficient": { "type": "number" },
+            "offset": { "type": "number" },
+            "lengthUnit": { "enum": ["rem", "px"] },
+            "viewportUnit": { "const": "vw" },
+            "default": { "$ref": "#/$defs/relativeDimension" }
+          }
+        },
+        {
+          "description": "Follows another dimension at this token's ratio to it at full size, rounded to a multiple of round.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["token", "round", "lengthUnit"],
+          "properties": {
+            "token": { "$ref": "#/$defs/tokenReference" },
+            "round": { "type": "number", "exclusiveMinimum": 0 },
+            "lengthUnit": { "const": "rem" },
+            "default": { "$ref": "#/$defs/relativeDimension" }
+          }
+        }
+      ]
     },
     "dimensionFormula": {
       "type": "object",
