@@ -27,6 +27,7 @@ const content = h(CommandPalette.Content, null,
   h(CommandPalette.ListBox, null,
     h(CommandPalette.Item, { id: 'alpha', title: 'Alpha' }),
     h(CommandPalette.Item, { id: 'beta', textValue: 'Beta' },
+      h(CommandPalette.ItemIcon, null),
       h(CommandPalette.ItemContent, null, h(CommandPalette.ItemTitle, null, 'Beta')),
       h(CommandPalette.ItemMeta, null, 'beta.example'),
       h(CommandPalette.ItemAction, null, 'Switch to tab'))));
@@ -176,6 +177,30 @@ for (const engine of browserEngines()) {
           assert.ok(still(system), `prefers-reduced-motion stops them ${bare ? 'without' : 'inside'} the overlay: ${JSON.stringify(system)}`);
         }
         await reduced.close();
+      });
+
+      await t.test('parts outside a Popup keep the palette row height, icon box, key cap and focus fill', async () => {
+        const page = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US', reducedMotion: 'reduce' });
+        const read = async (bare) => {
+          await openPalette(page, { bare });
+          await page.locator('#palette-input').focus();
+          await page.keyboard.press('ArrowDown');
+          await page.waitForFunction(() => document.querySelector('.muxui-command-palette__item')?.hasAttribute('data-muxui-state-focused'));
+          return page.evaluate(() => {
+            const style = (selector) => getComputedStyle(document.querySelector(selector));
+            return {
+              row: style('.muxui-command-palette__item').height,
+              icon: style('.muxui-command-palette__item-icon').width,
+              key: style('.muxui-command-palette__item-action-key').width,
+              focus: style('.muxui-command-palette__item').backgroundColor,
+            };
+          });
+        };
+        const inPopup = await read(false);
+        const bare = await read(true);
+        await page.close();
+        assert.equal(inPopup.row, '40px', 'a palette row is 40 px');
+        assert.deepEqual(bare, inPopup, 'parts outside a Popup read the popup values');
       });
 
       // The popup is portalled out of the Root, so the width each size sets must be on the popup itself.

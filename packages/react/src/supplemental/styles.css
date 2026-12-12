@@ -616,7 +616,10 @@
 
 
 
-.muxui-command-palette__popup {
+/* The palette's values, on the popup, or on Content and Footer where no Popup holds them, so every part reads the same
+   values either way. The second selector adds no specificity, so a consumer's class on Content still overrides it. */
+.muxui-command-palette__popup,
+:where(.muxui-command-palette__content, .muxui-command-palette__footer):not(:where(.muxui-command-palette__popup *, .muxui-command-palette__content *)) {
   --muxui-focus-ring-color: var(--muxui-semantic-color-neutral-50);
   --muxui-focus-ring-glow: var(--muxui-semantic-focus-neutral-halo);
   --muxui-field-border-color: var(--muxui-semantic-color-neutral-26);
@@ -637,7 +640,9 @@
   --muxui-command-palette-icon-box: calc(var(--muxui-semantic-control-size-lg) / 2);
   --muxui-command-palette-icon-size: calc(var(--muxui-command-palette-icon-box) * 0.8);
   --muxui-command-palette-key-size: var(--muxui-command-palette-icon-box);
+}
 
+.muxui-command-palette__popup {
   position: fixed;
   top: 12vh;
   left: 50%;
@@ -922,11 +927,11 @@
 }
 
 /* A faint layer under an unfocused pointer; focus is the neutral --muxui-item-focus-bg fill; a press deepens it. No state changes the text colour. */
-.muxui-command-palette__popup:not(.muxui-command-palette__popup--translucent) .muxui-command-palette__item[data-muxui-state-hovered]:not([data-muxui-state-focused], [data-muxui-state-disabled]) {
+.muxui-command-palette__item[data-muxui-state-hovered]:not(.muxui-command-palette__popup--translucent *):not([data-muxui-state-focused], [data-muxui-state-disabled]) {
   background-color: var(--muxui-semantic-action-neutral-background-subtle);
 }
 
-.muxui-command-palette__popup:not(.muxui-command-palette__popup--translucent) .muxui-command-palette__item[data-muxui-state-pressed]:not([data-muxui-state-disabled]) {
+.muxui-command-palette__item[data-muxui-state-pressed]:not(.muxui-command-palette__popup--translucent *):not([data-muxui-state-disabled]) {
   background-color: var(--muxui-semantic-color-neutral-20);
 }
 
