@@ -20,6 +20,8 @@ export const decodeNumeric = (value: string): string => (NUMERIC_REFERENCE.test(
 // inline source with its emphasis turned off, and the `*` and `_` runs of the text it leaves are paired afterwards, as
 // CommonMark pairs them once links, code, raw HTML, autolinks and escapes are read.
 const WHITESPACE = /[\t\n\f\r\p{Zs}]/u;
+// A pattern that matches nothing.
+const NEVER = /(?!)/u;
 const PUNCTUATION = /[\p{P}\p{S}]/u;
 // A pair as seen from its opening delimiters: one for emphasis or two for strong emphasis, and where its closing ones end.
 type EmphasisPair = { size: 1 | 2; end: number };
@@ -102,6 +104,7 @@ function pairEmphasis(source: string, edge: string): { pairs: Map<number, Emphas
  * token hides its delimiters, as CommonMark reads code, links, raw HTML, autolinks and escapes first.
  */
 function emphasize(source: string, tokens: Token[], edge: string): Token[] {
+  if (!source.includes('*') && !source.includes('_')) return tokens;
   let hidden = '';
   const starts: number[] = [];
   for (const token of tokens) {
@@ -161,12 +164,8 @@ class EmphasisLexer extends Lexer {
   }
 }
 
-/** The parser's tokenizer with its own emphasis turned off, and a link's text read between brackets. */
+/** The parser's tokenizer with a link's text read between brackets. */
 class EmphasisTokenizer extends Tokenizer {
-  override emStrong(): undefined {
-    return undefined;
-  }
-
   #bracketed<T>(read: () => T): T {
     const { lexer } = this;
     if (lexer instanceof EmphasisLexer) lexer.edge = '[';
@@ -184,5 +183,10 @@ class EmphasisTokenizer extends Tokenizer {
 
 /** The tokens of `source`, read as the Markdown component reads them. */
 export function lexMarkdown(source: string): Token[] {
-  return new EmphasisLexer({ ...LEXER_OPTIONS, tokenizer: new EmphasisTokenizer() }).lex(source);
+  const tokenizer = new EmphasisTokenizer();
+  const lexer = new EmphasisLexer({ ...LEXER_OPTIONS, tokenizer });
+  // The parser's own emphasis never opens. Its rule, set by the lexer, is replaced rather than its tokenizer method, as
+  // a replaced method makes the parser mask every inline source for it, which nothing would read.
+  tokenizer.rules = { ...tokenizer.rules, inline: { ...tokenizer.rules.inline, emStrongLDelim: NEVER } };
+  return lexer.lex(source);
 }
