@@ -77,7 +77,7 @@
         "Content keeps the application's filtering and ordering, and has no inputValue prop.",
         "The optional useCommandPalette hook manages reusable command data.",
         "Applications may compose loading content, Empty, Footer, and custom Item content.",
-        "Empty is a polite, atomic status region, so screen readers announce its text, such as no results or loading text.",
+        "Empty is a polite, atomic status region (role status). Keep one Empty mounted and change its text, such as from loading text to the no-match message.",
         "Enter during IME composition, or cancelled by Input onKeyDown, does not activate a command.",
         "Input defaults autoFocus to true when the palette opens.",
         "Collection takes items and a render function that returns an Item or Section element for each, and adds no element or class of its own.",
