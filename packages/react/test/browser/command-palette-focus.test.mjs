@@ -237,6 +237,33 @@ for (const engine of browserEngines()) {
         assert.ok(edges.list <= edges.popup + 0.5, `the list ends at ${edges.list}, below the popup at ${edges.popup}`);
       });
 
+      await t.test('--muxui-command-palette-min-height holds the popup height, under the visual viewport bound', async () => {
+        const page = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US', reducedMotion: 'reduce' });
+        const hold = (value) => page.evaluate((least) => {
+          const style = document.createElement('style');
+          style.textContent = `.muxui-command-palette__popup { --muxui-command-palette-min-height: ${least}; }`;
+          document.head.append(style);
+        }, value);
+        // The computed height is the held min-height whatever the popup's box-sizing.
+        const height = () => page.locator('.muxui-command-palette__popup').evaluate((node) => Number.parseFloat(getComputedStyle(node).height));
+        await openPalette(page);
+        const unset = await height();
+        await hold('400px');
+        const results = await height();
+        await page.goto(`${url}/command-palette.html?empty`, { waitUntil: 'load' });
+        await page.locator('#palette-trigger').click();
+        await page.locator('.muxui-command-palette__empty').waitFor();
+        await hold('400px');
+        const empty = await height();
+        await openPalette(page);
+        await hold('2000px');
+        const edges = await shortenViewport(page, 0);
+        await page.close();
+        assert.ok(unset < 400, `the fixture popup is shorter than the held height: ${unset}`);
+        assert.deepEqual([results, empty], [400, 400], 'the popup holds 400 px with two results and with Empty');
+        assert.ok(edges.popup <= edges.viewport, `a held popup ends at ${edges.popup}, below the viewport at ${edges.viewport}`);
+      });
+
       // The popup is portalled out of the Root, so the width each size sets must be on the popup itself.
       await t.test('sm, md and lg popups are 30, 40 and 50 rem wide', async () => {
         const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: 'en-US' });

@@ -635,7 +635,9 @@
   --muxui-item-gap: var(--muxui-semantic-layout-group-gap);
   --muxui-item-padding-inline: var(--muxui-semantic-layout-inset-small);
   --muxui-group-label-color: var(--muxui-semantic-content-muted);
-  /* Palette geometry a consumer may override on the popup: the row height at every size, the icon box and glyph, and the key cap. */
+  /* Palette geometry a consumer may override on the popup: the row height at every size, the icon box and glyph, and the key cap.
+     --muxui-command-palette-min-height, unset by default, is the popup's least height, so it keeps its height as results
+     arrive or give way to Empty; the visual viewport bound on the popup's height still caps it. */
   --muxui-command-palette-item-size: var(--muxui-semantic-control-size-lg);
   --muxui-command-palette-icon-box: calc(var(--muxui-semantic-control-size-lg) / 2);
   --muxui-command-palette-icon-size: calc(var(--muxui-command-palette-icon-box) * 0.8);
@@ -653,6 +655,7 @@
   /* The popup ends 4vh above the bottom of the visual viewport, which React Aria measures on the Backdrop, so an
      on-screen keyboard shortens it rather than covering the list. Without the measure, the dynamic viewport stands in. */
   max-height: min(calc(var(--visual-viewport-height, 100dvh) - 16vh), 45rem);
+  min-height: min(var(--muxui-command-palette-min-height, 0px), calc(var(--visual-viewport-height, 100dvh) - 16vh), 45rem);
   overflow: hidden;
   border: 1px solid var(--muxui-semantic-color-neutral-20);
   border-radius: var(--muxui-semantic-shape-overlay-radius);
@@ -730,6 +733,11 @@
   display: flex;
   min-height: 0;
   flex-direction: column;
+}
+
+/* In a popup held to a least height, Content takes the height beyond its own, so a Footer stays at the bottom. */
+.muxui-command-palette__popup .muxui-command-palette__content {
+  flex: 1 1 auto;
 }
 
 .muxui-command-palette__search-field {
