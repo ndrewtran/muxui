@@ -47,8 +47,10 @@ const look = (locator) => locator.evaluate(async (node) => {
   await Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
   const { width, height } = node.getBoundingClientRect();
   const style = getComputedStyle(node);
+  // Firefox lays a box out to within a layout unit of where it sits on the row, so sizes compare to the hundredth.
+  const round = (value) => Math.round(value * 100) / 100;
   return {
-    width, height,
+    width: round(width), height: round(height),
     radius: style.borderRadius, background: style.backgroundColor, color: style.color,
     outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`, shadow: style.boxShadow, opacity: style.opacity,
   };
