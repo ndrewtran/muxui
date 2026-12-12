@@ -697,6 +697,28 @@ async function settleInPage({ rounds, milliseconds }) {
 const absentRoots = ({ roots, portal }) => roots.filter(({ key, selector }) => !(portal ? document : document.querySelector(`[data-fixture="${key}"]`))?.querySelector(selector));
 
 /**
+ * One slice's measurements taken on several pages, each in some of the
+ * modes, as one: every per-mode record (properties, box, rect) in `modes`
+ * order, the rest from the first page.
+ */
+function mergeModes(measured, modes) {
+  if (measured.length === 1) return measured[0];
+  const inOrder = (records) => Object.fromEntries(modes.flatMap(({ key }) => records.filter((record) => record && key in record).map((record) => [key, record[key]])));
+  return {
+    glyphs: Object.assign({}, ...measured.map(({ glyphs }) => glyphs)),
+    variants: measured[0].variants.map((variant, index) => ({
+      ...variant,
+      parts: Object.fromEntries(Object.entries(variant.parts).map(([id, record]) => {
+        const records = measured.map((slice) => slice.variants[index].parts[id]);
+        const merged = { ...record, properties: Object.fromEntries(Object.keys(record.properties).map((longhand) => [longhand, inOrder(records.map((each) => each.properties[longhand]))])) };
+        for (const field of ['box', 'rect']) if (record[field]) merged[field] = inOrder(records.map((each) => each[field]));
+        return [id, merged];
+      })),
+    })),
+  };
+}
+
+/**
  * Render and measure resolved anatomies. One server serves every set; each set
  * renders into its own document, measured in slices on `parallelPages` pages.
  * With `isolate`, a set that fails gives `{ family, error }` in its place and
@@ -736,17 +758,17 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
   try {
     browser = await launchBrowser();
     // Open the page that renders a slice of a set's variants and measure the slice.
-    const measureSlice = async (resolved, slice) => {
+    const measureSlice = async (resolved, slice, sliceModes = modes) => {
       const rendered = resolved.anatomy.portal ? slice : resolved.variants;
       const motion = hasMotionStates(resolved);
       const context = await browser.newContext({ viewport: { width: 1600, height: 1200 }, reducedMotion: motion ? 'no-preference' : 'reduce' });
       try {
-        return await measurePage(resolved, slice, rendered, context);
+        return await measurePage(resolved, slice, rendered, context, sliceModes);
       } finally {
         await context.close();
       }
     };
-    const measurePage = async (resolved, slice, rendered, context) => {
+    const measurePage = async (resolved, slice, rendered, context, sliceModes) => {
       const browserPage = await context.newPage();
       const errors = [];
       browserPage.on('pageerror', (error) => errors.push(error.message));
@@ -781,7 +803,7 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
       await browserPage.evaluate(() => document.fonts.ready.then(() => undefined));
       const stuck = await settleAnimations(browserPage);
       if (stuck) throw new Error(`MUXUI_FIGMA_COMPONENTS_SETTLE: ${resolved.key}: ${stuck.name} on the element of class ${stuck.target} is still running after 20 rounds or 5 s`);
-      const measured = await measureVariants(cdp, resolved, slice, tokens, sources, modes);
+      const measured = await measureVariants(cdp, resolved, slice, tokens, sources, sliceModes);
       if (errors.length) throw new Error(`MUXUI_FIGMA_COMPONENTS_PAGE_ERROR: ${resolved.key}: ${errors.join('\n')}`);
       return measured;
     };
@@ -795,7 +817,13 @@ export async function measureFamilies(resolvedFamilies, { parallelPages = PARALL
         for (let start = 0; start < resolved.variants.length; start += parallelPages) {
           measured.push(...await Promise.all(resolved.variants.slice(start, start + parallelPages).map((variant) => measureSlice(resolved, [variant]))));
         }
-      } else measured.push(...await Promise.all(slices.map((slice) => measureSlice(resolved, slice))));
+      } else {
+        // Fewer slices than pages (a set of few variants, as value parity measures): the spare pages take some of each slice's modes.
+        const groups = Math.max(1, Math.min(modes.length, Math.floor(parallelPages / slices.length)));
+        const modeGroups = Array.from({ length: groups }, (_, group) => modes.filter((_, index) => index % groups === group));
+        const parts = await Promise.all(slices.flatMap((slice) => modeGroups.map((group) => measureSlice(resolved, slice, group))));
+        for (let start = 0; start < parts.length; start += groups) measured.push(mergeModes(parts.slice(start, start + groups), modes));
+      }
       const glyphs = {};
       for (const [glyph, svg] of measured.flatMap((slice) => Object.entries(slice.glyphs))) {
         if (glyphs[glyph] !== undefined && glyphs[glyph] !== svg) throw new Error(`MUXUI_FIGMA_COMPONENTS_GLYPH_CONFLICT: ${glyph} renders differently within ${resolved.key}`);
