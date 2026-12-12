@@ -12,13 +12,15 @@
 //
 // --jobs N sets the local pool size; --no-record skips the ledger and the proof commit.
 // No task is ever retried. Off CI every limit is localLimitMs of its CI limit. Chromium (MUXUI_CHROME_EXECUTABLE), unless
-// one is already set, is Playwright's headless shell off CI, and on CI the runner's Chrome in the `figma chrome` jobs only.
+// one is already set, is the pinned playwright-core's headless shell off CI (else the newest cached one), and on CI the
+// runner's Chrome in the `figma chrome` jobs only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
 import { finished } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
@@ -57,14 +59,23 @@ const gitCommonDir = (cwd) => realpathSync(git(['rev-parse', '--path-format=abso
 /** Where the lock, the ledger and the logs live. */
 const verifyDir = (cwd) => join(gitCommonDir(cwd), 'muxui-verify');
 
-/** The newest Playwright headless shell in the user's browser cache, if one is installed. */
-function newestHeadlessShell() {
-  const cache = join(homedir(), 'Library/Caches/ms-playwright');
+/** The headless shell revision the pinned playwright-core drives, from its browsers.json (which its exports leave out). */
+function pinnedHeadlessShellRevision() {
+  const playwright = dirname(createRequire(join(repositoryRoot, 'packages/react/package.json')).resolve('playwright-core/package.json'));
+  return JSON.parse(readFileSync(join(playwright, 'browsers.json'), 'utf8')).browsers.find((browser) => browser.name === 'chromium-headless-shell')?.revision;
+}
+
+/**
+ * Playwright's headless shell in `cache`: the build `revision` names when it is installed, else the newest one. The
+ * default is this checkout's pinned build, so its measurements do not follow whatever another checkout installed last.
+ */
+export function headlessShell(cache = join(homedir(), 'Library/Caches/ms-playwright'), revision = pinnedHeadlessShellRevision()) {
   if (!existsSync(cache)) return undefined;
   const platform = `mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}`;
-  return readdirSync(cache)
+  const newestFirst = readdirSync(cache)
     .filter((name) => /^chromium_headless_shell-\d+$/u.test(name))
-    .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]))
+    .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]));
+  return [...(revision ? [`chromium_headless_shell-${revision}`] : []), ...newestFirst]
     .map((name) => join(cache, name, `chrome-headless-shell-${platform}`, 'chrome-headless-shell'))
     .find((path) => existsSync(path));
 }
@@ -908,9 +919,9 @@ if (import.meta.main) {
   // Only a CI job is handed a docs build (the downloaded one); every other run builds its own from the tree it tests.
   if (values.job === undefined) delete process.env.MUXUI_DOCS_DIST;
   // Every browser test finds its Chrome itself; the Figma measurement tests run only when one is named, which the local
-  // run does (the cached headless shell, else any Chrome) and CI only in their own jobs (FIGMA_CHROME_IN_CI in
+  // run does (the pinned headless shell, else the newest cached one, else any Chrome) and CI only in their own jobs (FIGMA_CHROME_IN_CI in
   // ci-jobs.mjs, see runJob).
-  if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= newestHeadlessShell() ?? findChrome() ?? '';
+  if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= headlessShell() ?? findChrome() ?? '';
   if (!process.env.MUXUI_CHROME_EXECUTABLE) delete process.env.MUXUI_CHROME_EXECUTABLE;
   const size = values.jobs !== undefined ? Number(values.jobs) : defaultPool();
   let ok = true;
