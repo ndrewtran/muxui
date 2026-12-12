@@ -102,11 +102,13 @@ export function WorkspaceNavigationFoldableExample() {
           overflow-y: auto;
         }
 
-        /* A ghost trigger laid out as a full-width row, with the switch icon at its end. */
+        /* A ghost trigger laid out as a full-width row in the column's own text, with the switch icon at its end. */
         .workspace-switcher {
           inline-size: 100%;
           justify-content: flex-start;
           padding: var(--muxui-semantic-layout-inset-tiny);
+          color: inherit;
+          font-weight: inherit;
         }
 
         .workspace-switcher .muxui-button__label {
@@ -127,6 +129,7 @@ export function WorkspaceNavigationFoldableExample() {
 
         .workspace-switcher svg {
           inline-size: 1rem;
+          block-size: 1rem;
           margin-inline-start: auto;
           color: var(--muxui-semantic-content-muted);
         }
