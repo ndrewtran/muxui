@@ -6,12 +6,6 @@ import { fileURLToPath } from 'node:url';
 const child = fileURLToPath(new URL('./linear-work-child.mjs', import.meta.url));
 // A run that has not answered by then is stopped and fails.
 const RUN_LIMIT_MS = 60_000;
-/**
- * How far the work may bend upward, as a share of all the work from the smallest run to the largest: linear work bends
- * by nothing, as its counts are exact, and quadratic work by 0.4. Every fixture of the converters and the editor bends
- * by nothing; a quadratic loop under a hundred times its linear work bends by 0.05.
- */
-export const CURVATURE_LIMIT = 0.01;
 
 // Runs share the machine's cores with each other, across every check in the process.
 let running = 0;
@@ -60,17 +54,19 @@ export function countWork(module, calls) {
  * Checks that the work of `prepare(size)`'s calls grows linearly with `size` by counting it, rather than timing it, at
  * `size`, twice and four times that. The counts are exact, so a busy machine cannot change them: linear work adds
  * exactly twice as much from twice to four times the size as from once to twice, and any step that grows faster adds
- * more, which the check bounds by `CURVATURE_LIMIT` of the work from once to four times. A fixed cost such as loading
- * the module drops out of the differences. `log`, when given, receives the counts.
+ * more, however little, which fails. Every fixture of the converters and the editor adds exactly twice as much; a
+ * quadratic scan over one character in fifty, under a five-hundredth of the work, adds a little more. A fixed cost
+ * such as loading the module drops out of the differences, so `prepare` must make inputs that grow in proportion to
+ * `size`. `log`, when given, receives the counts.
  */
 export async function assertLinearWork(label, module, prepare, size, { log } = {}) {
   const sizes = [size, size * 2, size * 4];
   const counts = await Promise.all(sizes.map((each) => inSlot(() => countWork(module, prepare(each)))));
   const [once, twice, four] = counts.map((count) => count.total);
-  const bend = (four - twice - 2 * (twice - once)) / (four - once);
-  log?.(`${label}: ${counts.map((count, index) => `${count.total} at ${sizes[index]} (${count.blocks} blocks, ${count.charged} in built-in methods)`).join('; ')}; bend ${bend.toFixed(5)}`);
+  const excess = four - twice - 2 * (twice - once);
+  log?.(`${label}: ${counts.map((count, index) => `${count.total} at ${sizes[index]} (${count.blocks} blocks, ${count.charged} in built-in methods)`).join('; ')}; excess ${excess}`);
   const unlisted = [...new Set(counts.flatMap((count) => count.unlisted))];
   assert.deepEqual(unlisted, [], `${label}: built-in methods the work count does not charge: ${unlisted.join(', ')}`);
   assert.ok(twice > once, `${label}: twice the input did no more work (${once}, ${twice}, ${four})`);
-  assert.ok(bend <= CURVATURE_LIMIT, `${label}: from twice to four times the input the work grew by ${four - twice}, more than twice the ${twice - once} it grew from once to twice, bending by ${bend.toFixed(4)} of the whole (${once}, ${twice}, ${four})`);
+  assert.ok(excess <= 0, `${label}: from twice to four times the input the work grew by ${four - twice}, ${excess} more than twice the ${twice - once} it grew from once to twice (${once}, ${twice}, ${four})`);
 }
