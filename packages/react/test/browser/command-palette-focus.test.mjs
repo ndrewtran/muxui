@@ -22,12 +22,13 @@ const h = React.createElement;
 // ?closed keeps the palette closed whatever is clicked, so a pointer click only focuses the Trigger.
 // ?scrim and ?translucent set those props; ?variant=default draws the search field's box; ?size sets the Root's size.
 // ?bare renders Content straight in the Root, with no Backdrop or Popup to reflect a reduced-motion marker.
-// ?empty renders no Items and an Empty in their place.
+// ?empty renders no Items and an Empty in their place; ?quiet renders that Empty mounted with no text.
+// ?minheight passes --muxui-command-palette-min-height through the Popup's style.
 const params = new URLSearchParams(location.search);
 const closed = params.has('closed');
 const content = h(CommandPalette.Content, null,
   h(CommandPalette.SearchField, { variant: params.get('variant') ?? undefined }, h(CommandPalette.Input, { id: 'palette-input', placeholder: 'Search commands' })),
-  params.has('empty') ? h(React.Fragment, null, h(CommandPalette.ListBox, null), h(CommandPalette.Empty, null, 'No matching commands')) : h(CommandPalette.ListBox, null,
+  params.has('empty') || params.has('quiet') ? h(React.Fragment, null, h(CommandPalette.ListBox, null), h(CommandPalette.Empty, null, params.has('quiet') ? null : 'No matching commands')) : h(CommandPalette.ListBox, null,
     h(CommandPalette.Item, { id: 'alpha', title: 'Alpha' }),
     h(CommandPalette.Item, { id: 'beta', textValue: 'Beta' },
       h(CommandPalette.ItemIcon, null),
@@ -39,7 +40,7 @@ createRoot(document.getElementById('root')).render(h(React.Fragment, null,
   h(CommandPalette.Root, { size: params.get('size') ?? undefined, ...(closed ? { open: false, onOpenChange: () => {} } : null) },
     // WebKit on macOS skips plain buttons in sequential navigation; an explicit tabindex keeps them focusable.
     h(CommandPalette.Trigger, { id: 'palette-trigger', tabIndex: 0 }, 'Commands'),
-    params.has('bare') ? content : h(CommandPalette.Backdrop, { scrim: params.has('scrim') || undefined }, h(CommandPalette.Popup, { translucent: params.has('translucent') },
+    params.has('bare') ? content : h(CommandPalette.Backdrop, { scrim: params.has('scrim') || undefined }, h(CommandPalette.Popup, { translucent: params.has('translucent'), style: params.has('minheight') ? { '--muxui-command-palette-min-height': params.get('minheight') } : undefined },
       h(CommandPalette.Title, null, 'Commands'),
       h(CommandPalette.Description, null, 'Choose an action'),
       h(CommandPalette.Close, { id: 'palette-close' }),
@@ -316,6 +317,30 @@ for (const engine of browserEngines()) {
         assert.deepEqual([results, empty], [400, 400], 'the popup holds 400 px with two results and with Empty');
         assert.ok(capped.bottom <= 500, `a popup held to 2000 px ends at ${capped.bottom}, below a 500 px visual viewport`);
         assert.ok(Math.abs(capped.height - capped.bound) < 0.5, `a popup held to 2000 px is ${capped.height} px, not the ${capped.bound} px bound`);
+      });
+
+      await t.test('--muxui-command-palette-min-height passed through Popup style holds the height, with Items and with Empty', async () => {
+        const page = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US', reducedMotion: 'reduce' });
+        const heights = [];
+        for (const query of ['?minheight=24rem', '?minheight=24rem&empty']) {
+          await page.goto(`${url}/command-palette.html${query}`, { waitUntil: 'load' });
+          await page.locator('#palette-trigger').click();
+          await page.locator('#palette-input').waitFor();
+          heights.push(await page.locator('.muxui-command-palette__popup').evaluate((node) => Number.parseFloat(getComputedStyle(node).height)));
+        }
+        await page.close();
+        assert.deepEqual(heights, [384, 384], 'a 24rem least height from Popup style holds with Items and with Empty');
+      });
+
+      await t.test('an Empty kept mounted with no text takes no space and stays a status', async () => {
+        const page = await browser.newPage({ viewport: { width: 900, height: 700 }, locale: 'en-US', reducedMotion: 'reduce' });
+        await page.goto(`${url}/command-palette.html?quiet`, { waitUntil: 'load' });
+        await page.locator('#palette-trigger').click();
+        const empty = page.locator('.muxui-command-palette__empty');
+        await empty.waitFor({ state: 'attached' });
+        const read = await empty.evaluate((node) => ({ height: node.getBoundingClientRect().height, role: node.getAttribute('role'), live: node.getAttribute('aria-live') }));
+        await page.close();
+        assert.deepEqual(read, { height: 0, role: 'status', live: 'polite' });
       });
 
       // The popup is portalled out of the Root, so the width each size sets must be on the popup itself.

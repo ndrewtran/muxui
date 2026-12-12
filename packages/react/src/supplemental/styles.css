@@ -637,8 +637,9 @@
   --muxui-item-padding-inline: var(--muxui-semantic-layout-inset-small);
   --muxui-group-label-color: var(--muxui-semantic-content-muted);
   /* Palette geometry a consumer may override on the popup: the row height at every size, the icon box and glyph, and the key cap.
-     --muxui-command-palette-min-height, unset by default, is the popup's least height, so it keeps its height as results
-     arrive or give way to Empty; the visual viewport bound on the popup's height still caps it. */
+     --muxui-command-palette-min-height, unset by default, is the palette's least height, so it keeps its height as
+     results arrive or give way to Empty; the visual viewport bound on the popup's height still caps it. Set it through
+     Popup's style or className, which reach the dialog inside the popup, or on any ancestor. */
   --muxui-command-palette-item-size: var(--muxui-semantic-control-size-lg);
   --muxui-command-palette-icon-box: calc(var(--muxui-semantic-control-size-lg) / 2);
   --muxui-command-palette-icon-size: calc(var(--muxui-command-palette-icon-box) * 0.8);
@@ -655,8 +656,8 @@
   width: min(92vw, 40rem);
   /* The popup ends 4vh above the bottom of the visual viewport, which React Aria measures on the Backdrop, so an
      on-screen keyboard shortens it rather than covering the list. Without the measure, the dynamic viewport stands in. */
-  max-height: min(calc(var(--visual-viewport-height, 100dvh) - 16vh), 45rem);
-  min-height: min(var(--muxui-command-palette-min-height, 0px), calc(var(--visual-viewport-height, 100dvh) - 16vh), 45rem);
+  --muxui-command-palette-dialog-limit: min(calc(var(--visual-viewport-height, 100dvh) - 16vh), 45rem);
+  max-height: var(--muxui-command-palette-dialog-limit);
   overflow: hidden;
   border: 1px solid var(--muxui-semantic-color-neutral-20);
   border-radius: var(--muxui-semantic-shape-overlay-radius);
@@ -701,9 +702,13 @@
   background-color: transparent;
 }
 
+/* The dialog fills the popup's content box, so it is what Close is placed in: below the phone panel's top safe-area
+   padding, as the Title is. It holds the palette's least height, capped by the popup's bound less what the popup adds
+   outside its content box (none on a desktop card, whose bound is a content height). */
 .muxui-command-palette__dialog {
+  position: relative;
   display: flex;
-  min-height: 0;
+  min-height: min(var(--muxui-command-palette-min-height, 0px), var(--muxui-command-palette-dialog-limit, 0px));
   flex: 1 1 auto;
   flex-direction: column;
   outline: none;
@@ -775,7 +780,7 @@
 
 /* The field's leading icon, as tall as the input's text, as MultiSelect's search icon is drawn. */
 .muxui-command-palette__search-field {
-  --muxui-command-palette-search-icon-size: var(--muxui-semantic-typography-text-l-font-size);
+  --muxui-command-palette-search-icon-size: max(16px, var(--muxui-semantic-typography-text-l-font-size));
 }
 
 .muxui-command-palette__search-icon {
@@ -816,7 +821,9 @@
   min-width: 0;
   width: 100%;
   padding-inline-start: var(--muxui-semantic-layout-inset-tight);
-  font-size: var(--muxui-semantic-typography-text-l-font-size);
+  /* At least 16 px, the smallest size at which iOS does not zoom a focused field, which a fluid size in a
+     data-muxui-responsive scope could fall below at any width. */
+  font-size: max(16px, var(--muxui-semantic-typography-text-l-font-size));
   line-height: var(--muxui-semantic-typography-text-l-line-height);
   transition:
     border-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),
@@ -1158,6 +1165,12 @@
   text-align: center;
 }
 
+/* An Empty kept mounted with no text takes no space and stays in the page, so it is still a live region when its text
+   arrives. */
+.muxui-command-palette__empty:empty {
+  padding: 0;
+}
+
 /* A row of hints, each a label beside its Shortcut. */
 .muxui-command-palette__footer {
   display: flex;
@@ -1210,8 +1223,9 @@
     top: var(--muxui-command-palette-viewport-top, 0px);
     left: 0;
     width: 100%;
+    /* The panel is border-box, so the dialog's limit leaves out the top safe-area padding and the bottom border. */
+    --muxui-command-palette-dialog-limit: calc(var(--muxui-command-palette-panel-height) - env(safe-area-inset-top, 0px) - 1px);
     max-height: var(--muxui-command-palette-panel-height);
-    min-height: min(var(--muxui-command-palette-min-height, 0px), var(--muxui-command-palette-panel-height));
     padding-top: env(safe-area-inset-top, 0px);
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
@@ -1227,8 +1241,7 @@
     overscroll-behavior: contain;
   }
 
-  /* At least 16 px, the smallest size at which iOS does not zoom a focused field, which the fluid text-m size of a
-     data-muxui-responsive scope falls below on a phone. The icon takes the same size. */
+  /* 16 px on a phone, kept at least 16 px as the base rule does. The icon takes the same size. */
   .muxui-command-palette__input {
     font-size: max(16px, var(--muxui-semantic-typography-text-m-font-size));
     line-height: var(--muxui-semantic-typography-text-m-line-height);

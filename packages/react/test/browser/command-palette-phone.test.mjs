@@ -14,12 +14,15 @@ import { createRoot } from 'react-dom/client';
 import { CommandPalette } from '/src/supplemental/command-palette.ts';
 
 const h = React.createElement;
-// ?scrim=true|false sets the Backdrop's scrim; without it the prop is unset.
-const scrim = new URLSearchParams(location.search).get('scrim');
+// ?scrim=true|false sets the Backdrop's scrim; without it the prop is unset. ?titled adds a Title and a Close.
+const params = new URLSearchParams(location.search);
+const scrim = params.get('scrim');
 const rows = Array.from({ length: 20 }, (_, index) => h(CommandPalette.Item, { key: index, id: 'row-' + index, title: 'Command ' + (index + 1) }));
 createRoot(document.getElementById('root')).render(
   h(CommandPalette.Root, { defaultOpen: true },
     h(CommandPalette.Backdrop, { scrim: scrim === null ? undefined : scrim === 'true' }, h(CommandPalette.Popup, { 'aria-label': 'Commands' },
+      params.has('titled') ? h(CommandPalette.Title, { id: 'palette-title' }, 'Commands') : null,
+      params.has('titled') ? h(CommandPalette.Close, { id: 'palette-close' }) : null,
       h(CommandPalette.Content, null,
         h(CommandPalette.SearchField, null, h(CommandPalette.Input, { id: 'palette-input', placeholder: 'Search commands' })),
         h(CommandPalette.ListBox, null, rows))))));
@@ -145,6 +148,43 @@ for (const engine of browserEngines()) {
         assert.ok(short.list <= short.popup.bottom + 0.5, `the list ends at ${short.list}, inside the panel ending at ${short.popup.bottom}`);
         assert.equal(scrolled.popup.top, 120, 'the panel follows the visible viewport down the page');
         assert.ok(scrolled.popup.bottom <= 520 - 16, `the scrolled panel ends at ${scrolled.popup.bottom}, inside the visible viewport`);
+      });
+
+      // The popup's top, its top border, and the Title's and Close's boxes.
+      const readHeader = (tab) => tab.evaluate(() => {
+        const box = (selector) => { const { top, bottom, left, right } = document.querySelector(selector).getBoundingClientRect(); return { top, bottom, left, right }; };
+        const popup = document.querySelector('.muxui-command-palette__popup');
+        return { popup: box('.muxui-command-palette__popup'), border: Number.parseFloat(getComputedStyle(popup).borderTopWidth), title: box('#palette-title'), close: box('#palette-close'), closeTop: Number.parseFloat(getComputedStyle(document.querySelector('#palette-close')).top) };
+      });
+
+      await t.test('on a phone Close sits below the top safe area with the Title, and on a desktop it keeps its place', async () => {
+        const { tab, done } = await open(phone, '?titled');
+        // Desktop Chromium reports no safe area, so a 47 px status bar is stubbed as the padding env(safe-area-inset-top) gives.
+        await tab.addStyleTag({ content: '.muxui-command-palette__popup { padding-top: 47px !important; }' });
+        const panel = await readHeader(tab);
+        await done();
+        const desk = await open({ width: 1280, height: 800 }, '?titled');
+        const card = await readHeader(desk.tab);
+        await desk.done();
+        const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 0.5, `${message}: ${actual}, not ${expected}`);
+        assert.ok(panel.close.top >= panel.popup.top + 47, `Close starts at ${panel.close.top}, under the 47 px status bar`);
+        near(panel.close.top, panel.popup.top + 47 + panel.closeTop, 'Close sits its inset below the safe area');
+        near(panel.close.bottom, panel.title.bottom, 'on a phone Close lines up with the Title');
+        near(card.close.top, card.popup.top + card.border + card.closeTop, 'on a desktop Close keeps its inset inside the border');
+        near(card.close.bottom, card.title.bottom, 'on a desktop Close lines up with the Title');
+      });
+
+      await t.test('a data-muxui-responsive scope keeps the input at least 16 px at every width', async () => {
+        // Its fluid text-l is about 15.6 px at 500 px, between the phone query and the clamp's top.
+        for (const viewport of [{ width: 500, height: 800 }, { width: 1280, height: 800 }]) {
+          const { tab, done } = await open(viewport);
+          const size = await tab.evaluate(() => {
+            document.documentElement.setAttribute('data-muxui-responsive', '');
+            return Number.parseFloat(getComputedStyle(document.querySelector('#palette-input')).fontSize);
+          });
+          await done();
+          assert.ok(size >= 16, `at ${viewport.width} px the responsive input is ${size} px`);
+        }
       });
 
       await t.test('at a desktop width the popup stays a 12vh card with an unset scrim transparent and a 20 px icon', async () => {
