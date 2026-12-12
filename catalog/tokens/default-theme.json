@@ -8129,120 +8129,170 @@
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 16px text (text-m).",
+      "meaning": "Line height for 16px text (text-m); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 24,
-      "relative": {
-        "value": 1.5,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-m",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 1.5,
+          "unit": "rem"
+        }
       }
     },
     "reference.dimension.line-height-l": {
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 20px text (text-l).",
+      "meaning": "Line height for 20px text (text-l); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 28,
-      "relative": {
-        "value": 1.75,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-l",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 1.75,
+          "unit": "rem"
+        }
       }
     },
     "reference.dimension.line-height-xl": {
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 22px text (text-xl).",
+      "meaning": "Line height for 22px text (text-xl); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 28,
-      "relative": {
-        "value": 1.75,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-xl",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 1.75,
+          "unit": "rem"
+        }
       }
     },
     "reference.dimension.line-height-2xl": {
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 24px text (text-2xl).",
+      "meaning": "Line height for 24px text (text-2xl); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 32,
-      "relative": {
-        "value": 2,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-2xl",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 2,
+          "unit": "rem"
+        }
       }
     },
     "reference.dimension.line-height-3xl": {
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 28px text (text-3xl).",
+      "meaning": "Line height for 28px text (text-3xl); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 36,
-      "relative": {
-        "value": 2.25,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-3xl",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 2.25,
+          "unit": "rem"
+        }
       }
     },
     "reference.dimension.line-height-4xl": {
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 32px text (text-4xl).",
+      "meaning": "Line height for 32px text (text-4xl); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 40,
-      "relative": {
-        "value": 2.5,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-4xl",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 2.5,
+          "unit": "rem"
+        }
       }
     },
     "reference.dimension.line-height-5xl": {
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 36px text (text-5xl).",
+      "meaning": "Line height for 36px text (text-5xl); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 44,
-      "relative": {
-        "value": 2.75,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-5xl",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 2.75,
+          "unit": "rem"
+        }
       }
     },
     "reference.dimension.line-height-6xl": {
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 40px text (text-6xl).",
+      "meaning": "Line height for 40px text (text-6xl); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 48,
-      "relative": {
-        "value": 3,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-6xl",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 3,
+          "unit": "rem"
+        }
       }
     },
     "reference.dimension.line-height-7xl": {
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 44px text (text-7xl).",
+      "meaning": "Line height for 44px text (text-7xl); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 52,
-      "relative": {
-        "value": 3.25,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-7xl",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 3.25,
+          "unit": "rem"
+        }
       }
     },
     "reference.dimension.line-height-8xl": {
       "layer": "reference",
       "type": "dimension",
       "unit": "px",
-      "meaning": "Fixed line height for 48px text (text-8xl).",
+      "meaning": "Line height for 48px text (text-8xl); with responsive sizes it scales with that size on the 4px grid.",
       "overridePolicy": "fixed",
       "value": 56,
-      "relative": {
-        "value": 3.5,
-        "unit": "rem"
+      "fluid": {
+        "token": "reference.dimension.text-8xl",
+        "round": 0.25,
+        "lengthUnit": "rem",
+        "default": {
+          "value": 3.5,
+          "unit": "rem"
+        }
       }
     },
     "semantic.typography.display-color": {

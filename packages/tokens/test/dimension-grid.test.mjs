@@ -70,7 +70,8 @@ const FLUID_VIEWPORTS = {
 test('every fluid recipe reaches its min and max at its pre-grid viewports', () => {
   const problems = [];
   for (const [id, token] of Object.entries(source.tokens)) {
-    if (!token.fluid || token.fluid.coefficient === 0) continue;
+    // Flat clamps and recipes that follow another token have no viewports of their own.
+    if (!token.fluid?.coefficient) continue;
     const { min, max, coefficient, offset } = token.fluid;
     const viewports = FLUID_VIEWPORTS[id.replace('reference.dimension.', '')];
     if (!viewports) {

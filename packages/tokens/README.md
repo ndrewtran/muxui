@@ -19,7 +19,10 @@ sets built on `compileTokenGraph` and the Figma export refuse a source the
 Scale path refuses.
 
 Type and spacing dimensions use their static `rem` defaults. Passing
-`{ responsive: true }` selects the stored fluid recipes. In React's stylesheet,
+`{ responsive: true }` selects the stored fluid recipes. A fluid recipe either
+clamps a viewport-relative length, or names a `token` to follow at the token's
+full-size ratio to it, rounded to a multiple of `round` rem; the line heights
+from `line-height-m` up follow their text sizes this way. In React's stylesheet,
 `data-muxui-responsive` on a theme scope enables the corresponding opt-in CSS.
 The default remains static at every viewport, and `rem` dimensions continue
 to respect the consumer's root font size.
