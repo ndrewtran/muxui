@@ -6,6 +6,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
+import { marked } from 'marked';
 import { Markdown } from '../src/markdown/index.ts';
 import { fromMarkdown, toMarkdown } from '../src/text-editor/text-editor-markdown.ts';
 import { TextEditor, isTextEditorDocument, normalizeTextEditorDocument, normalizeTextEditorUrl } from '../src/text-editor/index.ts';
@@ -351,7 +352,7 @@ test('marks that open together and end together open strike first, so bold and i
 
 /**
  * A paragraph's characters, each with its bold, italic, code and link, as the document holds them or as Mux UI's Markdown
- * renders the paragraph written. That renderer reads no strike, so it shows `~~` as text: those are left out.
+ * renders the paragraph written, or the HTML given. Markdown reads no strike, so it shows `~~` as text: those are left out.
  */
 function styled(value) {
   return value.content[0].content.flatMap((node) => {
@@ -360,17 +361,21 @@ function styled(value) {
     return [...node.text].map((character) => [character, has('bold'), has('italic'), has('code'), href].join());
   }).join('|');
 }
-function rendered(markdown) {
+function rendered(markdown, html = renderToStaticMarkup(React.createElement(Markdown, { source: markdown }))) {
   const characters = [];
   const visit = (node, bold, italic, code, href) => {
     if (node.nodeType === 3) for (const character of node.textContent.replaceAll('~~', '')) characters.push([character, bold, italic, code, href].join());
     for (const child of node.childNodes) visit(child, bold || child.nodeName === 'STRONG', italic || child.nodeName === 'EM', code || child.nodeName === 'CODE', child.nodeName === 'A' ? child.getAttribute('href') : href);
   };
-  visit(JSDOM.fragment(renderToStaticMarkup(React.createElement(Markdown, { source: markdown }))).querySelector('p'), false, false, false, null);
+  visit(JSDOM.fragment(html).querySelector('p'), false, false, false, null);
   return characters.join('|');
 }
 
-test('strike opens inside bold or italic where Mux UI\'s Markdown would misread it outside, so every mark reads back and renders', () => {
+// Stock marked with the options Mux UI's Markdown reads with. Markdown pairs emphasis as CommonMark does, and the writer
+// places strike where stock marked reads it too.
+const stock = (markdown) => marked.parse(markdown, { async: false, gfm: false });
+
+test('strike opens inside bold or italic where stock marked would misread it outside, so every mark reads back and renders', () => {
   const href = 'https://example.org/';
   const cases = [
     // Strike that ends with bold opens inside it where italic inside both is open again at their end.
@@ -394,6 +399,7 @@ test('strike opens inside bold or italic where Mux UI\'s Markdown would misread 
   for (const [markdown, value] of cases) {
     roundTrip(markdown, value);
     assert.equal(rendered(markdown), styled(value), markdown);
+    assert.equal(rendered(markdown, stock(markdown)), styled(value), `${markdown} in stock marked`);
   }
   // Placed the other way, strike never opens inside italic that opens with it inside bold, as `d***e*, *~~.~~***`, which
   // the renderer leaves with `*` literal: the word loses its italic instead, and renders as it reads.
@@ -404,6 +410,7 @@ test('strike opens inside bold or italic where Mux UI\'s Markdown would misread 
   ]) {
     assert.equal(toMarkdown(value), markdown);
     assert.equal(rendered(markdown), styled(fromMarkdown(markdown)), markdown);
+    assert.equal(rendered(markdown, stock(markdown)), styled(fromMarkdown(markdown)), `${markdown} in stock marked`);
   }
 });
 

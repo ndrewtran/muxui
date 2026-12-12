@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ForwardRefExoticComponent, HTMLAttributes, ReactElement, ReactNode, RefAttributes } from 'react';
-import { Lexer } from 'marked';
+import { Lexer, Tokenizer } from 'marked';
+import type { Tokens } from 'marked';
 
 // Annotated `: number`: inferred, each would be declared as its literal, narrower than the type consumers have.
 /** Longest accepted source, in UTF-16 code units. */
@@ -39,6 +40,134 @@ const decodeNumeric = (value: string) => (NUMERIC_REFERENCE.test(value)
 // Text inside a dropped raw tag reads like the same text outside it.
 const tokenText = (token: MarkdownToken) => decodeText(token.escaped ? decodeNumeric(token.text ?? '') : token.text);
 const LEXER_OPTIONS = { async: false, breaks: false, gfm: false, pedantic: false } as const;
+
+// Emphasis by CommonMark's delimiter algorithm (spec 0.31.2, section 6.2 and its appendix). The parser decides each
+// opener on its own and leaves some dense runs literal that CommonMark reads, such as `**~~a~~*b*c**d`, so this pairs
+// every `*` and `_` run of an inline source once and answers the parser's question at each delimiter from the pairs.
+const WHITESPACE = /[\t\n\f\r\p{Zs}]/u;
+const PUNCTUATION = /[\p{P}\p{S}]/u;
+// A pair as seen from its opening delimiters: one for emphasis or two for strong emphasis, and where its closing ones end.
+type EmphasisPair = { size: 1 | 2; end: number };
+type DelimiterRun = { character: string; start: number; count: number; length: number; open: boolean; close: boolean };
+
+/** The character, a surrogate pair included, that ends before `index`. */
+function characterBefore(source: string, index: number): string {
+  const low = source.charCodeAt(index - 1);
+  const high = source.charCodeAt(index - 2);
+  return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff ? source.slice(index - 2, index) : source[index - 1];
+}
+
+/**
+ * The pairs of a masked inline source, keyed by where each opens. The parser masks code, links, raw HTML and escapes
+ * with characters that keep their length and start and end with punctuation, as the text they hide does. `edge` stands
+ * for the text either side: a space for a block, a bracket for a link's text.
+ */
+function pairEmphasis(source: string, edge: string): Map<number, EmphasisPair> {
+  const runs: DelimiterRun[] = [];
+  for (let start = 0; start < source.length;) {
+    const character = source[start];
+    if (character !== '*' && character !== '_') { start += 1; continue; }
+    let end = start + 1;
+    while (source[end] === character) end += 1;
+    const before = start === 0 ? edge : characterBefore(source, start);
+    const after = end === source.length ? edge : String.fromCodePoint(source.codePointAt(end)!);
+    const beforeSpace = WHITESPACE.test(before);
+    const afterSpace = WHITESPACE.test(after);
+    const beforePunctuation = PUNCTUATION.test(before);
+    const afterPunctuation = PUNCTUATION.test(after);
+    const left = !afterSpace && (!afterPunctuation || beforeSpace || beforePunctuation);
+    const right = !beforeSpace && (!beforePunctuation || afterSpace || afterPunctuation);
+    runs.push({
+      character, start, count: end - start, length: end - start,
+      open: character === '*' ? left : left && (!right || beforePunctuation),
+      close: character === '*' ? right : right && (!left || afterPunctuation),
+    });
+    start = end;
+  }
+  const pairs = new Map<number, EmphasisPair>();
+  // Runs before the current closer that may still open, in order, and per kind of closer how far down a search for its
+  // opener can still succeed, which keeps the whole pass linear.
+  const stack: number[] = [];
+  const bottoms = new Map<string, number>();
+  for (const [index, closer] of runs.entries()) {
+    const kind = `${closer.character}${closer.open}${closer.length % 3}`;
+    while (closer.close && closer.count > 0) {
+      const bottom = bottoms.get(kind) ?? -1;
+      let position = stack.length - 1;
+      for (; position >= 0 && stack[position] > bottom; position -= 1) {
+        const opener = runs[stack[position]];
+        // Where either run can both open and close, they pair only when their whole lengths do not add up to a multiple
+        // of three, unless each is a multiple of three.
+        const odd = (opener.close || closer.open) && (opener.length + closer.length) % 3 === 0 && !(opener.length % 3 === 0 && closer.length % 3 === 0);
+        if (opener.character === closer.character && !odd) break;
+      }
+      if (position < 0 || stack[position] <= bottom) {
+        bottoms.set(kind, index - 1);
+        break;
+      }
+      const opener = runs[stack[position]];
+      const size = opener.count >= 2 && closer.count >= 2 ? 2 : 1;
+      opener.count -= size;
+      pairs.set(opener.start + opener.count, { size, end: closer.start + size });
+      closer.start += size;
+      closer.count -= size;
+      stack.length = opener.count > 0 ? position + 1 : position;
+    }
+    if (closer.open && closer.count > 0) stack.push(index);
+  }
+  return pairs;
+}
+
+/** The parser's tokenizer with CommonMark's emphasis: see pairEmphasis. */
+class EmphasisTokenizer extends Tokenizer {
+  // The pairs of the inline source being read, with where that source starts in the source they were found in; the
+  // pairs an emphasis's own text will use; and the edge of a source read from here on.
+  #current: { masked: string; pairs: Map<number, EmphasisPair>; offset: number } | undefined;
+  #pending: { masked: string; pairs: Map<number, EmphasisPair>; offset: number } | undefined;
+  #edge = ' ';
+
+  // A link's text is read as a source of its own, between brackets.
+  #between<T>(edge: string, read: () => T): T {
+    const [current, pending, previousEdge] = [this.#current, this.#pending, this.#edge];
+    this.#current = undefined;
+    this.#pending = undefined;
+    this.#edge = edge;
+    try {
+      return read();
+    } finally {
+      this.#current = current;
+      this.#pending = pending;
+      this.#edge = previousEdge;
+    }
+  }
+
+  override link(src: string) { return this.#between('[', () => super.link(src)); }
+
+  override reflink(src: string, links: Parameters<Tokenizer['reflink']>[1]) { return this.#between('[', () => super.reflink(src, links)); }
+
+  override emStrong(src: string, maskedSrc: string): Tokens.Em | Tokens.Strong | undefined {
+    if (this.#current?.masked !== maskedSrc) {
+      // Kept as this string, so the next call compares it by reference.
+      this.#current = this.#pending?.masked === maskedSrc ? { ...this.#pending, masked: maskedSrc } : { masked: maskedSrc, pairs: pairEmphasis(maskedSrc, this.#edge), offset: 0 };
+      this.#pending = undefined;
+    }
+    const { pairs, offset } = this.#current;
+    const at = maskedSrc.length - src.length;
+    const pair = pairs.get(offset + at);
+    if (!pair) return undefined;
+    const raw = src.slice(0, pair.end - offset - at);
+    const text = raw.slice(pair.size, -pair.size);
+    // The emphasis's text is read next as a source of its own: it keeps the pairs found here.
+    const current = this.#current;
+    this.#pending = { masked: maskedSrc.slice(at + pair.size, at + raw.length - pair.size), pairs, offset: offset + at + pair.size };
+    try {
+      return { type: pair.size === 1 ? 'em' : 'strong', raw, text, tokens: this.lexer.inlineTokens(text) };
+    } finally {
+      this.#current = current;
+      this.#pending = undefined;
+    }
+  }
+}
 
 /**
  * The props Mux UI defines for Markdown; the catalog's web.react API is derived from this
@@ -250,7 +379,7 @@ export const Markdown: ForwardRefExoticComponent<MarkdownProps & RefAttributes<H
     return React.createElement('div', { ...rootProps, 'data-muxui-markdown-error': failure ?? 'MARKDOWN_INVALID_BASE_URL' }, invalidFallback);
   }
   try {
-    const tokens = Lexer.lex(source, LEXER_OPTIONS);
+    const tokens = Lexer.lex(source, { ...LEXER_OPTIONS, tokenizer: new EmphasisTokenizer() });
     assertBounds(tokens);
     return React.createElement('div', rootProps, blocks(tokens, safeBase));
   } catch (error) {

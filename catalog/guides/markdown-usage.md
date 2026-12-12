@@ -16,6 +16,7 @@ The Markdown under a host heading example nests a document below an `h1` and an 
 ## What renders
 
 - Markdown keeps headings, paragraphs, bold, italic, inline code, fenced code blocks, quotes, lists, rules, links, and images.
+- Bold and italic pair as CommonMark pairs them, also in dense formatting such as `**[a](https://example.org/)*b*c**d`.
 - Tables, task lists, strikethrough, bare URLs, and indented code stay as plain text.
 - Raw HTML is dropped. A tag inside a line is removed and its text stays, while an HTML block is removed with its text.
 - A fenced code block is plain text in a `pre` element. For highlighting and a copy action, use [CodeBlock](/components/code-block/).

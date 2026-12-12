@@ -2,13 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sweep } from './support/markdown-sweep.mjs';
 
-// The four runs after a plain letter, with a space inside the formatting. Where strike opens and closes with italic
-// inside bold, as in `d***e*, *~~.~~***`, Mux UI's Markdown leaves the italic delimiters literal, so the writer places
-// strike there only outside italic. The writer at the end of the previous round rendered 44,950 and 44,845 of these;
-// each document that rendered then renders now.
+// The four runs after a plain letter, with a space inside the formatting. Mux UI's Markdown renders every document as it
+// reads back.
 const EXPECTED = {
-  'de, .': { kept: 4_459, rendering: 44_963 },
-  'de ,.': { kept: 6_417, rendering: 44_856 },
+  'de, .': { kept: 4_459, rendering: 45_056 },
+  'de ,.': { kept: 6_417, rendering: 45_056 },
 };
 
 for (const text of ['e, .', 'e ,.']) {

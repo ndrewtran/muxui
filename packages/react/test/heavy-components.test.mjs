@@ -27,6 +27,32 @@ test('Markdown renders its bounded subset without raw HTML or unsafe URLs', () =
   const mixed = renderToStaticMarkup(React.createElement(Markdown, { source: 'before <span>raw</span> after' }));
   assert.match(mixed, /before raw after/u); assert.doesNotMatch(mixed, /<span>|<\/span>/u);
 });
+test('Markdown pairs emphasis as CommonMark does, in dense runs, beside links and code, and in a link text', () => {
+  // Emphasis as `<em>`/`<strong>` and other elements as their name, so each case reads like CommonMark's output.
+  const render = (source) => renderToStaticMarkup(React.createElement(Markdown, { source }))
+    .replace(/<(\/?)(\w+)[^>]*>/gu, '<$1$2>').replace(/^<div><p>|<\/p><\/div>$/gu, '');
+  for (const [source, expected] of [
+    // Stock marked leaves these literal: the italic opens after punctuation inside bold.
+    ['**~~a~~*b*c**d', '<strong>~~a~~<em>b</em>c</strong>d'],
+    ['**[a](https://example.org/)*b*c**d', '<strong><a>a</a><em>b</em>c</strong>d'],
+    ['***a*,*c***d', '<strong><em>a</em>,<em>c</em></strong>d'],
+    ['**~~a~~*b*c**d**', '<strong>~~a~~<em>b</em>c</strong>d**'],
+    // Nesting, partly used runs, the multiple-of-three rule and intraword underscores.
+    ['***a***', '<em><strong>a</strong></em>'],
+    ['***a**', '*<strong>a</strong>'],
+    ['a***a*a*a', 'a*<em><em>a</em>a</em>a'],
+    ['*a**b*', '<em>a**b</em>'],
+    ['_a_b_', '<em>a_b</em>'],
+    ['a_b_', 'a_b_'],
+    // Code, escapes and a link's text hide their delimiters, and a link's text pairs its own between its brackets,
+    // which count as punctuation: there `**` and `*` both can open and close, and their lengths add up to three.
+    ['*a `b*` c*', '<em>a <code>b*</code> c</em>'],
+    ['*a \\* b*', '<em>a * b</em>'],
+    ['*[a*](https://example.org/) b*', '<em><a>a*</a> b</em>'],
+    ['[**.*](https://example.org/)', '<a>**.*</a>'],
+  ]) assert.equal(render(source), expected, source);
+});
+
 test('Markdown exports its documented bounds', () => {
   assert.deepEqual(
     { MARKDOWN_SOURCE_LIMIT, MARKDOWN_LINE_LIMIT, MARKDOWN_LINE_LENGTH_LIMIT, MARKDOWN_DEPTH_LIMIT, MARKDOWN_NODE_LIMIT },
