@@ -452,3 +452,19 @@ test('an auto-layout frame placed to fill its parent reruns unchanged', async ()
   const rerun = await applyAll(figma, plan);
   assert.deepEqual([rerun.created, rerun.updated, rerun.errors, state.writes], [0, 0, [], writes]);
 });
+
+test('a glyph instance draws its own stroke where React sets one, scaled like the component\'s', async () => {
+  const measured = syntheticMeasurement(resolved);
+  for (const variant of measured.variants) if (variant.key.startsWith('variant=ghost')) variant.parts.icon.glyphStroke = 4;
+  const stroked = compileComponentSpec({ resolvedSets: [resolved], measurements: [measured], source, exported: tokenExport(source) });
+  const { figma, state, pages } = createFakeFigma(source);
+  const plan = planFor(stroked);
+  assert.deepEqual((await applyAll(figma, plan)).errors, []);
+  const page = pages.find((candidate) => candidate.getSharedPluginData('muxui', 'id') === 'page:generated');
+  // The fake imports every SVG at 12 px with a 1 px stroke; the icons are 12 px.
+  const weight = (key) => byTag(page, `component:button/${key}/icon`).children[0].strokeWeight;
+  assert.deepEqual([weight('variant=primary,state=rest'), weight('variant=ghost,state=rest')], [1, 4]);
+  const writes = state.writes;
+  const again = await applyAll(figma, plan);
+  assert.deepEqual([again.created, again.updated, state.writes], [0, 0, writes]);
+});

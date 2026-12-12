@@ -17,7 +17,7 @@ import { canonicalDigest } from '@muxui/schema';
 import { compileTokenGraph } from '@muxui/tokens';
 import { FIGMA_STAND_IN_KEYS, compileFigmaExport } from '@muxui/tokens/figma';
 import { glyphName, instanceOf, instanceValues, partModes, partPresent, propertyParts, selectorFor, statePosition } from './anatomy.mjs';
-import { DEFAULT_MODE, unifyModes } from './measure.mjs';
+import { DEFAULT_MODE, GLYPH_STROKE, unifyModes } from './measure.mjs';
 import { comparable, pinnedValue, RELATIVE_LENGTH } from './audit.mjs';
 import { LIBRARY_EXCEPTIONS } from './library-exceptions/index.mjs';
 import { transformScaleRotation } from './css.mjs';
@@ -59,6 +59,17 @@ function tokenContext(source, exported) {
 
 function round(value) {
   return Number(value.toFixed(3));
+}
+
+/**
+ * A bound FLOAT's pixels in the default mode: a dimension token's value, or
+ * 0 for a variable the token graph has no value for (the tests' stand-ins).
+ */
+function tokenPx(tokens, id) {
+  const token = tokens.graph.tokens[id];
+  if (!token) return 0;
+  if (token.type !== 'dimension') throw new Error(`MUXUI_FIGMA_COMPONENTS_BINDING_TYPE: ${id} is not a dimension token`);
+  return round(token.relative ? token.relative.value * ROOT_FONT_SIZE_PX : Number(token.value));
 }
 
 // Pixels for a CSS length literal, or undefined when it is not a fixed length.
@@ -369,6 +380,8 @@ function compileSet(resolved, measured, tokens) {
           node.type = 'GLYPH';
           node.glyph = partRecord.glyph;
           node.strokes = paint(id, 'glyph.strokes', value(id, 'color'), []);
+          // Glyph components draw Lucide's stroke; an instance that draws another carries its own, in viewBox units.
+          if (partRecord.glyphStroke !== undefined && partRecord.glyphStroke !== GLYPH_STROKE) node.strokeWidth = partRecord.glyphStroke;
         } else {
           node.of = instanceOf(part, variant);
           const values = instanceValues(part, variant);
@@ -473,11 +486,16 @@ function compileSet(resolved, measured, tokens) {
       }
       if (has('size')) {
         // Figma frames are border-box; a content-box CSS size excludes the
-        // border and padding, so literal sizes add them back.
+        // border and padding, so literal sizes add them back, a bound padding
+        // at its token's default-mode value.
         const contentBox = value(id, 'box-sizing').value !== 'border-box';
+        const paddingPx = (side) => {
+          const padding = node.padding?.[side];
+          return padding?.token ? tokenPx(tokens, padding.token) : padding?.value ?? 0;
+        };
         const extra = (axis) => {
           const sides = axis === 'width' ? ['left', 'right'] : ['top', 'bottom'];
-          return sides.reduce((total, side) => total + (borders?.[side] ?? 0) + (node.padding?.[side]?.value ?? 0), 0);
+          return sides.reduce((total, side) => total + (borders?.[side] ?? 0) + paddingPx(side), 0);
         };
         for (const [field, longhand] of [['width', 'width'], ['height', 'height'], ['minWidth', 'min-width'], ['minHeight', 'min-height']]) {
           if (layout.ignore?.[field]) {

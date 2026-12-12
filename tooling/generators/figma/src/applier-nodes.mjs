@@ -136,13 +136,15 @@ export async function applierNodes(figma, payload) {
       changed = true;
     }
     if (spec.type === 'INSTANCE') return setValue(node, 'isExposedInstance', Boolean(spec.expose)) || changed;
-    // A glyph's stroke is styled on its single Vector, with the weight scaled
+    // A glyph's stroke is styled on its single Vector: the component's, or
+    // the instance's own `strokeWidth`, in the component's viewBox units, scaled
     // with the instance, since SVG strokes scale with the viewBox and Figma's do not.
     var vector = node.children.filter(function (child) { return child.name === 'Vector'; })[0];
     var source = main.children.filter(function (child) { return child.name === 'Vector'; })[0];
     if (!vector || !source) throw new Error('glyph ' + spec.glyph + ' has no Vector layer; rerun the glyph batch');
     changed = setPaints(vector, 'strokes', spec.strokes) || changed;
-    return setValue(vector, 'strokeWeight', Math.round(source.strokeWeight * (node.width / main.width) * 1000) / 1000) || changed;
+    var stroke = spec.strokeWidth === undefined ? source.strokeWeight : spec.strokeWidth;
+    return setValue(vector, 'strokeWeight', Math.round(stroke * (node.width / main.width) * 1000) / 1000) || changed;
   }
 
   function isSlot(spec) { return Boolean(spec.componentPropertyReferences && spec.componentPropertyReferences.slotContentId); }

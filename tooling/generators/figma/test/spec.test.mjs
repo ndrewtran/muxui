@@ -3,7 +3,7 @@ import test from 'node:test';
 import { canonicalJson } from '@muxui/schema';
 import { compileFigmaExport } from '@muxui/tokens/figma';
 import { resolveAnatomy } from '../src/anatomy.mjs';
-import { MODES, loadTokenSource, unifyModes } from '../src/measure.mjs';
+import { MODES, loadTokenSource, normalizeSvg, unifyModes } from '../src/measure.mjs';
 import { RENDERED_SIZE, bindingCoverageErrors, compileComponentSpec } from '../src/spec.mjs';
 import { catalogRecord, reactTypes, syntheticAnatomy, syntheticMeasurement } from './support.mjs';
 
@@ -288,4 +288,30 @@ test('a theme preset swatch may paint its sample colour literally; another part 
   assert.deepEqual(bindingCoverageErrors(preset), []);
   assert.ok(preset.coverage['theme-picker'].exceptions.some(({ part, field, status, reason }) => `${part} ${field} ${status} ${reason}` === 'monochrome-7-swatch fills literal a theme preset\'s sample colour, passed inline'));
   assert.deepEqual(bindingCoverageErrors(asSwatch('monochrome-8-swatch')).map(({ part, field }) => `${part} ${field}`), ['monochrome-8-swatch fills']);
+});
+
+test('a content-box size adds the padding a token binds, at the token\'s default-mode value', () => {
+  const sized = syntheticMeasurement(resolved, (variant, part, longhand) => (part === 'root' && longhand === 'width' ? { kind: 'literal', value: '100px', computed: '100px', rule: '.muxui-button' } : undefined));
+  const sizedSpec = compileComponentSpec({ resolvedSets: [resolved], measurements: [sized], source, exported });
+  const root = sizedSpec.families[0].variants[0].node;
+  // component.button.padding-inline is 16 px on each side in the default mode.
+  assert.deepEqual([root.padding.left, root.padding.right, root.width], [{ token: 'component.button.padding-inline' }, { token: 'component.button.padding-inline' }, { value: 132 }]);
+  assert.ok(sizedSpec.coverage.button.exceptions.some(({ part, field, status, value }) => `${part} ${field} ${status} ${value}` === 'root width derived +32px'));
+});
+
+test('an icon drawn at several sizes and strokes is one glyph; an instance with another stroke carries it', () => {
+  const at = (size, stroke) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" class="lucide" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>`;
+  assert.equal(normalizeSvg(at(12, 4)), normalizeSvg(at(16, 2)));
+  assert.equal(normalizeSvg(at(12, 4)), '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2"><path d="M20 6 9 17l-5-5"></path></svg>');
+  // Checkbox draws the check with stroke 4, Menu with Lucide's 2: one glyph component, and only Checkbox's instances carry a stroke.
+  const stroked = (stroke) => {
+    const copy = structuredClone(measurement);
+    for (const variant of copy.variants) variant.parts.icon.glyphStroke = stroke;
+    return copy;
+  };
+  const other = { ...resolved, key: 'menu', family: 'menu' };
+  const both = compileComponentSpec({ resolvedSets: [resolved, other], measurements: [stroked(4), { ...stroked(2), family: 'menu' }], source, exported });
+  assert.deepEqual(both.glyphs.map(({ id }) => id), ['glyph:lucide-check']);
+  const icons = both.families.map(({ variants }) => variants[0].node.children.find(({ part }) => part === 'icon'));
+  assert.deepEqual(icons.map(({ type, strokeWidth }) => [type, strokeWidth]), [['GLYPH', 4], ['GLYPH', undefined]]);
 });

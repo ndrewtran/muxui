@@ -522,7 +522,10 @@ async function measureVariants(cdp, resolved, variants, tokens, sources, modes) 
           const glyph = glyphName(part, variant);
           if (glyph) {
             record.glyph = glyph;
-            const svg = normalizeSvg(facts.svg, facts.strokeWidth);
+            // The stroke this instance draws, in viewBox units; the glyph component draws Lucide's.
+            const stroke = Number.parseFloat(facts.strokeWidth);
+            if (Number.isFinite(stroke)) record.glyphStroke = stroke;
+            const svg = normalizeSvg(facts.svg);
             if (glyphs[glyph] !== undefined && glyphs[glyph] !== svg) {
               throw new Error(`MUXUI_FIGMA_COMPONENTS_GLYPH_CONFLICT: ${glyph} renders differently within ${setKey} (${variant.key} ${mode.key})`);
             }
@@ -578,16 +581,23 @@ function sortKeys(object) {
   return Object.fromEntries(Object.entries(object).sort(([left], [right]) => (left < right ? -1 : 1)));
 }
 
+/** The stroke width, in viewBox units, of every glyph component: Lucide's default. */
+export const GLYPH_STROKE = 2;
+
 /**
  * Keep only the glyph geometry and stroke attributes; colour is bound in
- * Figma. The CSS stroke width replaces the SVG attribute because CSS wins.
+ * Figma. Every rendering of an icon becomes one SVG, at its viewBox size with
+ * Lucide's stroke: an instance takes its size from its part and its stroke
+ * from its measured `glyphStroke`.
  */
-function normalizeSvg(svg, strokeWidth) {
+export function normalizeSvg(svg) {
   if (!svg) throw new Error('MUXUI_FIGMA_COMPONENTS_GLYPH_MISSING: a GLYPH part must select an <svg> element');
-  const width = /^\d+(?:\.\d+)?(?:px)?$/u.test(strokeWidth ?? '') ? strokeWidth.replace('px', '') : undefined;
+  const [, , width, height] = (/\sviewBox="([^"]*)"/u.exec(svg)?.[1] ?? '0 0 24 24').trim().split(/[\s,]+/u);
   return svg
     .replace(/\s(?:class|aria-hidden|focusable|style|data-[a-z-]+)="[^"]*"/gu, '')
-    .replace(/stroke-width="[^"]*"/u, (attribute) => (width ? `stroke-width="${width}"` : attribute))
+    .replace(/\swidth="[^"]*"/u, ` width="${width}"`)
+    .replace(/\sheight="[^"]*"/u, ` height="${height}"`)
+    .replace(/stroke-width="[^"]*"/u, `stroke-width="${GLYPH_STROKE}"`)
     .replace(/stroke="currentColor"/gu, 'stroke="#000000"')
     .replace(/\s+/gu, ' ')
     .replace(/>\s+</gu, '><')
