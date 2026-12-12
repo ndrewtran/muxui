@@ -14,6 +14,8 @@ export default {
     stateTarget: '.muxui-resizable__handle',
     fixture: {
       'aria-label': 'Workspace',
+      // A split view takes the height its container gives it; the library's preview is 240px tall.
+      style: { blockSize: '240px' },
       defaultSizes: { main: 50, side: 50 },
       children: [
         { $h: 'ResizablePanel', id: 'main', children: 'Main panel' },
@@ -41,7 +43,7 @@ export default {
       'The two panels are the Main panel and Side panel slots, as the library draws them, each holding its sample text.',
       'Resized moves the handle from an even split to 70/30, through defaultSizes.',
       'The handle\'s grip is a pseudo-element; the record draws the handle only.',
-      'The root fills its container in CSS; the component takes the library\'s 560px preview width.',
+      'The root fills its container in CSS; the component takes the library\'s 560px preview width, and the fixture gives it the library\'s 240px height, as an application\'s layout would.',
     ],
   }],
 };
