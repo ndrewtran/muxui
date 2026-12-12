@@ -15,6 +15,8 @@ import { Lightbox, LightboxBackdrop, LightboxClose, LightboxContent, LightboxNex
 import { installDom } from './support/dom.mjs';
 import { assertLinearWork } from './support/linear-work.mjs';
 
+const MARKDOWN_LEXER = new URL('../src/markdown/markdown-lexer.ts', import.meta.url);
+
 function reactProps(element) {
   const key = Object.keys(element).find((name) => name.startsWith('__reactProps'));
   return key ? element[key] : {};
@@ -51,7 +53,28 @@ test('Markdown pairs emphasis as CommonMark does, in dense runs, beside links an
     ['*a \\* b*', '<em>a * b</em>'],
     ['*[a*](https://example.org/) b*', '<em><a>a*</a> b</em>'],
     ['[**.*](https://example.org/)', '<a>**.*</a>'],
+    // A delimiter inside a link, its address or title, or a raw tag or comment never pairs with one outside it, also
+    // where the link's text holds brackets or the tag holds a `<`.
+    ['[a [*] c](https://example.org/) b*c*', '<a>a [*] c</a> b<em>c</em>'],
+    ['[x [1]](https://example.org/*) then b*c*', '<a>x [1]</a> then b<em>c</em>'],
+    ['[a](https://example.org/ "t (*") b*c*', '<a>a</a> b<em>c</em>'],
+    ['x <x t="<*">b*c*', 'x b<em>c</em>'],
+    ['a <!-- <*> --> b*c*', 'a  b<em>c</em>'],
+    // An emoji is a symbol, so it counts as punctuation beside a delimiter, as in CommonMark and the converters.
+    ['😀_!_', '😀<em>!</em>'],
   ]) assert.equal(render(source), expected, source);
+});
+
+test('Markdown reads emphasis in work linear in its source, also with many openers that never close', async (context) => {
+  // The parser cuts each token off the rest of its source with substring, which the engine makes as a slice in constant
+  // time, so it is not charged as a copy. Stock marked scanned ahead from every opener and took seconds on these at
+  // 9,000 characters. Emphasis nested ever deeper still costs more than linear work, as each level copies its text, and
+  // a deep enough nesting ends in MARKDOWN_PARSER_FAILED as it did before; the depth limit bounds what renders, so that
+  // is left out here.
+  await Promise.all([' *a _a', ' *a**', 'a*a', '**~~a~~*b*c**d '].map((unit) => assertLinearWork(JSON.stringify(unit), MARKDOWN_LEXER, (size) => [['lexMarkdown', unit.repeat(size)]], 300, {
+    slices: ['String.prototype.substring'],
+    log: (line) => context.diagnostic(line),
+  })));
 });
 
 test('Markdown exports its documented bounds', () => {
