@@ -13,9 +13,10 @@
  * difference; an exception stops matching once either value changes, and an
  * exception that excuses nothing fails. A `modeConsistency` exception also
  * lets the compile bind the default mode's value where no one variable
- * carries every mode (see `compileComponentSpec`); it may pin a variant value
- * parity does not sample, so the CLI's full compile, not value parity, fails
- * one that pins nothing (`unusedModePins`).
+ * carries every mode, in any variant (see `compileComponentSpec`). It names
+ * the `variant` it was first found in: value parity fails one that pins
+ * nothing when it measures that variant, and the CLI's full compile fails
+ * any that pins nothing (`unusedModePins`).
  *
  * Exceptions are discovered like records: every `<group>.mjs` in this folder
  * default-exports a frozen list for one group of `groups.mjs`, and holds only
@@ -25,7 +26,7 @@ import { readdir } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { groupOf, RECORD_GROUPS } from './groups.mjs';
 
-/** @typedef {{ family: string, set?: string, field: string, library: unknown, generator: unknown, reason: string, issue: number }} LibraryException */
+/** @typedef {{ family: string, set?: string, field: string, variant?: string, library: unknown, generator: unknown, reason: string, issue: number }} LibraryException */
 
 const MODULES = new Set(['index.mjs', 'groups.mjs']);
 
@@ -64,6 +65,9 @@ export function exceptionProblems(exceptions) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(exception.family ?? '')) problems.push('family must be a catalog slug');
     if (exception.set !== undefined && (typeof exception.set !== 'string' || !exception.set)) problems.push('set must be a component name');
     if (exception.set === undefined && SET_FIELDS.test(exception.field ?? '')) problems.push(`${exception.field} needs a set`);
+    const modePin = /^modeConsistency:/u.test(exception.field ?? '');
+    if (modePin && (typeof exception.variant !== 'string' || !exception.variant)) problems.push('a modeConsistency pin names the variant it was found in');
+    if (!modePin && exception.variant !== undefined) problems.push('only a modeConsistency pin names a variant');
     if (!STRUCTURE_FIELD.test(exception.field ?? '') && !isValueField(exception.field)) problems.push(`field ${exception.field} is not a compared field`);
     for (const side of ['library', 'generator']) if (!(side in exception)) problems.push(`${side} must pin the accepted value (null when absent)`);
     if (typeof exception.reason !== 'string' || exception.reason.trim().length < 10) problems.push('reason must say why the difference stands');

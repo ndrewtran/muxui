@@ -442,7 +442,8 @@ export function applyExceptions(differences, exceptions) {
   const used = new Set();
   const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
   const remaining = differences.filter((difference) => {
-    const index = exceptions.findIndex(({ family, set, field, library, generator }) => family === difference.family && field === difference.field && (set === undefined || set === difference.set) && same(library, difference.library) && same(generator, difference.generator));
+    const index = exceptions.findIndex(({ family, set, field, variant, library, generator }) => family === difference.family && field === difference.field && (set === undefined || set === difference.set)
+      && (variant === undefined || variant === difference.variant) && same(library, difference.library) && same(generator, difference.generator));
     if (index >= 0) used.add(index);
     return index < 0;
   });

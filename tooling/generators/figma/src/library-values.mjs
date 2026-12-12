@@ -25,7 +25,7 @@ import { variableNames } from './batches.mjs';
 import { groupOf } from './library-exceptions/groups.mjs';
 import { LIBRARY_EXCEPTIONS, isValueField } from './library-exceptions/index.mjs';
 import { applyExceptions } from './library-snapshot.mjs';
-import { DEFAULT_MODE, loadTokenSource, measureFamilies, sampleVariants, unifyModes } from './measure.mjs';
+import { DEFAULT_MODE, libraryPreferences, loadTokenSource, measureFamilies, sampleVariants, unifyModes } from './measure.mjs';
 import { RENDERED_SIZE, bindingCoverageErrors, compileComponentSpec } from './spec.mjs';
 
 // Flip to true once the records draw the library: a family with a record then fails on any value difference.
@@ -181,8 +181,9 @@ function librarySet(set) {
  * takes from the rendered sample text is compared only with a library width
  * that hugs too), then `bindings` for the root layer and `bindings:<path>`
  * for each other layer, with each side's value (null when absent). A set's
- * `audit` entries (`modeConsistency:<part>.<property>`,
- * `unbound:<part>.<field>`) are reported whether or not the library has it.
+ * `audit` entries (`modeConsistency:<part>.<property>` with the variant it
+ * was first found in, `unbound:<part>.<field>`) are reported whether or not
+ * the library has it.
  * Sets only the library has are structure differences, left out here.
  */
 export function compareValues(plan, snapshot, { families = Object.keys(plan.families) } = {}) {
@@ -191,8 +192,8 @@ export function compareValues(plan, snapshot, { families = Object.keys(plan.fami
   for (const family of families) {
     const library = new Map((snapshot.families[family] ?? []).map((set) => [key(set), set]));
     for (const generated of plan.families[family] ?? []) {
-      const add = (field, left, right) => differences.push({ family, set: generated.name, field, library: left ?? null, generator: right ?? null });
-      for (const { field, generator } of generated.audit ?? []) add(field, null, generator);
+      const add = (field, left, right, variant) => differences.push({ family, set: generated.name, field, ...(variant ? { variant } : {}), library: left ?? null, generator: right ?? null });
+      for (const { field, variant, generator } of generated.audit ?? []) add(field, null, generator, variant);
       const set = library.get(generated.name);
       if (!set) continue;
       const want = librarySet(set);
@@ -243,19 +244,22 @@ function defaultModeOnly(measurement) {
 
 /**
  * A set's audit entries for `compareValues`: each inconsistent part property
- * with its value per mode (once, whichever variants share it), and each
- * painted field the compiled default variant leaves unbound, with the reason.
+ * with its value per mode, once with the first measured variant that has it
+ * (the pin's witness, which value parity checks when it measures that
+ * variant), and each painted field the compiled default variant leaves
+ * unbound, with the reason.
  */
 export function auditEntries({ measurement, inconsistencies, spec }) {
   const byVariant = new Map(measurement.variants.map((variant) => [variant.key, variant.parts]));
   const entries = [
     ...inconsistencies.map(({ variant, part, property, modes }) => ({
       field: `modeConsistency:${part}.${property}`,
+      variant,
       generator: Object.fromEntries(Object.keys(modes).map((mode) => [mode, pinnedValue(byVariant.get(variant)[part].properties[property][mode])])),
     })),
     ...bindingCoverageErrors(spec).map(({ part, field, reason }) => ({ field: `unbound:${part}.${field}`, generator: reason })),
   ];
-  return [...new Map(entries.map((entry) => [JSON.stringify(entry), entry])).values()];
+  return [...new Map(entries.map((entry) => [JSON.stringify([entry.field, entry.generator]), entry])).values()];
 }
 
 /** Sampled variants the mode audit measures beside each set's default variant. */
@@ -324,17 +328,19 @@ export async function defaultVariantValues(resolvedSets) {
   const measurements = await measureFamilies(audited, { isolate: true });
   const { source } = await loadTokenSource();
   const exported = compileFigmaExport({ source });
+  const preferred = libraryPreferences(resolvedSets, { exported });
   const failures = {};
   const plan = { families: {} };
   for (const [index, set] of sets.entries()) {
     try {
       if (measurements[index].error) throw new Error(measurements[index].error);
-      const { measurement, inconsistencies } = auditModes(measurements[index], { source, exported });
+      const { measurement, inconsistencies } = auditModes(measurements[index], { source, exported, preferred });
       const measured = defaultModeOnly(measurement);
       const spec = compileComponentSpec({ resolvedSets: [set], measurements: [measured], source, exported });
       const audit = auditEntries({ measurement, inconsistencies, spec });
+      const variants = audited[index].variants.map(({ key }) => key);
       for (const [family, values] of Object.entries(valuesFromSpec({ resolvedSets: [set], spec, measurements: [measured], exported }).families)) {
-        (plan.families[family] ??= []).push(...values.map((value) => ({ ...value, audit })));
+        (plan.families[family] ??= []).push(...values.map((value) => ({ ...value, audit, audited: variants })));
       }
     } catch (error) {
       (failures[set.family] ??= []).push(`${set.key}: ${error.message}`);
@@ -349,8 +355,8 @@ export async function defaultVariantValues(resolvedSets) {
  * `remaining` (differences no exception excuses) and `unused` (the family's
  * value exceptions that excuse nothing; checked only when the family
  * measured, so a measuring failure is not hidden behind its pins). A
- * `modeConsistency` pin may pin a variant outside the audit's sample, so the
- * full compile, not value parity, finds the unused ones (`unusedModePins`).
+ * `modeConsistency` pin names the variant it was found in; one whose variant
+ * the audit did not measure is left to the full compile (`unusedModePins`).
  */
 export async function valueParity(resolvedSets, snapshot, exceptions = LIBRARY_EXCEPTIONS) {
   const families = [...new Set(resolvedSets.map(({ family }) => family))].sort();
@@ -364,7 +370,9 @@ export function familyParity({ plan, failures, families, snapshot, exceptions = 
     const own = differences.filter((difference) => difference.family === family);
     const { remaining, unused } = applyExceptions(own, exceptions.filter((exception) => exception.family === family && isValueField(exception.field)));
     const failed = [...failures[family] ?? []];
-    return [family, { failures: failed, remaining, unused: failed.length ? [] : unused.filter(({ field }) => !field.startsWith('modeConsistency:')) }];
+    const audited = new Set((plan.families[family] ?? []).flatMap(({ name, audited: keys = [] }) => keys.map((key) => JSON.stringify([name, key]))));
+    const checked = ({ field, set, variant }) => !field.startsWith('modeConsistency:') || audited.has(JSON.stringify([set, variant]));
+    return [family, { failures: failed, remaining, unused: failed.length ? [] : unused.filter(checked) }];
   }));
 }
 
