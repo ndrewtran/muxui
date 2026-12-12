@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -7,8 +8,9 @@ import { fromMarkdown, toMarkdown } from '../../src/text-editor/text-editor-mark
 
 // Every paragraph of four one-character runs, each with any of bold, italic and strike, and a link over none or any
 // span of them: 45,056 documents for each text. Markdown cannot write all of them, so the sweep tests pin which documents
-// lose a mark when read back and which Mux UI's `Markdown` renders without one, and fail on any change to either set,
-// naming the documents that changed.
+// lose a mark when read back and which Mux UI's `Markdown` renders without one, by their numbers in this order, and fail
+// on any change to either set, naming the documents that changed. They also pin a fingerprint of the documents, so a
+// change to this order or to the documents fails on its own rather than as every number moving.
 const SETS = [[], ['bold'], ['italic'], ['strike'], ['bold', 'italic'], ['bold', 'strike'], ['italic', 'strike'], ['bold', 'italic', 'strike']];
 const HREF = 'https://example.org/';
 
@@ -96,14 +98,16 @@ function decodeDocuments(encoded) {
  * and checks each reaches a fixed point. Returns the documents, by number, that read back with a mark lost or changed
  * (`lost`), and that `Markdown` renders other than with the bold, italic and links they hold (`misrendered`); that
  * renderer shows no strike, so strike counts only in `lost`. `disagreeing` lists written Markdown that `Markdown` renders
- * other than as the converters read it.
+ * other than as the converters read it, and `fingerprint` identifies the documents and their order.
  */
 export function sweep(text, options = {}) {
+  const hash = createHash('sha256');
   const written = [];
   const lost = [];
   const misrendered = [];
   const disagreeing = [];
   for (const value of documents(text, options)) {
+    hash.update(`${JSON.stringify(value)}\n`);
     const number = written.length;
     const markdown = toMarkdown(value);
     written.push(markdown);
@@ -114,7 +118,7 @@ export function sweep(text, options = {}) {
     if (shown !== styled(value)) misrendered.push(number);
     if (shown !== styled(read) && disagreeing.length < 5) disagreeing.push(markdown);
   }
-  return { written, lost, misrendered, disagreeing };
+  return { fingerprint: hash.digest('hex').slice(0, 16), written, lost, misrendered, disagreeing };
 }
 
 /** Fails when `numbers` differ from the pinned set, naming the documents that joined or left it and the set to pin. */
