@@ -258,23 +258,24 @@ test('CodeBlock CSS keeps metadata out of selection, token-derived wrapping, for
 test('warm-engine SSR stays plain, hydrates safely, and diff tokens retain each original document context', async () => {
   const before = '/* open\r\nconst value = "comment";\r\n*/\r\nconst end = 1;\r\n';
   const after = '// closed\r\nconst value = "comment";\r\nconst end = 2;\r\n';
-  const documents = await highlightCodeDocuments([before, after], 'typescript');
+  const documents = await highlightCodeDocuments([before, after], 'typescript', Infinity);
   assert.ok(documents);
   const props = { mode: 'diff', before, after, language: ' TS ' };
   const html = renderToString(e(props));
   assert.ok(!html.includes(guardedPrefixes.codeBlockToken));
+  assert.match(html, /data-muxui-highlight="pending"/u);
   const dom = new JSDOM(`<!doctype html><div id="root">${html}</div>`);
   const restore = installDom(dom);
   const errors = [];
   let root;
   try {
     await act(async () => { root = hydrateRoot(document.querySelector('#root'), e(props), { onRecoverableError: (error) => errors.push(error) }); });
-    for (let attempt = 0; attempt < 100 && !document.querySelector('.muxui-code-block__token-link'); attempt++) {
+    for (let attempt = 0; attempt < 100 && document.querySelector('.muxui-code-block').dataset.muxuiHighlight === 'pending'; attempt++) {
       await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
     }
     assert.deepEqual(errors, []);
     assert.equal(document.querySelector('code').dataset.muxuiLanguage, ' TS ');
-    assert.ok(document.querySelector('.muxui-code-block__token-link'));
+    assert.equal(document.querySelector('.muxui-code-block').dataset.muxuiHighlight, 'highlighted');
     for (const row of document.querySelectorAll('.muxui-code-block__line')) {
       const removed = row.dataset.muxuiChange === 'removed';
       const numbers = row.querySelectorAll('.muxui-code-block__number');

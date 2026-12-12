@@ -70,7 +70,8 @@ one file that runs alone (the catalog example types) is a job named after
 itself. No step
 assumes how many jobs a matrix holds. Each matrix job runs `node
 src/run-ci.mjs --job "<name>"`, which runs every task in its own process group and sets every
-task's variables (Storybook audit mode, worker counts, engines), so the job
+task's variables (Storybook audit mode, worker counts, engines, the runner's
+Chrome as `MUXUI_CHROME_EXECUTABLE`), so the job
 passes it only `JOB` and, in `run-built`, `MUXUI_DOCS_DIST`; a test holds that.
 Nothing is retried.
 
@@ -124,7 +125,11 @@ Scale build, the release pack with the Node 26 consumer). It picks the tasks HEA
 only. It tests the committed HEAD in one reused worktree under
 `~/Library/Caches/muxui-verify`, behind a machine-wide lock; the lock, the
 ledger of passed trees and the run logs live in `muxui-verify` under the git
-common directory.
+common directory. The worktree keeps its `node_modules` while the lockfile is
+the same, less Vite's and Storybook's dependency caches (`node_modules/.vite`
+and `node_modules/.cache` in each package): a warm cache skips Vite's
+dependency scan, so a new import re-optimises mid-run and reloads every open
+Storybook page, and CI always starts cold.
 
 A run is one of three:
 

@@ -55,7 +55,8 @@ type Row =
 type Listing = { rows: Row[]; coarse: boolean };
 // What a highlight was computed for, so a result for other inputs is never shown.
 type Identity = { mode: 'code' | 'diff'; source: string | undefined; before: string | undefined; after: string | undefined; language: string | undefined };
-type Highlight = { identity: Identity; documents: CodeToken[][][] };
+// documents is null when highlighting settled as plain code.
+type Highlight = { identity: Identity; documents: CodeToken[][][] | null };
 type CopyState = { content: string | undefined; mode: 'code' | 'diff'; status: 'idle' | 'pending' | 'copied' | 'error'; succeeded?: boolean };
 
 const MAX_LENGTH = 1_000_000;
@@ -135,11 +136,12 @@ export const CodeBlock: ForwardRefExoticComponent<CodeBlockProps & RefAttributes
     let active = true;
     // The listing above threw unless the inputs its mode reads are strings.
     highlightCodeDocuments(mode === 'diff' ? [before!, after!] : [source!], language).then((documents) => {
-      if (active) setHighlight(documents ? { identity, documents } : null);
+      if (active) setHighlight({ identity, documents });
     });
     return () => { active = false; };
   }, [identity]);
-  const highlighted = highlight?.identity === identity ? highlight.documents : null;
+  const settled = highlight?.identity === identity;
+  const highlighted = settled ? highlight.documents : null;
   const [copy, setCopy] = React.useState<CopyState>({ content, mode, status: 'idle' });
   const request = React.useRef(0);
   const feedbackTimer = React.useRef<number | null>(null);
@@ -200,6 +202,8 @@ export const CodeBlock: ForwardRefExoticComponent<CodeBlockProps & RefAttributes
     'data-muxui-line-numbers': lineNumbers || undefined,
     'data-muxui-copy-state': status,
     'data-muxui-diff-strategy': mode === 'diff' ? listing.coarse ? 'replacement' : 'minimal' : undefined,
+    // Settles once per input after the client effect, so tests can wait for it instead of a delay.
+    'data-muxui-highlight': settled ? highlighted ? 'highlighted' : 'plain' : 'pending',
   },
   // Conditionals, not ||: extraction reads a fallback on an owned prop as an executed default.
   (filename ? filename : language ? language : copyable ? copyable : mode === 'diff') && React.createElement('div', { className: 'muxui-code-block__header' },

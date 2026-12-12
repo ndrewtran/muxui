@@ -68,7 +68,8 @@ anatomy records, the comparison with the library and the transport.
   same PR: `node src/cli.mjs parity <families>` prints them.
 - `pnpm check --package @muxui/figma` runs the tests (`test/check.mjs`: a
   file with a `// ci-shards: n` header runs as its n shards, three runs at a
-  time); the Chrome measurement tests need `MUXUI_CHROME_EXECUTABLE`. The CLI (`figma:components report |
+  time); the Chrome measurement tests need `MUXUI_CHROME_EXECUTABLE`, which
+  `pnpm verify` and CI's runner set (the runner's Chrome in CI). The CLI (`figma:components report |
   plan | batch <n|all> [--out <folder>] | parity [<family>...]`) never
   writes to Figma; `parity` prints each difference no exception excuses in
   the exceptions files' shape, then the exceptions that excuse nothing and

@@ -11,8 +11,8 @@
 //   node run-ci.mjs --setup             once per machine: the Playwright browsers and the consumer Node
 //
 // --jobs N sets the local pool size; --no-record skips the ledger and the proof commit.
-// No task is ever retried. Off CI every limit is localLimitMs of its CI limit, and Chromium is Playwright's headless
-// shell (MUXUI_CHROME_EXECUTABLE) unless one is already set.
+// No task is ever retried. Off CI every limit is localLimitMs of its CI limit. Chromium (MUXUI_CHROME_EXECUTABLE), unless
+// one is already set, is Playwright's headless shell off CI and the runner's Chrome on CI.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -22,6 +22,7 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { finished } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { findChrome } from '../../../../tests/fixtures/chrome-path.mjs';
 import { CONSUMER_NODE, INHERITED_MUXUI_ENV, LIMITS, TARGET_MS, ciJobs, discoverTasks, docsBuildTask, localLimitMs, repositoryRoot, withoutGitRedirects } from './ci-jobs.mjs';
 import { loadPolicy } from './policy.mjs';
 import { readPublishSet } from './release-set.mjs';
@@ -551,8 +552,15 @@ function assertRunTree(caller, tree) {
 }
 
 /**
+ * Dependency caches inside each package's node_modules: Vite's own and Storybook's (`.cache/storybook/<version>/<hash>/sb-vite`).
+ * A warm one skips Vite's dependency scan, so an import it lacks (a new deep import) re-optimises mid-run and reloads
+ * every open Storybook page; without them each run starts cold, as every CI job does.
+ */
+const DEPENDENCY_CACHES = Object.freeze(['node_modules/.vite', 'node_modules/.cache']);
+
+/**
  * Moves the run worktree (under `cacheRoot`) to `commit` and removes everything untracked, keeping node_modules while
- * the lockfile is unchanged. Refuses any path that is not that worktree. Returns its path.
+ * the lockfile is unchanged, less its dependency caches. Refuses any path that is not that worktree. Returns its path.
  */
 export function resetRunTree(caller, commit, { cacheRoot } = {}) {
   const tree = runTreeDir(caller, cacheRoot);
@@ -572,6 +580,9 @@ export function resetRunTree(caller, commit, { cacheRoot } = {}) {
   // Installs stay between runs only while the lockfile is the same: an install over another lockfile's node_modules
   // once left a package out.
   git(['clean', '-ffdxq', ...(lockBefore === lockfile() ? ['-e', 'node_modules'] : [])], { cwd: tree });
+  const packageFolders = git(['ls-files', '-z', '--', '*package.json'], { cwd: tree }).split('\0')
+    .filter((path) => path.split('/').at(-1) === 'package.json').map((path) => dirname(path));
+  for (const folder of packageFolders) for (const cache of DEPENDENCY_CACHES) rmSync(join(tree, folder, cache), { recursive: true, force: true });
   return tree;
 }
 
@@ -891,7 +902,8 @@ if (import.meta.main) {
   });
   // Only a CI job is handed a docs build (the downloaded one); every other run builds its own from the tree it tests.
   if (values.job === undefined) delete process.env.MUXUI_DOCS_DIST;
-  if (local) process.env.MUXUI_CHROME_EXECUTABLE ||= newestHeadlessShell() ?? '';
+  // Every browser test finds the same Chrome itself; the Figma measurement tests run only when it is named.
+  process.env.MUXUI_CHROME_EXECUTABLE ||= (local ? newestHeadlessShell() : findChrome()) ?? '';
   if (!process.env.MUXUI_CHROME_EXECUTABLE) delete process.env.MUXUI_CHROME_EXECUTABLE;
   const size = values.jobs !== undefined ? Number(values.jobs) : defaultPool();
   let ok = true;

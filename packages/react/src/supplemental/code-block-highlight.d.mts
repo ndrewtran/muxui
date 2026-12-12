@@ -8,5 +8,5 @@ export interface CodeToken {
   role: 'strong' | 'link' | undefined;
 }
 
-/** The tokens of each line of each source, or null when the language is plain, unknown, over budget, or fails to load. */
-export declare function highlightCodeDocuments(sources: readonly string[], language: string | undefined): Promise<CodeToken[][][] | null>;
+/** The tokens of each line of each source, or null when the language is plain, unknown, over budget, or fails to load. `budgetMs` (default 500) bounds tokenizing time. */
+export declare function highlightCodeDocuments(sources: readonly string[], language: string | undefined, budgetMs?: number): Promise<CodeToken[][][] | null>;

@@ -131,7 +131,8 @@ test('CodeBlock keyboard copying, narrow overflow/wrap, and forced-color change 
     });
     await page.goto(`${server.url}/code-block.html`);
     await page.locator('.muxui-code-block').first().waitFor();
-    await page.waitForFunction(() => [...document.querySelectorAll('.muxui-code-block')].every((block) => block.querySelector('.muxui-code-block__token-link')));
+    await page.waitForFunction(() => [...document.querySelectorAll('.muxui-code-block')].every((block) => block.dataset.muxuiHighlight !== 'pending'));
+    assert.deepEqual(await page.locator('.muxui-code-block').evaluateAll((blocks) => [...new Set(blocks.map((block) => block.dataset.muxuiHighlight))]), ['highlighted']);
     assert.equal(await page.locator('code').first().textContent(), source);
     assert.equal(await page.evaluate(() => window.clipboardReads), 0);
     for (const scheme of ['light', 'dark']) {

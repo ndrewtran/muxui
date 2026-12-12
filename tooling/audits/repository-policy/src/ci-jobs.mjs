@@ -81,8 +81,8 @@ const SINGLE_FILES = new Set([
  * load and passed alone. The Figma Chrome measurement reached the two-minute limit inside the pool on a busy machine
  * when it measured all of Button (64-76 s alone); it now measures a sample, about 11 s alone under load. The other
  * Figma Chrome files (the measure pages and Switch files, and value parity per record group, each shard) launch
- * Chrome and measure in four modes the same way. They run only where MUXUI_CHROME_EXECUTABLE is given, so CI, which
- * gives no Chrome path, skips them. In CI each is an ordinary task.
+ * Chrome and measure in four modes the same way. They run only where MUXUI_CHROME_EXECUTABLE is given, which the
+ * runner sets locally and in CI (the runner's Chrome). In CI each is an ordinary task.
  */
 const FIGMA_CHROME_FILES = ['measure-browser', 'measure-pages', 'measure-switch', 'value-parity-composites', 'value-parity-fields', 'value-parity-overlays', 'value-parity-scenarios', 'value-parity-simple-controls'];
 const LOCAL_EXCLUSIVE_FILES = new Set([
