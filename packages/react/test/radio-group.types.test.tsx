@@ -25,13 +25,15 @@ function FromValue() {
 void FromValue;
 
 // Inferred from defaultValue.
-const fromDefault = (
-  <RadioGroup label="Density" defaultValue={'compact' as Density} onChange={(next) => { const chosen: Density = next; void chosen; }}>
-    <RadioField.Root value="comfortable"><RadioField.Button>Comfortable</RadioField.Button></RadioField.Root>
-    <RadioField.Root value="compact"><RadioField.Button>Compact</RadioField.Button></RadioField.Root>
-  </RadioGroup>
-);
-void fromDefault;
+function FromDefault({ initial }: { initial: Density }) {
+  return (
+    <RadioGroup label="Density" defaultValue={initial} onChange={(next) => { const chosen: Density = next; void chosen; }}>
+      <RadioField.Root value="comfortable"><RadioField.Button>Comfortable</RadioField.Button></RadioField.Root>
+      <RadioField.Root value="compact"><RadioField.Button>Compact</RadioField.Button></RadioField.Root>
+    </RadioGroup>
+  );
+}
+void FromDefault;
 
 // A lone literal defaultValue infers that literal, so an inline handler that compares against another value names the
 // union or types its parameter as string.
