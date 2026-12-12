@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ForwardRefExoticComponent, HTMLAttributes, ReactElement, ReactNode, RefAttributes } from 'react';
-import { Lexer } from 'marked';
+import { decodeNumeric, lexMarkdown } from './markdown-lexer.ts';
+import type { MarkdownCell, MarkdownToken } from './markdown-lexer.ts';
 
 // Annotated `: number`: inferred, each would be declared as its literal, narrower than the type consumers have.
 /** Longest accepted source, in UTF-16 code units. */
@@ -24,21 +25,8 @@ const cx = (...values: unknown[]) => values.filter(Boolean).join(' ');
 // and URLs keep every character and are never decoded.
 const TEXT_ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
 const decodeText = (value = '') => value.replace(/&(?:amp|lt|gt|quot|#39);/gu, (entity) => TEXT_ENTITIES[entity] ?? entity);
-// The parser's own rule for numeric references, which it skips for text inside a raw tag (<pre>, <code>, <kbd>,
-// <script>) and marks `escaped`. Code 0, surrogates and codes past U+10FFFF become U+FFFD.
-const NUMERIC_REFERENCE = /&#(?:(\d{1,7})|[Xx]([A-Fa-f\d]{1,6}));/u;
-const NUMERIC_REFERENCE_OR_AMPERSAND = /&#(?:(\d{1,7})|[Xx]([A-Fa-f\d]{1,6}));|&(?!(?:#\d{1,7}|#[Xx][A-Fa-f\d]{1,6}|\w+);)/gu;
-const decodeNumeric = (value: string) => (NUMERIC_REFERENCE.test(value)
-  ? value.replace(NUMERIC_REFERENCE_OR_AMPERSAND, (_match, decimal?: string, hex?: string) => {
-    const code = decimal !== undefined ? Number.parseInt(decimal, 10) : hex !== undefined ? Number.parseInt(hex, 16) : undefined;
-    if (code === undefined) return '&amp;';
-    if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return '�';
-    return code === 38 ? '&amp;' : String.fromCodePoint(code);
-  })
-  : value);
 // Text inside a dropped raw tag reads like the same text outside it.
 const tokenText = (token: MarkdownToken) => decodeText(token.escaped ? decodeNumeric(token.text ?? '') : token.text);
-const LEXER_OPTIONS = { async: false, breaks: false, gfm: false, pedantic: false } as const;
 
 /**
  * The props Mux UI defines for Markdown; the catalog's web.react API is derived from this
@@ -55,14 +43,6 @@ type MarkdownOwnProps = {
 
 export type MarkdownProps = HTMLAttributes<HTMLDivElement> & MarkdownOwnProps;
 
-// A table cell as the renderer reads it: only its inline tokens.
-type MarkdownCell = { tokens?: MarkdownToken[] };
-// A marked token as the renderer reads it: the fields it reads, each optional because the renderer checks it
-// before use. Every token marked produces fits, as its own Token union is closed shapes plus an open one.
-type MarkdownToken = {
-  type: string; raw?: string; text?: string; escaped?: boolean; href?: string; autolink?: boolean; lang?: string; depth?: number; ordered?: boolean; start?: number | ''; loose?: boolean;
-  tokens?: MarkdownToken[]; items?: MarkdownToken[]; header?: MarkdownCell[]; rows?: MarkdownCell[][];
-};
 // One rendered inline piece: text, or an element.
 type Piece = string | ReactElement;
 
@@ -250,7 +230,7 @@ export const Markdown: ForwardRefExoticComponent<MarkdownProps & RefAttributes<H
     return React.createElement('div', { ...rootProps, 'data-muxui-markdown-error': failure ?? 'MARKDOWN_INVALID_BASE_URL' }, invalidFallback);
   }
   try {
-    const tokens = Lexer.lex(source, LEXER_OPTIONS);
+    const tokens = lexMarkdown(source);
     assertBounds(tokens);
     return React.createElement('div', rootProps, blocks(tokens, safeBase));
   } catch (error) {

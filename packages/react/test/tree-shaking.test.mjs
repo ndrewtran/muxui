@@ -376,11 +376,11 @@ test('a bundle that uses one supplemental family keeps its own module and only t
   }
 });
 
-// Markdown reads no MuxProvider labels and calls no hook, so a Server Component can import it: its module imports no other
-// package module, and a bundle of it keeps only markdown.js.
-test('a bundle of Markdown keeps its own module and not the labels module', async () => {
-  assert.doesNotMatch(readFileSync(resolve(generated, 'markdown.js'), 'utf8'), /from '\.\/(?!markdown)[^']*'/u);
-  assert.deepEqual(await bundledModules('Markdown', 'markdown.js'), ['markdown.js']);
+// Markdown reads no MuxProvider labels and calls no hook, so a Server Component can import it: its component module and the
+// lexer module it imports import no other package module, and a bundle of it keeps only those two.
+test('a bundle of Markdown keeps its own two modules and not the labels module', async () => {
+  for (const module of ['markdown.js', 'markdown-lexer.js']) assert.doesNotMatch(readFileSync(resolve(generated, module), 'utf8'), /from '\.\/(?!markdown)[^']*'/u, module);
+  assert.deepEqual(await bundledModules('Markdown', 'markdown.js'), ['markdown-lexer.js', 'markdown.js']);
 });
 
 // TextEditor's Root self-alias is assigned after its forwardRef, so the component is built in a pure-annotated function; without
