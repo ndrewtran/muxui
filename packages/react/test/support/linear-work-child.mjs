@@ -89,8 +89,19 @@ const prefixes = new Map();
  */
 function reach(pattern, text, start) {
   const key = `${pattern.flags}/${pattern.source}`;
-  if (!prefixes.has(key)) prefixes.set(key, prefixPattern(pattern));
+  if (!prefixes.has(key)) {
+    try {
+      prefixes.set(key, prefixPattern(pattern));
+    } catch {
+      // Reported rather than thrown, so code under test that catches errors cannot hide it.
+      prefixes.set(key, null);
+    }
+  }
   const prefix = prefixes.get(key);
+  if (prefix === null) {
+    unlisted.add(`RegExp /${pattern.source}/${pattern.flags}: a failed sticky search the pattern reader cannot measure`);
+    return 0;
+  }
   const fits = (length) => {
     prefix.lastIndex = start;
     return prefix.test(text.slice(0, start + length));

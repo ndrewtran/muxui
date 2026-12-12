@@ -37,7 +37,8 @@ test('Markdown pairs emphasis as CommonMark does, in dense runs, beside links an
     ['**[a](https://example.org/)*b*c**d', '<strong><a>a</a><em>b</em>c</strong>d'],
     ['***a*,*c***d', '<strong><em>a</em>,<em>c</em></strong>d'],
     ['**~~a~~*b*c**d**', '<strong>~~a~~<em>b</em>c</strong>d**'],
-    // Nesting, partly used runs, the multiple-of-three rule and intraword underscores.
+    // Nesting, partly used runs, the multiple-of-three rule and intraword underscores. The rule adds the lengths of the
+    // whole runs, as the spec and the converters do; micromark adds what is left of them and leaves `**` here.
     ['***a***', '<em><strong>a</strong></em>'],
     ['***a**', '*<strong>a</strong>'],
     ['a***a*a*a', 'a*<em><em>a</em>a</em>a'],
