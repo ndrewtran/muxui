@@ -1,4 +1,4 @@
-// ci-shards: 4
+// ci-shards: 8
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { anatomies } from '../src/anatomy/index.mjs';
@@ -58,7 +58,8 @@ test('the records apply in the fake Figma without errors and rerun unchanged', a
     .map((instance) => instance.mainComponent.parent)
     .filter((target) => position.has(target) && target !== set)
     .map((target) => [set.name, target.name, position.get(target) < index]));
-  assert.ok(dependencies.length > 0);
+  // Not vacuous: a shard whose sets instance other sets has instances to check.
+  assert.equal(dependencies.length > 0, resolvedSets.some((resolved) => targets(resolved).some((target) => target !== resolved)));
   assert.deepEqual(dependencies.filter(([, , before]) => !before), []);
   const writes = state.writes;
   const second = await applyAll(figma, plan);
