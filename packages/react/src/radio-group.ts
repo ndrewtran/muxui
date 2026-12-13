@@ -41,7 +41,7 @@ export type RadioGroupOwnProps<T extends string = string> = {
   value?: NoInfer<T> | null;
   /** The value of the radio that starts selected, when the group controls itself. null, like leaving it out, starts with no radio selected. */
   defaultValue?: NoInfer<T> | null;
-  /** Called with the value of the radio each time one is selected. A disabled or read-only group does not call it. */
+  /** Called with the value of the radio each time one is selected. A disabled or read-only group does not call it. A form reset returns the group to its starting value and reports it here, so a group that can start at null is called with null then, outside T: its handler should handle null. */
   onChange?: (value: T) => void;
   /** Disables the group and every radio in it. */
   disabled?: boolean;
