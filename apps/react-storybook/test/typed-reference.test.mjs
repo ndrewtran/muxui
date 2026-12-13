@@ -611,12 +611,12 @@ test('the Controls describe each prop with its member comment and its declared t
     const blocksOfFamily = storyApiBlocks({ export: record.family, api }).map((block) => ({
       member: block.member ?? null, root: block.part === 'root', hook: block.hook, block: block.api,
     }));
-    // Every non-never declaration of `name` in the owner's parts, and how a Control types it: the one declaration, or where
+    // Every declaration of `name` in the owner's parts that does not leave it out (`?: never` or `?: undefined`), and how a Control types it: the one declaration, or where
     // alternatives declare it differently the union of what they accept, written here from the declarations alone. A hook is no part of the component, so it declares nothing here.
     const declarations = (owner, name) => (owner.hook !== undefined ? [] : component.parts
       .filter(({ member }) => owner.root ? member === null || member === 'Root' : member === owner.member)
       .flatMap((part) => [...(part.members ?? []), ...(part.alternatives ?? []).flatMap((alternative) => alternative.members)]))
-      .filter((member) => member.name === name && member.never !== true);
+      .filter((member) => member.name === name && member.never !== true && !(member.optional === true && member.type === 'undefined'));
     const declaration = (owner, name) => declarations(owner, name)[0];
     const controlType = (owner, name) => {
       const all = declarations(owner, name);

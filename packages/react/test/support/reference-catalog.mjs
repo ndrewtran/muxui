@@ -170,7 +170,8 @@ export function crossCheckDerived({ files, components = DERIVED_API_COMPONENTS }
         const detail = part.propDetails[prop];
         const declared = everyMember(prop);
         if (declared.every((member) => member === undefined)) { problems.push(`${key}: no alternative of ${model.member ?? 'the callable'} declares it`); continue; }
-        const live = declared.filter((member) => member !== undefined && !member.never);
+        // An alternative that declares the prop `?: never`, or `?: undefined` (which takes an explicit undefined too), leaves it out.
+        const live = declared.filter((member) => member !== undefined && !member.never && !(member.optional && member.type === 'undefined'));
 
         // Requiredness: required only if every alternative declares it, without `?`.
         const required = declared.every((member) => member !== undefined && !member.optional);

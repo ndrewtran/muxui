@@ -50,9 +50,11 @@ void [withIcon, narrow, narrowWithoutIcon, narrowWithoutLabel, alwaysIconOnly, s
   square, trailingOnly, squareWithoutIcon, squareWithoutLabel, squareTrigger, textTriggerChevron, squareTriggerWithoutIcon,
   iconTriggerTrailing, iconButtonTrailing];
 
-// An app switches between the text form and square from its own breakpoint, with one element. This compiles only
-// without exactOptionalPropertyTypes: the text arm's iconOnly?: never refuses an explicit undefined.
+// An app switches between the text form and an icon-only one from its own breakpoint, with one element. The packed consumer in
+// catalog-examples-types.test.mjs compiles the same toggles with exactOptionalPropertyTypes.
 declare const compact: boolean;
 const toggledButton = <Button iconOnly={compact ? 'square' : undefined} icon={icon} trailingIcon={icon}>Sort</Button>;
+const toggledNarrowButton = <Button iconOnly={compact ? 'narrow' : undefined} icon={icon}>Share</Button>;
 const toggledTrigger = <Menu.Trigger iconOnly={compact ? 'square' : undefined} icon={icon} trailingIcon={icon}>Sort</Menu.Trigger>;
-void [toggledButton, toggledTrigger];
+const toggledNarrowTrigger = <Menu.Trigger iconOnly={compact ? 'narrow' : undefined} icon={icon}>Share</Menu.Trigger>;
+void [toggledButton, toggledNarrowButton, toggledTrigger, toggledNarrowTrigger];

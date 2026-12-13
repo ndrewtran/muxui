@@ -63,9 +63,10 @@ export interface ButtonProps extends Omit<ButtonOwnProps, 'iconOnly'>, Omit<Butt
 
 // An icon-only Button needs the icon it keeps and the label that names it. The arm requires both as
 // ReactNode, the type the API derives; Button refuses, when it renders, either one that renders nothing. Each arm
-// spells its own members, since a library that re-exports Button must name them through the package's exports.
+// spells its own members, since a library that re-exports Button must name them through the package's exports. The text
+// arm types iconOnly `undefined`, not `never`, so `iconOnly={compact ? 'square' : undefined}` compiles under exactOptionalPropertyTypes.
 type ButtonIconOnlyForms =
-  | { iconOnly?: never }
+  | { iconOnly?: undefined }
   | { iconOnly: 'narrow' | 'square'; icon: ReactNode; children: ReactNode };
 
 /** Button's own type: ButtonProps, with the icon-only forms. */

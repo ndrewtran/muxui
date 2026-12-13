@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeFlags, SyntaxKind, getTextOfJSDocComment, isAssignmentOperator } from 'typescript/unstable/ast';
-import { API, SignatureKind, SymbolFlags, isTypeReference } from 'typescript/unstable/sync';
+import { API, SignatureKind, SymbolFlags, TypeFlags, isTypeReference } from 'typescript/unstable/sync';
 
 export class ApiExtractionError extends Error {
   constructor(chain, message) {
@@ -536,6 +536,30 @@ function sameType(left, right) {
   if (!left.isUnionType() || !right.isUnionType()) return false;
   const [one, other] = [left.getTypes(), right.getTypes()];
   return one.length === other.length && one.every(({ id }) => other.some((candidate) => candidate.id === id));
+}
+
+const membersOf = (type) => (type.isUnionType() ? type.getTypes() : [type]);
+const withoutUndefined = (type) => membersOf(type).filter(({ flags }) => !(flags & TypeFlags.Undefined));
+
+/**
+ * Whether a union of arms gives an optional OwnProps member exactly its own type once the arms that leave it out are set aside.
+ * An arm leaves the member out when it declares it optional and `undefined` (`iconOnly?: undefined`), which, unlike
+ * `iconOnly?: never`, also takes an explicit undefined under exactOptionalPropertyTypes, so that `iconOnly={x ? 'square' :
+ * undefined}` picks an arm. The union's member then has an undefined that the owned optional member spells as its missing type,
+ * so the two are compared without either. Every other arm that declares the member must exclude undefined, so the union takes
+ * undefined only where the member is left out; anything else is a redeclaration.
+ */
+function sameWithAbsentArms(checker, propsType, prop, ownType, required) {
+  if (required || !propsType.isUnionType()) return false;
+  const declared = propsType.getTypes().flatMap((arm) => {
+    const member = checker.getPropertyOfType(arm, prop);
+    return member === undefined ? [] : [{ member, type: checker.getTypeOfSymbol(member) }];
+  });
+  const absent = ({ member, type }) => Boolean(member.flags & SymbolFlags.Optional) && !type.isUnionType() && Boolean(type.flags & TypeFlags.Undefined);
+  const present = declared.filter((arm) => !absent(arm));
+  if (present.length === declared.length || present.some(({ type }) => withoutUndefined(type).length !== membersOf(type).length)) return false;
+  const [accepted, own] = [present.flatMap(({ type }) => membersOf(type)), withoutUndefined(ownType)];
+  return accepted.every(({ id }) => own.some((candidate) => candidate.id === id)) && own.every(({ id }) => accepted.some((candidate) => candidate.id === id));
 }
 
 /**
@@ -1331,7 +1355,7 @@ function readDeclaredApi(makeReader, project, sourceFile, { exportName, ownName,
       const acceptedType = checker.getTypeOfSymbol(accepted);
       const redeclared = (reason) => new ApiExtractionError(`${label}.${prop}`, `the exported ${signature.name}'s props ${reason} ${prop} as ${shown(accepted, acceptedType)}; ${ownName}OwnProps declares ${shown(own, ownType)}${mentionsBinder ? ' (a member that mentions a type parameter is compared with each of OwnProps\'s replaced by the exported component\'s at the same position)' : ''}${mentionsBinder && signature.matches.outside() !== undefined ? `; ${signature.matches.outside()}` : ''}`);
       // A member that mentions a type parameter is the same type once each parameter is replaced by the signature's, by position.
-      const sameAsOwn = mentionsBinder ? signature.matches(ownType, acceptedType) : sameType(acceptedType, ownType);
+      const sameAsOwn = mentionsBinder ? signature.matches(ownType, acceptedType) : sameType(acceptedType, ownType) || sameWithAbsentArms(checker, signature.type, prop, ownType, required);
       const optionalityKept = Boolean(accepted.flags & SymbolFlags.Optional) === !required;
       if (!signature.widen.includes(prop)) {
         const overlap = signature === signatures[0] ? overlaps?.get(`${label}.${prop}`) : undefined;

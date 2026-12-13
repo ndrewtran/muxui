@@ -157,6 +157,50 @@ export const handled = <LightboxTrigger itemKey="one" onActivate={onRecord}>Open
     await writeFile(exactTsconfig, `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: { exactOptionalPropertyTypes: true }, include: ['exact-optional/*.tsx'] }, null, 2)}\n`);
     assert.deepEqual(tscDiagnostics({ tsc, config: exactTsconfig, directory: consumer }), [], 'a Lightbox trigger rejects an undefined className or style, or an onActivate handler on Record<string, unknown>, under exactOptionalPropertyTypes');
 
+    // An app switches Button and Menu.Trigger between the text form and an icon-only one from its own breakpoint, with one
+    // element: `iconOnly={compact ? 'square' : undefined}`. The text form takes an explicit undefined, so the toggle compiles
+    // with and without exactOptionalPropertyTypes, and each icon-only form keeps its requirements. (A `true` toggle does not
+    // compile in either setting: TypeScript matches `true` against both of the IconButton trigger's name arms, and the props
+    // cannot satisfy both.)
+    const toggleDirectory = join(consumer, 'icon-only-toggle');
+    await mkdir(toggleDirectory, { recursive: true });
+    await writeFile(join(toggleDirectory, 'toggle.tsx'), `import { Button, Menu } from '@muxui/react';
+
+declare const compact: boolean;
+declare const form: 'narrow' | 'square' | undefined;
+const icon = <svg aria-hidden="true" />;
+
+export const squareButton = <Button iconOnly={compact ? 'square' : undefined} icon={icon} trailingIcon={icon}>Sort</Button>;
+export const narrowButton = <Button iconOnly={compact ? 'narrow' : undefined} icon={icon}>Share</Button>;
+export const formButton = <Button iconOnly={form} icon={icon}>Share</Button>;
+export const textButton = <Button iconOnly={undefined}>Share</Button>;
+export const squareTrigger = <Menu.Trigger iconOnly={compact ? 'square' : undefined} icon={icon} trailingIcon={icon}>Sort</Menu.Trigger>;
+export const narrowTrigger = <Menu.Trigger iconOnly={compact ? 'narrow' : undefined} icon={icon}>Share</Menu.Trigger>;
+export const formTrigger = <Menu.Trigger iconOnly={form} icon={icon}>Share</Menu.Trigger>;
+export const textTrigger = <Menu.Trigger iconOnly={undefined}>Share</Menu.Trigger>;
+export const iconTrigger = <Menu.Trigger iconOnly aria-label="Sort">{icon}</Menu.Trigger>;
+
+// @ts-expect-error A square Button requires its icon.
+export const squareButtonWithoutIcon = <Button iconOnly={compact ? 'square' : undefined}>Sort</Button>;
+// @ts-expect-error A narrow Button requires the label that names it.
+export const narrowButtonWithoutLabel = <Button iconOnly={compact ? 'narrow' : undefined} icon={icon} aria-label="Share" />;
+// @ts-expect-error Button's icon-only forms are narrow and square.
+export const alwaysButton = <Button iconOnly={compact ? true : undefined} icon={icon}>Share</Button>;
+// @ts-expect-error A square Menu.Trigger requires its icon.
+export const squareTriggerWithoutIcon = <Menu.Trigger iconOnly={compact ? 'square' : undefined}>Sort</Menu.Trigger>;
+// @ts-expect-error An IconButton trigger requires its name.
+export const iconTriggerWithoutName = <Menu.Trigger iconOnly>{icon}</Menu.Trigger>;
+// @ts-expect-error An IconButton trigger's children are its icon; it takes no icon prop.
+export const iconTriggerIcon = <Menu.Trigger iconOnly aria-label="Sort" icon={icon}>{icon}</Menu.Trigger>;
+// @ts-expect-error An IconButton trigger takes no trailingIcon.
+export const iconTriggerTrailing = <Menu.Trigger iconOnly aria-label="Sort" trailingIcon={icon}>{icon}</Menu.Trigger>;
+`);
+    for (const exactOptionalPropertyTypes of [false, true]) {
+      const toggleTsconfig = join(consumer, `tsconfig.icon-only-toggle-${exactOptionalPropertyTypes}.json`);
+      await writeFile(toggleTsconfig, `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: { exactOptionalPropertyTypes }, include: ['icon-only-toggle/*.tsx'] }, null, 2)}\n`);
+      assert.deepEqual(tscDiagnostics({ tsc, config: toggleTsconfig, directory: consumer }), [], `Button and Menu.Trigger toggle iconOnly with undefined and keep each form's requirements (exactOptionalPropertyTypes ${exactOptionalPropertyTypes})`);
+    }
+
     // A consumer's `declare module 'react' { interface FormHTMLAttributes<T> { pending?: true } }` still constrains
     // PromptComposer's props where the composer owns the same name, as it did before the move: only the names the
     // composer replaces (children, dangerouslySetInnerHTML, and defaultValue, whose type it narrows) leave the form's

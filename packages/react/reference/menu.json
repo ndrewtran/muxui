@@ -221,7 +221,12 @@
           "alternatives": [
             {
               "members": [
-                { "name": "iconOnly", "optional": true, "never": true, "type": "never" },
+                {
+                  "name": "iconOnly",
+                  "optional": true,
+                  "explicitUndefined": true,
+                  "type": "undefined"
+                },
                 { "name": "icon", "optional": true, "type": "React.ReactNode" },
                 { "name": "trailingIcon", "optional": true, "type": "React.ReactNode" }
               ]
@@ -992,7 +997,7 @@
       "id": "menu#MenuTriggerForms",
       "name": "MenuTriggerForms",
       "module": "menu",
-      "text": "type MenuTriggerForms = {\n  iconOnly?: never;\n  icon?: React.ReactNode;\n  trailingIcon?: React.ReactNode;\n} | ({ iconOnly: true; icon?: never; trailingIcon?: never } & ({ 'aria-label': string; 'aria-labelledby'?: string } | { 'aria-label'?: string; 'aria-labelledby': string })) | {\n  iconOnly: 'narrow' | 'square';\n  icon: React.ReactNode;\n  trailingIcon?: React.ReactNode;\n  children: React.ReactNode;\n};"
+      "text": "type MenuTriggerForms = {\n  iconOnly?: undefined;\n  icon?: React.ReactNode;\n  trailingIcon?: React.ReactNode;\n} | ({ iconOnly: true; icon?: never; trailingIcon?: never } & ({ 'aria-label': string; 'aria-labelledby'?: string } | { 'aria-label'?: string; 'aria-labelledby': string })) | {\n  iconOnly: 'narrow' | 'square';\n  icon: React.ReactNode;\n  trailingIcon?: React.ReactNode;\n  children: React.ReactNode;\n};"
     },
     {
       "id": "menu#MenuTriggerOwnProps",
