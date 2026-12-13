@@ -380,8 +380,21 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       if (!menuOpen) opener.current = null;
       else if (!document.activeElement?.closest('.muxui-menu__popup')) opener.current = document.activeElement;
     }, [menuOpen]);
+    // React Aria moves focus into a menu only as its list mounts, and a menu opened again while it exits keeps the list it
+    // is leaving with, so focus stayed outside it (on the page, once the modal popup makes the rest inert). Each opening of
+    // a list that has closed mounts a new one.
+    const [opening, setOpening] = React.useState(0);
+    const closedRef = React.useRef(false);
+    useMenuLayoutEffect(() => {
+      if (!menuOpen) closedRef.current = true;
+      else if (closedRef.current) {
+        closedRef.current = false;
+        setOpening((count) => count + 1);
+      }
+    }, [menuOpen]);
     const menu = React.createElement(AriaMenu<NormalizedItem>, {
       ...props,
+      key: opening,
       // The list's own Tab handling moves focus back into the list, so the handler must run after it, which `render` allows.
       // React Aria's MenuTrigger provides both the popover's trigger and the menu's state for as long as the popover reports one.
       render: popup?.trigger === 'MenuTrigger' ? (domProps) => React.createElement('div', {
