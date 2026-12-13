@@ -54,6 +54,26 @@ function WrongSetter() {
 }
 void WrongSetter;
 
+// null clears a controlled group, as React Aria's value does, with the union explicit, inferred from the handler, or plain
+// string; a state that starts empty feeds the group directly. defaultValue takes null too. onChange still sees only T.
+function Cleared() {
+  const [density, setDensity] = useState<Density | null>(null);
+  const choose = (next: Density) => setDensity(next);
+  return (
+    <>
+      <RadioGroup<Density> label="Density" options={densityOptions} value={density} onChange={setDensity} />
+      <RadioGroup label="Density" options={densityOptions} value={null} onChange={choose} />
+      <RadioGroup label="Density" options={densityOptions} value={null} defaultValue={null} onChange={(next) => { const plain: string = next; void plain; }} />
+    </>
+  );
+}
+void Cleared;
+const clearedProps: RadioGroupProps<Density> = { 'aria-label': 'Density', value: null, onChange: (next) => { const chosen: Density = next; void chosen; } };
+void clearedProps;
+// @ts-expect-error onChange is called with a value, never null, so a handler for null alone does not fit.
+const nullHandler = <RadioGroup aria-label="Density" value={null} onChange={(next: null) => { void next; }} />;
+void nullHandler;
+
 // Plain string callers compile unchanged, and the props type defaults to string.
 function Plain() {
   const [plan, setPlan] = useState('basic');

@@ -96,6 +96,15 @@ async function assertAlignedNow(page, id, message) {
   assert.equal(aligned, true, message);
 }
 
+// No radio is checked or marked selected, and the group draws no dot.
+async function assertCleared(page, id, message) {
+  await page.waitForFunction((groupId) => document.querySelector(`#${groupId} .muxui-radio-group__motion-dot`) === null, id);
+  assert.deepEqual(await page.locator(`#${id}`).evaluate((node) => ({
+    checked: node.querySelectorAll('input[type="radio"]:checked').length,
+    selected: node.querySelectorAll('[data-muxui-state-selected], [data-selected]').length,
+  })), { checked: 0, selected: 0 }, message);
+}
+
 async function waitForReducedDot(page, id) {
   await page.waitForFunction((groupId) => {
     const dot = document.querySelector(`#${groupId} .muxui-radio-group__motion-dot`);
@@ -127,8 +136,9 @@ test('RadioGroup Motion moves one scoped dot while preserving RAC state and redu
     await page.waitForFunction(() => document.documentElement.dataset.muxuiRadioHydrated === 'true');
     await awaitFontsAndFrames(page);
     assert.deepEqual(errors, []);
-    assert.equal(await page.locator('[role="radiogroup"]').count(), 6);
-    assert.equal(await page.locator('.muxui-radio-group__motion-dot').count(), 6);
+    assert.equal(await page.locator('[role="radiogroup"]').count(), 7);
+    assert.equal(await page.locator('.muxui-radio-group__motion-dot').count(), 6, 'the group that starts at null draws no dot');
+    await assertCleared(page, 'cleared', 'a controlled null selects no radio');
     assert.equal(await group(page, 'compound').locator('.muxui-radio-group__motion-dot').count(), 1, 'compound RadioField gets the same travelling dot');
 
     const controlledBefore = await center(group(page, 'controlled').locator('.muxui-radio-group__motion-dot'));
@@ -156,6 +166,15 @@ test('RadioGroup Motion moves one scoped dot while preserving RAC state and redu
     await waitForAlignment(page, 'uncontrolled');
     assert.equal(await page.locator('#uncontrolled input[type="radio"]:checked').inputValue(), 'two');
     assert.equal(await page.locator('.muxui-radio-group__motion-dot').count(), 6, 'groups keep independent dot instances');
+
+    // A value set back to null clears the selection and its dot, and a later value selects again.
+    await activate(page, 'cleared', 'two');
+    await waitForAlignment(page, 'cleared');
+    await page.evaluate(() => window.__muxuiRadioProof.setCleared(null));
+    await assertCleared(page, 'cleared', 'a controlled value set back to null clears the selection');
+    await page.evaluate(() => window.__muxuiRadioProof.setCleared('four'));
+    await waitForAlignment(page, 'cleared');
+    assert.equal(await page.locator('#cleared input[type="radio"]:checked').inputValue(), 'four');
 
     const keyboard = group(page, 'keyboard');
     await input(page, 'keyboard', 'one').focus();
