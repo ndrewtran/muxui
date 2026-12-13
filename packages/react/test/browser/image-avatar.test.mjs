@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { inflateSync } from 'node:zlib';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
@@ -230,7 +231,11 @@ async function loadRecoverHydrate(engine) {
     const noScript = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 900, height: 900 } });
     const staticPage = await noScript.newPage();
     await staticPage.goto(`${url}/image-avatar.html`, { waitUntil: 'domcontentloaded' });
-    await staticPage.waitForFunction(() => document.querySelector('#cached-avatar img')?.complete);
+    // Firefox runs no page.waitForFunction predicate with JavaScript off, so Node polls the image through the locator.
+    const staticImage = staticPage.locator('#cached-avatar img');
+    for (const start = Date.now(); !(await staticImage.evaluate((node) => node.complete)); await delay(50)) {
+      assert.ok(Date.now() - start < 10_000, 'the cached avatar image completes without JavaScript');
+    }
     assert.equal(await staticPage.locator('#cached-avatar').getAttribute('data-muxui-image-state'), 'loading');
     assert.deepEqual(await avatarPaint(staticPage, '#cached-avatar', black), { image: 'block', fallback: 'grid', drawn: 'image' });
     await noScript.close();

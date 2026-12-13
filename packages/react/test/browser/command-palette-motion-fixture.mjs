@@ -136,6 +136,13 @@ export async function withMotion(engine, run) {
       return { opened, closed: await closing.stop(), rest };
     };
 
+    // A GPU-less engine (CI's Linux WebKit) compiles its software renderer's shaders on its first blurred draw and
+    // freezes long enough to swallow the slowed motion, so one unmeasured cycle pays for that first. Its page errors
+    // count like any other page's.
+    const warmUp = await open('translucent&scrim');
+    await cycle(warmUp);
+    await warmUp.close();
+
     await run({ open, cycle });
     assert.deepEqual(errors, []);
   } finally {

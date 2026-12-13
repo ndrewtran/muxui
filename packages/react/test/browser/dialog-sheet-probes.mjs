@@ -346,7 +346,12 @@ export const readClose = (page, radius) => withDeadline(page.evaluate(async (val
 
 // The circle's fill and transition, read once its fill has settled on `colour` when one is given.
 export const circleFill = async (page, colour) => {
-  if (colour) await page.waitForFunction((expected) => getComputedStyle(document.querySelector('.muxui-dialog__close .muxui-icon-button__icon')).backgroundColor === expected, colour);
+  if (colour) {
+    await page.waitForFunction((expected) => {
+      const icon = document.querySelector('.muxui-dialog__close .muxui-icon-button__icon');
+      return Boolean(icon) && getComputedStyle(icon).backgroundColor === expected;
+    }, colour);
+  }
   return page.locator('.muxui-dialog__close .muxui-icon-button__icon').evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, transition: getComputedStyle(node).transitionDuration }));
 };
 

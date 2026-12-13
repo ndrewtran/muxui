@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { CONSUMER_NODE, FIGMA_CHROME_FILES, FIGMA_CHROME_IN_CI, JOB_SHAPES, LIMITS, MATRIX_CAP, SKIPPED_TEST_FILES, ciJobNames, ciJobs, ciMatrices, discoverTasks, localLimitMs, readMarkers, repositoryRoot, trackedFiles, withoutGitRedirects } from '../src/ci-jobs.mjs';
 import {
-  addProofCommit, clearStaleLock, flagProblem, heaviestFirst, needsEveryEngine, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
+  addProofCommit, clearStaleLock, flagProblem, headlessShell, heaviestFirst, needsEveryEngine, passedScope, proofCovers, proveScope, readChanges, recordPass, requireCommittedRunner, resetRunTree, runTask, runTasks, runTreeDir,
   scopeLine, selectionInputs, selectionMisses, takeLock, verifiedTrailer,
 } from '../src/run-ci.mjs';
 
@@ -744,4 +744,13 @@ test('the local pool starts the Figma Chrome chain before every other task', () 
   assert.ok(chain > 0);
   assert.deepEqual([...new Set(ordered.slice(0, chain))], ['figma chrome']);
   assert.equal(ordered[chain], 'storybook');
+});
+
+test('the local run takes the headless shell build the pinned driver names, else the newest cached one', (t) => {
+  const cache = scratch(t);
+  const shell = (build) => join(cache, `chromium_headless_shell-${build}`, `chrome-headless-shell-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}`, 'chrome-headless-shell');
+  for (const build of ['1248', '1259']) write(cache, shell(build).slice(cache.length + 1), '');
+  assert.equal(headlessShell(cache, '1248'), shell('1248'));
+  assert.equal(headlessShell(cache, '1300'), shell('1259'));
+  assert.equal(headlessShell(join(cache, 'missing'), '1248'), undefined);
 });

@@ -530,13 +530,23 @@ for (const engine of browserEngines()) {
         near(row.bottom, row.paddingBottom, 'an arrow key past the fold leaves the bottom padding under the row');
       });
 
-      // Shots of the Input's end, where the browser draws its cancel button, with a query: as it is, and with the native
-      // cancel button forced on and forced off, which differ, so the comparison can see the button. The clip leaves out
-      // the leading search icon, whose edges can render a shade apart between two shots.
+      // Shots of the end of the Input's content box, where the browser draws its cancel button, with a query: as it is,
+      // and with the native cancel button forced on and forced off, which differ, so the comparison can see the button.
+      // The clip leaves out the leading search icon and the field's border and rounded corners, whose edges can render a
+      // shade apart between two shots.
       const cancelShots = async (page, field) => {
         await field.fill('Item');
-        const box = await field.boundingBox();
-        const clip = { x: box.x + box.width - 48, y: box.y, width: 48, height: box.height };
+        const content = await field.evaluate((node) => {
+          const style = getComputedStyle(node);
+          const box = node.getBoundingClientRect();
+          const px = (name) => Number.parseFloat(style[name]);
+          return {
+            right: box.right - px('borderRightWidth') - px('paddingRight'),
+            top: box.top + px('borderTopWidth') + px('paddingTop'),
+            bottom: box.bottom - px('borderBottomWidth') - px('paddingBottom'),
+          };
+        });
+        const clip = { x: content.right - 36, y: content.top, width: 36, height: content.bottom - content.top };
         const shot = () => page.screenshot({ clip, animations: 'disabled', caret: 'hide' });
         const pseudo = '.muxui-command-palette__input::-webkit-search-cancel-button';
         const resting = await shot();

@@ -84,7 +84,7 @@ jobs:
       - name: Job matrices
         id: matrix
         env:
-          WEBKIT_CONTAINER: '{"image":"mcr.microsoft.com/playwright:v1.64.1-noble","options":"--user 1001 --init"}'
+          WEBKIT_CONTAINER: '{"image":"mcr.microsoft.com/playwright:v1.66.0-noble","options":"--user 1001 --init"}'
         run: |
           set -o pipefail
           node tooling/audits/repository-policy/src/ci-jobs.mjs matrix | node -e '
