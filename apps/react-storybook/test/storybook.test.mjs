@@ -2460,12 +2460,13 @@ async function renderAnatomyHosts(family, hosts) {
 test('two Anatomy hosts on one page each count their own elements and the overlays they render', async () => {
   const button = await renderAnatomyHosts('Button', 2);
   assert.equal(button.hosts.length, 2);
-  // Each host holds three state rows and the narrow Button with an icon that shows the icon and text parts.
+  // Each host holds three state rows and the narrow Button with icons that shows the icon, text and trailing icon parts.
   assert.equal(button.documentWide['.muxui-button'], 8, 'the page holds eight Buttons, four in each host');
   for (const host of button.hosts) {
     assert.equal(host['.muxui-button'], '4', 'a host counts its own four roots');
     assert.equal(host['.muxui-button__label'], '4', 'and its own four labels');
     assert.equal(host['.muxui-button__icon'], '1', 'and its own icon part');
+    assert.equal(host['.muxui-button__trailing-icon'], '1', 'and its own trailing icon part');
   }
   // Select renders its popup, list and options in a portal. The portal is its host's, however many hosts share the page.
   const [solo] = (await renderAnatomyHosts('Select', 1)).hosts;

@@ -625,8 +625,8 @@ test('values and defaults come from the declared type, named references resolve,
   // A prop with no declared literal type falls back to the stylesheet\'s values and has no default.
   assert.deepEqual([row('code-block', 'wrap').values, row('code-block', 'wrap').default], [[], undefined]);
   assert.equal(row('code-block', 'wrap').note, 'Prop wrap. The value is the prop value.');
-  // A kebab-case attribute reflects its camelCase prop, and a single literal is its one value.
-  assert.deepEqual([row('button', 'icon-only').values, row('button', 'icon-only').note], [['narrow'], 'Prop iconOnly: narrow.']);
+  // A kebab-case attribute reflects its camelCase prop.
+  assert.deepEqual([row('button', 'icon-only').values, row('button', 'icon-only').note], [['narrow', 'square'], 'Prop iconOnly: narrow, square.']);
   for (const { slug, row: candidate } of allRows(reflectedRowsOf)) {
     const api = records.get(slug).bindings['web.react'].api;
     const prop = propOfAttribute(candidate.hook);
