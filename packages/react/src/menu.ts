@@ -72,7 +72,7 @@ export type MenuTriggerOwnProps = {
   size?: ButtonSize;
   /** Button's icon, shown before the label. A narrow icon-only trigger requires it. */
   icon?: ReactNode;
-  /** `true` renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`. `narrow` renders Button's narrow icon-only form: the icon and the label children at every width, with the label hidden visually below the library's width breakpoint, where it stays the name. */
+  /** `true` renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`. `narrow` renders Button's narrow icon-only form: the icon and the label children, with the label hidden visually on a viewport 30rem wide or narrower, where it stays the name. Leave it out for a text trigger. */
   iconOnly?: true | 'narrow';
   /** Called when the user activates the trigger, before the menu opens or closes. It is not called while the trigger is disabled. */
   onActivate?: (event: ButtonActivationEvent) => void;
@@ -316,7 +316,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
     const buttonProps = { ...props, ref, disabled: effectiveDisabled, pending, size, onActivate, className: classNames('muxui-menu__trigger', className) };
     // IconButton checks the name the icon-only arm of the props requires, and falls back to its own ghost variant.
     if (iconOnly === true) return React.createElement(IconButton, { ...buttonProps, variant } as IconButtonProps, children);
-    // A narrow trigger is a text trigger that Button squares below the breakpoint, so it keeps the text trigger's neutral default.
+    // A narrow trigger is a text trigger that Button squares on a narrow viewport, so it keeps the text trigger's neutral default.
     // Button checks the icon and label it requires.
     return React.createElement(Button, { ...buttonProps, icon, iconOnly, variant: variant === undefined ? 'neutral' : variant } as React.ComponentProps<typeof Button>, children);
   });

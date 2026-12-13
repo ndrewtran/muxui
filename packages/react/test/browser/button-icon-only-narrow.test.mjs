@@ -16,10 +16,12 @@ import { Menu, Toolbar } from '/src/collections.mjs';
 
 const h = React.createElement;
 // Lucide's share icon carries width and height 24, which the icon part must override at every size.
+// Its title is hidden with it, and must never reach the name: a hidden element read through aria-labelledby reads all of it.
 const icon = () => h('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' },
+  h('title', null, 'Star'),
   h('circle', { cx: 18, cy: 5, r: 3 }), h('circle', { cx: 6, cy: 12, r: 3 }), h('circle', { cx: 18, cy: 19, r: 3 }));
 const row = (key, ...children) => h('div', { key, style: { display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 } }, ...children);
-const rows = ['md', 'sm'].map((size) => row(size,
+const rows = ['md', 'sm', 'lg'].map((size) => row(size,
   h(Button, { id: 'plain-' + size, variant: 'neutral', size }, icon(), 'Share'),
   h(Button, { id: 'narrow-' + size, variant: 'neutral', size, iconOnly: 'narrow', icon: icon() }, 'Share'),
   h(Button, { id: 'pending-' + size, variant: 'neutral', size, iconOnly: 'narrow', icon: icon(), pending: true }, 'Share'),
@@ -32,6 +34,11 @@ rows.push(row('menu', h(Menu.Root, null,
 rows.push(row('toolbar', h(Toolbar, { 'aria-label': 'Editing' },
   h(Button, { id: 'toolbar-button', iconOnly: 'narrow', icon: icon() }, 'Share'),
   h(Menu.Root, null, h(Menu.Trigger, { id: 'toolbar-trigger', size: 'sm', iconOnly: 'narrow', icon: icon() }, 'Share'),
+    h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link')))))));
+// A vertical Toolbar sets its Buttons' width to auto.
+rows.push(row('vertical', h(Toolbar, { 'aria-label': 'Tools', orientation: 'vertical' },
+  h(Button, { id: 'vertical-button', iconOnly: 'narrow', icon: icon() }, 'Share'),
+  h(Menu.Root, null, h(Menu.Trigger, { id: 'vertical-trigger', iconOnly: 'narrow', icon: icon() }, 'Share'),
     h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link')))))));
 createRoot(document.getElementById('root')).render(h('div', { id: 'ready' }, rows));
 `;
@@ -66,7 +73,7 @@ const measure = (locator) => locator.evaluate((node) => {
   };
 });
 
-const SIZES = { md: { box: 36, icon: 20 }, sm: { box: 32, icon: 16 } };
+const SIZES = { md: { box: 36, icon: 20 }, sm: { box: 32, icon: 16 }, lg: { box: 40, icon: 20 } };
 
 for (const engine of browserEngines()) {
   test(`Button and Menu.Trigger iconOnly="narrow" in ${engine}`, { timeout: 120_000 }, async (t) => {
@@ -136,7 +143,7 @@ for (const engine of browserEngines()) {
           assert.equal(trigger.background, (await measure(tab.locator('#plain-md'))).background, 'Menu.Trigger defaults to neutral');
           assert.equal(await accessibleName('trigger'), 'Share');
           // A Toolbar's compact rules keep the square and the icon size.
-          for (const [id, { box, icon }] of [['toolbar-button', SIZES.md], ['toolbar-trigger', SIZES.sm]]) {
+          for (const [id, { box, icon }] of [['toolbar-button', SIZES.md], ['toolbar-trigger', SIZES.sm], ['vertical-button', SIZES.md], ['vertical-trigger', SIZES.md]]) {
             const inToolbar = await measure(tab.locator(`#${id}`));
             t.diagnostic(`${id} at ${width}: box ${inToolbar.box.join(' x ')}, icon ${inToolbar.icon.join(' x ')}`);
             assert.deepEqual(inToolbar.svg, [icon, icon], `${id}: the icon size`);

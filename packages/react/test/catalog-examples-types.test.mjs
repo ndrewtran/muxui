@@ -9,7 +9,7 @@ import { DERIVED_API_COMPONENTS, extractionComponent } from '../api-extraction/d
 import { extractApis } from '../api-extraction/extract.mjs';
 import { flatModuleName } from '../src/flat-modules.mjs';
 import { runChild } from './support/child-process.mjs';
-import { augmentationReach, indexSignatureCompatible, lostAugmentationReach, tscDiagnostics, typeScript7Tsc } from './support/declaration-surface.mjs';
+import { augmentationReach, indexSignatureCompatible, lostAugmentationReach, runTsc, tscDiagnostics, typeScript7Tsc } from './support/declaration-surface.mjs';
 import { guardedPrefixes } from './support/styling-inventory.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
@@ -183,6 +183,26 @@ export const rejected = <PromptComposer pending={false} />;
       await writeFile(hostTsconfig, `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: { exactOptionalPropertyTypes }, include: ['host-augmentation/*.tsx'] }, null, 2)}\n`);
       assert.deepEqual(tscDiagnostics({ tsc, config: hostTsconfig, directory: consumer }), [], `a consumer's augmentation of React's FormHTMLAttributes still constrains PromptComposer's pending (exactOptionalPropertyTypes ${exactOptionalPropertyTypes})`);
     }
+
+    // A library that re-exports a component writes its type into its own declarations, so every type the component's
+    // props name must be one the package exports.
+    const reExportDirectory = join(consumer, 're-export');
+    await mkdir(reExportDirectory, { recursive: true });
+    // As an ES module, where TypeScript reports a type it cannot name through the package's exports.
+    await writeFile(join(reExportDirectory, 'package.json'), '{ "type": "module" }\n');
+    await writeFile(join(reExportDirectory, 'library.tsx'), `import { Button, IconButton, Menu } from '@muxui/react';
+
+export const LibraryButton = Button;
+export const LibraryIconButton = IconButton;
+export const LibraryMenu = Menu;
+export const LibraryMenuTrigger = Menu.Trigger;
+`);
+    const reExportTsconfig = join(consumer, 'tsconfig.re-export.json');
+    await writeFile(reExportTsconfig, `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: { noEmit: false, declaration: true, emitDeclarationOnly: true, rootDir: 're-export', outDir: 're-export-out' }, include: ['re-export/*.tsx'] }, null, 2)}\n`);
+    // Declaration errors are reported only when declarations are emitted, so this compile overrides runTsc's --noEmit.
+    const reExport = runTsc({ tsc, config: reExportTsconfig, directory: consumer, args: ['--noEmit', 'false'] });
+    assert.equal(reExport.stdout.trim(), '', 'a library with declarations on can re-export Button, IconButton and Menu');
+    assert.equal(reExport.status, 0);
 
     // TextEditor's selection and request callbacks declare their members as methods, which compare their parameters
     // bivariantly where a function property does not (strictFunctionTypes). A consumer's narrower function is assigned

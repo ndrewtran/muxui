@@ -30,13 +30,17 @@ test('Button puts its icon and label in their own parts, and keeps a plain label
   }
 });
 
-test('a pending narrow Button is still named by its label', () => {
+test('a pending narrow Button is named by its text part alone, not the icon beside it', () => {
   const button = render(h(Button, { icon, iconOnly: 'narrow', pending: true }, 'Share'));
-  const label = button.querySelector('.muxui-button__label');
-  assert.equal(button.getAttribute('aria-labelledby'), label.id);
-  // The label it names the Button with holds the hidden icon and the text part.
-  assert.equal(label.querySelector('.muxui-button__text').textContent, 'Share');
-  assert.equal(label.textContent, 'Share');
+  const text = button.querySelector('.muxui-button__text');
+  assert.equal(button.getAttribute('aria-labelledby'), text.id);
+  assert.equal(text.textContent, 'Share');
+  assert.equal(button.querySelector('.muxui-button__label').hasAttribute('id'), false);
+});
+
+test('an icon with no label renders no empty text part, so the icon centres', () => {
+  const button = render(h(Button, { icon, 'aria-label': 'Add' }));
+  assert.deepEqual([...button.querySelector('.muxui-button__label').children].map((part) => part.className), ['muxui-button__icon']);
 });
 
 test('Button iconOnly="narrow" requires an icon and a label that render something, and refuses an inline pending label', () => {

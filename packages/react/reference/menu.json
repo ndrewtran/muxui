@@ -1036,7 +1036,7 @@
           "optional": true,
           "type": "true | 'narrow'",
           "values": [true, "narrow"],
-          "doc": "`true` renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`. `narrow` renders Button's narrow icon-only form: the icon and the label children at every width, with the label hidden visually below the library's width breakpoint, where it stays the name."
+          "doc": "`true` renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`. `narrow` renders Button's narrow icon-only form: the icon and the label children, with the label hidden visually on a viewport 30rem wide or narrower, where it stays the name. Leave it out for a text trigger."
         },
         {
           "name": "onActivate",

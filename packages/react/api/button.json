@@ -91,7 +91,7 @@
         "enum": [
           "narrow"
         ],
-        "description": "`narrow` hides the label visually at the library's width breakpoint (`max-width: 30rem`), leaving the icon in a square the size of an IconButton. The label stays the accessible name. Requires `icon` and label children, and refuses `showTextWhileLoading`."
+        "description": "`narrow` hides the label visually on a viewport 30rem wide or narrower, the library's width breakpoint, leaving the icon in a square the size of an IconButton. The label stays the accessible name, so do not add an `aria-label`. Requires `icon` and label children, and refuses `showTextWhileLoading`."
       }
     },
     "eventDetails": {

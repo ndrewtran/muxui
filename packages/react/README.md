@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:e32462077239492ee3c509b6990fc8fdf294c2ed1088b542f446f0ffd617456b -->
+<!-- @generated-content-sha256: sha256:fb9b2bd61a2393e69c6b659bb5526b2b9db8ebadb3517165d8101c0d8514b0d9 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -273,7 +273,7 @@ These contracts are projected from the component bindings in the canonical catal
 
 - Existing Menu items render a named action list, and the standalone Menu takes the props of Menu.List. Menu.Root, Trigger, Popup, List, Item, Submenu, Section, Header, and Separator compose a triggered or nested menu without upstream imports.
 - Menu.Root supports open, defaultOpen, and onOpenChange. Root disabled state disables its trigger and all items; a child disabled=false cannot enable a disabled ancestor.
-- Menu.Trigger renders as a Button and takes its variant, size, and pending; left unset, a text trigger is neutral. With iconOnly set to true it renders as an IconButton: its children are the icon, it is square at every size and ghost unless given a variant, and it requires a non-empty aria-label or aria-labelledby. With iconOnly="narrow" it renders Button's narrow icon-only form: it requires icon and label children and no aria-label, shows the icon and label on a wide page and a square of IconButton's size below max-width 30rem, in its variant, neutral unless given one, and is named by its label at every width, with no tooltip. A text trigger may also lead with an icon. A pending trigger stays focusable and does not open the menu.
+- Menu.Trigger renders as a Button and takes its variant, size, and pending; left unset, a text trigger is neutral. With iconOnly set to true it renders as an IconButton: its children are the icon, it is square at every size and ghost unless given a variant, and it requires a non-empty aria-label or aria-labelledby. With iconOnly="narrow" it renders Button's narrow icon-only form: it requires icon and label children and needs no aria-label, so do not add one; it shows the icon and label on a wide page and a square of IconButton's size on a viewport 30rem wide or narrower, in its variant, neutral unless given one, and is named by its label at every width, with no tooltip. iconOnly takes true or "narrow"; leave it out for a text trigger, which may also lead with an icon. A pending trigger stays focusable and does not open the menu.
 - Arrow keys and typeahead navigate enabled items. Submenus open after the configured hover delay or the direction-aware forward arrow; the backward arrow returns to the parent item. Escape or selection closes the menu and restores trigger focus.
 - Tab or Shift+Tab closes the menu and any open submenu and moves focus on from the trigger by the browser's own tab order.
 - Without a Menu.Trigger, Tab or Shift+Tab moves focus on from the control that opened the menu, else from the popup's anchor.
@@ -587,7 +587,7 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `content`, `title`, `descr
 - Variant and size select finite visual recipes
 - showTextWhileLoading keeps the pending label visible beside its spinner
 - icon renders an icon before the label: the label then holds the icon part, which takes the size recipe's icon size at every width whatever the icon's own width and height, and the text part, which holds the children
-- iconOnly="narrow" requires icon and label children that render something, and refuses showTextWhileLoading. At the library's width breakpoint, max-width 30rem, the label text is clipped visually, never removed, and the Button squares to IconButton's size for its size in its own variant; width alone decides, not pointer type. Wider, it shows the icon and label. It carries data-muxui-icon-only="narrow"
+- iconOnly="narrow" requires icon and label children that render something, and refuses showTextWhileLoading. On a viewport 30rem wide or narrower, the library's width breakpoint, the label text is clipped visually, never removed, and the Button squares to IconButton's size for its size in its own variant; width alone decides, not pointer type. Wider, it shows the icon and label. It carries data-muxui-icon-only="narrow"
 - The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate.
 
 Public parts: `root`, `label`, `icon`, `text`.

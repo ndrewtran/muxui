@@ -1224,23 +1224,26 @@
    size recipes. */
 @media (max-width: 30rem) {
   .muxui-button[data-muxui-icon-only='narrow'][data-muxui-size] {
+    --muxui-button-narrow-size: var(--muxui-component-button-min-height, var(--muxui-control-size-md));
     flex: none;
-    inline-size: var(--muxui-component-button-min-height, var(--muxui-control-size-md));
-    block-size: var(--muxui-component-button-min-height, var(--muxui-control-size-md));
-    min-block-size: var(--muxui-component-button-min-height, var(--muxui-control-size-md));
+    inline-size: var(--muxui-button-narrow-size);
+    block-size: var(--muxui-button-narrow-size);
+    min-block-size: var(--muxui-button-narrow-size);
     padding-inline: 0;
   }
 
   .muxui-button[data-muxui-icon-only='narrow'][data-muxui-size='sm'] {
-    inline-size: var(--muxui-control-size-sm);
-    block-size: var(--muxui-control-size-sm);
-    min-block-size: var(--muxui-control-size-sm);
+    --muxui-button-narrow-size: var(--muxui-control-size-sm);
   }
 
   .muxui-button[data-muxui-icon-only='narrow'][data-muxui-size='lg'] {
-    inline-size: var(--muxui-control-size-lg);
-    block-size: var(--muxui-control-size-lg);
-    min-block-size: var(--muxui-control-size-lg);
+    --muxui-button-narrow-size: var(--muxui-control-size-lg);
+  }
+
+  /* A vertical Toolbar sets its Buttons' width to auto at the specificity above, later in the sheet. */
+  .muxui-toolbar[aria-orientation='vertical'] > .muxui-button[data-muxui-icon-only='narrow'],
+  .muxui-toolbar[aria-orientation='vertical'] > :where(.muxui-menu__root) > .muxui-button[data-muxui-icon-only='narrow'] {
+    inline-size: var(--muxui-button-narrow-size);
   }
 
   /* Clipped, never display: none, so the text stays the accessible name. Absolute position also
