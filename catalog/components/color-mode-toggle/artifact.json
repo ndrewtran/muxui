@@ -18,8 +18,6 @@
     "root"
   ],
   "states": [
-    "light",
-    "dark",
     "disabled",
     "focused"
   ],

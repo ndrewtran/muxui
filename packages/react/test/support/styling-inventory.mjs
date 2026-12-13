@@ -64,7 +64,7 @@ export function stateFailures(catalogStates, classification) {
     if (kind === 'enum' && !enumeratedStates[target[0]]?.includes(target[1])) failures.push(`${name} names ${target.join('=')}, which is not an enumerated state value`);
     if (kind === 'status' && !target[0]) failures.push(`${name} is a status without the attribute it names`);
     if (kind === 'unresolved' && !(target[0] && target[1])) failures.push(`${name} is unresolved without a reason and a PR`);
-    if (!['state', 'enum', 'prop', 'status', 'environment', 'derived', 'unresolved'].includes(kind)) failures.push(`${name} has unknown kind ${kind}`);
+    if (!['state', 'enum', 'prop', 'status', 'derived', 'unresolved'].includes(kind)) failures.push(`${name} has unknown kind ${kind}`);
   }
   return failures;
 }

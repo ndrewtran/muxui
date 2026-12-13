@@ -624,9 +624,6 @@ function stateIsSupported(binding, state, family) {
       return family === 'Avatar' || family === 'Image';
     case 'mixed':
       return family === 'DataDiff';
-    case 'diff':
-    case 'wrap':
-      return family === 'CodeBlock';
     case 'idle':
     case 'visible':
       return true;
@@ -681,36 +678,11 @@ function stateIsSupported(binding, state, family) {
     case 'zero':
     case 'partial':
       return family === 'ProgressCircle' && props.has('value');
-    case 'sm':
-    case 'md':
-    case 'lg':
-      return (family === 'ProgressCircle' || family === 'Avatar') && props.has('size');
-    case 'elevated':
-    case 'outlined':
-      return family === 'Card' && props.has('variant');
-    case 'inverse':
-    case 'background':
-      return family === 'HeaderNav' && props.has('variant');
-    case 'sheet':
-      return family === 'Dialog' && props.has('presentation');
-    case 'inline':
-    case 'below':
-      return props.has('tagPlacement');
     case 'tagfocused':
       // StateVariant focuses the first tag after mount.
       return family === 'InputTags';
-    case 'external':
-      return props.has('external');
-    case 'radiussm':
-    case 'radiusmd':
-    case 'radiuslg':
-    case 'radiusfull':
-      return family === 'Image' && props.has('radius');
-    case 'light':
-    case 'dark':
-      return family === 'ColorModeToggle' && props.has('mode');
     case 'filled':
-      return family === 'SearchField' && props.has('value') || family === 'Card' && props.has('variant');
+      return family === 'SearchField' && props.has('value');
     case 'empty':
       return props.has('items') || props.has('rows') || family === 'SearchField' && props.has('value');
     case 'placement':
@@ -719,8 +691,6 @@ function stateIsSupported(binding, state, family) {
       return props.has('orientation');
     case 'horizontal':
       return props.has('orientation');
-    case 'timed':
-      return props.has('duration');
     case 'current':
       return props.has('current') || family === 'Breadcrumbs' && props.has('items');
     case 'removable':
@@ -790,12 +760,6 @@ function applyStateArgs(args, binding, state, family, preserveExplicit = false) 
     case 'mixed':
       if (family === 'DataDiff') args.defaultSelectedIds = ['added'];
       break;
-    case 'diff':
-      if (family === 'CodeBlock') args.mode = 'diff';
-      break;
-    case 'wrap':
-      if (family === 'CodeBlock') args.wrap = true;
-      break;
     case 'indeterminate':
       if (props.has('indeterminate')) args.indeterminate = true;
       else if (family === 'ProgressBar' && props.has('value')) args.value = undefined;
@@ -853,45 +817,8 @@ function applyStateArgs(args, binding, state, family, preserveExplicit = false) 
     case 'partial':
       if (family === 'ProgressCircle') args.value = ((args.minValue ?? 0) + (args.maxValue ?? 100)) / 2;
       break;
-    case 'sm':
-    case 'md':
-    case 'lg':
-      if (family === 'ProgressCircle' || family === 'Avatar') args.size = normalizedState;
-      break;
-    case 'elevated':
-    case 'outlined':
-      if (family === 'Card') args.variant = normalizedState;
-      break;
-    case 'inverse':
-    case 'background':
-      if (family === 'HeaderNav') args.variant = normalizedState;
-      break;
-    case 'sheet':
-      if (family === 'Dialog') args.presentation = normalizedState;
-      break;
-    case 'inline':
-    case 'below':
-      if (props.has('tagPlacement')) args.tagPlacement = normalizedState;
-      break;
-    case 'external':
-      if (props.has('external')) args.external = true;
-      break;
-    case 'radiussm':
-    case 'radiusmd':
-    case 'radiuslg':
-    case 'radiusfull':
-      if (family === 'Image' && props.has('radius')) {
-        args.radius = state.slice('radius-'.length);
-        args.style = { ...args.style, ...IMAGE_RADIUS_FRAME };
-      }
-      break;
-    case 'light':
-    case 'dark':
-      if (family === 'ColorModeToggle') setControlledArg(args, props, 'mode', normalizedState);
-      break;
     case 'filled':
-      if (family === 'Card') args.variant = 'filled';
-      else if (props.has('value') && (typeof args.value === 'string' || args.value === undefined)) {
+      if (props.has('value') && (typeof args.value === 'string' || args.value === undefined)) {
         setControlledArg(args, props, 'value', MUXUI_SEARCH_FIELD_VALUE);
       }
       break;
@@ -910,9 +837,6 @@ function applyStateArgs(args, binding, state, family, preserveExplicit = false) 
       break;
     case 'vertical':
       if (props.has('orientation')) args.orientation = 'vertical';
-      break;
-    case 'timed':
-      if (props.has('duration')) args.duration = 1_000;
       break;
     case 'removable':
       if (family === 'TagGroup') args.onRemove = () => {};
@@ -1126,8 +1050,6 @@ const BROKEN_IMAGE_SRC = 'data:image/png;base64,AAAA';
  * Reference colours keep one value in the light and dark schemes, so every pixel is a canonical token in both.
  */
 export const AVATAR_LOADED_SRC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAnUlEQVR42u3XwRGAIAxE0R2rswfbsxfHqrQBHUEjCeEfcv/vxKJ124+eTwAAAAAAAID1TfNyeeEBd+F/QtQ63hohj3hLhLzirRBjA77GWyAAAAAwMoB3IAKg+ymRYsylmNMpPjT8iQEAAOAPaPkGMCW6ndNW4RYQRYl/i1Ck+DcIRYuvRShifA1CUeNLEbkB3vEliLyAKPFPCADegBOwf75jF+5iFAAAAABJRU5ErkJggg==';
-// The transparent pixel draws nothing for a radius to round, so the radius rows fill the image box with a token.
-const IMAGE_RADIUS_FRAME = Object.freeze({ background: 'var(--muxui-semantic-surface-strong)' });
 const TAG_SELECT_SAMPLE_ITEMS = [{ id: 'design', label: 'Design' }, { id: 'code', label: 'Code' }];
 const LIGHTBOX_SAMPLE_ITEMS = [{ key: 'one', label: 'One' }, { key: 'two', label: 'Two' }];
 const COLLECTION_SAMPLE_ITEMS = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }];
@@ -3182,9 +3104,12 @@ export function createAnatomyStory(record) {
   const argTypes = argTypesForBinding(record.binding, record.typed);
   // Menu's Anatomy is a fixed composition (see anatomyArgsForBinding): its children take precedence over `items`, so that control is not offered.
   if (record.family === 'Menu') argTypes.items = { ...argTypes.items, control: false };
+  const args = storyArgsForBinding(record.binding, 'states', record.family);
+  // Wrap is off by default and a prop, not a state row, so CodeBlock's Anatomy starts wrapped to show data-muxui-wrap.
+  if (record.family === 'CodeBlock') args.wrap = true;
   return {
     name: 'Anatomy / Composition',
-    args: storyArgsForBinding(record.binding, 'states', record.family),
+    args,
     argTypes,
     render: (args) => e(AnatomyHarness, { record, args }),
   };

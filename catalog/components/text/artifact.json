@@ -20,8 +20,7 @@
     "root"
   ],
   "states": [
-    "default",
-    "truncated"
+    "default"
   ],
   "accessibility": {
     "nameRequired": false,

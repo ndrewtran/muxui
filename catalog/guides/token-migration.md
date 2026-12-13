@@ -93,7 +93,15 @@ its full-size ratio to its size and rounding to the nearest 4px: at a 474px
 viewport 48px text is 33.5px on a 40px line. `line-height-xs` and
 `line-height-s` stay fixed, and so does `semantic.typography.body-line-height`:
 it is its own 24px value rather than an alias of `line-height-m`, since
-`body-size` does not scale.
+`body-size` does not scale. Component text no longer reads `body-size`: content
+and field text is Text/M, control labels Label/M and emphasised headings
+Strong/M, so under responsive sizes it scales with them, while field text keeps
+at least 16/24 on a phone-width viewport and on touch-first devices.
+`body-size` and `body-line-height` remain for glyphs sized beside text, such as
+the Select arrow. Theme overrides of `body-size` and `compact-line-height` no
+longer reach component text, and no React component uses `compact-line-height`
+now. The moved text is `1rem`, so a page whose root font size is not 16px sees
+it change. CommandPalette's phone input now follows `--muxui-field-font-size`.
 
 Radii: `reference.dimension.radius-s` (6px) is removed, and with it the `s`
 multiplier of `theme.scale.radius`; `semantic.shape.radius-s` and

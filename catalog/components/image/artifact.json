@@ -22,11 +22,7 @@
   "states": [
     "default",
     "fallback",
-    "error",
-    "radius-sm",
-    "radius-md",
-    "radius-lg",
-    "radius-full"
+    "error"
   ],
   "accessibility": {
     "nameRequired": true,

@@ -256,8 +256,6 @@
   --muxui-field-bg: var(--muxui-semantic-field-background);
   --muxui-field-color: var(--muxui-semantic-field-content);
   --muxui-field-font-family: var(--muxui-semantic-typography-text-font-family);
-  --muxui-field-font-size: var(--muxui-semantic-typography-body-size);
-  --muxui-field-line-height: var(--muxui-semantic-typography-body-line-height);
   --muxui-field-focus-border: var(--muxui-focus-ring-color);
   --muxui-field-focus-glow: 0 0 0 0px var(--muxui-focus-ring-glow);
   --muxui-field-placeholder-color: var(--muxui-semantic-field-placeholder);
@@ -301,6 +299,35 @@
   --muxui-progress-indicator-bg: var(--muxui-semantic-color-neutral-24-fg);
   --muxui-progress-label-color: var(--muxui-semantic-content-default);
   --muxui-progress-value-color: var(--muxui-semantic-content-secondary);
+}
+
+/* Field text is Text/M. A responsive scope makes it fluid, so these bind again there. On a phone-width viewport (the
+   library's one width breakpoint) and on any touch-first device, such as a phone in landscape or a tablet, they stay at
+   least 16/24, the smallest size at which iOS does not zoom a focused field. A desktop with a mouse keeps the fluid size. */
+:root,
+[data-muxui-color-scheme],
+[data-muxui-contrast],
+[data-muxui-motion],
+[data-muxui-density],
+[data-muxui-direction],
+[data-muxui-theme],
+[data-muxui-responsive] {
+  --muxui-field-font-size: var(--muxui-semantic-typography-text-m-font-size);
+  --muxui-field-line-height: var(--muxui-semantic-typography-text-m-line-height);
+}
+
+@media (max-width: 30rem), (pointer: coarse) {
+  :root,
+  [data-muxui-color-scheme],
+  [data-muxui-contrast],
+  [data-muxui-motion],
+  [data-muxui-density],
+  [data-muxui-direction],
+  [data-muxui-theme],
+  [data-muxui-responsive] {
+    --muxui-field-font-size: max(16px, var(--muxui-semantic-typography-text-m-font-size));
+    --muxui-field-line-height: max(24px, var(--muxui-semantic-typography-text-m-line-height));
+  }
 }
 
 /* Mux UI's low-specificity foundation defaults keep typography aligned with
@@ -1022,8 +1049,8 @@
 .muxui-disclosure__panel {
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
+  font-size: var(--muxui-semantic-typography-text-m-font-size);
+  line-height: var(--muxui-semantic-typography-text-m-line-height);
 }
 
 .muxui-field-description {
@@ -1125,8 +1152,8 @@
   inline-size: auto;
   overflow: visible;
   color: var(--muxui-semantic-content-strong);
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
   flex: 0 0 auto;
 }
 
@@ -1171,8 +1198,8 @@
   background-color: var(--muxui-field-bg);
   color: var(--muxui-semantic-content-strong);
   font-family: var(--muxui-semantic-typography-text-font-family);
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
   outline: 1px solid var(--muxui-field-border-color);
   outline-offset: -1px;
 }
@@ -1475,9 +1502,9 @@
   padding: 0;
   text-align: center;
   font-family: var(--muxui-semantic-typography-text-font-family);
-  font-size: var(--muxui-semantic-typography-body-size);
-  font-weight: var(--muxui-semantic-typography-control-weight);
-  line-height: inherit;
+  font-size: var(--muxui-semantic-typography-label-m-font-size);
+  font-weight: var(--muxui-semantic-typography-label-font-weight);
+  line-height: var(--muxui-semantic-typography-label-m-line-height);
   letter-spacing: inherit;
   color: var(--muxui-semantic-content-default);
   border: none;
@@ -1654,9 +1681,9 @@
 .muxui-value-label {
   color: var(--muxui-progress-label-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
-  font-size: var(--muxui-semantic-typography-body-size);
-  line-height: var(--muxui-semantic-typography-body-line-height);
-  font-weight: var(--muxui-semantic-typography-control-weight);
+  font-size: var(--muxui-semantic-typography-label-m-font-size);
+  line-height: var(--muxui-semantic-typography-label-m-line-height);
+  font-weight: var(--muxui-semantic-typography-label-font-weight);
 }
 
 .muxui-progress-bar__track,

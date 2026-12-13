@@ -26,10 +26,7 @@
     "indeterminate",
     "zero",
     "partial",
-    "complete",
-    "sm",
-    "md",
-    "lg"
+    "complete"
   ],
   "accessibility": {
     "nameRequired": true,
