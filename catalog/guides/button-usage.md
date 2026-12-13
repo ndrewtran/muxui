@@ -45,7 +45,7 @@ Or pass the icon as `icon`. Button puts it in its icon part before the label, at
 
 Use `iconOnly="narrow"` for an action in a toolbar that must fit a phone, such as Undo or Share. It requires `icon` and a label. On a wide page the Button shows both. At the library's width breakpoint, a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to the size of an IconButton of its size, in its own variant. Width alone decides, not whether the pointer is touch.
 
-- The label stays the accessible name at every width, pending included, so do not add an aria-label.
+- The label stays the accessible name at every width, pending included, so it needs no aria-label. When the label alone is too short, an aria-label may give a fuller name that contains its words, such as Sort: Hot for Hot, so the name still matches what wide screens show (WCAG 2.5.3, label in name).
 - Neither form shows a tooltip. Use it for actions whose icons read on their own, such as Undo, Redo or Share, and keep a toolbar's main action, such as Publish, a labelled Button.
 - It cannot show the label beside a pending spinner, so `showTextWhileLoading` is refused.
 - A trailing icon is hidden while the Button is square.
@@ -55,7 +55,7 @@ The Button toolbar that fits a phone example squares Undo and Redo at the breakp
 
 ## A square the app switches to
 
-Use `iconOnly="square"` when the app decides when its toolbar is compact. The Button is the same square at every width, with the narrow form's requirements and name, and Mux adds no breakpoint. Switch one Button between the text form and the square from the app's own media query, for example with matchMedia or a media query hook, keeping its icon and label. A server-rendered page cannot know the width, so render the form its first paint should show and switch after hydration. The Menu trigger the app squares example does this for a Sort menu.
+Use `iconOnly="square"` when the app decides when its toolbar is compact. The Button is the same square at every width, with the narrow form's requirements and name, and Mux adds no breakpoint. Switch one Button between the text form and the square from the app's own media query, for example with matchMedia or a media query hook, keeping its icon and label. A server-rendered page cannot know the width, so its first paint shows the form the server rendered, which changes after hydration; `narrow` is decided by CSS, so it is right from the first paint. For another width without that change, render the text Button and the square Button and switch between them with the app's own media or container query, keeping one visible and in the accessibility tree at a time, for example with display: none. The Menu trigger the app squares example does this for a Sort menu.
 
 ## Corner radius
 
