@@ -39,7 +39,7 @@ Place a decorative icon directly in the Button, before or after the label. An sv
 
 The Button keeps its control height for an icon no taller than the control, placed directly beside the label or in a wrapper displayed as flex. In an inline or block wrapper, the icon sits on a line of text, and the space below that line can make the Button taller.
 
-Or pass the icon as `icon`. Button puts it in its icon part before the label, at the same icon size, and the label in its text part.
+Or pass the icon as `icon`. Button puts it in its icon part before the label, at the same icon size, and the label in its text part. Pass a decorative icon after the label, such as a chevron, as `trailingIcon`, in its trailing icon part at the same size.
 
 ## A toolbar that must fit a phone
 
@@ -48,9 +48,14 @@ Use `iconOnly="narrow"` for an action in a toolbar that must fit a phone, such a
 - The label stays the accessible name at every width, pending included, so do not add an aria-label.
 - Neither form shows a tooltip. Use it for actions whose icons read on their own, such as Undo, Redo or Share, and keep a toolbar's main action, such as Publish, a labelled Button.
 - It cannot show the label beside a pending spinner, so `showTextWhileLoading` is refused.
-- For an action that is an icon at every width, use [IconButton](/components/icon-button/).
+- A trailing icon is hidden while the Button is square.
+- For an action that is an icon at every width and in every layout, use [IconButton](/components/icon-button/).
 
 The Button toolbar that fits a phone example squares Undo and Redo at the breakpoint and keeps Publish labelled.
+
+## A square the app switches to
+
+Use `iconOnly="square"` when the app decides when its toolbar is compact. The Button is the same square at every width, with the narrow form's requirements and name, and Mux adds no breakpoint. Switch one Button between the text form and the square from the app's own media query, for example with matchMedia or a media query hook, keeping its icon and label. A server-rendered page cannot know the width, so render the form its first paint should show and switch after hydration. The Menu trigger the app squares example does this for a Sort menu.
 
 ## Corner radius
 
