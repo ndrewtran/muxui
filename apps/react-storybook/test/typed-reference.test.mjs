@@ -459,7 +459,7 @@ test('the hard cases show their alternatives, refs, generics and flat exports as
 
   // The optional `never` explanation appears on a page that has one, and only there.
   assert.ok((await page('Virtualizer')).querySelector('[data-fact="typed.never"]'));
-  assert.equal((await page('Button')).querySelector('[data-fact="typed.never"]'), null);
+  assert.equal((await page('Badge')).querySelector('[data-fact="typed.never"]'), null);
 });
 
 test('an aliased part shows the generics, ref and native surface of the part it is the same as, in every family', async () => {

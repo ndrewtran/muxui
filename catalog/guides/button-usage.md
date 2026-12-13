@@ -43,9 +43,9 @@ Or pass the icon as `icon`. Button puts it in its icon part before the label, at
 
 ## A toolbar that must fit a phone
 
-Use `iconOnly="narrow"` for an action in a toolbar that must fit a phone, such as Undo or Share. It requires `icon` and a label. On a wide page the Button shows both. At the library's width breakpoint, `max-width: 30rem`, the label is hidden visually and the Button squares to the size of an IconButton of its size, in its own variant. Width alone decides, not whether the pointer is touch.
+Use `iconOnly="narrow"` for an action in a toolbar that must fit a phone, such as Undo or Share. It requires `icon` and a label. On a wide page the Button shows both. At the library's width breakpoint, a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to the size of an IconButton of its size, in its own variant. Width alone decides, not whether the pointer is touch.
 
-- The label stays the accessible name at every width, pending included, so do not add an `aria-label`.
+- The label stays the accessible name at every width, pending included, so do not add an aria-label.
 - Neither form shows a tooltip. Use it for actions whose icons read on their own, such as Undo, Redo or Share, and keep a toolbar's main action, such as Publish, a labelled Button.
 - It cannot show the label beside a pending spinner, so `showTextWhileLoading` is refused.
 - For an action that is an icon at every width, use [IconButton](/components/icon-button/).
