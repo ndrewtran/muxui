@@ -22,7 +22,7 @@ import type { DropEvent } from 'react-aria/useDrop';
 // React Aria's PreviewTrigger passes trigger props through this provider; it is exported only from this subpath.
 import { FocusableProvider } from 'react-aria/private/interactions/useFocusable';
 // The modality useToastRegion uses; React Aria exports it only from this subpath.
-import { getInteractionModality } from 'react-aria/private/interactions/useFocusVisible';
+import { getInteractionModality, getPointerType } from 'react-aria/private/interactions/useFocusVisible';
 import { isFocusable, isTabbable } from 'react-aria/private/utils/isFocusable';
 import { runAfterTransition } from 'react-aria/private/utils/runAfterTransition';
 import { Button as MuxUIButton } from './button.ts';
@@ -1314,8 +1314,6 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
   const nestedPointerRef = React.useRef<Element | null>(null);
   const nestedPointerIdRef = React.useRef<number | undefined>(undefined);
   const pointerOverRef = React.useRef<Event | null>(null);
-  // The kind of pointer last pressed while the preview was open: a mouse or pen hovers, a touch does not.
-  const pressedPointerTypeRef = React.useRef<string | undefined>(undefined);
   const heldRef = React.useRef(false);
   // The open state a warm swap moves this preview to, whose enter or exit transition runs instantly. It applies only
   // while that state is rendered: a later close or open by another route (disabled, a controlled open) animates.
@@ -1521,7 +1519,6 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         clear(closeTimer);
         nestedFocusRef.current = null;
         nestedPointerRef.current = null;
-        pressedPointerTypeRef.current = undefined;
         heldRef.current = false;
         lastReportedRef.current = undefined;
         leave();
@@ -1566,19 +1563,17 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         nestedPointerRef.current = null;
         resume();
       },
-      pointerPressed(event: globalThis.PointerEvent) {
-        pressedPointerTypeRef.current = event.pointerType;
-      },
-      // Whether focus entering the card cancels a pending or held close, as React Aria's keep-open does. Focus a mouse or
-      // pen moved there does not: React Aria's own close check counts focus only after a keyboard, and a Menu closed by a
-      // mouse or pen gives focus back to its trigger in the card while the pointer that asked for the close is outside,
-      // where it would leave the card open until the pointer came back. The close goes ahead as a held one does, after
-      // closeDelay unless the pointer is then on the card or its trigger. A touch leaves no pointer to come back, so
-      // focus still keeps a card it pressed open.
+      // Whether focus entering the card cancels a pending or held close, as React Aria's keep-open does. Focus moved into
+      // the preview while it is closing, after mouse or pen input, does not keep it open: React Aria's own close check
+      // counts focus only after a keyboard, and a Menu closed by a mouse or pen gives focus back to its trigger in the
+      // card while the pointer that asked for the close is outside, where it would leave the card open until the pointer
+      // came back. The close goes ahead as a held one does, closeDelay from now unless the pointer is then on the card or
+      // its trigger. After a touch, a key or a screen reader, focus still keeps the card open.
       focusKeepsOpen() {
         const closing = closeTimer.current !== undefined || heldRef.current;
-        const type = pressedPointerTypeRef.current;
-        if (!closing || getInteractionModality() !== 'pointer' || type === undefined || type === 'touch') return true;
+        const type = getPointerType();
+        if (!closing || (type !== 'mouse' && type !== 'pen')) return true;
+        clear(closeTimer);
         heldRef.current = true;
         resume();
         return false;
@@ -1615,18 +1610,15 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     return state.unmount;
   }, [state]);
   // While the preview is open, every pointerover in the document tells it whether the pointer is on a nested overlay.
-  // React's listener sits on the root or the portal's container, below the document, so it runs first. Every press
-  // tells it which kind of pointer was last pressed.
+  // React's listener sits on the root or the portal's container, below the document, so it runs first.
   React.useEffect(() => {
     const ownerDocument = triggerRef.current?.ownerDocument;
     if (!isOpen || !ownerDocument) return undefined;
     ownerDocument.addEventListener('pointerover', state.pointerMoved);
     ownerDocument.addEventListener('pointerout', state.pointerOut);
-    ownerDocument.addEventListener('pointerdown', state.pointerPressed, true);
     return () => {
       ownerDocument.removeEventListener('pointerover', state.pointerMoved);
       ownerDocument.removeEventListener('pointerout', state.pointerOut);
-      ownerDocument.removeEventListener('pointerdown', state.pointerPressed, true);
     };
   }, [isOpen, state]);
   React.useEffect(() => {
