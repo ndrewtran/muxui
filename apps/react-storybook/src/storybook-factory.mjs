@@ -325,18 +325,24 @@ function inferControl(name, defaults, props, family, propDetails) {
   return { control: 'object' };
 }
 
+/**
+ * Whether a declared member is an alternative leaving the prop out: `?: never`, or `?: undefined`, which also takes an explicit
+ * undefined under exactOptionalPropertyTypes (Button's text form, so that `iconOnly={compact ? 'square' : undefined}` compiles).
+ */
+const leavesOut = (member) => member.never === true || (member.optional === true && member.type === 'undefined');
+
 /** A finite value as the declarations write it in a type: a string in single quotes, anything else as JSON. */
 const literal = (value) => typeof value === 'string' ? `'${value}'` : JSON.stringify(value);
 
 /**
- * How the parts declare `name`, in their shared members and then each alternative's (a member declared `never` is no
- * declaration). Where one declaration is all there is, it is that one. Where alternatives declare it differently (Text's
+ * How the parts declare `name`, in their shared members and then each alternative's (a member declared `never`, or optional
+ * and `undefined`, is the alternative leaving it out and no declaration). Where one declaration is all there is, it is that one. Where alternatives declare it differently (Text's
  * `variant` is `'body'` in one, `'display' | 'heading' | 'title'` in another), a Control offers a value of any of them, so
  * its type is the union: the finite values of every declaration when each has them, else the distinct types joined.
  */
 function declaredMember(parts, name) {
   const declarations = parts.flatMap((part) => [...(part.members ?? []), ...(part.alternatives ?? []).flatMap((alternative) => alternative.members)])
-    .filter((candidate) => candidate.name === name && candidate.never !== true);
+    .filter((candidate) => candidate.name === name && !leavesOut(candidate));
   const types = [...new Set(declarations.map(({ type }) => type))];
   if (types.length <= 1) return declarations[0];
   const finite = declarations.every(({ values }) => values !== undefined);

@@ -144,6 +144,29 @@ test('the exported component\'s props type must carry each ThingOwnProps member 
   rejects(ownProps(members).replace(/export declare const Thing[^\n]*\n/u, ''), /Thing: the declarations export no Thing/u);
 });
 
+test('an arm that declares an optional member undefined leaves it out, as never does, and only there may the props take undefined', () => {
+  const declarations = (arms, member = "form?: 'narrow' | 'square';") => `${header}
+export interface ThingOwnProps {
+  ${member}
+}
+export interface ThingProps extends Omit<ThingOwnProps, 'form'>, Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onChange'> {
+  children?: React.ReactNode;
+}
+export declare const Thing: React.ForwardRefExoticComponent<ThingProps & (${arms}) & React.RefAttributes<HTMLButtonElement>>;
+`;
+  for (const leftOut of ['never', 'undefined']) {
+    const { props, propDetails } = extract({ declarations: declarations(`{ form?: ${leftOut} } | { form: 'narrow' | 'square'; title: string }`) });
+    assert.deepEqual(props, ['form']);
+    assert.equal(propDetails.form.required, false);
+  }
+  // An arm that takes undefined beside the owned values, or narrows them, redeclares the member.
+  rejects(declarations("{ form?: undefined } | { form: 'narrow' | 'square' | undefined; title: string }"), /Thing\.form: the exported Thing's props redeclare form/u);
+  rejects(declarations("{ form?: undefined } | { form: 'narrow'; title: string }"), /Thing\.form: the exported Thing's props redeclare form/u);
+  rejects(declarations("{ form?: undefined } | { form?: 'narrow' | 'square'; title: string }"), /Thing\.form: the exported Thing's props redeclare form/u);
+  // A required owned member has no arm that leaves it out.
+  rejects(declarations("{ form?: undefined } | { form: 'narrow' | 'square'; title: string }", "form: 'narrow' | 'square';"), /Thing\.form: the exported Thing's props redeclare form/u);
+});
+
 test('two distinct Mux UI-owned types may not share a name, even while one is being read', () => {
   // The outer Node is still pending when its member reaches the other module's Node.
   const declarations = ownProps('  tree?: Node;', "import type { Node as OtherNode } from './other.js';\nexport interface Node { next?: OtherNode; self?: Node; }\n");

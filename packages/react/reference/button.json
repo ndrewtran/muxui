@@ -83,7 +83,12 @@
                   "doc": "An icon before the label, hidden from assistive technology."
                 },
                 { "name": "children", "optional": true, "type": "React.ReactNode" },
-                { "name": "iconOnly", "optional": true, "never": true, "type": "never" }
+                {
+                  "name": "iconOnly",
+                  "optional": true,
+                  "explicitUndefined": true,
+                  "type": "undefined"
+                }
               ]
             },
             {

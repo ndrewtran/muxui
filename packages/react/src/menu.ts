@@ -82,9 +82,10 @@ export type MenuTriggerOwnProps = {
 
 // A text trigger takes its name from its children; an icon-only trigger requires one, as IconButton's props do; a narrow
 // or square trigger takes it from its label children, as Button's icon-only forms require. Each icon-only arm requires one
-// of MenuTriggerOwnProps's iconOnly values, and an IconButton trigger takes no icon props: its children are the icon.
+// of MenuTriggerOwnProps's iconOnly values, and an IconButton trigger takes no icon props: its children are the icon. The
+// text arm types iconOnly `undefined`, as Button's does, so a toggle to undefined compiles under exactOptionalPropertyTypes.
 type MenuTriggerForms =
-  | { iconOnly?: never; icon?: ReactNode; trailingIcon?: ReactNode }
+  | { iconOnly?: undefined; icon?: ReactNode; trailingIcon?: ReactNode }
   | ({ iconOnly: true; icon?: never; trailingIcon?: never } & ({ 'aria-label': string; 'aria-labelledby'?: string } | { 'aria-label'?: string; 'aria-labelledby': string }))
   | { iconOnly: 'narrow' | 'square'; icon: ReactNode; trailingIcon?: ReactNode; children: ReactNode };
 
