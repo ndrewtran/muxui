@@ -89,7 +89,7 @@
           "name": "React.ReactNode"
         },
         "required": false,
-        "description": "A decorative icon after the label, such as a chevron. The square form hides it."
+        "description": "A decorative icon after the label, such as a chevron. Hidden when square."
       },
       "iconOnly": {
         "type": {
@@ -110,7 +110,7 @@
           "narrow",
           "square"
         ],
-        "description": "Squares the Button to IconButton's size, its label hidden visually but still its name: `square` always, `narrow` on a viewport 30rem wide or narrower. Requires `icon` and label children."
+        "description": "Squares the Button to IconButton's size, its label clipped but still its name: `square` always, `narrow` on a viewport 30rem wide or narrower. Requires `icon` and label children."
       }
     },
     "eventDetails": {

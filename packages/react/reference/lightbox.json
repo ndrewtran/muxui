@@ -294,7 +294,7 @@
               "name": "trailingIcon",
               "optional": true,
               "type": "React.ReactNode",
-              "doc": "A decorative icon after the label, such as a chevron. The square form hides it."
+              "doc": "A decorative icon after the label, such as a chevron. Hidden when square."
             },
             { "name": "children", "optional": true, "type": "React.ReactNode" },
             {
@@ -405,14 +405,14 @@
           "name": "trailingIcon",
           "optional": true,
           "type": "React.ReactNode",
-          "doc": "A decorative icon after the label, such as a chevron. The square form hides it."
+          "doc": "A decorative icon after the label, such as a chevron. Hidden when square."
         },
         {
           "name": "iconOnly",
           "optional": true,
           "type": "'narrow' | 'square'",
           "values": ["narrow", "square"],
-          "doc": "Squares the Button to IconButton's size, its label hidden visually but still its name: `square` always, `narrow` on a viewport 30rem wide or narrower. Requires `icon` and label children."
+          "doc": "Squares the Button to IconButton's size, its label clipped but still its name: `square` always, `narrow` on a viewport 30rem wide or narrower. Requires `icon` and label children."
         }
       ],
       "refs": ["button#ButtonVariant", "button#ButtonSize", "button#ButtonActivationEvent"]

@@ -2437,8 +2437,8 @@ function AnatomyHarness({ record, args }) {
         // Only an inline Banner carries data-muxui-placement, and the matrix rows are page Banners.
         ? renderFamily('Banner', { ...anatomyArgs, placement: 'inline' })
         : record.family === 'Button'
-          // Only a Button given an icon has the icon and text parts, and only the narrow form carries data-muxui-icon-only.
-          ? e(MuxUI.Button, { variant: anatomyArgs.variant, size: anatomyArgs.size, iconOnly: 'narrow', icon: e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' }, e('path', { d: 'M5 12h14M12 5v14' })) }, 'Add')
+          // Only a Button given icons has the icon, text and trailing icon parts, and only an icon-only form carries data-muxui-icon-only.
+          ? e(MuxUI.Button, { variant: anatomyArgs.variant, size: anatomyArgs.size, iconOnly: 'narrow', icon: e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' }, e('path', { d: 'M5 12h14M12 5v14' })), trailingIcon: e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' }, e('path', { d: 'm6 9 6 6 6-6' })) }, 'Add')
           : null;
   const content = [
     renderStateCoverage(record, anatomyArgs),

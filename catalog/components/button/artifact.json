@@ -44,7 +44,7 @@
         "Variant and size select finite visual recipes",
         "showTextWhileLoading keeps the pending label visible beside its spinner",
         "icon and trailingIcon render in parts before and after the text part, at the size recipe's icon size",
-        "iconOnly requires icon and label children and refuses showTextWhileLoading. The label is clipped visually, not removed, and the Button squares to IconButton's size in its variant, hiding trailingIcon: always for square, on a viewport 30rem wide or narrower for narrow",
+        "iconOnly requires icon and label children and refuses showTextWhileLoading. The label is clipped, not removed, and the Button squares to IconButton's size in its variant, hiding trailingIcon: always for square, on a viewport 30rem wide or narrower for narrow",
         "The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate."
       ],
       "accessibility": [

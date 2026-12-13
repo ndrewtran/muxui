@@ -45,9 +45,9 @@ export interface ButtonOwnProps {
   onActivate?: (event: ButtonActivationEvent) => void;
   /** An icon before the label, hidden from assistive technology. */
   icon?: ReactNode;
-  /** A decorative icon after the label, such as a chevron. The square form hides it. */
+  /** A decorative icon after the label, such as a chevron. Hidden when square. */
   trailingIcon?: ReactNode;
-  /** Squares the Button to IconButton's size, its label hidden visually but still its name: `square` always, `narrow` on a viewport 30rem wide or narrower. Requires `icon` and label children. */
+  /** Squares the Button to IconButton's size, its label clipped but still its name: `square` always, `narrow` on a viewport 30rem wide or narrower. Requires `icon` and label children. */
   iconOnly?: 'narrow' | 'square';
 }
 

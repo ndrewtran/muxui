@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:a6d03dba43d77c502f319a31677dcd210420a5ffdc995ca181001f98a30ad847 -->
+<!-- @generated-content-sha256: sha256:b81dc9e4eb87364cbc9c91a6272288f3b8edb3dc9bf21018e4420c0625fcf27e -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -587,7 +587,7 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `content`, `title`, `descr
 - Variant and size select finite visual recipes
 - showTextWhileLoading keeps the pending label visible beside its spinner
 - icon and trailingIcon render in parts before and after the text part, at the size recipe's icon size
-- iconOnly requires icon and label children and refuses showTextWhileLoading. The label is clipped visually, not removed, and the Button squares to IconButton's size in its variant, hiding trailingIcon: always for square, on a viewport 30rem wide or narrower for narrow
+- iconOnly requires icon and label children and refuses showTextWhileLoading. The label is clipped, not removed, and the Button squares to IconButton's size in its variant, hiding trailingIcon: always for square, on a viewport 30rem wide or narrower for narrow
 - The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate.
 
 Public parts: `root`, `label`, `icon`, `text`, `trailing-icon`.
