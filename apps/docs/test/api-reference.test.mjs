@@ -141,7 +141,7 @@ test('Dialog keeps three alternatives, IconButton and Text show the facts their 
 	assert.deepEqual(dialog.groups[2].closing, [{ state: 'not allowed', names: ['title', 'aria-labelledby'] }]);
 	const iconButton = partNamed(page('icon-button'), 'IconButton');
 	assert.equal(iconButton.ref, 'HTMLButtonElement');
-	assert.deepEqual(iconButton.natives[0].omit.slice(-4), ['aria-label', 'aria-labelledby', 'showTextWhileLoading', 'icon']);
+	assert.deepEqual(iconButton.natives[0].omit.slice(-5), ['aria-label', 'aria-labelledby', 'showTextWhileLoading', 'icon', 'trailingIcon']);
 	const text = partNamed(page('text'), 'Text');
 	assert.deepEqual(text.generics, ["T extends TextElement = 'span'"]);
 	assert.equal(text.ref, 'HTMLElementTagNameMap[T]');
