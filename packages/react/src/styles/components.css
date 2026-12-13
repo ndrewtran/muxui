@@ -143,6 +143,20 @@
   block-size: var(--muxui-button-icon-size);
 }
 
+/* Button's icon part takes the same icon size at every width, and its svg fills it, so an icon's
+   own width and height attributes (Lucide's 24) do not leak. */
+.muxui-button__icon {
+  display: flex;
+  flex: none;
+  inline-size: var(--muxui-button-icon-size);
+  block-size: var(--muxui-button-icon-size);
+}
+
+:where(.muxui-button__icon) > svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
 .muxui-button[data-muxui-state-pending] .muxui-button__label {
   opacity: 0;
 }
@@ -1203,6 +1217,45 @@
   padding-inline: var(--muxui-semantic-layout-inset-large);
   min-block-size: var(--muxui-control-size-lg);
   gap: var(--muxui-semantic-layout-group-gap);
+}
+
+/* A narrow icon-only Button squares to IconButton's size for its size at the library's one width
+   breakpoint, keeping its variant. Width alone decides. The extra attribute keeps these above the
+   size recipes. */
+@media (max-width: 30rem) {
+  .muxui-button[data-muxui-icon-only='narrow'][data-muxui-size] {
+    flex: none;
+    inline-size: var(--muxui-component-button-min-height, var(--muxui-control-size-md));
+    block-size: var(--muxui-component-button-min-height, var(--muxui-control-size-md));
+    min-block-size: var(--muxui-component-button-min-height, var(--muxui-control-size-md));
+    padding-inline: 0;
+  }
+
+  .muxui-button[data-muxui-icon-only='narrow'][data-muxui-size='sm'] {
+    inline-size: var(--muxui-control-size-sm);
+    block-size: var(--muxui-control-size-sm);
+    min-block-size: var(--muxui-control-size-sm);
+  }
+
+  .muxui-button[data-muxui-icon-only='narrow'][data-muxui-size='lg'] {
+    inline-size: var(--muxui-control-size-lg);
+    block-size: var(--muxui-control-size-lg);
+    min-block-size: var(--muxui-control-size-lg);
+  }
+
+  /* Clipped, never display: none, so the text stays the accessible name. Absolute position also
+     takes it out of the label's gap, so the icon centres. */
+  .muxui-button[data-muxui-icon-only='narrow'] .muxui-button__text {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

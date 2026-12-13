@@ -284,6 +284,12 @@
               "refs": ["button#ButtonSize"],
               "doc": "The control size."
             },
+            {
+              "name": "icon",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "An icon shown before the label, in the size recipe's icon size. Mark it decorative (`aria-hidden`): the label names the Button."
+            },
             { "name": "children", "optional": true, "type": "React.ReactNode" },
             {
               "name": "itemKey",
@@ -340,7 +346,7 @@
       "id": "button#ButtonOwnProps",
       "name": "ButtonOwnProps",
       "module": "button",
-      "text": "interface ButtonOwnProps {\n  disabled?: boolean;\n  pending?: boolean;\n  showTextWhileLoading?: boolean;\n  variant?: ButtonVariant;\n  size?: ButtonSize;\n  onActivate?: (event: ButtonActivationEvent) => void;\n}",
+      "text": "interface ButtonOwnProps {\n  disabled?: boolean;\n  pending?: boolean;\n  showTextWhileLoading?: boolean;\n  variant?: ButtonVariant;\n  size?: ButtonSize;\n  onActivate?: (event: ButtonActivationEvent) => void;\n  icon?: React.ReactNode;\n  iconOnly?: 'narrow';\n}",
       "members": [
         {
           "name": "disabled",
@@ -382,6 +388,19 @@
           "type": "(event: ButtonActivationEvent) => void",
           "refs": ["button#ButtonActivationEvent"],
           "doc": "Requests the Button's one immediate action."
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "An icon shown before the label, in the size recipe's icon size. Mark it decorative (`aria-hidden`): the label names the Button."
+        },
+        {
+          "name": "iconOnly",
+          "optional": true,
+          "type": "'narrow'",
+          "values": ["narrow"],
+          "doc": "`narrow` hides the label visually at the library's width breakpoint (`max-width: 30rem`), leaving the icon in a square the size of an IconButton. The label stays the accessible name. Requires `icon` and label children, and refuses `showTextWhileLoading`."
         }
       ],
       "refs": ["button#ButtonVariant", "button#ButtonSize", "button#ButtonActivationEvent"]
@@ -406,14 +425,14 @@
       "owner": "button",
       "extends": [
         {
-          "type": "ButtonOwnProps",
+          "type": "Omit<ButtonOwnProps, 'iconOnly'>",
           "refs": ["button#ButtonOwnProps"]
         },
         {
           "type": "Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'disabled' | 'onClick' | 'style'>"
         }
       ],
-      "text": "interface ButtonProps extends ButtonOwnProps, Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'disabled' | 'onClick' | 'style'> {\n  children?: React.ReactNode;\n  className?: string;\n  style?: React.CSSProperties;\n}",
+      "text": "interface ButtonProps extends Omit<ButtonOwnProps, 'iconOnly'>, Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'disabled' | 'onClick' | 'style'> {\n  children?: React.ReactNode;\n  className?: string;\n  style?: React.CSSProperties;\n}",
       "members": [
         { "name": "children", "optional": true, "type": "React.ReactNode" },
         { "name": "className", "optional": true, "type": "string" },

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:button-narrow-toolbar-react",
+  "kind": "example",
+  "name": "Button toolbar that fits a phone",
+  "summary": "Lead a toolbar's Buttons with icons and let them square to icons at the narrow breakpoint, each still named by its label.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:button#web.react",
+    "guidanceImpact": "normative",
+    "purposes": ["explanation", "validation"],
+    "preference": 5
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/button/examples/react/narrow-toolbar.tsx"
+}

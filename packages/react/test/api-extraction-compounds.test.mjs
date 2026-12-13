@@ -721,12 +721,13 @@ export const Thing = (() => {
 
 test('Button derives exactly ButtonOwnProps; the native attributes ButtonProps passes through stay out', () => {
   const { api } = JSON.parse(readFileSync(resolve(packageRoot, 'api/button.json'), 'utf8'));
-  assert.deepEqual(api.props, ['disabled', 'pending', 'showTextWhileLoading', 'variant', 'size']);
+  assert.deepEqual(api.props, ['disabled', 'pending', 'showTextWhileLoading', 'variant', 'size', 'icon', 'iconOnly']);
   assert.deepEqual(api.events, ['activate']);
   // Item 8: disabled and pending have no Mux UI default, and the host type default is ignored.
   assert.deepEqual(api.defaults, { showTextWhileLoading: false, variant: 'primary', size: 'md' });
   const declarations = readFileSync(resolve(packageRoot, 'generated/button.d.ts'), 'utf8');
-  assert.match(declarations, /export interface ButtonProps extends ButtonOwnProps, Omit<ButtonHTMLAttributes<HTMLButtonElement>/u);
+  // ButtonProps leaves iconOnly to Button's own type, which adds it with the icon and label it requires.
+  assert.match(declarations, /export interface ButtonProps extends Omit<ButtonOwnProps, 'iconOnly'>, Omit<ButtonHTMLAttributes<HTMLButtonElement>/u);
   for (const passthrough of ['children', 'className', 'style']) {
     assert.match(declarations, new RegExp(`\\n\\s+${passthrough}\\?:`, 'u'), `ButtonProps declares ${passthrough}`);
     assert.equal(api.props.includes(passthrough), false, `${passthrough} is not a derived prop`);

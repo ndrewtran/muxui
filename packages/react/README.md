@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:d079f511e2818a175ead91c171bdf7afa5388e6031c55b42604817a61acc0a6c -->
+<!-- @generated-content-sha256: sha256:e32462077239492ee3c509b6990fc8fdf294c2ed1088b542f446f0ffd617456b -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -182,7 +182,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Badge | experimental | . | .muxui-badge | tone, variant, icon, label |
 | Banner | experimental | . | .muxui-banner | placement, title, icon, tone, emphasis, customColor, align, actions, link, dismissible, dismissed, defaultDismissed, dismissLabel, label, alert, role |
 | Breadcrumbs | experimental | . | .muxui-breadcrumbs | items |
-| Button | experimental | . | .muxui-button | disabled, pending, showTextWhileLoading, variant, size |
+| Button | experimental | . | .muxui-button | disabled, pending, showTextWhileLoading, variant, size, icon, iconOnly |
 | ButtonGroup | experimental | . | .muxui-button-group | orientation, attached, disabled, role |
 | Calendar | experimental | . | .muxui-calendar | label, value, defaultValue, focusedValue, minValue, maxValue, unavailableDateMatcher, disabled, readOnly, required, invalid |
 | Card | experimental | . | .muxui-card | variant, padding; button: variant, padding, selected, pending, disabled |
@@ -222,7 +222,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Link | experimental | . | .muxui-link | href, disabled, current, target, rel |
 | ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, layout, orientation; section: title; item: id, textValue, disabled |
 | Markdown | experimental | ./markdown | .muxui-markdown | source, baseUrl, invalidFallback |
-| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled, pending, variant, size, iconOnly; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
+| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled, pending, variant, size, icon, iconOnly; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
 | Message | experimental | . | .muxui-message | sender, author, actions, sources, sourcesExpanded, defaultSourcesExpanded, followUps, streaming, streamingLabel |
 | Meter | experimental | . | .muxui-meter | value, minValue, maxValue, label, formatOptions |
 | MultiSelect | experimental | . | .muxui-multi-select | size, label, placeholder, description, errorMessage, disabled, required, invalid, supportingText, emptyStateTitle, emptyStateDescription, items, selectedKeys, defaultSelectedKeys, showSearch, showFooter, selectedCountFormatter; item: disabled, textValue |
@@ -273,7 +273,7 @@ These contracts are projected from the component bindings in the canonical catal
 
 - Existing Menu items render a named action list, and the standalone Menu takes the props of Menu.List. Menu.Root, Trigger, Popup, List, Item, Submenu, Section, Header, and Separator compose a triggered or nested menu without upstream imports.
 - Menu.Root supports open, defaultOpen, and onOpenChange. Root disabled state disables its trigger and all items; a child disabled=false cannot enable a disabled ancestor.
-- Menu.Trigger renders as a Button and takes its variant, size, and pending; left unset, a text trigger is neutral. With iconOnly it renders as an IconButton: its children are the icon, it is square at every size and ghost unless given a variant, and it requires a non-empty aria-label or aria-labelledby. A pending trigger stays focusable and does not open the menu.
+- Menu.Trigger renders as a Button and takes its variant, size, and pending; left unset, a text trigger is neutral. With iconOnly set to true it renders as an IconButton: its children are the icon, it is square at every size and ghost unless given a variant, and it requires a non-empty aria-label or aria-labelledby. With iconOnly="narrow" it renders Button's narrow icon-only form: it requires icon and label children and no aria-label, shows the icon and label on a wide page and a square of IconButton's size below max-width 30rem, in its variant, neutral unless given one, and is named by its label at every width, with no tooltip. A text trigger may also lead with an icon. A pending trigger stays focusable and does not open the menu.
 - Arrow keys and typeahead navigate enabled items. Submenus open after the configured hover delay or the direction-aware forward arrow; the backward arrow returns to the parent item. Escape or selection closes the menu and restores trigger focus.
 - Tab or Shift+Tab closes the menu and any open submenu and moves focus on from the trigger by the browser's own tab order.
 - Without a Menu.Trigger, Tab or Shift+Tab moves focus on from the control that opened the menu, else from the popup's anchor.
@@ -286,7 +286,7 @@ These contracts are projected from the component bindings in the canonical catal
 - Menu.Shortcut shows key caps at the end of an item, one kbd per entry of keys, or its children when keys is empty or absent, and is hidden from assistive technology. Give the item its real shortcut with aria-keyshortcuts.
 - Menu.Popup accepts placement, offset, crossOffset, shouldFlip, containerPadding, anchorRef, and modal. Placement uses top, bottom, start, end, or a logical alignment such as bottom-start or end-top. Geometry numbers must be finite, containerPadding and delay must be nonnegative. Without a placement, a top-level popup opens at bottom-start and a popup inside a Menu.Submenu opens beside its item at end-top.
 - For context coordinates, position a consumer-owned element at the desired point and pass its element ref as anchorRef while controlling Menu.Root open. modal=false allows outside content to remain accessible.
-- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled. The trigger also carries Button's classes and data-muxui-variant and data-muxui-size, and an icon-only trigger IconButton's.
+- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled. The trigger also carries Button's classes and data-muxui-variant and data-muxui-size, an icon-only trigger IconButton's, and a narrow trigger Button's data-muxui-icon-only="narrow" and its icon and text parts.
 - Trigger refs target native buttons and preserve native handlers, as Button's do; the trigger takes onActivate in place of onClick. A caller's preventDefault on pointerdown does not stop the menu opening, while one on keydown does; Select.Trigger honours both. Root, Popup, List, and Item refs target divs; Section and Header refs target section/header elements; Separator refs target an hr; Shortcut refs target a span.
 
 Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `shortcut`, `submenu`, `section`, `header`, `separator`.
@@ -586,9 +586,11 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `content`, `title`, `descr
 - Disabled applies the native disabled attribute, so the Button is neither focusable nor activatable
 - Variant and size select finite visual recipes
 - showTextWhileLoading keeps the pending label visible beside its spinner
+- icon renders an icon before the label: the label then holds the icon part, which takes the size recipe's icon size at every width whatever the icon's own width and height, and the text part, which holds the children
+- iconOnly="narrow" requires icon and label children that render something, and refuses showTextWhileLoading. At the library's width breakpoint, max-width 30rem, the label text is clipped visually, never removed, and the Button squares to IconButton's size for its size in its own variant; width alone decides, not pointer type. Wider, it shows the icon and label. It carries data-muxui-icon-only="narrow"
 - The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate.
 
-Public parts: `root`, `label`.
+Public parts: `root`, `label`, `icon`, `text`.
 
 ### IconButton
 

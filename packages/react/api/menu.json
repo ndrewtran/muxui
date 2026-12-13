@@ -183,6 +183,7 @@
           "pending",
           "variant",
           "size",
+          "icon",
           "iconOnly"
         ],
         "events": [
@@ -245,16 +246,34 @@
             ],
             "description": "Button's control size. An icon-only trigger is square at every size."
           },
+          "icon": {
+            "type": {
+              "kind": "host",
+              "name": "React.ReactNode"
+            },
+            "required": false,
+            "description": "Button's icon, shown before the label. A narrow icon-only trigger requires it."
+          },
           "iconOnly": {
             "type": {
-              "kind": "literal",
-              "value": true
+              "kind": "union",
+              "members": [
+                {
+                  "kind": "literal",
+                  "value": true
+                },
+                {
+                  "kind": "literal",
+                  "value": "narrow"
+                }
+              ]
             },
             "required": false,
             "enum": [
-              true
+              true,
+              "narrow"
             ],
-            "description": "Renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`."
+            "description": "`true` renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`. `narrow` renders Button's narrow icon-only form: the icon and the label children at every width, with the label hidden visually below the library's width breakpoint, where it stays the name."
           }
         },
         "eventDetails": {

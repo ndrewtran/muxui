@@ -10,7 +10,9 @@
       "pending",
       "showTextWhileLoading",
       "variant",
-      "size"
+      "size",
+      "icon",
+      "iconOnly"
     ],
     "events": [
       "activate"
@@ -71,6 +73,25 @@
           "lg"
         ],
         "description": "The control size."
+      },
+      "icon": {
+        "type": {
+          "kind": "host",
+          "name": "React.ReactNode"
+        },
+        "required": false,
+        "description": "An icon shown before the label, in the size recipe's icon size. Mark it decorative (`aria-hidden`): the label names the Button."
+      },
+      "iconOnly": {
+        "type": {
+          "kind": "literal",
+          "value": "narrow"
+        },
+        "required": false,
+        "enum": [
+          "narrow"
+        ],
+        "description": "`narrow` hides the label visually at the library's width breakpoint (`max-width: 30rem`), leaving the icon in a square the size of an IconButton. The label stays the accessible name. Requires `icon` and label children, and refuses `showTextWhileLoading`."
       }
     },
     "eventDetails": {
