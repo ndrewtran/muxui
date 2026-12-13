@@ -22,7 +22,7 @@ import type { DropEvent } from 'react-aria/useDrop';
 // React Aria's PreviewTrigger passes trigger props through this provider; it is exported only from this subpath.
 import { FocusableProvider } from 'react-aria/private/interactions/useFocusable';
 // The modality useToastRegion uses; React Aria exports it only from this subpath.
-import { getInteractionModality } from 'react-aria/private/interactions/useFocusVisible';
+import { getInteractionModality, getPointerType } from 'react-aria/private/interactions/useFocusVisible';
 import { isFocusable, isTabbable } from 'react-aria/private/utils/isFocusable';
 import { runAfterTransition } from 'react-aria/private/utils/runAfterTransition';
 import { Button as MuxUIButton } from './button.ts';
@@ -1563,6 +1563,21 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         nestedPointerRef.current = null;
         resume();
       },
+      // Whether focus entering the card cancels a pending or held close, as React Aria's keep-open does. Focus moved into
+      // the preview while it is closing, after mouse or pen input, does not keep it open: React Aria's own close check
+      // counts focus only after a keyboard, and a Menu closed by a mouse or pen gives focus back to its trigger in the
+      // card while the pointer that asked for the close is outside, where it would leave the card open until the pointer
+      // came back. The close goes ahead as a held one does, closeDelay from now unless the pointer is then on the card or
+      // its trigger. After a touch, a key or a screen reader, focus still keeps the card open.
+      focusKeepsOpen() {
+        const closing = closeTimer.current !== undefined || heldRef.current;
+        const type = getPointerType();
+        if (!closing || (type !== 'mouse' && type !== 'pen')) return true;
+        clear(closeTimer);
+        heldRef.current = true;
+        resume();
+        return false;
+      },
       // React focus events bubble through portals, so the content sees focus move into and out of its nested overlays.
       onFocus(event: FocusEvent<HTMLElement>) {
         nestedFocusRef.current = event.currentTarget.contains(event.target) ? null : event.target;
@@ -1685,7 +1700,10 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
       point: null,
       setPoint: () => {},
     };
-    const popoverContext = { trigger: 'PreviewTrigger', triggerRef: preview.triggerRef, ref: preview.popoverRef, isNonModal: true, ...popoverProps };
+    const onFocusWithin = (event: FocusEvent<Element>) => {
+      if (preview.focusKeepsOpen()) popoverProps.onFocusWithin?.(event);
+    };
+    const popoverContext = { trigger: 'PreviewTrigger', triggerRef: preview.triggerRef, ref: preview.popoverRef, isNonModal: true, ...popoverProps, onFocusWithin };
     // React Aria writes tabIndex -1 on the card and its Tab from the trigger looks only inside it, so a card whose text
     // scrolls puts its Tab stop on the content. The card draws the ring, as the content scrolls with the text.
     const contentRef = React.useRef<HTMLDivElement>(null);
