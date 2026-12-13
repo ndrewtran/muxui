@@ -582,15 +582,18 @@ test('status rows print the catalog row and claim nothing about who writes it', 
 // Reflected rows (Rule P2) and the bounded "not set by" rows.
 // ---------------------------------------------------------------------------------------------------------------------------
 
+// The prop an attribute reflects: its kebab-case name in camelCase (data-muxui-icon-only is iconOnly).
+const propOfAttribute = (attribute) => attribute.slice('data-muxui-'.length).replace(/-([a-z])/gu, (_, letter) => letter.toUpperCase());
+
 test('reflected rows: a prop the stylesheet selects on a hook the family\'s element carries, plus the one a companion adds', () => {
-  const pairs = allRows(reflectedRowsOf).map(({ slug, row }) => `${slug}.${row.hook.slice('data-muxui-'.length)}`);
+  const pairs = allRows(reflectedRowsOf).map(({ slug, row }) => `${slug}.${propOfAttribute(row.hook)}`);
   // Recounted from the derived APIs and the second reading of the stylesheet, on the family's own class and root-element hooks.
   const recount = [];
   for (const slug of slugs) {
     const props = new Set(records.get(slug).bindings['web.react'].api.props);
     const hooks = partRows.filter((row) => row.family === slug && ['class', 'root-element'].includes(row.disposition)).map((row) => row.hook);
     for (const [attribute, byClass] of facts.selection) {
-      if (!attribute.startsWith('data-muxui-state-') && props.has(attribute.slice('data-muxui-'.length)) && hooks.some((name) => byClass.has(name))) recount.push(`${slug}.${attribute.slice('data-muxui-'.length)}`);
+      if (!attribute.startsWith('data-muxui-state-') && props.has(propOfAttribute(attribute)) && hooks.some((name) => byClass.has(name))) recount.push(`${slug}.${propOfAttribute(attribute)}`);
     }
   }
   assert.deepEqual(pairs.filter((pair) => !recount.includes(pair)), ['icon-button.variant'], 'the one pair a companion hook adds');
@@ -622,12 +625,15 @@ test('values and defaults come from the declared type, named references resolve,
   // A prop with no declared literal type falls back to the stylesheet\'s values and has no default.
   assert.deepEqual([row('code-block', 'wrap').values, row('code-block', 'wrap').default], [[], undefined]);
   assert.equal(row('code-block', 'wrap').note, 'Prop wrap. The value is the prop value.');
+  // A kebab-case attribute reflects its camelCase prop, and a single literal is its one value.
+  assert.deepEqual([row('button', 'icon-only').values, row('button', 'icon-only').note], [['narrow'], 'Prop iconOnly: narrow.']);
   for (const { slug, row: candidate } of allRows(reflectedRowsOf)) {
     const api = records.get(slug).bindings['web.react'].api;
-    const prop = candidate.hook.slice('data-muxui-'.length);
-    const kind = api.propDetails[prop].type.kind;
-    assert.ok(['reference', 'union', 'boolean', 'string'].includes(kind), `${slug}.${prop} is a ${kind}`);
-    if (kind === 'reference' || kind === 'union') assert.ok(candidate.values.length > 1, `${slug}.${prop}: declared values, not the stylesheet's`);
+    const prop = propOfAttribute(candidate.hook);
+    const { type } = api.propDetails[prop];
+    assert.ok(['reference', 'union', 'literal', 'boolean', 'string'].includes(type.kind), `${slug}.${prop} is a ${type.kind}`);
+    if (type.kind === 'reference' || type.kind === 'union') assert.ok(candidate.values.length > 1, `${slug}.${prop}: declared values, not the stylesheet's`);
+    if (type.kind === 'literal') assert.deepEqual(candidate.values, [String(type.value)], `${slug}.${prop}: the declared literal`);
     if (candidate.default !== undefined) assert.ok(candidate.values.includes(candidate.default), `${slug}.${prop}: the default is one of the values`);
   }
   // A named type that is not in the derived API, or is not a union of literals, fails and never degrades to the stylesheet\'s list.

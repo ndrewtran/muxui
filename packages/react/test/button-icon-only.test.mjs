@@ -24,6 +24,10 @@ test('Button puts its icon and label in their own parts, and keeps a plain label
   assert.equal(withIcon.hasAttribute('data-muxui-icon-only'), false, 'an icon alone keeps the label at every width');
   assert.ok(withIcon.querySelector('.muxui-button__icon + .muxui-button__text'));
   assert.equal(render(h(Button, null, 'Share')).innerHTML, '<span class="muxui-button__label">Share</span>');
+  // An icon that renders nothing, as show && <Icon /> can, leaves no empty icon box.
+  for (const nothing of [false, '', null]) {
+    assert.equal(render(h(Button, { icon: nothing }, 'Share')).innerHTML, '<span class="muxui-button__label">Share</span>');
+  }
 });
 
 test('a pending narrow Button is still named by its label', () => {

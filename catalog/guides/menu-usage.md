@@ -37,7 +37,7 @@ The Menu for secondary commands example shows the shortcut of its Duplicate page
 
 - Give a toolbar's trigger `iconOnly="narrow"`, an `icon` and a label, such as Share. On a wide page it shows both. At the library's width breakpoint, a viewport 30rem wide or narrower, it squares to the size of an IconButton and the label is hidden visually. It stays neutral unless given a variant, and the label names it at every width, so it needs no aria-label. It shows no tooltip.
 - Use `iconOnly` alone for a trigger that is an icon at every width, such as a row's More actions, and name it with an aria-label.
-- Do not put two triggers in one Menu.Root, such as a labelled one for wide pages and an icon-only one for phones, hidden in turn by media queries. Menu.Root has one trigger: React Aria's menu trigger keeps a single trigger reference, so the popup anchors to whichever trigger registered last, and the hidden one can be where it opens. Use one `iconOnly="narrow"` trigger instead.
+- Do not put two triggers in one Menu.Root, such as a labelled one for wide pages and an icon-only one for phones, hidden in turn by media queries. Menu.Root keeps a reference to one trigger, which places the popup and takes focus back when the menu closes, so a second trigger is not supported. Use one `iconOnly="narrow"` trigger instead.
 
 The Menu trigger that fits a phone example puts a Share menu between two Buttons of a toolbar.
 

@@ -12,7 +12,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '/src/button.ts';
 import { IconButton } from '/src/supplemental/icon-button.ts';
-import { Menu } from '/src/collections.mjs';
+import { Menu, Toolbar } from '/src/collections.mjs';
 
 const h = React.createElement;
 // Lucide's share icon carries width and height 24, which the icon part must override at every size.
@@ -28,6 +28,11 @@ const rows = ['md', 'sm'].map((size) => row(size,
 rows.push(row('menu', h(Menu.Root, null,
   h(Menu.Trigger, { id: 'trigger', iconOnly: 'narrow', icon: icon() }, 'Share'),
   h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link'), h(Menu.Item, { id: 'email' }, 'Email'))))));
+// In a Toolbar, whose compact rules restyle its Buttons and Menu triggers.
+rows.push(row('toolbar', h(Toolbar, { 'aria-label': 'Editing' },
+  h(Button, { id: 'toolbar-button', iconOnly: 'narrow', icon: icon() }, 'Share'),
+  h(Menu.Root, null, h(Menu.Trigger, { id: 'toolbar-trigger', size: 'sm', iconOnly: 'narrow', icon: icon() }, 'Share'),
+    h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link')))))));
 createRoot(document.getElementById('root')).render(h('div', { id: 'ready' }, rows));
 `;
 
@@ -130,6 +135,15 @@ for (const engine of browserEngines()) {
           assert.deepEqual(trigger.box, narrow ? [36, 36] : (await measure(tab.locator('#plain-md'))).box, 'Menu.Trigger follows Button');
           assert.equal(trigger.background, (await measure(tab.locator('#plain-md'))).background, 'Menu.Trigger defaults to neutral');
           assert.equal(await accessibleName('trigger'), 'Share');
+          // A Toolbar's compact rules keep the square and the icon size.
+          for (const [id, { box, icon }] of [['toolbar-button', SIZES.md], ['toolbar-trigger', SIZES.sm]]) {
+            const inToolbar = await measure(tab.locator(`#${id}`));
+            t.diagnostic(`${id} at ${width}: box ${inToolbar.box.join(' x ')}, icon ${inToolbar.icon.join(' x ')}`);
+            assert.deepEqual(inToolbar.svg, [icon, icon], `${id}: the icon size`);
+            if (narrow) assert.deepEqual(inToolbar.box, [box, box], `${id}: square in a Toolbar`);
+            else assert.ok(inToolbar.box[0] > inToolbar.box[1] && inToolbar.text[0] > 1, `${id}: the label shows in a Toolbar`);
+            assert.equal(await accessibleName(id), 'Share');
+          }
         });
       }
 

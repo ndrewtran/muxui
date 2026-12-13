@@ -171,7 +171,7 @@ export const Button: ForwardRefExoticComponent<ButtonComponentProps & RefAttribu
     className: ['muxui-button__label', showPendingText ? 'muxui-button__label--with-spinner' : ''].filter(Boolean).join(' '),
     id: labelPendingContent ? pendingContentLabelId : undefined,
     style: pending && !showTextWhileLoading ? { visibility: 'hidden' } : undefined,
-  }, ...(icon == null
+  }, ...(rendersNothing(icon)
     ? [children]
     // With an icon, the label holds the icon part and the text part, so a narrow Button can clip the text alone.
     : [
