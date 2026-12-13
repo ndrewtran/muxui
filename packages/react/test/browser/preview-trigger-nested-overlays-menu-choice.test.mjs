@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { browserEngines } from './harness.mjs';
-import { assertCardStays, CARD, clickAt, CLOSE_DELAY, hoverOpen, marksText, MENU, openChanges, pointerAway, pointerOntoItemBeyondCard, resetMarks, withPreviews } from './preview-trigger-nested-overlays-fixture.mjs';
+import { assertAfter, assertCardStays, CARD, clickAt, CLOSE_DELAY, hoverOpen, marksText, MENU, openChanges, pointerAway, pointerOntoItemBeyondCard, pointerTo, resetMarks, withPreviews } from './preview-trigger-nested-overlays-fixture.mjs';
 
 // A Menu item chosen from inside a PreviewTrigger's card, with the pointer on the Menu where it lies beyond the card.
 // The Menu gives focus back to its trigger in the card as it closes. Focus a mouse moved there does not cancel the close
@@ -22,21 +22,43 @@ for (const engine of browserEngines()) {
         // Past closeDelay, so the close the pointer asked for is held by the Menu, not still waiting out its timer.
         await assertCardStays(page, CLOSE_DELAY + 200, 'the card stays open with the pointer on its Menu');
 
+        // Marked in the page as the item is pressed, so no close can come before the marks it is measured from.
+        await resetMarks(page);
+        await page.evaluate(() => document.addEventListener('pointerdown', () => window.mark('chose'), { capture: true, once: true }));
         await page.mouse.down();
         await page.mouse.up();
         await page.locator(MENU).waitFor({ state: 'detached' });
         await page.waitForFunction(() => document.activeElement?.id === 'card-menu');
-        await resetMarks(page);
         await page.evaluate(() => window.mark('pointer away'));
         await pointerAway(page);
         await page.locator(CARD).waitFor({ state: 'detached', timeout: CLOSE_DELAY + 2_000 });
-        // At most closeDelay after the pointer moves away, with leeway for a slow runner; it may close sooner, as the
-        // close can start counting once the Menu has gone.
+        // The held close resumes once the Menu has gone, so it waits closeDelay from the choice at least. It may close
+        // before the pointer moves away, and never later than closeDelay after, with leeway for a slow runner.
+        await assertAfter(page, 'chose', 'team false', CLOSE_DELAY, 'the card waits its closeDelay after the item is chosen');
         const elapsed = await page.evaluate(() => {
           const time = (label) => window.marks.find(([mark]) => mark === label)?.[1];
           return time('team false') - time('pointer away');
         });
         assert.ok(elapsed <= CLOSE_DELAY + 400, `the card closes within closeDelay of the pointer leaving (${elapsed}ms; marks ${await marksText(page)})`);
+        assert.deepEqual(await openChanges(page), [true, false]);
+      }));
+
+      // Chosen at once, so the close the pointer asked for is usually still waiting out its timer, not held. Either way
+      // the pointer back on the card keeps it open.
+      await t.test('a Menu item chosen with the pointer beyond the card leaves the card open once the pointer is back on it', () => withPage('', async (page) => {
+        await hoverOpen(page);
+        await clickAt(page, '#card-menu');
+        await page.locator(MENU).waitFor({ state: 'visible' });
+        await pointerOntoItemBeyondCard(page, 'Mute');
+        await page.mouse.down();
+        await page.mouse.up();
+        await page.locator(MENU).waitFor({ state: 'detached' });
+        await pointerTo(page, '#team-text');
+        await assertCardStays(page, CLOSE_DELAY + 200, 'the card stays open with the pointer back on it');
+        assert.deepEqual(await openChanges(page), [true]);
+
+        await pointerAway(page);
+        await page.locator(CARD).waitFor({ state: 'detached', timeout: CLOSE_DELAY + 2_000 });
         assert.deepEqual(await openChanges(page), [true, false]);
       }));
 
