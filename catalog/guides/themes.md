@@ -96,6 +96,13 @@ A theme authored in Scale can ship the way the presets do: one generated stylesh
 
 The file declares every colour the document's Scale inputs assign, every token the document changes from the default theme in any of the four states (a radius, a weight), and every token that reads one of those, with values resolved. Everything else comes from the base theme: those tokens are inherited, not declared. So give an element one theme only. With `--scope :root` or a class on an element that `themes.css` or a second custom file also matches, the tokens this file leaves alone come from the other theme. The command compiles the document in every combination of its modes and refuses a token whose value changes with motion, density or the responsive attribute where these blocks would freeze it, or where a mode block of `styles.css` would declare another value. For a token the document does not set itself, the refusal also names the tokens it set that it reads. A document that repeats the default's own recipe, a fluid one included, compiles unchanged.
 
+A theme may set its own line height or font size for any size, `semantic.typography.<role>-<size>-line-height` or `-font-size`, in px. The four blocks hold that value fixed. Where the default scales under responsive sizes (the line heights from 16/24 up and the text sizes), the file adds a responsive block that scales the theme's value the same way. It applies on the theme element when that element or an ancestor carries `data-muxui-responsive`, and on every element with `data-muxui-responsive` inside it, up to a nested `data-muxui-theme`.
+
+- A line height keeps its ratio to its text size, as Mux's does, and rounds to the nearest 4px. A 28px Text/M line is 28px at full width and 24px on a phone, where the text is 14px. A value off the 4px grid also lands on the grid at full width.
+- A font size takes the default's clamp with each length scaled by the theme's size over the default's. An 18px Text/M stays 18/16 of Mux's Text/M at every width.
+
+Still refused: a recipe of your own on one of these tokens (`fluid`, `formula` or `mix`) that is not the default's, and a change to a token outside typography that responsive sizes, motion or density change, such as control padding.
+
 Regenerate the file on every Mux UI upgrade: the token source and the compiler change with it. Its header shows when the file is stale or was edited:
 
 ```css

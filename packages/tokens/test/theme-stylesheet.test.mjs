@@ -96,6 +96,61 @@ test('a theme stylesheet refuses a token a density, motion or responsive block c
   assert.throws(() => compileThemeStylesheet(comfortable, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.control\.padding-inline in responsive$/u);
 });
 
+const px = (value) => ({ type: 'dimension', unit: 'px', value });
+// The responsive block's rule and declarations, or null where the stylesheet has none.
+const responsiveBlock = (css, scope = "[data-muxui-theme='example-type']") => {
+  const at = css.indexOf(`@scope (${scope}) to ([data-muxui-theme]) {\n  :scope:is([data-muxui-responsive], [data-muxui-responsive] *), [data-muxui-responsive] {\n`);
+  return at === -1 ? null : css.slice(at);
+};
+
+test('a theme line height or font size in px is fixed in the four blocks and scales like the default under responsive sizes', () => {
+  const type = themeDocument('example-type', {
+    'semantic.typography.text-m-line-height': px(28),
+    'semantic.typography.heading-l-line-height': px(40),
+    'semantic.typography.text-m-font-size': px(18),
+  });
+  const { css, body, tokenIds } = compileThemeStylesheet(type, { source });
+  assert.deepEqual(tokenIds, ['semantic.typography.heading-l-line-height', 'semantic.typography.text-m-font-size', 'semantic.typography.text-m-line-height']);
+  for (const block of blocks(body)) {
+    assert.match(block, /^ +--muxui-semantic-typography-text-m-line-height: 28px;$/mu);
+    assert.match(block, /^ +--muxui-semantic-typography-heading-l-line-height: 40px;$/mu);
+    assert.match(block, /^ +--muxui-semantic-typography-text-m-font-size: 18px;$/mu);
+  }
+  // A line height keeps its ratio to the text step its default follows, on the default's 4 px rounding; the font size
+  // takes text-m's clamp scaled by 18 / 16. The block comes last in the layer, after the four.
+  assert.equal(responsiveBlock(css), [
+    "@scope ([data-muxui-theme='example-type']) to ([data-muxui-theme]) {",
+    '  :scope:is([data-muxui-responsive], [data-muxui-responsive] *), [data-muxui-responsive] {',
+    '    --muxui-semantic-typography-heading-l-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-4xl) * 40 / 32), 0.25rem);',
+    '    --muxui-semantic-typography-text-m-font-size: clamp(0.984375rem, calc(0.2025vw + 0.921094rem), 1.125rem);',
+    '    --muxui-semantic-typography-text-m-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-m) * 28 / 16), 0.25rem);',
+    '  }',
+    '}',
+    '}',
+    '',
+  ].join('\n'));
+  assert.equal(css, `@layer muxui.tokens, muxui.components, muxui.utilities;\n\n@layer muxui.tokens {\n${body}\n\n${responsiveBlock(css).slice(0, -'\n}\n'.length)}\n}\n`);
+  assert.ok(responsiveBlock(compileThemeStylesheet(type, { source, scope: '.brand' }).css, '.brand'));
+});
+
+test('a stylesheet without a scaled length has no responsive block, and repeating the default recipe changes nothing', () => {
+  for (const document of [moss, harbour]) {
+    const { css, body } = compileThemeStylesheet(document, { source });
+    assert.equal(css, `@layer muxui.tokens, muxui.components, muxui.utilities;\n\n@layer muxui.tokens {\n${body}\n}\n`);
+  }
+  const own = themeDocument('example-type', { 'semantic.typography.text-m-line-height': { ...px(24), relative: { value: 1.5, unit: 'rem' } } });
+  sameSheet(compileThemeStylesheet(own, { source }), compileThemeStylesheet(themeDocument('example-type', {}), { source }));
+});
+
+test('a typography length the responsive block cannot carry is still refused', () => {
+  // A recipe of the document's own is not the default's, so the fixed blocks would freeze it.
+  const own = themeDocument('example-type', { 'semantic.typography.text-m-line-height': { ...px(28), fluid: { token: 'reference.dimension.text-m', round: 0.5, lengthUnit: 'rem' } } });
+  assert.throws(() => compileThemeStylesheet(own, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.typography\.text-m-line-height in responsive$/u);
+  // A responsive spacing token beside a scaled line height is refused as before.
+  const spaced = themeDocument('example-type', { 'semantic.typography.text-m-line-height': px(28), 'semantic.control.padding-block': px(6) });
+  assert.throws(() => compileThemeStylesheet(spaced, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.control\.padding-block in responsive$/u);
+});
+
 // #579: the stylesheet decides what it declares and what a mode block hides from the document compiled in every
 // combination of modes, responsive or not.
 const sameSheet = (left, right) => { assert.deepEqual(left.tokenIds, right.tokenIds); assert.equal(left.css, right.css); };

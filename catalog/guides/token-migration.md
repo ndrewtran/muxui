@@ -93,7 +93,9 @@ its full-size ratio to its size and rounding to the nearest 4px: at a 474px
 viewport 48px text is 33.5px on a 40px line. `line-height-xs` and
 `line-height-s` stay fixed, and so does `semantic.typography.body-line-height`:
 it is its own 24px value rather than an alias of `line-height-m`, since
-`body-size` does not scale. Component text no longer reads `body-size`: content
+`body-size` does not scale. A theme's own px line height or font size for a
+size that scales, compiled with `theme:css`, scales the same way from the
+theme's value. Component text no longer reads `body-size`: content
 and field text is Text/M, control labels Label/M and emphasised headings
 Strong/M, so under responsive sizes it scales with them, while field text keeps
 at least 16/24 on a phone-width viewport and on touch-first devices.

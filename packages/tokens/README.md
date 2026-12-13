@@ -140,8 +140,21 @@ canonical source through `{ source }`:
   would declare with another value, is refused
   (`MUXUI_THEME_STYLESHEET_MODE_HIDDEN`, naming the combination each token was
   found hidden in and, for a token the document does not set, the tokens it set
-  that it reads). Returns `{ css, body, tokenIds,
-  diagnostics }`; React's build joins each preset's light blocks and gathers
+  that it reads). A theme may set a per-size line height or font size
+  (`semantic.typography.*`) as a plain px length, which the four blocks hold
+  fixed. Where its default scales under responsive sizes, and no motion or
+  density block declares it, `css` adds a fifth block, after the four: an
+  `@scope` from `scope` to the next nested `[data-muxui-theme]` that declares
+  it, and every declared token that reads it, on the scope when it or an
+  ancestor is responsive and on each `[data-muxui-responsive]` inside. There
+  it scales as the default does: a line height follows the default's text
+  step at the theme's full-size ratio with the default's 4 px rounding, and a
+  font size takes the default's clamp with every length scaled by the
+  theme's value over the default's. The check holds the block's values to the
+  document's own in every combination, and refuses as before what the block
+  does not carry. Returns `{ css, body, tokenIds,
+  diagnostics }`; `body` is the four blocks alone, without the responsive
+  block. React's build joins each preset's light blocks and gathers
   every preset's dark blocks into one dark scope.
 
 Theme instances use `muxui-theme-authoring-v1` and contain `id`, `source`,
