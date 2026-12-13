@@ -140,13 +140,18 @@ canonical source through `{ source }`:
   would declare with another value, is refused
   (`MUXUI_THEME_STYLESHEET_MODE_HIDDEN`, naming the combination each token was
   found hidden in and, for a token the document does not set, the tokens it set
-  that it reads). A theme may set a per-size line height or font size
-  (`semantic.typography.*`) as a plain px length. Where its default scales
-  under responsive sizes, and no motion or density block declares it, the four
-  blocks hold it fixed in rem (px / 16, unless the override gives its own rem),
-  as the default's static values are, and `css` adds a responsive block after
-  them: an `@scope` from `scope`, with no limit, that declares it and every
-  declared token that reads it on the scope when it or an ancestor is
+  that it reads). A theme's typography lengths (`semantic.typography.*`, every
+  one a line height or a font size) are written in rem: a plain px length
+  compiles as px / 16, as the default's static values are, so it follows the
+  root font size, and the px a theme author writes is read at the default 16 px
+  root. A length the override gives in rem stays as given. This holds for every
+  web output of the authoring path, the four blocks and
+  `compileThemeAuthoringDocument` with `web.css`, responsive or not. A native
+  target keeps the px the document writes, with or without `rootFontSizePx`,
+  and the document itself keeps its px. Where a per-size line height's or font size's default scales under
+  responsive sizes, and no motion or density block declares it, `css` adds a
+  responsive block after the four blocks: an `@scope` from `scope`, with no
+  limit, that declares it and every declared token that reads it on the scope when it or an ancestor is
   responsive and on each `[data-muxui-responsive]` inside, so it carries into
   nested themes as the fixed values do and a nested theme's own block wins.
   There it scales as the default does: a line height follows the default's

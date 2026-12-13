@@ -8,7 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { validateFamily } from '@muxui/schema';
 import source from '../../../catalog/tokens/default-theme.json' with { type: 'json' };
-import { compileScalePresetTheme, compileThemeAuthoringDocument, compileThemeStylesheet, generateScaleTheme } from '../src/authoring.mjs';
+import { compileScalePresetTheme, compileThemeAuthoringDocument, compileThemeStylesheet, generateScaleTheme, serializeThemeAuthoringDocument } from '../src/authoring.mjs';
 import { cssValue } from '../src/core.mjs';
 import { muxCommit, themeStylesheetFile } from '../src/theme-css.mjs';
 
@@ -151,6 +151,48 @@ test('a stylesheet without a scaled length has no responsive block, and repeatin
   }
 });
 
+test("a theme's typography lengths that do not scale are written in rem too, in the four blocks and the preview", () => {
+  const ids = ['text-s-line-height', 'text-xs-line-height', 'small-size', 'body-line-height'].map((name) => `semantic.typography.${name}`);
+  const small = themeDocument('example-type', {
+    [ids[0]]: px(18),
+    [ids[1]]: px(20),
+    [ids[2]]: px(12),
+    // A length the theme gives in rem keeps it.
+    [ids[3]]: { ...px(28), relative: { value: 1.8, unit: 'rem' } },
+  });
+  const expected = ['1.125rem', '1.25rem', '0.75rem', '1.8rem'];
+  const { body, responsive } = compileThemeStylesheet(small, { source });
+  assert.equal(responsive, '');
+  for (const block of blocks(body)) {
+    assert.deepEqual(ids.map((id) => block.match(new RegExp(`^ +--muxui-${id.replaceAll('.', '-')}: (.+);$`, 'mu'))?.[1]), expected);
+  }
+  for (const responsiveSizes of [false, true]) {
+    const { tokens } = compileThemeAuthoringDocument(small, { source, responsive: responsiveSizes });
+    assert.deepEqual(ids.map((id) => cssValue(tokens[id])), expected, `preview, responsive ${responsiveSizes}`);
+  }
+  // The document itself keeps the px its author wrote.
+  assert.deepEqual(JSON.parse(serializeThemeAuthoringDocument(small, { source })).overrides[ids[0]], px(18));
+  // Mux's own Text/S line and Text/XS size, given in px, are its rem values: the preview shows them in rem, and the
+  // stylesheet, having nothing to change, is the empty document's.
+  const own = themeDocument('example-type', { 'semantic.typography.text-s-line-height': px(20), 'semantic.typography.text-xs-font-size': px(12) });
+  const { tokens } = compileThemeAuthoringDocument(own, { source });
+  assert.deepEqual([cssValue(tokens['semantic.typography.text-s-line-height']), cssValue(tokens['semantic.typography.text-xs-font-size'])], ['1.25rem', '0.75rem']);
+  sameSheet(compileThemeStylesheet(own, { source }), compileThemeStylesheet(themeDocument('example-type', {}), { source }));
+});
+
+test('a native compile keeps the px a theme writes for its typography lengths', () => {
+  const id = 'semantic.typography.text-s-line-height';
+  const document = themeDocument('example-type', { [id]: px(18), 'semantic.typography.text-m-line-height': px(28) });
+  for (const target of ['native.ios', 'native.android']) {
+    for (const rootFontSizePx of [undefined, 20]) {
+      const { tokens, diagnostics } = compileThemeAuthoringDocument(document, { source, target, rootFontSizePx });
+      assert.equal(tokens[id]?.value, 18, `${target} at ${rootFontSizePx}`);
+      assert.equal(tokens[id].relative, undefined);
+      assert.equal(diagnostics.some((entry) => entry.id === id), false);
+    }
+  }
+});
+
 test('the responsive block carries a declared token that reads a scaled length, resolved', () => {
   // No source token reads a typography line height today, so a variant gives mono-m one that reads text-m's.
   const reading = structuredClone(source);
@@ -180,7 +222,8 @@ test('a typography length the responsive block cannot carry is still refused', (
   validateFamily('token-source', dense);
   const tight = { ...themeDocument('example-type', { 'semantic.typography.text-m-line-height': px(28) }), source: dense.id };
   assert.throws(() => compileThemeStylesheet(tight, { source: dense }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.typography\.text-m-line-height in /u);
-  assert.equal(cssValue(compileThemeAuthoringDocument(tight, { source: dense, responsive: true }).tokens['semantic.typography.text-m-line-height']), '28px');
+  // Not scaled, it is still written in rem, as every theme typography length is.
+  assert.equal(cssValue(compileThemeAuthoringDocument(tight, { source: dense, responsive: true }).tokens['semantic.typography.text-m-line-height']), '1.75rem');
   // A responsive spacing token beside a scaled line height is refused as before.
   const spaced = themeDocument('example-type', { 'semantic.typography.text-m-line-height': px(28), 'semantic.control.padding-block': px(6) });
   assert.throws(() => compileThemeStylesheet(spaced, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.control\.padding-block in responsive$/u);
