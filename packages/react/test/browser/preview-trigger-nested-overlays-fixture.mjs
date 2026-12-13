@@ -242,6 +242,18 @@ export async function pointerIntoMenuBeyondCard(page) {
   await page.mouse.move(menu.x + menu.width / 2, y, { steps: 4 });
 }
 
+/**
+ * Rests the pointer on the open Menu's `name` item, at a point React Aria counts outside the card's safe area: more than
+ * its 8 pixels of padding below the card, which opens below its trigger.
+ */
+export async function pointerOntoItemBeyondCard(page, name) {
+  const card = await page.locator(CARD).boundingBox();
+  const item = await page.getByRole('menuitem', { name }).boundingBox();
+  const y = item.y + item.height - 4;
+  assert.ok(y > card.y + card.height + 8, `the ${name} item reaches beyond the card's safe area (item ${JSON.stringify(item)}, card ${JSON.stringify(card)})`);
+  await page.mouse.move(item.x + item.width / 2, y, { steps: 4 });
+}
+
 /** Rests the pointer on the open nested card, where it lies beyond the outer card. */
 export async function pointerOntoNestedBeyondCard(page) {
   const outer = await page.locator(CARD).boundingBox();
@@ -274,9 +286,10 @@ export async function withPreviews(engine, run) {
   let browser;
   try {
     browser = await launchBrowser(engine);
-    // `clock` installs Playwright's page clock before the page loads. It runs at real speed until pauseClock.
-    const withPage = async (query, body, { clock = false } = {}) => {
-      const context = await browser.newContext({ viewport: { width: 900, height: 700 } });
+    // `clock` installs Playwright's page clock before the page loads. It runs at real speed until pauseClock. `hasTouch`
+    // gives the page a touchscreen.
+    const withPage = async (query, body, { clock = false, hasTouch = false } = {}) => {
+      const context = await browser.newContext({ viewport: { width: 900, height: 700 }, hasTouch });
       try {
         const page = await context.newPage();
         page.setDefaultTimeout(5_000);

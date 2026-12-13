@@ -76,13 +76,6 @@ for (const engine of browserEngines()) {
         await page.locator(MENU).waitFor({ state: 'detached' });
         await page.waitForFunction(() => document.activeElement?.id === 'card-menu');
         await assertCardStays(page, CLOSE_DELAY + 200, 'Escape closes the Menu and leaves the card open, with focus back in it');
-
-        await clickAt(page, '#card-menu');
-        await page.locator(MENU).waitFor({ state: 'visible' });
-        await pointerIntoMenuBeyondCard(page);
-        await clickAt(page, page.getByRole('menuitem', { name: 'Mute' }));
-        await page.locator(MENU).waitFor({ state: 'detached' });
-        await assertCardStays(page, CLOSE_DELAY + 200, 'choosing an item closes the Menu and leaves the card open');
         assert.deepEqual(await openChanges(page), [true]);
 
         // With the pointer away and focus moved out, the card closes after its delay. Whichever leaves the card first may
