@@ -1262,9 +1262,6 @@ const PREVIEW_COOLDOWN = 500;
 // animation to wait for and finishes in the same commit.
 const INSTANT_TRANSITION = { transitionDuration: '0s' } as const;
 
-// React Aria's FocusScope sends this on the element it returns focus to; usePreviewTrigger takes it on its trigger.
-const FOCUS_RESTORE_EVENT = 'react-aria-focus-scope-restore';
-
 const relatedPreviews = (a: PreviewEntry, b: PreviewEntry) => a === b || a.ancestors.includes(b) || b.ancestors.includes(a);
 
 function coolPreviews(ms: number) {
@@ -1379,6 +1376,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       clear(openTimer);
       clear(closeTimer);
       heldRef.current = false;
+      forcedClose = false;
       register();
       previewRegistry.warm = true;
       if (previewRegistry.cooldown !== undefined) clearTimeout(previewRegistry.cooldown);
@@ -1407,11 +1405,13 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     // trigger's own press.
     const open = (immediate?: boolean) => {
       if (disabledRef.current) return;
-      // A card whose close is reported but not yet rendered does not take the group back on React Aria's keep-open, as
-      // when another trigger opens with the same pointer move that first enters this card's safe area: the open would
-      // close that preview, while this one goes on to close.
-      if (immediate && openRef.current && lastReportedRef.current === false) return;
-      focusToReturn = false;
+      // A card another preview has closed, before that close renders, does not take the group back on React Aria's
+      // keep-open, as when the other trigger opens with the same pointer move that first enters this card's safe area:
+      // the open would close that preview, while this one goes on to close. It still drops a pending close.
+      if (immediate && forcedClose) {
+        clear(closeTimer);
+        return;
+      }
       // A new request supersedes a close reported to a consumer that never applied the open before it.
       if (!openRef.current) lastReportedRef.current = undefined;
       const { delay } = delaysRef.current;
@@ -1440,21 +1440,27 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       const active = triggerRef.current?.ownerDocument.activeElement;
       return Boolean(active && popoverRef.current?.contains(active)) || nestedFocus();
     };
+    // Set from another preview closing this one at once until a render, which applies or refuses that close, or an open.
+    let forcedClose = false;
     // Focus in a card that another preview closes at once, or in an overlay opened from it, goes back to the trigger once
-    // the close commits, while the card is still mounted; a controlled card that refuses the close keeps it, and the
-    // next open request drops the note. A close request keeps it, as leaving the safe area asks for one in the same
-    // move. React Aria returns focus only to what had it when the card opened, which for a card opened by hover is the
-    // page, and some engines move focus out of the closing card before that check runs. It goes through React Aria's
-    // restore event, which the trigger takes without reopening its card, and only to a trigger that can take focus:
-    // otherwise the trigger's hook would ignore its next real focus.
+    // the close commits, while the card is still mounted; a render that keeps the card open, as a controlled card
+    // refusing the close does, drops the note. React Aria returns focus only to what had it when the card opened, which
+    // for a card opened by hover is the page, and some engines move focus out of the closing card before that check
+    // runs. The trigger's own focus handling is skipped while it takes focus here, so its card does not reopen; a
+    // trigger that cannot take focus leaves it where the browser puts it.
     let focusToReturn = false;
+    let returningFocus = false;
     const returnFocus = () => {
       if (!focusToReturn) return;
       focusToReturn = false;
       const trigger = triggerRef.current;
-      if (!trigger || !(focusInside() || trigger.ownerDocument.activeElement === trigger.ownerDocument.body)) return;
-      if (trigger.matches(':disabled') || trigger.closest('[inert]') || (typeof trigger.checkVisibility === 'function' && !trigger.checkVisibility())) return;
-      if (trigger.dispatchEvent(new CustomEvent(FOCUS_RESTORE_EVENT, { bubbles: true, cancelable: true }))) trigger.focus();
+      if (!trigger || !focusInside()) return;
+      returningFocus = true;
+      try {
+        trigger.focus({ preventScroll: true });
+      } finally {
+        returningFocus = false;
+      }
     };
     // Something that held a close let go: the close goes ahead after closeDelay, counted from now, if nothing else holds.
     const resume = () => {
@@ -1470,6 +1476,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         clear(openTimer);
         clear(closeTimer);
         heldRef.current = false;
+        forcedClose = true;
         focusToReturn = focusInside();
         // An open preview leaves once its close is committed, not when it is asked: a controlled one that declines stays
         // in the group, so the next preview to open asks it again.
@@ -1485,6 +1492,13 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       close,
       leave,
       returnFocus,
+      // Whether the trigger is taking focus back from its closing card, when its own focus handling does nothing.
+      returningFocus: () => returningFocus,
+      // A render applies or refuses a forced close; one that keeps the card open drops a focus return it noted.
+      rendered(open: boolean) {
+        forcedClose = false;
+        if (open) focusToReturn = false;
+      },
       // A committed open by any route, its props included, joins the group as an open by interaction does: it closes
       // the unrelated previews and warms the group. An open committed after a close was reported is on its way out, and
       // closes nothing, but joins the group so that the next preview to open closes it, as a consumer may have applied
@@ -1567,6 +1581,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
     delaysRef.current = { delay, closeDelay };
     disabledRef.current = disabled;
     state.entry.open = isOpen;
+    state.rendered(isOpen);
   });
   useIsomorphicLayoutEffect(() => {
     if (isOpen) state.opened();
@@ -1685,6 +1700,9 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
       }
       triggerProps.onKeyDown?.(event);
     };
+    const onTriggerFocus = (event: FocusEvent<HTMLElement>) => {
+      if (!preview.returningFocus()) triggerProps.onFocus?.(event);
+    };
     // A stop that has focus when the content gains a control keeps tabIndex -1 until it blurs: without one, the browser
     // would drop focus to the page, which closes the card.
     const [stopFocused, setStopFocused] = React.useState(false);
@@ -1703,7 +1721,7 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
     };
     return React.createElement(AriaOverlayTriggerStateContext.Provider, { value: overlayState },
       React.createElement(AriaPopoverContext.Provider, { value: popoverContext },
-        React.createElement(FocusableProvider, { ...triggerProps, onKeyDown: onTriggerKeyDown, ref: preview.triggerRef }, pressableTrigger(normalizedTrigger)),
+        React.createElement(FocusableProvider, { ...triggerProps, onFocus: onTriggerFocus, onKeyDown: onTriggerKeyDown, ref: preview.triggerRef }, pressableTrigger(normalizedTrigger)),
         React.createElement(AriaPopover, {
           ...props,
           ref: setPopoverRef,

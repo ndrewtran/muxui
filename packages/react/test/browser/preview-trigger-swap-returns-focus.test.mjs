@@ -4,9 +4,10 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // A preview card opened by hover, with keyboard focus inside it or inside a preview nested in it, gives way to another
 // preview the pointer hovers: that card opens, the focused one closes, and focus goes back to the closed card's trigger
-// without reopening it, rather than dropping to the page. Focus outside the card stays where it is, focus in a
-// controlled card that refuses the close stays in the card, and a trigger that cannot take focus is left alone, so it
-// still opens on its next keyboard focus. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// without reopening it, rather than dropping to the page. Focus outside the card stays where it is; focus in a
+// controlled card that refuses the close stays in the card, and is not taken later, once it has moved to the page, by a
+// close the card accepts; and a trigger that cannot take focus (disabled, inert or hidden) still opens on its next
+// keyboard focus once it can. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -15,24 +16,30 @@ const entry = `import React from 'react';
   const h = React.createElement;
   const params = new URLSearchParams(location.search);
   window.changes = [];
+  // ?refuse: the first card is controlled and, while window.refuse is set, ignores a close.
+  window.refuse = params.has('refuse');
 
   function Card({ name, left }) {
-    // ?refuse: the first card is controlled and ignores a close. ?button: its trigger is a button the page can disable.
+    // ?button: the first trigger is a button the page can disable. window.blockFirst makes the first trigger unable to
+    // take focus: 'inert' puts it in an inert element, 'hidden' hides it with visibility, and null undoes either.
     const [open, setOpen] = React.useState(false);
     const [disabled, setDisabled] = React.useState(false);
+    const [block, setBlock] = React.useState(null);
     const first = name === 'first';
     React.useEffect(() => {
-      if (first) window.setFirstDisabled = setDisabled;
+      if (!first) return;
+      window.setFirstDisabled = setDisabled;
+      window.blockFirst = setBlock;
     }, [first]);
     const controlled = first && params.has('refuse') ? { open } : {};
     const trigger = first && params.has('button')
       ? h('button', { id: 'first-link', type: 'button', disabled }, name)
       : h('a', { id: name + '-link', href: '#' + name }, name);
-    return h('div', { style: { position: 'absolute', left, top: 120 } },
+    return h('div', { inert: block === 'inert', style: { position: 'absolute', left, top: 120, visibility: block === 'hidden' ? 'hidden' : undefined } },
       h(PreviewTrigger, { 'aria-label': name, className: name + '-card', delay: 100, closeDelay: 200, placement: 'bottom-start', ...controlled,
         onOpenChange: (next) => {
           window.changes.push(name + ' ' + next);
-          if (next) setOpen(true);
+          if (next || !window.refuse) setOpen(next);
         },
         trigger },
         h('div', { style: { width: 160 } },
@@ -155,6 +162,24 @@ for (const engine of browserEngines()) {
         assert.deepEqual(await changes(page), ['first true', 'first false', 'second true']);
       }));
 
+      // The refused swap's focus return is dropped once the card renders open, so a close accepted later does not take
+      // focus from wherever it has gone since.
+      await t.test('focus that leaves a card which refused a swap is not taken by its later close', withFirstOpen('?refuse', async (page) => {
+        await tabIntoFirst(page);
+        await hover(page, '#second-link');
+        await page.locator('.second-card').waitFor({ state: 'visible' });
+        await pause(page, 400);
+        assert.equal(await activeId(page), 'first-inner', 'focus stays in the refused card');
+        await page.evaluate(() => { window.refuse = false; });
+        // Empty page: focus moves to the page, and the pointer leaving both cards closes them.
+        await page.mouse.click(600, 500);
+        assert.equal(await activeId(page), 'BODY');
+        await page.locator('.first-card').waitFor({ state: 'detached' });
+        await pause(page, 400);
+        assert.equal(await activeId(page), 'BODY', 'focus stays on the page');
+        assert.deepEqual((await changes(page)).filter((change) => change.startsWith('first')), ['first true', 'first false', 'first false']);
+      }));
+
       // A trigger disabled while its card is open cannot take focus back. Returning it anyway would leave the trigger's
       // hook ignoring its next focus, so once enabled again it would not open on keyboard focus.
       await t.test('a trigger that cannot take focus still opens on its next keyboard focus', withFirstOpen('?button', async (page) => {
@@ -168,6 +193,20 @@ for (const engine of browserEngines()) {
         await page.locator('.first-card').waitFor({ state: 'visible' });
         assert.deepEqual(await changes(page), ['first true', 'first false', 'second true', 'second false', 'first true']);
       }));
+
+      for (const block of ['inert', 'hidden']) {
+        await t.test(`a trigger made ${block} during the swap still opens on its next keyboard focus`, withFirstOpen('', async (page) => {
+          await tabIntoFirst(page);
+          await page.evaluate((block) => window.blockFirst(block), block);
+          await swap(page);
+          await page.evaluate(() => window.blockFirst(null));
+          await page.mouse.move(1100, 560, { steps: 4 });
+          await page.locator('.second-card').waitFor({ state: 'detached' });
+          await tabToFirst(page);
+          await page.locator('.first-card').waitFor({ state: 'visible' });
+          assert.deepEqual(await changes(page), ['first true', 'first false', 'second true', 'second false', 'first true']);
+        }));
+      }
     } finally {
       await browser?.close();
       await server.close();
