@@ -25,6 +25,12 @@ const entry = `import React from 'react';
   import '/generated/styles.css';
   const h = React.createElement;
   const params = new URLSearchParams(location.search);
+  // ?slowexit: a Menu takes a second to exit.
+  if (params.has('slowexit')) {
+    const style = document.createElement('style');
+    style.textContent = '.muxui-menu__popup { --muxui-semantic-motion-dismiss-transition-duration: 1000ms; }';
+    document.head.append(style);
+  }
   window.openChanges = [];
   window.posterChanges = [];
   window.declinedChanges = [];
@@ -83,6 +89,12 @@ const entry = `import React from 'react';
     const [open, setOpen] = React.useState(false);
     const [declinedShown, setDeclinedShown] = React.useState(true);
     window.unmountDeclined = () => setDeclinedShown(false);
+    // ?status: a chosen Menu item shows a status in the card, beside its text, which renders the card again.
+    const [status, setStatus] = React.useState('');
+    const onAction = params.has('status') ? (item) => {
+      window.mark('action ' + item.label);
+      setStatus(item.label + ' done');
+    } : undefined;
     const [nestedShown, setNestedShown] = React.useState(true);
     window.unmountNested = () => {
       window.mark('unmount nested');
@@ -110,13 +122,13 @@ const entry = `import React from 'react';
       h('div', null,
         h(PreviewTrigger, { 'aria-label': 'Team', className: 'team-card', delay: 100, closeDelay: ${CLOSE_DELAY}, placement: 'bottom-start', ...state,
           trigger: h('a', { id: 'preview-link', href: '#team', tabIndex: 0 }, 'Team') },
-          h('p', { id: 'team-text' }, 'Team members'),
+          h('p', { id: 'team-text' }, 'Team members', status && h('span', { role: 'status', id: 'team-status' }, ' · ' + status)),
           h('div', { style: { display: 'flex', gap: 8 } }, avatar('ada'), avatar('grace')),
           // The nested preview sits beside the Menu and opens to its end, clear of the Menu and its trigger.
           h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
             h(Menu.Root, null,
               h(Menu.Trigger, { id: 'card-menu', tabIndex: 0 }, 'Actions'),
-              h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Card actions', items: ['Follow', 'Mute'] }))),
+              h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Card actions', items: ['Follow', 'Mute'], onAction }))),
             nestedShown && h(PreviewTrigger, { 'aria-label': 'Ada details', className: 'nested-card', delay: 100, closeDelay: ${CLOSE_DELAY}, placement: 'end',
               onOpenChange: (next) => window.order.push('nested ' + next),
               trigger: h('a', { id: 'nested-link', href: '#ada-details', tabIndex: 0 }, 'Ada details') },
@@ -131,7 +143,9 @@ const entry = `import React from 'react';
           trigger: h('a', { id: 'declined-link', href: '#declined', tabIndex: 0 }, 'Declined') }, h('p', null, 'Never shown')))),
       h('div', { style: { height: 360 } }),
       h('button', { id: 'after', type: 'button', tabIndex: 0 }, 'After'),
-      h(Tooltip, { className: 'page-tooltip', content: 'Page help', delay: 200, trigger: h('button', { id: 'page-help', type: 'button', tabIndex: 0 }, 'Help') }));
+      h(Tooltip, { className: 'page-tooltip', content: 'Page help', delay: 200, trigger: h('button', { id: 'page-help', type: 'button', tabIndex: 0 }, 'Help') }),
+      // ?tall: the page scrolls.
+      params.has('tall') && h('div', { style: { height: 2000 } }));
   }
 
   createRoot(document.getElementById('root')).render(h(Card));
