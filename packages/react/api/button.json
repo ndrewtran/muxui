@@ -12,6 +12,7 @@
       "variant",
       "size",
       "icon",
+      "trailingIcon",
       "iconOnly"
     ],
     "events": [
@@ -82,16 +83,34 @@
         "required": false,
         "description": "An icon before the label, hidden from assistive technology."
       },
+      "trailingIcon": {
+        "type": {
+          "kind": "host",
+          "name": "React.ReactNode"
+        },
+        "required": false,
+        "description": "A decorative icon after the label, such as a chevron. The square form hides it."
+      },
       "iconOnly": {
         "type": {
-          "kind": "literal",
-          "value": "narrow"
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "narrow"
+            },
+            {
+              "kind": "literal",
+              "value": "square"
+            }
+          ]
         },
         "required": false,
         "enum": [
-          "narrow"
+          "narrow",
+          "square"
         ],
-        "description": "`narrow`: on a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to IconButton's size. The label stays the name. Requires `icon` and label children."
+        "description": "Squares the Button to IconButton's size, its label hidden visually but still its name: `square` always, `narrow` on a viewport 30rem wide or narrower. Requires `icon` and label children."
       }
     },
     "eventDetails": {

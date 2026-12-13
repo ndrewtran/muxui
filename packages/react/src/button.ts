@@ -45,8 +45,10 @@ export interface ButtonOwnProps {
   onActivate?: (event: ButtonActivationEvent) => void;
   /** An icon before the label, hidden from assistive technology. */
   icon?: ReactNode;
-  /** `narrow`: on a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to IconButton's size. The label stays the name. Requires `icon` and label children. */
-  iconOnly?: 'narrow';
+  /** A decorative icon after the label, such as a chevron. The square form hides it. */
+  trailingIcon?: ReactNode;
+  /** Squares the Button to IconButton's size, its label hidden visually but still its name: `square` always, `narrow` on a viewport 30rem wide or narrower. Requires `icon` and label children. */
+  iconOnly?: 'narrow' | 'square';
 }
 
 /**
@@ -59,14 +61,14 @@ export interface ButtonProps extends Omit<ButtonOwnProps, 'iconOnly'>, Omit<Butt
   style?: CSSProperties;
 }
 
-// A narrow icon-only Button needs the icon it keeps and the label that names it. The arm requires both as
+// An icon-only Button needs the icon it keeps and the label that names it. The arm requires both as
 // ReactNode, the type the API derives; Button refuses, when it renders, either one that renders nothing. Each arm
 // spells its own members, since a library that re-exports Button must name them through the package's exports.
 type ButtonIconOnlyForms =
   | { iconOnly?: never }
-  | { iconOnly: 'narrow'; icon: ReactNode; children: ReactNode };
+  | { iconOnly: 'narrow' | 'square'; icon: ReactNode; children: ReactNode };
 
-/** Button's own type: ButtonProps, with the narrow icon-only form. */
+/** Button's own type: ButtonProps, with the icon-only forms. */
 type ButtonComponentProps = ButtonProps & ButtonIconOnlyForms;
 
 // Records keyed by the prop types, so a value added to a type must be added here too.
@@ -74,7 +76,7 @@ const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, true>> = {
   primary: true, neutral: true, ghost: true, danger: true, 'danger-neutral': true, 'danger-ghost': true, inverse: true,
 };
 const BUTTON_SIZES: Readonly<Record<ButtonSize, true>> = { sm: true, md: true, lg: true };
-const BUTTON_ICON_ONLY: Readonly<Record<NonNullable<ButtonOwnProps['iconOnly']>, true>> = { narrow: true };
+const BUTTON_ICON_ONLY: Readonly<Record<NonNullable<ButtonOwnProps['iconOnly']>, true>> = { narrow: true, square: true };
 
 const subscribeToNothing = () => () => {};
 
@@ -120,6 +122,7 @@ function assertButtonOption(name: string, value: unknown, allowed: Readonly<Reco
 export const Button: ForwardRefExoticComponent<ButtonComponentProps & RefAttributes<HTMLButtonElement>> = React.forwardRef<HTMLButtonElement, ButtonComponentProps>(function Button({
   children,
   icon,
+  trailingIcon,
   iconOnly,
   className,
   disabled,
@@ -137,10 +140,10 @@ export const Button: ForwardRefExoticComponent<ButtonComponentProps & RefAttribu
   if (iconOnly !== undefined) {
     assertButtonOption('iconOnly', iconOnly, BUTTON_ICON_ONLY);
     if (rendersNothing(icon) || rendersNothing(children)) {
-      throw new TypeError('Button with iconOnly="narrow" requires an icon and non-empty label children.');
+      throw new TypeError(`Button with iconOnly="${iconOnly}" requires an icon and non-empty label children.`);
     }
     // The square has no room for the label beside the spinner.
-    if (showTextWhileLoading) throw new TypeError('Button with iconOnly="narrow" cannot showTextWhileLoading.');
+    if (showTextWhileLoading) throw new TypeError(`Button with iconOnly="${iconOnly}" cannot showTextWhileLoading.`);
   }
 
   const handlePress = (event: PressEvent) => {
@@ -168,20 +171,23 @@ export const Button: ForwardRefExoticComponent<ButtonComponentProps & RefAttribu
     ? {}
     // A conditional, not pending || ...: extraction reads a fallback on an owned prop as an executed default.
     : { 'aria-busy': pending ? true : ariaBusy || undefined };
-  // With an icon, the label holds the icon part and, when there is text, the text part, so a narrow Button can clip
+  // With an icon or a trailing icon, the label holds those parts around the text part, so an icon-only Button can clip
   // the text alone. A pending Button is then named by the text part: a hidden label reached through aria-labelledby
-  // reads all its content, the aria-hidden icon's title included.
+  // reads all its content, an aria-hidden icon's title included.
   const hasIcon = !rendersNothing(icon);
-  const hasText = hasIcon && !rendersNothing(children);
+  const hasTrailingIcon = !rendersNothing(trailingIcon);
+  const hasParts = hasIcon || hasTrailingIcon;
+  const hasText = hasParts && !rendersNothing(children);
   const pendingLabelId = labelPendingContent ? pendingContentLabelId : undefined;
   const content = React.createElement('span', {
     className: ['muxui-button__label', showPendingText ? 'muxui-button__label--with-spinner' : ''].filter(Boolean).join(' '),
     id: hasText ? undefined : pendingLabelId,
     style: pending && !showTextWhileLoading ? { visibility: 'hidden' } : undefined,
-  }, ...(hasIcon
+  }, ...(hasParts
     ? [
-      React.createElement('span', { key: 'icon', className: 'muxui-button__icon', 'aria-hidden': true }, icon),
+      hasIcon ? React.createElement('span', { key: 'icon', className: 'muxui-button__icon', 'aria-hidden': true }, icon) : null,
       hasText ? React.createElement('span', { key: 'text', className: 'muxui-button__text', id: pendingLabelId }, children) : null,
+      hasTrailingIcon ? React.createElement('span', { key: 'trailing-icon', className: 'muxui-button__trailing-icon', 'aria-hidden': true }, trailingIcon) : null,
     ]
     : [children]));
   const spinner = pending ? React.createElement('svg', {

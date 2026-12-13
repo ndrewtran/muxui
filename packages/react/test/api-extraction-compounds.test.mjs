@@ -721,7 +721,7 @@ export const Thing = (() => {
 
 test('Button derives exactly ButtonOwnProps; the native attributes ButtonProps passes through stay out', () => {
   const { api } = JSON.parse(readFileSync(resolve(packageRoot, 'api/button.json'), 'utf8'));
-  assert.deepEqual(api.props, ['disabled', 'pending', 'showTextWhileLoading', 'variant', 'size', 'icon', 'iconOnly']);
+  assert.deepEqual(api.props, ['disabled', 'pending', 'showTextWhileLoading', 'variant', 'size', 'icon', 'trailingIcon', 'iconOnly']);
   assert.deepEqual(api.events, ['activate']);
   // Item 8: disabled and pending have no Mux UI default, and the host type default is ignored.
   assert.deepEqual(api.defaults, { showTextWhileLoading: false, variant: 'primary', size: 'md' });

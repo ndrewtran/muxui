@@ -3,9 +3,10 @@ import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // Button's iconOnly="narrow" and Menu.Trigger's: an icon and a visible label on a wide page, and at the library's one width
-// breakpoint (max-width: 30rem) a square the size of the IconButton for its size, in the caller's variant. The label stays the
-// accessible name at both widths, pending keeps the box, and a narrow trigger opens its menu against the square. Runs in every
-// engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// breakpoint (max-width: 30rem) a square the size of the IconButton for its size, in the caller's variant. iconOnly="square" is
+// that square at every width. The label stays the accessible name, pending keeps the box, and a narrow or square trigger opens
+// its menu against the square. A trailingIcon follows the label in the text form and is hidden wherever the form is square.
+// Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `
 import React from 'react';
@@ -20,25 +21,40 @@ const h = React.createElement;
 const icon = () => h('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' },
   h('title', null, 'Star'),
   h('circle', { cx: 18, cy: 5, r: 3 }), h('circle', { cx: 6, cy: 12, r: 3 }), h('circle', { cx: 18, cy: 19, r: 3 }));
-const row = (key, ...children) => h('div', { key, style: { display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 } }, ...children);
+// Lucide's chevron-down, also 24 px with a title the name must never read.
+const chevron = () => h('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' },
+  h('title', null, 'Expand'), h('path', { d: 'm6 9 6 6 6-6' }));
+// Rows wrap, so no Button shrinks on a narrow page.
+const row = (key, ...children) => h('div', { key, style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 } }, ...children);
 const rows = ['md', 'sm', 'lg'].map((size) => row(size,
   h(Button, { id: 'plain-' + size, variant: 'neutral', size }, icon(), 'Share'),
   h(Button, { id: 'narrow-' + size, variant: 'neutral', size, iconOnly: 'narrow', icon: icon() }, 'Share'),
   h(Button, { id: 'pending-' + size, variant: 'neutral', size, iconOnly: 'narrow', icon: icon(), pending: true }, 'Share'),
   h(Button, { id: 'ghost-' + size, variant: 'ghost', size, iconOnly: 'narrow', icon: icon() }, 'Share'),
-  h(IconButton, { id: 'icon-button-' + size, variant: 'neutral', size, 'aria-label': 'Share' }, icon())));
+  h(IconButton, { id: 'icon-button-' + size, variant: 'neutral', size, 'aria-label': 'Share' }, icon()),
+  h(Button, { id: 'square-' + size, variant: 'neutral', size, iconOnly: 'square', icon: icon(), trailingIcon: chevron() }, 'Share'),
+  h(Button, { id: 'square-pending-' + size, variant: 'neutral', size, iconOnly: 'square', icon: icon(), trailingIcon: chevron(), pending: true }, 'Share'),
+  h(Button, { id: 'trailing-' + size, variant: 'neutral', size, trailingIcon: chevron() }, 'Share'),
+  h(Button, { id: 'trailing-pending-' + size, variant: 'neutral', size, trailingIcon: chevron(), pending: true }, 'Share'),
+  h(Button, { id: 'narrow-trailing-' + size, variant: 'neutral', size, iconOnly: 'narrow', icon: icon(), trailingIcon: chevron() }, 'Share')));
 rows.push(row('menu', h(Menu.Root, null,
   h(Menu.Trigger, { id: 'trigger', iconOnly: 'narrow', icon: icon() }, 'Share'),
-  h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link'), h(Menu.Item, { id: 'email' }, 'Email'))))));
+  h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link'), h(Menu.Item, { id: 'email' }, 'Email')))),
+  h(Menu.Root, null,
+    h(Menu.Trigger, { id: 'square-trigger', iconOnly: 'square', icon: icon(), trailingIcon: chevron() }, 'Share'),
+    h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link'), h(Menu.Item, { id: 'email' }, 'Email'))))));
 // In a Toolbar, whose compact rules restyle its Buttons and Menu triggers.
 rows.push(row('toolbar', h(Toolbar, { 'aria-label': 'Editing' },
   h(Button, { id: 'toolbar-button', iconOnly: 'narrow', icon: icon() }, 'Share'),
+  h(Button, { id: 'toolbar-square', iconOnly: 'square', icon: icon() }, 'Share'),
   h(Menu.Root, null, h(Menu.Trigger, { id: 'toolbar-trigger', size: 'sm', iconOnly: 'narrow', icon: icon() }, 'Share'),
     h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link')))))));
 // A vertical Toolbar sets its Buttons' width to auto.
 rows.push(row('vertical', h(Toolbar, { 'aria-label': 'Tools', orientation: 'vertical' },
   h(Button, { id: 'vertical-button', iconOnly: 'narrow', icon: icon() }, 'Share'),
   h(Menu.Root, null, h(Menu.Trigger, { id: 'vertical-trigger', iconOnly: 'narrow', icon: icon() }, 'Share'),
+    h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link')))),
+  h(Menu.Root, null, h(Menu.Trigger, { id: 'vertical-square', iconOnly: 'square', icon: icon(), trailingIcon: chevron() }, 'Share'),
     h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Share' }, h(Menu.Item, { id: 'link' }, 'Copy link')))))));
 createRoot(document.getElementById('root')).render(h('div', { id: 'ready' }, rows));
 `;
@@ -66,6 +82,16 @@ const measure = (locator) => locator.evaluate((node) => {
     icon: icon ? box(icon) : null,
     svg: icon ? box(icon.matches('svg') ? icon : icon.querySelector('svg')) : null,
     text: node.querySelector('.muxui-button__text') ? box(node.querySelector('.muxui-button__text')) : null,
+    // The trailing part: its display, its svg's box, and whether it starts at or after the text's end.
+    trailing: node.querySelector('.muxui-button__trailing-icon') ? (() => {
+      const part = node.querySelector('.muxui-button__trailing-icon');
+      const text = node.querySelector('.muxui-button__text');
+      return {
+        display: getComputedStyle(part).display,
+        svg: part.querySelector('svg') ? box(part.querySelector('svg')) : null,
+        afterText: Boolean(text) && part.getBoundingClientRect().left >= text.getBoundingClientRect().right,
+      };
+    })() : null,
     background: getComputedStyle(node).backgroundColor,
     spinnerOffset: spinnerRect
       ? [round(spinnerRect.left + spinnerRect.width / 2 - (rect.left + rect.width / 2)), round(spinnerRect.top + spinnerRect.height / 2 - (rect.top + rect.height / 2))]
@@ -104,7 +130,7 @@ for (const engine of browserEngines()) {
         return name;
       };
 
-      for (const width of [720, 390]) {
+      for (const width of [1280, 390]) {
         await tab.setViewportSize({ width, height: 600 });
         await awaitFontsAndFrames(tab);
         const narrow = width === 390;
@@ -152,10 +178,52 @@ for (const engine of browserEngines()) {
             assert.equal(await accessibleName(id), 'Share');
           }
         });
+
+        await t.test(`${width} px: square at every width, and the trailing icon`, async () => {
+          for (const [size, expected] of Object.entries(SIZES)) {
+            const square = await measure(tab.locator(`#square-${size}`));
+            const squarePending = await measure(tab.locator(`#square-pending-${size}`));
+            const iconButton = await measure(tab.locator(`#icon-button-${size}`));
+            const plain = await measure(tab.locator(`#plain-${size}`));
+            const trailing = await measure(tab.locator(`#trailing-${size}`));
+            const trailingPending = await measure(tab.locator(`#trailing-pending-${size}`));
+            const narrowTrailing = await measure(tab.locator(`#narrow-trailing-${size}`));
+            t.diagnostic(`${size} at ${width}: square ${square.box.join(' x ')}, trailing ${trailing.box.join(' x ')}, chevron ${trailing.trailing?.svg?.join(' x ')}`);
+            assert.deepEqual(square.box, [expected.box, expected.box], `${size}: square at ${width} px`);
+            assert.deepEqual(square.box, iconButton.box, `${size}: the IconButton's size`);
+            assert.deepEqual(square.icon, [expected.icon, expected.icon], `${size}: the square's icon size`);
+            assert.ok(square.text[0] <= 1 && square.text[1] <= 1, `${size}: the square's label is clipped`);
+            assert.equal(square.background, plain.background, `${size}: the square keeps the caller's variant`);
+            assert.equal(square.trailing.display, 'none', `${size}: no trailing icon in the square`);
+            assert.deepEqual(squarePending.box, square.box, `${size}: a pending square keeps its box`);
+            // The text form: the chevron at the size recipe's icon size, after the label.
+            assert.equal(trailing.trailing.display, 'flex', `${size}: the trailing icon shows in the text form`);
+            assert.deepEqual(trailing.trailing.svg, [expected.icon, expected.icon], `${size}: the trailing svg takes the icon size, not its own 24 px`);
+            assert.ok(trailing.trailing.afterText, `${size}: the trailing icon follows the label`);
+            assert.deepEqual(trailingPending.box, trailing.box, `${size}: a pending Button with a trailing icon keeps its box`);
+            if (width === 390) {
+              assert.deepEqual(narrowTrailing.box, [expected.box, expected.box], `${size}: a narrow Button with a trailing icon squares`);
+              assert.equal(narrowTrailing.trailing.display, 'none', `${size}: no trailing icon in the narrow square`);
+            } else {
+              assert.equal(narrowTrailing.trailing.display, 'flex', `${size}: the narrow form's text form keeps its trailing icon`);
+              assert.ok(narrowTrailing.trailing.afterText);
+            }
+            for (const id of [`square-${size}`, `square-pending-${size}`, `trailing-${size}`, `trailing-pending-${size}`, `narrow-trailing-${size}`]) {
+              assert.equal(await accessibleName(id), 'Share', `${id}: named by its label alone`);
+              assert.equal(await tab.locator(`#${id}`).getAttribute('aria-label'), null, `${id}: no aria-label`);
+            }
+          }
+          for (const [id, { box }] of [['square-trigger', SIZES.md], ['toolbar-square', SIZES.md], ['vertical-square', SIZES.md]]) {
+            const square = await measure(tab.locator(`#${id}`));
+            assert.deepEqual(square.box, [box, box], `${id}: square at ${width} px`);
+            if (square.trailing) assert.equal(square.trailing.display, 'none', `${id}: no trailing icon`);
+            assert.equal(await accessibleName(id), 'Share');
+          }
+        });
       }
 
-      await t.test('390 px: a narrow trigger opens its menu against the square', async () => {
-        const trigger = tab.locator('#trigger');
+      for (const id of ['trigger', 'square-trigger']) await t.test(`390 px: #${id} opens its menu against the square`, async () => {
+        const trigger = tab.locator(`#${id}`);
         const menu = tab.locator('[role="menu"]');
         await trigger.click();
         await menu.waitFor({ timeout: 5000 });

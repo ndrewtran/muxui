@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:afaab350208452ebaeb67d817940e221bf4aad8c1b227c70d02dda6a18365a3c -->
+<!-- @generated-content-sha256: sha256:3c6e4355b20c2e58f9e826007c2d8fa8b1c83443f632dfc0bdfb45866566345f -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -182,7 +182,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Badge | experimental | . | .muxui-badge | tone, variant, icon, label |
 | Banner | experimental | . | .muxui-banner | placement, title, icon, tone, emphasis, customColor, align, actions, link, dismissible, dismissed, defaultDismissed, dismissLabel, label, alert, role |
 | Breadcrumbs | experimental | . | .muxui-breadcrumbs | items |
-| Button | experimental | . | .muxui-button | disabled, pending, showTextWhileLoading, variant, size, icon, iconOnly |
+| Button | experimental | . | .muxui-button | disabled, pending, showTextWhileLoading, variant, size, icon, trailingIcon, iconOnly |
 | ButtonGroup | experimental | . | .muxui-button-group | orientation, attached, disabled, role |
 | Calendar | experimental | . | .muxui-calendar | label, value, defaultValue, focusedValue, minValue, maxValue, unavailableDateMatcher, disabled, readOnly, required, invalid |
 | Card | experimental | . | .muxui-card | variant, padding; button: variant, padding, selected, pending, disabled |
@@ -222,7 +222,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Link | experimental | . | .muxui-link | href, disabled, current, target, rel |
 | ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, layout, orientation; section: title; item: id, textValue, disabled |
 | Markdown | experimental | ./markdown | .muxui-markdown | source, baseUrl, invalidFallback |
-| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled, pending, variant, size, icon, iconOnly; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
+| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled, pending, variant, size, icon, trailingIcon, iconOnly; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
 | Message | experimental | . | .muxui-message | sender, author, actions, sources, sourcesExpanded, defaultSourcesExpanded, followUps, streaming, streamingLabel |
 | Meter | experimental | . | .muxui-meter | value, minValue, maxValue, label, formatOptions |
 | MultiSelect | experimental | . | .muxui-multi-select | size, label, placeholder, description, errorMessage, disabled, required, invalid, supportingText, emptyStateTitle, emptyStateDescription, items, selectedKeys, defaultSelectedKeys, showSearch, showFooter, selectedCountFormatter; item: disabled, textValue |
@@ -586,11 +586,11 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `content`, `title`, `descr
 - Disabled applies the native disabled attribute, so the Button is neither focusable nor activatable
 - Variant and size select finite visual recipes
 - showTextWhileLoading keeps the pending label visible beside its spinner
-- icon renders in the icon part before the label, at the size recipe's icon size; the children go in the text part
-- iconOnly="narrow" requires icon and label children and refuses showTextWhileLoading. On a viewport 30rem wide or narrower the label is clipped visually, not removed, and the Button squares to IconButton's size in its own variant; width alone decides
+- icon and trailingIcon render in parts before and after the text part, at the size recipe's icon size
+- iconOnly requires icon and label children and refuses showTextWhileLoading. The label is clipped visually, not removed, and the Button squares to IconButton's size in its variant, hiding trailingIcon: always for square, on a viewport 30rem wide or narrower for narrow
 - The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate.
 
-Public parts: `root`, `label`, `icon`, `text`.
+Public parts: `root`, `label`, `icon`, `text`, `trailing-icon`.
 
 ### IconButton
 

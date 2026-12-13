@@ -290,6 +290,12 @@
               "type": "React.ReactNode",
               "doc": "An icon before the label, hidden from assistive technology."
             },
+            {
+              "name": "trailingIcon",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A decorative icon after the label, such as a chevron. The square form hides it."
+            },
             { "name": "children", "optional": true, "type": "React.ReactNode" },
             {
               "name": "itemKey",
@@ -346,7 +352,7 @@
       "id": "button#ButtonOwnProps",
       "name": "ButtonOwnProps",
       "module": "button",
-      "text": "interface ButtonOwnProps {\n  disabled?: boolean;\n  pending?: boolean;\n  showTextWhileLoading?: boolean;\n  variant?: ButtonVariant;\n  size?: ButtonSize;\n  onActivate?: (event: ButtonActivationEvent) => void;\n  icon?: React.ReactNode;\n  iconOnly?: 'narrow';\n}",
+      "text": "interface ButtonOwnProps {\n  disabled?: boolean;\n  pending?: boolean;\n  showTextWhileLoading?: boolean;\n  variant?: ButtonVariant;\n  size?: ButtonSize;\n  onActivate?: (event: ButtonActivationEvent) => void;\n  icon?: React.ReactNode;\n  trailingIcon?: React.ReactNode;\n  iconOnly?: 'narrow' | 'square';\n}",
       "members": [
         {
           "name": "disabled",
@@ -396,11 +402,17 @@
           "doc": "An icon before the label, hidden from assistive technology."
         },
         {
+          "name": "trailingIcon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative icon after the label, such as a chevron. The square form hides it."
+        },
+        {
           "name": "iconOnly",
           "optional": true,
-          "type": "'narrow'",
-          "values": ["narrow"],
-          "doc": "`narrow`: on a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to IconButton's size. The label stays the name. Requires `icon` and label children."
+          "type": "'narrow' | 'square'",
+          "values": ["narrow", "square"],
+          "doc": "Squares the Button to IconButton's size, its label hidden visually but still its name: `square` always, `narrow` on a viewport 30rem wide or narrower. Requires `icon` and label children."
         }
       ],
       "refs": ["button#ButtonVariant", "button#ButtonSize", "button#ButtonActivationEvent"]

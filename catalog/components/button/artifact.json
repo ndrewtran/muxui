@@ -9,7 +9,7 @@
     "useWhen": [
       "Triggering an immediate action",
       "Submitting or resetting a form, with the native submit or reset type",
-      "A toolbar action that must fit a phone, with iconOnly=\"narrow\""
+      "A toolbar action that must fit a phone, with iconOnly"
     ],
     "avoidWhen": [
       "Navigating to another location; use Link",
@@ -17,7 +17,7 @@
       "Switching a persistent setting on or off; use Switch"
     ]
   },
-  "anatomy": ["root", "label", "icon", "text"],
+  "anatomy": ["root", "label", "icon", "text", "trailing-icon"],
   "states": ["idle", "pending", "disabled"],
   "accessibility": {
     "nameRequired": true,
@@ -43,13 +43,13 @@
         "Disabled applies the native disabled attribute, so the Button is neither focusable nor activatable",
         "Variant and size select finite visual recipes",
         "showTextWhileLoading keeps the pending label visible beside its spinner",
-        "icon renders in the icon part before the label, at the size recipe's icon size; the children go in the text part",
-        "iconOnly=\"narrow\" requires icon and label children and refuses showTextWhileLoading. On a viewport 30rem wide or narrower the label is clipped visually, not removed, and the Button squares to IconButton's size in its own variant; width alone decides",
+        "icon and trailingIcon render in parts before and after the text part, at the size recipe's icon size",
+        "iconOnly requires icon and label children and refuses showTextWhileLoading. The label is clipped visually, not removed, and the Button squares to IconButton's size in its variant, hiding trailingIcon: always for square, on a viewport 30rem wide or narrower for narrow",
         "The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate."
       ],
       "accessibility": [
         "Expose accessible name, disabled state, and busy state",
-        "A narrow Button is named by its label at every width, pending included, so do not add an aria-label. It shows no tooltip"
+        "An iconOnly Button is named by its label, pending included, so do not add an aria-label. It shows no tooltip"
       ],
       "tokenRecipe": {
         "source": "muxui:token:default-theme",
