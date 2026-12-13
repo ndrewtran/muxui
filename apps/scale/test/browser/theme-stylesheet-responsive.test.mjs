@@ -121,3 +121,47 @@ test('at a 20 px root the fixed values are in rem too, so the responsive ones ne
 		assert.ok(lineHeight <= 35 && paddingTop <= 55 && fontSize <= 22.5, `responsive at ${width}px: ${lineHeight}, ${paddingTop}, ${fontSize}`);
 	}
 });
+
+// A theme's lengths that do not scale, Text/S and Text/XS lines and the body utility line, are written in rem as Mux's own
+// are, so they follow the root font size: at a 20 px root they keep the ratio to Mux's that they have at 16 px.
+const small = compileThemeStylesheet(themeDocument('example-small', {
+	'semantic.typography.text-s-line-height': px(18),
+	'semantic.typography.text-xs-line-height': px(20),
+	'semantic.typography.body-line-height': px(28),
+}), { source }).css;
+const smallProbe = `.small {
+	line-height: var(--muxui-semantic-typography-text-s-line-height);
+	padding-top: var(--muxui-semantic-typography-text-xs-line-height);
+	padding-left: var(--muxui-semantic-typography-body-line-height);
+}`;
+const smallMarkup = `
+<div class="small" id="mux"></div>
+<div class="small" id="theme" data-muxui-theme="example-small"></div>
+<div class="small" id="theme-responsive" data-muxui-theme="example-small" data-muxui-responsive></div>`;
+
+async function readSmall(rootFontSize) {
+	const styles = await readFile(fileURLToPath(import.meta.resolve('@muxui/react/styles.css')), 'utf8');
+	const context = await deadline('new context', browser.newContext(), stepWithin);
+	try {
+		const page = await deadline('new page', context.newPage(), stepWithin);
+		await deadline('set content', page.setContent(`<!doctype html><html><head><style>${styles}</style><style>${small}</style><style>${smallProbe}html { font-size: ${rootFontSize}px; }</style></head><body>${smallMarkup}</body></html>`), stepWithin);
+		return await deadline('read', page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.small')].map((element) => {
+			const style = getComputedStyle(element);
+			return [element.id, ['lineHeight', 'paddingTop', 'paddingLeft'].map((key) => Number.parseFloat(style[key]))];
+		}))), stepWithin);
+	} finally {
+		await deadline('close context', context.close(), stepWithin);
+	}
+}
+
+test("a theme's xs and s lines and utility line follow the root font size as Mux's do", { timeout: 120_000 }, async () => {
+	const ratios = [18 / 20, 20 / 16, 28 / 24];
+	for (const rootFontSize of [16, 20]) {
+		const read = await readSmall(rootFontSize);
+		const root = rootFontSize / 16;
+		assert.deepEqual(read.mux, [20, 16, 24].map((value) => value * root), `Mux's at a ${rootFontSize} px root`);
+		for (const id of ['theme', 'theme-responsive']) {
+			read[id].forEach((value, index) => assert.ok(Math.abs(value - read.mux[index] * ratios[index]) < 0.01, `${id} at a ${rootFontSize} px root: ${read[id]}`));
+		}
+	}
+});

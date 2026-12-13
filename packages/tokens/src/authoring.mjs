@@ -365,6 +365,7 @@ function identical(left, right) {
  */
 function prepareCombinations(document, source, scale) {
   const generated = checkDocument(document, source, scale);
+  const documentOverrides = typographyInRem(document.overrides);
   const signature = branchSignatures(source);
   const { ground } = source.theme.scale.surfaces;
   const allowReferenceOverrides = (id) => generated !== null && Object.hasOwn(generated.assignments, id);
@@ -375,9 +376,9 @@ function prepareCombinations(document, source, scale) {
     let scheme = schemes.get(modes.colorScheme);
     if (!scheme) {
       const scaleOverrides = generated?.assignmentsByMode[modes.colorScheme] ?? {};
-      const assigned = generated === null ? document.overrides : {
-        ...document.overrides,
-        ...Object.fromEntries(Object.keys(generated.assignments).map((id) => [id, scaleOverrides[id] ?? document.overrides[id]])),
+      const assigned = generated === null ? documentOverrides : {
+        ...documentOverrides,
+        ...Object.fromEntries(Object.keys(generated.assignments).map((id) => [id, scaleOverrides[id] ?? documentOverrides[id]])),
       };
       // Surfaces are fitted to the theme's own steps, Scale or not, and sit under the document's overrides; every other
       // generated value sits over them. The fit reads the scheme in its default other modes, as it ships.
@@ -400,6 +401,18 @@ function prepareCombinations(document, source, scale) {
     combinations.set(modeKey(modes), { modes, ...compiled.get(key) });
   }
   return { generated, combinations, signature, own: Object.keys(document.overrides) };
+}
+
+/*
+ * A theme's typography lengths (every `semantic.typography.*` dimension is a line height or a font size) in rem: a plain
+ * px length is also given in rem (px / 16), as the default's are, so it follows the root font size wherever it compiles.
+ * A length with its own rem or recipe is kept, and overrides with none to convert are returned as they are.
+ */
+function typographyInRem(overrides) {
+  const plain = Object.entries(overrides).filter(([id, override]) => id.startsWith('semantic.typography.') && override.type === 'dimension'
+    && override.unit === 'px' && !['relative', 'fluid', 'formula', 'mix'].some((key) => Object.hasOwn(override, key)));
+  if (plain.length === 0) return overrides;
+  return { ...overrides, ...Object.fromEntries(plain.map(([id, override]) => [id, { ...override, relative: { value: override.value / 16, unit: 'rem' } }])) };
 }
 
 function modeKey(modes) { return MODE_AXES.map((axis) => modes[axis]).join('.'); }
@@ -894,16 +907,6 @@ function responsiveOverrides(source, modes, overrides, ids) {
   return { overrides: scaled.length > 0 ? { ...overrides, ...Object.fromEntries(scaled) } : overrides, scaled: scaled.map(([id]) => id) };
 }
 
-// The document with each px length the responsive block scales also given in rem (px / 16), as the default's static
-// recipe is, so the fixed blocks and the responsive block agree at any root font size. A length with its own rem is kept.
-function fixedInRem(document, { own }, source) {
-  const { scaled } = responsiveOverrides(source, selectModes(document, source), document.overrides, own);
-  const plain = scaled.filter((id) => document.overrides[id].unit === 'px' && !Object.hasOwn(document.overrides[id], 'relative'));
-  if (plain.length === 0) return document;
-  const rem = (override) => ({ ...override, relative: { value: override.value / 16, unit: 'rem' } });
-  return { ...document, overrides: { ...document.overrides, ...Object.fromEntries(plain.map((id) => [id, rem(document.overrides[id])])) } };
-}
-
 /*
  * A theme's own line height or font size scales under responsive sizes as the default it replaces does: a line height
  * follows the same text step at its own full-size ratio, rounded the same way, and a font size takes the default's clamp
@@ -994,10 +997,10 @@ export function modeBlockTokens(source, graphOf, axes = ['motion', 'density']) {
  * combination of the other modes, or where a mode block of the default
  * stylesheet would declare it with another value. A refused token is named with
  * the first combination it was found hidden in and, where the document does not
- * set it, the tokens the document set that it reads. A px typography length
- * the document sets that scales under responsive sizes (scaledTypography) is
- * fixed in rem in the four blocks and goes, with what reads it, in a
- * responsive block after them.
+ * set it, the tokens the document set that it reads. The document's px
+ * typography lengths are written in rem (typographyInRem), and one that scales
+ * under responsive sizes (scaledTypography) goes, with what reads it, in a
+ * responsive block after the four.
  * `scope` defaults to `[data-muxui-theme='<slug>']` from the document id.
  * Returns the layered `css`, the bare `body` of four blocks, the bare
  * `responsive` block (empty when there is none), the declared `tokenIds` and
@@ -1007,7 +1010,7 @@ export function modeBlockTokens(source, graphOf, axes = ['motion', 'density']) {
  * @param {{ source: object, scope?: string }} options the canonical token source; the selector the blocks scope to
  */
 export function compileThemeStylesheet(document, { source, scope } = {}) {
-  const prepared = prepareDocument(fixedInRem(document, prepareDocument(document, source), source), source);
+  const prepared = prepareDocument(document, source);
   const selector = scope ?? `[data-muxui-theme='${document.id.slice('muxui:theme:'.length)}']`;
   if (typeof selector !== 'string' || !STYLESHEET_SCOPE.test(selector)) throw new TypeError('MUXUI_THEME_STYLESHEET_SCOPE_INVALID');
   const states = STYLESHEET_STATES.map(([colorScheme, contrast, suffix]) => ({
