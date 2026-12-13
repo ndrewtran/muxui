@@ -9,7 +9,7 @@ const narrow = <Button iconOnly="narrow" icon={icon} variant="neutral" size="sm"
 const narrowWithoutIcon = <Button iconOnly="narrow">Share</Button>;
 // @ts-expect-error A narrow icon-only Button requires the label that names it.
 const narrowWithoutLabel = <Button iconOnly="narrow" icon={icon} aria-label="Share" />;
-// @ts-expect-error Button's icon-only form is narrow only; an always icon-only control is IconButton.
+// @ts-expect-error Button's icon-only forms are narrow and square; an icon-only control named by aria-label is IconButton.
 const alwaysIconOnly = <Button iconOnly icon={icon}>Share</Button>;
 // iconOnly="square" has the narrow form's requirements, and trailingIcon goes with any form.
 const square = <Button iconOnly="square" icon={icon} trailingIcon={icon}>Sort</Button>;
@@ -50,7 +50,8 @@ void [withIcon, narrow, narrowWithoutIcon, narrowWithoutLabel, alwaysIconOnly, s
   square, trailingOnly, squareWithoutIcon, squareWithoutLabel, squareTrigger, textTriggerChevron, squareTriggerWithoutIcon,
   iconTriggerTrailing, iconButtonTrailing];
 
-// An app switches between the text form and square from its own breakpoint, with one element.
+// An app switches between the text form and square from its own breakpoint, with one element. This compiles only
+// without exactOptionalPropertyTypes: the text arm's iconOnly?: never refuses an explicit undefined.
 declare const compact: boolean;
 const toggledButton = <Button iconOnly={compact ? 'square' : undefined} icon={icon} trailingIcon={icon}>Sort</Button>;
 const toggledTrigger = <Menu.Trigger iconOnly={compact ? 'square' : undefined} icon={icon} trailingIcon={icon}>Sort</Menu.Trigger>;
