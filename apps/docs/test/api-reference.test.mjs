@@ -53,7 +53,7 @@ test('an alternative is named by the member that tells the alternatives apart, t
 	assert.equal(alternativeLabel([{ members: [required('id'), required('a')] }, { members: [required('id'), member('a')] }], 1), 'otherwise');
 });
 
-test('every one of the 48 parts with alternatives gets a distinct label for each alternative', () => {
+test('every one of the 49 parts with alternatives gets a distinct label for each alternative', () => {
 	let multi = 0;
 	for (const [, file] of reference.files) {
 		for (const item of file.exports) {
@@ -65,7 +65,7 @@ test('every one of the 48 parts with alternatives gets a distinct label for each
 			}
 		}
 	}
-	assert.equal(multi, 48);
+	assert.equal(multi, 49);
 });
 
 test('type text links the Mux UI types a member names, and only where the whole word stands outside a string literal', () => {
@@ -141,7 +141,7 @@ test('Dialog keeps three alternatives, IconButton and Text show the facts their 
 	assert.deepEqual(dialog.groups[2].closing, [{ state: 'not allowed', names: ['title', 'aria-labelledby'] }]);
 	const iconButton = partNamed(page('icon-button'), 'IconButton');
 	assert.equal(iconButton.ref, 'HTMLButtonElement');
-	assert.deepEqual(iconButton.natives[0].omit.slice(-3), ['aria-label', 'aria-labelledby', 'showTextWhileLoading']);
+	assert.deepEqual(iconButton.natives[0].omit.slice(-4), ['aria-label', 'aria-labelledby', 'showTextWhileLoading', 'icon']);
 	const text = partNamed(page('text'), 'Text');
 	assert.deepEqual(text.generics, ["T extends TextElement = 'span'"]);
 	assert.equal(text.ref, 'HTMLElementTagNameMap[T]');

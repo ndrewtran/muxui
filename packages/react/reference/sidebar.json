@@ -553,14 +553,14 @@
           "name": "icon",
           "optional": true,
           "type": "React.ReactNode",
-          "doc": "An icon shown before the label, in the size recipe's icon size. Button hides it from assistive technology: the label names the Button."
+          "doc": "An icon before the label, hidden from assistive technology."
         },
         {
           "name": "iconOnly",
           "optional": true,
           "type": "'narrow'",
           "values": ["narrow"],
-          "doc": "`narrow` hides the label visually on a viewport 30rem wide or narrower, the library's width breakpoint, leaving the icon in a square the size of an IconButton. The label stays the accessible name, so do not add an `aria-label`. Requires `icon` and label children, and refuses `showTextWhileLoading`."
+          "doc": "`narrow`: on a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to IconButton's size. The label stays the name. Requires `icon` and label children."
         }
       ],
       "refs": ["button#ButtonVariant", "button#ButtonSize", "button#ButtonActivationEvent"]

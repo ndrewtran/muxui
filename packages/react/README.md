@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:fb9b2bd61a2393e69c6b659bb5526b2b9db8ebadb3517165d8101c0d8514b0d9 -->
+<!-- @generated-content-sha256: sha256:afaab350208452ebaeb67d817940e221bf4aad8c1b227c70d02dda6a18365a3c -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -586,8 +586,8 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `content`, `title`, `descr
 - Disabled applies the native disabled attribute, so the Button is neither focusable nor activatable
 - Variant and size select finite visual recipes
 - showTextWhileLoading keeps the pending label visible beside its spinner
-- icon renders an icon before the label: the label then holds the icon part, which takes the size recipe's icon size at every width whatever the icon's own width and height, and the text part, which holds the children
-- iconOnly="narrow" requires icon and label children that render something, and refuses showTextWhileLoading. On a viewport 30rem wide or narrower, the library's width breakpoint, the label text is clipped visually, never removed, and the Button squares to IconButton's size for its size in its own variant; width alone decides, not pointer type. Wider, it shows the icon and label. It carries data-muxui-icon-only="narrow"
+- icon renders in the icon part before the label, at the size recipe's icon size; the children go in the text part
+- iconOnly="narrow" requires icon and label children and refuses showTextWhileLoading. On a viewport 30rem wide or narrower the label is clipped visually, not removed, and the Button squares to IconButton's size in its own variant; width alone decides
 - The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate.
 
 Public parts: `root`, `label`, `icon`, `text`.
