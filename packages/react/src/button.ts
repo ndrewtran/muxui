@@ -43,7 +43,7 @@ export interface ButtonOwnProps {
   size?: ButtonSize;
   /** Requests the Button's one immediate action. */
   onActivate?: (event: ButtonActivationEvent) => void;
-  /** An icon shown before the label, in the size recipe's icon size. Mark it decorative (`aria-hidden`): the label names the Button. */
+  /** An icon shown before the label, in the size recipe's icon size. Button hides it from assistive technology: the label names the Button. */
   icon?: ReactNode;
   /** `narrow` hides the label visually on a viewport 30rem wide or narrower, the library's width breakpoint, leaving the icon in a square the size of an IconButton. The label stays the accessible name, so do not add an `aria-label`. Requires `icon` and label children, and refuses `showTextWhileLoading`. */
   iconOnly?: 'narrow';

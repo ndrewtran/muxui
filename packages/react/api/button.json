@@ -80,7 +80,7 @@
           "name": "React.ReactNode"
         },
         "required": false,
-        "description": "An icon shown before the label, in the size recipe's icon size. Mark it decorative (`aria-hidden`): the label names the Button."
+        "description": "An icon shown before the label, in the size recipe's icon size. Button hides it from assistive technology: the label names the Button."
       },
       "iconOnly": {
         "type": {
