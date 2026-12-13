@@ -1262,6 +1262,9 @@ const PREVIEW_COOLDOWN = 500;
 // animation to wait for and finishes in the same commit.
 const INSTANT_TRANSITION = { transitionDuration: '0s' } as const;
 
+// React Aria's FocusScope sends this on the element it returns focus to; usePreviewTrigger takes it on its trigger.
+const FOCUS_RESTORE_EVENT = 'react-aria-focus-scope-restore';
+
 const relatedPreviews = (a: PreviewEntry, b: PreviewEntry) => a === b || a.ancestors.includes(b) || b.ancestors.includes(a);
 
 function coolPreviews(ms: number) {
@@ -1428,6 +1431,16 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       // A timer even for a closeDelay of 0, so focus that is moving into a nested overlay lands before the check.
       else if (closeTimer.current === undefined) closeTimer.current = setTimeout(hide, delaysRef.current.closeDelay);
     };
+    // Focus in a card that another preview is closing at once, or in an overlay opened from it, goes back to the trigger
+    // while it is still in the card. React Aria returns it only to what had focus when the card opened, which for a card
+    // opened by hover is the page, and some engines move focus out of the closing card before that check runs. It goes
+    // through React Aria's restore event, which the trigger takes without reopening its card.
+    const returnFocus = () => {
+      const trigger = triggerRef.current;
+      const active = trigger?.ownerDocument.activeElement;
+      if (!trigger || !active || !(popoverRef.current?.contains(active) || nestedFocus())) return;
+      if (trigger.dispatchEvent(new CustomEvent(FOCUS_RESTORE_EVENT, { bubbles: true, cancelable: true }))) trigger.focus();
+    };
     // Something that held a close let go: the close goes ahead after closeDelay, counted from now, if nothing else holds.
     const resume = () => {
       if (heldRef.current && !disposed && closeTimer.current === undefined && !held()) closeTimer.current = setTimeout(hide, delaysRef.current.closeDelay);
@@ -1442,6 +1455,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
         clear(openTimer);
         clear(closeTimer);
         heldRef.current = false;
+        returnFocus();
         // An open preview leaves once its close is committed, not when it is asked: a controlled one that declines stays
         // in the group, so the next preview to open asks it again.
         if (!openRef.current && reportedRef.current !== true) leave();
