@@ -399,7 +399,7 @@ function prepareCombinations(document, source, scale) {
     }
     combinations.set(modeKey(modes), { modes, ...compiled.get(key) });
   }
-  return { generated, combinations, signature };
+  return { generated, combinations, signature, own: Object.keys(document.overrides) };
 }
 
 function modeKey(modes) { return MODE_AXES.map((axis) => modes[axis]).join('.'); }
@@ -763,9 +763,10 @@ function compileDocument(document, { source, target = 'web.css', selector = ':ro
 }
 
 // One combination of a prepared document, as compileThemeAuthoringDocument returns it.
-function compiledDocument({ generated, combinations }, source, modes, { target = 'web.css', selector = ':root', responsive = false, rootFontSizePx } = {}) {
+function compiledDocument({ generated, combinations, own }, source, modes, { target = 'web.css', selector = ':root', responsive = false, rootFontSizePx } = {}) {
   const { overrides, graph: fixed } = combinations.get(modeKey(modes));
-  const graph = responsive ? compilePureTokenGraph(source, { modes, responsive, overrides, allowReferenceOverrides: true, fail: graphFail(source, modes) }) : fixed;
+  // Responsive, the document's own typography lengths scale as the defaults they replace do, as its stylesheet ships them.
+  const graph = responsive ? compilePureTokenGraph(source, { modes, responsive, overrides: responsiveOverrides(source, modes, overrides, own).overrides, allowReferenceOverrides: true, fail: graphFail(source, modes) }) : fixed;
   const diagnostics = generated?.diagnostics.filter(({ colorScheme = 'light' }) => colorScheme === modes.colorScheme) ?? [];
   const tokens = graph.tokens;
   // Combinations that take the same branches share one graph, so the modes are the selection's own.
@@ -851,6 +852,74 @@ const STYLESHEET_STATES = Object.freeze([
 const STYLESHEET_DARK_SCOPE = "@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme])";
 const STYLESHEET_SCOPE = /^(?::root|\[data-muxui-theme='[a-z0-9]+(?:-[a-z0-9]+)*'\]|(?:\.[a-z][a-z0-9_-]*)+)$/u;
 const STYLESHEET_LAYER_ORDER = '@layer muxui.tokens, muxui.components, muxui.utilities;';
+// The responsive block: on the scope where it or an ancestor is responsive, and on every responsive element inside it,
+// nested themes included, so typography inherits into them as the fixed blocks' does; a nested theme's own responsive block
+// is closer and wins. On the scope its specificity is the scope's plus one, as the fixed blocks' is for every allowed scope,
+// and it wins by scope proximity, as the dark blocks do over the light ones, and by coming after them. Inside, it wins over
+// `styles.css`'s own responsive block the same way.
+const STYLESHEET_RESPONSIVE = (selector) => [
+  `@scope (${selector}) {`,
+  `  :where(:scope)${selector}:is([data-muxui-responsive], [data-muxui-responsive] *), [data-muxui-responsive] {`,
+];
+
+// Per source: the default theme's graphs, one per distinct branch choice, and the tokens its motion and density blocks
+// declare. A source is not edited after it is compiled, as prepareDocument's cache already assumes.
+const sourceDefaults = new WeakMap();
+function defaultsOf(source) {
+  let defaults = sourceDefaults.get(source);
+  if (!defaults) {
+    const signature = branchSignatures(source);
+    const graphs = new Map();
+    const graphOf = (modes, responsive) => {
+      const key = `${responsive} ${signature(modes)}`;
+      if (!graphs.has(key)) graphs.set(key, compilePureTokenGraph(source, { modes, responsive }));
+      return graphs.get(key);
+    };
+    const modeBlocks = modeBlockTokens(source, graphOf);
+    const modeDeclared = new Set([...modeBlocks].filter(([key]) => key !== 'responsive').flatMap(([, ids]) => [...ids]));
+    defaults = { graphOf, modeBlocks, modeDeclared };
+    sourceDefaults.set(source, defaults);
+  }
+  return defaults;
+}
+
+/**
+ * A combination's overrides as they compile under responsive sizes, with every one of `ids` (the document's own) that
+ * scaledTypography scales replaced, and the ids it scaled. The one owner of the recipe, for the stylesheet and the preview.
+ */
+function responsiveOverrides(source, modes, overrides, ids) {
+  const { graphOf, modeDeclared } = defaultsOf(source);
+  const defaults = graphOf(modes, true).tokens;
+  const scaled = ids.map((id) => [id, scaledTypography(id, overrides[id], defaults[id], modeDeclared)]).filter(([, override]) => override !== null);
+  return { overrides: scaled.length > 0 ? { ...overrides, ...Object.fromEntries(scaled) } : overrides, scaled: scaled.map(([id]) => id) };
+}
+
+// The document with each px length the responsive block scales also given in rem (px / 16), as the default's static
+// recipe is, so the fixed blocks and the responsive block agree at any root font size. A length with its own rem is kept.
+function fixedInRem(document, { own }, source) {
+  const { scaled } = responsiveOverrides(source, selectModes(document, source), document.overrides, own);
+  const plain = scaled.filter((id) => document.overrides[id].unit === 'px' && !Object.hasOwn(document.overrides[id], 'relative'));
+  if (plain.length === 0) return document;
+  const rem = (override) => ({ ...override, relative: { value: override.value / 16, unit: 'rem' } });
+  return { ...document, overrides: { ...document.overrides, ...Object.fromEntries(plain.map((id) => [id, rem(document.overrides[id])])) } };
+}
+
+/*
+ * A theme's own line height or font size scales under responsive sizes as the default it replaces does: a line height
+ * follows the same text step at its own full-size ratio, rounded the same way, and a font size takes the default's clamp
+ * with every length scaled by the theme's size over the default's. Only a plain length on a typography token that no
+ * motion or density block declares is scaled; anything else is returned as null and checked as before.
+ */
+function scaledTypography(id, override, fallback, modeDeclared) {
+  if (!id.startsWith('semantic.typography.') || modeDeclared.has(id) || override?.type !== 'dimension' || !fallback?.fluid
+    || ['fluid', 'formula', 'mix'].some((key) => Object.hasOwn(override, key))) return null;
+  const { relative, ...length } = override;
+  const { fluid } = fallback;
+  if (fluid.token) return { ...length, fluid: { token: fluid.token, round: fluid.round, lengthUnit: fluid.lengthUnit } };
+  // Rounded to the source's own precision, so binary noise stays out of the CSS.
+  const scale = (value) => Math.round((value * override.value) / fallback.value * 1e6) / 1e6;
+  return { ...length, fluid: { min: scale(fluid.min), max: scale(fluid.max), coefficient: scale(fluid.coefficient), offset: scale(fluid.offset), lengthUnit: fluid.lengthUnit, viewportUnit: fluid.viewportUnit } };
+}
 
 // Every token that reads a seed, directly or through others, in any of the graphs.
 function dependentClosure(seeds, graphs) {
@@ -925,16 +994,20 @@ export function modeBlockTokens(source, graphOf, axes = ['motion', 'density']) {
  * combination of the other modes, or where a mode block of the default
  * stylesheet would declare it with another value. A refused token is named with
  * the first combination it was found hidden in and, where the document does not
- * set it, the tokens the document set that it reads.
+ * set it, the tokens the document set that it reads. A px typography length
+ * the document sets that scales under responsive sizes (scaledTypography) is
+ * fixed in rem in the four blocks and goes, with what reads it, in a
+ * responsive block after them.
  * `scope` defaults to `[data-muxui-theme='<slug>']` from the document id.
- * Returns the layered `css`, the bare `body` of four blocks, the declared
- * `tokenIds` and the compiler's `diagnostics` for every state.
+ * Returns the layered `css`, the bare `body` of four blocks, the bare
+ * `responsive` block (empty when there is none), the declared `tokenIds` and
+ * the compiler's `diagnostics` for every state.
  *
  * @param {object} document a `muxui-theme-authoring-v1` document
  * @param {{ source: object, scope?: string }} options the canonical token source; the selector the blocks scope to
  */
 export function compileThemeStylesheet(document, { source, scope } = {}) {
-  const prepared = prepareDocument(document, source);
+  const prepared = prepareDocument(fixedInRem(document, prepareDocument(document, source), source), source);
   const selector = scope ?? `[data-muxui-theme='${document.id.slice('muxui:theme:'.length)}']`;
   if (typeof selector !== 'string' || !STYLESHEET_SCOPE.test(selector)) throw new TypeError('MUXUI_THEME_STYLESHEET_SCOPE_INVALID');
   const states = STYLESHEET_STATES.map(([colorScheme, contrast, suffix]) => ({
@@ -944,16 +1017,23 @@ export function compileThemeStylesheet(document, { source, scope } = {}) {
   // Graphs are compiled once per distinct branch choice: the default theme's, and the document's responsive ones.
   const cache = new Map();
   const cached = (key, compile) => { if (!cache.has(key)) cache.set(key, compile()); return cache.get(key); };
-  const defaultGraph = (modes, responsive) => cached(`default ${responsive} ${prepared.signature(modes)}`, () => compilePureTokenGraph(source, { modes, responsive }));
-  const documentGraph = (combination, responsive) => (responsive
-    ? cached(`document ${combination.modes.colorScheme} ${prepared.signature(combination.modes)}`, () => compilePureTokenGraph(source, { modes: combination.modes, responsive, overrides: combination.overrides, allowReferenceOverrides: true }))
-    : combination.graph);
-  const modeBlocks = modeBlockTokens(source, defaultGraph);
+  const { graphOf: defaultGraph, modeBlocks } = defaultsOf(source);
   const activeBlocks = (modes, responsive) => new Set([
     ...modeBlocks.get(`motion.${modes.motion}`), ...modeBlocks.get(`density.${modes.density}`), ...(responsive ? modeBlocks.get('responsive') : []),
   ]);
+  // Responsive, the document's own typography lengths scale as the defaults they replace do (scaledTypography).
+  const scaledIds = new Set();
+  const scaledOverrides = (combination) => {
+    const { overrides, scaled } = responsiveOverrides(source, combination.modes, combination.overrides, prepared.own);
+    for (const id of scaled) scaledIds.add(id);
+    return overrides;
+  };
+  const documentGraph = (combination, responsive) => (responsive
+    ? cached(`document ${combination.modes.colorScheme} ${prepared.signature(combination.modes)}`, () => compilePureTokenGraph(source, { modes: combination.modes, responsive, overrides: scaledOverrides(combination), allowReferenceOverrides: true }))
+    : combination.graph);
   const cases = [...prepared.combinations.values()].flatMap((combination) => [false, true].map((responsive) => ({
     ...combination, responsive, defaults: defaultGraph(combination.modes, responsive), document: documentGraph(combination, responsive),
+    ...(responsive ? { overrides: scaledOverrides(combination) } : {}),
     state: states.find(({ colorScheme, contrast }) => colorScheme === combination.modes.colorScheme && contrast === combination.modes.contrast),
   })));
   // Declared: per combination, what the document changes and the Scale colours, with what reads them in that combination.
@@ -964,20 +1044,28 @@ export function compileThemeStylesheet(document, { source, scope } = {}) {
     for (const id of dependentClosure([...scaleColors, ...changed], [defaults])) declared.add(id);
   }
   const tokenIds = [...declared].sort((left, right) => left.localeCompare(right));
+  // The responsive block: the declared tokens that read a scaled length, with their values in the default modes. The
+  // check below holds every other combination to these values, since one block serves them all.
+  const responsiveIds = scaledIds.size === 0 ? [] : [...dependentClosure(scaledIds, cases.filter(({ responsive }) => responsive).map(({ document: graph }) => graph))]
+    .filter((id) => declared.has(id)).sort((left, right) => left.localeCompare(right));
+  const responsiveState = responsiveIds.length === 0 ? null : documentGraph(prepared.combinations.get(modeKey(selectModes(document, source))), true);
   // Hidden: a declared token whose frozen block value, or a default mode block's own value, is not the document's.
   const hidden = new Map();
   for (const item of cases) {
     const active = activeBlocks(item.modes, item.responsive);
-    const blockSet = tokenIds.filter((id) => active.has(id));
-    const reset = Object.keys(item.overrides).filter((id) => active.has(id));
+    // Where responsive sizes apply, the responsive block declares its tokens over the fixed blocks and `styles.css`'s.
+    const own = new Set(item.responsive ? responsiveIds : []);
+    const blockSet = tokenIds.filter((id) => active.has(id) && !own.has(id));
+    const reset = Object.keys(item.overrides).filter((id) => active.has(id) && !own.has(id));
     const inBlock = blockSet.length > 0 && reset.length > 0 ? compilePureTokenGraph(source, {
       modes: item.modes, responsive: item.responsive, allowReferenceOverrides: true,
-      overrides: Object.fromEntries(Object.entries(item.overrides).filter(([id]) => !active.has(id))),
+      overrides: Object.fromEntries(Object.entries(item.overrides).filter(([id]) => !active.has(id) || own.has(id))),
     }) : item.document;
     for (const id of tokenIds) {
       if (hidden.has(id)) continue;
       const expected = item.document.tokens[id];
-      if (differs(expected, item.state.tokens[id]) || (active.has(id) && differs(expected, inBlock.tokens[id]))) hidden.set(id, item);
+      if (own.has(id) ? differs(expected, responsiveState.tokens[id])
+        : differs(expected, item.state.tokens[id]) || (active.has(id) && differs(expected, inBlock.tokens[id]))) hidden.set(id, item);
     }
   }
   if (hidden.size > 0) {
@@ -997,10 +1085,18 @@ export function compileThemeStylesheet(document, { source, scope } = {}) {
   const blocks = states.map(({ suffix, tokens }) => `${selector}${suffix} {\n${tokenIds.map((id) => `  ${cssName(id)}: ${cssValue(tokens[id])};`).join('\n')}\n}`);
   const dark = blocks.slice(2).join('\n\n').replace(/^(?=.)/gmu, '  ');
   const body = `${blocks.slice(0, 2).join('\n\n')}\n\n${STYLESHEET_DARK_SCOPE} {\n${dark}\n}`;
+  // Only a document that scales a length has the responsive block, after the four, so every other stylesheet is unchanged.
+  const responsive = responsiveIds.length === 0 ? '' : [
+    ...STYLESHEET_RESPONSIVE(selector),
+    ...responsiveIds.map((id) => `    ${cssName(id)}: ${cssValue(responsiveState.tokens[id])};`),
+    '  }',
+    '}',
+  ].join('\n');
   const diagnostics = [...new Map(states.flatMap(({ diagnostics: found }) => found).map((entry) => [JSON.stringify(entry), entry])).values()];
   return Object.freeze({
-    css: `${STYLESHEET_LAYER_ORDER}\n\n@layer muxui.tokens {\n${body}\n}\n`,
+    css: `${STYLESHEET_LAYER_ORDER}\n\n@layer muxui.tokens {\n${body}${responsive && `\n\n${responsive}`}\n}\n`,
     body,
+    responsive,
     tokenIds: Object.freeze(tokenIds),
     diagnostics: Object.freeze(diagnostics),
   });
