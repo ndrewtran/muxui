@@ -22,6 +22,7 @@ function compoundOptions() {
 
 export function RadioMotionFixture() {
   const [controlled, setControlled] = React.useState('one');
+  const [cleared, setCleared] = React.useState(null);
   const [mounted, setMounted] = React.useState(true);
   const changes = React.useRef([]);
 
@@ -30,6 +31,7 @@ export function RadioMotionFixture() {
     window.__muxuiRadioProof = {
       changes,
       setControlled,
+      setCleared,
       unmount: () => setMounted(false),
     };
     return () => {
@@ -83,5 +85,13 @@ export function RadioMotionFixture() {
           options,
         })),
     ),
+    // Outside the form, so its reset leaves this group alone. A controlled null selects no radio.
+    React.createElement('div', { id: 'cleared' },
+      React.createElement(RadioGroup, {
+        'aria-label': 'Cleared plan',
+        value: cleared,
+        onChange: setCleared,
+        options,
+      })),
   );
 }
