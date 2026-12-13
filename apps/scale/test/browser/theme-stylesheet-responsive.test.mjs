@@ -20,7 +20,7 @@ const theme = compileThemeStylesheet({
 	modes: structuredClone(source.theme.modeAxes),
 	overrides: {
 		'semantic.typography.text-m-line-height': px(28),
-		'semantic.typography.heading-l-line-height': px(40),
+		'semantic.typography.heading-l-line-height': px(44),
 		'semantic.typography.text-m-font-size': px(18),
 	},
 }, { source }).css;
@@ -73,11 +73,11 @@ test("a theme's line heights and font sizes scale under responsive sizes as Mux'
 			for (const id of ['on-scope', 'on-dark-more', 'under-responsive', 'under-dark', 'nested', 'nested-deep']) {
 				const { lineHeight, fontSize, paddingTop, paddingLeft: textM, paddingRight: text4xl } = read[id];
 				assert.equal(lineHeight, nearest4((textM * 28) / 16), `${id} text-m line height ${at}`);
-				assert.equal(paddingTop, nearest4((text4xl * 40) / 32), `${id} heading-l line height ${at}`);
+				assert.equal(paddingTop, nearest4((text4xl * 44) / 32), `${id} heading-l line height ${at}`);
 				assert.ok(Math.abs(fontSize - (textM * 18) / 16) < 0.01, `${id} text-m font size ${at}: ${fontSize}`);
 			}
 			// Without responsive sizes the theme's values are fixed.
-			assert.deepEqual([read.fixed.lineHeight, read.fixed.paddingTop, read.fixed.fontSize], [28, 40, 18], `fixed ${at}`);
+			assert.deepEqual([read.fixed.lineHeight, read.fixed.paddingTop, read.fixed.fontSize], [28, 44, 18], `fixed ${at}`);
 			// A nested theme that is responsive takes Mux's own ratios.
 			for (const id of ['nested-theme', 'nested-theme-responsive']) {
 				const { lineHeight, fontSize, paddingTop, paddingLeft: textM, paddingRight: text4xl } = read[id];

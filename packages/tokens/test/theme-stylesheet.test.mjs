@@ -131,6 +131,8 @@ test('a theme line height or font size in px is fixed in the four blocks and sca
   ].join('\n'));
   assert.equal(css, `@layer muxui.tokens, muxui.components, muxui.utilities;\n\n@layer muxui.tokens {\n${body}\n\n${responsiveBlock(css).slice(0, -'\n}\n'.length)}\n}\n`);
   assert.ok(responsiveBlock(compileThemeStylesheet(type, { source, scope: '.brand' }).css, '.brand'));
+  // theme:css writes the whole sheet, the responsive block included.
+  assert.ok(themeStylesheetFile(`${JSON.stringify(type, null, 2)}\n`, { commit: 'unknown' }).text.endsWith(css));
 });
 
 test('a stylesheet without a scaled length has no responsive block, and repeating the default recipe changes nothing', () => {
@@ -146,6 +148,13 @@ test('a typography length the responsive block cannot carry is still refused', (
   // A recipe of the document's own is not the default's, so the fixed blocks would freeze it.
   const own = themeDocument('example-type', { 'semantic.typography.text-m-line-height': { ...px(28), fluid: { token: 'reference.dimension.text-m', round: 0.5, lengthUnit: 'rem' } } });
   assert.throws(() => compileThemeStylesheet(own, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.typography\.text-m-line-height in responsive$/u);
+  // One responsive block serves every combination, so a scaled value that another combination's default recipe changes
+  // (here a source where more contrast takes Text/L) is refused there.
+  const larger = structuredClone(source);
+  larger.tokens['semantic.typography.text-m-font-size'].modes = { 'contrast.more': { alias: 'reference.dimension.text-l' } };
+  validateFamily('token-source', larger);
+  const sized = { ...themeDocument('example-type', { 'semantic.typography.text-m-font-size': px(18) }), source: larger.id };
+  assert.throws(() => compileThemeStylesheet(sized, { source: larger }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.typography\.text-m-font-size in contrast\.more, responsive$/u);
   // A responsive spacing token beside a scaled line height is refused as before.
   const spaced = themeDocument('example-type', { 'semantic.typography.text-m-line-height': px(28), 'semantic.control.padding-block': px(6) });
   assert.throws(() => compileThemeStylesheet(spaced, { source }), /MUXUI_THEME_STYLESHEET_MODE_HIDDEN: semantic\.control\.padding-block in responsive$/u);
