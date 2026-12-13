@@ -400,13 +400,16 @@ function prepareCombinations(document, source, scale) {
     }
     combinations.set(modeKey(modes), { modes, ...compiled.get(key) });
   }
-  return { generated, combinations, signature, own: Object.keys(document.overrides) };
+  // The px lengths typographyInRem wrote in rem, as the document gives them, for native targets.
+  const written = Object.fromEntries(Object.keys(document.overrides).filter((id) => documentOverrides[id] !== document.overrides[id]).map((id) => [id, document.overrides[id]]));
+  return { generated, combinations, signature, own: Object.keys(document.overrides), written };
 }
 
 /*
  * A theme's typography lengths (every `semantic.typography.*` dimension is a line height or a font size) in rem: a plain
- * px length is also given in rem (px / 16), as the default's are, so it follows the root font size wherever it compiles.
- * A length with its own rem or recipe is kept, and overrides with none to convert are returned as they are.
+ * px length is also given in rem (px / 16), as the default's are, so it follows the root font size on the web. A native
+ * compile keeps the px as written (compiledDocument). A length with its own rem or recipe is kept, and overrides with none
+ * to convert are returned as they are.
  */
 function typographyInRem(overrides) {
   const plain = Object.entries(overrides).filter(([id, override]) => id.startsWith('semantic.typography.') && override.type === 'dimension'
@@ -776,10 +779,14 @@ function compileDocument(document, { source, target = 'web.css', selector = ':ro
 }
 
 // One combination of a prepared document, as compileThemeAuthoringDocument returns it.
-function compiledDocument({ generated, combinations, own }, source, modes, { target = 'web.css', selector = ':root', responsive = false, rootFontSizePx } = {}) {
-  const { overrides, graph: fixed } = combinations.get(modeKey(modes));
+function compiledDocument({ generated, combinations, own, written }, source, modes, { target = 'web.css', selector = ':root', responsive = false, rootFontSizePx } = {}) {
+  const { overrides: web, graph: fixed } = combinations.get(modeKey(modes));
+  // Native targets read the typography lengths in px, as the document writes them; only the web follows the root font size.
+  const px = target !== 'web.css' && Object.keys(written).length > 0;
+  const overrides = px ? { ...web, ...written } : web;
+  const compile = (choice) => compilePureTokenGraph(source, { modes, responsive, overrides: choice, allowReferenceOverrides: true, fail: graphFail(source, modes) });
   // Responsive, the document's own typography lengths scale as the defaults they replace do, as its stylesheet ships them.
-  const graph = responsive ? compilePureTokenGraph(source, { modes, responsive, overrides: responsiveOverrides(source, modes, overrides, own).overrides, allowReferenceOverrides: true, fail: graphFail(source, modes) }) : fixed;
+  const graph = responsive ? compile(responsiveOverrides(source, modes, overrides, own).overrides) : px ? compile(overrides) : fixed;
   const diagnostics = generated?.diagnostics.filter(({ colorScheme = 'light' }) => colorScheme === modes.colorScheme) ?? [];
   const tokens = graph.tokens;
   // Combinations that take the same branches share one graph, so the modes are the selection's own.

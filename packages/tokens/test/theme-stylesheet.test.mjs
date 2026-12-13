@@ -180,6 +180,19 @@ test("a theme's typography lengths that do not scale are written in rem too, in 
   sameSheet(compileThemeStylesheet(own, { source }), compileThemeStylesheet(themeDocument('example-type', {}), { source }));
 });
 
+test('a native compile keeps the px a theme writes for its typography lengths', () => {
+  const id = 'semantic.typography.text-s-line-height';
+  const document = themeDocument('example-type', { [id]: px(18), 'semantic.typography.text-m-line-height': px(28) });
+  for (const target of ['native.ios', 'native.android']) {
+    for (const rootFontSizePx of [undefined, 20]) {
+      const { tokens, diagnostics } = compileThemeAuthoringDocument(document, { source, target, rootFontSizePx });
+      assert.equal(tokens[id]?.value, 18, `${target} at ${rootFontSizePx}`);
+      assert.equal(tokens[id].relative, undefined);
+      assert.equal(diagnostics.some((entry) => entry.id === id), false);
+    }
+  }
+});
+
 test('the responsive block carries a declared token that reads a scaled length, resolved', () => {
   // No source token reads a typography line height today, so a variant gives mono-m one that reads text-m's.
   const reading = structuredClone(source);

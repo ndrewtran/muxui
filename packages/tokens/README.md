@@ -144,11 +144,11 @@ canonical source through `{ source }`:
   one a line height or a font size) are written in rem: a plain px length
   compiles as px / 16, as the default's static values are, so it follows the
   root font size, and the px a theme author writes is read at the default 16 px
-  root. A length the override gives in rem stays as given. This holds wherever
-  the authoring path compiles a document, in the four blocks and in
-  `compileThemeAuthoringDocument`, responsive or not, and a native target needs
-  `rootFontSizePx` for them, as for the default's; the document itself keeps
-  its px. Where a per-size line height's or font size's default scales under
+  root. A length the override gives in rem stays as given. This holds for every
+  web output of the authoring path, the four blocks and
+  `compileThemeAuthoringDocument` with `web.css`, responsive or not. A native
+  target keeps the px the document writes, with or without `rootFontSizePx`,
+  and the document itself keeps its px. Where a per-size line height's or font size's default scales under
   responsive sizes, and no motion or density block declares it, `css` adds a
   responsive block after the four blocks: an `@scope` from `scope`, with no
   limit, that declares it and every declared token that reads it on the scope when it or an ancestor is
