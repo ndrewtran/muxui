@@ -31,7 +31,7 @@ type IconButtonName =
 
 /** Supply an icon as children and at least one explicit accessible name. */
 export type IconButtonProps = IconButtonOwnProps
-  & Omit<ButtonProps, keyof IconButtonOwnProps | 'aria-label' | 'aria-labelledby' | 'showTextWhileLoading'>
+  & Omit<ButtonProps, keyof IconButtonOwnProps | 'aria-label' | 'aria-labelledby' | 'showTextWhileLoading' | 'icon'>
   & IconButtonName;
 
 /** An icon-only action with Button behavior and an explicit accessible name. */

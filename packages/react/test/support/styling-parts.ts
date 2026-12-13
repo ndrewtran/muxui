@@ -133,6 +133,8 @@ export const partRows: readonly PartRow[] = [
   { family: 'breadcrumbs', part: 'link', disposition: 'class', hook: 'muxui-breadcrumbs__link' },
   { family: 'button', part: 'root', disposition: 'class', hook: 'muxui-button' },
   { family: 'button', part: 'label', disposition: 'class', hook: 'muxui-button__label' },
+  { family: 'button', part: 'icon', disposition: 'class', hook: 'muxui-button__icon' },
+  { family: 'button', part: 'text', disposition: 'class', hook: 'muxui-button__text' },
   { family: 'button-group', part: 'root', disposition: 'class', hook: 'muxui-button-group' },
   { family: 'calendar', part: 'root', disposition: 'class', hook: 'muxui-calendar' },
   { family: 'calendar', part: 'label', disposition: 'field', hook: 'muxui-field-label' },

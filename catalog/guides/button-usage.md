@@ -39,6 +39,19 @@ Place a decorative icon directly in the Button, before or after the label. An sv
 
 The Button keeps its control height for an icon no taller than the control, placed directly beside the label or in a wrapper displayed as flex. In an inline or block wrapper, the icon sits on a line of text, and the space below that line can make the Button taller.
 
+Or pass the icon as `icon`. Button puts it in its icon part before the label, at the same icon size, and the label in its text part.
+
+## A toolbar that must fit a phone
+
+Use `iconOnly="narrow"` for an action in a toolbar that must fit a phone, such as Undo or Share. It requires `icon` and a label. On a wide page the Button shows both. At the library's width breakpoint, a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to the size of an IconButton of its size, in its own variant. Width alone decides, not whether the pointer is touch.
+
+- The label stays the accessible name at every width, pending included, so do not add an aria-label.
+- Neither form shows a tooltip. Use it for actions whose icons read on their own, such as Undo, Redo or Share, and keep a toolbar's main action, such as Publish, a labelled Button.
+- It cannot show the label beside a pending spinner, so `showTextWhileLoading` is refused.
+- For an action that is an icon at every width, use [IconButton](/components/icon-button/).
+
+The Button toolbar that fits a phone example squares Undo and Redo at the breakpoint and keeps Publish labelled.
+
 ## Corner radius
 
 At the medium and large sizes, a Button takes its corners from the Button radius role, which defaults to the theme's control radius. The small size (`sm`) takes the theme's option radius instead, the radius that list options, rows, fields and small ToggleButtons also use, so setting the Button radius role leaves small Buttons as they are. IconButton follows the same rule.

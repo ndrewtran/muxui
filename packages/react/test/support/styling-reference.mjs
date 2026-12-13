@@ -1229,7 +1229,8 @@ function reflectedRows({ artifact, name, rows, observed, facts }) {
   const out = [];
   for (const [attribute, byClass] of facts.selection) {
     if (attribute.startsWith('data-muxui-state-') || !attribute.startsWith('data-muxui-') || declared.has(attribute)) continue;
-    const prop = attribute.slice('data-muxui-'.length);
+    // A prop reflects as its kebab-case name: iconOnly as data-muxui-icon-only.
+    const prop = attribute.slice('data-muxui-'.length).replace(/-([a-z])/gu, (_, letter) => letter.toUpperCase());
     if (!props.has(prop)) continue;
     const selected = selectedParts({ attribute, rows, observed, facts });
     if (selected.parts.length === 0) continue;

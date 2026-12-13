@@ -10,7 +10,9 @@
       "pending",
       "showTextWhileLoading",
       "variant",
-      "size"
+      "size",
+      "icon",
+      "iconOnly"
     ],
     "events": [
       "activate"
@@ -71,6 +73,25 @@
           "lg"
         ],
         "description": "The control size."
+      },
+      "icon": {
+        "type": {
+          "kind": "host",
+          "name": "React.ReactNode"
+        },
+        "required": false,
+        "description": "An icon before the label, hidden from assistive technology."
+      },
+      "iconOnly": {
+        "type": {
+          "kind": "literal",
+          "value": "narrow"
+        },
+        "required": false,
+        "enum": [
+          "narrow"
+        ],
+        "description": "`narrow`: on a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to IconButton's size. The label stays the name. Requires `icon` and label children."
       }
     },
     "eventDetails": {

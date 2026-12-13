@@ -43,20 +43,38 @@ export interface ButtonOwnProps {
   size?: ButtonSize;
   /** Requests the Button's one immediate action. */
   onActivate?: (event: ButtonActivationEvent) => void;
+  /** An icon before the label, hidden from assistive technology. */
+  icon?: ReactNode;
+  /** `narrow`: on a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to IconButton's size. The label stays the name. Requires `icon` and label children. */
+  iconOnly?: 'narrow';
 }
 
-/** Button's props: its own props and the native button attributes it passes through. */
-export interface ButtonProps extends ButtonOwnProps, Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'disabled' | 'onClick' | 'style'> {
+/**
+ * Button's props: its own props and the native button attributes it passes through. `iconOnly` is
+ * left out: Button's own type adds it with the `icon` and label it requires.
+ */
+export interface ButtonProps extends Omit<ButtonOwnProps, 'iconOnly'>, Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'disabled' | 'onClick' | 'style'> {
   children?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
+
+// A narrow icon-only Button needs the icon it keeps and the label that names it. The arm requires both as
+// ReactNode, the type the API derives; Button refuses, when it renders, either one that renders nothing. Each arm
+// spells its own members, since a library that re-exports Button must name them through the package's exports.
+type ButtonIconOnlyForms =
+  | { iconOnly?: never }
+  | { iconOnly: 'narrow'; icon: ReactNode; children: ReactNode };
+
+/** Button's own type: ButtonProps, with the narrow icon-only form. */
+type ButtonComponentProps = ButtonProps & ButtonIconOnlyForms;
 
 // Records keyed by the prop types, so a value added to a type must be added here too.
 const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, true>> = {
   primary: true, neutral: true, ghost: true, danger: true, 'danger-neutral': true, 'danger-ghost': true, inverse: true,
 };
 const BUTTON_SIZES: Readonly<Record<ButtonSize, true>> = { sm: true, md: true, lg: true };
+const BUTTON_ICON_ONLY: Readonly<Record<NonNullable<ButtonOwnProps['iconOnly']>, true>> = { narrow: true };
 
 const subscribeToNothing = () => () => {};
 
@@ -82,6 +100,11 @@ export function usePendingSubmitProps(pending: boolean | undefined, type: Button
   };
 }
 
+// Whether React renders the node as nothing: nullish, a boolean, or only whitespace. Elements count as content,
+// since a component's text cannot be read before it renders.
+const rendersNothing = (node: ReactNode): boolean => React.Children.toArray(node)
+  .every((child) => typeof child === 'string' && child.trim().length === 0);
+
 // Untyped callers can pass anything; Object.hasOwn alone would coerce ['primary'] or a String object to a key.
 function assertButtonOption(name: string, value: unknown, allowed: Readonly<Record<string, true>>) {
   if (typeof value !== 'string' || !Object.hasOwn(allowed, value)) {
@@ -94,8 +117,10 @@ function assertButtonOption(name: string, value: unknown, allowed: Readonly<Reco
  * deliberately kept behind this boundary so the public package can replace
  * its substrate without changing the MuxUI contract.
  */
-export const Button: ForwardRefExoticComponent<ButtonProps & RefAttributes<HTMLButtonElement>> = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button({
+export const Button: ForwardRefExoticComponent<ButtonComponentProps & RefAttributes<HTMLButtonElement>> = React.forwardRef<HTMLButtonElement, ButtonComponentProps>(function Button({
   children,
+  icon,
+  iconOnly,
   className,
   disabled,
   pending,
@@ -109,6 +134,14 @@ export const Button: ForwardRefExoticComponent<ButtonProps & RefAttributes<HTMLB
 }, ref) {
   assertButtonOption('variant', variant, BUTTON_VARIANTS);
   assertButtonOption('size', size, BUTTON_SIZES);
+  if (iconOnly !== undefined) {
+    assertButtonOption('iconOnly', iconOnly, BUTTON_ICON_ONLY);
+    if (rendersNothing(icon) || rendersNothing(children)) {
+      throw new TypeError('Button with iconOnly="narrow" requires an icon and non-empty label children.');
+    }
+    // The square has no room for the label beside the spinner.
+    if (showTextWhileLoading) throw new TypeError('Button with iconOnly="narrow" cannot showTextWhileLoading.');
+  }
 
   const handlePress = (event: PressEvent) => {
     const activation: ButtonActivationEvent = {
@@ -135,11 +168,22 @@ export const Button: ForwardRefExoticComponent<ButtonProps & RefAttributes<HTMLB
     ? {}
     // A conditional, not pending || ...: extraction reads a fallback on an owned prop as an executed default.
     : { 'aria-busy': pending ? true : ariaBusy || undefined };
+  // With an icon, the label holds the icon part and, when there is text, the text part, so a narrow Button can clip
+  // the text alone. A pending Button is then named by the text part: a hidden label reached through aria-labelledby
+  // reads all its content, the aria-hidden icon's title included.
+  const hasIcon = !rendersNothing(icon);
+  const hasText = hasIcon && !rendersNothing(children);
+  const pendingLabelId = labelPendingContent ? pendingContentLabelId : undefined;
   const content = React.createElement('span', {
     className: ['muxui-button__label', showPendingText ? 'muxui-button__label--with-spinner' : ''].filter(Boolean).join(' '),
-    id: labelPendingContent ? pendingContentLabelId : undefined,
+    id: hasText ? undefined : pendingLabelId,
     style: pending && !showTextWhileLoading ? { visibility: 'hidden' } : undefined,
-  }, children);
+  }, ...(hasIcon
+    ? [
+      React.createElement('span', { key: 'icon', className: 'muxui-button__icon', 'aria-hidden': true }, icon),
+      hasText ? React.createElement('span', { key: 'text', className: 'muxui-button__text', id: pendingLabelId }, children) : null,
+    ]
+    : [children]));
   const spinner = pending ? React.createElement('svg', {
     className: ['muxui-button__spinner', showPendingText ? 'muxui-button__spinner--inline' : ''].filter(Boolean).join(' '),
     viewBox: '0 0 24 24',
@@ -165,6 +209,7 @@ export const Button: ForwardRefExoticComponent<ButtonProps & RefAttributes<HTMLB
         : {}),
       'data-muxui-variant': variant,
       'data-muxui-size': size,
+      'data-muxui-icon-only': iconOnly,
       ...pendingAriaProps,
       ...pendingSubmitProps,
     }),

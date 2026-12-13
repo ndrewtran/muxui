@@ -2456,14 +2456,16 @@ async function renderAnatomyHosts(family, hosts) {
   }
 }
 
-// Two Anatomy stories on one page: a document-wide lookup doubled every count (each Button host has three roots and read six).
+// Two Anatomy stories on one page: a document-wide lookup doubled every count (each Button host has four roots and read eight).
 test('two Anatomy hosts on one page each count their own elements and the overlays they render', async () => {
   const button = await renderAnatomyHosts('Button', 2);
   assert.equal(button.hosts.length, 2);
-  assert.equal(button.documentWide['.muxui-button'], 6, 'the page holds six Buttons, three in each host');
+  // Each host holds three state rows and the narrow Button with an icon that shows the icon and text parts.
+  assert.equal(button.documentWide['.muxui-button'], 8, 'the page holds eight Buttons, four in each host');
   for (const host of button.hosts) {
-    assert.equal(host['.muxui-button'], '3', 'a host counts its own three roots');
-    assert.equal(host['.muxui-button__label'], '3', 'and its own three labels');
+    assert.equal(host['.muxui-button'], '4', 'a host counts its own four roots');
+    assert.equal(host['.muxui-button__label'], '4', 'and its own four labels');
+    assert.equal(host['.muxui-button__icon'], '1', 'and its own icon part');
   }
   // Select renders its popup, list and options in a portal. The portal is its host's, however many hosts share the page.
   const [solo] = (await renderAnatomyHosts('Select', 1)).hosts;
@@ -2552,16 +2554,17 @@ test('a change that only rewrites a class, with the same elements, updates the L
     const story = createAnatomyStory(currentRecord('Button'));
     await act(async () => root.render(story.render(story.args)));
     await settleRuntime();
-    assert.deepEqual(hookCells(host, '.muxui-button__label'), { on: '<span> in root', live: '3' }, 'the labels at rest');
+    assert.deepEqual(hookCells(host, '.muxui-button__label'), { on: '<span> in root', live: '4' }, 'the labels at rest, the narrow specimen\'s included');
     const buttons = [...host.querySelectorAll('.muxui-button')];
     await act(async () => root.render(story.render({ ...story.args, className: 'muxui-button__label' })));
     await settleRuntime();
-    assert.deepEqual([...host.querySelectorAll('.muxui-button')], buttons, 'the same three elements, now also matching the label hook');
-    assert.equal(host.querySelectorAll('.muxui-button__label').length, 6, 'six elements match the label hook');
-    assert.deepEqual(hookCells(host, '.muxui-button__label'), { on: '<button>, <span>', live: '6' }, 'the cell followed the class');
+    assert.deepEqual([...host.querySelectorAll('.muxui-button')], buttons, 'the same four elements; the three state rows now also match the label hook');
+    // The narrow specimen takes no className from the story, so its button does not match.
+    assert.equal(host.querySelectorAll('.muxui-button__label').length, 7, 'seven elements match the label hook');
+    assert.deepEqual(hookCells(host, '.muxui-button__label'), { on: '<button>, <span>', live: '7' }, 'the cell followed the class');
     await act(async () => root.render(story.render(story.args)));
     await settleRuntime();
-    assert.deepEqual(hookCells(host, '.muxui-button__label'), { on: '<span> in root', live: '3' }, 'and followed it back');
+    assert.deepEqual(hookCells(host, '.muxui-button__label'), { on: '<span> in root', live: '4' }, 'and followed it back');
   });
 });
 

@@ -363,7 +363,8 @@ function expectedHooks({ sources, slug, artifact, binding, classRows, exampleNod
 	const reflected = [];
 	for (const [attribute, byClass] of selection) {
 		if (attribute.startsWith('data-muxui-state-') || declared.has(attribute)) continue;
-		const prop = attribute.slice('data-muxui-'.length);
+		// A prop reflects as its kebab-case name: iconOnly as data-muxui-icon-only.
+		const prop = attribute.slice('data-muxui-'.length).replace(/-([a-z])/gu, (_, letter) => letter.toUpperCase());
 		if (!props.has(prop)) continue;
 		const selected = selectedOf(attribute);
 		if (selected.parts.length === 0) continue;

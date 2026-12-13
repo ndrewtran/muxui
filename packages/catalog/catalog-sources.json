@@ -1899,6 +1899,14 @@
     {
       "family": "example",
       "path": "catalog/components/menu/examples/react/icon-trigger.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/button/examples/react/narrow-toolbar.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/menu/examples/react/narrow-trigger.example.json"
     }
   ]
 }

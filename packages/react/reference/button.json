@@ -57,7 +57,6 @@
               "refs": ["button#ButtonActivationEvent"],
               "doc": "Requests the Button's one immediate action."
             },
-            { "name": "children", "optional": true, "type": "React.ReactNode" },
             { "name": "className", "optional": true, "type": "string" },
             { "name": "style", "optional": true, "type": "React.CSSProperties" }
           ],
@@ -66,6 +65,35 @@
             {
               "type": "React.ButtonHTMLAttributes<HTMLButtonElement>",
               "omit": ["children", "className", "disabled", "onClick", "style"]
+            }
+          ],
+          "alternatives": [
+            {
+              "members": [
+                {
+                  "name": "icon",
+                  "optional": true,
+                  "type": "React.ReactNode",
+                  "doc": "An icon before the label, hidden from assistive technology."
+                },
+                { "name": "children", "optional": true, "type": "React.ReactNode" },
+                { "name": "iconOnly", "optional": true, "never": true, "type": "never" }
+              ]
+            },
+            {
+              "members": [
+                {
+                  "name": "icon",
+                  "type": "React.ReactNode",
+                  "doc": "An icon before the label, hidden from assistive technology."
+                },
+                { "name": "children", "type": "React.ReactNode" },
+                {
+                  "name": "iconOnly",
+                  "type": "'narrow'",
+                  "values": ["narrow"]
+                }
+              ]
             }
           ]
         }
@@ -103,7 +131,7 @@
       "id": "button#ButtonOwnProps",
       "name": "ButtonOwnProps",
       "module": "button",
-      "text": "interface ButtonOwnProps {\n  disabled?: boolean;\n  pending?: boolean;\n  showTextWhileLoading?: boolean;\n  variant?: ButtonVariant;\n  size?: ButtonSize;\n  onActivate?: (event: ButtonActivationEvent) => void;\n}",
+      "text": "interface ButtonOwnProps {\n  disabled?: boolean;\n  pending?: boolean;\n  showTextWhileLoading?: boolean;\n  variant?: ButtonVariant;\n  size?: ButtonSize;\n  onActivate?: (event: ButtonActivationEvent) => void;\n  icon?: React.ReactNode;\n  iconOnly?: 'narrow';\n}",
       "members": [
         {
           "name": "disabled",
@@ -145,6 +173,19 @@
           "type": "(event: ButtonActivationEvent) => void",
           "refs": ["button#ButtonActivationEvent"],
           "doc": "Requests the Button's one immediate action."
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "An icon before the label, hidden from assistive technology."
+        },
+        {
+          "name": "iconOnly",
+          "optional": true,
+          "type": "'narrow'",
+          "values": ["narrow"],
+          "doc": "`narrow`: on a viewport 30rem wide or narrower, the label is hidden visually and the Button squares to IconButton's size. The label stays the name. Requires `icon` and label children."
         }
       ],
       "refs": ["button#ButtonVariant", "button#ButtonSize", "button#ButtonActivationEvent"]
@@ -169,14 +210,14 @@
       "owner": "button",
       "extends": [
         {
-          "type": "ButtonOwnProps",
+          "type": "Omit<ButtonOwnProps, 'iconOnly'>",
           "refs": ["button#ButtonOwnProps"]
         },
         {
           "type": "Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'disabled' | 'onClick' | 'style'>"
         }
       ],
-      "text": "interface ButtonProps extends ButtonOwnProps, Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'disabled' | 'onClick' | 'style'> {\n  children?: React.ReactNode;\n  className?: string;\n  style?: React.CSSProperties;\n}",
+      "text": "interface ButtonProps extends Omit<ButtonOwnProps, 'iconOnly'>, Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'disabled' | 'onClick' | 'style'> {\n  children?: React.ReactNode;\n  className?: string;\n  style?: React.CSSProperties;\n}",
       "members": [
         { "name": "children", "optional": true, "type": "React.ReactNode" },
         { "name": "className", "optional": true, "type": "string" },

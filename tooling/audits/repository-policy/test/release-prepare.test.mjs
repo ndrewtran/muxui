@@ -197,26 +197,26 @@ test('the packed style check counts only classes in the subject of a nonempty ru
   const rowsOf = (...families) => partRows.filter(({ family }) => families.includes(family));
   const check = (stylesheet, componentExports, rows) => () => assertPackedComponentStyles({ stylesheet, componentExports, partRows: rows });
   const button = (sheet) => check(sheet, ['Button'], rowsOf('button'));
-  button('.muxui-button { color: red } .muxui-button__label { color: red }')();
-  button(':where(.muxui-link, .muxui-button)[data-muxui-state-pressed] { color: red } .muxui-button > :is(.muxui-icon, .muxui-button__label) { color: red }')();
-  assert.throws(button('.muxui-link:not(.muxui-button) { color: red } .muxui-button__label { color: red }'), /Button: no rule selects \.muxui-button$/u);
-  assert.throws(button('.muxui-card:has(.muxui-button) { color: red } .muxui-button__label { color: red }'), /Button: no rule selects \.muxui-button$/u);
-  assert.throws(button('.muxui-button {} .muxui-button__label { color: red }'), /Button: no rule selects \.muxui-button$/u);
-  assert.throws(button('.muxui-button + .muxui-link { color: red } .muxui-button__label { color: red }'), /Button: no rule selects \.muxui-button$/u);
+  button('.muxui-button { color: red } .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }')();
+  button(':where(.muxui-link, .muxui-button)[data-muxui-state-pressed] { color: red } .muxui-button > :is(.muxui-icon, .muxui-button__label) { color: red } .muxui-button__label > :where(.muxui-button__icon, .muxui-button__text) { color: red }')();
+  assert.throws(button('.muxui-link:not(.muxui-button) { color: red } .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }'), /Button: no rule selects \.muxui-button$/u);
+  assert.throws(button('.muxui-card:has(.muxui-button) { color: red } .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }'), /Button: no rule selects \.muxui-button$/u);
+  assert.throws(button('.muxui-button {} .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }'), /Button: no rule selects \.muxui-button$/u);
+  assert.throws(button('.muxui-button + .muxui-link { color: red } .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }'), /Button: no rule selects \.muxui-button$/u);
   assert.throws(
-    button('@supports selector(.muxui-button) { .muxui-link { color: red } } .muxui-button__label { color: red }'),
+    button('@supports selector(.muxui-button) { .muxui-link { color: red } } .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }'),
     /Button: no rule selects \.muxui-button$/u,
   );
   assert.throws(
-    button('@scope (.muxui-button) to (.muxui-button__label) { .muxui-icon { color: red } } .muxui-button__label { color: red }'),
+    button('@scope (.muxui-button) to (.muxui-button__label) { .muxui-icon { color: red } } .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }'),
     /Button: no rule selects \.muxui-button$/u,
   );
-  button('@scope (.muxui-card) { .muxui-button { color: red } } .muxui-button__label { color: red }')();
+  button('@scope (.muxui-card) { .muxui-button { color: red } } .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }')();
   // A rule on a pseudo-element styles the pseudo-element, not the element it hangs from.
-  const pending = '.muxui-button[data-muxui-state-pending]::after { content: "" } .muxui-button__label { color: red }';
+  const pending = '.muxui-button[data-muxui-state-pending]::after { content: "" } .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }';
   assert.throws(button(pending), /Button: no rule selects \.muxui-button$/u);
   for (const pseudo of [':before', ':first-letter', '::placeholder', '::-webkit-scrollbar', '::marker']) {
-    assert.throws(button(`.muxui-button${pseudo} { color: red } .muxui-button__label { color: red }`), /Button: no rule selects \.muxui-button$/u, pseudo);
+    assert.throws(button(`.muxui-button${pseudo} { color: red } .muxui-button__label, .muxui-button__icon, .muxui-button__text { color: red }`), /Button: no rule selects \.muxui-button$/u, pseudo);
   }
   button(`${pending} .muxui-button { color: red }`)();
 

@@ -70,20 +70,24 @@ export type MenuTriggerOwnProps = {
   variant?: ButtonVariant;
   /** Button's control size. An icon-only trigger is square at every size. */
   size?: ButtonSize;
-  /** Renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`. */
-  iconOnly?: true;
+  /** Button's icon, shown before the label. A narrow icon-only trigger requires it. */
+  icon?: ReactNode;
+  /** `true` renders the trigger as an IconButton: its children are the icon, and it requires an `aria-label` or `aria-labelledby`. `narrow` renders Button's narrow icon-only form: the icon and the label children, with the label hidden visually on a viewport 30rem wide or narrower, where it stays the name. Leave it out for a text trigger. */
+  iconOnly?: true | 'narrow';
   /** Called when the user activates the trigger, before the menu opens or closes. It is not called while the trigger is disabled. */
   onActivate?: (event: ButtonActivationEvent) => void;
 };
 
-// A text trigger takes its name from its children; an icon-only trigger requires one, as IconButton's props do. The
-// icon-only arm picks the flag from MenuTriggerOwnProps and requires it, as MenuSelectionArms does.
+// A text trigger takes its name from its children; an icon-only trigger requires one, as IconButton's props do; a narrow
+// trigger takes it from its label children, as Button's narrow form requires. Each icon-only arm requires one of
+// MenuTriggerOwnProps's iconOnly values, and an IconButton trigger takes no icon prop: its children are the icon.
 type MenuTriggerForms =
-  | { iconOnly?: never }
-  | (Pick<MenuTriggerOwnProps, 'iconOnly'> & { iconOnly: true } & ({ 'aria-label': string; 'aria-labelledby'?: string } | { 'aria-label'?: string; 'aria-labelledby': string }));
+  | { iconOnly?: never; icon?: ReactNode }
+  | ({ iconOnly: true; icon?: never } & ({ 'aria-label': string; 'aria-labelledby'?: string } | { 'aria-label'?: string; 'aria-labelledby': string }))
+  | { iconOnly: 'narrow'; icon: ReactNode; children: ReactNode };
 
 // As ButtonProps, it takes onActivate in place of onClick, which Button does not forward.
-export type MenuTriggerProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled' | 'onClick'> & Omit<MenuTriggerOwnProps, 'iconOnly'> & MenuTriggerForms;
+export type MenuTriggerProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled' | 'onClick'> & Omit<MenuTriggerOwnProps, 'iconOnly' | 'icon'> & MenuTriggerForms;
 
 /** The props Mux UI defines for Menu.Popup. Every other attribute of a div passes through to the popup. */
 export type MenuPopupOwnProps = {
@@ -306,13 +310,15 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
 
   // The trigger is a Button, or an IconButton when icon-only, so it has their look, sizes and states. React Aria's MenuTrigger
   // gives the button its menu semantics and press handling through the PressResponder around Menu.Root's children.
-  const MenuTrigger = React.forwardRef<HTMLButtonElement, MenuTriggerProps>(function MenuTrigger({ disabled = false, pending, variant, size = 'md', iconOnly, onActivate, className, children, ...props }, ref) {
+  const MenuTrigger = React.forwardRef<HTMLButtonElement, MenuTriggerProps>(function MenuTrigger({ disabled = false, pending, variant, size = 'md', iconOnly, icon, onActivate, className, children, ...props }, ref) {
     const context = React.useContext(MenuContext);
     const effectiveDisabled = disabled ? disabled : context.disabled;
     const buttonProps = { ...props, ref, disabled: effectiveDisabled, pending, size, onActivate, className: classNames('muxui-menu__trigger', className) };
     // IconButton checks the name the icon-only arm of the props requires, and falls back to its own ghost variant.
-    if (iconOnly) return React.createElement(IconButton, { ...buttonProps, variant } as IconButtonProps, children);
-    return React.createElement(Button, { ...buttonProps, variant: variant === undefined ? 'neutral' : variant }, children);
+    if (iconOnly === true) return React.createElement(IconButton, { ...buttonProps, variant } as IconButtonProps, children);
+    // A narrow trigger is a text trigger that Button squares on a narrow viewport, so it keeps the text trigger's neutral default.
+    // Button checks the icon and label it requires.
+    return React.createElement(Button, { ...buttonProps, icon, iconOnly, variant: variant === undefined ? 'neutral' : variant } as React.ComponentProps<typeof Button>, children);
   });
 
   const MenuPopup = /*#__PURE__*/ React.forwardRef<HTMLDivElement, MenuPopupProps>(function MenuPopup({ children, placement, offset = MENU_POPUP_GEOMETRY.offset, crossOffset = MENU_POPUP_GEOMETRY.crossOffset, shouldFlip = MENU_POPUP_GEOMETRY.shouldFlip, containerPadding = MENU_POPUP_GEOMETRY.containerPadding, anchorRef, modal = true, className, ...props }, ref) {
