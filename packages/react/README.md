@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:780ad9db4a92c7301a73a0b48f7d8d2333391f609c98965107634b1621d23441 -->
+<!-- @generated-content-sha256: sha256:26393782b32b80336a40608ea318980b8a79f92428c2d02b33554d8790095f2c -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -589,7 +589,7 @@ Public parts: `root`, `trigger`, `backdrop`, `popup`, `content`, `title`, `descr
 - showTextWhileLoading keeps the pending label visible beside its spinner
 - icon and trailingIcon render in parts before and after the text part, at the size recipe's icon size
 - iconOnly requires icon and label children and refuses showTextWhileLoading. The label is clipped, not removed, and the Button squares to IconButton's size in its variant, hiding trailingIcon: always for square, on a viewport 30rem wide or narrower for narrow
-- The app chooses square at render time, so on a server-rendered page iconOnly={narrow ? 'square' : undefined} first paints the text form and squares after hydration. CSS decides narrow, so it is right from the first paint. For another width, render both forms and let the app's media or container query keep one visible and in the accessibility tree, for example with display: none
+- The app chooses square at render time, so on a server-rendered page iconOnly={narrow ? 'square' : undefined} first paints the text form and squares after hydration. CSS decides narrow, so it is right from the first paint. For another width, render both forms and let the app's media or container query keep one visible and in the accessibility tree, for example with display: none.
 - The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate.
 
 Public parts: `root`, `label`, `icon`, `text`, `trailing-icon`.

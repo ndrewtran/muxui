@@ -20,7 +20,7 @@ export const PAUSE_AFTER = 60 * 60 * 1000;
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
-  import { PreviewTrigger, Tooltip } from '/src/overlays.ts';
+  import { Dialog, PreviewTrigger, Tooltip } from '/src/overlays.ts';
   import { Menu } from '/src/collections.mjs';
   import '/generated/styles.css';
   const h = React.createElement;
@@ -91,10 +91,21 @@ const entry = `import React from 'react';
     window.unmountDeclined = () => setDeclinedShown(false);
     // ?status: a chosen Menu item shows a status in the card, beside its text, which renders the card again.
     const [status, setStatus] = React.useState('');
-    const onAction = params.has('status') ? (item) => {
+    // ?report: the Menu has a Report item, which closes the card itself, as the page's own close, and opens a modal
+    // Dialog outside the card in the same handler.
+    const [reportOpen, setReportOpen] = React.useState(false);
+    const onAction = params.has('report') ? (item) => {
+      if (item.label !== 'Report') return;
+      window.mark('action Report');
+      setOpen(false);
+      setReportOpen(true);
+    } : params.has('status') ? (item) => {
       window.mark('action ' + item.label);
       setStatus(item.label + ' done');
     } : undefined;
+    // Each time the card's Menu mounts a list.
+    window.listMounts = window.listMounts ?? 0;
+    const countListMount = React.useCallback((node) => { if (node) window.listMounts += 1; }, []);
     const [nestedShown, setNestedShown] = React.useState(true);
     window.unmountNested = () => {
       window.mark('unmount nested');
@@ -128,7 +139,7 @@ const entry = `import React from 'react';
           h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
             h(Menu.Root, null,
               h(Menu.Trigger, { id: 'card-menu', tabIndex: 0 }, 'Actions'),
-              h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Card actions', items: ['Follow', 'Mute'], onAction }))),
+              h(Menu.Popup, null, h(Menu.List, { ref: countListMount, 'aria-label': 'Card actions', items: params.has('report') ? ['Follow', 'Report'] : ['Follow', 'Mute'], onAction }))),
             nestedShown && h(PreviewTrigger, { 'aria-label': 'Ada details', className: 'nested-card', delay: 100, closeDelay: ${CLOSE_DELAY}, placement: 'end',
               onOpenChange: (next) => window.order.push('nested ' + next),
               trigger: h('a', { id: 'nested-link', href: '#ada-details', tabIndex: 0 }, 'Ada details') },
@@ -144,6 +155,8 @@ const entry = `import React from 'react';
       h('div', { style: { height: 360 } }),
       h('button', { id: 'after', type: 'button', tabIndex: 0 }, 'After'),
       h(Tooltip, { className: 'page-tooltip', content: 'Page help', delay: 200, trigger: h('button', { id: 'page-help', type: 'button', tabIndex: 0 }, 'Help') }),
+      params.has('report') && h(Dialog, { className: 'report-dialog', title: 'Report', open: reportOpen, onOpenChange: setReportOpen },
+        h('button', { id: 'report-send', type: 'button' }, 'Send')),
       // ?tall: the page scrolls.
       params.has('tall') && h('div', { style: { height: 2000 } }));
   }
