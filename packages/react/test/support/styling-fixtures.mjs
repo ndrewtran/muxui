@@ -380,6 +380,10 @@ export const hookOnlyFixtures = {
     name: 'Tabs',
     element: ({ h, M }) => h(M.Tabs, { 'aria-label': 'Sections', items: [{ id: 'one', label: 'One', panel: 'First' }, { id: 'two', label: 'Two', panel: 'Second' }] }),
   },
+  'tab-nav.root': {
+    name: 'TabNav',
+    element: ({ h, M }) => h(M.TabNav, { 'aria-label': 'Sections', value: 'one', items: [{ id: 'one', label: 'One', href: '#one' }, { id: 'two', label: 'Two', href: '#two' }] }),
+  },
   'date-range-picker.start': {
     name: 'DateRangePicker',
     element: ({ h, M }) => h(M.DateRangePicker, { label: 'Dates' }),

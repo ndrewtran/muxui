@@ -3,5 +3,5 @@
 // declaration names it. Remove this file when the module moves to TypeScript.
 import type { ReactElement, ReactNode } from 'react';
 
-/** The sliding selection indicator and the overflow scroll buttons of a Tabs list; `children` is the React Aria TabList element. */
+/** The sliding selection indicator and the overflow scroll buttons of a Tabs list or a TabNav list; `children` is the React Aria TabList element or TabNav's list. */
 export declare function TabsMotion(props: { children?: ReactNode; orientation?: 'horizontal' | 'vertical'; variant?: 'underline' | 'pill' | 'overflow' | 'segment'; disabled?: boolean }): ReactElement;

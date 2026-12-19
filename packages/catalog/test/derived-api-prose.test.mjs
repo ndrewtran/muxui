@@ -93,6 +93,7 @@ const GUIDES = {
   // Avatar's block is Avatar.Root's; alt is Avatar.Image's native image attribute.
   avatar: { native: ['alt', 'alt=""'] },
   badge: {},
+  'tab-nav': { native: ['aria-label', 'aria-labelledby'] },
   message: { native: ['http', 'https'] },
   activity: {},
   'data-diff': { native: ['0', 'false', 'null'] },

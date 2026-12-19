@@ -213,7 +213,49 @@ test('Tabs Motion tracks label geometry across controlled, RTL, vertical, resize
     assert.ok(Date.now() - systemReducedStarted < 300, 'system reduced mode settles the active indicator immediately');
     await page.waitForFunction(() => document.querySelector('#primary-tabs .muxui-tabs__hover')?.hasAttribute('data-muxui-hover-reduced'));
     assertJumped(await travel(hover, 0, 1), 'system reduced underline hover');
+    // A tab's colour and fill, and the hover layer's fade, change at once too.
+    assert.deepEqual(await page.evaluate(() => ['[role="tab"]', '.muxui-tabs__hover'].map((selector) => getComputedStyle(document.querySelector(`#primary-tabs ${selector}`)).transitionDuration.split(', ').every((duration) => duration === '0s'))), [true, true], 'system reduced: no transition on a tab or the hover layer');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForFunction(() => !document.querySelector('#primary-tabs .muxui-tabs__hover')?.hasAttribute('data-muxui-hover-reduced'));
+
+    // A controlled value that matches no tab selects none: the indicator hides and the motion stays ready, so the hover
+    // layer keeps following the pointer; a matching value brings the indicator back on its tab's label.
+    await page.evaluate(() => window.__muxuiTabsSetSelected('missing'));
+    await page.waitForFunction(() => !document.querySelector('#primary-tabs [role="tab"][aria-selected="true"]')
+      && getComputedStyle(document.querySelector('#primary-tabs .muxui-tabs__motion-underline')).opacity === '0');
+    assert.equal(await page.locator('#primary-tabs .muxui-tabs__motion').getAttribute('data-muxui-tabs-ready'), '', 'nothing selected: the motion stays ready');
+    assertTravelled(await travel(hover, 0, 1), 'underline hover with nothing selected');
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => window.__muxuiTabsSetSelected('short'));
+    await page.waitForFunction(() => {
+      const indicator = document.querySelector('#primary-tabs .muxui-tabs__motion-underline');
+      const label = document.querySelector('#primary-tabs [role="tab"][aria-selected="true"] .muxui-tabs__tab-label');
+      if (!label || getComputedStyle(indicator).opacity !== '1') return false;
+      const [a, b] = [indicator.getBoundingClientRect(), label.getBoundingClientRect()];
+      return Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1;
+    });
+
+    // A narrow list a page lets wrap: the underline marks the selected tab's own line, the first, not the list's last.
+    await page.evaluate(() => {
+      const tabs = document.getElementById('primary-tabs');
+      tabs.style.inlineSize = '200px';
+      tabs.querySelector('.muxui-tabs__list').style.flexWrap = 'wrap';
+    });
+    await page.waitForFunction(() => {
+      const tabs = document.getElementById('primary-tabs');
+      const tops = new Set([...tabs.querySelectorAll('[role="tab"]')].map((tab) => Math.round(tab.getBoundingClientRect().top)));
+      const selected = tabs.querySelector('[role="tab"][aria-selected="true"]').getBoundingClientRect();
+      const mark = tabs.querySelector('.muxui-tabs__motion-underline').getBoundingClientRect();
+      const list = tabs.querySelector('[role="tablist"]').getBoundingClientRect();
+      return tops.size > 1 && Math.round(selected.top) === Math.min(...tops)
+        && Math.abs(mark.top - selected.bottom) < 1 && mark.bottom < list.bottom - 8;
+    }, undefined, { timeout: 3000 });
+    await page.evaluate(() => {
+      const tabs = document.getElementById('primary-tabs');
+      tabs.style.removeProperty('inline-size');
+      tabs.querySelector('.muxui-tabs__list').style.removeProperty('flex-wrap');
+    });
+
     await page.evaluate(() => {
       document.documentElement.style.removeProperty('--muxui-semantic-motion-state-duration');
       document.documentElement.style.removeProperty('--muxui-semantic-motion-state-transition-duration');

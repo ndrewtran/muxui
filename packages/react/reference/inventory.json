@@ -1266,6 +1266,9 @@
           "module": "switch-field"
         },
         { "name": "SwitchProps", "kind": "type", "owner": "switch", "module": "fields" },
+        { "name": "TabNav", "kind": "value", "owner": "tab-nav", "module": "tab-nav" },
+        { "name": "TabNavItem", "kind": "type", "owner": "tab-nav", "module": "tab-nav" },
+        { "name": "TabNavProps", "kind": "type", "owner": "tab-nav", "module": "tab-nav" },
         { "name": "Table", "kind": "value", "owner": "table", "module": "table" },
         { "name": "TableProps", "kind": "type", "owner": "table", "module": "table" },
         { "name": "Tabs", "kind": "value", "owner": "tabs", "module": "tabs" },
@@ -1879,6 +1882,7 @@
     "slider": "slider.json",
     "switch": "switch.json",
     "switch-field": "switch-field.json",
+    "tab-nav": "tab-nav.json",
     "table": "table.json",
     "tabs": "tabs.json",
     "tag-group": "tag-group.json",

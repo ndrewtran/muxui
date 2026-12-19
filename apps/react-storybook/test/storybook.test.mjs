@@ -1986,7 +1986,7 @@ test('every States row renders exactly the args its state projects, so a user va
     .replace(/ class=" *"/gu, '')
     .replace(/class="([^"]*?) +"/gu, 'class="$1"')
     .replace(`Proposed token cleanup ${state}`, 'Proposed token cleanup')
-    .replace(['Breadcrumbs', 'Group', 'HeaderNav'].includes(family) ? / aria-label="[^"]*"/gu : /$^/u, '');
+    .replace(['Breadcrumbs', 'Group', 'HeaderNav', 'TabNav'].includes(family) ? / aria-label="[^"]*"/gu : /$^/u, '');
   const mismatched = [];
   let compared = 0;
   for (const binding of descriptorSource.bindings) {

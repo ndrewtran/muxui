@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:26393782b32b80336a40608ea318980b8a79f92428c2d02b33554d8790095f2c -->
+<!-- @generated-content-sha256: sha256:bf6c76985964d86a813cec7b4c0af333a8eb574c16b8025ae01a237103524c72 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -247,6 +247,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Switch | experimental | . | .muxui-switch | label, description, errorMessage, selected, defaultSelected, disabled, size, readOnly, required, invalid, name, value |
 | SwitchField | experimental | . | .muxui-switch-field | checked, defaultChecked, name, value, disabled, invalid, required, readOnly, size; button: disabled |
 | Table | experimental | . | .muxui-table | columns, rows, selectedIds, defaultSelectedIds, sortDescriptor, disabled, selectionMode |
+| TabNav | experimental | . | .muxui-tab-nav | items, value, variant, size, orientation |
 | Tabs | experimental | . | .muxui-tabs | items, value, defaultValue, disabled, orientation, keyboardActivation, size, variant |
 | TagGroup | experimental | . | .muxui-tag-group | label, items, variant, color, selectionMode, selectedKeys, defaultSelectedKeys, disabled |
 | TagSelect | experimental | . | .muxui-tag-select | size, label, placeholder, description, errorMessage, disabled, required, invalid, items, selectedKeys, defaultSelectedKeys, getItemLabel; item: disabled, textValue |

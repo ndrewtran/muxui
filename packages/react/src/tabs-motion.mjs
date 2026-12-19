@@ -11,17 +11,27 @@ import { IconButton } from './supplemental/icon-button.ts';
 import { useMuxLabels } from './mux-labels.ts';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
-const TAB_SELECTOR = '[role="tab"]';
+// A Tabs tab, or a TabNav link: TabNav renders links in the Tabs structure, and the current one stands for the selected tab.
+const TAB_SELECTOR = ':is([role="tab"], .muxui-tab-nav__link)';
+const SELECTED_SELECTOR = ':is([role="tab"][aria-selected="true"], .muxui-tab-nav__link[aria-current="page"])';
 
 function selectedTab(root) {
-  const tab = root.querySelector(`.muxui-tabs__list ${TAB_SELECTOR}[aria-selected="true"]`)
-    ?? root.querySelector(`${TAB_SELECTOR}[aria-selected="true"]`);
+  const tab = root.querySelector(`.muxui-tabs__list ${SELECTED_SELECTOR}`)
+    ?? root.querySelector(SELECTED_SELECTOR);
   if (!tab) return null;
   return { tab, label: tab.querySelector('.muxui-tabs__tab-label') ?? tab };
 }
 
 function sameEdges(previous, next) {
   return previous.overflow === next.overflow && previous.before === next.before && previous.after === next.after;
+}
+
+/** Whether the list has a box to measure; a list with no selected tab can still have one. */
+function listMeasurable(root, host) {
+  const list = root.querySelector('.muxui-tabs__list') ?? root.querySelector('[role="tablist"]');
+  if (!list || !host) return false;
+  const rect = list.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
 }
 
 function readTarget(root, host, orientation, variant) {
@@ -44,9 +54,17 @@ function readTarget(root, host, orientation, variant) {
       label: selected.label,
     };
   }
+  // The mark sits on the current tab's own line, so a row that wraps marks the right one: on the list's border when that
+  // line is the last (as in a row that does not wrap), otherwise on the tab's own edge, where the static mark is drawn.
+  const tabRect = selected.tab.getBoundingClientRect();
+  const tabRects = Array.from(list.querySelectorAll(TAB_SELECTOR), (tab) => tab.getBoundingClientRect()).filter(({ width, height }) => width && height);
   if (vertical) {
+    const lastColumn = rtl
+      ? tabRect.left <= Math.min(...tabRects.map(({ left }) => left)) + 1
+      : tabRect.right >= Math.max(...tabRects.map(({ right }) => right)) - 1;
+    const edge = rtl ? (lastColumn ? listRect.left : tabRect.left - 2) : (lastColumn ? listRect.right - 2 : tabRect.right);
     return {
-      left: (rtl ? listRect.left : listRect.right - 2) - hostRect.left,
+      left: edge - hostRect.left,
       top: targetRect.top - hostRect.top,
       width: 2,
       height: targetRect.height,
@@ -54,9 +72,10 @@ function readTarget(root, host, orientation, variant) {
       label: selected.label,
     };
   }
+  const lastLine = tabRect.bottom >= Math.max(...tabRects.map(({ bottom }) => bottom)) - 1;
   return {
     left: targetRect.left - hostRect.left,
-    top: listRect.bottom - hostRect.top - 2,
+    top: (lastLine ? listRect.bottom - 2 : tabRect.bottom) - hostRect.top,
     width: targetRect.width,
     height: 2,
     tab: selected.tab,
@@ -171,7 +190,7 @@ function revealDelta(viewport, tab, orientation) {
 }
 
 /**
- * Mux-owned selected-tab shape. RAC owns tab state and ARIA updates; this
+ * Mux-owned selected-tab shape, for Tabs and TabNav. RAC (or TabNav's `value`) owns tab state and ARIA updates; this
  * wrapper measures one local target and lets Motion interpolate its geometry.
  * Inverse-contrast labels live inside the moving shape, so the shape and its
  * mask cannot drift during a transition or while overflow content scrolls.
@@ -215,6 +234,8 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     const scrollIsVertical = orientation === 'vertical';
     let indicatorRadius = '0px';
     let scrollTarget = null;
+    // The first reveal places the row where it starts, so it jumps: there is no earlier position to move from.
+    let revealed = false;
 
     const stopIndicatorAnimation = () => {
       indicatorAnimationId += 1;
@@ -313,14 +334,20 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       if (!active) return;
       measureOverflow();
       const next = readTarget(root, host, orientation, variant);
+      // A list hidden for a moment (display: none while a route loads) keeps its last measured target and stays ready,
+      // so once it shows again the indicator slides from there to the tab selected meanwhile.
+      if (!next && indicator && targetRef.current && !listMeasurable(root, host)) return;
       if (!next || !indicator) {
         targetRef.current = null;
         stopIndicatorAnimation();
         if (indicator) Object.assign(indicator.style, geometryStyle(null), { opacity: '0' });
         if (foreground) Object.assign(foreground.style, { opacity: '0', clipPath: 'inset(100%)' });
-        if (readyRef.current) {
-          readyRef.current = false;
-          setReady(false);
+        // A list that measures but has nothing selected stays ready, so the hover layer keeps working and the
+        // indicator, hidden meanwhile, appears on the next selected tab. Only a list that cannot be measured is not ready.
+        const nextReady = Boolean(indicator) && listMeasurable(root, host) && !selectedTab(root);
+        if (readyRef.current !== nextReady) {
+          readyRef.current = nextReady;
+          setReady(nextReady);
         }
         return;
       }
@@ -328,8 +355,9 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         const delta = revealDelta(viewport, next.tab, orientation);
         if (delta) {
           const current = scrollIsVertical ? viewport?.scrollTop ?? 0 : viewport?.scrollLeft ?? 0;
-          scrollTo(current + delta);
+          scrollTo(current + delta, !revealed);
         }
+        revealed = true;
       }
       const previous = targetRef.current;
       const changed = !previous || !sameGeometry(previous, next);
@@ -340,12 +368,16 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         observedLabelRef.current = next.label;
       }
       if (variant !== 'underline' && (changed || forceRefresh)) refreshForeground(foreground, list, host);
-      if (!changed && readyRef.current && !forceRefresh) return;
+      // A refresh that finds the same target leaves a running slide to reach it; several observers report one reveal.
+      if (!changed && readyRef.current && (!forceRefresh || indicatorAnimationRef.current)) return;
 
       indicatorRadius = getComputedStyle(indicator).borderTopLeftRadius;
       const from = readGeometry(indicator, previous ?? next);
       stopIndicatorAnimation();
-      const transition = !immediate && previous && changed && !reducedRef.current
+      // A layout sync places the indicator at once, unless the selected tab itself changed since the last measure, as
+      // when the selection moved while the list was hidden.
+      const moved = Boolean(previous) && previous.tab !== next.tab;
+      const transition = (!immediate || moved) && previous && changed && !reducedRef.current
         ? resolvedMotionSpring(indicator, next.tab, 'state', 'interaction')
         : null;
       if (!transition) {
@@ -413,7 +445,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['aria-selected', 'data-muxui-state-selected', 'data-muxui-state-disabled', 'disabled', 'dir'],
+      attributeFilter: ['aria-selected', 'aria-current', 'data-muxui-state-selected', 'data-muxui-state-disabled', 'disabled', 'dir'],
     });
     for (let ancestor = root; ancestor; ancestor = ancestor.parentElement) {
       mutationObserver?.observe(ancestor, { attributes: true, attributeFilter: ['dir'] });

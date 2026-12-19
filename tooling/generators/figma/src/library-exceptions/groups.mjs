@@ -17,7 +17,7 @@ export const RECORD_GROUPS = Object.freeze({
   composites: Object.freeze([
     'menu', 'list-box', 'grid-list', 'tree', 'table', 'virtualizer', 'button-group', 'toggle-button-group', 'radio-group',
     'checkbox-group', 'toolbar', 'disclosure-group', 'color-mode-picker', 'color-mode-toggle', 'theme-picker', 'color-swatch-picker',
-    'resizable', 'tabs', 'tag-group',
+    'resizable', 'tabs', 'tab-nav', 'tag-group',
   ]),
   overlays: Object.freeze([
     'popover', 'dialog', 'alert-dialog', 'lightbox', 'command-palette', 'calendar', 'range-calendar', 'date-picker', 'date-range-picker',

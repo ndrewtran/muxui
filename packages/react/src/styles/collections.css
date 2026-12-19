@@ -1610,6 +1610,12 @@
   box-shadow: var(--muxui-semantic-elevation-indicator);
 }
 
+/* Hovered before hydration, the selected tab has no moving shape under the selected hover wash above, so it mixes the
+   wash into its own fill: the colour the wash makes over the shape once hydrated. */
+.muxui-tabs__motion:not([data-muxui-tabs-ready]):not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected]:is(:hover, [data-muxui-state-hovered]):not(:active, [data-muxui-state-disabled], [aria-disabled='true'], [data-muxui-state-pressed]) {
+  background: color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 4%, var(--muxui-component-tabs-selected-background));
+}
+
 /* Until the motion code measures it (in server markup, before hydration, with scripts off), the underline is drawn
    where the measured one lands, so it takes over without a jump: under the label's width on the list's bottom border,
    or beside the label on the vertical list's end border. The label stretches to the tab's content box, with its text
@@ -3066,6 +3072,13 @@
 @media (prefers-reduced-motion: reduce) {
   .muxui-tree__toggle-icon {
     transition: none;
+  }
+
+  /* A tab's colour and fill, and the moving hover layer's fade, as the data-muxui-motion list below does. The indicator
+     moves by script, which reads the same preference, and the overflow arrows are Buttons. */
+  :where(.muxui-tabs__tab, .muxui-tabs__hover) {
+    animation: none !important;
+    transition-duration: 0s !important;
   }
 }
 

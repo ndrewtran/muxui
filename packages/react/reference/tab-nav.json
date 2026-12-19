@@ -1,0 +1,183 @@
+{
+  "schema": "muxui-declaration-reference-v1",
+  "owner": "tab-nav",
+  "sources": {
+    "fields": "packages/react/src/fields.ts",
+    "tab-nav": "packages/react/src/supplemental/tab-nav.ts"
+  },
+  "exports": [
+    {
+      "name": "TabNav",
+      "entry": ".",
+      "module": "tab-nav",
+      "kind": "component",
+      "parts": [
+        {
+          "member": null,
+          "form": "forwardRef",
+          "members": [
+            {
+              "name": "items",
+              "type": "readonly TabNavItem[]",
+              "refs": ["tab-nav#TabNavItem"],
+              "doc": "The pages, one link each, in order."
+            },
+            {
+              "name": "value",
+              "optional": true,
+              "type": "string",
+              "doc": "The id of the current page's item. Its link carries aria-current=\"page\" and the selected look; with no match, no link does."
+            },
+            {
+              "name": "variant",
+              "optional": true,
+              "type": "'underline' | 'pill' | 'overflow' | 'segment'",
+              "values": ["underline", "pill", "overflow", "segment"],
+              "doc": "The visual treatment of the list: underline, pill, overflow, or segment, as Tabs."
+            },
+            {
+              "name": "size",
+              "optional": true,
+              "type": "ControlSize",
+              "values": ["sm", "md", "lg"],
+              "refs": ["fields#ControlSize"],
+              "doc": "The control size, sm, md, or lg."
+            },
+            {
+              "name": "orientation",
+              "optional": true,
+              "type": "'horizontal' | 'vertical'",
+              "values": ["horizontal", "vertical"],
+              "doc": "The direction the links run."
+            },
+            { "name": "className", "optional": true, "type": "string" }
+          ],
+          "ref": { "type": "HTMLElement" },
+          "alternatives": [
+            {
+              "members": [
+                { "name": "aria-label", "type": "string" },
+                { "name": "aria-labelledby", "optional": true, "never": true, "type": "never" }
+              ]
+            },
+            {
+              "members": [
+                { "name": "aria-label", "optional": true, "never": true, "type": "never" },
+                { "name": "aria-labelledby", "type": "string" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "types": [
+    {
+      "id": "fields#ControlSize",
+      "name": "ControlSize",
+      "module": "fields",
+      "public": [
+        { "entry": ".", "name": "ControlSize" }
+      ],
+      "owner": "shared",
+      "text": "type ControlSize = 'sm' | 'md' | 'lg';",
+      "values": ["sm", "md", "lg"]
+    },
+    {
+      "id": "fields#MuxUIAriaAccessibleName",
+      "name": "MuxUIAriaAccessibleName",
+      "module": "fields",
+      "public": [
+        { "entry": ".", "name": "MuxUIAriaAccessibleName" }
+      ],
+      "owner": "shared",
+      "text": "type MuxUIAriaAccessibleName = {\n  'aria-label': string;\n  'aria-labelledby'?: never;\n} | {\n  'aria-label'?: never;\n  'aria-labelledby': string;\n};"
+    },
+    {
+      "id": "tab-nav#TabNavItem",
+      "name": "TabNavItem",
+      "module": "tab-nav",
+      "public": [
+        { "entry": ".", "name": "TabNavItem" }
+      ],
+      "owner": "tab-nav",
+      "text": "type TabNavItem = {\n  id: string;\n  label: React.ReactNode;\n  href: string;\n};",
+      "members": [
+        { "name": "id", "type": "string", "doc": "Names the item for `value`." },
+        { "name": "label", "type": "React.ReactNode", "doc": "The link's visible content." },
+        {
+          "name": "href",
+          "type": "string",
+          "doc": "The page the link goes to. It navigates through the router given to MuxProvider, when there is one."
+        }
+      ]
+    },
+    {
+      "id": "tab-nav#TabNavOwnProps",
+      "name": "TabNavOwnProps",
+      "module": "tab-nav",
+      "text": "type TabNavOwnProps = {\n  items: readonly TabNavItem[];\n  value?: string;\n  variant?: 'underline' | 'pill' | 'overflow' | 'segment';\n  size?: ControlSize;\n  orientation?: 'horizontal' | 'vertical';\n};",
+      "members": [
+        {
+          "name": "items",
+          "type": "readonly TabNavItem[]",
+          "refs": ["tab-nav#TabNavItem"],
+          "doc": "The pages, one link each, in order."
+        },
+        {
+          "name": "value",
+          "optional": true,
+          "type": "string",
+          "doc": "The id of the current page's item. Its link carries aria-current=\"page\" and the selected look; with no match, no link does."
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "'underline' | 'pill' | 'overflow' | 'segment'",
+          "values": ["underline", "pill", "overflow", "segment"],
+          "doc": "The visual treatment of the list: underline, pill, overflow, or segment, as Tabs."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "ControlSize",
+          "values": ["sm", "md", "lg"],
+          "refs": ["fields#ControlSize"],
+          "doc": "The control size, sm, md, or lg."
+        },
+        {
+          "name": "orientation",
+          "optional": true,
+          "type": "'horizontal' | 'vertical'",
+          "values": ["horizontal", "vertical"],
+          "doc": "The direction the links run."
+        }
+      ],
+      "refs": ["tab-nav#TabNavItem", "fields#ControlSize"]
+    },
+    {
+      "id": "tab-nav#TabNavProps",
+      "name": "TabNavProps",
+      "module": "tab-nav",
+      "public": [
+        { "entry": ".", "name": "TabNavProps" }
+      ],
+      "owner": "tab-nav",
+      "extends": [
+        {
+          "type": "TabNavOwnProps",
+          "refs": ["tab-nav#TabNavOwnProps"]
+        },
+        {
+          "type": "MuxUIAriaAccessibleName",
+          "refs": ["fields#MuxUIAriaAccessibleName"]
+        }
+      ],
+      "text": "type TabNavProps = TabNavOwnProps & {\n  className?: string;\n} & MuxUIAriaAccessibleName;",
+      "members": [
+        { "name": "className", "optional": true, "type": "string" }
+      ],
+      "refs": ["tab-nav#TabNavOwnProps", "fields#MuxUIAriaAccessibleName"]
+    }
+  ]
+}
