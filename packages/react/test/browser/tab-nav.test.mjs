@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines } from './harness.mjs';
 import { composite, contrast, focusRingColors, focusedRing, openHydrated, parseColor, withTabNavPage } from './tab-nav-support.mjs';
+import { underlineLabelProblems } from './underline-label-probes.mjs';
 
 /** Hovers each rail's current link in light and dark, and reads the fill and text it paints: its own fill before hydration, its wash over the moving shape after. */
 async function hoveredCurrentFills(page) {
@@ -85,6 +86,10 @@ for (const engine of browserEngines()) {
     // Read under reduced motion, so each fill is read settled rather than mid-transition.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const staticFills = await hoveredCurrentFills(page);
+    // The current underline link's label and indicator are the underline selected colour at rest, hovered, pressed and
+    // keyboard-focused, as a Tabs tab's are. Read after the rings, whose Tab order starts from the top of the page.
+    const tabKey = engine === 'webkit' ? 'Alt+Tab' : 'Tab';
+    const labelProblems = await underlineLabelProblems(page, ['#underline', '#underline-vertical'], 'static', { tabKey });
 
     await openHydrated(page, url);
     // Reduced motion: a link's colour and fill, and the hover layer's fade, change at once.
@@ -116,6 +121,8 @@ for (const engine of browserEngines()) {
     assert.deepEqual(outlines(hydratedRings), outlines(staticRings), 'the static and hydrated rings are the same');
     await page.keyboard.press('ArrowLeft');
     assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Assigned to me', 'arrow keys do not rove');
+    labelProblems.push(...await underlineLabelProblems(page, ['#underline', '#underline-vertical'], 'hydrated', { tabKey }));
+    assert.deepEqual(labelProblems, []);
 
     // Navigation: with MuxProvider's navigate, a click goes through the router with the item's own href, and the page stays.
     await page.locator('#underline .muxui-tab-nav__link').nth(2).click();

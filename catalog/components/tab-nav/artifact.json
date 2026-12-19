@@ -68,10 +68,6 @@
             "requirement": "required"
           },
           {
-            "token": "semantic.selection.track",
-            "requirement": "required"
-          },
-          {
             "token": "semantic.control.size-sm",
             "requirement": "required"
           },
@@ -109,6 +105,10 @@
           },
           {
             "token": "component.tabs.selected-foreground",
+            "requirement": "required"
+          },
+          {
+            "token": "component.tabs.underline-selected",
             "requirement": "required"
           }
         ]

@@ -1355,7 +1355,9 @@
 }
 
 /* Mux-owned selected-tab indicator. Underline uses the label rect while
-   filled variants use the trigger bounds; each position is instance-local. */
+   filled variants use the trigger bounds; each position is instance-local. The underline takes the selected label's
+   own colour, so the two match; the filled variants paint their own fill below, and forced colours draw it in
+   Highlight. */
 .muxui-tabs__motion {
   position: relative;
   isolation: isolate;
@@ -1378,7 +1380,7 @@
   width: 0;
   height: 0;
   border-radius: var(--muxui-semantic-shape-radius-xs);
-  background-color: var(--muxui-semantic-selection-track);
+  background-color: var(--muxui-component-tabs-underline-selected);
   opacity: 0;
   overflow: hidden;
   pointer-events: none;
@@ -1603,6 +1605,16 @@
   outline-offset: 2px;
 }
 
+/* An underline tab has no fill, so its selected label takes the indicator's colour in every state, measured or not:
+   the link colour by default, which stays legible as text on the tab's hover fills in every theme. The disabled fade still applies
+   over it. The leading root class outranks a dark scheme's scoped Link colours on a Link that carries the tab class.
+   Forced colours keep the Highlight pair below. */
+@media (forced-colors: none) {
+  .muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='underline'] .muxui-tabs__tab:is([data-muxui-state-selected], [aria-selected='true']) {
+    color: var(--muxui-component-tabs-underline-selected);
+  }
+}
+
 /* The selected state is also visible before hydration measures the shape. */
 .muxui-tabs__motion:not([data-muxui-tabs-ready]):not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] {
   background: var(--muxui-component-tabs-selected-background);
@@ -1635,7 +1647,7 @@
   inset-block-end: calc(-2px - max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1lh) / 2)));
   block-size: 2px;
   border-radius: var(--muxui-semantic-shape-radius-xs);
-  background-color: var(--muxui-semantic-selection-track);
+  background-color: var(--muxui-component-tabs-underline-selected);
   pointer-events: none;
 }
 
