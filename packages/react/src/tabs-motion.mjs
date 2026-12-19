@@ -125,13 +125,52 @@ function interpolateGeometry(from, to, progress) {
   };
 }
 
-function applyLayers(indicator, foreground, geometry, radius) {
-  applyGeometry(indicator, geometry);
-  applyClip(foreground, geometry, radius);
+const COVER_PROPERTY = '--muxui-tabs-label-cover';
+const round = (value) => Math.round(value * 100) / 100;
+
+/**
+ * Cuts the selected shape out of each tab's own label, so a label the shape covers paints once, as the foreground copy,
+ * and the rest of it, outside a sliding shape, still shows. The hole is the shape in the label's own coordinates, with
+ * the corners the foreground clip rounds to. The stylesheet applies the property, so forced colours, which hide the
+ * foreground, keep the whole label.
+ */
+function coverLabels(boxes, geometry, radius) {
+  const r = Math.max(0, Math.min(Number.parseFloat(radius) || 0, geometry.width / 2, geometry.height / 2));
+  for (const box of boxes) {
+    const overlaps = geometry.width > 0 && geometry.height > 0
+      && geometry.left < box.left + box.width && geometry.left + geometry.width > box.left
+      && geometry.top < box.top + box.height && geometry.top + geometry.height > box.top;
+    let cover = '';
+    if (overlaps) {
+      const [x, y, w, h, c] = [geometry.left - box.left, geometry.top - box.top, geometry.width, geometry.height, r].map(round);
+      const arc = `A${c} ${c} 0 0 1`;
+      cover = `path(evenodd, "M-99999 -99999H99999V99999H-99999Z`
+        + `M${round(x + c)} ${y}H${round(x + w - c)}${arc} ${round(x + w)} ${round(y + c)}V${round(y + h - c)}`
+        + `${arc} ${round(x + w - c)} ${round(y + h)}H${round(x + c)}${arc} ${x} ${round(y + h - c)}V${round(y + c)}${arc} ${round(x + c)} ${y}Z")`;
+    }
+    if (box.cover === cover) continue;
+    box.cover = cover;
+    if (cover) box.label.style.setProperty(COVER_PROPERTY, cover);
+    else box.label.style.removeProperty(COVER_PROPERTY);
+  }
 }
 
+function uncoverLabels(boxes) {
+  for (const box of boxes) {
+    box.label.style.removeProperty(COVER_PROPERTY);
+    box.cover = '';
+  }
+}
+
+function applyLayers(indicator, foreground, geometry, radius, boxes) {
+  applyGeometry(indicator, geometry);
+  applyClip(foreground, geometry, radius);
+  if (foreground && geometry) coverLabels(boxes, geometry, radius);
+}
+
+/** Copies every label into the foreground layer and returns each label's box in the host's coordinates. */
 function refreshForeground(foreground, list, host) {
-  if (!foreground || !list || !host) return;
+  if (!foreground || !list || !host) return [];
   const hostRect = host.getBoundingClientRect();
   const labels = Array.from(list.querySelectorAll('.muxui-tabs__tab-label'), (label) => {
     const rect = label.getBoundingClientRect();
@@ -151,6 +190,7 @@ function refreshForeground(foreground, list, host) {
   });
   foreground.replaceChildren(...labels.map(({ label, left, top, width, height, font, letterSpacing, lineHeight, opacity }) => {
     const copy = label.cloneNode(true);
+    copy.style.removeProperty(COVER_PROPERTY);
     copy.removeAttribute('id');
     for (const child of copy.querySelectorAll('[id]')) child.removeAttribute('id');
     copy.classList.add('muxui-tabs__motion-label');
@@ -166,6 +206,8 @@ function refreshForeground(foreground, list, host) {
     });
     return copy;
   }));
+  // A label already cut keeps its cover until the next shape geometry replaces it.
+  return labels.map(({ label, left, top, width, height }) => ({ label, left, top, width, height, cover: label.style.getPropertyValue(COVER_PROPERTY) }));
 }
 
 /**
@@ -240,6 +282,8 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     const foreground = foregroundRef.current;
     const scrollIsVertical = orientation === 'vertical';
     let indicatorRadius = '0px';
+    // Each label's box in the host's coordinates, from the last foreground refresh, for the cut the shape makes in it.
+    let labelBoxes = [];
     let scrollTarget = null;
     let arrowScroll = null;
     // The first reveal places the row where it starts, so it jumps: there is no earlier position to move from.
@@ -408,6 +452,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         stopIndicatorAnimation();
         if (indicator) Object.assign(indicator.style, geometryStyle(null), { opacity: '0' });
         if (foreground) Object.assign(foreground.style, { opacity: '0', clipPath: 'inset(100%)' });
+        uncoverLabels(labelBoxes);
         // A list that measures but has nothing selected stays ready, so the hover layer keeps working and the
         // indicator, hidden meanwhile, appears on the next selected tab. Only a list that cannot be measured is not ready.
         const nextReady = Boolean(indicator) && listMeasurable(root, host) && !selectedTab(root);
@@ -433,7 +478,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         labelResizeObserver?.observe(next.label);
         observedLabelRef.current = next.label;
       }
-      if (variant !== 'underline' && (changed || forceRefresh)) refreshForeground(foreground, list, host);
+      if (variant !== 'underline' && (changed || forceRefresh)) labelBoxes = refreshForeground(foreground, list, host);
       // A refresh that finds the same target leaves a running slide to reach it; several observers report one reveal.
       if (!changed && readyRef.current && (!forceRefresh || indicatorAnimationRef.current)) return;
 
@@ -447,7 +492,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         ? resolvedMotionSpring(indicator, next.tab, 'state', 'interaction')
         : null;
       if (!transition) {
-        applyLayers(indicator, foreground, next, indicatorRadius);
+        applyLayers(indicator, foreground, next, indicatorRadius, labelBoxes);
       } else {
         const animationId = indicatorAnimationId + 1;
         indicatorAnimationId = animationId;
@@ -456,7 +501,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
           ...transition,
           onUpdate: (progress) => {
             if (active && indicatorAnimationId === animationId) {
-              applyLayers(indicator, foreground, interpolateGeometry(from, next, progress), indicatorRadius);
+              applyLayers(indicator, foreground, interpolateGeometry(from, next, progress), indicatorRadius, labelBoxes);
             }
           },
           onComplete: () => {
@@ -502,7 +547,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         stopScrollAnimation();
         if (destination !== null) scrollTo(destination, true);
         const target = targetRef.current;
-        if (target && indicator) applyLayers(indicator, foreground, target, indicatorRadius);
+        if (target && indicator) applyLayers(indicator, foreground, target, indicatorRadius, labelBoxes);
       }
       sync(true, false, true);
     });
@@ -545,6 +590,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       mutationObserver?.disconnect();
       resizeObserver?.disconnect();
       labelResizeObserver?.disconnect();
+      uncoverLabels(labelBoxes);
       disconnectReduced();
       viewport?.removeEventListener('scroll', onScroll);
       viewport?.removeEventListener('focusin', onFocusIn);

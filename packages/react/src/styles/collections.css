@@ -1712,6 +1712,15 @@
   color: var(--muxui-component-tabs-selected-foreground);
 }
 
+/* Where the selected shape covers a tab's own label, the foreground copy is the text that shows, so the motion code cuts
+   the shape out of the label (--muxui-tabs-label-cover) and it paints once: not doubled at rest, and faded once when
+   disabled. Outside a sliding shape the label still shows. Forced colours hide the foreground and keep the whole label. */
+@media (forced-colors: none) {
+  .muxui-tabs__motion[data-muxui-tabs-ready]:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab .muxui-tabs__tab-label {
+    clip-path: var(--muxui-tabs-label-cover, none);
+  }
+}
+
 /* Text inside a filled selected tab sits on the selected fill, which in a dark scheme is light, so the colours a label's
    own markup may use (a muted count, a link, a Badge, say) are taken from the selected pair instead: the strong ones are the
    selected foreground, the quieter ones that foreground mixed into the fill, each at least 4.5:1 on the fill, hovered or
