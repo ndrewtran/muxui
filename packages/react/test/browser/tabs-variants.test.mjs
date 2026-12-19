@@ -24,18 +24,23 @@ async function readGeometry(page, selector) {
 }
 
 // Each overflow edge is a circle the size of a tab, set in from the rail's end as far as the tabs are
-// from its sides and centred across it. Tabs clip at its inner edge, and its icon sits on its centre.
+// from its sides and centred across it. While the rail can scroll its way, tabs clip at its inner edge;
+// otherwise it is hidden and its end clips nothing. Its icon sits on its centre.
 async function assertRoundEdges(rail, scrollAxis, message) {
   const edges = await rail.evaluate((node, axis) => {
     const [size, start, end, across, acrossStart] = axis === 'x' ? ['width', 'left', 'right', 'height', 'top'] : ['height', 'top', 'bottom', 'width', 'left'];
     const railBox = node.getBoundingClientRect();
     const tabBox = node.querySelector('[role="tab"]').getBoundingClientRect();
-    const clip = getComputedStyle(node.querySelector('.muxui-tabs__motion-overflow-viewport')).clipPath.match(/[\d.]+/gu).map(Number);
+    const clipPath = getComputedStyle(node.querySelector('.muxui-tabs__motion-overflow-viewport')).clipPath;
+    const [top, right = top, bottom = top, left = right] = clipPath === 'none' ? [0] : clipPath.match(/[\d.]+/gu).map(Number);
+    const clip = { top, right, bottom, left };
     return [...node.querySelectorAll('.muxui-tabs__motion-edge')].map((edge) => {
       const edgeBox = edge.getBoundingClientRect();
       const iconBox = edge.querySelector('svg').getBoundingClientRect();
       const style = getComputedStyle(edge);
+      const side = edgeBox[start] - railBox[start] < railBox[end] - edgeBox[end] ? start : end;
       return {
+        shown: style.visibility === 'visible',
         width: edgeBox.width,
         height: edgeBox.height,
         tabHeight: tabBox.height,
@@ -45,7 +50,7 @@ async function assertRoundEdges(rail, scrollAxis, message) {
         offCentre: edgeBox[acrossStart] + edgeBox[across] / 2 - (railBox[acrossStart] + railBox[across] / 2),
         iconOffset: Math.hypot(iconBox.left + iconBox.width / 2 - edgeBox.left - edgeBox.width / 2, iconBox.top + iconBox.height / 2 - edgeBox.top - edgeBox.height / 2),
         length: edgeBox[size],
-        clip: axis === 'x' ? clip[1] : clip[0],
+        clip: clip[side],
       };
     });
   }, scrollAxis);
@@ -58,7 +63,7 @@ async function assertRoundEdges(rail, scrollAxis, message) {
     close(edge.endGap, edge.tabInset, 'edge is set in from the rail end as far as the tabs are from its sides');
     close(edge.offCentre, 0, 'edge is centred across the rail');
     close(edge.iconOffset, 0, 'chevron sits on the edge centre');
-    close(edge.clip, edge.endGap + edge.length, 'tabs clip at the inner edge of the circle');
+    close(edge.clip, edge.shown ? edge.endGap + edge.length : 0, edge.shown ? 'tabs clip at the inner edge of the circle' : 'a hidden edge clips nothing');
   }
 }
 
@@ -402,18 +407,17 @@ test('Tabs variants render A contrast geometry, overflow affordances, and isolat
     assert.ok(parseFloat(edgeStates.focused.outline) >= 2, 'overflow next focus state is visible');
     assert.equal(edgeStates.focused.shadow, 'none', 'overflow next focus is one ring, like a tab');
     const disabledEdge = await overflowMotion.locator('button[aria-label="Scroll tabs left"]').evaluate((node) => {
-      const viewport = node.parentElement?.querySelector('.muxui-tabs__motion-overflow-viewport');
       return {
         opacity: getComputedStyle(node).opacity,
         iconOpacity: getComputedStyle(node.querySelector('svg')).opacity,
         background: getComputedStyle(node).backgroundColor,
-        viewportClip: viewport ? getComputedStyle(viewport).clipPath : '',
+        visibility: getComputedStyle(node).visibility,
       };
     });
     assert.equal(disabledEdge.opacity, '1', 'disabled overflow edge keeps its opacity');
     assert.equal(disabledEdge.iconOpacity, '0.45', 'disabled overflow edge communicates through its icon');
     assert.equal(disabledEdge.background, 'rgba(0, 0, 0, 0)', 'disabled overflow edge keeps the rail visible through its transparent background');
-    assert.match(disabledEdge.viewportClip, /^inset\(0px [\d.]+px\)$/u, 'overflow viewport clips content behind its horizontal edges');
+    assert.equal(disabledEdge.visibility, 'hidden', 'the arrow at the end the rail starts at is hidden until it can scroll that way');
     await assertRoundEdges(overflowMotion, 'x', 'horizontal overflow');
 
     // The shape and foreground layer must share one geometry timeline.
@@ -562,9 +566,10 @@ test('Tabs variants render A contrast geometry, overflow affordances, and isolat
     await page.waitForFunction((selector) => {
       const root = document.querySelector(selector);
       const selected = root.querySelector('[role="tab"][aria-selected="true"]').getBoundingClientRect();
-      const left = root.querySelector('button[aria-label="Scroll tabs left"]').getBoundingClientRect();
-      const right = root.querySelector('button[aria-label="Scroll tabs right"]').getBoundingClientRect();
-      return selected.left >= left.right - 1 && selected.right <= right.left + 1;
+      const left = root.querySelector('button[aria-label="Scroll tabs left"]');
+      const right = root.querySelector('button[aria-label="Scroll tabs right"]');
+      // The last tab ends the row, so the right arrow has hidden and the tab sits beside the left one.
+      return selected.left >= left.getBoundingClientRect().right - 1 && getComputedStyle(right).visibility === 'hidden';
     }, overflowRoot);
     const overflowFocus = await overflowMotion.locator('[role="tab"][aria-selected="true"]').evaluate((tab) => ({
       shadow: getComputedStyle(tab).boxShadow, offset: getComputedStyle(tab).outlineOffset,
@@ -580,7 +585,6 @@ test('Tabs variants render A contrast geometry, overflow affordances, and isolat
     assert.equal(await verticalMotion.locator('button:enabled').count(), 0, 'disabling Tabs also disables its scroll controls');
     const verticalScroll = await verticalMotion.locator('.muxui-tabs__motion-overflow-viewport').evaluate((node) => node.scrollTop);
     assert.ok(verticalScroll > 0, 'vertical overflow reveals the default selected tab');
-    assert.match(await verticalMotion.locator('.muxui-tabs__motion-overflow-viewport').evaluate((node) => getComputedStyle(node).clipPath), /^inset\([\d.]+px 0px\)$/u, 'overflow viewport clips content behind its vertical edges');
     await assertRoundEdges(verticalMotion, 'y', 'vertical overflow');
 
     await page.locator('#tabs-preview-dark #dark-overflow-tabs').evaluate((root) => { root.dir = 'rtl'; });

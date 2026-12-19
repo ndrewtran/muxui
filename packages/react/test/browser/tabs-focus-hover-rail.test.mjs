@@ -346,9 +346,14 @@ function readRail(root) {
     listPadding: getComputedStyle(root.querySelector('.muxui-tabs__list')).paddingTop,
     selectedOutside: outside(selected),
     scrollLeft: viewportNode?.scrollLeft ?? 0,
-    // How far the selected tab stays clear of the up and down arrows; negative is overlap.
+    // How far the selected tab stays clear of the up and down arrows; negative is overlap. An arrow shows only while the
+    // rail can scroll its way, so at either end of the rail that end's arrow is hidden and does not count.
     beforeClearance: before ? selected.top - before.bottom : null,
     afterClearance: after ? after.top - selected.bottom : null,
+    arrowsShown: ['before', 'after'].map((end) => {
+      const node = root.querySelector(`.muxui-tabs__motion-edge--${end}`);
+      return Boolean(node) && getComputedStyle(node).visibility === 'visible';
+    }),
     viewport: viewport && {
       edgeGaps: ['left', 'top', 'right', 'bottom'].map((side) => Math.abs(viewport[side] - rail[side])),
       radii: viewport.radii,
@@ -434,14 +439,16 @@ for (const engine of browserEngines()) {
                 if (first.edgesOutside.length !== 2) problems.push(`${where}: ${first.edgesOutside.length} arrows, wanted 2`);
                 if (first.edgesOutside.some((distance) => distance > 0.5)) problems.push(`${where}: an arrow is past the rail (${first.edgesOutside})`);
                 if (!first.edgesInCorners.every(Boolean)) problems.push(`${where}: the up arrow is not in the top corners or the down arrow not in the bottom ones (${first.edgesInCorners})`);
-                if (!(first.beforeClearance >= -0.5)) problems.push(`${where}: the up arrow covers the selected first tab by ${-first.beforeClearance}px`);
+                if (first.arrowsShown[0] || !first.arrowsShown[1]) problems.push(`${where}: at the top the arrows shown are ${first.arrowsShown}, wanted only the down arrow`);
+                if (!(first.afterClearance >= -0.5)) problems.push(`${where}: the down arrow covers the selected first tab by ${-first.afterClearance}px`);
               }
             }
             await selectEnd(root, 'End');
             const last = await root.evaluate(readRail);
             if (last.selectedOutside > 0.5) problems.push(`${where}: the selected last tab is ${last.selectedOutside.toFixed(2)}px past the rail`);
             if (Math.abs(last.scrollLeft) > 0.5) problems.push(`${where}: selecting the last tab scrolled the rail ${last.scrollLeft}px sideways`);
-            if (arrows && !(last.afterClearance >= -0.5)) problems.push(`${where}: the down arrow covers the selected last tab by ${-last.afterClearance}px`);
+            if (arrows && (!last.arrowsShown[0] || last.arrowsShown[1])) problems.push(`${where}: at the bottom the arrows shown are ${last.arrowsShown}, wanted only the up arrow`);
+            if (arrows && !(last.beforeClearance >= -0.5)) problems.push(`${where}: the up arrow covers the selected last tab by ${-last.beforeClearance}px`);
             await selectEnd(root, 'Home');
           }
           assert.deepEqual(problems, []);

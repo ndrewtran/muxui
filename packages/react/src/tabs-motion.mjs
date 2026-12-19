@@ -14,6 +14,7 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffec
 // A Tabs tab, or a TabNav link: TabNav renders links in the Tabs structure, and the current one stands for the selected tab.
 const TAB_SELECTOR = ':is([role="tab"], .muxui-tab-nav__link)';
 const SELECTED_SELECTOR = ':is([role="tab"][aria-selected="true"], .muxui-tab-nav__link[aria-current="page"])';
+const EDGE_SELECTOR = { before: ':is(.muxui-tabs__motion-edge--left, .muxui-tabs__motion-edge--before)', after: ':is(.muxui-tabs__motion-edge--right, .muxui-tabs__motion-edge--after)' };
 
 function selectedTab(root) {
   const tab = root.querySelector(`.muxui-tabs__list ${SELECTED_SELECTOR}`)
@@ -167,14 +168,19 @@ function refreshForeground(foreground, list, host) {
   }));
 }
 
+/**
+ * How far to scroll so `tab` clears the arrows. The arrows overlay the row's ends, and the viewport's scroll padding is
+ * the room they take, so a tab revealed at either end lands beside an arrow rather than under it. Only an overflowing row
+ * has scroll padding; at the row's start or end the scroll clamps, and that end has no arrow.
+ */
 function revealDelta(viewport, tab, orientation) {
   if (!viewport || !tab) return 0;
   const frame = viewport.getBoundingClientRect();
   const item = tab.getBoundingClientRect();
   const styles = getComputedStyle(viewport);
   const inset = 4;
-  const before = orientation === 'vertical' ? parseFloat(styles.paddingTop) : parseFloat(styles.paddingLeft);
-  const after = orientation === 'vertical' ? parseFloat(styles.paddingBottom) : parseFloat(styles.paddingRight);
+  const before = (orientation === 'vertical' ? parseFloat(styles.scrollPaddingTop) : parseFloat(styles.scrollPaddingLeft)) || 0;
+  const after = (orientation === 'vertical' ? parseFloat(styles.scrollPaddingBottom) : parseFloat(styles.scrollPaddingRight)) || 0;
   if (orientation === 'vertical') {
     return item.top < frame.top + before + inset
       ? item.top - frame.top - before - inset
@@ -216,6 +222,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
   const indicatorAnimationRef = React.useRef(null);
   const scrollAnimationRef = React.useRef(null);
   const scrollByRef = React.useRef(null);
+  const pendingFocusRef = React.useRef(null);
   const instanceId = React.useId();
   edgesRef.current = edges;
   directionRef.current = direction;
@@ -319,6 +326,14 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
           after: nextDirection === 'rtl' ? viewport.scrollLeft < -1 : viewport.scrollLeft < maxScroll - 1,
         };
       root.toggleAttribute('data-muxui-tabs-overflow', next.overflow);
+      // Each end shows its arrow and clips the tabs under it only while the row can scroll that way. The ends are physical:
+      // before is left (or top), after is right (or bottom), in either direction.
+      root.toggleAttribute('data-muxui-tabs-scroll-before', next.overflow && next.before);
+      root.toggleAttribute('data-muxui-tabs-scroll-after', next.overflow && next.after);
+      // A focused arrow hides once its end is reached, so focus moves to the other arrow rather than dropping to the page.
+      const focused = ['before', 'after'].find((end) => root.ownerDocument.activeElement === root.querySelector(`:scope > ${EDGE_SELECTOR[end]}`));
+      const other = focused === 'before' ? 'after' : 'before';
+      if (focused && !next[focused] && next.overflow && next[other]) pendingFocusRef.current = other;
       root.setAttribute('data-muxui-tabs-direction', nextDirection);
       if (!sameEdges(edgesRef.current, next)) {
         edgesRef.current = next;
@@ -484,12 +499,21 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       window.removeEventListener('resize', onResize);
       root.removeAttribute('data-muxui-tabs-reduced');
       root.removeAttribute('data-muxui-tabs-overflow');
+      root.removeAttribute('data-muxui-tabs-scroll-before');
+      root.removeAttribute('data-muxui-tabs-scroll-after');
       root.removeAttribute('data-muxui-tabs-direction');
       targetRef.current = null;
       observedLabelRef.current = null;
       readyRef.current = false;
     };
   }, [orientation, root, variant]);
+
+  // The arrow that takes focus from a hidden one is enabled by the render that hides the other, so it is focused after it.
+  useIsomorphicLayoutEffect(() => {
+    const end = pendingFocusRef.current;
+    pendingFocusRef.current = null;
+    if (end) root?.querySelector(`:scope > ${EDGE_SELECTOR[end]}`)?.focus();
+  }, [edges, root]);
 
   const beforeButton = variant === 'overflow' && edges.overflow
     ? React.createElement(IconButton, {
@@ -544,6 +568,8 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     'data-muxui-state-orientation': orientation,
     'data-muxui-tabs-variant': variant,
     'data-muxui-tabs-overflow': edges.overflow || undefined,
+    'data-muxui-tabs-scroll-before': (edges.overflow && edges.before) || undefined,
+    'data-muxui-tabs-scroll-after': (edges.overflow && edges.after) || undefined,
     'data-muxui-tabs-direction': direction,
     'data-muxui-tabs-ready': ready ? '' : undefined,
     'data-muxui-tabs-reduced': reduced ? '' : undefined,

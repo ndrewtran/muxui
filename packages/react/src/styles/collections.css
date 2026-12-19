@@ -1680,6 +1680,10 @@
   border-radius: var(--muxui-semantic-shape-option-radius);
 }
 
+/* The arrows overlay the row's ends: an end shows its arrow, and clips the tabs under it, only while the row can scroll
+   that way (data-muxui-tabs-scroll-before and -after, set by the motion code). Nothing reserves their room in layout, so a
+   row that fits, and a row before its script runs or without one, starts its first tab at the rail's padding, and no
+   arrow appearing or leaving moves a tab. */
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] {
   /* The room a round scroll control takes at each end of the rail. A vertical rail supplies its clamped padding. */
   --muxui-tabs-edge-gutter: calc(var(--muxui-control-target-size, var(--muxui-control-size-md)) + var(--muxui-tabs-rail-padding, var(--muxui-semantic-layout-inset-tiny)));
@@ -1696,7 +1700,6 @@
   overflow-y: hidden;
   scrollbar-width: none;
   overscroll-behavior-inline: contain;
-  scroll-padding-inline: var(--muxui-tabs-edge-gutter);
 }
 
 .muxui-tabs__motion-overflow-viewport::-webkit-scrollbar {
@@ -1706,7 +1709,6 @@
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__motion-overflow-viewport {
   border-radius: var(--muxui-semantic-shape-pill-radius);
   background: transparent;
-  padding-inline: var(--muxui-tabs-edge-gutter);
 }
 
 .muxui-tabs__motion-overflow-content {
@@ -1715,7 +1717,9 @@
   min-inline-size: 100%;
 }
 
+/* The list's padding counts inside its minimum, so a row whose tabs fit is no wider than the rail and does not scroll. */
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__list {
+  box-sizing: border-box;
   inline-size: max-content;
   min-inline-size: 100%;
   border: 0;
@@ -1805,9 +1809,25 @@
   opacity: 0.45;
 }
 
-/* Keep scrolling tabs out from under the transparent arrow controls. */
-.muxui-tabs__motion[data-muxui-tabs-overflow] .muxui-tabs__motion-overflow-viewport {
-  clip-path: inset(0 var(--muxui-tabs-edge-gutter));
+/* An end that can scroll hides its arrow's room from the tabs, so they pass under the transparent arrow out of sight. */
+.muxui-tabs__motion[data-muxui-tabs-scroll-before] > .muxui-tabs__motion-overflow-viewport {
+  --muxui-tabs-clip-before: var(--muxui-tabs-edge-gutter);
+}
+
+.muxui-tabs__motion[data-muxui-tabs-scroll-after] > .muxui-tabs__motion-overflow-viewport {
+  --muxui-tabs-clip-after: var(--muxui-tabs-edge-gutter);
+}
+
+.muxui-tabs__motion[data-muxui-tabs-overflow] > .muxui-tabs__motion-overflow-viewport {
+  clip-path: inset(0 var(--muxui-tabs-clip-after, 0px) 0 var(--muxui-tabs-clip-before, 0px));
+  /* A tab revealed or focused next to an end stops beside that end's arrow; at the row's ends the scroll clamps. */
+  scroll-padding-inline: var(--muxui-tabs-edge-gutter);
+}
+
+/* An arrow whose end cannot scroll is hidden, so it neither covers a tab nor takes focus. */
+.muxui-tabs__motion:not([data-muxui-tabs-scroll-before]) > :is(.muxui-tabs__motion-edge--left, .muxui-tabs__motion-edge--before),
+.muxui-tabs__motion:not([data-muxui-tabs-scroll-after]) > :is(.muxui-tabs__motion-edge--right, .muxui-tabs__motion-edge--after) {
+  visibility: hidden;
 }
 
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion-overflow-viewport {
@@ -1815,13 +1835,11 @@
   max-block-size: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  scroll-padding-block: var(--muxui-tabs-edge-gutter);
-  padding-block: var(--muxui-tabs-edge-gutter);
-  padding-inline: 0;
 }
 
-.muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion[data-muxui-tabs-overflow] .muxui-tabs__motion-overflow-viewport {
-  clip-path: inset(var(--muxui-tabs-edge-gutter) 0);
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-overflow] > .muxui-tabs__motion-overflow-viewport {
+  clip-path: inset(var(--muxui-tabs-clip-before, 0px) 0 var(--muxui-tabs-clip-after, 0px));
+  scroll-padding-block: var(--muxui-tabs-edge-gutter);
 }
 
 .muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='overflow'] > .muxui-tabs__motion-overflow-viewport {
