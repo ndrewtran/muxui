@@ -176,6 +176,9 @@ for (const engine of browserEngines()) {
         }
         await tab.keyboard.press('Escape');
         await tab.evaluate(() => document.activeElement?.blur());
+        // Each ArrowRight queues React Aria's scroll of the focused tab into view for the next frame. Let it land, or it
+        // scrolls the page between a later label shot's measure and its screenshot.
+        await awaitFontsAndFrames(tab);
         assert.deepEqual(Object.fromEntries(Object.entries(radii).map(([variant, { focused }]) => [variant, focused])),
           Object.fromEntries(Object.entries(radii).map(([variant, { rest }]) => [variant, rest])));
         assert.deepEqual([radii.segment.focused, radii.pill.focused, radii.overflow.focused], ['4px', '9999px', '9999px']);
