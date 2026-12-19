@@ -16,6 +16,25 @@ import { DRAWERS, drag, readDrawer, withDrawers } from './navigation-drawer-fixt
 const SCRIM = { sidebar: { x: 360, y: 420 }, header: { x: 200, y: 660 } };
 const hash = (tab) => tab.evaluate(() => location.hash);
 const clearHash = (tab) => tab.evaluate(() => history.replaceState(null, '', location.pathname + location.search));
+// A flick of `by` pixels from the middle of `selector`'s element, as pointer events dispatched in the page: one move past
+// the slop, one jump, and the release with it. Playwright's own moves take tens of milliseconds each, too slow for a
+// flick on a loaded machine; here the jump arrives a few milliseconds after the press however slow the run.
+const flick = (tab, selector, by) => tab.locator(selector).evaluate(async (node, by) => {
+  const rect = node.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const send = (type, share) => node.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, cancelable: true, composed: true, pointerId: 77, pointerType: 'pen', isPrimary: true,
+    button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x + (by.x ?? 0) * share, clientY: y + (by.y ?? 0) * share,
+  }));
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 4));
+  send('pointerdown', 0);
+  await tick();
+  send('pointermove', 0.2);
+  await tick();
+  send('pointermove', 1);
+  send('pointerup', 1);
+}, by);
 const focusVisible = (tab) => tab.evaluate(() => [...document.querySelectorAll(':focus-visible')].map((node) => node.outerHTML.slice(0, 80)));
 
 for (const engine of browserEngines()) {
@@ -98,7 +117,7 @@ for (const engine of browserEngines()) {
       // swallowed; the next one, later, is a tap again.
       await drag(tab, link, { x: -40 }, { release: false });
       await tab.mouse.up();
-      await tab.locator(link).evaluate((node) => node.click());
+      await tab.locator(link).evaluate((node) => node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })));
       assert.equal(await hash(tab), '', `${engine}: the drag's click does not follow the link`);
       await settled(tab, DRAWERS.sidebar, `${engine}: the drawer returns`);
       await tab.waitForTimeout(400);
@@ -106,19 +125,21 @@ for (const engine of browserEngines()) {
       assert.equal(await hash(tab), '#inbox', `${engine}: a later click follows it`);
     }));
 
-    // Playwright spends tens of milliseconds a move, so a flick is one small move to start the drag and one jump.
-    await t.test('sidebar: a flick towards the edge closes the drawer, leaving no focus ring', () => withTab('drawer=sidebar', async (tab) => {
+    await t.test('sidebar: Enter on the link a drag left focused follows it at once', () => withTab('drawer=sidebar', async (tab) => {
       await open(tab, DRAWERS.sidebar);
-      const box = await tab.locator('.muxui-sidebar__mobile-dialog a[href="#inbox"]').boundingBox();
-      const x = box.x + box.width - 24;
-      const y = box.y + box.height / 2;
-      await tab.mouse.move(x, y);
-      await tab.mouse.down();
-      for (const dx of [10, 70]) {
-        await tab.mouse.move(x - dx, y);
-        await tab.waitForTimeout(4);
-      }
+      const link = '.muxui-sidebar__mobile-dialog a[href="#inbox"]';
+      await drag(tab, link, { x: -40 }, { release: false });
       await tab.mouse.up();
+      assert.equal(await tab.locator(link).evaluate((node) => node === document.activeElement), true, `${engine}: the drag left focus on its link`);
+      await tab.keyboard.press('Enter');
+      assert.equal(await hash(tab), '#inbox', `${engine}: Enter right after the drag follows the link`);
+    }));
+
+    await t.test('sidebar: a flick towards the edge closes the drawer, short of the distance, leaving no focus ring', () => withTab('drawer=sidebar', async (tab) => {
+      await open(tab, DRAWERS.sidebar);
+      // Dispatched events cannot capture the pointer, so they start on the dialog itself rather than a link, which would
+      // see its own press released over it.
+      await flick(tab, '.muxui-sidebar__mobile-dialog', { x: -80 });
       await gone(tab, DRAWERS.sidebar);
       await pollUntil(tab, (trigger) => document.activeElement === document.querySelector(trigger), DRAWERS.sidebar.trigger, { message: `${engine}: focus returns to the menu button` });
       assert.deepEqual(await focusVisible(tab), [], `${engine}: after a pointer drag nothing shows a focus ring`);
@@ -155,16 +176,7 @@ for (const engine of browserEngines()) {
       assert.ok(held.dragging && Math.abs(held.shown - (1 - 40 / height)) < 0.02, `${engine}: the drawer follows a drag from the close row: ${JSON.stringify(held)}`);
       await tab.mouse.up();
       await settled(tab, DRAWERS.header, `${engine}: a short drag returns it`);
-      const row = await tab.locator('.muxui-header-nav__mobile-close-row').boundingBox();
-      const x = row.x + 24;
-      const y = row.y + row.height - 4;
-      await tab.mouse.move(x, y);
-      await tab.mouse.down();
-      for (const dy of [10, 60]) {
-        await tab.mouse.move(x, y - dy);
-        await tab.waitForTimeout(4);
-      }
-      await tab.mouse.up();
+      await flick(tab, '.muxui-header-nav__mobile-close-row', { y: -80 });
       await gone(tab, DRAWERS.header);
     }));
 
@@ -178,6 +190,21 @@ for (const engine of browserEngines()) {
       }, { selectors: DRAWERS.sidebar, shown });
       assert.match(await shadow(0), /0px 0px 0px/u, `${engine}: off the edge the shadow has no offset or blur`);
       assert.match(await shadow(null), /4px 0px 24px/u, `${engine}: in place the shadow is whole`);
+    }));
+
+    await t.test('sidebar: a row that scrolls sideways keeps its own sideways moves, and the drawer stays put', () => withTab('drawer=sidebar&chips', async (tab) => {
+      await open(tab, DRAWERS.sidebar);
+      const marks = await tab.evaluate(() => ({
+        row: document.querySelector('.chips').hasAttribute('data-muxui-own-scroll'),
+        chip: getComputedStyle(document.querySelector('.chips > span')).touchAction,
+        list: document.querySelector('.muxui-sidebar__mobile-dialog .muxui-sidebar__nav-list').hasAttribute('data-muxui-own-scroll'),
+        link: getComputedStyle(document.querySelector('.muxui-sidebar__mobile-dialog a[href="#inbox"]')).touchAction,
+      }));
+      assert.deepEqual(marks, { row: true, chip: 'auto', list: false, link: 'pan-y pinch-zoom' }, `${engine}: only the sideways scroller leaves touch moves to itself`);
+      const frames = await recordFrames(tab, readDrawer, DRAWERS.sidebar);
+      await drag(tab, '.chips > span:nth-child(3)', { x: -100 });
+      const seen = await frames.stop();
+      assert.ok(seen.every(({ shown, dragging }) => shown === 1 && !dragging), `${engine}: a drag on the row does not move the drawer`);
     }));
 
     if (engine === 'chromium') {
@@ -203,6 +230,27 @@ for (const engine of browserEngines()) {
         await send('touchEnd');
         await gone(tab, DRAWERS.sidebar);
         assert.equal(await hash(tab), '', `${engine}: no link was followed`);
+      }, { hasTouch: true }));
+
+      await t.test('sidebar: a sideways touch move on a row of chips scrolls the row and never drags the drawer', () => withTab('drawer=sidebar&chips', async (tab, context) => {
+        await tab.locator(DRAWERS.sidebar.trigger).tap();
+        await settled(tab, DRAWERS.sidebar, `${engine}: the drawer opens`);
+        const frames = await recordFrames(tab, readDrawer, DRAWERS.sidebar);
+        const send = await touch(context, tab);
+        const row = await tab.locator('.chips').boundingBox();
+        const x = row.x + row.width - 24;
+        const y = row.y + row.height / 2 - 6;
+        await send('touchStart', x, y);
+        for (let step = 1; step <= 15; step += 1) {
+          await send('touchMove', x - step * 10, y);
+          await tab.waitForTimeout(16);
+        }
+        await send('touchEnd');
+        await tab.waitForTimeout(300);
+        const seen = await frames.stop();
+        assert.ok(await tab.locator('.chips').evaluate((node) => node.scrollLeft > 0), `${engine}: the row scrolled`);
+        assert.ok(seen.every(({ shown, dragging }) => shown === 1 && !dragging), `${engine}: the drawer never moved`);
+        assert.equal(await tab.locator(DRAWERS.sidebar.overlay).count(), 1, `${engine}: the drawer stays open`);
       }, { hasTouch: true }));
 
       await t.test('sidebar: a vertical touch move scrolls the drawer and never drags it', () => withTab('drawer=sidebar&many', async (tab, context) => {

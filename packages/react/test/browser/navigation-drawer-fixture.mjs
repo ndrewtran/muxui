@@ -15,14 +15,16 @@ import { Slider } from '/src/slider.ts';
 
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
-// ?many gives a drawer more links than fit, so its content scrolls; ?controls puts a Slider and a text field in Sidebar's.
+// ?many gives a drawer more links than fit, so its content scrolls; ?controls puts a Slider and a text field in Sidebar's,
+// and ?chips a row of chips that scrolls sideways.
 const more = (kind) => params.has('many') ? Array.from({ length: 30 }, (_, index) => kind === 'item'
   ? h(Sidebar.NavItem, { key: index, href: '#more-' + index }, 'More ' + index)
   : h(HeaderNav.NavButton, { key: index, href: '#more-' + index }, 'More ' + index)) : [];
 const controls = params.has('controls') && h('div', { className: 'controls' },
   h(Slider, { label: 'Volume', defaultValue: 80, minValue: 0, maxValue: 100 }),
   h('input', { id: 'field', 'aria-label': 'Notes', defaultValue: 'Some text to select inside the drawer' }));
-const sidebar = h(Sidebar.Provider, null, h(Sidebar.MobileTrigger, { logo: 'Mux' }, controls,
+const chips = params.has('chips') && h('div', { className: 'chips' }, Array.from({ length: 12 }, (_, index) => h('span', { key: index }, 'Chip ' + index)));
+const sidebar = h(Sidebar.Provider, null, h(Sidebar.MobileTrigger, { logo: 'Mux' }, controls, chips,
   h(Sidebar.NavList, { 'aria-label': 'Pages' },
     h(Sidebar.NavItem, { href: '#home' }, 'Home'),
     h(Sidebar.NavItem, { href: '#inbox' }, 'Inbox'),
@@ -36,6 +38,8 @@ createRoot(document.getElementById('root')).render(params.get('drawer') === 'hea
 // ?slow stretches the modal motion so mid-flight frames are many and certain on any machine.
 const css = `
 .controls { display: grid; gap: 12px; padding: 0 16px 12px; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 12px; }
+.chips > span { flex: none; padding: 6px 12px; border-radius: 16px; background: var(--muxui-semantic-surface-track); white-space: nowrap; }
 html[data-slow] body {
   --muxui-semantic-motion-modal-transition-duration: 1200ms;
   --muxui-semantic-motion-modal-transition-spring-visual-duration: 1200ms;
