@@ -214,6 +214,24 @@ test('Tabs Motion tracks label geometry across controlled, RTL, vertical, resize
     await page.waitForFunction(() => document.querySelector('#primary-tabs .muxui-tabs__hover')?.hasAttribute('data-muxui-hover-reduced'));
     assertJumped(await travel(hover, 0, 1), 'system reduced underline hover');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForFunction(() => !document.querySelector('#primary-tabs .muxui-tabs__hover')?.hasAttribute('data-muxui-hover-reduced'));
+
+    // A controlled value that matches no tab selects none: the indicator hides and the motion stays ready, so the hover
+    // layer keeps following the pointer; a matching value brings the indicator back on its tab's label.
+    await page.evaluate(() => window.__muxuiTabsSetSelected('missing'));
+    await page.waitForFunction(() => !document.querySelector('#primary-tabs [role="tab"][aria-selected="true"]')
+      && getComputedStyle(document.querySelector('#primary-tabs .muxui-tabs__motion-underline')).opacity === '0');
+    assert.equal(await page.locator('#primary-tabs .muxui-tabs__motion').getAttribute('data-muxui-tabs-ready'), '', 'nothing selected: the motion stays ready');
+    assertTravelled(await travel(hover, 0, 1), 'underline hover with nothing selected');
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => window.__muxuiTabsSetSelected('short'));
+    await page.waitForFunction(() => {
+      const indicator = document.querySelector('#primary-tabs .muxui-tabs__motion-underline');
+      const label = document.querySelector('#primary-tabs [role="tab"][aria-selected="true"] .muxui-tabs__tab-label');
+      if (!label || getComputedStyle(indicator).opacity !== '1') return false;
+      const [a, b] = [indicator.getBoundingClientRect(), label.getBoundingClientRect()];
+      return Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1;
+    });
     await page.evaluate(() => {
       document.documentElement.style.removeProperty('--muxui-semantic-motion-state-duration');
       document.documentElement.style.removeProperty('--muxui-semantic-motion-state-transition-duration');

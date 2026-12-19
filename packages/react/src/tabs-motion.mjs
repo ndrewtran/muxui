@@ -26,6 +26,14 @@ function sameEdges(previous, next) {
   return previous.overflow === next.overflow && previous.before === next.before && previous.after === next.after;
 }
 
+/** Whether the list has a box to measure; a list with no selected tab can still have one. */
+function listMeasurable(root, host) {
+  const list = root.querySelector('.muxui-tabs__list') ?? root.querySelector('[role="tablist"]');
+  if (!list || !host) return false;
+  const rect = list.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
 function readTarget(root, host, orientation, variant) {
   const list = root.querySelector('.muxui-tabs__list') ?? root.querySelector('[role="tablist"]');
   const selected = selectedTab(root);
@@ -217,6 +225,8 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     const scrollIsVertical = orientation === 'vertical';
     let indicatorRadius = '0px';
     let scrollTarget = null;
+    // The first reveal places the row where it starts, so it jumps: there is no earlier position to move from.
+    let revealed = false;
 
     const stopIndicatorAnimation = () => {
       indicatorAnimationId += 1;
@@ -320,9 +330,12 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         stopIndicatorAnimation();
         if (indicator) Object.assign(indicator.style, geometryStyle(null), { opacity: '0' });
         if (foreground) Object.assign(foreground.style, { opacity: '0', clipPath: 'inset(100%)' });
-        if (readyRef.current) {
-          readyRef.current = false;
-          setReady(false);
+        // A list that measures but has nothing selected stays ready, so the hover layer keeps working and the
+        // indicator, hidden meanwhile, appears on the next selected tab. Only a list that cannot be measured is not ready.
+        const nextReady = Boolean(indicator) && listMeasurable(root, host) && !selectedTab(root);
+        if (readyRef.current !== nextReady) {
+          readyRef.current = nextReady;
+          setReady(nextReady);
         }
         return;
       }
@@ -330,8 +343,9 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         const delta = revealDelta(viewport, next.tab, orientation);
         if (delta) {
           const current = scrollIsVertical ? viewport?.scrollTop ?? 0 : viewport?.scrollLeft ?? 0;
-          scrollTo(current + delta);
+          scrollTo(current + delta, !revealed);
         }
+        revealed = true;
       }
       const previous = targetRef.current;
       const changed = !previous || !sameGeometry(previous, next);
