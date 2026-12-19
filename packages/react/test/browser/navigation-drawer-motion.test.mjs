@@ -44,7 +44,8 @@ html[data-slow] body {
 const page = (url) => pageShell({
   attributes: [
     `data-muxui-color-scheme="${url.searchParams.get('scheme') === 'dark' ? 'dark' : 'light'}"`,
-    `data-muxui-motion="${url.searchParams.get('motion') === 'reduced' ? 'reduced' : 'full'}"`,
+    // ?motion=system leaves the attribute off, so only the system setting decides.
+    url.searchParams.get('motion') === 'system' ? '' : `data-muxui-motion="${url.searchParams.get('motion') === 'reduced' ? 'reduced' : 'full'}"`,
     url.searchParams.has('slow') ? 'data-slow' : '',
     url.searchParams.has('rtl') ? 'dir="rtl"' : '',
   ].filter(Boolean).join(' '),
@@ -107,8 +108,8 @@ for (const engine of browserEngines()) {
     try {
       browser = await launchBrowser(engine);
       await warmUpServer(browser, `${url}/drawer.html`, DRAWERS.sidebar.trigger);
-      const withTab = async (query, body) => {
-        const context = await browser.newContext({ viewport: VIEWPORT, locale: 'en-US' });
+      const withTab = async (query, body, options = {}) => {
+        const context = await browser.newContext({ viewport: VIEWPORT, locale: 'en-US', ...options });
         const tab = await context.newPage();
         const errors = [];
         tab.on('pageerror', (error) => errors.push(error.message));
@@ -269,6 +270,21 @@ for (const engine of browserEngines()) {
           assert.ok(after.every(({ shown }) => shown < 0.8 || shown === 1), `${engine}: the release closes it at once: ${JSON.stringify(after)}`);
         }));
       }
+
+      await t.test('sidebar: the system reduced-motion setting alone opens and closes the drawer at once', () => withTab('drawer=sidebar&motion=system&slow', async (tab) => {
+        assert.equal(await tab.evaluate(() => document.documentElement.hasAttribute('data-muxui-motion')), false, `${engine}: the page sets no motion preference`);
+        const opening = await recordFrames(tab, readDrawer, DRAWERS.sidebar);
+        await tab.locator(DRAWERS.sidebar.trigger).click();
+        await settled(tab, DRAWERS.sidebar, `${engine}: the drawer opens`);
+        await tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const entry = await opening.stop();
+        assert.ok(entry.length > 0 && entry.every(({ shown, scrim }) => shown === 1 && scrim === 1), `${engine}: every frame is in place: ${JSON.stringify(entry.slice(0, 4))}`);
+        const closing = await recordFrames(tab, readDrawer, DRAWERS.sidebar);
+        await tab.keyboard.press('Escape');
+        await gone(tab, DRAWERS.sidebar);
+        const exit = await closing.stop();
+        assert.ok(exit.every(({ shown, scrim }) => (shown === 1 && scrim === 1) || (shown < 0.05 && scrim < 0.05)), `${engine}: the drawer leaves without a mid-slide frame: ${JSON.stringify(exit)}`);
+      }, { reducedMotion: 'reduce' }));
     } finally {
       await browser?.close();
       await close();
