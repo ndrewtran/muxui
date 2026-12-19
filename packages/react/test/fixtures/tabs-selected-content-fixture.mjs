@@ -1,16 +1,20 @@
 import React from 'react';
 import { Tabs } from '../../src/tabs.ts';
 import { TabNav } from '../../src/supplemental/tab-nav.ts';
+import { Badge } from '../../src/supplemental/badge.ts';
 
 const h = React.createElement;
 
 /** The content colours a tab label's own markup may use, each on a span of the label. */
-export const CONTENT_TOKENS = ['strong', 'default', 'label', 'muted', 'label-muted', 'muted-dim', 'secondary', 'faint'];
+export const CONTENT_TOKENS = ['strong', 'default', 'label', 'muted', 'label-muted', 'muted-dim', 'secondary', 'faint', 'link', 'link-hover', 'link-pressed'];
 
-// A label with secondary text, such as a count, in each content colour.
+/** The Badges a label may hold, by name: soft and solid, neutral and toned. */
+export const BADGES = { soft: {}, solid: { variant: 'solid' }, 'soft-brand': { tone: 'brand' }, 'soft-error': { tone: 'error' }, 'solid-brand': { tone: 'brand', variant: 'solid' } };
+
+// A label with secondary text, such as a count, in each content colour, and a count in each Badge.
 const label = (text) => h(React.Fragment, null, text, ' ', CONTENT_TOKENS.map((token) => h('span', {
   key: token, 'data-token': token, style: { color: `var(--muxui-semantic-content-${token})` },
-}, '128 ')));
+}, '128 ')), Object.entries(BADGES).map(([name, props]) => h(Badge, { key: name, 'data-badge': name, ...props }, '12')));
 const names = ['Inbox', 'Sent', 'Archive'];
 
 /** The filled variants, as Tabs and as TabNav, each with its first tab selected. */

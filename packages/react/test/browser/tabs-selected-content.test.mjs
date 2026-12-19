@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { CONTENT_ROWS, CONTENT_TOKENS, SelectedContentFixture } from '../fixtures/tabs-selected-content-fixture.mjs';
+import { BADGES, CONTENT_ROWS, CONTENT_TOKENS, SelectedContentFixture } from '../fixtures/tabs-selected-content-fixture.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
-// Secondary text in a selected filled tab, such as a muted count, for Tabs and TabNav in pill, segment and overflow:
-// every content colour a label's markup may use reads at 4.5:1 on the selected fill, at rest, hovered and pressed, in
+// Secondary text in a selected filled tab, such as a muted count, a link or a Badge, for Tabs and TabNav in pill, segment
+// and overflow: every content colour a label's markup may use, and each Badge's text on its own fill, reads at 4.5:1 on
+// the selected fill, at rest, hovered and pressed, in
 // the base theme and a preset, light and dark. Before hydration that is the tab's own text; once hydrated it is the
 // foreground layer's copy, which the selected shape reveals, and every copy is remapped since the shape crosses the
 // others as it slides. An unselected tab's own text keeps the page's colours. One server-rendered page is served twice:
@@ -29,7 +30,7 @@ function documentHtml(entry) {
 // Serialized into the page. For row `id`: the contrast of each content colour in the selected label against what
 // paints under it, at rest, hovered and pressed; the contrast of the copies of an unselected label in the foreground
 // layer; and whether an unselected tab's own spans keep the page's colours.
-function measureRow([id, tokens]) {
+function measureRow([id, tokens, badges]) {
   const root = document.getElementById(id);
   const motion = root.querySelector('.muxui-tabs__motion');
   const ready = motion.hasAttribute('data-muxui-tabs-ready');
@@ -52,18 +53,25 @@ function measureRow([id, tokens]) {
     for (const node of chain) paint(getComputedStyle(node).backgroundColor);
     return pixel();
   };
+  // A span's text against what paints under it: the background given, and the span's own fill (a Badge's) over it.
   const contrastOf = (span, background) => {
     paint(`rgb(${background})`);
+    paint(getComputedStyle(span).backgroundColor);
+    const under = pixel();
     paint(getComputedStyle(span).color);
-    return ratio(pixel(), background);
+    return ratio(pixel(), under);
   };
+  const parts = (label) => [
+    ...tokens.map((token) => [token, label.querySelector(`[data-token="${token}"]`)]),
+    ...badges.map((badge) => [`${badge} Badge`, label.querySelector(`[data-badge="${badge}"]`)]),
+  ];
   const copies = ready ? [...motion.querySelectorAll('.muxui-tabs__motion-foreground .muxui-tabs__motion-label')] : [];
   const visibleLabel = ready ? copies[0] : selected;
   const states = {};
   for (const state of ['rest', 'hovered', 'pressed']) {
     if (state !== 'rest') selected.setAttribute(`data-muxui-state-${state}`, '');
     const background = fill();
-    states[state] = Object.fromEntries(tokens.map((token) => [token, contrastOf(visibleLabel.querySelector(`[data-token="${token}"]`), background)]));
+    states[state] = Object.fromEntries(parts(visibleLabel).map(([name, node]) => [name, contrastOf(node, background)]));
     if (state !== 'rest') selected.removeAttribute(`data-muxui-state-${state}`);
   }
   const restFill = fill();
@@ -77,7 +85,7 @@ function measureRow([id, tokens]) {
     ready,
     states,
     unchanged,
-    copies: ready ? Object.fromEntries(tokens.map((token) => [token, contrastOf(copies[1].querySelector(`[data-token="${token}"]`), restFill)])) : null,
+    copies: ready ? Object.fromEntries(parts(copies[1]).map(([name, node]) => [name, contrastOf(node, restFill)])) : null,
   };
 }
 
@@ -117,7 +125,7 @@ for (const engine of browserEngines()) {
             await awaitFontsAndFrames(page);
             for (const { id } of CONTENT_ROWS) {
               const where = `${id}, ${theme ?? 'base'} ${scheme}, ${hydrated ? 'hydrated' : 'static'}`;
-              const row = await page.evaluate(measureRow, [id, CONTENT_TOKENS]);
+              const row = await page.evaluate(measureRow, [id, CONTENT_TOKENS, Object.keys(BADGES)]);
               assert.equal(row.ready, hydrated, `${where}: the motion is ${hydrated ? '' : 'not '}ready`);
               for (const [state, ratios] of Object.entries(row.states)) {
                 for (const [token, value] of Object.entries(ratios)) {
@@ -134,6 +142,37 @@ for (const engine of browserEngines()) {
         }
       }
       assert.deepEqual(problems, []);
+
+      // Forced colours: a selected filled tab is Highlight with HighlightText, its label's content colours included,
+      // hovered or not, before hydration and after. Only Chromium emulates forced colours.
+      if (engine === 'chromium') {
+        await page.emulateMedia({ forcedColors: 'active' });
+        for (const [path, hydrated] of [['static.html', false], ['selected-content.html', true]]) {
+          await page.goto(`${url}/${path}`, { waitUntil: 'load' });
+          if (hydrated) await page.waitForFunction((count) => document.querySelectorAll('.muxui-tabs__motion[data-muxui-tabs-ready]').length === count, CONTENT_ROWS.length);
+          else await page.waitForSelector('.muxui-tabs__motion');
+          await awaitFontsAndFrames(page);
+          for (const { id } of CONTENT_ROWS) {
+            const tab = page.locator(`#${id} .muxui-tabs__tab`).first();
+            for (const hovered of [false, true]) {
+              if (hovered) await tab.hover();
+              else await page.mouse.move(0, 0);
+              await awaitFontsAndFrames(page);
+              const read = await tab.evaluate((node) => {
+                const probe = document.body.appendChild(document.createElement('span'));
+                probe.style.cssText = 'forced-color-adjust: none; background-color: Highlight; color: HighlightText';
+                const system = { background: getComputedStyle(probe).backgroundColor, text: getComputedStyle(probe).color };
+                probe.remove();
+                return { system, background: getComputedStyle(node).backgroundColor, muted: getComputedStyle(node.querySelector('[data-token="muted"]')).color };
+              });
+              const where = `${id}, forced colours, ${hydrated ? 'hydrated' : 'static'}${hovered ? ', hovered' : ''}`;
+              assert.equal(read.background, read.system.background, `${where}: the selected tab is Highlight`);
+              assert.equal(read.muted, read.system.text, `${where}: a muted count is HighlightText`);
+            }
+          }
+        }
+        await page.emulateMedia({ forcedColors: 'none' });
+      }
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();

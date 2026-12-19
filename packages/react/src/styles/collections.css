@@ -1667,8 +1667,8 @@
   color: var(--muxui-component-tabs-selected-foreground);
 }
 
-/* Text inside a filled selected tab sits on the selected fill, which in a dark scheme is light, so the content colours a
-   label's own markup may use (a muted count, say) are taken from the selected pair instead: the strong ones are the
+/* Text inside a filled selected tab sits on the selected fill, which in a dark scheme is light, so the colours a label's
+   own markup may use (a muted count, a link, a Badge, say) are taken from the selected pair instead: the strong ones are the
    selected foreground, the quieter ones that foreground mixed into the fill, each at least 4.5:1 on the fill, hovered or
    pressed, in every theme and scheme. They apply where the selected text shows: in the foreground layer, whose copy of
    every label the selected shape's clip reveals (all of them, as the shape slides across), and on the selected tab itself
@@ -1684,6 +1684,21 @@
   --muxui-semantic-content-muted-dim: var(--muxui-semantic-content-muted);
   --muxui-semantic-content-secondary: color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 75%, var(--muxui-component-tabs-selected-background));
   --muxui-semantic-content-faint: var(--muxui-semantic-content-secondary);
+  /* Links keep the primary action's hue, mixed into the selected foreground; hover and pressed are darker. */
+  --muxui-semantic-content-link: color-mix(in srgb, var(--muxui-semantic-action-background) 40%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-semantic-content-link-hover: color-mix(in srgb, var(--muxui-semantic-action-background-hover) 30%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-semantic-content-link-pressed: color-mix(in srgb, var(--muxui-semantic-action-background-pressed) 30%, var(--muxui-component-tabs-selected-foreground));
+  /* Badge reads TagGroup's tag tokens: the neutral soft tag and solid tag take the selected pair, and a toned soft tag's
+     text mixes its tone's solid fill into the selected foreground over its own weak tint. A solid toned tag keeps its
+     own fill and text. */
+  --muxui-component-taggroup-tag-foreground: var(--muxui-component-tabs-selected-foreground);
+  --muxui-component-taggroup-tag-background: color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 8%, transparent);
+  --muxui-component-taggroup-neutral-selected-background: var(--muxui-component-tabs-selected-foreground);
+  --muxui-component-taggroup-neutral-selected-foreground: var(--muxui-component-tabs-selected-background);
+  --muxui-component-taggroup-brand-foreground: color-mix(in srgb, var(--muxui-component-taggroup-brand-selected-background) 30%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-component-taggroup-success-foreground: color-mix(in srgb, var(--muxui-component-taggroup-success-selected-background) 30%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-component-taggroup-warning-foreground: color-mix(in srgb, var(--muxui-component-taggroup-warning-selected-background) 30%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-component-taggroup-error-foreground: color-mix(in srgb, var(--muxui-component-taggroup-error-selected-background) 30%, var(--muxui-component-tabs-selected-foreground));
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__motion-underline,
@@ -1888,8 +1903,10 @@
     display: none;
   }
 
-  /* The tab opts out of forced colours, so its label's content colours are HighlightText too. */
-  .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] {
+  /* The tab opts out of forced colours, so its label's content colours are HighlightText too. The repeated attribute and
+     the leading root class (0,7,0) tie the most specific hover, pressed and first-paint fill a selected tab takes, and
+     this comes later, so a hovered or pressed selected tab stays Highlight too. */
+  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected][data-muxui-state-selected][data-muxui-state-selected] {
     --muxui-semantic-content-strong: HighlightText;
     --muxui-semantic-content-default: HighlightText;
     --muxui-semantic-content-label: HighlightText;
