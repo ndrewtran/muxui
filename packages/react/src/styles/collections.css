@@ -1416,7 +1416,7 @@
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__hover {
-  border-radius: var(--muxui-semantic-shape-option-radius);
+  border-radius: var(--muxui-tabs-segment-radius);
 }
 
 /* Underline tabs have no radius, and a surface wash reads better than the faint tint they had. */
@@ -1495,18 +1495,29 @@
   box-sizing: border-box;
 }
 
+/* The segment rail's padding as a typed length, so a theme's unitless zero still subtracts from its radius. */
+@property --muxui-tabs-segment-inset {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* A segment rail sits tighter round its tabs than a pill or overflow rail, in either orientation, and the shapes drawn
+   on a tab (the selected indicator, the hover layer and the tab itself, whose outline a focus ring follows) take the
+   rail's radius less that inset, clamped at zero, so they sit concentric inside it. */
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] {
+  --muxui-tabs-segment-inset: var(--muxui-semantic-layout-inset-tight);
+  --muxui-tabs-segment-radius: max(0px, calc(var(--muxui-semantic-shape-option-radius) - max(0px, var(--muxui-tabs-segment-inset))));
   inline-size: fit-content;
   max-inline-size: 100%;
   border-radius: var(--muxui-semantic-shape-option-radius);
 }
 
-/* A segment rail sits tighter round its tabs than a pill or overflow rail, in either orientation. */
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] > .muxui-tabs__list {
   inline-size: max-content;
   max-inline-size: 100%;
   border-radius: var(--muxui-semantic-shape-option-radius);
-  padding: var(--muxui-semantic-layout-inset-tight);
+  padding: var(--muxui-tabs-segment-inset);
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__tab,
@@ -1525,7 +1536,7 @@
 
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__tab {
   flex: 0 0 auto;
-  border-radius: var(--muxui-semantic-shape-option-radius);
+  border-radius: var(--muxui-tabs-segment-radius);
 }
 
 /* A rounded tab only takes the pointer inside its curve, which leaves gaps where neighbours meet.
@@ -1673,7 +1684,7 @@
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__motion-underline {
-  border-radius: var(--muxui-semantic-shape-option-radius);
+  border-radius: var(--muxui-tabs-segment-radius);
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] {
