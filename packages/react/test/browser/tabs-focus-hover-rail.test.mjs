@@ -461,3 +461,75 @@ for (const engine of browserEngines()) {
     }
   });
 }
+
+// A segment rail is set in space-4xs round its tabs in either orientation, while pill and overflow keep space-3xs.
+// Computed padding, not box gaps, since a vertical rail's list also carries an end border. A segment tab's shapes (the
+// selected indicator, the hover layer and the tab itself) sit concentric in the rail: its 8px radius less the 4px inset.
+// Pill and overflow keep the pill radius; a vertical pill or overflow rail's own corners are the test above.
+const pill = '9999px';
+const insetVariants = {
+  segment: { padding: '4px', rail: '8px', indicator: '4px', hover: '4px', tab: '4px' },
+  pill: { padding: '8px', rail: pill, indicator: pill, hover: pill, tab: pill },
+  overflow: { padding: '8px', rail: pill, indicator: pill, hover: pill, tab: pill },
+};
+
+const insetEntry = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { Tabs } from '/src/collections.mjs';
+
+const h = React.createElement;
+const items = ['Day', 'Week', 'Month'].map((label, index) => ({ id: 'tab-' + index, label, panel: h('p', null, label) }));
+createRoot(document.getElementById('root')).render(h(React.Fragment, null,
+  ${JSON.stringify(Object.keys(insetVariants))}.flatMap((variant) => ['horizontal', 'vertical'].map((orientation) =>
+    h('div', { key: variant + '-' + orientation, id: variant + '-' + orientation },
+      h(Tabs, { 'aria-label': variant + ' ' + orientation, items, defaultValue: 'tab-0', variant, orientation }))))));
+`;
+
+const insetPage = pageShell({
+  attributes: 'data-muxui-color-scheme="light" data-muxui-motion="reduced"',
+  head: '<link rel="stylesheet" href="/generated/styles.css">',
+  bodyAttributes: 'style="margin: 24px; background: var(--muxui-semantic-surface-canvas)"',
+  body: '<div id="root"></div>',
+  entry: '/tabs-inset-entry.mjs',
+});
+
+for (const engine of browserEngines()) {
+  test(`a segment Tabs rail is set in 4px round concentric tabs and pill and overflow 8px, in both orientations, in ${engine}`, { timeout: 60_000 }, async () => {
+    const { url, close } = await startServer({
+      entries: ['src/collections.mjs'],
+      pages: { '/tabs-inset.html': insetPage },
+      modules: { '/tabs-inset-entry.mjs': insetEntry },
+    });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const tab = await browser.newPage({ viewport: { width: 900, height: 900 } });
+      await tab.goto(`${url}/tabs-inset.html`, { waitUntil: 'load' });
+      await tab.waitForFunction((count) => document.querySelectorAll('.muxui-tabs__motion[data-muxui-tabs-ready]').length === count, Object.keys(insetVariants).length * 2);
+      await awaitFontsAndFrames(tab);
+      assert.equal(await tab.evaluate(() => getComputedStyle(document.documentElement).fontSize), '16px');
+      const shapes = await tab.evaluate((variants) => Object.fromEntries(variants.flatMap((variant) => ['horizontal', 'vertical'].map((orientation) => {
+        const root = document.querySelector(`#${variant}-${orientation}`);
+        const style = (selector) => getComputedStyle(root.querySelector(selector));
+        const list = style('.muxui-tabs__list');
+        const shape = {
+          padding: [list.paddingTop, list.paddingRight, list.paddingBottom, list.paddingLeft],
+          indicator: style('.muxui-tabs__motion-underline').borderTopLeftRadius,
+          hover: style('.muxui-tabs__hover').borderTopLeftRadius,
+          tab: style('[role="tab"][aria-selected="true"]').borderTopLeftRadius,
+        };
+        if (variant === 'segment' || orientation === 'horizontal') shape.rail = style('.muxui-tabs__motion').borderTopLeftRadius;
+        return [`${variant}-${orientation}`, shape];
+      }))), Object.keys(insetVariants));
+      const expected = Object.fromEntries(Object.entries(insetVariants).flatMap(([variant, { padding, rail, ...radii }]) => ['horizontal', 'vertical'].map((orientation) => [
+        `${variant}-${orientation}`,
+        { padding: Array(4).fill(padding), ...radii, ...(variant === 'segment' || orientation === 'horizontal' ? { rail } : {}) },
+      ])));
+      assert.deepEqual(shapes, expected);
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+}
