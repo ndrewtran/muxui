@@ -568,10 +568,10 @@ test('Tabs variants render A contrast geometry, overflow affordances, and isolat
       const selected = root.querySelector('[role="tab"][aria-selected="true"]').getBoundingClientRect();
       const left = root.querySelector('button[aria-label="Scroll tabs left"]');
       const right = root.querySelector('button[aria-label="Scroll tabs right"]');
-      // The last tab ends the row, so the right arrow has hidden and the tab sits beside the left one. The mouse still rests
-      // where the right arrow was pressed, so it may stay an invisible hit target until the pointer leaves.
-      const shown = getComputedStyle(right).visibility === 'visible' && getComputedStyle(right).opacity !== '0';
-      return selected.left >= left.getBoundingClientRect().right - 1 && !shown;
+      // The last tab ends the row, so the right arrow has hidden and the tab sits beside the left one. The keyboard reached
+      // the end, so no guard keeps the right arrow as a hit target.
+      return selected.left >= left.getBoundingClientRect().right - 1 && getComputedStyle(right).visibility === 'hidden'
+        && !root.querySelector('.muxui-tabs__motion').hasAttribute('data-muxui-tabs-guard-after');
     }, overflowRoot);
     const overflowFocus = await overflowMotion.locator('[role="tab"][aria-selected="true"]').evaluate((tab) => ({
       shadow: getComputedStyle(tab).boxShadow, offset: getComputedStyle(tab).outlineOffset,

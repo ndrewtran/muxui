@@ -1,27 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import React from 'react';
-import { renderToString } from 'react-dom/server';
-import { OVERFLOW_ROWS, OverflowEndsFixture } from '../fixtures/tabs-overflow-ends-fixture.mjs';
-import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { OVERFLOW_ROWS } from '../fixtures/tabs-overflow-ends-fixture.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, startServer } from './harness.mjs';
+import { ENTRY, documentHtml, ends, scrollRow } from './tabs-overflow-support.mjs';
 
 // The overflow variant's arrows, for Tabs and TabNav, across, down and right to left. A row that fits has no arrows
 // and reserves no room for them; a row that overflows shows an arrow, and clips the tabs under it, only at an end it
 // can scroll towards; the arrows overlay the row, so neither hydration nor an arrow appearing moves a tab. One
 // server-rendered page is served twice: /static.html without its script, and /overflow-ends.html hydrated.
-
-const ENTRY = '/test/fixtures/tabs-overflow-ends-browser-entry.mjs';
-
-function documentHtml(entry) {
-  const body = renderToString(React.createElement('div', { id: 'root' }, React.createElement(OverflowEndsFixture)));
-  return pageShell({
-    attributes: 'data-muxui-color-scheme="light" data-muxui-motion="reduced"',
-    head: '<link rel="stylesheet" href="/generated/styles.css"><style>.muxui-tabs__panels { display: none; } .overflow-ends-vertical .muxui-tabs { block-size: 12rem; }</style>',
-    bodyAttributes: 'style="margin: 0; padding: 16px; background: var(--muxui-semantic-surface-canvas)"',
-    body,
-    entry,
-  });
-}
 
 // Serialized into the page. Each row's geometry along its scroll axis, in the row's reading direction: `start` is the
 // end the row begins at (the right in a right-to-left row), `far` the other one, and every offset is measured inward
@@ -63,23 +49,6 @@ function readRow(id) {
   };
 }
 
-// Serialized into the page. Scrolls row `id` by `distance` towards its far end, or to the far end for Infinity, or back
-// to its start for 0, and returns each tab's position along the axis just before and just after.
-function scrollRow([id, distance]) {
-  const motion = document.getElementById(id).querySelector('.muxui-tabs__motion');
-  const viewport = motion.querySelector('.muxui-tabs__motion-overflow-viewport');
-  const vertical = motion.dataset.muxuiStateOrientation === 'vertical';
-  const sign = !vertical && getComputedStyle(motion).direction === 'rtl' ? -1 : 1;
-  const read = () => [...motion.querySelectorAll('.muxui-tabs__tab')].map((tab) => tab.getBoundingClientRect()[vertical ? 'top' : 'left']);
-  const before = read();
-  const max = vertical ? viewport.scrollHeight - viewport.clientHeight : viewport.scrollWidth - viewport.clientWidth;
-  const current = Math.abs(vertical ? viewport.scrollTop : viewport.scrollLeft);
-  const target = distance === Infinity ? max : distance === 0 ? 0 : current + distance;
-  if (vertical) viewport.scrollTop = target;
-  else viewport.scrollLeft = sign * target;
-  return { before, after: read() };
-}
-
 // Serialized into the page. Each tab's position along row `id`'s axis, as scrollRow reports it.
 function tabPositions(id) {
   const motion = document.getElementById(id).querySelector('.muxui-tabs__motion');
@@ -87,32 +56,7 @@ function tabPositions(id) {
   return [...motion.querySelectorAll('.muxui-tabs__tab')].map((tab) => tab.getBoundingClientRect()[vertical ? 'top' : 'left']);
 }
 
-// Serialized into the page. Which tab is selected in row `id`, and the page's hash, which a TabNav link navigates.
-function activation(id) {
-  const tabs = [...document.querySelectorAll(`#${id} .muxui-tabs__tab`)];
-  return { selected: tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true'), hash: location.hash };
-}
-
-// Serialized into the page. The tab of row `id` under a point, by index, with the hash its link goes to.
-function tabAt([id, { x, y }]) {
-  const tab = document.elementFromPoint(x, y)?.closest('.muxui-tabs__tab');
-  return tab && { index: [...document.querySelectorAll(`#${id} .muxui-tabs__tab`)].indexOf(tab), hash: tab.getAttribute('href') };
-}
-
-// Whether `after` is the activation of `tab`: Tabs selects it, and a TabNav link navigates to its hash.
-const activated = (kind, after, tab) => (kind === 'tabs' ? after.selected === tab.index : after.hash === tab.hash);
-
-const centre = (locator) => locator.evaluate((node) => {
-  const rect = node.getBoundingClientRect();
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-});
-
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 0.75, `${message} (${actual}, wanted ${expected})`);
-const ends = (page, id) => page.evaluate((id) => {
-  const motion = document.getElementById(id).querySelector('.muxui-tabs__motion');
-  return [motion.hasAttribute('data-muxui-tabs-scroll-before'), motion.hasAttribute('data-muxui-tabs-scroll-after')];
-}, id);
-
 for (const engine of browserEngines()) {
   test(`an overflow row reserves no room for arrows it does not show in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
@@ -210,30 +154,6 @@ for (const engine of browserEngines()) {
         await page.evaluate(scrollRow, [id, 0]);
         await page.waitForFunction(([id, startIsBefore]) => !document.getElementById(id).querySelector('.muxui-tabs__motion').hasAttribute(`data-muxui-tabs-scroll-${startIsBefore ? 'before' : 'after'}`), [id, dir !== 'rtl']);
 
-        // Clicking the far arrow until its end is reached hides it under the pointer. The next click there reaches no tab,
-        // and none is selected or followed; once the pointer has left and come back, a click activates the tab beneath.
-        const spot = await centre(page.locator(farArrow));
-        for (let clicks = 0; clicks < 6 && (await ends(page, id))[dir === 'rtl' ? 0 : 1]; clicks += 1) {
-          await page.mouse.click(spot.x, spot.y);
-          await awaitFontsAndFrames(page);
-        }
-        const unguarded = await page.evaluate(activation, id);
-        await page.mouse.click(spot.x, spot.y);
-        await awaitFontsAndFrames(page);
-        assert.deepEqual(await page.evaluate(activation, id), unguarded, `${id}: a click where the far arrow hid activates nothing`);
-        await page.mouse.move(1, 1);
-        await page.mouse.move(spot.x, spot.y);
-        const beneath = await page.evaluate(tabAt, [id, spot]);
-        assert.ok(beneath && beneath.index > 0, `${id}: a tab lies where the arrow was`);
-        await page.mouse.click(spot.x, spot.y);
-        await page.waitForFunction(([id, kind, tab]) => {
-          const tabs = [...document.querySelectorAll(`#${id} .muxui-tabs__tab`)];
-          return kind === 'tabs' ? tabs[tab.index].getAttribute('aria-selected') === 'true' : location.hash === tab.hash;
-        }, [id, kind, beneath]);
-        assert.ok(activated(kind, await page.evaluate(activation, id), beneath), `${id}: after the pointer left, a click activates the tab beneath`);
-        await page.evaluate(scrollRow, [id, 0]);
-        await page.waitForFunction(([id, startIsBefore]) => !document.getElementById(id).querySelector('.muxui-tabs__motion').hasAttribute(`data-muxui-tabs-scroll-${startIsBefore ? 'before' : 'after'}`), [id, dir !== 'rtl']);
-
         // Each tab the keyboard selects is revealed clear of the arrows. TabNav's links take no arrow keys. The page's
         // locale reads left to right, so ArrowRight moves on in the right-to-left row too.
         if (kind !== 'tabs') continue;
@@ -258,30 +178,6 @@ for (const engine of browserEngines()) {
           }, [id, index]);
           assert.ok(clearance.every((gap) => gap >= -0.5), `${id}: selected tab ${index} is clear of the arrows (${clearance})`);
         }
-      }
-      // A tap where the far arrow has just hidden reaches no tab either; with no pointer resting there, the guard lapses.
-      const touch = await browser.newPage({ viewport: { width: 422, height: 1600 }, hasTouch: true });
-      touch.on('pageerror', (error) => errors.push(error.message));
-      await touch.goto(`${url}/overflow-ends.html`, { waitUntil: 'load' });
-      await touch.waitForFunction((count) => document.querySelectorAll('.muxui-tabs__motion[data-muxui-tabs-ready]').length === count, OVERFLOW_ROWS.length);
-      await awaitFontsAndFrames(touch);
-      for (const { id, kind } of OVERFLOW_ROWS.filter((row) => row.count > 2 && row.orientation === 'horizontal' && !row.dir)) {
-        const spot = await centre(touch.locator(`#${id} .muxui-tabs__motion > .muxui-tabs__motion-edge--right`));
-        for (let taps = 0; taps < 6 && (await ends(touch, id))[1]; taps += 1) {
-          await touch.touchscreen.tap(spot.x, spot.y);
-          await awaitFontsAndFrames(touch);
-        }
-        const unguarded = await touch.evaluate(activation, id);
-        await touch.touchscreen.tap(spot.x, spot.y);
-        await awaitFontsAndFrames(touch);
-        assert.deepEqual(await touch.evaluate(activation, id), unguarded, `${id}: a tap where the far arrow hid activates nothing`);
-        await touch.waitForFunction((id) => !document.getElementById(id).querySelector('.muxui-tabs__motion').hasAttribute('data-muxui-tabs-guard-after'), id);
-        const beneath = await touch.evaluate(tabAt, [id, spot]);
-        await touch.touchscreen.tap(spot.x, spot.y);
-        await touch.waitForFunction(([id, kind, tab]) => {
-          const tabs = [...document.querySelectorAll(`#${id} .muxui-tabs__tab`)];
-          return kind === 'tabs' ? tabs[tab.index].getAttribute('aria-selected') === 'true' : location.hash === tab.hash;
-        }, [id, kind, beneath]);
       }
       assert.deepEqual(errors, []);
     } finally {
