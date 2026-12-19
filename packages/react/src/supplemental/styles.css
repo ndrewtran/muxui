@@ -1359,12 +1359,25 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: var(--muxui-semantic-overlay-scrim);
   display: flex;
   flex-direction: column;
 }
 
+/* The drawer drops from the top edge and a drag up closes it. While its content fits, it takes vertical touch moves
+   for the drag; once the content overflows, they scroll it, and the close row alone keeps the drag (a flick from
+   there closes it). A scroller resets touch-action for what is inside it, so the rules cover every descendant. */
+.muxui-header-nav__mobile-drawer,
+.muxui-header-nav__mobile-drawer * {
+  touch-action: pan-x pinch-zoom;
+}
+
+.muxui-header-nav__mobile-drawer[data-muxui-overflowing],
+.muxui-header-nav__mobile-drawer[data-muxui-overflowing] * {
+  touch-action: pan-y pinch-zoom;
+}
+
 .muxui-header-nav__mobile-drawer {
+  translate: 0 calc((var(--muxui-navigation-drawer-shown, 1) - 1) * 100%);
   width: 100%;
   background: var(--muxui-semantic-color-neutral-100);
   box-shadow: 0 4px 24px var(--muxui-component-headernav-mobile-drawer-shadow-color);
@@ -1385,6 +1398,11 @@
   display: flex;
   justify-content: flex-end;
   padding: var(--muxui-semantic-layout-inset-medium);
+}
+
+.muxui-header-nav__mobile-drawer .muxui-header-nav__mobile-close-row,
+.muxui-header-nav__mobile-drawer .muxui-header-nav__mobile-close-row * {
+  touch-action: pinch-zoom;
 }
 
 .muxui-header-nav__mobile-close-btn {
@@ -3181,8 +3199,43 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: var(--muxui-semantic-overlay-scrim);
   display: flex;
+}
+
+/* The phone drawers of Sidebar and HeaderNav. Their motion writes one progress on the overlay, from 0 (off the
+   drawer's edge) to 1 (in place), which the panel's translate and the scrim's opacity both read; unset it is 1, so
+   a drawer rests in place, scrim and all, before or without its script. The scrim is the overlay's own layer under
+   the panel, so it fades without the panel fading. */
+:is(.muxui-sidebar__mobile-overlay, .muxui-header-nav__mobile-overlay)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--muxui-semantic-overlay-scrim);
+  opacity: var(--muxui-navigation-drawer-shown, 1);
+  pointer-events: none;
+}
+
+:is(.muxui-sidebar__mobile-drawer, .muxui-header-nav__mobile-drawer)[data-muxui-state-dragging] {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The drawer slides from the inline-start edge and drags back to it sideways: the browser keeps vertical scrolling
+   and pinch zoom, and a sideways move is the drag's. A scroller resets touch-action for what is inside it, so the
+   rule covers every descendant. */
+.muxui-sidebar__mobile-drawer {
+  translate: calc((var(--muxui-navigation-drawer-shown, 1) - 1) * 100%) 0;
+}
+
+.muxui-sidebar__mobile-drawer:dir(rtl) {
+  translate: calc((1 - var(--muxui-navigation-drawer-shown, 1)) * 100%) 0;
+}
+
+.muxui-sidebar__mobile-drawer,
+.muxui-sidebar__mobile-drawer * {
+  touch-action: pan-y pinch-zoom;
 }
 
 .muxui-sidebar__mobile-drawer {
