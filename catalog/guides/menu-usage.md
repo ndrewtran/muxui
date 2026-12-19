@@ -11,7 +11,7 @@ Use the Mux UI Menu contract and provide an accessible name.
 ## Grouping commands
 
 - Keep the menu flat. Group the secondary commands in named sections, with a separator between unrelated groups.
-- Use a submenu only for a clearly subordinate group, such as Share, and keep it to one level.
+- Use a submenu only for a clearly subordinate group, such as Share, and keep it to one level. Its item ends with a chevron that points where it opens, so do not add one.
 
 The Menu for secondary commands example puts the main action beside the menu and groups the rest in named sections. The Nested React Menu example adds one Share submenu.
 
