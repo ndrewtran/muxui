@@ -24,7 +24,8 @@
   ],
   "states": [
     "current",
-    "focused"
+    "focused",
+    "dragging"
   ],
   "accessibility": {
     "nameRequired": true,
@@ -50,8 +51,8 @@
         "MobileTrigger accepts only children",
         "The MobileTrigger's drawer drops from the top edge and back on the modal motion while its scrim, a layer of its own under the drawer, fades in and out with it; under reduced motion it opens and closes at once",
         "A drag up, started anywhere on the drawer, moves it with the pointer and its scrim with it, and closes it as a sheet Dialog's drag does: released further than the smaller of 96 pixels and half the drawer's height from where it was pressed, or flung at 800 pixels a second or faster after at least 16 pixels. Any other release returns it",
-        "While the drawer's content overflows it, a vertical touch move scrolls the content instead, and only the close row still drags it; a mouse or pen drags it from anywhere. A drag never follows the link or activates the button it started on, and under reduced motion a drag still works and its release takes effect at once",
-        "The drawer carries data-muxui-state-dragging while a drag holds it, and data-muxui-overflowing while its content overflows it",
+        "While the drawer's content overflows it, a vertical touch move scrolls the content instead, and only the close row, which stays at the top as the content scrolls, still drags it; a mouse drags it from anywhere. A press on a field, a slider or anything else that makes its own drag keeps it, and a press that moves away from the edge stays a click. A drag never follows the link or activates the button it started on, and under reduced motion a drag still works and its release takes effect at once",
+        "The drawer carries data-muxui-state-dragging while a drag holds it. A tap or click on the scrim closes the drawer as Escape does, while a drag on the scrim, or a press that starts on the drawer and ends on the scrim, does not",
         "The open button, dialog, and close button of MobileTrigger take their names from MuxProvider labels, English by default, and no HeaderNav prop changes them"
       ],
       "accessibility": [

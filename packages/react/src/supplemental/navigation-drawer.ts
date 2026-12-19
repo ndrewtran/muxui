@@ -53,9 +53,16 @@ const REDUCED_MARKER = 'data-muxui-motion-reduced';
 const DRAGGING = 'data-muxui-state-dragging';
 // On a drawer from the top edge whose content overflows it, so the stylesheet hands vertical touch moves back to scrolling.
 const OVERFLOWING = 'data-muxui-overflowing';
-// A press becomes a drag once it has moved this far, more along the drag's axis than across it; until then it is a tap,
-// and a press that moves across first is left to the drawer's scroll.
-const DRAG_SLOP = 8;
+// A press becomes a drag once it has moved this far, more along the drag's axis than across it and towards the edge;
+// until then it is a tap, and a press that moves across or away first is left to the drawer's scroll or its click. A
+// touch gets more room, so a tap that wobbles within the browser's own tap tolerance stays a tap.
+const MOUSE_SLOP = 8;
+const TOUCH_SLOP = 12;
+// Controls that make their own drags (a text selection, a slider) keep them; so does anything whose touch-action is none.
+const OWN_DRAG = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"]';
+// The release's click belongs to the drag, not a tap. iOS can hold a click back by a few frames, so the window is wider
+// than one task.
+const SWALLOW_WINDOW = 300;
 
 /** Sidebar's drawer comes from the inline-start edge, HeaderNav's from the top. */
 export type DrawerEdge = 'inline-start' | 'top';
@@ -76,8 +83,24 @@ type DrawerDrag = {
   size: number;
   // 1 or -1: which way along the axis is towards the edge.
   sign: number;
+  slop: number;
+  // Whether the drawer has moved, so the release's click is the drag's.
+  moved: boolean;
   samples: DragSample[];
 };
+
+type ScrimPress = { pointerId: number; x: number; y: number; slop: number; moved: boolean };
+
+// Whether a press on `target` belongs to a control with its own drag, up to the panel.
+function keepsOwnDrag(target: EventTarget | null, panel: HTMLElement) {
+  if (!target || (target as Node).nodeType !== 1) return false;
+  const element = target as Element;
+  if (element.closest(OWN_DRAG)) return true;
+  for (let node: Element | null = element; node && node !== panel; node = node.parentElement) {
+    if (getComputedStyle(node).touchAction === 'none') return true;
+  }
+  return false;
+}
 
 /**
  * The pixels and the drag of a navigation drawer, on its overlay and panel while React Aria owns the modal, its focus and
@@ -85,7 +108,8 @@ type DrawerDrag = {
  * primary pointer pressed anywhere on the panel and moved along the drawer's axis drags it towards its edge one for one;
  * the release closes it through `close` past the dismiss distance or on a flick (the sheet's rule), and otherwise returns
  * it. Reduced motion places it at once, its release included, but the drag itself stays. A drawer from the top marks
- * whether its content overflows, since there a vertical touch move either scrolls or drags.
+ * whether its content overflows, since there a vertical touch move either scrolls or drags. A press that starts and
+ * stays on the scrim may dismiss the drawer through React Aria's outside press; `shouldDismiss` says which may.
  */
 function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef: RefObject<DrawerOptions>) {
   const doc = overlay.ownerDocument;
@@ -97,6 +121,9 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
   let animationId = 0;
   let drag: DrawerDrag | null = null;
   let swallowUntil = 0;
+  // A drag that Escape or another close ended while the pointer was still down: its release's click is still the drag's.
+  let releasePending: number | null = null;
+  let scrimPress: ScrimPress | null = null;
 
   const write = (value: number) => {
     shown = Math.min(1, Math.max(0, value));
@@ -169,11 +196,12 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
   const onPointerDown = (event: PointerEvent) => {
     if (!event.isPrimary) return;
     if (drag) cancelDrag();
-    swallowUntil = 0;
     const { edge } = optionsRef.current;
-    if (!open || exiting || event.button !== 0) return;
-    const sign = edge === 'top' || getComputedStyle(panel).direction !== 'rtl' ? -1 : 1;
-    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, live: false, from: 1, size: 1, sign, samples: [] };
+    if (!open || exiting || event.button !== 0 || keepsOwnDrag(event.target, panel)) return;
+    // The stylesheet places the drawer by :dir(), so the drag reads the same.
+    const sign = edge === 'top' || !panel.matches(':dir(rtl)') ? -1 : 1;
+    const slop = event.pointerType === 'mouse' ? MOUSE_SLOP : TOUCH_SLOP;
+    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, live: false, from: 1, size: 1, sign, slop, moved: false, samples: [] };
   };
   const onPointerMove = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -185,8 +213,9 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
     if (!drag.live) {
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
-      if (Math.abs(dx) < DRAG_SLOP && Math.abs(dy) < DRAG_SLOP) return;
-      if (Math.abs(vertical ? dy : dx) <= Math.abs(vertical ? dx : dy)) {
+      if (Math.abs(dx) < drag.slop && Math.abs(dy) < drag.slop) return;
+      const along = vertical ? dy : dx;
+      if (Math.abs(along) <= Math.abs(vertical ? dx : dy) || along * drag.sign <= 0) {
         drag = null;
         return;
       }
@@ -208,6 +237,7 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
     const travel = towards(event, drag);
     trackDrag(drag.samples, event.timeStamp, travel);
     write(drag.from - travel / drag.size);
+    if (shown !== drag.from) drag.moved = true;
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -217,11 +247,10 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
     }
     const travel = towards(event, drag);
     trackDrag(drag.samples, event.timeStamp, travel);
-    const { samples, size } = drag;
+    const { samples, size, moved } = drag;
     endDrag();
-    // The release's click lands on whatever is under the pointer: it belongs to the drag, not a tap. iOS can hold a
-    // click back by a few frames, so the window is wider than one task.
-    swallowUntil = event.timeStamp + 300;
+    // The release's click lands on whatever is under the pointer: after a drag that moved the drawer it is the drag's.
+    if (moved) swallowUntil = event.timeStamp + SWALLOW_WINDOW;
     if (dragDismisses(samples, travel, size)) optionsRef.current.close();
     else move(false);
   };
@@ -234,11 +263,10 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
   };
   // A press on a link or an image would start the browser's own drag of it, which takes the pointer away.
   const onDragStart = (event: DragEvent) => event.preventDefault();
+  // Every click in the window after a drag's release is the drag's: an engine's own click on the panel and a delayed
+  // one that reaches a link alike. The next press ends the window.
   const onClick = (event: MouseEvent) => {
-    if (!swallowUntil) return;
-    const swallow = event.timeStamp <= swallowUntil;
-    swallowUntil = 0;
-    if (!swallow) return;
+    if (event.timeStamp > swallowUntil) return;
     event.preventDefault();
     event.stopPropagation();
   };
@@ -253,7 +281,32 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
   for (const [type, listener] of listeners) panel.addEventListener(type, listener as EventListener);
   doc.addEventListener('click', onClick, true);
 
+  // Presses on the scrim, followed on the window ahead of React Aria's outside-press listeners on the document: one that
+  // moves past the slop is a drag, never a tap. The window also hears the release of a drag a close ended.
   const view = doc.defaultView;
+  const scrimMove = (event: PointerEvent) => {
+    if (scrimPress && event.pointerId === scrimPress.pointerId && Math.hypot(event.clientX - scrimPress.x, event.clientY - scrimPress.y) >= scrimPress.slop) scrimPress.moved = true;
+  };
+  const onWindowDown = (event: PointerEvent) => {
+    releasePending = null;
+    swallowUntil = 0;
+    scrimPress = event.isPrimary && event.target === overlay
+      ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, slop: event.pointerType === 'mouse' ? MOUSE_SLOP : TOUCH_SLOP, moved: false }
+      : null;
+  };
+  const onWindowUp = (event: PointerEvent) => {
+    scrimMove(event);
+    if (event.pointerId !== releasePending) return;
+    releasePending = null;
+    swallowUntil = event.timeStamp + SWALLOW_WINDOW;
+  };
+  const windowListeners = [
+    ['pointerdown', onWindowDown],
+    ['pointermove', scrimMove],
+    ['pointerup', onWindowUp],
+  ] as const;
+  for (const [type, listener] of windowListeners) view?.addEventListener(type, listener as EventListener, true);
+
   const resize = optionsRef.current.edge === 'top' && view?.ResizeObserver
     ? new view.ResizeObserver(() => panel.toggleAttribute(OVERFLOWING, panel.scrollHeight > panel.clientHeight + 1))
     : null;
@@ -285,14 +338,21 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
         move(false);
         return;
       }
+      if (drag?.live && drag.moved) releasePending = drag.pointerId;
       endDrag();
       exiting = true;
       move(true);
+    },
+    // Whether React Aria's outside press on `target` dismisses the drawer: a press that started on the scrim and
+    // stayed within the slop.
+    shouldDismiss(target: Element) {
+      return open && !exiting && target === overlay && scrimPress !== null && !scrimPress.moved;
     },
     destroy() {
       endDrag();
       stop();
       for (const [type, listener] of listeners) panel.removeEventListener(type, listener as EventListener);
+      for (const [type, listener] of windowListeners) view?.removeEventListener(type, listener as EventListener, true);
       doc.removeEventListener('click', onClick, true);
       resize?.disconnect();
       panel.removeAttribute(OVERFLOWING);
@@ -308,8 +368,10 @@ type DrawerMotion = ReturnType<typeof createDrawerMotion>;
 /**
  * The motion of a MobileTrigger's drawer. Pass `overlayRef` and `panelRef` to the ModalOverlay and Modal, and
  * `isExiting` to the ModalOverlay, which React Aria then keeps until the drawer has slid out. `close` closes the
- * drawer after a drag, and `trigger` is the menu button, for its reduced-motion scope. The overlay also carries the
- * reduced-motion marker for what is inside it.
+ * drawer after a drag, and `trigger` is the menu button, for its reduced-motion scope. Pass `isDismissable` and
+ * `shouldCloseOnInteractOutside` to the ModalOverlay too, so a tap on the scrim closes the drawer through React Aria
+ * as Escape does, while a drag on the scrim does not. The overlay also carries the reduced-motion marker for what is
+ * inside it.
  */
 export function useDrawerMotion({ open, close, trigger, edge }: { open: boolean; close: () => void; trigger: RefObject<HTMLElement | null>; edge: DrawerEdge }) {
   const [phase, setPhase] = React.useState({ open, exiting: false });
@@ -334,5 +396,6 @@ export function useDrawerMotion({ open, close, trigger, edge }: { open: boolean;
   useIsomorphicLayoutEffect(() => {
     motionRef.current?.setOpen(open);
   }, [open, overlay, panel]);
-  return { overlayRef: setOverlay, panelRef: setPanel, isExiting: !open && phase.exiting };
+  const shouldCloseOnInteractOutside = React.useCallback((target: Element) => motionRef.current?.shouldDismiss(target) ?? false, []);
+  return { overlayRef: setOverlay, panelRef: setPanel, isExiting: !open && phase.exiting, isDismissable: true, shouldCloseOnInteractOutside };
 }
