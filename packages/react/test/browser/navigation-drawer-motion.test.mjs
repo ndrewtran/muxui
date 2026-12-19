@@ -12,6 +12,14 @@ import { DRAWERS, VIEWPORT, drag, readDrawer, withDrawers } from './navigation-d
 // handoff are covered by sidebar-rail-drawer-motion and header-nav.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
+// Whether the recorded frames move the `keys` in (direction 1) or out (-1) over several frames clear of both ends, each
+// no further back than the last, rather than jumping. Several, not one in a narrow window: a slow runner can stall a
+// frame for hundreds of milliseconds and skip part of the way.
+function movesThrough(frames, keys, direction) {
+  const midway = frames.filter((frame) => keys.every((key) => frame[key] > 0.05 && frame[key] < 0.95));
+  return midway.length >= 3 && midway.every((frame, index) => index === 0 || keys.every((key) => (frame[key] - midway[index - 1][key]) * direction >= 0));
+}
+
 for (const engine of browserEngines()) {
   test(`the Sidebar and HeaderNav phone drawers slide, fade their scrim, and drag closed in ${engine}`, { timeout: 120_000 }, (t) => withDrawers(engine, async ({ withTab, settled, gone }) => {
       for (const [name, selectors] of Object.entries(DRAWERS)) {
@@ -21,8 +29,8 @@ for (const engine of browserEngines()) {
           await settled(tab, selectors, `${engine}: the ${name} drawer comes to rest`);
           const entry = await opening.stop();
           assert.ok(entry[0].shown < 0.2 && entry[0].scrim < 0.2, `${engine}: the first frame is off the edge with the scrim clear: ${JSON.stringify(entry[0])}`);
-          assert.ok(entry.some(({ shown }) => shown > 0.3 && shown < 0.7), `${engine}: the drawer passes through mid-slide: ${JSON.stringify(entry.map(({ shown }) => shown))}`);
-          assert.ok(entry.some(({ scrim }) => scrim > 0.3 && scrim < 0.7), `${engine}: the scrim passes through mid-fade`);
+          assert.ok(movesThrough(entry, ['shown'], 1), `${engine}: the drawer slides in over several frames: ${JSON.stringify(entry.map(({ shown }) => shown))}`);
+          assert.ok(movesThrough(entry, ['scrim'], 1), `${engine}: the scrim fades in over several frames: ${JSON.stringify(entry.map(({ scrim }) => scrim))}`);
           assert.ok(entry.every(({ shown }) => shown <= 1.001), `${engine}: the drawer never passes its place`);
           assert.deepEqual(await tab.evaluate(readDrawer, selectors), { shown: 1, scrim: 1, dragging: false }, `${engine}: at rest the drawer is in place with its full scrim`);
 
@@ -42,7 +50,7 @@ for (const engine of browserEngines()) {
           await tab.keyboard.press('Escape');
           await gone(tab, selectors);
           const exit = await closing.stop();
-          assert.ok(exit.some(({ shown, scrim }) => shown > 0.2 && shown < 0.8 && scrim > 0.2 && scrim < 0.8), `${engine}: the drawer slides out as its scrim fades: ${JSON.stringify(exit.map(({ shown }) => shown))}`);
+          assert.ok(movesThrough(exit, ['shown', 'scrim'], -1), `${engine}: the drawer slides out as its scrim fades, over several frames: ${JSON.stringify(exit.map(({ shown, scrim }) => [shown, scrim]))}`);
           assert.ok(exit.at(-1).shown < 0.05 && exit.at(-1).scrim < 0.05, `${engine}: the last frame before it unmounts is off the edge with the scrim clear: ${JSON.stringify(exit.at(-1))}`);
           await pollUntil(tab, (trigger) => document.activeElement === document.querySelector(trigger), selectors.trigger, { message: `${engine}: focus returns to the menu button` });
         }));
@@ -53,7 +61,7 @@ for (const engine of browserEngines()) {
         await tab.locator(DRAWERS.sidebar.trigger).click();
         await settled(tab, DRAWERS.sidebar, `${engine}: the drawer comes to rest`);
         const entry = await opening.stop();
-        assert.ok(entry[0].shown < 0.2 && entry.some(({ shown }) => shown > 0.3 && shown < 0.7), `${engine}: it enters from the right: ${JSON.stringify(entry.map(({ shown }) => shown))}`);
+        assert.ok(entry[0].shown < 0.2 && movesThrough(entry, ['shown'], 1), `${engine}: it enters from the right: ${JSON.stringify(entry.map(({ shown }) => shown))}`);
         const right = await tab.locator(DRAWERS.sidebar.panel).evaluate((node) => Math.round(node.getBoundingClientRect().right));
         assert.equal(right, VIEWPORT.width, `${engine}: it rests against the right edge`);
         await drag(tab, '.muxui-sidebar__mobile-dialog a[href="#home"]', { x: 150 });
