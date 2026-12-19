@@ -1903,9 +1903,11 @@
     display: none;
   }
 
-  /* The tab opts out of forced colours, so its label's content colours are HighlightText too. The repeated attribute and
-     the leading root class (0,7,0) tie the most specific hover, pressed and first-paint fill a selected tab takes, and
-     this comes later, so a hovered or pressed selected tab stays Highlight too. */
+  /* The tab opts out of forced colours, and its label inherits that, so everything the selected-content remap above
+     covers is set to the Highlight pair here: the content and link colours are HighlightText, a soft Badge is
+     HighlightText with no fill, and a solid Badge, neutral or toned, inverts to a HighlightText fill with Highlight text.
+     The repeated attribute and the leading root class (0,7,0) tie the most specific hover, pressed and first-paint fill a
+     selected tab takes, and this comes later, so a hovered or pressed selected tab stays Highlight too. */
   .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected][data-muxui-state-selected][data-muxui-state-selected] {
     --muxui-semantic-content-strong: HighlightText;
     --muxui-semantic-content-default: HighlightText;
@@ -1915,9 +1917,43 @@
     --muxui-semantic-content-muted-dim: HighlightText;
     --muxui-semantic-content-secondary: HighlightText;
     --muxui-semantic-content-faint: HighlightText;
+    --muxui-semantic-content-link: HighlightText;
+    --muxui-semantic-content-link-hover: HighlightText;
+    --muxui-semantic-content-link-pressed: HighlightText;
+    --muxui-component-taggroup-tag-foreground: HighlightText;
+    --muxui-component-taggroup-tag-background: transparent;
+    --muxui-component-taggroup-neutral-selected-background: HighlightText;
+    --muxui-component-taggroup-neutral-selected-foreground: Highlight;
+    --muxui-component-taggroup-brand-foreground: HighlightText;
+    --muxui-component-taggroup-brand-tint-weak: transparent;
+    --muxui-component-taggroup-brand-selected-background: HighlightText;
+    --muxui-component-taggroup-brand-selected-foreground: Highlight;
+    --muxui-component-taggroup-success-foreground: HighlightText;
+    --muxui-component-taggroup-success-tint-weak: transparent;
+    --muxui-component-taggroup-success-selected-background: HighlightText;
+    --muxui-component-taggroup-success-selected-foreground: Highlight;
+    --muxui-component-taggroup-warning-foreground: HighlightText;
+    --muxui-component-taggroup-warning-tint-weak: transparent;
+    --muxui-component-taggroup-warning-selected-background: HighlightText;
+    --muxui-component-taggroup-warning-selected-foreground: Highlight;
+    --muxui-component-taggroup-error-foreground: HighlightText;
+    --muxui-component-taggroup-error-tint-weak: transparent;
+    --muxui-component-taggroup-error-selected-background: HighlightText;
+    --muxui-component-taggroup-error-selected-foreground: Highlight;
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
+  }
+
+  /* Badge sets CanvasText in forced colours, which the Highlight fill would swallow, so inside the selected tab it takes
+     the Highlight pair its tokens now carry, with its edge in its text colour. */
+  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] .muxui-badge {
+    border-color: currentColor;
+    color: var(--muxui-badge-text);
+  }
+
+  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] .muxui-badge[data-muxui-variant='solid'] {
+    color: var(--muxui-badge-solid-text);
   }
 
   .muxui-tabs__motion[data-muxui-tabs-ready] .muxui-tabs__hover {

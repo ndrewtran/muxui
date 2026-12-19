@@ -144,7 +144,8 @@ for (const engine of browserEngines()) {
       assert.deepEqual(problems, []);
 
       // Forced colours: a selected filled tab is Highlight with HighlightText, its label's content colours included,
-      // hovered or not, before hydration and after. Only Chromium emulates forced colours.
+      // hovered or not, before hydration and after; its links and every Badge's text read at 4.5:1 there, a solid Badge
+      // on its own fill. Only Chromium emulates forced colours.
       if (engine === 'chromium') {
         await page.emulateMedia({ forcedColors: 'active' });
         for (const [path, hydrated] of [['static.html', false], ['selected-content.html', true]]) {
@@ -158,16 +159,47 @@ for (const engine of browserEngines()) {
               if (hovered) await tab.hover();
               else await page.mouse.move(0, 0);
               await awaitFontsAndFrames(page);
-              const read = await tab.evaluate((node) => {
+              const read = await tab.evaluate((node, badges) => {
                 const probe = document.body.appendChild(document.createElement('span'));
                 probe.style.cssText = 'forced-color-adjust: none; background-color: Highlight; color: HighlightText';
                 const system = { background: getComputedStyle(probe).backgroundColor, text: getComputedStyle(probe).color };
                 probe.remove();
-                return { system, background: getComputedStyle(node).backgroundColor, muted: getComputedStyle(node.querySelector('[data-token="muted"]')).color };
-              });
+                const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+                const paint = (color) => { context.fillStyle = color; context.fillRect(0, 0, 1, 1); };
+                const pixel = () => [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+                const luminance = (rgb) => rgb.map((value) => value / 255)
+                  .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4))
+                  .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+                // A span's text against what paints under it: the page down to the tab (Highlight can be translucent), with
+                // the span's own fill (a Badge's) over it.
+                const ratio = (span) => {
+                  paint('#fff');
+                  const chain = [];
+                  for (let ancestor = node; ancestor; ancestor = ancestor.parentElement) chain.unshift(ancestor);
+                  for (const ancestor of chain) paint(getComputedStyle(ancestor).backgroundColor);
+                  paint(getComputedStyle(span).backgroundColor);
+                  const under = pixel();
+                  paint(getComputedStyle(span).color);
+                  const [high, low] = [luminance(pixel()), luminance(under)].sort((a, b) => b - a);
+                  return (high + 0.05) / (low + 0.05);
+                };
+                const parts = [
+                  ...['link', 'link-hover', 'link-pressed'].map((token) => [token, node.querySelector(`[data-token="${token}"]`)]),
+                  ...badges.map((badge) => [`${badge} Badge`, node.querySelector(`[data-badge="${badge}"]`)]),
+                ];
+                return {
+                  system,
+                  background: getComputedStyle(node).backgroundColor,
+                  muted: getComputedStyle(node.querySelector('[data-token="muted"]')).color,
+                  ratios: Object.fromEntries(parts.map(([name, span]) => [name, ratio(span)])),
+                };
+              }, Object.keys(BADGES));
               const where = `${id}, forced colours, ${hydrated ? 'hydrated' : 'static'}${hovered ? ', hovered' : ''}`;
               assert.equal(read.background, read.system.background, `${where}: the selected tab is Highlight`);
               assert.equal(read.muted, read.system.text, `${where}: a muted count is HighlightText`);
+              for (const [name, value] of Object.entries(read.ratios)) {
+                assert.ok(value >= 4.5, `${where}: ${name} reads ${value.toFixed(2)}:1 on Highlight`);
+              }
             }
           }
         }
