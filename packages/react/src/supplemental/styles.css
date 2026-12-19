@@ -3425,6 +3425,14 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   --muxui-component-sidebar-fold-transition-easing: var(--muxui-semantic-motion-reveal-transition-easing);
 }
 
+/* Until Root has had two frames on the page (data-muxui-sidebar-ready), its fold and state clocks are zero, so a fold, a
+   Section opening or closing, or a chevron's turn applies at once: state the page settles while Root hydrates or mounts
+   must not animate. */
+.muxui-sidebar:not([data-muxui-sidebar-ready]) {
+  --muxui-component-sidebar-fold-transition-duration: 0s;
+  --muxui-semantic-motion-state-transition-duration: 0s;
+}
+
 /* Folding icon rail: a Root inside Sidebar.Provider sizes itself and animates between the expanded width and the rail. */
 .muxui-sidebar[data-muxui-foldable] {
   /* The gutter on each side of the rail's icon column; the rail size above is built from the same inset. */

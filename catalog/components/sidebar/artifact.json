@@ -85,7 +85,7 @@
         "Root fills the height of its container, and its navigation list scrolls when it is taller.",
         "The drawer is as tall as the viewport, and its navigation list scrolls when it is taller.",
         "Provider holds the folded state, controlled by collapsed or uncontrolled from defaultCollapsed, and folds with Cmd or Ctrl plus its shortcut key.",
-        "A folded root animates to an icon rail; the transition is removed under reduced motion.",
+        "A folded root animates to an icon rail; the transition is removed under reduced motion. A fold or Section change made while Root mounts or hydrates, before its first two frames, applies without motion.",
         "Folded search unfolds the sidebar and focuses the input; a folded nested group unfolds the sidebar and opens.",
         "A folded nav item without an icon shows the first character of its label in the icon column, or a dot when the label has no text; the label stays in its accessible name and tooltip.",
         "Folding moves focus out of content it hides: a hidden nested link goes to the header of its outermost group, the Search input to its folded button, anything else to the first Toggle that accepts focus, or to Root when none does.",

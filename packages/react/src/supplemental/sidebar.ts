@@ -392,6 +392,13 @@ const SidebarRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, SidebarProps>(fu
   const sidebar = React.useContext(SidebarContext);
   const node = React.useRef<HTMLElement>(null);
   React.useImperativeHandle(ref, () => node.current as HTMLElement);
+  // Root's motion waits two frames after mount (data-muxui-sidebar-ready), so state the page settles while Root hydrates
+  // or mounts, such as a fold restored from the window width or a remembered closed Section, applies without animating.
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => {
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setReady(true)); });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const { roots, setRootId } = (sidebar ?? {}) as Partial<SidebarContextValue>;
   // A caller-supplied id replaces the generated one so Toggle's aria-controls follows it.
   useIsomorphicLayoutEffect(() => { if (!setRootId || props.id === undefined) return undefined; setRootId(props.id); return () => setRootId(undefined); }, [setRootId, props.id]);
@@ -432,7 +439,7 @@ const SidebarRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, SidebarProps>(fu
       root.removeEventListener('focusout', track);
     };
   }, [menuButtons, roots]);
-  return h('aside', { ...props, ref: node, id: props.id ?? sidebar?.rootId, 'data-muxui-foldable': dataState(sidebar), 'data-muxui-collapsed': dataState(sidebar?.collapsed), 'data-muxui-sidebar-density': density === 'compact' ? 'compact' : undefined, className: cx('muxui-sidebar', hideBorder && 'muxui-sidebar--no-border', props.className) });
+  return h('aside', { ...props, ref: node, id: props.id ?? sidebar?.rootId, 'data-muxui-foldable': dataState(sidebar), 'data-muxui-collapsed': dataState(sidebar?.collapsed), 'data-muxui-sidebar-density': density === 'compact' ? 'compact' : undefined, 'data-muxui-sidebar-ready': ready ? '' : undefined, className: cx('muxui-sidebar', hideBorder && 'muxui-sidebar--no-border', props.className) });
 });
 const SidebarToggle = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, SidebarToggleProps>(function SidebarToggle({ onActivate, className, children, ...props }, ref) {
   const sidebar = useSidebarPart('Toggle');
