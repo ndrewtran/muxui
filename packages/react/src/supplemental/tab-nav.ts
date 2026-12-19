@@ -24,7 +24,7 @@ export type TabNavItem = {
  */
 type TabNavOwnProps = {
   /** The pages, one link each, in order. */
-  items: TabNavItem[];
+  items: readonly TabNavItem[];
   /** The id of the current page's item. Its link carries aria-current="page" and the selected look; with no match, no link does. */
   value?: string;
   /** The visual treatment of the list: underline, pill, overflow, or segment, as Tabs. */

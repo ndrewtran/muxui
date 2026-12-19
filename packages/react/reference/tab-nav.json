@@ -18,7 +18,7 @@
           "members": [
             {
               "name": "items",
-              "type": "TabNavItem[]",
+              "type": "readonly TabNavItem[]",
               "refs": ["tab-nav#TabNavItem"],
               "doc": "The pages, one link each, in order."
             },
@@ -116,11 +116,11 @@
       "id": "tab-nav#TabNavOwnProps",
       "name": "TabNavOwnProps",
       "module": "tab-nav",
-      "text": "type TabNavOwnProps = {\n  items: TabNavItem[];\n  value?: string;\n  variant?: 'underline' | 'pill' | 'overflow' | 'segment';\n  size?: ControlSize;\n  orientation?: 'horizontal' | 'vertical';\n};",
+      "text": "type TabNavOwnProps = {\n  items: readonly TabNavItem[];\n  value?: string;\n  variant?: 'underline' | 'pill' | 'overflow' | 'segment';\n  size?: ControlSize;\n  orientation?: 'horizontal' | 'vertical';\n};",
       "members": [
         {
           "name": "items",
-          "type": "TabNavItem[]",
+          "type": "readonly TabNavItem[]",
           "refs": ["tab-nav#TabNavItem"],
           "doc": "The pages, one link each, in order."
         },

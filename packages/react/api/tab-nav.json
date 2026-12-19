@@ -26,7 +26,7 @@
             "kind": "reference",
             "name": "TabNavItem"
           },
-          "readonly": false
+          "readonly": true
         },
         "required": true,
         "description": "The pages, one link each, in order."

@@ -413,9 +413,9 @@ test('the prefixes the guards key on are spelled by the sources, so none is vacu
     assert.ok(vocabulary.spelled.has(`muxui-${family}`), `${family} root is spelled`);
   }
   // The control: the spelling the rename left behind in three guards matches nothing, which is how they passed vacuously.
-  // The dash forms of Tabs' parts are named one by one, since TabNav's own muxui-tab-nav shares their prefix.
+  // TabNav's own classes share the prefix, so every other name that starts with it is the left-behind spelling.
   assert.ok(!spelled('muxui-code-block-token-'));
-  for (const old of ['muxui-tab-list', 'muxui-tab-panel', 'muxui-tab-label']) assert.ok(!spelled(old), old);
+  assert.deepEqual([...vocabulary.spelled].filter((name) => name.startsWith('muxui-tab-') && !name.startsWith('muxui-tab-nav')), []);
 });
 
 test('the class-token check proves a root class and not a part class that contains its name', () => {

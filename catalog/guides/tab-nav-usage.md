@@ -13,6 +13,7 @@ Use TabNav for a row of tabs where each tab is its own page, such as queue filte
 - Give MuxProvider your router's navigate function and useHref hook. Each link then navigates through the router without a page load; without them it is an ordinary link.
 - Pass the current route's item id as `value`. TabNav does not read the address itself.
 - Render TabNav in a layout that stays mounted across the pages it links, so the indicator slides from the old page to the new one. A TabNav that remounts with each page shows the new current link at once.
+- Without scripts, an overflow row starts at its first item, so the current item may be out of view until the page hydrates.
 
 ## Content
 
