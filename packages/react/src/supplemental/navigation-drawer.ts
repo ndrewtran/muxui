@@ -93,9 +93,15 @@ type DrawerDrag = {
 
 type ScrimPress = { pointerId: number; x: number; y: number; slop: number; moved: boolean };
 
+// Mux's own lists that scroll up and down inside Sidebar's drawer. A browser computes `overflow-x: auto` for anything
+// declared `overflow-y: auto`, exactly as for a row declared `overflow-x: auto`, so a few pixels of wide content would
+// otherwise read as a sideways scroller and take the drag from the whole list.
+const SCROLLS_DOWN = '.muxui-sidebar__nav-list';
+
 // Whether `node` scrolls along the drag's axis: sideways for a drawer from the inline-start edge, up and down for one
 // from the top.
 function scrollsAlong(node: Element, vertical: boolean) {
+  if (!vertical && node.matches(SCROLLS_DOWN)) return false;
   const style = getComputedStyle(node);
   const overflow = vertical ? style.overflowY : style.overflowX;
   if (overflow !== 'auto' && overflow !== 'scroll') return false;
@@ -326,19 +332,31 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
   for (const [type, listener] of windowListeners) view?.addEventListener(type, listener as EventListener, true);
 
   // A drawer from the top marks whether its content overflows it, and every drawer marks the scrollers inside it that
-  // scroll along its axis, whenever its size or its content changes.
+  // scroll along its axis, whenever its size or its content changes: nodes or text, an attribute that can show, hide or
+  // restyle a part (the marks themselves are not among them), or an image inside it loading.
   const vertical = optionsRef.current.edge === 'top';
   const measure = () => {
     if (vertical) panel.toggleAttribute(OVERFLOWING, panel.scrollHeight > panel.clientHeight + 1);
     for (const node of panel.querySelectorAll('*')) node.toggleAttribute(OWN_SCROLL, scrollsAlong(node, vertical));
+  };
+  // Content changes are measured once a frame, however many arrive: a control that restyles itself as it moves (a
+  // Slider's thumb) writes on every pointer move.
+  let frame: number | null = null;
+  const schedule = () => {
+    if (frame === null && view) frame = view.requestAnimationFrame(() => {
+      frame = null;
+      measure();
+    });
   };
   const resize = view?.ResizeObserver ? new view.ResizeObserver(measure) : null;
   if (resize) {
     resize.observe(panel);
     for (const child of panel.children) resize.observe(child);
   }
-  const mutations = view?.MutationObserver ? new view.MutationObserver(measure) : null;
-  mutations?.observe(panel, { childList: true, subtree: true, characterData: true });
+  const mutations = view?.MutationObserver ? new view.MutationObserver(schedule) : null;
+  mutations?.observe(panel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style', 'open'] });
+  // A load does not bubble, so the panel hears its images' loads while they are captured.
+  panel.addEventListener('load', schedule, true);
 
   const disconnect = observeReducedMotion(overlay, optionsRef.current.trigger.current, (value) => {
     reduced = value;
@@ -381,6 +399,8 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
       doc.removeEventListener('click', onClick, true);
       resize?.disconnect();
       mutations?.disconnect();
+      panel.removeEventListener('load', schedule, true);
+      if (frame !== null) view?.cancelAnimationFrame(frame);
       panel.removeAttribute(OVERFLOWING);
       for (const node of panel.querySelectorAll(`[${OWN_SCROLL}]`)) node.removeAttribute(OWN_SCROLL);
       disconnect();

@@ -8,7 +8,8 @@ import { DRAWERS, drag, readDrawer, withDrawers } from './navigation-drawer-fixt
 // Cross-engine proof for what a press does in and around the Sidebar and HeaderNav phone drawers: a tap on the scrim
 // closes the drawer and a drag there does not; controls with their own drags keep them; a press that wobbles or moves
 // away from the edge stays a click, while the click after a real drag is the drag's; a flick closes; Escape mid-drag
-// closes from where the drawer is held; an overflowing HeaderNav keeps its close row, and its drag, in view; and, in
+// closes from where the drawer is held; an overflowing HeaderNav keeps its close row, and its drag, in view; a sideways
+// scroller is marked even when it appears while the drawer is open, and the navigation list never is; and, in
 // Chromium, a touch drag closes the drawer while a vertical touch move scrolls it.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
@@ -205,6 +206,34 @@ for (const engine of browserEngines()) {
       await drag(tab, '.chips > span:nth-child(3)', { x: -100 });
       const seen = await frames.stop();
       assert.ok(seen.every(({ shown, dragging }) => shown === 1 && !dragging), `${engine}: a drag on the row does not move the drawer`);
+    }));
+
+    // The row is hidden, or fits, when the drawer opens, so a mark can only come from the change made while it is open.
+    for (const [query, change, message] of [
+      ['chips=hidden', () => { document.querySelector('.chips-wrapper').hidden = false; }, 'a row revealed by clearing hidden'],
+      ['chips=wrapped', () => document.querySelector('.chips').classList.remove('wrapped'), 'a row a class change makes overflow'],
+    ]) {
+      await t.test(`sidebar: ${message} while the drawer is open is marked as a sideways scroller`, () => withTab(`drawer=sidebar&${query}`, async (tab) => {
+        await open(tab, DRAWERS.sidebar);
+        assert.equal(await tab.locator('.chips').evaluate((node) => node.hasAttribute('data-muxui-own-scroll')), false, `${engine}: the row starts unmarked`);
+        await tab.evaluate(change);
+        await pollUntil(tab, () => document.querySelector('.chips').hasAttribute('data-muxui-own-scroll'), undefined, { message: `${engine}: ${message} is marked` });
+        assert.equal(await tab.locator('.chips > span').first().evaluate((node) => getComputedStyle(node).touchAction), 'auto', `${engine}: and keeps its touch moves`);
+      }));
+    }
+
+    await t.test('sidebar: a navigation list a few pixels too wide is not a sideways scroller, and a drag on it closes the drawer', () => withTab('drawer=sidebar&wide', async (tab) => {
+      await open(tab, DRAWERS.sidebar);
+      const list = await tab.locator('.muxui-sidebar__mobile-dialog .muxui-sidebar__nav-list').evaluate((node) => ({
+        overflow: node.scrollWidth - node.clientWidth,
+        marked: node.hasAttribute('data-muxui-own-scroll'),
+        link: getComputedStyle(node.querySelector('a[href="#inbox"]')).touchAction,
+      }));
+      assert.ok(list.overflow > 1, `${engine}: the list overflows sideways: ${JSON.stringify(list)}`);
+      assert.deepEqual({ marked: list.marked, link: list.link }, { marked: false, link: 'pan-y pinch-zoom' }, `${engine}: the list leaves sideways touch moves to the drawer`);
+      await drag(tab, '.muxui-sidebar__mobile-dialog a[href="#inbox"]', { x: -160 });
+      await gone(tab, DRAWERS.sidebar);
+      assert.equal(await hash(tab), '', `${engine}: no link was followed`);
     }));
 
     if (engine === 'chromium') {

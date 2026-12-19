@@ -16,14 +16,16 @@ import { Slider } from '/src/slider.ts';
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 // ?many gives a drawer more links than fit, so its content scrolls; ?controls puts a Slider and a text field in Sidebar's,
-// and ?chips a row of chips that scrolls sideways.
+// and ?chips a row of chips that scrolls sideways: ?chips=hidden inside a hidden wrapper, ?chips=wrapped wrapping so it
+// fits until the class goes. ?wide makes Sidebar's navigation list a few pixels too wide for its drawer.
 const more = (kind) => params.has('many') ? Array.from({ length: 30 }, (_, index) => kind === 'item'
   ? h(Sidebar.NavItem, { key: index, href: '#more-' + index }, 'More ' + index)
   : h(HeaderNav.NavButton, { key: index, href: '#more-' + index }, 'More ' + index)) : [];
 const controls = params.has('controls') && h('div', { className: 'controls' },
   h(Slider, { label: 'Volume', defaultValue: 80, minValue: 0, maxValue: 100 }),
   h('input', { id: 'field', 'aria-label': 'Notes', defaultValue: 'Some text to select inside the drawer' }));
-const chips = params.has('chips') && h('div', { className: 'chips' }, Array.from({ length: 12 }, (_, index) => h('span', { key: index }, 'Chip ' + index)));
+const chipRow = params.has('chips') && h('div', { className: params.get('chips') === 'wrapped' ? 'chips wrapped' : 'chips' }, Array.from({ length: 12 }, (_, index) => h('span', { key: index }, 'Chip ' + index)));
+const chips = params.get('chips') === 'hidden' ? h('div', { className: 'chips-wrapper', hidden: true }, chipRow) : chipRow;
 const sidebar = h(Sidebar.Provider, null, h(Sidebar.MobileTrigger, { logo: 'Mux' }, controls, chips,
   h(Sidebar.NavList, { 'aria-label': 'Pages' },
     h(Sidebar.NavItem, { href: '#home' }, 'Home'),
@@ -39,6 +41,8 @@ createRoot(document.getElementById('root')).render(params.get('drawer') === 'hea
 const css = `
 .controls { display: grid; gap: 12px; padding: 0 16px 12px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 12px; }
+.chips.wrapped { flex-wrap: wrap; }
+html[data-wide] .muxui-sidebar__nav-list > :first-child { min-inline-size: calc(100% + 6px); }
 .chips > span { flex: none; padding: 6px 12px; border-radius: 16px; background: var(--muxui-semantic-surface-track); white-space: nowrap; }
 html[data-slow] body {
   --muxui-semantic-motion-modal-transition-duration: 1200ms;
@@ -53,6 +57,7 @@ const page = (url) => pageShell({
     // ?motion=system leaves the attribute off, so only the system setting decides.
     url.searchParams.get('motion') === 'system' ? '' : `data-muxui-motion="${url.searchParams.get('motion') === 'reduced' ? 'reduced' : 'full'}"`,
     url.searchParams.has('slow') ? 'data-slow' : '',
+    url.searchParams.has('wide') ? 'data-wide' : '',
     url.searchParams.has('rtl') ? 'dir="rtl"' : '',
   ].filter(Boolean).join(' '),
   head: `<link rel="stylesheet" href="/generated/styles.css"><style>${css}</style>`,
