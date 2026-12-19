@@ -1667,6 +1667,25 @@
   color: var(--muxui-component-tabs-selected-foreground);
 }
 
+/* Text inside a filled selected tab sits on the selected fill, which in a dark scheme is light, so the content colours a
+   label's own markup may use (a muted count, say) are taken from the selected pair instead: the strong ones are the
+   selected foreground, the quieter ones that foreground mixed into the fill, each at least 4.5:1 on the fill, hovered or
+   pressed, in every theme and scheme. They apply where the selected text shows: in the foreground layer, whose copy of
+   every label the selected shape's clip reveals (all of them, as the shape slides across), and on the selected tab itself
+   until the motion is ready. A ready tab's own text stays in the rail's colours, since its selection changes before the
+   shape arrives. */
+.muxui-tabs__motion-foreground,
+.muxui-tabs__motion:not([data-muxui-tabs-ready]):not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] {
+  --muxui-semantic-content-strong: var(--muxui-component-tabs-selected-foreground);
+  --muxui-semantic-content-default: var(--muxui-component-tabs-selected-foreground);
+  --muxui-semantic-content-label: var(--muxui-component-tabs-selected-foreground);
+  --muxui-semantic-content-muted: color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 80%, var(--muxui-component-tabs-selected-background));
+  --muxui-semantic-content-label-muted: var(--muxui-semantic-content-muted);
+  --muxui-semantic-content-muted-dim: var(--muxui-semantic-content-muted);
+  --muxui-semantic-content-secondary: color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 75%, var(--muxui-component-tabs-selected-background));
+  --muxui-semantic-content-faint: var(--muxui-semantic-content-secondary);
+}
+
 .muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__motion-underline,
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__motion-underline,
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__motion-underline {
@@ -1859,7 +1878,16 @@
     display: none;
   }
 
+  /* The tab opts out of forced colours, so its label's content colours are HighlightText too. */
   .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] {
+    --muxui-semantic-content-strong: HighlightText;
+    --muxui-semantic-content-default: HighlightText;
+    --muxui-semantic-content-label: HighlightText;
+    --muxui-semantic-content-muted: HighlightText;
+    --muxui-semantic-content-label-muted: HighlightText;
+    --muxui-semantic-content-muted-dim: HighlightText;
+    --muxui-semantic-content-secondary: HighlightText;
+    --muxui-semantic-content-faint: HighlightText;
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
