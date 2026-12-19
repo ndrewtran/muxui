@@ -3247,6 +3247,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   touch-action: pan-y pinch-zoom;
 }
 
+/* A scroller in either drawer that scrolls along the drag's axis, such as a row of chips that scrolls sideways in
+   Sidebar's, keeps every touch move for itself and what is inside it; the drawer's script marks it. */
+:where(.muxui-sidebar__mobile-drawer, .muxui-header-nav__mobile-drawer) :where([data-muxui-own-scroll], [data-muxui-own-scroll] *) {
+  touch-action: auto;
+}
+
 .muxui-sidebar__mobile-drawer {
   width: 17.5rem;
   max-width: 90vw;

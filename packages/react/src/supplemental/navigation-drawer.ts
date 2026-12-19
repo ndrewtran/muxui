@@ -53,6 +53,8 @@ const REDUCED_MARKER = 'data-muxui-motion-reduced';
 const DRAGGING = 'data-muxui-state-dragging';
 // On a drawer from the top edge whose content overflows it, so the stylesheet hands vertical touch moves back to scrolling.
 const OVERFLOWING = 'data-muxui-overflowing';
+// On a scroller inside the drawer that scrolls along the drag's axis, so the stylesheet leaves its touch moves to it.
+const OWN_SCROLL = 'data-muxui-own-scroll';
 // A press becomes a drag once it has moved this far, more along the drag's axis than across it and towards the edge;
 // until then it is a tap, and a press that moves across or away first is left to the drawer's scroll or its click. A
 // touch gets more room, so a tap that wobbles within the browser's own tap tolerance stays a tap.
@@ -91,13 +93,23 @@ type DrawerDrag = {
 
 type ScrimPress = { pointerId: number; x: number; y: number; slop: number; moved: boolean };
 
-// Whether a press on `target` belongs to a control with its own drag, up to the panel.
-function keepsOwnDrag(target: EventTarget | null, panel: HTMLElement) {
+// Whether `node` scrolls along the drag's axis: sideways for a drawer from the inline-start edge, up and down for one
+// from the top.
+function scrollsAlong(node: Element, vertical: boolean) {
+  const style = getComputedStyle(node);
+  const overflow = vertical ? style.overflowY : style.overflowX;
+  if (overflow !== 'auto' && overflow !== 'scroll') return false;
+  return vertical ? node.scrollHeight > node.clientHeight + 1 : node.scrollWidth > node.clientWidth + 1;
+}
+
+// Whether a press on `target` belongs to a control with its own drag, or to a scroller along the drag's axis, up to
+// the panel.
+function keepsOwnDrag(target: EventTarget | null, panel: HTMLElement, vertical: boolean) {
   if (!target || (target as Node).nodeType !== 1) return false;
   const element = target as Element;
   if (element.closest(OWN_DRAG)) return true;
   for (let node: Element | null = element; node && node !== panel; node = node.parentElement) {
-    if (getComputedStyle(node).touchAction === 'none') return true;
+    if (getComputedStyle(node).touchAction === 'none' || scrollsAlong(node, vertical)) return true;
   }
   return false;
 }
@@ -197,11 +209,11 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
     if (!event.isPrimary) return;
     if (drag) cancelDrag();
     const { edge } = optionsRef.current;
-    if (!open || exiting || event.button !== 0 || keepsOwnDrag(event.target, panel)) return;
+    if (!open || exiting || event.button !== 0 || keepsOwnDrag(event.target, panel, edge === 'top')) return;
     // The stylesheet places the drawer by :dir(), so the drag reads the same.
     const sign = edge === 'top' || !panel.matches(':dir(rtl)') ? -1 : 1;
     const slop = event.pointerType === 'mouse' ? MOUSE_SLOP : TOUCH_SLOP;
-    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, live: false, from: 1, size: 1, sign, slop, moved: false, samples: [] };
+    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, live: false, from: 1, size: 1, sign, slop, moved: false, samples: [{ time: event.timeStamp, position: 0 }] };
   };
   const onPointerMove = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -265,8 +277,10 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
   const onDragStart = (event: DragEvent) => event.preventDefault();
   // Every click in the window after a drag's release is the drag's: an engine's own click on the panel and a delayed
   // one that reaches a link alike. The next press ends the window.
+  // A keyboard or script click, such as Enter on the link a drag left focused, is never the drag's: a script's click has
+  // detail 0, and a key press ends the window (Firefox gives a key's click detail 1).
   const onClick = (event: MouseEvent) => {
-    if (event.timeStamp > swallowUntil) return;
+    if (event.detail === 0 || event.timeStamp > swallowUntil) return;
     event.preventDefault();
     event.stopPropagation();
   };
@@ -300,20 +314,31 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
     releasePending = null;
     swallowUntil = event.timeStamp + SWALLOW_WINDOW;
   };
+  const onWindowKey = () => {
+    swallowUntil = 0;
+  };
   const windowListeners = [
+    ['keydown', onWindowKey],
     ['pointerdown', onWindowDown],
     ['pointermove', scrimMove],
     ['pointerup', onWindowUp],
   ] as const;
   for (const [type, listener] of windowListeners) view?.addEventListener(type, listener as EventListener, true);
 
-  const resize = optionsRef.current.edge === 'top' && view?.ResizeObserver
-    ? new view.ResizeObserver(() => panel.toggleAttribute(OVERFLOWING, panel.scrollHeight > panel.clientHeight + 1))
-    : null;
+  // A drawer from the top marks whether its content overflows it, and every drawer marks the scrollers inside it that
+  // scroll along its axis, whenever its size or its content changes.
+  const vertical = optionsRef.current.edge === 'top';
+  const measure = () => {
+    if (vertical) panel.toggleAttribute(OVERFLOWING, panel.scrollHeight > panel.clientHeight + 1);
+    for (const node of panel.querySelectorAll('*')) node.toggleAttribute(OWN_SCROLL, scrollsAlong(node, vertical));
+  };
+  const resize = view?.ResizeObserver ? new view.ResizeObserver(measure) : null;
   if (resize) {
     resize.observe(panel);
     for (const child of panel.children) resize.observe(child);
   }
+  const mutations = view?.MutationObserver ? new view.MutationObserver(measure) : null;
+  mutations?.observe(panel, { childList: true, subtree: true, characterData: true });
 
   const disconnect = observeReducedMotion(overlay, optionsRef.current.trigger.current, (value) => {
     reduced = value;
@@ -355,7 +380,9 @@ function createDrawerMotion(overlay: HTMLElement, panel: HTMLElement, optionsRef
       for (const [type, listener] of windowListeners) view?.removeEventListener(type, listener as EventListener, true);
       doc.removeEventListener('click', onClick, true);
       resize?.disconnect();
+      mutations?.disconnect();
       panel.removeAttribute(OVERFLOWING);
+      for (const node of panel.querySelectorAll(`[${OWN_SCROLL}]`)) node.removeAttribute(OWN_SCROLL);
       disconnect();
       overlay.style.removeProperty(SHOWN);
       overlay.removeAttribute(REDUCED_MARKER);
