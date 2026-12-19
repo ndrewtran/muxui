@@ -1723,9 +1723,10 @@
 
 /* Where the selected shape covers a tab's own label, the foreground copy is the text that shows, so the motion code cuts
    the shape out of the label (--muxui-tabs-label-cover) and it paints once: not doubled at rest, and faded once when
-   disabled. Outside a sliding shape the label still shows. Forced colours hide the foreground and keep the whole label. */
+   disabled. Outside a sliding shape the label still shows. Forced colours hide the foreground and keep the whole label,
+   as does a text selection over a label (data-muxui-tabs-selecting), so its highlight shows. */
 @media (forced-colors: none) {
-  .muxui-tabs__motion[data-muxui-tabs-ready]:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab .muxui-tabs__tab-label {
+  .muxui-tabs__motion[data-muxui-tabs-ready]:not([data-muxui-tabs-variant='underline'], [data-muxui-tabs-selecting]) .muxui-tabs__tab .muxui-tabs__tab-label {
     clip-path: var(--muxui-tabs-label-cover, none);
   }
 }

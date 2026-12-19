@@ -168,6 +168,14 @@ function applyLayers(indicator, foreground, geometry, radius, boxes) {
   if (foreground && geometry) coverLabels(boxes, geometry, radius);
 }
 
+// The label's type, copied property by property: the font shorthand reads as empty in Chromium under an inherited
+// font-feature-settings or font-variation-settings, which would leave the copy at the inherited weight.
+const TYPE_PROPERTIES = [
+  'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'fontFeatureSettings', 'fontVariationSettings',
+  'fontVariantCaps', 'fontVariantNumeric', 'fontVariantLigatures', 'fontVariantEastAsian', 'fontVariantAlternates',
+  'fontVariantPosition', 'fontKerning', 'fontOpticalSizing', 'textTransform', 'letterSpacing', 'lineHeight',
+];
+
 /** Copies every label into the foreground layer and returns each label's box in the host's coordinates. */
 function refreshForeground(foreground, list, host) {
   if (!foreground || !list || !host) return [];
@@ -182,13 +190,11 @@ function refreshForeground(foreground, list, host) {
       top: rect.top - hostRect.top,
       width: rect.width,
       height: rect.height,
-      font: style.font,
-      letterSpacing: style.letterSpacing,
-      lineHeight: style.lineHeight,
+      type: Object.fromEntries(TYPE_PROPERTIES.filter((property) => style[property]).map((property) => [property, style[property]])),
       opacity: tab ? getComputedStyle(tab).opacity : '1',
     };
   });
-  foreground.replaceChildren(...labels.map(({ label, left, top, width, height, font, letterSpacing, lineHeight, opacity }) => {
+  foreground.replaceChildren(...labels.map(({ label, left, top, width, height, type, opacity }) => {
     const copy = label.cloneNode(true);
     copy.style.removeProperty(COVER_PROPERTY);
     copy.removeAttribute('id');
@@ -199,9 +205,7 @@ function refreshForeground(foreground, list, host) {
       top: `${top}px`,
       width: `${width}px`,
       height: `${height}px`,
-      font,
-      letterSpacing,
-      lineHeight,
+      ...type,
       opacity,
     });
     return copy;
@@ -284,6 +288,26 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     let indicatorRadius = '0px';
     // Each label's box in the host's coordinates, from the last foreground refresh, for the cut the shape makes in it.
     let labelBoxes = [];
+    // The foreground copies rebuild at most once a frame: a sync that finds them already rebuilt this frame leaves the
+    // rebuild to the next one, so a label that changes every frame clones the labels once a frame, not once a change.
+    let refreshFrame = 0;
+    let refreshPending = false;
+    const refreshCopies = () => {
+      if (variant === 'underline' || !active) return;
+      if (refreshFrame) {
+        refreshPending = true;
+        return;
+      }
+      labelBoxes = refreshForeground(foreground, list, host);
+      refreshFrame = requestAnimationFrame(() => {
+        refreshFrame = 0;
+        if (!refreshPending) return;
+        refreshPending = false;
+        refreshCopies();
+        // The rebuilt labels take the cut where the shape is now.
+        if (targetRef.current && foreground) coverLabels(labelBoxes, readGeometry(indicator, targetRef.current), indicatorRadius);
+      });
+    };
     let scrollTarget = null;
     let arrowScroll = null;
     // The first reveal places the row where it starts, so it jumps: there is no earlier position to move from.
@@ -440,7 +464,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       }
     };
 
-    const sync = (immediate = false, shouldReveal = false, forceRefresh = false) => {
+    const sync = (immediate = false, shouldReveal = false) => {
       if (!active) return;
       measureOverflow();
       const next = readTarget(root, host, orientation, variant);
@@ -478,9 +502,11 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         labelResizeObserver?.observe(next.label);
         observedLabelRef.current = next.label;
       }
-      if (variant !== 'underline' && (changed || forceRefresh)) labelBoxes = refreshForeground(foreground, list, host);
+      // Every sync refreshes the copies, even when the tab's box is the same, since the shape cuts the label away and its
+      // copy is the text that shows.
+      refreshCopies();
       // A refresh that finds the same target leaves a running slide to reach it; several observers report one reveal.
-      if (!changed && readyRef.current && (!forceRefresh || indicatorAnimationRef.current)) return;
+      if (!changed && readyRef.current && indicatorAnimationRef.current) return;
 
       indicatorRadius = getComputedStyle(indicator).borderTopLeftRadius;
       const from = readGeometry(indicator, previous ?? next);
@@ -520,7 +546,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     };
 
     const onScroll = () => measureOverflow();
-    const onResize = () => sync(true, true, true);
+    const onResize = () => sync(true, true);
     const onFocusIn = (event) => {
       arrowScroll = null;
       const tab = event.target instanceof Element ? event.target.closest(TAB_SELECTOR) : null;
@@ -533,11 +559,18 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     const onTouchStart = () => { arrowScroll = null; stopScrollAnimation(); };
     // Captured, so a key that activates an arrow clears an earlier arrow's scroll before starting its own.
     const onKeyDown = () => { arrowScroll = null; };
+    // A text selection over a label drops the cut, so the selection highlight on the label shows; the copy is inert and
+    // takes none. Find in page cannot be seen this way, so a match in the selected filled label shows no highlight.
+    const onSelectionChange = () => {
+      const selection = doc.getSelection();
+      const selecting = Boolean(selection && !selection.isCollapsed && list)
+        && Array.from(list.querySelectorAll('.muxui-tabs__tab-label')).some((label) => selection.containsNode(label, true));
+      root.toggleAttribute('data-muxui-tabs-selecting', selecting);
+    };
 
     // Observing a new label also queues an initial callback. Unchanged geometry
-    // must leave the selection animation running. Each label change refreshes the foreground copies, even when the
-    // tab's box is the same, since the shape cuts the label away and its copy is the text that shows.
-    const labelResizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync(true, false, true));
+    // must leave the selection animation running.
+    const labelResizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync(true, false));
     const disconnectReduced = observeReducedMotion(root, null, (nextReduced) => {
       reducedRef.current = nextReduced;
       setReduced(nextReduced);
@@ -550,22 +583,29 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         const target = targetRef.current;
         if (target && indicator) applyLayers(indicator, foreground, target, indicatorRadius, labelBoxes);
       }
-      sync(true, false, true);
+      sync(true, false);
     });
+    // Selection, disabled state and direction anywhere in the list, and any change inside a label, since its copy must
+    // follow it (a Badge's variant, say). A tab's own state attributes (hover, press, focus) and the cut this code writes
+    // on each label's style are not changes to the copy.
+    const SYNC_ATTRIBUTES = new Set(['aria-selected', 'aria-current', 'data-muxui-state-selected', 'data-muxui-state-disabled', 'disabled', 'dir']);
+    const relevant = ({ type, target, attributeName }) => type !== 'attributes'
+      || SYNC_ATTRIBUTES.has(attributeName)
+      || (target instanceof Element && !(attributeName === 'style' && target.matches('.muxui-tabs__tab-label')) && Boolean(target.closest('.muxui-tabs__tab-label')));
     const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
-      sync(records.some(({ attributeName }) => attributeName === 'dir'), true, true);
+      if (!records.some(relevant)) return;
+      sync(records.some(({ attributeName }) => attributeName === 'dir'), true);
     });
     mutationObserver?.observe(list ?? root, {
       subtree: true,
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['aria-selected', 'aria-current', 'data-muxui-state-selected', 'data-muxui-state-disabled', 'disabled', 'dir'],
     });
     for (let ancestor = root; ancestor; ancestor = ancestor.parentElement) {
       mutationObserver?.observe(ancestor, { attributes: true, attributeFilter: ['dir'] });
     }
-    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync(true, true, true));
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync(true, true));
     resizeObserver?.observe(root);
     if (list) resizeObserver?.observe(list);
     if (viewport) resizeObserver?.observe(viewport);
@@ -576,7 +616,8 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     viewport?.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('resize', onResize);
     root.addEventListener('keydown', onKeyDown, { capture: true });
-    sync(true, true, true);
+    if (variant !== 'underline') doc.addEventListener('selectionchange', onSelectionChange);
+    sync(true, true);
     // The layer rides under the selected shape, so it crosses the selected tab on its way between tabs.
     const stopHover = hoverLayer
       ? observeHoverLayer({ root, host, layer: hoverLayer, items: () => [...root.querySelectorAll(TAB_SELECTOR)] })
@@ -600,6 +641,9 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       viewport?.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('resize', onResize);
       root.removeEventListener('keydown', onKeyDown, { capture: true });
+      doc.removeEventListener('selectionchange', onSelectionChange);
+      cancelAnimationFrame(refreshFrame);
+      root.removeAttribute('data-muxui-tabs-selecting');
       liftGuard('before');
       liftGuard('after');
       root.removeAttribute('data-muxui-tabs-reduced');
