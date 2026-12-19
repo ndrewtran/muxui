@@ -239,8 +239,9 @@ test('workspace navigation keeps its landmarks, workspace menu, menu layering, f
               await tab.getByRole('button', { name: 'Open navigation' }).click();
               const dialog = tab.getByRole('dialog', { name: 'Navigation' });
               await dialog.waitFor();
-              // The drawer fits the viewport and scrolls its own content, never sideways.
-              await pollUntil(tab, () => document.querySelector('[role="dialog"]').getBoundingClientRect().width > 100, undefined, { message: label('the drawer opens'), report: () => document.querySelector('[role="dialog"]').getBoundingClientRect().width });
+              // The drawer fits the viewport and scrolls its own content, never sideways. It slides in from its edge, so
+              // it is measured at rest, once its script has removed the place it writes while moving.
+              await pollUntil(tab, () => !document.querySelector('.muxui-sidebar__mobile-overlay').style.getPropertyValue('--muxui-navigation-drawer-shown'), undefined, { message: label('the drawer opens and comes to rest'), report: () => document.querySelector('[role="dialog"]').getBoundingClientRect().x });
               const box = await dialog.boundingBox();
               assert.ok(box.x >= 0 && box.x + box.width <= width, label('the drawer stays inside the viewport'));
               assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth), label('the drawer does not scroll sideways'));
