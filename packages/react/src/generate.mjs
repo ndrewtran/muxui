@@ -270,15 +270,24 @@ const modeBlocks = axes.flatMap((axis) => {
   const dataAxis = axis.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
   return tokenSource.theme.modeAxes[axis].map((value) => deltaBlock(
     // The marker an overlay copies its opener's reduction onto takes the reduced tokens too, which reach its ::before and
-    // ::after where the marker's catch-all rule does not. It goes first, so the block still ends in the mode's selector.
+    // ::after where the marker's catch-all rule does not. A full scope inside a reduced scope or the marker stays reduced,
+    // as motion.mjs reads it: no input turns motion back on. Both go first, so the block still ends in the mode's selector.
     axis === 'motion' && value === 'reduced'
-      ? "[data-muxui-motion-reduced], [data-muxui-motion='reduced']"
+      ? "[data-muxui-motion-reduced], :where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) [data-muxui-motion='full'], [data-muxui-motion='reduced']"
       : `[data-muxui-${dataAxis}='${value}']`,
     bundleFor({ ...tokenSource.theme.defaultModes, [axis]: value }, false),
     blockTokens.get(`${axis}.${value}`),
     'canonical mode has no token delta',
   ));
 });
+// The system setting reduces motion whatever the page sets, as motion.mjs reads it, so under it the root and every full
+// scope take the reduced tokens. A full scope ties on specificity with its own block, so this follows the mode blocks.
+const systemReducedMotionBlock = `@media (prefers-reduced-motion: reduce) {\n${deltaBlock(
+  ":root, [data-muxui-motion='full']",
+  bundleFor({ ...tokenSource.theme.defaultModes, motion: 'reduced' }, false),
+  blockTokens.get('motion.reduced'),
+  'canonical mode has no token delta',
+).replace(/^/gmu, '  ')}\n}`;
 
 // Both stylesheets compile the same presets; only the method that picks each shade's text colour differs.
 // `themes.css` takes the token source's default method and `themes-apca.css` names APCA.
@@ -326,7 +335,7 @@ if (new Set(themeIds).size !== themeIds.length || new Set(themeCollection).size 
 }
 const themeRuntimeBody = `function deepFreeze(value) {\n  if (value && typeof value === 'object' && !Object.isFrozen(value)) {\n    Object.freeze(value);\n    for (const child of Object.values(value)) deepFreeze(child);\n  }\n  return value;\n}\nexport const MUXUI_THEME_PRESETS = /*#__PURE__*/ deepFreeze(${canonicalJson(themeMetadata)});\nexport const MUXUI_THEME_PRESETS_BY_ID = /*#__PURE__*/ deepFreeze(/*#__PURE__*/ Object.fromEntries(/*#__PURE__*/ MUXUI_THEME_PRESETS.map((preset) => [preset.id, preset])));\nexport const MUXUI_THEME_ACTION_BACKGROUNDS = /*#__PURE__*/ deepFreeze(${canonicalJson(themeActionBackgrounds)});\nexport const MUXUI_DEFAULT_THEME_PRESET_ID = 'standard-${tokenSource.theme.scale.defaults.standard}';\n`;
 
-const cssBody = `${baseTheme.theme.css.trim()}\n\n${responsiveBlock}\n\n${modeBlocks.join('\n\n')}\n\n[data-muxui-direction='ltr'] { direction: ltr; }\n[data-muxui-direction='rtl'] { direction: rtl; }`;
+const cssBody = `${baseTheme.theme.css.trim()}\n\n${responsiveBlock}\n\n${modeBlocks.join('\n\n')}\n\n${systemReducedMotionBlock}\n\n[data-muxui-direction='ltr'] { direction: ltr; }\n[data-muxui-direction='rtl'] { direction: rtl; }`;
 
 // What the package claims: nothing stable, and no assistive-technology support (src/assistive-technology.mjs).
 const support = 'unproved; every export is experimental';

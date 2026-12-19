@@ -38,6 +38,8 @@ Each axis is selected by a data attribute:
 
 Set an attribute on the document root to apply a mode to the whole page, or on any element to apply it to that subtree.
 
+Motion is reduced when the system asks for it (`prefers-reduced-motion: reduce`) or when `data-muxui-motion="reduced"` is on an element or one of its ancestors, and the motion tokens follow both. `full` is the default and overrides neither.
+
 [ColorModeToggle](/components/color-mode-toggle/) switches the page between light and dark, and [ColorModePicker](/components/color-mode-picker/) offers Light and Dark with a System choice that follows the operating system. Both write the result to `data-muxui-color-scheme` on the document root, so they set the scheme for the whole page, and both remember the choice in the browser. Each component's generated reference lists its props, defaults, and how a saved choice is restored.
 
 The package has no switch for the other axes, so set their attributes yourself.

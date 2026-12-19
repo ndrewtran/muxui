@@ -69,6 +69,16 @@ test('generated reduced motion projection carries derived spring duration and ea
   }
 });
 
+test('generated system reduced motion block gives the root and full scopes the reduced projection', () => {
+  const reduced = generatedStyles.match(/\[data-muxui-motion='reduced'\] \{([\s\S]*?)\n\}/u)?.[1] ?? '';
+  const system = generatedStyles.match(/@media \(prefers-reduced-motion: reduce\) \{\n {2}:root, \[data-muxui-motion='full'\] \{([\s\S]*?)\n {2}\}\n\}/u)?.[1] ?? '';
+  const declarations = (block) => block.split('\n').map((line) => line.trim()).filter(Boolean);
+  assert.ok(declarations(reduced).length > 0);
+  assert.deepEqual(declarations(system), declarations(reduced));
+  // It follows the full block it ties with on specificity.
+  assert.ok(generatedStyles.indexOf("@media (prefers-reduced-motion: reduce) {\n  :root, [data-muxui-motion='full']") > generatedStyles.indexOf("[data-muxui-motion='full'] {"));
+});
+
 const rootBlock = generatedStyles.match(/:root \{([\s\S]*?)\n\}/u)?.[1] ?? '';
 const rootDeclarations = new Map([...rootBlock.matchAll(/^ {2}(--[a-z0-9-]+): (.+);$/gmu)].map(([, name, value]) => [name, value]));
 const resolveVar = (value) => value.replace(/var\((--[a-z0-9-]+)\)/gu, (_, name) => resolveVar(rootDeclarations.get(name)));
