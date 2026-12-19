@@ -30,7 +30,8 @@ createRoot(document.getElementById('root')).render(h(React.Fragment, null,
   ])),
   ${JSON.stringify(filled)}.map((variant) => row('disabled-' + variant, h(Tabs, { 'aria-label': variant + ' disabled', items, defaultValue: 'activity', variant, disabled: true }))),
   ['underline', ...${JSON.stringify(filled)}].map((variant) => row('manual-' + variant, h(Tabs, { 'aria-label': variant + ' manual', items, defaultValue: 'overview', variant, keyboardActivation: 'manual' }))),
-  row('rtl-pill', h(Tabs, { 'aria-label': 'pill rtl', items, defaultValue: 'activity', variant: 'pill' }), 'rtl')));
+  row('rtl-pill', h(Tabs, { 'aria-label': 'pill rtl', items, defaultValue: 'activity', variant: 'pill' }), 'rtl'),
+  row('fixed-pill', h(Tabs, { 'aria-label': 'pill fixed', items, defaultValue: 'overview', variant: 'pill' }))));
 `;
 
 const page = pageShell({
@@ -38,6 +39,7 @@ const page = pageShell({
   head: `<link rel="stylesheet" href="/generated/styles.css"><style>
     .row { margin-block-end: 16px; }
     .row .muxui-tabs__panels { display: none; }
+    #fixed-pill .muxui-tabs__tab { inline-size: 128px; }
     .hide-own .muxui-tabs__tab .muxui-tabs__tab-label, .hide-copy .muxui-tabs__motion-label { visibility: hidden; }
   </style>`,
   bodyAttributes: 'style="margin: 24px; background: var(--muxui-semantic-surface-canvas)"',
@@ -45,7 +47,7 @@ const page = pageShell({
   entry: '/tabs-rail-label-entry.mjs',
 });
 
-const rows = [...['underline', ...filled].flatMap((variant) => ['horizontal', 'vertical'].flatMap((orientation) => [`tabs-${variant}-${orientation}`, `nav-${variant}-${orientation}`])), ...filled.map((variant) => `disabled-${variant}`), ...['underline', ...filled].map((variant) => `manual-${variant}`), 'rtl-pill'];
+const rows = [...['underline', ...filled].flatMap((variant) => ['horizontal', 'vertical'].flatMap((orientation) => [`tabs-${variant}-${orientation}`, `nav-${variant}-${orientation}`])), ...filled.map((variant) => `disabled-${variant}`), ...['underline', ...filled].map((variant) => `manual-${variant}`), 'rtl-pill', 'fixed-pill'];
 const selected = (id) => `#${id} :is([role="tab"][aria-selected="true"], [aria-current="page"])`;
 
 /**
@@ -242,6 +244,26 @@ for (const engine of browserEngines()) {
           await settled(tab, id);
           await assertPaintedOnce(tab, id, `${id} after a resize`);
         }
+      });
+
+      await t.test('a label that changes inside an unchanged tab box refreshes its copy', async () => {
+        const read = () => tab.evaluate(() => {
+          const root = document.getElementById('fixed-pill');
+          const selectedTab = root.querySelector('[role="tab"][aria-selected="true"]');
+          const index = [...root.querySelectorAll('[role="tab"]')].indexOf(selectedTab);
+          const copy = root.querySelectorAll('.muxui-tabs__motion-label')[index];
+          return { label: selectedTab.textContent, copy: copy.textContent, tabOpacity: getComputedStyle(selectedTab).opacity, copyOpacity: getComputedStyle(copy).opacity };
+        });
+        await tab.evaluate(() => {
+          const label = document.querySelector('#fixed-pill [role="tab"][aria-selected="true"] .muxui-tabs__tab-label');
+          label.firstChild.data = 'Renamed';
+          label.closest('[role="tab"]').setAttribute('data-muxui-state-disabled', '');
+        });
+        await awaitFontsAndFrames(tab);
+        const changed = await read();
+        assert.deepEqual([changed.copy, changed.copyOpacity], [changed.label, changed.tabOpacity]);
+        assert.equal(changed.tabOpacity, '0.45');
+        await assertPaintedOnce(tab, 'fixed-pill', 'fixed-pill after its label changed');
       });
 
       // Only Chromium emulates forced colours.

@@ -535,8 +535,9 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     const onKeyDown = () => { arrowScroll = null; };
 
     // Observing a new label also queues an initial callback. Unchanged geometry
-    // must leave the selection animation running.
-    const labelResizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync(true, false));
+    // must leave the selection animation running. Each label change refreshes the foreground copies, even when the
+    // tab's box is the same, since the shape cuts the label away and its copy is the text that shows.
+    const labelResizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync(true, false, true));
     const disconnectReduced = observeReducedMotion(root, null, (nextReduced) => {
       reducedRef.current = nextReduced;
       setReduced(nextReduced);
@@ -552,7 +553,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       sync(true, false, true);
     });
     const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
-      sync(records.some(({ attributeName }) => attributeName === 'dir'), true);
+      sync(records.some(({ attributeName }) => attributeName === 'dir'), true, true);
     });
     mutationObserver?.observe(list ?? root, {
       subtree: true,
