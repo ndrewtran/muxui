@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:guide:tab-nav-usage",
+  "kind": "guide",
+  "name": "TabNav usage",
+  "summary": "Use TabNav through the Mux UI React binding.",
+  "lifecycle": "experimental",
+  "keywords": [
+    "tab-nav",
+    "navigation",
+    "tabs",
+    "links",
+    "react"
+  ],
+  "platforms": [
+    "web.react"
+  ],
+  "source": "catalog/guides/tab-nav-usage.md"
+}

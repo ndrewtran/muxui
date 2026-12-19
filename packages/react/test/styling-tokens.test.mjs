@@ -277,7 +277,7 @@ function hookOnlyRuleFailures(css, rows) {
 test('the hookOnly fixture stylesheet has one unlayered consumer rule for each hookOnly row and no other', async () => {
   const css = await readFile(new URL('./support/hook-only.css', import.meta.url), 'utf8');
   assert.deepEqual(hookOnlyRuleFailures(css, partRows), []);
-  assert.equal(partRows.filter((row) => row.hookOnly !== undefined).length, 17);
+  assert.equal(partRows.filter((row) => row.hookOnly !== undefined).length, 18);
   // Controls: a missing rule, an extra one, a layered one, a duplicate and a rule that paints something else each fail.
   const failures = (changed, rows = partRows) => hookOnlyRuleFailures(changed, rows).join('\n');
   assert.match(failures(css.replace('.muxui-menu__list { outline-color: rgb(1, 2, 3); }\n', '')), /\.muxui-menu__list: a hookOnly row without a fixture rule/u);
@@ -413,8 +413,9 @@ test('the prefixes the guards key on are spelled by the sources, so none is vacu
     assert.ok(vocabulary.spelled.has(`muxui-${family}`), `${family} root is spelled`);
   }
   // The control: the spelling the rename left behind in three guards matches nothing, which is how they passed vacuously.
+  // The dash forms of Tabs' parts are named one by one, since TabNav's own muxui-tab-nav shares their prefix.
   assert.ok(!spelled('muxui-code-block-token-'));
-  assert.ok(!spelled('muxui-tab-'));
+  for (const old of ['muxui-tab-list', 'muxui-tab-panel', 'muxui-tab-label']) assert.ok(!spelled(old), old);
 });
 
 test('the class-token check proves a root class and not a part class that contains its name', () => {

@@ -9,6 +9,7 @@ All variants support horizontal and vertical orientation. The `overflow` variant
 - Use Tabs for alternative views of one subject, shown one at a time, such as a project's Overview, Activity, and Team.
 - Use [Disclosure](/components/disclosure/) or [DisclosureGroup](/components/disclosure-group/) when sections should stay in the page and several can be open together to compare.
 - Use [Link](/components/link/) or [HeaderNav](/components/header-nav/) to go to another page. Tabs switch panels on the current page.
+- Use [TabNav](/components/tab-nav/) when each tab goes to its own page, and Tabs when tabs switch panels on one page.
 
 ## Choosing a variant
 

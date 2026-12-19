@@ -698,7 +698,8 @@ function stateIsSupported(binding, state, family) {
     case 'horizontal':
       return props.has('orientation');
     case 'current':
-      return props.has('current') || family === 'Breadcrumbs' && props.has('items');
+      // TabNav's adapter always names a current item through value.
+      return props.has('current') || family === 'Breadcrumbs' && props.has('items') || family === 'TabNav';
     case 'removable':
       return family === 'TagGroup';
     case 'nohref':
@@ -1385,6 +1386,8 @@ Object.assign(ADAPTERS, {
   ),
   // Badge owns its tone, variant and label; the adapter gives it an icon and a short role as its text.
   Badge: ({ children, ...args }) => e(MuxUI.Badge, { ...args, icon: args.icon ?? e(SidebarSpecimenIcon) }, fallback(children, 'Moderator')),
+  // TabNav's links point into the canvas, so following one never leaves the story.
+  TabNav: (args) => e(MuxUI.TabNav, { ...args, 'aria-label': fallback(args['aria-label'], 'Sections'), value: fallback(args.value, 'open'), items: ownArg(args, 'items', fallback(args.items, [{ id: 'open', label: 'Open', href: '#open' }, { id: 'assigned', label: 'Assigned', href: '#assigned' }, { id: 'closed', label: 'Closed', href: '#closed' }])) }),
   // The message is the children. The adapter always shows the dismiss button and gives the notice an icon, a title, an action
   // when none is passed and a link, so every part renders. Inline takes no link, colour or centring, so those page-only args are
   // left out and its action is a Button node.
@@ -1820,7 +1823,7 @@ function StateVariant({ family, state, args, available, controlledOpen }) {
   // The matrix intentionally mounts several landmark instances at once. Give
   // Mux UI's nav/group adapters unique accessible names without adding a prop
   // to the public API or changing the controls contract.
-  if (family === 'Breadcrumbs' || family === 'Group' || family === 'HeaderNav') {
+  if (family === 'Breadcrumbs' || family === 'Group' || family === 'HeaderNav' || family === 'TabNav') {
     variantArgs['aria-label'] = `${args['aria-label'] ?? family} ${state}`;
   }
   const labelId = `muxui-storybook-state-${family}-${state.replaceAll(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
@@ -3071,6 +3074,8 @@ const R16_BROWSER_PROOF_ROOTS = Object.freeze({
   // Skeleton is passive: the proof finds the group, and there is nothing to press.
   Skeleton: '.muxui-skeleton',
   SwitchField: '.muxui-switch-field__button',
+  // The current link: its href stays in the canvas, so pressing it leaves the story in place.
+  TabNav: '.muxui-tab-nav__link[aria-current="page"]',
   TagSelect: '.muxui-tag-select__input',
   Text: '.muxui-text',
   TextArea: '.muxui-text-area__textarea',

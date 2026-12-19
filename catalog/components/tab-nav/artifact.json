@@ -1,0 +1,119 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:component:tab-nav",
+  "kind": "component",
+  "name": "TabNav",
+  "summary": "Move between pages with a row of tabs, each a link to its own page.",
+  "lifecycle": "experimental",
+  "intent": {
+    "useWhen": [
+      "Moving between sibling pages of one area, each at its own address, such as queue filters, section columns or settings sections."
+    ],
+    "avoidWhen": [
+      "Switching panels on one page; use Tabs.",
+      "Moving between unrelated parts of an app; use Sidebar or HeaderNav.",
+      "A single link in running text; use Link."
+    ]
+  },
+  "anatomy": [
+    "root",
+    "list",
+    "item",
+    "link"
+  ],
+  "states": [
+    "idle",
+    "focused",
+    "current"
+  ],
+  "accessibility": {
+    "nameRequired": true,
+    "obligations": [
+      "Name the navigation landmark with aria-label or aria-labelledby, so it is told apart from the page's other navigation.",
+      "Mark the current page's link with aria-current=\"page\"; the selected look never carries that state alone.",
+      "Keep link semantics: no tab, tablist or tabpanel roles and no arrow-key movement; Tab moves through the links in order."
+    ]
+  },
+  "bindings": {
+    "web.react": {
+      "schemaVersion": "2.0.0",
+      "lifecycle": "experimental",
+      "strategy": "direct",
+      "behavior": [
+        "TabNav is a nav element that holds a list of links in the Tabs structure and classes, so it looks like Tabs in every variant, size and orientation.",
+        "Each item is a link with its href. It navigates through the router given to MuxProvider (navigate and useHref) when there is one, and as an ordinary link otherwise.",
+        "value is the current page's item id. That link carries aria-current=\"page\" and the selected look; a value that matches no item marks no link.",
+        "The selected indicator and the hover layer slide as in Tabs when value changes, and jump under reduced motion. The overflow variant keeps its scroll arrows and scrolls the current link into view.",
+        "Before scripts run, and without them, the current link already shows the selected look.",
+        "variant is underline, pill, overflow or segment, and size sm, md or lg; another value throws a TypeError. Interactive control sizes use the shared sm, md, and lg targets; md is the default."
+      ],
+      "accessibility": [
+        "Name the navigation landmark with aria-label or aria-labelledby, so it is told apart from the page's other navigation.",
+        "Mark the current page's link with aria-current=\"page\"; the selected look never carries that state alone.",
+        "Keep link semantics: no tab, tablist or tabpanel roles and no arrow-key movement; Tab moves through the links in order."
+      ],
+      "tokenRecipe": {
+        "source": "muxui:token:default-theme",
+        "requirements": [
+          {
+            "token": "semantic.control.radius",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.control.padding-inline",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.focus.ring",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.selection.track",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.control.size-sm",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.control.size-md",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.control.size-lg",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.layout.inset-small",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.motion.state-transition",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.motion.interaction-transition",
+            "requirement": "required"
+          },
+          {
+            "token": "component.tabs.tab-foreground",
+            "requirement": "required"
+          },
+          {
+            "token": "component.tabs.vertical-list-border",
+            "requirement": "required"
+          },
+          {
+            "token": "component.tabs.selected-background",
+            "requirement": "required"
+          },
+          {
+            "token": "component.tabs.selected-foreground",
+            "requirement": "required"
+          }
+        ]
+      },
+      "runtimeProfiles": {}
+    }
+  }
+}

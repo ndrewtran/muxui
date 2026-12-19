@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:tab-nav-basic-react",
+  "kind": "example",
+  "name": "Basic React TabNav",
+  "summary": "Link to a page each with a row of tabs, the current page marked.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:tab-nav#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "generation",
+      "explanation",
+      "validation"
+    ],
+    "preference": 0
+  },
+  "complexity": "minimal",
+  "prerequisites": [],
+  "source": "catalog/components/tab-nav/examples/react/basic.tsx"
+}

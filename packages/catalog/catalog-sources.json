@@ -1911,6 +1911,22 @@
     {
       "family": "example",
       "path": "catalog/components/menu/examples/react/square-trigger.example.json"
+    },
+    {
+      "family": "component",
+      "path": "catalog/components/tab-nav/artifact.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/tab-nav/examples/react/basic.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/tab-nav/examples/react/router.example.json"
+    },
+    {
+      "family": "guide",
+      "path": "catalog/guides/tab-nav-usage.json"
     }
   ]
 }

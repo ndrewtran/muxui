@@ -229,7 +229,7 @@ test('SwitchField parts are styled through the classes Switch and the field text
   const selectedOn = new Map(stateRowsOf(styling).map((state) => [state.hook, state.selectedOn]));
   for (const name of ['disabled', 'invalid', 'hovered', 'focus-visible']) assert.deepEqual(selectedOn.get(`data-muxui-state-${name}`), ['button'], name);
   assert.deepEqual(selectedOn.get('data-muxui-state-selected'), ['button', 'thumb']);
-  assert.deepEqual(allRows(classRows).filter(({ row: candidate }) => candidate.styledThrough !== undefined).map(({ slug, row: candidate }) => `${slug}.${candidate.part}`), ['switch-field.button', 'switch-field.thumb', 'switch-field.description', 'switch-field.error']);
+  assert.deepEqual(allRows(classRows).filter(({ row: candidate }) => candidate.styledThrough !== undefined).map(({ slug, row: candidate }) => `${slug}.${candidate.part}`), ['switch-field.button', 'switch-field.thumb', 'switch-field.description', 'switch-field.error', 'tab-nav.list', 'tab-nav.link']);
 });
 
 test('class notes keep the part map\'s conditions: caller-supplied elements, composed roots, wrapper exceptions and scopes', () => {
@@ -585,7 +585,7 @@ test('status rows print the catalog row and claim nothing about who writes it', 
 // The prop an attribute reflects: its kebab-case name in camelCase (data-muxui-icon-only is iconOnly).
 const propOfAttribute = (attribute) => attribute.slice('data-muxui-'.length).replace(/-([a-z])/gu, (_, letter) => letter.toUpperCase());
 
-test('reflected rows: a prop the stylesheet selects on a hook the family\'s element carries, plus the one a companion adds', () => {
+test('reflected rows: a prop the stylesheet selects on a hook the family\'s element carries, plus the ones a companion adds', () => {
   const pairs = allRows(reflectedRowsOf).map(({ slug, row }) => `${slug}.${propOfAttribute(row.hook)}`);
   // Recounted from the derived APIs and the second reading of the stylesheet, on the family's own class and root-element hooks.
   const recount = [];
@@ -596,7 +596,8 @@ test('reflected rows: a prop the stylesheet selects on a hook the family\'s elem
       if (!attribute.startsWith('data-muxui-state-') && props.has(propOfAttribute(attribute)) && hooks.some((name) => byClass.has(name))) recount.push(`${slug}.${propOfAttribute(attribute)}`);
     }
   }
-  assert.deepEqual(pairs.filter((pair) => !recount.includes(pair)), ['icon-button.variant'], 'the one pair a companion hook adds');
+  // IconButton's variant through .muxui-button, and TabNav's size through .muxui-tabs, the Tabs root class its nav also carries.
+  assert.deepEqual(pairs.filter((pair) => !recount.includes(pair)), ['icon-button.variant', 'tab-nav.size'], 'the pairs a companion hook adds');
   assert.deepEqual(recount.filter((pair) => !pairs.includes(pair)), []);
 });
 
@@ -610,7 +611,7 @@ test('IconButton\'s variant is selected through the Button hook its root element
   const size = reflectedRowsOf(all.get('icon-button')).find(({ hook }) => hook === 'data-muxui-size');
   assert.equal(size.companion, undefined);
   // The companion must be on every observed root element: a caller-supplied root names none, and a family that is not composed has none.
-  assert.equal(allRows(reflectedRowsOf).filter(({ row }) => row.companion !== undefined).length, 1);
+  assert.equal(allRows(reflectedRowsOf).filter(({ row }) => row.companion !== undefined).length, 2, 'IconButton\'s variant and TabNav\'s size');
 });
 
 test('values and defaults come from the declared type, named references resolve, and an unresolvable one is an error', () => {

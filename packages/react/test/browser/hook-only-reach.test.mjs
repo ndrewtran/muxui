@@ -12,7 +12,7 @@ import { browserEngines, launchBrowser, pageShell, startServer } from './harness
 
 const probe = 'rgb(1, 2, 3)';
 const hookOnly = partRows.filter((row) => row.hookOnly !== undefined);
-assert.equal(hookOnly.length, 17);
+assert.equal(hookOnly.length, 18);
 
 const entry = `
 import React from 'react';

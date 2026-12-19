@@ -1,0 +1,167 @@
+{
+  "schema": "muxui-derived-api-v1",
+  "generatedFrom": "packages/react/src/supplemental/tab-nav.ts",
+  "component": "muxui:component:tab-nav",
+  "binding": "web.react",
+  "export": "TabNav",
+  "api": {
+    "props": [
+      "items",
+      "value",
+      "variant",
+      "size",
+      "orientation"
+    ],
+    "events": [],
+    "defaults": {
+      "variant": "underline",
+      "size": "md",
+      "orientation": "horizontal"
+    },
+    "propDetails": {
+      "items": {
+        "type": {
+          "kind": "array",
+          "element": {
+            "kind": "reference",
+            "name": "TabNavItem"
+          },
+          "readonly": false
+        },
+        "required": true,
+        "description": "The pages, one link each, in order."
+      },
+      "value": {
+        "type": {
+          "kind": "string"
+        },
+        "required": false,
+        "description": "The id of the current page's item. Its link carries aria-current=\"page\" and the selected look; with no match, no link does."
+      },
+      "variant": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "underline"
+            },
+            {
+              "kind": "literal",
+              "value": "pill"
+            },
+            {
+              "kind": "literal",
+              "value": "overflow"
+            },
+            {
+              "kind": "literal",
+              "value": "segment"
+            }
+          ]
+        },
+        "required": false,
+        "enum": [
+          "underline",
+          "pill",
+          "overflow",
+          "segment"
+        ],
+        "description": "The visual treatment of the list: underline, pill, overflow, or segment, as Tabs."
+      },
+      "size": {
+        "type": {
+          "kind": "reference",
+          "name": "ControlSize"
+        },
+        "required": false,
+        "enum": [
+          "sm",
+          "md",
+          "lg"
+        ],
+        "description": "The control size, sm, md, or lg."
+      },
+      "orientation": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "horizontal"
+            },
+            {
+              "kind": "literal",
+              "value": "vertical"
+            }
+          ]
+        },
+        "required": false,
+        "enum": [
+          "horizontal",
+          "vertical"
+        ],
+        "description": "The direction the links run."
+      }
+    },
+    "eventDetails": {},
+    "types": {
+      "ControlSize": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "sm"
+            },
+            {
+              "kind": "literal",
+              "value": "md"
+            },
+            {
+              "kind": "literal",
+              "value": "lg"
+            }
+          ]
+        },
+        "description": "The shared control sizes."
+      },
+      "TabNavItem": {
+        "type": {
+          "kind": "object",
+          "members": [
+            {
+              "name": "id",
+              "type": {
+                "kind": "string"
+              },
+              "required": true,
+              "readonly": false,
+              "description": "Names the item for `value`."
+            },
+            {
+              "name": "label",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": true,
+              "readonly": false,
+              "description": "The link's visible content."
+            },
+            {
+              "name": "href",
+              "type": {
+                "kind": "string"
+              },
+              "required": true,
+              "readonly": false,
+              "description": "The page the link goes to. It navigates through the router given to MuxProvider, when there is one."
+            }
+          ]
+        },
+        "description": "One page of a TabNav: its id, the visible label, and the address the link goes to."
+      }
+    }
+  }
+}
