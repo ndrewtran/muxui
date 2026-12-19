@@ -5,7 +5,7 @@ import test from 'node:test';
 import { TabsMotionFixture } from '../fixtures/tabs-motion-fixture.mjs';
 import { LABEL_TABS, TabsUnderlineLabelFixture } from '../fixtures/tabs-underline-label-fixture.mjs';
 import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
-import { readSelectedLabel, underlineLabelProblems } from './underline-label-probes.mjs';
+import { UNDERLINE_SELECTED, readSelectedLabel, underlineLabelProblems } from './underline-label-probes.mjs';
 import { assertEntersInPlace, assertFillClear, assertFollowsDirection, assertHiddenInForcedColors, assertIdle, assertJumped, assertLayerColor, assertParksWithoutFade, assertReentersFromFade, assertSkipsItem, assertTravelled, faded, travel } from './hover-layer-probes.mjs';
 
 function documentHtml() {
@@ -350,7 +350,7 @@ function labelHtml(entry) {
   return pageShell({ attributes: 'data-muxui-color-scheme="light" data-muxui-motion="full"', head: '<link rel="stylesheet" href="/generated/styles.css">', bodyAttributes: 'style="margin: 32px; background: var(--muxui-semantic-surface-canvas);"', body, entry });
 }
 
-test('an underline Tabs draws its selected label in the link colour, before and after hydration, and the filled variants keep theirs', { timeout: 120_000 }, async () => {
+test('an underline Tabs draws its selected label and indicator in one colour, before and after hydration, and the filled variants keep theirs', { timeout: 120_000 }, async () => {
   const { url, close } = await startServer({ entries: [LABEL_ENTRY.slice(1)], pages: { '/static.html': () => labelHtml(), '/hydrated.html': () => labelHtml(LABEL_ENTRY) } });
   let browser;
   try {
@@ -372,12 +372,15 @@ test('an underline Tabs draws its selected label in the link colour, before and 
         await page.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
         const at = `${mode} in the ${scheme} scheme`;
         const disabled = await readSelectedLabel(page, '#underline-disabled');
-        if (String(disabled.label) !== String(disabled.named['--muxui-semantic-content-link']) || disabled.opacity !== '0.45') {
-          problems.push(`${at}: the disabled selected label is rgb(${disabled.label}) at opacity ${disabled.opacity}, not the link colour faded once to 0.45`);
+        if (String(disabled.label) !== String(disabled.named[UNDERLINE_SELECTED]) || disabled.opacity !== '0.45') {
+          problems.push(`${at}: the disabled selected label is rgb(${disabled.label}) at opacity ${disabled.opacity}, not ${UNDERLINE_SELECTED} faded once to 0.45`);
         }
         for (const variant of ['pill', 'segment']) {
-          const { label, named } = await readSelectedLabel(page, `#${variant}`, ['--muxui-semantic-content-link', filledLabel]);
+          const fillName = '--muxui-component-tabs-selected-background';
+          const { label, indicator, named } = await readSelectedLabel(page, `#${variant}`, [filledLabel, fillName]);
           if (String(label) !== String(named[filledLabel])) problems.push(`${at}: the ${variant} selected label rgb(${label}) is not ${filledLabel} rgb(${named[filledLabel]})`);
+          // Once hydrated the moving shape is the selected fill; before, the tab paints that fill itself and has no shape.
+          if (mode === 'hydrated' && String(indicator) !== String(named[fillName])) problems.push(`${at}: the ${variant} shape rgb(${indicator}) is not ${fillName} rgb(${named[fillName]})`);
         }
       }
       await page.evaluate(() => document.documentElement.setAttribute('data-muxui-color-scheme', 'light'));

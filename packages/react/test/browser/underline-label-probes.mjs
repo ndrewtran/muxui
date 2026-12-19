@@ -1,7 +1,9 @@
 import { contrast } from './tabs-fixture.mjs';
 
-// The selected underline label, which tabs-motion.test.mjs and tab-nav.test.mjs check alike: it takes the link colour,
-// the indicator's hue at a step legible as text, at 4.5:1 on whatever fill the tab paints in each state.
+// The selected underline label, which tabs-motion.test.mjs and tab-nav.test.mjs check alike: it and the indicator take
+// the underline selected colour (the link colour by default), at 4.5:1 on whatever fill the tab paints in each state.
+
+export const UNDERLINE_SELECTED = '--muxui-component-tabs-underline-selected';
 
 const SELECTED = ':is(.muxui-tabs__tab[data-muxui-state-selected], .muxui-tabs__tab[aria-selected="true"])';
 
@@ -10,11 +12,12 @@ const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations(
   .then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
 
 /**
- * Reads the selected tab under `selector` once it settles: its label colour and the colours named by `names` (custom
+ * Reads the selected tab under `selector` once it settles: its label colour, its indicator's colour (the measured one
+ * once the motion is ready, else the CSS stand-in on the label or the tab), and the colours named by `names` (custom
  * properties, resolved beside the tab), each as an opaque pixel, its opacity, and the fill painted just inside its
  * start edge, beside the label, read from a screenshot so the hover layer and every ancestor count.
  */
-export async function readSelectedLabel(page, selector, names = ['--muxui-semantic-content-link']) {
+export async function readSelectedLabel(page, selector, names = [UNDERLINE_SELECTED]) {
   await settle(page);
   const read = await page.locator(`${selector} ${SELECTED}`).evaluate((tab, names) => {
     const swatch = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
@@ -33,8 +36,13 @@ export async function readSelectedLabel(page, selector, names = ['--muxui-semant
       return pixel(color);
     };
     const box = tab.getBoundingClientRect();
+    const label = tab.querySelector('.muxui-tabs__tab-label');
+    const motion = tab.closest('.muxui-tabs__motion');
+    const standIn = [label, tab].map((host) => getComputedStyle(host, '::after')).find((style) => style.content !== 'none' && style.content !== 'normal');
+    const indicator = motion.hasAttribute('data-muxui-tabs-ready') ? getComputedStyle(motion.querySelector('.muxui-tabs__motion-underline')) : standIn;
     return {
-      label: pixel(getComputedStyle(tab.querySelector('.muxui-tabs__tab-label')).color),
+      label: pixel(getComputedStyle(label).color),
+      indicator: indicator ? pixel(indicator.backgroundColor) : null,
       named: Object.fromEntries(names.map((name) => [name, resolve(name)])),
       opacity: getComputedStyle(tab).opacity,
       point: { x: Math.floor(box.left + 2), y: Math.floor(box.top + box.height / 2) },
@@ -85,7 +93,8 @@ export async function readInState(page, selector, state, tabKey = 'Tab') {
 
 /**
  * Checks the selected label of each underline root in `selectors`, in the light and dark schemes and each of `states`:
- * it is the link colour, at 4.5:1 on the fill. Returns the problems found, each prefixed with `where`.
+ * it is the underline selected colour, at 4.5:1 on the fill, and the indicator is the same colour. Returns the problems found, each
+ * prefixed with `where`.
  */
 export async function underlineLabelProblems(page, selectors, where, { tabKey, states = ['rest', 'hover', 'pressed', 'focus-visible'] } = {}) {
   const problems = [];
@@ -93,10 +102,11 @@ export async function underlineLabelProblems(page, selectors, where, { tabKey, s
     await page.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
     for (const selector of selectors) {
       for (const state of states) {
-        const { label, named, fill } = await readInState(page, selector, state, tabKey);
-        const link = named['--muxui-semantic-content-link'];
+        const { label, indicator, named, fill } = await readInState(page, selector, state, tabKey);
+        const expected = named[UNDERLINE_SELECTED];
         const at = `${where} ${selector} ${state} in the ${scheme} scheme`;
-        if (String(label) !== String(link)) problems.push(`${at}: label rgb(${label}) is not the link colour rgb(${link})`);
+        if (String(label) !== String(expected)) problems.push(`${at}: label rgb(${label}) is not ${UNDERLINE_SELECTED} rgb(${expected})`);
+        if (String(indicator) !== String(label)) problems.push(`${at}: indicator rgb(${indicator}) is not the label's rgb(${label})`);
         const ratio = contrast(label, fill);
         if (ratio < 4.5) problems.push(`${at}: label rgb(${label}) on fill rgb(${fill}) is ${ratio.toFixed(2)}:1`);
       }

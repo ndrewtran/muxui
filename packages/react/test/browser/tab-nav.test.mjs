@@ -86,8 +86,8 @@ for (const engine of browserEngines()) {
     // Read under reduced motion, so each fill is read settled rather than mid-transition.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const staticFills = await hoveredCurrentFills(page);
-    // The current underline link's label is the link colour at rest, hovered, pressed and keyboard-focused, as a Tabs
-    // tab's is. Read after the rings, whose Tab order starts from the top of the page.
+    // The current underline link's label and indicator are the underline selected colour at rest, hovered, pressed and
+    // keyboard-focused, as a Tabs tab's are. Read after the rings, whose Tab order starts from the top of the page.
     const tabKey = engine === 'webkit' ? 'Alt+Tab' : 'Tab';
     const labelProblems = await underlineLabelProblems(page, ['#underline', '#underline-vertical'], 'static', { tabKey });
 
