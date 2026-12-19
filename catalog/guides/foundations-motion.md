@@ -36,6 +36,6 @@ A theme that retimes a role overrides its perceived duration, for example `seman
 
 In reduced motion the roles that already collapse to Instant (state, dismiss, modal, modal-dismiss) also zero their compiled settle duration and use a `linear` curve. The interaction, reveal, and content-resize roles keep their authored values in the reduced token block, as before.
 
-The generated theme resolves the requested motion mode and the browser controller respects the user's reduced-motion preference. Keep focus, state, progress, and content changes understandable when movement is shortened or removed.
+The reduced tokens apply under the system setting (`prefers-reduced-motion: reduce`) and inside a `data-muxui-motion="reduced"` scope, the same inputs Mux UI's own animations read, so CSS that reads the motion tokens needs no media query of its own for the roles the reduced set changes. Nothing turns motion back on: `data-muxui-motion="full"` overrides neither the system setting nor a reduced scope around it. The reveal example above keeps its media query because the reveal role keeps its authored timing in the reduced set. Keep focus, state, progress, and content changes understandable when movement is shortened or removed.
 
 Common mistake: using an indeterminate loop to demonstrate a token, assigning a slow content duration to a small control, or flattening all reduced motion to zero. Choose the motion role by purpose, keep replays finite, and preserve the documented reduced behavior.
