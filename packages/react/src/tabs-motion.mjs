@@ -54,9 +54,17 @@ function readTarget(root, host, orientation, variant) {
       label: selected.label,
     };
   }
+  // The mark sits on the current tab's own line, so a row that wraps marks the right one: on the list's border when that
+  // line is the last (as in a row that does not wrap), otherwise on the tab's own edge, where the static mark is drawn.
+  const tabRect = selected.tab.getBoundingClientRect();
+  const tabRects = Array.from(list.querySelectorAll(TAB_SELECTOR), (tab) => tab.getBoundingClientRect()).filter(({ width, height }) => width && height);
   if (vertical) {
+    const lastColumn = rtl
+      ? tabRect.left <= Math.min(...tabRects.map(({ left }) => left)) + 1
+      : tabRect.right >= Math.max(...tabRects.map(({ right }) => right)) - 1;
+    const edge = rtl ? (lastColumn ? listRect.left : tabRect.left - 2) : (lastColumn ? listRect.right - 2 : tabRect.right);
     return {
-      left: (rtl ? listRect.left : listRect.right - 2) - hostRect.left,
+      left: edge - hostRect.left,
       top: targetRect.top - hostRect.top,
       width: 2,
       height: targetRect.height,
@@ -64,9 +72,10 @@ function readTarget(root, host, orientation, variant) {
       label: selected.label,
     };
   }
+  const lastLine = tabRect.bottom >= Math.max(...tabRects.map(({ bottom }) => bottom)) - 1;
   return {
     left: targetRect.left - hostRect.left,
-    top: listRect.bottom - hostRect.top - 2,
+    top: (lastLine ? listRect.bottom - 2 : tabRect.bottom) - hostRect.top,
     width: targetRect.width,
     height: 2,
     tab: selected.tab,
@@ -325,6 +334,9 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       if (!active) return;
       measureOverflow();
       const next = readTarget(root, host, orientation, variant);
+      // A list hidden for a moment (display: none while a route loads) keeps its last measured target and stays ready,
+      // so once it shows again the indicator slides from there to the tab selected meanwhile.
+      if (!next && indicator && targetRef.current && !listMeasurable(root, host)) return;
       if (!next || !indicator) {
         targetRef.current = null;
         stopIndicatorAnimation();
@@ -356,12 +368,16 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
         observedLabelRef.current = next.label;
       }
       if (variant !== 'underline' && (changed || forceRefresh)) refreshForeground(foreground, list, host);
-      if (!changed && readyRef.current && !forceRefresh) return;
+      // A refresh that finds the same target leaves a running slide to reach it; several observers report one reveal.
+      if (!changed && readyRef.current && (!forceRefresh || indicatorAnimationRef.current)) return;
 
       indicatorRadius = getComputedStyle(indicator).borderTopLeftRadius;
       const from = readGeometry(indicator, previous ?? next);
       stopIndicatorAnimation();
-      const transition = !immediate && previous && changed && !reducedRef.current
+      // A layout sync places the indicator at once, unless the selected tab itself changed since the last measure, as
+      // when the selection moved while the list was hidden.
+      const moved = Boolean(previous) && previous.tab !== next.tab;
+      const transition = (!immediate || moved) && previous && changed && !reducedRef.current
         ? resolvedMotionSpring(indicator, next.tab, 'state', 'interaction')
         : null;
       if (!transition) {
