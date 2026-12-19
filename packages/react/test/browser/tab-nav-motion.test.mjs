@@ -41,6 +41,22 @@ for (const engine of browserEngines()) {
       assert.deepEqual(await scrollOf(page, id), before, `${id}: the first reveal was immediate, not animated`);
     }
 
+    // A row that wraps marks the current link's own line, not the list's last one; the static mark sits there too.
+    const wrapped = await page.evaluate(() => {
+      const root = document.getElementById('wrapped');
+      const box = (node) => { const rect = node.getBoundingClientRect(); return { left: rect.left, top: rect.top, bottom: rect.bottom, width: rect.width }; };
+      const link = root.querySelector('[aria-current="page"]');
+      return {
+        tops: [...new Set([...root.querySelectorAll('.muxui-tab-nav__link')].map((node) => Math.round(node.getBoundingClientRect().top)))],
+        link: box(link), label: box(link.querySelector('.muxui-tabs__tab-label')), list: box(root.querySelector('.muxui-tabs__list')),
+        mark: box(root.querySelector('.muxui-tabs__motion-underline')), opacity: getComputedStyle(root.querySelector('.muxui-tabs__motion-underline')).opacity,
+      };
+    });
+    assert.ok(wrapped.tops.length > 1 && Math.round(wrapped.link.top) === Math.min(...wrapped.tops), 'wrapped: the row wraps and the current link is on its first line');
+    assert.equal(wrapped.opacity, '1');
+    assert.ok(Math.abs(wrapped.mark.top - wrapped.link.bottom) < 1 && wrapped.mark.bottom < wrapped.list.bottom - 8, `wrapped: the mark sits under the current link's line (${wrapped.mark.top} vs ${wrapped.link.bottom})`);
+    assert.ok(Math.abs(wrapped.mark.left - wrapped.label.left) < 1 && Math.abs(wrapped.mark.width - wrapped.label.width) < 1, 'wrapped: the mark spans the current label');
+
     // Hover: one layer follows the pointer between links, under underline and on a rail.
     await setStateDuration(page, '160ms');
     for (const id of ['underline', 'segment']) {
@@ -58,6 +74,36 @@ for (const engine of browserEngines()) {
     assertSlid(await slide(page, 'segment-vertical', 'closed', 'top', false), 'Closed', 'vertical segment');
     assertSlid(await slide(page, 'pill-vertical', 'closed', 'top', false), 'Closed', 'vertical pill');
     assertSlid(await slide(page, 'overflow-vertical', 'six', 'top', false), 'Six', 'vertical overflow');
+
+    // Hidden for a moment, as while a route loads, the list keeps its last measured mark: a value changed meanwhile
+    // slides from there once the list shows again.
+    const hidden = await page.evaluate(async () => {
+      const root = document.getElementById('underline');
+      const wrapper = document.querySelector('[data-wrapper="underline"]');
+      const indicator = root.querySelector('.muxui-tabs__motion-underline');
+      const host = root.querySelector('.muxui-tabs__motion');
+      const at = (node) => node.getBoundingClientRect().left - host.getBoundingClientRect().left;
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const start = at(indicator);
+      wrapper.style.display = 'none';
+      await frame();
+      window.__tabNavSet('underline', 'assigned');
+      await frame();
+      await frame();
+      const readyWhileHidden = host.hasAttribute('data-muxui-tabs-ready');
+      wrapper.style.display = '';
+      const samples = [];
+      const deadline = performance.now() + 4000;
+      while (performance.now() < deadline) {
+        await frame();
+        const end = at(root.querySelector('[aria-current="page"] .muxui-tabs__tab-label'));
+        samples.push({ at: at(indicator), end, current: root.querySelector('[aria-current="page"]').textContent });
+        if (samples.length > 2 && samples.slice(-2).every((sample) => Math.abs(sample.at - end) < 0.5)) break;
+      }
+      return { start, samples, readyWhileHidden };
+    });
+    assert.equal(hidden.readyWhileHidden, true, 'hidden: the motion stays ready with its last mark');
+    assertSlid(hidden, 'Assigned to me', 'shown again after a value changed while hidden');
 
     // A later reveal scrolls the new current link into view, across and down.
     for (const [id, vertical] of [['overflow', false], ['overflow-vertical', true]]) {

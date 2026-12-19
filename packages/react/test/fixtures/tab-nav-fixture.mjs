@@ -26,6 +26,8 @@ export const ROUTED = [
   { id: 'pill-vertical', variant: 'pill', orientation: 'vertical', items: routes('pill-vertical'), value: 'open' },
   { id: 'overflow-vertical', variant: 'overflow', orientation: 'vertical', items: many('overflow-vertical'), value: 'eight', style: { blockSize: '12rem' } },
   { id: 'rtl', variant: 'underline', orientation: 'horizontal', items: routes('rtl'), value: 'assigned', dir: 'rtl' },
+  // A narrow row whose list the page lets wrap (tab-nav-support.mjs), with the current link on the first of its lines.
+  { id: 'wrapped', variant: 'underline', orientation: 'horizontal', items: [...routes('wrapped'), { id: 'archived', label: 'Archived', href: '/wrapped/queue/archived' }], value: 'open', style: { inlineSize: '240px' }, className: 'tab-nav-wrapped' },
 ];
 /** Every TabNav on the page: the routed ones and the plain one. */
 export const TAB_NAV_COUNT = ROUTED.length + 1;
@@ -48,8 +50,8 @@ export function TabNavFixture() {
   };
   return h('main', { style: { display: 'grid', gap: '24px', justifyItems: 'start' } },
     h(MuxProvider, { navigate, useHref: (href) => `/app${href}` },
-      ROUTED.map(({ id, variant, orientation, style, dir }) => h('div', { key: id, dir },
-        h(TabNav, { id, 'aria-label': `${id} sections`, variant, orientation, items: itemsById[id], value: values[id], style })))),
+      ROUTED.map(({ id, variant, orientation, style, dir, className }) => h('div', { key: id, dir, 'data-wrapper': id },
+        h(TabNav, { id, 'aria-label': `${id} sections`, variant, orientation, items: itemsById[id], value: values[id], style, className })))),
     // No provider: an ordinary link.
     h(TabNav, { id: 'plain', 'aria-label': 'Plain sections', items: plain, value: 'open' }));
 }

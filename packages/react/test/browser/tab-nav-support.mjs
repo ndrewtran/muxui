@@ -12,7 +12,7 @@ const STATE_DURATIONS = ['--muxui-semantic-motion-state-duration', '--muxui-sema
 
 function documentHtml(entry) {
   const body = renderToString(React.createElement('div', { id: 'root' }, React.createElement(TabNavFixture)));
-  return pageShell({ attributes: 'data-muxui-color-scheme="light" data-muxui-motion="full"', head: '<link rel="stylesheet" href="/generated/styles.css">', bodyAttributes: 'style="margin: 32px; background: var(--muxui-semantic-surface-canvas); color: var(--muxui-semantic-content-strong);"', body, entry });
+  return pageShell({ attributes: 'data-muxui-color-scheme="light" data-muxui-motion="full"', head: '<link rel="stylesheet" href="/generated/styles.css"><style>.tab-nav-wrapped .muxui-tabs__list { flex-wrap: wrap; }</style>', bodyAttributes: 'style="margin: 32px; background: var(--muxui-semantic-surface-canvas); color: var(--muxui-semantic-content-strong);"', body, entry });
 }
 
 /** Starts the server and the browser, runs `body` with a fresh page and the page errors, and closes both. */
@@ -125,3 +125,25 @@ export const currentInView = (page, id, vertical = false) => page.evaluate(({ id
     ? link.top >= viewport.top - 1 && link.bottom <= viewport.bottom + 1
     : link.left >= viewport.left - 1 && link.right <= viewport.right + 1;
 }, { id, vertical });
+
+/** A computed colour as [r, g, b, a] on 0–255 channels: rgb(), rgba() or color(srgb …), the forms engines report. */
+export function parseColor(text) {
+  const srgb = text.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u);
+  if (srgb) return [Number(srgb[1]) * 255, Number(srgb[2]) * 255, Number(srgb[3]) * 255, srgb[4] === undefined ? 1 : Number(srgb[4])];
+  const rgb = text.match(/^rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:[,/] ?([\d.]+))?\)$/u);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4])];
+  throw new Error(`unparsed colour ${text}`);
+}
+
+/** `top` painted over the opaque `bottom`. */
+export const composite = (top, bottom) => [0, 1, 2].map((index) => top[index] * top[3] + bottom[index] * (1 - top[3])).concat(1);
+
+/** The WCAG contrast ratio of two opaque colours. */
+export function contrast(first, second) {
+  const luminance = ([r, g, b]) => [r, g, b]
+    .map((channel) => channel / 255)
+    .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  const [high, low] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (high + 0.05) / (low + 0.05);
+}

@@ -213,6 +213,8 @@ test('Tabs Motion tracks label geometry across controlled, RTL, vertical, resize
     assert.ok(Date.now() - systemReducedStarted < 300, 'system reduced mode settles the active indicator immediately');
     await page.waitForFunction(() => document.querySelector('#primary-tabs .muxui-tabs__hover')?.hasAttribute('data-muxui-hover-reduced'));
     assertJumped(await travel(hover, 0, 1), 'system reduced underline hover');
+    // A tab's colour and fill, and the hover layer's fade, change at once too.
+    assert.deepEqual(await page.evaluate(() => ['[role="tab"]', '.muxui-tabs__hover'].map((selector) => getComputedStyle(document.querySelector(`#primary-tabs ${selector}`)).transitionDuration.split(', ').every((duration) => duration === '0s'))), [true, true], 'system reduced: no transition on a tab or the hover layer');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => !document.querySelector('#primary-tabs .muxui-tabs__hover')?.hasAttribute('data-muxui-hover-reduced'));
 
@@ -232,6 +234,28 @@ test('Tabs Motion tracks label geometry across controlled, RTL, vertical, resize
       const [a, b] = [indicator.getBoundingClientRect(), label.getBoundingClientRect()];
       return Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1;
     });
+
+    // A narrow list a page lets wrap: the underline marks the selected tab's own line, the first, not the list's last.
+    await page.evaluate(() => {
+      const tabs = document.getElementById('primary-tabs');
+      tabs.style.inlineSize = '200px';
+      tabs.querySelector('.muxui-tabs__list').style.flexWrap = 'wrap';
+    });
+    await page.waitForFunction(() => {
+      const tabs = document.getElementById('primary-tabs');
+      const tops = new Set([...tabs.querySelectorAll('[role="tab"]')].map((tab) => Math.round(tab.getBoundingClientRect().top)));
+      const selected = tabs.querySelector('[role="tab"][aria-selected="true"]').getBoundingClientRect();
+      const mark = tabs.querySelector('.muxui-tabs__motion-underline').getBoundingClientRect();
+      const list = tabs.querySelector('[role="tablist"]').getBoundingClientRect();
+      return tops.size > 1 && Math.round(selected.top) === Math.min(...tops)
+        && Math.abs(mark.top - selected.bottom) < 1 && mark.bottom < list.bottom - 8;
+    }, undefined, { timeout: 3000 });
+    await page.evaluate(() => {
+      const tabs = document.getElementById('primary-tabs');
+      tabs.style.removeProperty('inline-size');
+      tabs.querySelector('.muxui-tabs__list').style.removeProperty('flex-wrap');
+    });
+
     await page.evaluate(() => {
       document.documentElement.style.removeProperty('--muxui-semantic-motion-state-duration');
       document.documentElement.style.removeProperty('--muxui-semantic-motion-state-transition-duration');

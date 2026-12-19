@@ -1,7 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines } from './harness.mjs';
-import { focusRingColors, focusedRing, openHydrated, withTabNavPage } from './tab-nav-support.mjs';
+import { composite, contrast, focusRingColors, focusedRing, openHydrated, parseColor, withTabNavPage } from './tab-nav-support.mjs';
+
+/** Hovers each rail's current link in light and dark, and reads the fill and text it paints: its own fill before hydration, its wash over the moving shape after. */
+async function hoveredCurrentFills(page) {
+  const fills = {};
+  for (const scheme of ['light', 'dark']) {
+    await page.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
+    for (const id of ['segment', 'pill', 'overflow']) {
+      const link = page.locator(`#${id} .muxui-tab-nav__link[aria-current="page"]`);
+      await link.hover();
+      await page.waitForFunction((selector) => document.querySelector(selector).matches(':hover'), `#${id} .muxui-tab-nav__link[aria-current="page"]`);
+      fills[`${scheme} ${id}`] = await link.evaluate((node) => {
+        const ready = node.closest('.muxui-tabs__motion').hasAttribute('data-muxui-tabs-ready');
+        const style = getComputedStyle(node);
+        const shape = node.closest('.muxui-tabs__motion').querySelector('.muxui-tabs__motion-underline');
+        return { ready, transition: style.transitionDuration, background: style.backgroundColor, color: style.color, shape: ready ? getComputedStyle(shape).backgroundColor : null };
+      });
+    }
+    await page.mouse.move(0, 0);
+  }
+  await page.evaluate(() => document.documentElement.setAttribute('data-muxui-color-scheme', 'light'));
+  return fills;
+}
 
 // TabNav's markup, first paint, focus and routing; its motion is in tab-nav-motion.test.mjs.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
@@ -59,8 +81,25 @@ for (const engine of browserEngines()) {
     // Without scripts, keyboard focus on the current link draws the same ring as once hydrated.
     const staticRings = await ringsAlongTabOrder(page, engine);
     assertRings(staticRings, 'static');
+    // Hovered without scripts, the current rail link keeps a selected fill: the one its hover wash makes over the shape once hydrated.
+    // Read under reduced motion, so each fill is read settled rather than mid-transition.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const staticFills = await hoveredCurrentFills(page);
 
     await openHydrated(page, url);
+    // Reduced motion: a link's colour and fill, and the hover layer's fade, change at once.
+    assert.deepEqual(await page.evaluate(() => ['.muxui-tab-nav__link', '.muxui-tabs__hover'].map((selector) => getComputedStyle(document.querySelector(`#segment ${selector}`)).transitionDuration.split(', ').every((duration) => duration === '0s'))), [true, true], 'reduced motion: no transition on a link or the hover layer');
+    const hydratedFills = await hoveredCurrentFills(page);
+    for (const [key, hydrated] of Object.entries(hydratedFills)) {
+      const still = staticFills[key];
+      assert.equal(still.ready, false, `${key}: read before hydration`);
+      const expected = composite(parseColor(hydrated.background), parseColor(hydrated.shape));
+      const actual = parseColor(still.background);
+      assert.ok(actual[3] === 1 && expected.every((channel, index) => Math.abs(channel - actual[index]) <= 1.5), `${key}: the static hovered fill ${still.background} is the hydrated one (${expected.map(Math.round)})`);
+      assert.ok(contrast(parseColor(still.color), actual) >= 4.5, `${key}: the static hovered text keeps 4.5:1`);
+    }
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('#segment .muxui-tab-nav__link')).transitionDuration.split(', ').some((duration) => duration !== '0s')), 'with motion, a link transitions');
     await page.evaluate(() => { window.__kept = true; });
 
     // Semantics: a named landmark of links, each href through MuxProvider's useHref, one current, no tab roles.
