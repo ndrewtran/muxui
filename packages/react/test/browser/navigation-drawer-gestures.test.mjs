@@ -8,7 +8,8 @@ import { DRAWERS, drag, readDrawer, withDrawers } from './navigation-drawer-fixt
 // Cross-engine proof for what a press does in and around the Sidebar and HeaderNav phone drawers: a tap on the scrim
 // closes the drawer and a drag there does not; controls with their own drags keep them; a press that wobbles or moves
 // away from the edge stays a click, while the click after a real drag is the drag's; a flick closes; Escape mid-drag
-// closes from where the drawer is held; an overflowing HeaderNav keeps its close row, and its drag, in view; and, in
+// closes from where the drawer is held; an overflowing HeaderNav keeps its close row, and its drag, in view; a sideways
+// scroller is marked even when it appears while the drawer is open, and the navigation list never is; and, in
 // Chromium, a touch drag closes the drawer while a vertical touch move scrolls it.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
