@@ -1549,12 +1549,14 @@
   padding-inline: var(--muxui-semantic-layout-inset-small);
 }
 
-.muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__tab,
-.muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__tab {
+/* The leading root class outranks the base focus rule's option radius, so a focused filled tab keeps its own corners,
+   which its inset focus outline follows. An underline tab keeps that focus radius. */
+.muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__tab,
+.muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__tab {
   border-radius: var(--muxui-semantic-shape-pill-radius);
 }
 
-.muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__tab {
+.muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__tab {
   flex: 0 0 auto;
   border-radius: var(--muxui-tabs-segment-radius);
 }
@@ -2434,6 +2436,12 @@
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__list {
   flex-direction: column;
   border-bottom: none;
+}
+
+/* Only an underline list draws the vertical end border its mark sits on; a filled rail (pill, segment or overflow) has
+   none in either orientation. The motion wrapper carries both attributes, for Tabs and TabNav, and the child combinator
+   keeps a Tabs nested in a panel out of it. */
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='underline'] > .muxui-tabs__list {
   border-inline-end: 2px solid var(--muxui-component-tabs-vertical-list-border);
 }
 
