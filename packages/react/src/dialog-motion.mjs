@@ -16,14 +16,14 @@ const MODAL_SCALE_VARIABLE = '--muxui-modal-scale';
 const SHEET_DRAGGING_ATTRIBUTE = 'data-muxui-state-dragging';
 // How far the visible viewport is scrolled down the layout viewport, which the stylesheet adds to its height.
 const SHEET_VIEWPORT_TOP_VARIABLE = '--muxui-dialog-viewport-top';
-// A drag dismisses a sheet when the pointer is released further down than the smaller of this distance and this share
-// of the sheet's height from where it was pressed, or when it is flung down at least the flick distance at the flick
-// speed or faster, in CSS pixels a second over the last 100 ms of the drag.
-const SHEET_DISMISS_DISTANCE = 96;
-const SHEET_DISMISS_SHARE = 0.5;
-const SHEET_FLICK_DISTANCE = 16;
-const SHEET_FLICK_SPEED = 800;
-const SHEET_SPEED_WINDOW = 100;
+// A drag dismisses a panel when the pointer is released further towards its edge than the smaller of this distance and
+// this share of the panel's size along the drag from where it was pressed, or when it is flung that way at least the
+// flick distance at the flick speed or faster, in CSS pixels a second over the last 100 ms of the drag.
+const DRAG_DISMISS_DISTANCE = 96;
+const DRAG_DISMISS_SHARE = 0.5;
+const DRAG_FLICK_DISTANCE = 16;
+const DRAG_FLICK_SPEED = 800;
+const DRAG_SPEED_WINDOW = 100;
 // A drag starts on the grip or the title; a control inside the title keeps its own press.
 const SHEET_DRAG_ZONES = '.muxui-dialog__grip, .muxui-dialog__title';
 const SHEET_OWN_PRESS = 'a[href], area[href], button, input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])';
@@ -251,12 +251,26 @@ function sheetHiddenY(node, y) {
   return Math.max(rect.height, bottom - (rect.top - y));
 }
 
-// The pointer's speed down the screen over the samples, in pixels a second; none without elapsed time.
-function sheetSpeed(samples) {
+/**
+ * Adds a drag's pointer position along its axis to `samples`, keeping only the last 100 ms (and at least two samples)
+ * for the release's speed. The sheet and the navigation drawers share this and dragDismisses.
+ */
+export function trackDrag(samples, time, position) {
+  samples.push({ time, position });
+  while (samples.length > 2 && time - samples[0].time > DRAG_SPEED_WINDOW) samples.shift();
+}
+
+/**
+ * Whether a released drag dismisses its panel: `distance` is the pointer's travel towards the panel's edge from where it
+ * was pressed, `size` the panel's size along the drag, and `samples` positions from trackDrag that grow towards the edge.
+ */
+export function dragDismisses(samples, distance, size) {
   const first = samples[0];
   const last = samples[samples.length - 1];
   const elapsed = last.time - first.time;
-  return elapsed > 0 ? ((last.y - first.y) / elapsed) * 1000 : 0;
+  const speed = elapsed > 0 ? ((last.position - first.position) / elapsed) * 1000 : 0;
+  return distance >= Math.min(DRAG_DISMISS_DISTANCE, size * DRAG_DISMISS_SHARE)
+    || (distance >= DRAG_FLICK_DISTANCE && speed >= DRAG_FLICK_SPEED);
 }
 
 /**
@@ -351,10 +365,7 @@ function createSheetMotion(node, host, optionsRef) {
     if (node.hasPointerCapture?.(pointerId)) node.releasePointerCapture(pointerId);
   };
   const canDrag = () => open && !exiting && !reduced && Boolean(optionsRef.current.draggable);
-  const track = (event) => {
-    drag.samples.push({ time: event.timeStamp, y: event.clientY });
-    while (drag.samples.length > 2 && event.timeStamp - drag.samples[0].time > SHEET_SPEED_WINDOW) drag.samples.shift();
-  };
+  const track = (event) => trackDrag(drag.samples, event.timeStamp, event.clientY);
 
   // A drag that ends without a release, such as one whose release never arrived because the mouse button was let go
   // outside the window, returns to rest.
@@ -371,7 +382,7 @@ function createSheetMotion(node, host, optionsRef) {
     event.preventDefault();
     cancelSettle();
     stop();
-    drag = { pointerId: event.pointerId, startY: event.clientY, origin: y ?? 0, scrollTop: node.scrollTop, samples: [{ time: event.timeStamp, y: event.clientY }] };
+    drag = { pointerId: event.pointerId, startY: event.clientY, origin: y ?? 0, scrollTop: node.scrollTop, samples: [{ time: event.timeStamp, position: event.clientY }] };
     node.setAttribute(SHEET_DRAGGING_ATTRIBUTE, '');
     try {
       node.setPointerCapture(event.pointerId);
@@ -395,14 +406,11 @@ function createSheetMotion(node, host, optionsRef) {
   const onPointerUp = (event) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
     track(event);
-    const speed = sheetSpeed(drag.samples);
+    const { samples } = drag;
     // The pointer's own travel, not the sheet's place: a press while the sheet slides in starts below rest.
     const distance = event.clientY - drag.startY;
     endDrag();
-    const height = node.getBoundingClientRect().height;
-    const dismiss = distance >= Math.min(SHEET_DISMISS_DISTANCE, height * SHEET_DISMISS_SHARE)
-      || (distance >= SHEET_FLICK_DISTANCE && speed >= SHEET_FLICK_SPEED);
-    if (!dismiss) {
+    if (!dragDismisses(samples, distance, node.getBoundingClientRect().height)) {
       move(false);
       return;
     }
