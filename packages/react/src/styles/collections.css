@@ -1549,15 +1549,24 @@
   padding-inline: var(--muxui-semantic-layout-inset-small);
 }
 
-/* The leading root class outranks the base focus rule's option radius, so a focused filled tab keeps its own corners,
-   which its inset focus outline follows. An underline tab keeps that focus radius. */
-.muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__tab,
-.muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__tab {
+.muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__tab,
+.muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__tab {
   border-radius: var(--muxui-semantic-shape-pill-radius);
 }
 
-.muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__tab {
+.muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__tab {
   flex: 0 0 auto;
+  border-radius: var(--muxui-tabs-segment-radius);
+}
+
+/* A focused filled tab keeps its own corners, which its inset focus outline follows, over the base focus rule's option
+   radius; only that state is raised, so a radius set on a resting tab still applies. An underline tab keeps the option
+   radius on focus. */
+.muxui-tabs .muxui-tabs__motion:is([data-muxui-tabs-variant='pill'], [data-muxui-tabs-variant='overflow']) .muxui-tabs__tab:focus-visible {
+  border-radius: var(--muxui-semantic-shape-pill-radius);
+}
+
+.muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__tab:focus-visible {
   border-radius: var(--muxui-tabs-segment-radius);
 }
 
