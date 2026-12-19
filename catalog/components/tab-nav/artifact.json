@@ -72,6 +72,10 @@
             "requirement": "required"
           },
           {
+            "token": "semantic.content.link",
+            "requirement": "required"
+          },
+          {
             "token": "semantic.control.size-sm",
             "requirement": "required"
           },

@@ -1603,6 +1603,16 @@
   outline-offset: 2px;
 }
 
+/* An underline tab has no fill, so its selected label takes the indicator's hue in every state, measured or not, as
+   the link colour: the step of that hue that stays legible as text on the tab's hover fills, where the indicator's own
+   step does not in every theme. The disabled fade still applies over it. The leading root class outranks a dark
+   scheme's scoped Link colours on a Link that carries the tab class. Forced colours keep the Highlight pair below. */
+@media (forced-colors: none) {
+  .muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='underline'] .muxui-tabs__tab:is([data-muxui-state-selected], [aria-selected='true']) {
+    color: var(--muxui-semantic-content-link);
+  }
+}
+
 /* The selected state is also visible before hydration measures the shape. */
 .muxui-tabs__motion:not([data-muxui-tabs-ready]):not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] {
   background: var(--muxui-component-tabs-selected-background);
