@@ -1058,6 +1058,24 @@
   background-color: var(--muxui-semantic-color-neutral-20);
 }
 
+/* A submenu's item ends with a chevron the size of the check mark, after any shortcut, which then takes the free space.
+   Like the check mark it draws in the item's colour, so it follows focus, a disabled item's fade, once, and forced colours.
+   It points to the inline end, where the submenu opens, so right to left it turns to the left, as the Tree's toggle does. */
+.muxui-menu__item-chevron {
+  flex-shrink: 0;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin-inline-start: auto;
+}
+
+.muxui-menu__shortcut ~ .muxui-menu__item-chevron {
+  margin-inline-start: 0;
+}
+
+.muxui-menu__item-chevron:dir(rtl) {
+  transform: rotate(180deg);
+}
+
 .muxui-menu__item[data-muxui-state-disabled] .muxui-menu__shortcut {
   color: inherit;
 }
