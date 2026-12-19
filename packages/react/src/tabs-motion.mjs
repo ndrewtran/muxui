@@ -310,6 +310,43 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     };
     scrollByRef.current = scrollBy;
 
+    // An arrow pressed until its end is reached hides under the pointer, and would leave the next click or tap on the tab
+    // beneath, which selects it, or in TabNav navigates away. So that arrow, disabled, stays an invisible hit target that
+    // takes no click (data-muxui-tabs-guard-before or -after) until the pointer leaves it or presses elsewhere. A mouse
+    // resting on it keeps the guard until it moves off; after a tap, with no pointer left there, it lapses after 500ms.
+    // An end reached by the keyboard, a wheel or a reveal leaves no guard.
+    const doc = root.ownerDocument;
+    const pointer = { x: Number.NaN, y: Number.NaN, mouse: false, pressed: null };
+    const guards = {};
+    const edgeOf = (end) => root.querySelector(`:scope > ${EDGE_SELECTOR[end]}`);
+    const over = (end, x, y) => {
+      const rect = edgeOf(end)?.getBoundingClientRect();
+      return Boolean(rect) && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    };
+    const onGuardPointer = (event) => {
+      for (const end of Object.keys(guards)) if (!over(end, event.clientX, event.clientY)) liftGuard(end);
+    };
+    const liftGuard = (end) => {
+      if (!(end in guards)) return;
+      clearTimeout(guards[end]);
+      delete guards[end];
+      root.removeAttribute(`data-muxui-tabs-guard-${end}`);
+      if (Object.keys(guards).length) return;
+      doc.removeEventListener('pointermove', onGuardPointer, true);
+      doc.removeEventListener('pointerdown', onGuardPointer, true);
+    };
+    const guardEnd = (end) => {
+      if (end in guards || pointer.pressed !== end || !edgeOf(end)) return;
+      guards[end] = pointer.mouse && over(end, pointer.x, pointer.y) ? undefined : setTimeout(() => liftGuard(end), 500);
+      root.setAttribute(`data-muxui-tabs-guard-${end}`, '');
+      doc.addEventListener('pointermove', onGuardPointer, true);
+      doc.addEventListener('pointerdown', onGuardPointer, true);
+    };
+    const onPointerTrack = (event) => {
+      Object.assign(pointer, { x: event.clientX, y: event.clientY, mouse: event.pointerType === 'mouse' });
+      if (event.type === 'pointerdown') pointer.pressed = ['before', 'after'].find((end) => event.target instanceof Node && edgeOf(end)?.contains(event.target)) ?? null;
+    };
+
     const measureOverflow = () => {
       if (!viewport) return;
       const nextDirection = list && getComputedStyle(list).direction === 'rtl' ? 'rtl' : 'ltr';
@@ -334,6 +371,10 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       const focused = ['before', 'after'].find((end) => root.ownerDocument.activeElement === root.querySelector(`:scope > ${EDGE_SELECTOR[end]}`));
       const other = focused === 'before' ? 'after' : 'before';
       if (focused && !next[focused] && next.overflow && next[other]) pendingFocusRef.current = other;
+      for (const end of ['before', 'after']) {
+        if (!next.overflow || next[end]) liftGuard(end);
+        else if (edgesRef.current.overflow && edgesRef.current[end]) guardEnd(end);
+      }
       root.setAttribute('data-muxui-tabs-direction', nextDirection);
       if (!sameEdges(edgesRef.current, next)) {
         edgesRef.current = next;
@@ -475,6 +516,8 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
     viewport?.addEventListener('wheel', onWheel, { passive: true });
     viewport?.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('resize', onResize);
+    root.addEventListener('pointermove', onPointerTrack, { passive: true });
+    root.addEventListener('pointerdown', onPointerTrack, { passive: true, capture: true });
     sync(true, true, true);
     // The layer rides under the selected shape, so it crosses the selected tab on its way between tabs.
     const stopHover = hoverLayer
@@ -497,6 +540,10 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       viewport?.removeEventListener('wheel', onWheel);
       viewport?.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('resize', onResize);
+      root.removeEventListener('pointermove', onPointerTrack);
+      root.removeEventListener('pointerdown', onPointerTrack, { capture: true });
+      liftGuard('before');
+      liftGuard('after');
       root.removeAttribute('data-muxui-tabs-reduced');
       root.removeAttribute('data-muxui-tabs-overflow');
       root.removeAttribute('data-muxui-tabs-scroll-before');

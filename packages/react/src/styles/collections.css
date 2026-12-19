@@ -1849,6 +1849,16 @@
   visibility: hidden;
 }
 
+/* An arrow that has just hidden under the pointer stays an invisible, disabled hit target, so the next click there does
+   not reach the tab beneath it (see the guard in tabs-motion.mjs). */
+.muxui-tabs__motion[data-muxui-tabs-guard-before] > :is(.muxui-tabs__motion-edge--left, .muxui-tabs__motion-edge--before),
+.muxui-tabs__motion[data-muxui-tabs-guard-after] > :is(.muxui-tabs__motion-edge--right, .muxui-tabs__motion-edge--after) {
+  visibility: visible;
+  opacity: 0;
+  cursor: default;
+  pointer-events: auto;
+}
+
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion-overflow-viewport {
   block-size: 100%;
   max-block-size: 100%;
