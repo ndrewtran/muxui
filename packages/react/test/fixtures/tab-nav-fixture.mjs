@@ -8,27 +8,35 @@ const pages = [
   { id: 'assigned', label: 'Assigned to me', href: '/queue/assigned' },
   { id: 'closed', label: 'Closed', href: '/queue/closed' },
 ];
-const many = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'].map((label) => ({ id: label.toLowerCase(), label, href: `/many/${label.toLowerCase()}` }));
+const many = (id) => ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'].map((label) => ({ id: label.toLowerCase(), label, href: `/${id}/many/${label.toLowerCase()}` }));
 const plain = pages.map((page) => ({ ...page, href: `#plain-${page.id}` }));
 
-// Each routed TabNav, by id: its variant, orientation, items and first current item. The routed ones share one
-// MuxProvider whose navigate records the href and moves that TabNav's value, as a router would. Each has its own
-// addresses, so a navigation moves only the TabNav that holds the link.
+// Each routed TabNav, by id: its variant, orientation, items, first current item and the style of its nav. The routed
+// ones share one MuxProvider whose navigate records the href and moves that TabNav's value, as a router would, and whose
+// useHref prefixes every rendered href with /app. Each has its own addresses, so a navigation moves only the TabNav that
+// holds the link. The rtl one sits in a right-to-left block.
 const routes = (id) => pages.map((page) => ({ ...page, href: `/${id}${page.href}` }));
-const ROUTED = [
+export const ROUTED = [
   { id: 'underline', variant: 'underline', orientation: 'horizontal', items: routes('underline'), value: 'open' },
   { id: 'segment', variant: 'segment', orientation: 'horizontal', items: routes('segment'), value: 'open' },
   { id: 'pill', variant: 'pill', orientation: 'horizontal', items: routes('pill'), value: 'open' },
+  { id: 'overflow', variant: 'overflow', orientation: 'horizontal', items: many('overflow'), value: 'eight', style: { inlineSize: '240px' } },
   { id: 'underline-vertical', variant: 'underline', orientation: 'vertical', items: routes('underline-vertical'), value: 'open' },
   { id: 'segment-vertical', variant: 'segment', orientation: 'vertical', items: routes('segment-vertical'), value: 'open' },
-  { id: 'overflow', variant: 'overflow', orientation: 'horizontal', items: many, value: 'eight', width: '240px' },
+  { id: 'pill-vertical', variant: 'pill', orientation: 'vertical', items: routes('pill-vertical'), value: 'open' },
+  { id: 'overflow-vertical', variant: 'overflow', orientation: 'vertical', items: many('overflow-vertical'), value: 'eight', style: { blockSize: '12rem' } },
+  { id: 'rtl', variant: 'underline', orientation: 'horizontal', items: routes('rtl'), value: 'assigned', dir: 'rtl' },
 ];
+/** Every TabNav on the page: the routed ones and the plain one. */
+export const TAB_NAV_COUNT = ROUTED.length + 1;
 
 export function TabNavFixture() {
   const [values, setValues] = React.useState(() => Object.fromEntries(ROUTED.map(({ id, value }) => [id, value])));
+  const [itemsById, setItemsById] = React.useState(() => Object.fromEntries(ROUTED.map(({ id, items }) => [id, items])));
   React.useEffect(() => {
     window.__tabNavNavigations = [];
     window.__tabNavSet = (id, value) => setValues((current) => ({ ...current, [id]: value }));
+    window.__tabNavSetItems = (id, items) => setItemsById((current) => ({ ...current, [id]: items }));
     document.documentElement.dataset.tabNavHydrated = 'true';
   }, []);
   const navigate = (href) => {
@@ -39,9 +47,9 @@ export function TabNavFixture() {
     }
   };
   return h('main', { style: { display: 'grid', gap: '24px', justifyItems: 'start' } },
-    h(MuxProvider, { navigate },
-      ROUTED.map(({ id, variant, orientation, items, width }) => h('div', { key: id, style: { width } },
-        h(TabNav, { id, 'aria-label': `${id} sections`, variant, orientation, items, value: values[id] })))),
+    h(MuxProvider, { navigate, useHref: (href) => `/app${href}` },
+      ROUTED.map(({ id, variant, orientation, style, dir }) => h('div', { key: id, dir },
+        h(TabNav, { id, 'aria-label': `${id} sections`, variant, orientation, items: itemsById[id], value: values[id], style })))),
     // No provider: an ordinary link.
     h(TabNav, { id: 'plain', 'aria-label': 'Plain sections', items: plain, value: 'open' }));
 }
