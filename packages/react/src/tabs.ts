@@ -48,9 +48,10 @@ function isTabsVariant(value: string): value is TabsVariant {
   return TABS_VARIANTS.has(value);
 }
 
-function normalizeTabsVariant(value: string = 'underline'): TabsVariant {
+/** Checks a Tabs or TabNav variant; `family` names the component in the error. */
+export function normalizeTabsVariant(value: string = 'underline', family: string = 'Tabs'): TabsVariant {
   if (!isTabsVariant(value)) {
-    throw new TypeError('Tabs variant must be one of: underline, pill, overflow, segment');
+    throw new TypeError(`${family} variant must be one of: underline, pill, overflow, segment`);
   }
   return value;
 }

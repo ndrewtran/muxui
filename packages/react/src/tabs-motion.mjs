@@ -11,11 +11,13 @@ import { IconButton } from './supplemental/icon-button.ts';
 import { useMuxLabels } from './mux-labels.ts';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
-const TAB_SELECTOR = '[role="tab"]';
+// A Tabs tab, or a TabNav link: TabNav renders links in the Tabs structure, and the current one stands for the selected tab.
+const TAB_SELECTOR = ':is([role="tab"], .muxui-tab-nav__link)';
+const SELECTED_SELECTOR = ':is([role="tab"][aria-selected="true"], .muxui-tab-nav__link[aria-current="page"])';
 
 function selectedTab(root) {
-  const tab = root.querySelector(`.muxui-tabs__list ${TAB_SELECTOR}[aria-selected="true"]`)
-    ?? root.querySelector(`${TAB_SELECTOR}[aria-selected="true"]`);
+  const tab = root.querySelector(`.muxui-tabs__list ${SELECTED_SELECTOR}`)
+    ?? root.querySelector(SELECTED_SELECTOR);
   if (!tab) return null;
   return { tab, label: tab.querySelector('.muxui-tabs__tab-label') ?? tab };
 }
@@ -171,7 +173,7 @@ function revealDelta(viewport, tab, orientation) {
 }
 
 /**
- * Mux-owned selected-tab shape. RAC owns tab state and ARIA updates; this
+ * Mux-owned selected-tab shape, for Tabs and TabNav. RAC (or TabNav's `value`) owns tab state and ARIA updates; this
  * wrapper measures one local target and lets Motion interpolate its geometry.
  * Inverse-contrast labels live inside the moving shape, so the shape and its
  * mask cannot drift during a transition or while overflow content scrolls.
@@ -413,7 +415,7 @@ export function TabsMotion({ children, orientation = 'horizontal', variant = 'un
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['aria-selected', 'data-muxui-state-selected', 'data-muxui-state-disabled', 'disabled', 'dir'],
+      attributeFilter: ['aria-selected', 'aria-current', 'data-muxui-state-selected', 'data-muxui-state-disabled', 'disabled', 'dir'],
     });
     for (let ancestor = root; ancestor; ancestor = ancestor.parentElement) {
       mutationObserver?.observe(ancestor, { attributes: true, attributeFilter: ['dir'] });

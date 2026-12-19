@@ -1,0 +1,23 @@
+/* TabNav carries the Tabs classes, so the Tabs rules draw it and its current link as Tabs draws a selected tab.
+   These rules only undo what a list and a link bring with them. */
+
+/* Single-class rules, so the variant rules that pad the Tabs list still win. */
+.muxui-tab-nav__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A grid item stretches both ways, so each link fills its item as a tab fills the tab list. */
+.muxui-tab-nav__item {
+  display: grid;
+}
+
+/* A segment tab keeps its width; the item it sits in must too. */
+.muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tab-nav__item {
+  flex: 0 0 auto;
+}
+
+.muxui-tab-nav__link {
+  text-decoration: none;
+}
