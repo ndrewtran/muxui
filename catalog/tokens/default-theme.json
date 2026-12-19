@@ -2953,6 +2953,14 @@
         }
       }
     },
+    "component.tabs.underline-selected": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Indicator and label color of the selected tab in underline tabs; the link color, so the mark matches its label and stays legible as text.",
+      "overridePolicy": "theme",
+      "alias": "semantic.content.link"
+    },
     "component.taggroup.label": {
       "layer": "component",
       "type": "color",

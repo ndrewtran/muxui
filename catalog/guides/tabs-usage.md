@@ -1,6 +1,6 @@
 # Tabs usage
 
-Use the Mux UI Tabs contract and provide an accessible name with `aria-label` or `aria-labelledby`. The `variant` defaults to `underline`, which keeps the selected indicator to the label width. Use `pill` or `overflow` for an inverse filled rounded surface, or `segment` for a filled rail whose tabs size to their labels and horizontal padding.
+Use the Mux UI Tabs contract and provide an accessible name with `aria-label` or `aria-labelledby`. The `variant` defaults to `underline`, which keeps the selected indicator to the label width and draws the indicator and the selected label in the link colour. Use `pill` or `overflow` for an inverse filled rounded surface, or `segment` for a filled rail whose tabs size to their labels and horizontal padding.
 
 All variants support horizontal and vertical orientation. The `overflow` variant adds scroll arrows and keeps keyboard-focused tabs in view when the list exceeds its viewport. Reduced-motion preferences settle the selected shape immediately.
 
@@ -9,6 +9,7 @@ All variants support horizontal and vertical orientation. The `overflow` variant
 - Use Tabs for alternative views of one subject, shown one at a time, such as a project's Overview, Activity, and Team.
 - Use [Disclosure](/components/disclosure/) or [DisclosureGroup](/components/disclosure-group/) when sections should stay in the page and several can be open together to compare.
 - Use [Link](/components/link/) or [HeaderNav](/components/header-nav/) to go to another page. Tabs switch panels on the current page.
+- Use [TabNav](/components/tab-nav/) when each tab goes to its own page, and Tabs when tabs switch panels on one page.
 
 ## Choosing a variant
 

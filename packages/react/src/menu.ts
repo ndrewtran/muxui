@@ -11,6 +11,7 @@ import type {
 } from 'react';
 import { flushSync } from 'react-dom';
 import CheckIcon from 'lucide-react/dist/esm/icons/check.mjs';
+import ChevronRightIcon from 'lucide-react/dist/esm/icons/chevron-right.mjs';
 import { MenuMotion } from './menu-motion.mjs';
 import { MenuSection as AriaMenuSection, MenuTrigger as AriaMenuTrigger, SubmenuTrigger as AriaSubmenuTrigger, Separator as AriaSeparator, Header as AriaHeader, PopoverContext, RootMenuTriggerStateContext, useSlottedContext } from 'react-aria-components';
 import { AriaMenu, AriaMenuItem } from './substrate.ts';
@@ -459,11 +460,17 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       // An item of a checkable list leads with a slot for its check mark, empty while unchecked, so the labels stay
       // aligned. The mark is decoration: the item's role and aria-checked carry the checked state.
       // A submenu's item keeps the slot but is never checked, though React Aria reports it selected when the ids name it.
-      children: ({ selectionMode, isSelected, hasSubmenu }: { selectionMode: 'none' | 'single' | 'multiple'; isSelected: boolean; hasSubmenu: boolean }) => selectionMode === 'none' ? children : React.createElement(React.Fragment, null,
-        React.createElement('span', { className: 'muxui-menu__item-indicator', 'aria-hidden': 'true' },
-          isSelected && !hasSubmenu ? React.createElement(CheckIcon, { className: 'muxui-menu__item-check', 'aria-hidden': 'true', focusable: 'false', size: 16 }) : null),
-        hasSubmenu ? React.createElement(MenuSubmenuItemMark, { id }) : null,
-        children),
+      // A submenu's item, in any list, ends with a chevron after its children, decoration too: the item's role and
+      // aria-haspopup carry the submenu, and textValue comes from the children alone.
+      children: ({ selectionMode, isSelected, hasSubmenu }: { selectionMode: 'none' | 'single' | 'multiple'; isSelected: boolean; hasSubmenu: boolean }) => {
+        const chevron = hasSubmenu ? React.createElement(ChevronRightIcon, { className: 'muxui-menu__item-chevron', 'aria-hidden': 'true', focusable: 'false', size: 16 }) : null;
+        if (selectionMode === 'none') return chevron ? React.createElement(React.Fragment, null, children, chevron) : children;
+        return React.createElement(React.Fragment, null,
+          React.createElement('span', { className: 'muxui-menu__item-indicator', 'aria-hidden': 'true' },
+            isSelected && !hasSubmenu ? React.createElement(CheckIcon, { className: 'muxui-menu__item-check', 'aria-hidden': 'true', focusable: 'false', size: 16 }) : null),
+          hasSubmenu ? React.createElement(MenuSubmenuItemMark, { id }) : null,
+          children, chevron);
+      },
     });
   });
 

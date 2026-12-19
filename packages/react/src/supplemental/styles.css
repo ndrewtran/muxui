@@ -1359,15 +1359,27 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: var(--muxui-semantic-overlay-scrim);
   display: flex;
   flex-direction: column;
 }
 
+/* The drawer drops from the top edge and a drag up closes it. While its content fits, it takes vertical touch moves
+   for the drag; once the content overflows, they scroll it, and the close row, which stays in view, alone keeps the
+   drag. A scroller resets touch-action for what is inside it, so the rules cover every descendant, at no specificity,
+   so a control's own touch-action (a Slider's none) still wins. */
+:where(.muxui-header-nav__mobile-drawer, .muxui-header-nav__mobile-drawer *) {
+  touch-action: pan-x pinch-zoom;
+}
+
+:where(.muxui-header-nav__mobile-drawer[data-muxui-overflowing], .muxui-header-nav__mobile-drawer[data-muxui-overflowing] *) {
+  touch-action: pan-y pinch-zoom;
+}
+
 .muxui-header-nav__mobile-drawer {
+  translate: 0 calc((var(--muxui-navigation-drawer-shown, 1) - 1) * 100%);
   width: 100%;
   background: var(--muxui-semantic-color-neutral-100);
-  box-shadow: 0 4px 24px var(--muxui-component-headernav-mobile-drawer-shadow-color);
+  box-shadow: 0 calc(4px * var(--muxui-navigation-drawer-lift)) calc(24px * var(--muxui-navigation-drawer-lift)) var(--muxui-component-headernav-mobile-drawer-shadow-color);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -1379,12 +1391,22 @@
   flex-direction: column;
   color: var(--muxui-semantic-content-on-solid);
   outline: none;
+  background-color: inherit;
 }
 
+/* The close row stays at the top while the links scroll under it, painted in the drawer's own surface. */
 .muxui-header-nav__mobile-close-row {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: inherit;
   display: flex;
   justify-content: flex-end;
   padding: var(--muxui-semantic-layout-inset-medium);
+}
+
+:where(.muxui-header-nav__mobile-drawer .muxui-header-nav__mobile-close-row, .muxui-header-nav__mobile-drawer .muxui-header-nav__mobile-close-row *) {
+  touch-action: pinch-zoom;
 }
 
 .muxui-header-nav__mobile-close-btn {
@@ -3181,8 +3203,54 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: var(--muxui-semantic-overlay-scrim);
   display: flex;
+}
+
+/* The phone drawers of Sidebar and HeaderNav. Their motion writes one progress on the overlay, from 0 (off the
+   drawer's edge) to 1 (in place), which the panel's translate and the scrim's opacity both read; unset it is 1, so
+   a drawer rests in place, scrim and all, before or without its script. The scrim is the overlay's own layer under
+   the panel, so it fades without the panel fading. */
+:is(.muxui-sidebar__mobile-overlay, .muxui-header-nav__mobile-overlay)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--muxui-semantic-overlay-scrim);
+  opacity: var(--muxui-navigation-drawer-shown, 1);
+  pointer-events: none;
+}
+
+/* The panel's shadow grows to full over the first quarter of its travel, so a panel off its edge casts no band
+   along it. */
+:is(.muxui-sidebar__mobile-drawer, .muxui-header-nav__mobile-drawer) {
+  --muxui-navigation-drawer-lift: min(1, calc(var(--muxui-navigation-drawer-shown, 1) * 4));
+}
+
+:is(.muxui-sidebar__mobile-drawer, .muxui-header-nav__mobile-drawer)[data-muxui-state-dragging] {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The drawer slides from the inline-start edge and drags back to it sideways: the browser keeps vertical scrolling
+   and pinch zoom, and a sideways move is the drag's. A scroller resets touch-action for what is inside it, so the
+   rule covers every descendant, at no specificity, so a control's own touch-action (a Slider's none) still wins. */
+.muxui-sidebar__mobile-drawer {
+  translate: calc((var(--muxui-navigation-drawer-shown, 1) - 1) * 100%) 0;
+}
+
+.muxui-sidebar__mobile-drawer:dir(rtl) {
+  translate: calc((1 - var(--muxui-navigation-drawer-shown, 1)) * 100%) 0;
+}
+
+:where(.muxui-sidebar__mobile-drawer, .muxui-sidebar__mobile-drawer *) {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* A scroller in either drawer that scrolls along the drag's axis, such as a row of chips that scrolls sideways in
+   Sidebar's, keeps every touch move for itself and what is inside it; the drawer's script marks it. */
+:where(.muxui-sidebar__mobile-drawer, .muxui-header-nav__mobile-drawer) :where([data-muxui-own-scroll], [data-muxui-own-scroll] *) {
+  touch-action: auto;
 }
 
 .muxui-sidebar__mobile-drawer {
@@ -3190,7 +3258,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   max-width: 90vw;
   height: 100%;
   background: var(--muxui-semantic-color-neutral-10);
-  box-shadow: 4px 0 24px var(--muxui-component-sidebar-shadow-color);
+  box-shadow: calc(4px * var(--muxui-navigation-drawer-lift)) 0 calc(24px * var(--muxui-navigation-drawer-lift)) var(--muxui-component-sidebar-shadow-color);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -3355,6 +3423,14 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 :is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
   --muxui-component-sidebar-fold-transition-duration: var(--muxui-semantic-motion-reveal-transition-duration);
   --muxui-component-sidebar-fold-transition-easing: var(--muxui-semantic-motion-reveal-transition-easing);
+}
+
+/* Until Root has had two frames on the page (data-muxui-sidebar-ready), its fold and state clocks are zero, so a fold, a
+   Section opening or closing, or a chevron's turn applies at once: state the page settles while Root hydrates or mounts
+   must not animate. */
+.muxui-sidebar:not([data-muxui-sidebar-ready]) {
+  --muxui-component-sidebar-fold-transition-duration: 0s;
+  --muxui-semantic-motion-state-transition-duration: 0s;
 }
 
 /* Folding icon rail: a Root inside Sidebar.Provider sizes itself and animates between the expanded width and the rail. */

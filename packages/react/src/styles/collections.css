@@ -1058,6 +1058,24 @@
   background-color: var(--muxui-semantic-color-neutral-20);
 }
 
+/* A submenu's item ends with a chevron the size of the check mark, after any shortcut, which then takes the free space.
+   Like the check mark it draws in the item's colour, so it follows focus, a disabled item's fade, once, and forced colours.
+   It points to the inline end, where the submenu opens, so right to left it turns to the left, as the Tree's toggle does. */
+.muxui-menu__item-chevron {
+  flex-shrink: 0;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin-inline-start: auto;
+}
+
+.muxui-menu__shortcut ~ .muxui-menu__item-chevron {
+  margin-inline-start: 0;
+}
+
+.muxui-menu__item-chevron:dir(rtl) {
+  transform: rotate(180deg);
+}
+
 .muxui-menu__item[data-muxui-state-disabled] .muxui-menu__shortcut {
   color: inherit;
 }
@@ -1355,7 +1373,9 @@
 }
 
 /* Mux-owned selected-tab indicator. Underline uses the label rect while
-   filled variants use the trigger bounds; each position is instance-local. */
+   filled variants use the trigger bounds; each position is instance-local. The underline takes the selected label's
+   own colour, so the two match; the filled variants paint their own fill below, and forced colours draw it in
+   Highlight. */
 .muxui-tabs__motion {
   position: relative;
   isolation: isolate;
@@ -1378,7 +1398,7 @@
   width: 0;
   height: 0;
   border-radius: var(--muxui-semantic-shape-radius-xs);
-  background-color: var(--muxui-semantic-selection-track);
+  background-color: var(--muxui-component-tabs-underline-selected);
   opacity: 0;
   overflow: hidden;
   pointer-events: none;
@@ -1416,7 +1436,7 @@
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__hover {
-  border-radius: var(--muxui-semantic-shape-option-radius);
+  border-radius: var(--muxui-tabs-segment-radius);
 }
 
 /* Underline tabs have no radius, and a surface wash reads better than the faint tint they had. */
@@ -1495,7 +1515,19 @@
   box-sizing: border-box;
 }
 
+/* The segment rail's padding as a typed length, so a theme's unitless zero still subtracts from its radius. */
+@property --muxui-tabs-segment-inset {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* A segment rail sits tighter round its tabs than a pill or overflow rail, in either orientation, and the shapes drawn
+   on a tab (the selected indicator, the hover layer and the tab itself, whose outline a focus ring follows) take the
+   rail's radius less that inset, clamped at zero, so they sit concentric inside it. */
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] {
+  --muxui-tabs-segment-inset: var(--muxui-semantic-layout-inset-tight);
+  --muxui-tabs-segment-radius: max(0px, calc(var(--muxui-semantic-shape-option-radius) - max(0px, var(--muxui-tabs-segment-inset))));
   inline-size: fit-content;
   max-inline-size: 100%;
   border-radius: var(--muxui-semantic-shape-option-radius);
@@ -1505,6 +1537,7 @@
   inline-size: max-content;
   max-inline-size: 100%;
   border-radius: var(--muxui-semantic-shape-option-radius);
+  padding: var(--muxui-tabs-segment-inset);
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__tab,
@@ -1523,7 +1556,18 @@
 
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__tab {
   flex: 0 0 auto;
-  border-radius: var(--muxui-semantic-shape-option-radius);
+  border-radius: var(--muxui-tabs-segment-radius);
+}
+
+/* A focused filled tab keeps its own corners, which its inset focus outline follows, over the base focus rule's option
+   radius; only that state is raised, so a radius set on a resting tab still applies. An underline tab keeps the option
+   radius on focus. */
+.muxui-tabs .muxui-tabs__motion:is([data-muxui-tabs-variant='pill'], [data-muxui-tabs-variant='overflow']) .muxui-tabs__tab:focus-visible {
+  border-radius: var(--muxui-semantic-shape-pill-radius);
+}
+
+.muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__tab:focus-visible {
+  border-radius: var(--muxui-tabs-segment-radius);
 }
 
 /* A rounded tab only takes the pointer inside its curve, which leaves gaps where neighbours meet.
@@ -1603,11 +1647,27 @@
   outline-offset: 2px;
 }
 
+/* An underline tab has no fill, so its selected label takes the indicator's colour in every state, measured or not:
+   the link colour by default, which stays legible as text on the tab's hover fills in every theme. The disabled fade still applies
+   over it. The leading root class outranks a dark scheme's scoped Link colours on a Link that carries the tab class.
+   Forced colours keep the Highlight pair below. */
+@media (forced-colors: none) {
+  .muxui-tabs .muxui-tabs__motion[data-muxui-tabs-variant='underline'] .muxui-tabs__tab:is([data-muxui-state-selected], [aria-selected='true']) {
+    color: var(--muxui-component-tabs-underline-selected);
+  }
+}
+
 /* The selected state is also visible before hydration measures the shape. */
 .muxui-tabs__motion:not([data-muxui-tabs-ready]):not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] {
   background: var(--muxui-component-tabs-selected-background);
   color: var(--muxui-component-tabs-selected-foreground);
   box-shadow: var(--muxui-semantic-elevation-indicator);
+}
+
+/* Hovered before hydration, the selected tab has no moving shape under the selected hover wash above, so it mixes the
+   wash into its own fill: the colour the wash makes over the shape once hydrated. */
+.muxui-tabs__motion:not([data-muxui-tabs-ready]):not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected]:is(:hover, [data-muxui-state-hovered]):not(:active, [data-muxui-state-disabled], [aria-disabled='true'], [data-muxui-state-pressed]) {
+  background: color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 4%, var(--muxui-component-tabs-selected-background));
 }
 
 /* Until the motion code measures it (in server markup, before hydration, with scripts off), the underline is drawn
@@ -1629,7 +1689,7 @@
   inset-block-end: calc(-2px - max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1lh) / 2)));
   block-size: 2px;
   border-radius: var(--muxui-semantic-shape-radius-xs);
-  background-color: var(--muxui-semantic-selection-track);
+  background-color: var(--muxui-component-tabs-underline-selected);
   pointer-events: none;
 }
 
@@ -1661,6 +1721,50 @@
   color: var(--muxui-component-tabs-selected-foreground);
 }
 
+/* Where the selected shape covers a tab's own label, the foreground copy is the text that shows, so the motion code cuts
+   the shape out of the label (--muxui-tabs-label-cover) and it paints once: not doubled at rest, and faded once when
+   disabled. Outside a sliding shape the label still shows. Forced colours hide the foreground and keep the whole label,
+   as does a text selection over a label (data-muxui-tabs-selecting), so its highlight shows. */
+@media (forced-colors: none) {
+  .muxui-tabs__motion[data-muxui-tabs-ready]:not([data-muxui-tabs-variant='underline'], [data-muxui-tabs-selecting]) .muxui-tabs__tab .muxui-tabs__tab-label {
+    clip-path: var(--muxui-tabs-label-cover, none);
+  }
+}
+
+/* Text inside a filled selected tab sits on the selected fill, which in a dark scheme is light, so the colours a label's
+   own markup may use (a muted count, a link, a Badge, say) are taken from the selected pair instead: the strong ones are the
+   selected foreground, the quieter ones that foreground mixed into the fill, each at least 4.5:1 on the fill, hovered or
+   pressed, in every theme and scheme. They apply where the selected text shows: in the foreground layer, whose copy of
+   every label the selected shape's clip reveals (all of them, as the shape slides across), and on the selected tab itself
+   until the motion is ready. A ready tab's own text stays in the rail's colours, since its selection changes before the
+   shape arrives. */
+.muxui-tabs__motion-foreground,
+.muxui-tabs__motion:not([data-muxui-tabs-ready]):not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] {
+  --muxui-semantic-content-strong: var(--muxui-component-tabs-selected-foreground);
+  --muxui-semantic-content-default: var(--muxui-component-tabs-selected-foreground);
+  --muxui-semantic-content-label: var(--muxui-component-tabs-selected-foreground);
+  --muxui-semantic-content-muted: color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 80%, var(--muxui-component-tabs-selected-background));
+  --muxui-semantic-content-label-muted: var(--muxui-semantic-content-muted);
+  --muxui-semantic-content-muted-dim: var(--muxui-semantic-content-muted);
+  --muxui-semantic-content-secondary: color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 75%, var(--muxui-component-tabs-selected-background));
+  --muxui-semantic-content-faint: var(--muxui-semantic-content-secondary);
+  /* Links keep the primary action's hue, mixed into the selected foreground; hover and pressed are darker. */
+  --muxui-semantic-content-link: color-mix(in srgb, var(--muxui-semantic-action-background) 40%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-semantic-content-link-hover: color-mix(in srgb, var(--muxui-semantic-action-background-hover) 30%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-semantic-content-link-pressed: color-mix(in srgb, var(--muxui-semantic-action-background-pressed) 30%, var(--muxui-component-tabs-selected-foreground));
+  /* Badge reads TagGroup's tag tokens: the neutral soft tag and solid tag take the selected pair, and a toned soft tag's
+     text mixes its tone's solid fill into the selected foreground over its own weak tint. A solid toned tag keeps its
+     own fill and text. */
+  --muxui-component-taggroup-tag-foreground: var(--muxui-component-tabs-selected-foreground);
+  --muxui-component-taggroup-tag-background: color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 8%, transparent);
+  --muxui-component-taggroup-neutral-selected-background: var(--muxui-component-tabs-selected-foreground);
+  --muxui-component-taggroup-neutral-selected-foreground: var(--muxui-component-tabs-selected-background);
+  --muxui-component-taggroup-brand-foreground: color-mix(in srgb, var(--muxui-component-taggroup-brand-selected-background) 30%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-component-taggroup-success-foreground: color-mix(in srgb, var(--muxui-component-taggroup-success-selected-background) 30%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-component-taggroup-warning-foreground: color-mix(in srgb, var(--muxui-component-taggroup-warning-selected-background) 30%, var(--muxui-component-tabs-selected-foreground));
+  --muxui-component-taggroup-error-foreground: color-mix(in srgb, var(--muxui-component-taggroup-error-selected-background) 30%, var(--muxui-component-tabs-selected-foreground));
+}
+
 .muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__motion-underline,
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__motion-underline,
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__motion-underline {
@@ -1671,9 +1775,13 @@
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] .muxui-tabs__motion-underline {
-  border-radius: var(--muxui-semantic-shape-option-radius);
+  border-radius: var(--muxui-tabs-segment-radius);
 }
 
+/* The arrows overlay the row's ends: an end shows its arrow, and clips the tabs under it, only while the row can scroll
+   that way (data-muxui-tabs-scroll-before and -after, set by the motion code). Nothing reserves their room in layout, so a
+   row that fits, and a row before its script runs or without one, starts its first tab at the rail's padding, and no
+   arrow appearing or leaving moves a tab. */
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] {
   /* The room a round scroll control takes at each end of the rail. A vertical rail supplies its clamped padding. */
   --muxui-tabs-edge-gutter: calc(var(--muxui-control-target-size, var(--muxui-control-size-md)) + var(--muxui-tabs-rail-padding, var(--muxui-semantic-layout-inset-tiny)));
@@ -1690,7 +1798,6 @@
   overflow-y: hidden;
   scrollbar-width: none;
   overscroll-behavior-inline: contain;
-  scroll-padding-inline: var(--muxui-tabs-edge-gutter);
 }
 
 .muxui-tabs__motion-overflow-viewport::-webkit-scrollbar {
@@ -1700,7 +1807,6 @@
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__motion-overflow-viewport {
   border-radius: var(--muxui-semantic-shape-pill-radius);
   background: transparent;
-  padding-inline: var(--muxui-tabs-edge-gutter);
 }
 
 .muxui-tabs__motion-overflow-content {
@@ -1709,7 +1815,9 @@
   min-inline-size: 100%;
 }
 
+/* The list's padding counts inside its minimum, so a row whose tabs fit is no wider than the rail and does not scroll. */
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__list {
+  box-sizing: border-box;
   inline-size: max-content;
   min-inline-size: 100%;
   border: 0;
@@ -1799,9 +1907,35 @@
   opacity: 0.45;
 }
 
-/* Keep scrolling tabs out from under the transparent arrow controls. */
-.muxui-tabs__motion[data-muxui-tabs-overflow] .muxui-tabs__motion-overflow-viewport {
-  clip-path: inset(0 var(--muxui-tabs-edge-gutter));
+/* An end that can scroll hides its arrow's room from the tabs, so they pass under the transparent arrow out of sight. */
+.muxui-tabs__motion[data-muxui-tabs-scroll-before] > .muxui-tabs__motion-overflow-viewport {
+  --muxui-tabs-clip-before: var(--muxui-tabs-edge-gutter);
+}
+
+.muxui-tabs__motion[data-muxui-tabs-scroll-after] > .muxui-tabs__motion-overflow-viewport {
+  --muxui-tabs-clip-after: var(--muxui-tabs-edge-gutter);
+}
+
+.muxui-tabs__motion[data-muxui-tabs-overflow] > .muxui-tabs__motion-overflow-viewport {
+  clip-path: inset(0 var(--muxui-tabs-clip-after, 0px) 0 var(--muxui-tabs-clip-before, 0px));
+  /* A tab revealed or focused next to an end stops beside that end's arrow; at the row's ends the scroll clamps. */
+  scroll-padding-inline: var(--muxui-tabs-edge-gutter);
+}
+
+/* An arrow whose end cannot scroll is hidden, so it neither covers a tab nor takes focus. */
+.muxui-tabs__motion:not([data-muxui-tabs-scroll-before]) > :is(.muxui-tabs__motion-edge--left, .muxui-tabs__motion-edge--before),
+.muxui-tabs__motion:not([data-muxui-tabs-scroll-after]) > :is(.muxui-tabs__motion-edge--right, .muxui-tabs__motion-edge--after) {
+  visibility: hidden;
+}
+
+/* An arrow that has just hidden under the pointer stays an invisible, disabled hit target, so the next click there does
+   not reach the tab beneath it (see the guard in tabs-motion.mjs). */
+.muxui-tabs__motion[data-muxui-tabs-guard-before] > :is(.muxui-tabs__motion-edge--left, .muxui-tabs__motion-edge--before),
+.muxui-tabs__motion[data-muxui-tabs-guard-after] > :is(.muxui-tabs__motion-edge--right, .muxui-tabs__motion-edge--after) {
+  visibility: visible;
+  opacity: 0;
+  cursor: default;
+  pointer-events: auto;
 }
 
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion-overflow-viewport {
@@ -1809,13 +1943,11 @@
   max-block-size: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  scroll-padding-block: var(--muxui-tabs-edge-gutter);
-  padding-block: var(--muxui-tabs-edge-gutter);
-  padding-inline: 0;
 }
 
-.muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__motion[data-muxui-tabs-overflow] .muxui-tabs__motion-overflow-viewport {
-  clip-path: inset(var(--muxui-tabs-edge-gutter) 0);
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-overflow] > .muxui-tabs__motion-overflow-viewport {
+  clip-path: inset(var(--muxui-tabs-clip-before, 0px) 0 var(--muxui-tabs-clip-after, 0px));
+  scroll-padding-block: var(--muxui-tabs-edge-gutter);
 }
 
 .muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='overflow'] > .muxui-tabs__motion-overflow-viewport {
@@ -1835,10 +1967,57 @@
     display: none;
   }
 
-  .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] {
+  /* The tab opts out of forced colours, and its label inherits that, so everything the selected-content remap above
+     covers is set to the Highlight pair here: the content and link colours are HighlightText, a soft Badge is
+     HighlightText with no fill, and a solid Badge, neutral or toned, inverts to a HighlightText fill with Highlight text.
+     The repeated attribute and the leading root class (0,7,0) tie the most specific hover, pressed and first-paint fill a
+     selected tab takes, and this comes later, so a hovered or pressed selected tab stays Highlight too. */
+  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected][data-muxui-state-selected][data-muxui-state-selected] {
+    --muxui-semantic-content-strong: HighlightText;
+    --muxui-semantic-content-default: HighlightText;
+    --muxui-semantic-content-label: HighlightText;
+    --muxui-semantic-content-muted: HighlightText;
+    --muxui-semantic-content-label-muted: HighlightText;
+    --muxui-semantic-content-muted-dim: HighlightText;
+    --muxui-semantic-content-secondary: HighlightText;
+    --muxui-semantic-content-faint: HighlightText;
+    --muxui-semantic-content-link: HighlightText;
+    --muxui-semantic-content-link-hover: HighlightText;
+    --muxui-semantic-content-link-pressed: HighlightText;
+    --muxui-component-taggroup-tag-foreground: HighlightText;
+    --muxui-component-taggroup-tag-background: transparent;
+    --muxui-component-taggroup-neutral-selected-background: HighlightText;
+    --muxui-component-taggroup-neutral-selected-foreground: Highlight;
+    --muxui-component-taggroup-brand-foreground: HighlightText;
+    --muxui-component-taggroup-brand-tint-weak: transparent;
+    --muxui-component-taggroup-brand-selected-background: HighlightText;
+    --muxui-component-taggroup-brand-selected-foreground: Highlight;
+    --muxui-component-taggroup-success-foreground: HighlightText;
+    --muxui-component-taggroup-success-tint-weak: transparent;
+    --muxui-component-taggroup-success-selected-background: HighlightText;
+    --muxui-component-taggroup-success-selected-foreground: Highlight;
+    --muxui-component-taggroup-warning-foreground: HighlightText;
+    --muxui-component-taggroup-warning-tint-weak: transparent;
+    --muxui-component-taggroup-warning-selected-background: HighlightText;
+    --muxui-component-taggroup-warning-selected-foreground: Highlight;
+    --muxui-component-taggroup-error-foreground: HighlightText;
+    --muxui-component-taggroup-error-tint-weak: transparent;
+    --muxui-component-taggroup-error-selected-background: HighlightText;
+    --muxui-component-taggroup-error-selected-foreground: Highlight;
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
+  }
+
+  /* Badge sets CanvasText in forced colours, which the Highlight fill would swallow, so inside the selected tab it takes
+     the Highlight pair its tokens now carry, with its edge in its text colour. */
+  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] .muxui-badge {
+    border-color: currentColor;
+    color: var(--muxui-badge-text);
+  }
+
+  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] .muxui-badge[data-muxui-variant='solid'] {
+    color: var(--muxui-badge-solid-text);
   }
 
   .muxui-tabs__motion[data-muxui-tabs-ready] .muxui-tabs__hover {
@@ -2276,6 +2455,12 @@
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__list {
   flex-direction: column;
   border-bottom: none;
+}
+
+/* Only an underline list draws the vertical end border its mark sits on; a filled rail (pill, segment or overflow) has
+   none in either orientation. The motion wrapper carries both attributes, for Tabs and TabNav, and the child combinator
+   keeps a Tabs nested in a panel out of it. */
+.muxui-tabs__motion[data-muxui-state-orientation='vertical'][data-muxui-tabs-variant='underline'] > .muxui-tabs__list {
   border-inline-end: 2px solid var(--muxui-component-tabs-vertical-list-border);
 }
 
@@ -3066,6 +3251,13 @@
 @media (prefers-reduced-motion: reduce) {
   .muxui-tree__toggle-icon {
     transition: none;
+  }
+
+  /* A tab's colour and fill, and the moving hover layer's fade, as the data-muxui-motion list below does. The indicator
+     moves by script, which reads the same preference, and the overflow arrows are Buttons. */
+  :where(.muxui-tabs__tab, .muxui-tabs__hover) {
+    animation: none !important;
+    transition-duration: 0s !important;
   }
 }
 

@@ -1986,7 +1986,7 @@ test('every States row renders exactly the args its state projects, so a user va
     .replace(/ class=" *"/gu, '')
     .replace(/class="([^"]*?) +"/gu, 'class="$1"')
     .replace(`Proposed token cleanup ${state}`, 'Proposed token cleanup')
-    .replace(['Breadcrumbs', 'Group', 'HeaderNav'].includes(family) ? / aria-label="[^"]*"/gu : /$^/u, '');
+    .replace(['Breadcrumbs', 'Group', 'HeaderNav', 'TabNav'].includes(family) ? / aria-label="[^"]*"/gu : /$^/u, '');
   const mismatched = [];
   let compared = 0;
   for (const binding of descriptorSource.bindings) {
@@ -2595,9 +2595,9 @@ test('a prop update that only writes or removes a reflected attribute updates th
 // The catalog states React Aria reports for an interaction, or an overlay while it opens, closes or is open, show only while it happens.
 const interactionAndOverlayZero = Object.freeze([
   'Activity.focused', 'AlertDialog.open', 'Calendar.focused', 'Card.focused', 'ColorPicker.focused', 'DataDiff.focused', 'Dialog.dragging', 'Dialog.focused', 'Dialog.open',
-  'HeaderNav.focused', 'IconButton.focus-visible', 'IconButton.hovered', 'IconButton.pressed', 'Lightbox.open', 'Link.pressed', 'Menu.focused', 'Message.focused',
+  'HeaderNav.dragging', 'HeaderNav.focused', 'IconButton.focus-visible', 'IconButton.hovered', 'IconButton.pressed', 'Lightbox.open', 'Link.pressed', 'Menu.focused', 'Message.focused',
   'MultiSelect.open', 'Popover.focused', 'Popover.open', 'PreviewTrigger.closing', 'PreviewTrigger.open', 'PreviewTrigger.opening', 'PromptComposer.focused',
-  'RangeCalendar.focused', 'SelectNative.focused', 'Sidebar.pressed', 'TextEditor.focused', 'ToggleButton.pressed', 'Toolbar.focused', 'Tooltip.closing', 'Tooltip.open', 'Tooltip.opening',
+  'RangeCalendar.focused', 'SelectNative.focused', 'Sidebar.dragging', 'Sidebar.pressed', 'TextEditor.focused', 'ToggleButton.pressed', 'Toolbar.focused', 'Tooltip.closing', 'Tooltip.open', 'Tooltip.opening',
 ]);
 const interactionNames = new Set(['focused', 'focus-visible', 'focus-within', 'hovered', 'pressed', 'dragging', 'drop-target', 'entering', 'exiting', 'open', 'opening', 'closing']);
 // The catalog states and statuses no documented hook shows in the canvas, each with the reason found by reading the family's source.

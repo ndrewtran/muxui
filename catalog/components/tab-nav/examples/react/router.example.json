@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:tab-nav-router-react",
+  "kind": "example",
+  "name": "TabNav with a router",
+  "summary": "Navigate through the router given to MuxProvider, with the current route as value.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:tab-nav#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "generation",
+      "explanation",
+      "validation"
+    ],
+    "preference": 1
+  },
+  "complexity": "minimal",
+  "prerequisites": [],
+  "source": "catalog/components/tab-nav/examples/react/router.tsx"
+}

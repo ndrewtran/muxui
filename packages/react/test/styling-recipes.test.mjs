@@ -206,15 +206,15 @@ test('the picks: which families get a token step and which of their roles, how m
   // A family with roles and no token step says why, and the reason is the one that holds: Activity's only role is a transition, which is
   // never a step; for seven others no rule that reads a color or size role matches an element the Basic example renders (checked against
   // the example by jsdom in the notes test below); ToggleButton's root reads Button's icon size role, which sizes only an icon its Basic
-  // example does not have; and for Banner, DataDiff, Switch, SwitchField, Tabs and TextField the roles are ones the recipe leaves out.
+  // example does not have; and for Banner, DataDiff, Switch, SwitchField, TabNav, Tabs and TextField the roles are ones the recipe leaves out.
   const reachless = slugs.filter((slug) => all.get(slug).tokens.groups.some(({ id }) => id === 'component') && declarations(slug, 'token').length === 0);
-  assert.deepEqual(reachless, ['activity', 'banner', 'code-block', 'data-diff', 'date-picker', 'date-range-picker', 'drop-zone', 'header-nav', 'select-native', 'sidebar', 'switch', 'switch-field', 'tabs', 'text-field', 'toggle-button']);
+  assert.deepEqual(reachless, ['activity', 'banner', 'code-block', 'data-diff', 'date-picker', 'date-range-picker', 'drop-zone', 'header-nav', 'select-native', 'sidebar', 'switch', 'switch-field', 'tab-nav', 'tabs', 'text-field', 'toggle-button']);
   const tokenNote = (slug) => all.get(slug).recipe.notes.find((note) => note.startsWith('No token step:'));
   const droppedNote = (slug) => all.get(slug).recipe.notes.find((note) => note.startsWith('No token step for '));
   assert.equal(tokenNote('activity'), 'No token step: Activity has no color or size role that a Mux rule reads.');
   const roles = (slug) => all.get(slug).tokens.groups.flatMap(({ id, rows }) => (id === 'component' ? rows : []));
   assert.deepEqual(roles('activity').map(({ type }) => type), ['transition']);
-  const leftOut = ['banner', 'data-diff', 'switch', 'switch-field', 'tabs', 'text-field'];
+  const leftOut = ['banner', 'data-diff', 'switch', 'switch-field', 'tab-nav', 'tabs', 'text-field'];
   assert.equal(tokenNote('toggle-button'), "No token step: rules that read ToggleButton's color or size roles match elements its Basic example renders, but the generator cannot show that a role is what paints any of them (another rule may win, or a state it cannot decide may apply).");
   for (const slug of reachless.filter((candidate) => !['activity', 'toggle-button', ...leftOut].includes(candidate))) {
     assert.match(tokenNote(slug), /^No token step: no rule that reads [A-Za-z]+'s color or size roles matches an element its Basic example renders \(for example .+\), so a role assigned on a wrapper would change nothing there\.$/u, slug);
@@ -226,6 +226,9 @@ test('the picks: which families get a token step and which of their roles, how m
   const onPage = 'it paints text on the page, and the recipe assigns fixed colors, none of which reads at 4.5:1 on both the light page and the dark page.';
   assert.equal(droppedNote('text-field'), `No token step for --muxui-component-textfield-label (color of :where(.muxui-text-field):not([data-muxui-state-invalid]) .muxui-field-label): ${onPage}`);
   assert.equal(droppedNote('tabs'), `No token step for --muxui-component-tabs-panel-foreground (color of .muxui-tabs__panel): ${onPage}`);
+  // The underline indicator holds no text, and the recipe cannot tell what it is drawn on; TabNav reads it through the Tabs classes.
+  const indicator = 'No token step for --muxui-component-tabs-underline-selected (background-color of .muxui-tabs__motion-underline): it paints a part that holds no text, and the generator cannot tell what that part is drawn on (a track, a fill or the page), so it cannot choose a color that stands apart from it in both schemes.';
+  assert.deepEqual([notesOf('tabs', 'No token step for ').at(-1), notesOf('tab-nav', 'No token step for ')], [indicator, [indicator]]);
   assert.equal(droppedNote('tag-group'), `No token step for --muxui-component-taggroup-label (color of .muxui-tag-group .muxui-field-label): ${onPage}`);
   // A surface under text: DataDiff's two rows, in one note, and DisclosureGroup's background beside the size step it keeps.
   const underText = 'the surface under text, and a fixed color for it lowers that text\'s contrast on the light page or the dark page; the generator cannot tell how much the text has to spare, so it assigns none.';
@@ -237,7 +240,7 @@ test('the picks: which families get a token step and which of their roles, how m
     'No token step for --muxui-component-switch-selected-thumb (background-color of .muxui-switch[data-muxui-state-selected] .muxui-switch__indicator): it paints a part that holds no text, and the generator cannot tell what that part is drawn on (a track, a fill or the page), so it cannot choose a color that stands apart from it in both schemes.',
   ]);
   // A family that keeps another step still says which role it left out; the rest say nothing of the kind.
-  assert.deepEqual(slugs.filter((slug) => droppedNote(slug) !== undefined), ['banner', 'data-diff', 'disclosure-group', 'switch', 'switch-field', 'tabs', 'tag-group', 'text-field']);
+  assert.deepEqual(slugs.filter((slug) => droppedNote(slug) !== undefined), ['banner', 'data-diff', 'disclosure-group', 'switch', 'switch-field', 'tab-nav', 'tabs', 'tag-group', 'text-field']);
   for (const slug of Object.keys(tokens)) assert.equal(tokenNote(slug), undefined, `${slug} has a token step and no such note`);
   assert.deepEqual(slugs.filter((slug) => all.get(slug).recipe.steps.length === 0), [], 'every family has a nonempty recipe');
   assert.deepEqual(slugs.filter((slug) => !all.get(slug).recipe.preview), ['dialog', 'preview-trigger', 'toast', 'tooltip']);

@@ -19,9 +19,8 @@ import { IconButton } from './icon-button.ts';
 import type { IconButtonProps } from './icon-button.ts';
 import { h, useIsomorphicLayoutEffect, cx, dataState, nativePart } from './part-utils.ts';
 import type { PartProps } from './part-utils.ts';
-import { sidebarUnreachable, sidebarFocusFirst, sidebarHandoff, SidebarDrawerExit } from './navigation-drawer.ts';
+import { sidebarUnreachable, sidebarFocusFirst, sidebarHandoff, SidebarDrawerExit, useDrawerMotion } from './navigation-drawer.ts';
 import { useMuxLabels } from '../mux-labels.ts';
-import { observeReducedMotion } from '../motion.mjs';
 
 /**
  * The props Mux UI defines for Sidebar.Root, the compound's root; the catalog's web.react API is derived from
@@ -393,6 +392,13 @@ const SidebarRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, SidebarProps>(fu
   const sidebar = React.useContext(SidebarContext);
   const node = React.useRef<HTMLElement>(null);
   React.useImperativeHandle(ref, () => node.current as HTMLElement);
+  // Root's motion waits two frames after mount (data-muxui-sidebar-ready), so state the page settles while Root hydrates
+  // or mounts, such as a fold restored from the window width or a remembered closed Section, applies without animating.
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => {
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setReady(true)); });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const { roots, setRootId } = (sidebar ?? {}) as Partial<SidebarContextValue>;
   // A caller-supplied id replaces the generated one so Toggle's aria-controls follows it.
   useIsomorphicLayoutEffect(() => { if (!setRootId || props.id === undefined) return undefined; setRootId(props.id); return () => setRootId(undefined); }, [setRootId, props.id]);
@@ -433,7 +439,7 @@ const SidebarRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, SidebarProps>(fu
       root.removeEventListener('focusout', track);
     };
   }, [menuButtons, roots]);
-  return h('aside', { ...props, ref: node, id: props.id ?? sidebar?.rootId, 'data-muxui-foldable': dataState(sidebar), 'data-muxui-collapsed': dataState(sidebar?.collapsed), 'data-muxui-sidebar-density': density === 'compact' ? 'compact' : undefined, className: cx('muxui-sidebar', hideBorder && 'muxui-sidebar--no-border', props.className) });
+  return h('aside', { ...props, ref: node, id: props.id ?? sidebar?.rootId, 'data-muxui-foldable': dataState(sidebar), 'data-muxui-collapsed': dataState(sidebar?.collapsed), 'data-muxui-sidebar-density': density === 'compact' ? 'compact' : undefined, 'data-muxui-sidebar-ready': ready ? '' : undefined, className: cx('muxui-sidebar', hideBorder && 'muxui-sidebar--no-border', props.className) });
 });
 const SidebarToggle = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, SidebarToggleProps>(function SidebarToggle({ onActivate, className, children, ...props }, ref) {
   const sidebar = useSidebarPart('Toggle');
@@ -553,17 +559,8 @@ const SidebarMobileTrigger = function SidebarMobileTrigger({ children, logo }: S
   latest.current = { open, sidebar };
   const header = React.useRef<HTMLElement>(null);
   const button = React.useRef<HTMLButtonElement>(null);
-  // The drawer portals out of the trigger's scope, so like every overlay it reflects a reduced-motion result onto the
-  // shared marker, for the motion rules and motion code inside it.
-  const [overlay, setOverlay] = React.useState<HTMLDivElement | null>(null);
-  useIsomorphicLayoutEffect(() => {
-    if (!overlay) return undefined;
-    const disconnect = observeReducedMotion(overlay, button.current, (reduced) => overlay.toggleAttribute('data-muxui-motion-reduced', reduced));
-    return () => {
-      disconnect();
-      overlay.removeAttribute('data-muxui-motion-reduced');
-    };
-  }, [overlay]);
+  // The drawer slides from the inline-start edge and drags closed from anywhere on it.
+  const drawer = useDrawerMotion({ open, close: () => setOpen(false), trigger: button, edge: 'inline-start' });
   // The drawer's focused link and dialog when layout took it away, for the column link that should receive focus next.
   const handoff = React.useRef<{ dialog: Element | null; href: string | null } | null>(null);
   const menuButtons = sidebar?.menuButtons;
@@ -592,7 +589,7 @@ const SidebarMobileTrigger = function SidebarMobileTrigger({ children, logo }: S
   // button there keeps its own id and action instead of opening the drawer.
   return h(AriaDialogTrigger, { isOpen: open, onOpenChange: setOpen } as AriaDialogTriggerProps,
     h('header', { ref: header, className: 'muxui-sidebar__mobile-header' }, logo && h('div', { className: 'muxui-sidebar__mobile-logo' }, h(ClearPressResponder, null, logo)), h(IconButton, { ref: button, className: 'muxui-sidebar__mobile-trigger', 'aria-label': labels.sidebarOpenNavigation }, h(MenuIcon, { className: 'muxui-sidebar__mobile-trigger-icon', 'aria-hidden': true, focusable: 'false' }))),
-    h(AriaModalOverlay, { ref: setOverlay, className: 'muxui-sidebar__mobile-overlay' }, h(AriaModal, { className: 'muxui-sidebar__mobile-drawer' }, h(AriaDialog, { 'aria-label': labels.sidebarNavigationName, className: 'muxui-sidebar__mobile-dialog', children: ({ close }) => h(SidebarContext.Provider, { value: null }, h(SidebarDrawerExit, { exit }), h('div', { className: 'muxui-sidebar__mobile-close-row' }, h(IconButton, { size: 'sm', className: 'muxui-sidebar__mobile-close-btn', onActivate: close, 'aria-label': labels.sidebarCloseNavigation }, h(XIcon, { className: 'muxui-sidebar__mobile-close-icon', 'aria-hidden': true, focusable: 'false' }))), children) }))));
+    h(AriaModalOverlay, { ref: drawer.overlayRef, isExiting: drawer.isExiting, isDismissable: drawer.isDismissable, shouldCloseOnInteractOutside: drawer.shouldCloseOnInteractOutside, className: 'muxui-sidebar__mobile-overlay' }, h(AriaModal, { ref: drawer.panelRef, className: 'muxui-sidebar__mobile-drawer' }, h(AriaDialog, { 'aria-label': labels.sidebarNavigationName, className: 'muxui-sidebar__mobile-dialog', children: ({ close }) => h(SidebarContext.Provider, { value: null }, h(SidebarDrawerExit, { exit }), h('div', { className: 'muxui-sidebar__mobile-close-row' }, h(IconButton, { size: 'sm', className: 'muxui-sidebar__mobile-close-btn', onActivate: close, 'aria-label': labels.sidebarCloseNavigation }, h(XIcon, { className: 'muxui-sidebar__mobile-close-icon', 'aria-hidden': true, focusable: 'false' }))), children) }))));
 };
 const SidebarFeatureCard = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SidebarFeatureCardProps>(function SidebarFeatureCard({ title, description, dismissLabel, onDismiss, ...props }, ref) { const labels = useMuxLabels(); return nativePart('div', 'muxui-sidebar__feature-card', props, ref, h(React.Fragment, null, title && h('div', { className: 'muxui-sidebar__feature-card-title' }, title), description && h('div', { className: 'muxui-sidebar__feature-card-description' }, description), props.children, onDismiss && h('button', { type: 'button', className: 'muxui-sidebar__feature-card-dismiss', onClick: onDismiss }, dismissLabel == null ? labels.sidebarDismiss : dismissLabel))); });
 

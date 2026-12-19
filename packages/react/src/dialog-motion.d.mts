@@ -42,3 +42,15 @@ export interface ModalMotionOptions {
 
 /** Animates a modal's panel node while React Aria owns the modal lifecycle and focus. It renders nothing. */
 export declare function useModalMotion(options: ModalMotionOptions): null;
+
+/** One pointer position along a drag's axis, at an event's timeStamp. */
+export interface DragSample {
+  time: number;
+  position: number;
+}
+
+/** Adds a drag's position to `samples`, keeping the last 100 ms (and at least two) for the release's speed. */
+export declare function trackDrag(samples: DragSample[], time: number, position: number): void;
+
+/** Whether a released drag dismisses its panel, from its travel and speed towards the panel's edge and the panel's size along it. */
+export declare function dragDismisses(samples: readonly DragSample[], distance: number, size: number): boolean;

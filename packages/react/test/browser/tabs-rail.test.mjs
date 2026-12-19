@@ -1,252 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
-import { pointOnto, settledOn } from './hover-layer-probes.mjs';
-import { contrast, hoverSetups, hoverVariants, schemePage } from './tabs-fixture.mjs';
 
-// React Aria makes a tab panel a focus stop only when it has no tabbable content.
-// That stop draws the Tabs focus ring for keyboard focus, never for pointer focus
-// (including the first click on a fresh page), and a panel that wraps tabbable content
-// draws none. The page's aria-label names the tablist in the accessibility tree. Runs in every engine named
-// by MUXUI_BROWSER_ENGINES (see harness.mjs).
-
-const entry = `
-import React from 'react';
-import { createRoot } from 'react-dom/client';
-import { Tabs } from '/src/collections.mjs';
-
-const h = React.createElement;
-// WebKit on macOS skips plain buttons in sequential navigation; an explicit tabindex keeps them focusable.
-const items = [
-  { id: 'plain', label: 'Plain', panel: h('p', { id: 'plain-text' }, 'Text with nothing to tab to') },
-  { id: 'wrapped', label: 'Wrapped', panel: h('button', { id: 'inner-button', type: 'button', tabIndex: 0 }, 'Inside the panel') },
-];
-createRoot(document.getElementById('root')).render(h(React.Fragment, null,
-  h('button', { id: 'before', tabIndex: 0 }, 'Before'),
-  h(Tabs, { 'aria-label': 'Sections', items, defaultValue: 'plain' })));
-`;
-
-const page = pageShell({
-  attributes: 'data-muxui-color-scheme="light" data-muxui-motion="full"',
-  head: '<link rel="stylesheet" href="/generated/styles.css">',
-  bodyAttributes: 'style="margin: 24px; background: var(--muxui-semantic-surface-canvas)"',
-  body: '<div id="root"></div>',
-  entry: '/tabs-entry.mjs',
-});
-
-for (const engine of browserEngines()) {
-  test(`Tabs panel shows keyboard focus only where it is the focus stop in ${engine}`, { timeout: 120_000 }, async (t) => {
-    const { url, close } = await startServer({
-      entries: ['src/collections.mjs'],
-      pages: { '/tabs.html': page },
-      modules: { '/tabs-entry.mjs': entry },
-    });
-    let browser;
-    try {
-      browser = await launchBrowser(engine);
-      const tab = await browser.newPage({ viewport: { width: 800, height: 600 }, locale: 'en-US' });
-      const errors = [];
-      tab.on('pageerror', (error) => errors.push(error.message));
-      await tab.goto(`${url}/tabs.html`, { waitUntil: 'load' });
-      const panel = tab.locator('[role="tabpanel"]');
-      await panel.waitFor();
-      await awaitFontsAndFrames(tab);
-
-      const readPanel = () => panel.evaluate((node) => {
-        const probe = document.createElement('span');
-        probe.style.outlineColor = 'var(--muxui-semantic-focus-ring)';
-        node.parentElement.append(probe);
-        const ring = getComputedStyle(probe).outlineColor;
-        probe.remove();
-        const style = getComputedStyle(node);
-        return {
-          focused: node === document.activeElement,
-          focusVisible: node.matches(':focus-visible'),
-          tabIndex: node.getAttribute('tabindex'),
-          outlineStyle: style.outlineStyle,
-          outlineWidth: style.outlineWidth,
-          outlineColor: style.outlineColor,
-          ring,
-        };
-      });
-      const selectTab = async (name) => {
-        await tab.getByRole('tab', { name }).click();
-        await tab.getByRole('tab', { name, selected: true }).waitFor();
-      };
-
-      await t.test('the aria-label names the tablist, which is what a screen reader announces', async () => {
-        assert.equal(await tab.getByRole('tablist', { name: 'Sections' }).count(), 1);
-      });
-
-      await t.test('a panel with no tabbable content draws the ring on keyboard focus', async () => {
-        await selectTab('Plain');
-        assert.equal((await readPanel()).tabIndex, '0', 'the panel is a focus stop');
-        assert.equal((await readPanel()).outlineStyle, 'none', 'a resting panel draws no ring');
-        await tab.getByRole('tab', { name: 'Plain' }).focus();
-        await tab.keyboard.press('Tab');
-        const focused = await readPanel();
-        assert.equal(focused.focused, true, 'Tab from the tab reaches the panel');
-        assert.equal(focused.outlineStyle, 'solid');
-        assert.equal(focused.outlineWidth, '2px');
-        assert.equal(focused.outlineColor, focused.ring, 'the ring is the focus ring token');
-      });
-
-      await t.test('pointer focus on the panel draws no ring', async () => {
-        await tab.locator('#before').focus();
-        await panel.click({ position: { x: 4, y: 4 } });
-        await tab.mouse.move(0, 0);
-        const pressed = await readPanel();
-        assert.equal(pressed.focused, true, 'a click focuses the panel');
-        assert.equal(pressed.focusVisible, false);
-        assert.equal(pressed.outlineStyle, 'none');
-      });
-
-      // On a fresh page no element has been focused yet, where a browser's own :focus-visible can match a first pointer click.
-      await t.test('the first pointer click on a fresh page draws no ring, and the keyboard then does', async () => {
-        const fresh = await browser.newPage({ viewport: { width: 800, height: 600 }, locale: 'en-US' });
-        const freshErrors = [];
-        fresh.on('pageerror', (error) => freshErrors.push(error.message));
-        await fresh.goto(`${url}/tabs.html`, { waitUntil: 'load' });
-        const freshPanel = fresh.locator('[role="tabpanel"]');
-        await freshPanel.waitFor();
-        await awaitFontsAndFrames(fresh);
-        const read = () => freshPanel.evaluate((node) => ({ focused: node === document.activeElement, outlineStyle: getComputedStyle(node).outlineStyle }));
-        const box = await freshPanel.boundingBox();
-        await fresh.mouse.move(box.x + 4, box.y + 4);
-        await fresh.mouse.down();
-        await fresh.mouse.up();
-        const pressed = await read();
-        assert.equal(pressed.focused, true, 'the click focuses the panel');
-        assert.equal(pressed.outlineStyle, 'none', 'pointer focus draws no ring');
-
-        await fresh.getByRole('tab', { name: 'Plain' }).focus();
-        await fresh.keyboard.press('Tab');
-        const keyed = await read();
-        assert.equal(keyed.focused, true, 'Tab from the tab reaches the panel');
-        assert.equal(keyed.outlineStyle, 'solid', 'keyboard focus then draws the ring');
-        assert.deepEqual(freshErrors, []);
-        await fresh.close();
-      });
-
-      await t.test('a panel that wraps tabbable content is not a focus stop and draws no ring', async () => {
-        await selectTab('Wrapped');
-        assert.equal((await readPanel()).tabIndex, null, 'the panel has no tabindex');
-        await tab.getByRole('tab', { name: 'Wrapped' }).focus();
-        await tab.keyboard.press('Tab');
-        assert.ok(await tab.locator('#inner-button').evaluate((node) => node === document.activeElement), 'Tab goes to the content inside the panel');
-        const wrapping = await readPanel();
-        assert.equal(wrapping.focused, false);
-        assert.equal(wrapping.outlineStyle, 'none');
-      });
-      assert.deepEqual(errors, []);
-    } finally {
-      await browser?.close();
-      await close();
-    }
-  });
-}
-
-// An unselected tab under the pointer takes the default content colour, whichever way the page sets its scheme: the
-// scheme attribute (where a scheme-scoped rule gives resting tabs the muted label), the CSS `color-scheme` property
-// alone, or both. The label must reach 4.5:1 against the fill the hover layer paints behind it.
-// Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
-
-const hoverEntry = `
-import React from 'react';
-import { createRoot } from 'react-dom/client';
-import { Tabs } from '/src/collections.mjs';
-
-const h = React.createElement;
-const items = ['First', 'Second', 'Third'].map((label) => ({ id: label.toLowerCase(), label, panel: h('p', null, label + ' panel') }));
-createRoot(document.getElementById('root')).render(h(React.Fragment, null,
-  ${JSON.stringify(hoverVariants)}.map((variant) => h('div', { key: variant, id: 'tabs-' + variant, style: { marginBlockEnd: '24px' } },
-    h(Tabs, { 'aria-label': variant, items, defaultValue: 'first', variant })))));
-`;
-
-const hoverPage = schemePage('/tabs-hover-entry.mjs');
-
-// Serialized into the page. Paints the backgrounds under the hovered tab, the hover layer among them, onto a pixel,
-// then the label over that fill, and reads both back with the default content colour resolved beside the tab.
-function readHoverLabel(root) {
-  const tab = root.querySelectorAll('[role="tab"]')[1];
-  const label = tab.querySelector('.muxui-tabs__tab-label') ?? tab;
-  const layer = root.querySelector('.muxui-tabs__hover');
-  const chain = [];
-  for (let node = tab; node; node = node.parentElement) chain.unshift(node);
-  const host = chain.indexOf(layer.parentElement);
-  if (host >= 0) chain.splice(host + 1, 0, layer);
-  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  const pixel = () => Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
-  const paint = (color, alpha = 1) => {
-    context.globalAlpha = alpha;
-    context.fillStyle = color;
-    context.fillRect(0, 0, 1, 1);
-  };
-  paint('#fff');
-  for (const node of chain) paint(getComputedStyle(node).backgroundColor, node === layer ? Number(getComputedStyle(node).opacity) : 1);
-  const fill = pixel();
-  paint(getComputedStyle(label).color);
-  const text = pixel();
-  const probe = document.createElement('span');
-  probe.style.color = 'var(--muxui-semantic-content-default)';
-  tab.parentElement.append(probe);
-  paint('#fff');
-  paint(getComputedStyle(probe).color);
-  const expected = pixel();
-  probe.remove();
-  paint('#fff');
-  paint(getComputedStyle(label).color);
-  return { fill, text, label: pixel(), expected, hovered: tab.matches(':hover') };
-}
-
-for (const engine of browserEngines()) {
-  test(`a hovered unselected Tab takes the default content colour in every variant and scheme in ${engine}`, { timeout: 120_000 }, async (t) => {
-    const { url, close } = await startServer({
-      entries: ['src/collections.mjs'],
-      pages: { '/tabs-hover.html': hoverPage },
-      modules: { '/tabs-hover-entry.mjs': hoverEntry },
-    });
-    let browser;
-    try {
-      browser = await launchBrowser(engine);
-      const tab = await browser.newPage({ viewport: { width: 800, height: 800 }, locale: 'en-US' });
-      const errors = [];
-      tab.on('pageerror', (error) => errors.push(error.message));
-      for (const setup of Object.keys(hoverSetups)) {
-        for (const scheme of ['light', 'dark']) {
-          await t.test(`${scheme} scheme set by ${setup}`, async () => {
-            await tab.goto(`${url}/tabs-hover.html?setup=${setup}&scheme=${scheme}`, { waitUntil: 'load' });
-            await tab.waitForFunction((count) => document.querySelectorAll('.muxui-tabs__motion[data-muxui-tabs-ready]').length === count, hoverVariants.length);
-            await awaitFontsAndFrames(tab);
-            const problems = [];
-            for (const variant of hoverVariants) {
-              const subject = { page: tab, layer: `#tabs-${variant} .muxui-tabs__hover`, items: `#tabs-${variant} [role="tab"]` };
-              await pointOnto(subject, 1);
-              await settledOn(subject, 1);
-              await tab.waitForFunction((selector) => {
-                const node = document.querySelectorAll(selector)[1];
-                return node.getAnimations({ subtree: true }).length === 0;
-              }, subject.items);
-              const read = await tab.locator(`#tabs-${variant}`).evaluate(readHoverLabel);
-              const ratio = contrast(read.text, read.fill);
-              const where = `${variant} tab in the ${scheme} scheme set by ${setup}`;
-              if (!read.hovered) problems.push(`${where}: the pointer is not on the tab`);
-              if (String(read.label) !== String(read.expected)) problems.push(`${where}: label rgb(${read.label}) is not the default content colour rgb(${read.expected})`);
-              if (ratio < 4.5) problems.push(`${where}: label rgb(${read.text}) on fill rgb(${read.fill}) is ${ratio.toFixed(2)}:1`);
-              await tab.mouse.move(0, 0);
-            }
-            assert.deepEqual(problems, []);
-          });
-        }
-      }
-      assert.deepEqual(errors, []);
-    } finally {
-      await browser?.close();
-      await close();
-    }
-  });
-}
-
+// The filled Tabs rails' shape: a vertical rail's corners, and each variant's inset and concentric radii. Runs in every
+// engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+//
 // A vertical pill or overflow rail takes the corners its horizontal rail renders with, so a selected first or last tab,
 // and each overflow arrow, sits inside the rail's rounded corner rather than past a capsule's curve. Every corner is
 // compared on its own, at the radius the browser renders: the declared radii scaled down together until adjacent corners
@@ -346,9 +104,14 @@ function readRail(root) {
     listPadding: getComputedStyle(root.querySelector('.muxui-tabs__list')).paddingTop,
     selectedOutside: outside(selected),
     scrollLeft: viewportNode?.scrollLeft ?? 0,
-    // How far the selected tab stays clear of the up and down arrows; negative is overlap.
+    // How far the selected tab stays clear of the up and down arrows; negative is overlap. An arrow shows only while the
+    // rail can scroll its way, so at either end of the rail that end's arrow is hidden and does not count.
     beforeClearance: before ? selected.top - before.bottom : null,
     afterClearance: after ? after.top - selected.bottom : null,
+    arrowsShown: ['before', 'after'].map((end) => {
+      const node = root.querySelector(`.muxui-tabs__motion-edge--${end}`);
+      return Boolean(node) && getComputedStyle(node).visibility === 'visible';
+    }),
     viewport: viewport && {
       edgeGaps: ['left', 'top', 'right', 'bottom'].map((side) => Math.abs(viewport[side] - rail[side])),
       radii: viewport.radii,
@@ -434,20 +197,94 @@ for (const engine of browserEngines()) {
                 if (first.edgesOutside.length !== 2) problems.push(`${where}: ${first.edgesOutside.length} arrows, wanted 2`);
                 if (first.edgesOutside.some((distance) => distance > 0.5)) problems.push(`${where}: an arrow is past the rail (${first.edgesOutside})`);
                 if (!first.edgesInCorners.every(Boolean)) problems.push(`${where}: the up arrow is not in the top corners or the down arrow not in the bottom ones (${first.edgesInCorners})`);
-                if (!(first.beforeClearance >= -0.5)) problems.push(`${where}: the up arrow covers the selected first tab by ${-first.beforeClearance}px`);
+                if (first.arrowsShown[0] || !first.arrowsShown[1]) problems.push(`${where}: at the top the arrows shown are ${first.arrowsShown}, wanted only the down arrow`);
+                if (!(first.afterClearance >= -0.5)) problems.push(`${where}: the down arrow covers the selected first tab by ${-first.afterClearance}px`);
               }
             }
             await selectEnd(root, 'End');
             const last = await root.evaluate(readRail);
             if (last.selectedOutside > 0.5) problems.push(`${where}: the selected last tab is ${last.selectedOutside.toFixed(2)}px past the rail`);
             if (Math.abs(last.scrollLeft) > 0.5) problems.push(`${where}: selecting the last tab scrolled the rail ${last.scrollLeft}px sideways`);
-            if (arrows && !(last.afterClearance >= -0.5)) problems.push(`${where}: the down arrow covers the selected last tab by ${-last.afterClearance}px`);
+            if (arrows && (!last.arrowsShown[0] || last.arrowsShown[1])) problems.push(`${where}: at the bottom the arrows shown are ${last.arrowsShown}, wanted only the up arrow`);
+            if (arrows && !(last.beforeClearance >= -0.5)) problems.push(`${where}: the up arrow covers the selected last tab by ${-last.beforeClearance}px`);
             await selectEnd(root, 'Home');
           }
           assert.deepEqual(problems, []);
         });
       }
       assert.deepEqual(errors, []);
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+}
+
+// A segment rail is set in space-4xs round its tabs in either orientation, while pill and overflow keep space-3xs.
+// Computed padding, not box gaps. A segment tab's shapes (the selected indicator, the hover layer and the tab itself) sit
+// concentric in the rail: its 8px radius less the 4px inset.
+// Pill and overflow keep the pill radius; a vertical pill or overflow rail's own corners are the test above.
+const pill = '9999px';
+const insetVariants = {
+  segment: { padding: '4px', rail: '8px', indicator: '4px', hover: '4px', tab: '4px' },
+  pill: { padding: '8px', rail: pill, indicator: pill, hover: pill, tab: pill },
+  overflow: { padding: '8px', rail: pill, indicator: pill, hover: pill, tab: pill },
+};
+
+const insetEntry = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { Tabs } from '/src/collections.mjs';
+
+const h = React.createElement;
+const items = ['Day', 'Week', 'Month'].map((label, index) => ({ id: 'tab-' + index, label, panel: h('p', null, label) }));
+createRoot(document.getElementById('root')).render(h(React.Fragment, null,
+  ${JSON.stringify(Object.keys(insetVariants))}.flatMap((variant) => ['horizontal', 'vertical'].map((orientation) =>
+    h('div', { key: variant + '-' + orientation, id: variant + '-' + orientation },
+      h(Tabs, { 'aria-label': variant + ' ' + orientation, items, defaultValue: 'tab-0', variant, orientation }))))));
+`;
+
+const insetPage = pageShell({
+  attributes: 'data-muxui-color-scheme="light" data-muxui-motion="reduced"',
+  head: '<link rel="stylesheet" href="/generated/styles.css">',
+  bodyAttributes: 'style="margin: 24px; background: var(--muxui-semantic-surface-canvas)"',
+  body: '<div id="root"></div>',
+  entry: '/tabs-inset-entry.mjs',
+});
+
+for (const engine of browserEngines()) {
+  test(`a segment Tabs rail is set in 4px round concentric tabs and pill and overflow 8px, in both orientations, in ${engine}`, { timeout: 60_000 }, async () => {
+    const { url, close } = await startServer({
+      entries: ['src/collections.mjs'],
+      pages: { '/tabs-inset.html': insetPage },
+      modules: { '/tabs-inset-entry.mjs': insetEntry },
+    });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const tab = await browser.newPage({ viewport: { width: 900, height: 900 } });
+      await tab.goto(`${url}/tabs-inset.html`, { waitUntil: 'load' });
+      await tab.waitForFunction((count) => document.querySelectorAll('.muxui-tabs__motion[data-muxui-tabs-ready]').length === count, Object.keys(insetVariants).length * 2);
+      await awaitFontsAndFrames(tab);
+      assert.equal(await tab.evaluate(() => getComputedStyle(document.documentElement).fontSize), '16px');
+      const shapes = await tab.evaluate((variants) => Object.fromEntries(variants.flatMap((variant) => ['horizontal', 'vertical'].map((orientation) => {
+        const root = document.querySelector(`#${variant}-${orientation}`);
+        const style = (selector) => getComputedStyle(root.querySelector(selector));
+        const list = style('.muxui-tabs__list');
+        const shape = {
+          padding: [list.paddingTop, list.paddingRight, list.paddingBottom, list.paddingLeft],
+          indicator: style('.muxui-tabs__motion-underline').borderTopLeftRadius,
+          hover: style('.muxui-tabs__hover').borderTopLeftRadius,
+          tab: style('[role="tab"][aria-selected="true"]').borderTopLeftRadius,
+        };
+        if (variant === 'segment' || orientation === 'horizontal') shape.rail = style('.muxui-tabs__motion').borderTopLeftRadius;
+        return [`${variant}-${orientation}`, shape];
+      }))), Object.keys(insetVariants));
+      const expected = Object.fromEntries(Object.entries(insetVariants).flatMap(([variant, { padding, rail, ...radii }]) => ['horizontal', 'vertical'].map((orientation) => [
+        `${variant}-${orientation}`,
+        { padding: Array(4).fill(padding), ...radii, ...(variant === 'segment' || orientation === 'horizontal' ? { rail } : {}) },
+      ])));
+      assert.deepEqual(shapes, expected);
     } finally {
       await browser?.close();
       await close();

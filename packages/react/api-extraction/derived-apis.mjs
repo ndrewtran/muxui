@@ -31,6 +31,8 @@ export const DERIVED_API_COMPONENTS = Object.freeze([
   // Badge is a single component: its API is the export's own.
   { slug: 'badge', name: 'Badge', source: 'packages/react/src/supplemental/badge.ts' },
   { slug: 'banner', name: 'Banner', source: 'packages/react/src/supplemental/banner.ts' },
+  // TabNav is a single component: its API is the export's own.
+  { slug: 'tab-nav', name: 'TabNav', source: 'packages/react/src/supplemental/tab-nav.ts' },
   { slug: 'activity', name: 'Activity', source: 'packages/react/src/supplemental/activity.ts' },
   { slug: 'data-diff', name: 'DataDiff', source: 'packages/react/src/supplemental/data-diff.ts' },
   { slug: 'checkbox', name: 'Checkbox', source: 'packages/react/src/components.ts' },

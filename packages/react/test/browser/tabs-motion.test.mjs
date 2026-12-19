@@ -3,7 +3,9 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import test from 'node:test';
 import { TabsMotionFixture } from '../fixtures/tabs-motion-fixture.mjs';
+import { LABEL_TABS, TabsUnderlineLabelFixture } from '../fixtures/tabs-underline-label-fixture.mjs';
 import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { UNDERLINE_SELECTED, readSelectedLabel, underlineLabelProblems } from './underline-label-probes.mjs';
 import { assertEntersInPlace, assertFillClear, assertFollowsDirection, assertHiddenInForcedColors, assertIdle, assertJumped, assertLayerColor, assertParksWithoutFade, assertReentersFromFade, assertSkipsItem, assertTravelled, faded, travel } from './hover-layer-probes.mjs';
 
 function documentHtml() {
@@ -213,7 +215,49 @@ test('Tabs Motion tracks label geometry across controlled, RTL, vertical, resize
     assert.ok(Date.now() - systemReducedStarted < 300, 'system reduced mode settles the active indicator immediately');
     await page.waitForFunction(() => document.querySelector('#primary-tabs .muxui-tabs__hover')?.hasAttribute('data-muxui-hover-reduced'));
     assertJumped(await travel(hover, 0, 1), 'system reduced underline hover');
+    // A tab's colour and fill, and the hover layer's fade, change at once too.
+    assert.deepEqual(await page.evaluate(() => ['[role="tab"]', '.muxui-tabs__hover'].map((selector) => getComputedStyle(document.querySelector(`#primary-tabs ${selector}`)).transitionDuration.split(', ').every((duration) => duration === '0s'))), [true, true], 'system reduced: no transition on a tab or the hover layer');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForFunction(() => !document.querySelector('#primary-tabs .muxui-tabs__hover')?.hasAttribute('data-muxui-hover-reduced'));
+
+    // A controlled value that matches no tab selects none: the indicator hides and the motion stays ready, so the hover
+    // layer keeps following the pointer; a matching value brings the indicator back on its tab's label.
+    await page.evaluate(() => window.__muxuiTabsSetSelected('missing'));
+    await page.waitForFunction(() => !document.querySelector('#primary-tabs [role="tab"][aria-selected="true"]')
+      && getComputedStyle(document.querySelector('#primary-tabs .muxui-tabs__motion-underline')).opacity === '0');
+    assert.equal(await page.locator('#primary-tabs .muxui-tabs__motion').getAttribute('data-muxui-tabs-ready'), '', 'nothing selected: the motion stays ready');
+    assertTravelled(await travel(hover, 0, 1), 'underline hover with nothing selected');
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => window.__muxuiTabsSetSelected('short'));
+    await page.waitForFunction(() => {
+      const indicator = document.querySelector('#primary-tabs .muxui-tabs__motion-underline');
+      const label = document.querySelector('#primary-tabs [role="tab"][aria-selected="true"] .muxui-tabs__tab-label');
+      if (!label || getComputedStyle(indicator).opacity !== '1') return false;
+      const [a, b] = [indicator.getBoundingClientRect(), label.getBoundingClientRect()];
+      return Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1;
+    });
+
+    // A narrow list a page lets wrap: the underline marks the selected tab's own line, the first, not the list's last.
+    await page.evaluate(() => {
+      const tabs = document.getElementById('primary-tabs');
+      tabs.style.inlineSize = '200px';
+      tabs.querySelector('.muxui-tabs__list').style.flexWrap = 'wrap';
+    });
+    await page.waitForFunction(() => {
+      const tabs = document.getElementById('primary-tabs');
+      const tops = new Set([...tabs.querySelectorAll('[role="tab"]')].map((tab) => Math.round(tab.getBoundingClientRect().top)));
+      const selected = tabs.querySelector('[role="tab"][aria-selected="true"]').getBoundingClientRect();
+      const mark = tabs.querySelector('.muxui-tabs__motion-underline').getBoundingClientRect();
+      const list = tabs.querySelector('[role="tablist"]').getBoundingClientRect();
+      return tops.size > 1 && Math.round(selected.top) === Math.min(...tops)
+        && Math.abs(mark.top - selected.bottom) < 1 && mark.bottom < list.bottom - 8;
+    }, undefined, { timeout: 3000 });
+    await page.evaluate(() => {
+      const tabs = document.getElementById('primary-tabs');
+      tabs.style.removeProperty('inline-size');
+      tabs.querySelector('.muxui-tabs__list').style.removeProperty('flex-wrap');
+    });
+
     await page.evaluate(() => {
       document.documentElement.style.removeProperty('--muxui-semantic-motion-state-duration');
       document.documentElement.style.removeProperty('--muxui-semantic-motion-state-transition-duration');
@@ -293,6 +337,55 @@ test('an underline Tabs marks its selected tab in server markup, where the measu
       }
       await Promise.all([server.close(), hydrated.close()]);
     }
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
+const LABEL_ENTRY = '/test/fixtures/tabs-underline-label-browser-entry.mjs';
+
+function labelHtml(entry) {
+  const body = renderToString(React.createElement('div', { id: 'root' }, React.createElement(TabsUnderlineLabelFixture)));
+  return pageShell({ attributes: 'data-muxui-color-scheme="light" data-muxui-motion="full"', head: '<link rel="stylesheet" href="/generated/styles.css">', bodyAttributes: 'style="margin: 32px; background: var(--muxui-semantic-surface-canvas);"', body, entry });
+}
+
+test('an underline Tabs draws its selected label and indicator in one colour, before and after hydration, and the filled variants keep theirs', { timeout: 120_000 }, async () => {
+  const { url, close } = await startServer({ entries: [LABEL_ENTRY.slice(1)], pages: { '/static.html': () => labelHtml(), '/hydrated.html': () => labelHtml(LABEL_ENTRY) } });
+  let browser;
+  try {
+    browser = await launchBrowser();
+    const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
+    const problems = [];
+    // The static page is the server markup alone, as a reader meets it before hydration or with scripts off.
+    for (const mode of ['static', 'hydrated']) {
+      await page.goto(`${url}/${mode}.html`, { waitUntil: 'load' });
+      if (mode === 'hydrated') await page.waitForFunction((count) => document.documentElement.dataset.tabsHydrated === 'true' && document.querySelectorAll('.muxui-tabs__motion[data-muxui-tabs-ready]').length === count, LABEL_TABS.length);
+      await awaitFontsAndFrames(page);
+      // React Aria's server markup takes every tab out of the tab order, so keyboard focus reaches a tab only once hydrated.
+      const states = mode === 'static' ? ['rest', 'hover', 'pressed'] : ['rest', 'hover', 'pressed', 'focus-visible'];
+      problems.push(...await underlineLabelProblems(page, ['#underline', '#underline-vertical'], mode, { states }));
+      // Before hydration a filled variant's selected tab paints its own fill and label; after, the moving shape's
+      // foreground layer paints the selected label over the tab's own, which stays the default content colour.
+      const filledLabel = mode === 'static' ? '--muxui-component-tabs-selected-foreground' : '--muxui-semantic-content-default';
+      for (const scheme of ['light', 'dark']) {
+        await page.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
+        const at = `${mode} in the ${scheme} scheme`;
+        const disabled = await readSelectedLabel(page, '#underline-disabled');
+        if (String(disabled.label) !== String(disabled.named[UNDERLINE_SELECTED]) || disabled.opacity !== '0.45') {
+          problems.push(`${at}: the disabled selected label is rgb(${disabled.label}) at opacity ${disabled.opacity}, not ${UNDERLINE_SELECTED} faded once to 0.45`);
+        }
+        for (const variant of ['pill', 'segment']) {
+          const fillName = '--muxui-component-tabs-selected-background';
+          const { label, indicator, named } = await readSelectedLabel(page, `#${variant}`, [filledLabel, fillName]);
+          if (String(label) !== String(named[filledLabel])) problems.push(`${at}: the ${variant} selected label rgb(${label}) is not ${filledLabel} rgb(${named[filledLabel]})`);
+          // Once hydrated the moving shape is the selected fill; before, the tab paints that fill itself and has no shape.
+          if (mode === 'hydrated' && String(indicator) !== String(named[fillName])) problems.push(`${at}: the ${variant} shape rgb(${indicator}) is not ${fillName} rgb(${named[fillName]})`);
+        }
+      }
+      await page.evaluate(() => document.documentElement.setAttribute('data-muxui-color-scheme', 'light'));
+    }
+    assert.deepEqual(problems, []);
   } finally {
     await browser?.close();
     await close();
