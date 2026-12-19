@@ -21,3 +21,10 @@
 .muxui-tab-nav__link {
   text-decoration: none;
 }
+
+/* The selected tab's ring returns with React Aria's focus-visible attribute, which a server-rendered page lacks until it
+   hydrates. The current link draws the same ring from :focus-visible, so it shows before hydration and without scripts. */
+.muxui-tabs__motion .muxui-tab-nav__link[aria-current='page']:focus-visible {
+  outline: 2px solid var(--muxui-semantic-focus-ring);
+  outline-offset: 2px;
+}
