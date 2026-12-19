@@ -454,3 +454,56 @@ for (const engine of browserEngines()) {
     }
   });
 }
+
+// A segment rail is set in space-4xs round its tabs in either orientation, while pill and overflow keep space-3xs.
+// Computed padding, not box gaps, since a vertical rail's list also carries an end border.
+const insetVariants = { segment: '4px', pill: '8px', overflow: '8px' };
+
+const insetEntry = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { Tabs } from '/src/collections.mjs';
+
+const h = React.createElement;
+const items = ['Day', 'Week', 'Month'].map((label, index) => ({ id: 'tab-' + index, label, panel: h('p', null, label) }));
+createRoot(document.getElementById('root')).render(h(React.Fragment, null,
+  ${JSON.stringify(Object.keys(insetVariants))}.flatMap((variant) => ['horizontal', 'vertical'].map((orientation) =>
+    h('div', { key: variant + '-' + orientation, id: variant + '-' + orientation },
+      h(Tabs, { 'aria-label': variant + ' ' + orientation, items, defaultValue: 'tab-0', variant, orientation }))))));
+`;
+
+const insetPage = pageShell({
+  attributes: 'data-muxui-color-scheme="light" data-muxui-motion="reduced"',
+  head: '<link rel="stylesheet" href="/generated/styles.css">',
+  bodyAttributes: 'style="margin: 24px; background: var(--muxui-semantic-surface-canvas)"',
+  body: '<div id="root"></div>',
+  entry: '/tabs-inset-entry.mjs',
+});
+
+for (const engine of browserEngines()) {
+  test(`a segment Tabs rail is set in 4px and pill and overflow 8px, in both orientations, in ${engine}`, { timeout: 60_000 }, async () => {
+    const { url, close } = await startServer({
+      entries: ['src/collections.mjs'],
+      pages: { '/tabs-inset.html': insetPage },
+      modules: { '/tabs-inset-entry.mjs': insetEntry },
+    });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const tab = await browser.newPage({ viewport: { width: 900, height: 900 } });
+      await tab.goto(`${url}/tabs-inset.html`, { waitUntil: 'load' });
+      await tab.waitForFunction((count) => document.querySelectorAll('.muxui-tabs__motion[data-muxui-tabs-ready]').length === count, Object.keys(insetVariants).length * 2);
+      await awaitFontsAndFrames(tab);
+      assert.equal(await tab.evaluate(() => getComputedStyle(document.documentElement).fontSize), '16px');
+      const paddings = await tab.evaluate((variants) => Object.fromEntries(variants.flatMap((variant) => ['horizontal', 'vertical'].map((orientation) => {
+        const style = getComputedStyle(document.querySelector(`#${variant}-${orientation} .muxui-tabs__list`));
+        return [`${variant}-${orientation}`, [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]];
+      }))), Object.keys(insetVariants));
+      const expected = Object.fromEntries(Object.entries(insetVariants).flatMap(([variant, inset]) => ['horizontal', 'vertical'].map((orientation) => [`${variant}-${orientation}`, Array(4).fill(inset)])));
+      assert.deepEqual(paddings, expected);
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+}

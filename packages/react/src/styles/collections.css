@@ -1501,10 +1501,12 @@
   border-radius: var(--muxui-semantic-shape-option-radius);
 }
 
+/* A segment rail sits tighter round its tabs than a pill or overflow rail, in either orientation. */
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] > .muxui-tabs__list {
   inline-size: max-content;
   max-inline-size: 100%;
   border-radius: var(--muxui-semantic-shape-option-radius);
+  padding: var(--muxui-semantic-layout-inset-tight);
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__tab,
