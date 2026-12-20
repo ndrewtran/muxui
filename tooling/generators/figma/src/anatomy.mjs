@@ -177,7 +177,12 @@ export const repositoryRoot = resolve(import.meta.dirname, '../../../..');
  *   as the library orders them, in each variant's key and name too. `preview` lists the variant keys
  *   the Light/Dark/Compact preview shows, in order.
  */
-/** @typedef {{ family: string, components: Component[] }} Anatomy */
+/**
+ * A family's record. A family the library draws with another family's
+ * component set owns none: it lists no components, names that family in
+ * `drawnWith` and says how the library draws it in `note`.
+ * @typedef {{ family: string, components: Component[], drawnWith?: string, note?: string }} Anatomy
+ */
 
 const NODE_KINDS = Object.freeze(['FRAME', 'TEXT', 'INSTANCE']);
 const DIRECTIONS = Object.freeze(['HORIZONTAL', 'VERTICAL']);
@@ -300,6 +305,13 @@ export function validateAnatomyShape(anatomy) {
   const family = typeof anatomy?.family === 'string' ? anatomy.family : '?';
   const fail = (field, message) => { throw new AnatomyError(family, field, message); };
   if (!SLUG.test(family)) fail('family', 'must be a catalog slug');
+  if (anatomy.drawnWith !== undefined) {
+    if (typeof anatomy.drawnWith !== 'string' || !SLUG.test(anatomy.drawnWith) || anatomy.drawnWith === family) fail('drawnWith', 'must name another catalog family');
+    if (typeof anatomy.note !== 'string' || !anatomy.note.trim()) fail('note', 'must say how the library draws the family with that family\'s set');
+    if (!Array.isArray(anatomy.components) || anatomy.components.length > 0) fail('components', 'must be empty for a family drawn with another family\'s set');
+    return;
+  }
+  if (anatomy.note !== undefined) fail('note', 'belongs to a record with drawnWith');
   if (!Array.isArray(anatomy.components) || anatomy.components.length === 0) fail('components', 'must list at least one component');
   const names = new Set();
   for (const component of anatomy.components) {

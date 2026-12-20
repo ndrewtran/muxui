@@ -5,6 +5,12 @@ import { catalogPageFamilies, reduceLibraryExport, setKey, unidentifiedReference
 
 const readJson = async (name) => JSON.parse(await readFile(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
 const sample = await readJson('library-export-sample.json');
+// The checked-in library snapshot, undefined before the first export.
+const snapshot = await readFile(new URL('../src/library-structure.json', import.meta.url), 'utf8').then(JSON.parse).catch((error) => {
+  if (error.code === 'ENOENT') return undefined;
+  throw error;
+});
+
 const pages = { Button: 'button', Tabs: 'tabs' };
 
 // The keys each position in the snapshot may hold, listed apart from the reducer's lists so a new field
@@ -180,11 +186,6 @@ test('the snapshot keeps no sample text, ids, keys or file key', () => {
   const textLayerNames = sample.components.flatMap((entry) => [...entry.propertyReferences, ...(entry.boundVariables.layers ?? [])].filter(({ node }) => node === 'TEXT').map(({ path }) => path.at(-1)));
   assert.deepEqual([...new Set(textLayerNames)].sort(), ['Card 4242 4242 4242 4242', 'Sample Person', 'Sample action']);
   for (const leak of [...textLayerNames, sample.fileKey, sample.fileName, 'Sample description']) assert.ok(!text.includes(leak), leak);
-});
-
-const snapshot = await readFile(new URL('../src/library-structure.json', import.meta.url), 'utf8').then(JSON.parse).catch((error) => {
-  if (error.code === 'ENOENT') return undefined;
-  throw error;
 });
 
 test('the checked-in library snapshot is public-safe and names catalog families', { skip: snapshot ? false : 'no library snapshot yet' }, async () => {

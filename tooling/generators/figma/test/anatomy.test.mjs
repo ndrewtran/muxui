@@ -29,10 +29,20 @@ const resolveOne = (anatomy, record = catalogRecord) => resolveAnatomy(anatomy, 
 // A child frame of the synthetic root that SLOT properties can reference.
 const content = { id: 'content', parent: 'root', node: 'FRAME', selector: '.muxui-button__content', bind: [] };
 
+// Every record, resolved against the canonical catalog and generated React types.
+const resolvedSets = [];
+for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
+
 test('anatomy validation names the family, component and field of each structural error', () => {
   validateAnatomyShape(syntheticAnatomy());
   rejects({ ...syntheticAnatomy(), family: 'Button' }, /Button\.family/u);
   rejects({ ...syntheticAnatomy(), components: [] }, /button\.components: must list at least one component/u);
+  // A family the library draws with another family's set owns no component, and says so.
+  validateAnatomyShape({ family: 'button', drawnWith: 'tabs', note: 'Drawn with the Tabs set.', components: [] });
+  rejects({ ...syntheticAnatomy(), drawnWith: 'tabs', note: 'Drawn with the Tabs set.' }, /button\.components: must be empty for a family drawn with/u);
+  rejects({ family: 'button', drawnWith: 'button', note: 'Itself.', components: [] }, /button\.drawnWith: must name another catalog family/u);
+  rejects({ family: 'button', drawnWith: 'tabs', components: [] }, /button\.note: must say how the library draws/u);
+  rejects({ ...syntheticAnatomy(), note: 'A note.' }, /button\.note: belongs to a record with drawnWith/u);
   rejects({ ...syntheticAnatomy(), components: [syntheticAnatomy().components[0], syntheticAnatomy().components[0]] }, /button\.components: duplicate component Button/u);
   rejects(withComponent(() => ({ name: 'Tabs/Tab' })), /button\.components: Tabs\/Tab must be a component name/u);
   rejects(withComponent(() => ({ states: ['hovered'] })), /button\.Button\.states: must list the rest state rest/u);
@@ -254,10 +264,7 @@ test('the modules a declaration file imports are read from its declarations, not
   assert.deepEqual(importedModules(declarations), ['fields', 'button', 'collections-types', 'overlays']);
 });
 
-const resolvedSets = [];
-for (const anatomy of anatomies) resolvedSets.push(...resolveAnatomy(anatomy, await loadAnatomySources(anatomy)));
-
-// Every record resolved above; parity.test.mjs compares their axes and variant counts with the library.
+// Every record resolved at the top; parity.test.mjs compares their axes and variant counts with the library.
 test('every record validates against the canonical catalog and generated React types', () => {
   assert.deepEqual(unknownInstanceTargets(resolvedSets), []);
 });
@@ -291,12 +298,15 @@ test('the test samples measure states away from the base combination', () => {
   }
 });
 
-test('every catalog family has an anatomy record, and every record file names a catalog family', async () => {
+test('every catalog family has an anatomy record, and every record file names a catalog family', async (t) => {
   const families = (await readdir(resolve(repositoryRoot, 'catalog/components'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map(({ name }) => name);
   const recorded = (await recordFiles()).map((file) => file.replace(/\.mjs$/u, ''));
   assert.deepEqual(recorded.filter((family) => !families.includes(family)), []);
   const missing = families.filter((family) => !recorded.includes(family));
-  await test(`${missing.length} of ${families.length} catalog families have no record`, { todo: !EVERY_FAMILY_HAS_A_RECORD && missing.length > 0 }, () => {
+  // A record drawn with another family's set names a family that owns components.
+  const drawnWith = anatomies.filter(({ drawnWith: family }) => family && !anatomies.some((record) => record.family === family && record.components.length > 0));
+  assert.deepEqual(drawnWith.map(({ family, drawnWith: other }) => `${family} drawn with ${other}`), []);
+  await t.test(`${missing.length} of ${families.length} catalog families have no record`, { todo: !EVERY_FAMILY_HAS_A_RECORD && missing.length > 0 }, () => {
     assert.deepEqual(missing, []);
   });
 });

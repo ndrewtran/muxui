@@ -46,6 +46,8 @@ const readSupplementalModule = async (name) => {
   return { file, text: await readFile(resolve(supplementalRoot, file), 'utf8'), lang: file.endsWith('.ts') ? 'ts' : 'js' };
 };
 
+const sources = await readRuntimeSources(repositoryRoot);
+
 // The barrel is metadata: the list of family names and no family, because the generated root index exports each family from its own
 // TypeScript module.
 test('the barrel exports supplementalFamilies alone, frozen, and every mapped family is a module of its own', () => {
@@ -119,7 +121,6 @@ const collectionFamilies = [
 ];
 // Modules several families share. Each one declares no family, so the registry does not list them.
 const collectionHelpers = ['control-utils', 'collection-items', 'read-only-guard', 'color-context', 'collection-trigger', 'grid-virtualizer-context'];
-const sources = await readRuntimeSources(repositoryRoot);
 const collectionModules = [...new Set(collectionFamilies.map((name) => runtimeSourceFor(sources, name)))];
 const moduleName = (path) => path.replace(/^.*\/|\.\w+$/gu, '');
 

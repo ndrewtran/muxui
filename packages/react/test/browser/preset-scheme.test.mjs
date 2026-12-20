@@ -85,6 +85,8 @@ function palettes(expected) {
   return { actual: paint(role(document.body)), page: paint(role(document.documentElement)), preset: expected && paint(expected) };
 }
 
+const [stylesheet, themes] = await Promise.all(['styles', 'themes'].map((name) => readFile(resolve(packageRoot, `generated/${name}.css`), 'utf8')));
+
 test('a preset without a scheme of its own follows the scheme around it in overlays and calendars, in Chromium', { timeout: 300_000 }, async () => {
   const { url, close } = await startServer({ entries: ['src/overlays.ts', 'src/calendar.ts'], pages: { '/preset-scheme.html': page }, modules: { '/preset-scheme-entry.mjs': entry } });
   const browser = await launchBrowser();
@@ -131,7 +133,6 @@ test('a preset without a scheme of its own follows the scheme around it in overl
   }
 });
 
-const [stylesheet, themes] = await Promise.all(['styles', 'themes'].map((name) => readFile(resolve(packageRoot, `generated/${name}.css`), 'utf8')));
 const presetIds = Object.keys(MUXUI_THEME_ACTION_BACKGROUNDS);
 const themeProperties = [...new Set([...themes.matchAll(/^ +(--muxui-[^:]+):/gmu)].map(([, property]) => property))];
 const staticPage = (body, extra = '') => `<!doctype html><html data-muxui-color-scheme="dark"><head><meta charset="utf-8"><style>${stylesheet}</style><style>${themes}</style>${extra}</head><body>${body}</body></html>`;
