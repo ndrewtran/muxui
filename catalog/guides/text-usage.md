@@ -24,6 +24,7 @@ The Basic React Text example uses all four, with muted body text and a `mono` va
 - Use `title` for the heading of a smaller unit, such as a card or dialog, and `mono` for technical values such as an address or an ID.
 - Use `color="muted"` for secondary text, such as a helper line under a heading.
 - Use `truncate` for a single line in a container with a limited width. It clips the text and does not wrap it.
+- In a Menu or ListBox item, leave out `variant` and `size` on the label and description Text. It then follows the item's type and colour, focused and disabled included, so it matches items with plain text labels. `color="muted"` still works for a description.
 - To name a form field, use the field's own label. For a native input, use `as="label"` with `htmlFor`, as the Text in a field example does.
 
 ## Common mistake

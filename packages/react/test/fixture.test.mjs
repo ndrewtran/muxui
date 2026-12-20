@@ -1042,7 +1042,8 @@ test('every default a simple supplemental family states is compared with what th
   const different = {
     ButtonGroup: { orientation: 'vertical', attached: true, disabled: true, role: 'region' },
     ColorModeToggle: { appearance: 'icon', variant: 'neutral', size: 'lg', persist: false, disabled: true, storageKey: 'theme' },
-    Text: { variant: 'display', size: 'lg', color: 'muted', as: 'h1', truncate: true },
+    // Text states no variant or size: they are body md, but an item's label or description takes the item's type.
+    Text: { color: 'muted', as: 'h1', truncate: true },
     TagSelect: { size: 'lg', disabled: true, required: true, invalid: true, items: ['Alpha'] },
     MultiSelect: { size: 'lg', disabled: true, required: true, invalid: true, showSearch: false, showFooter: false },
     ProgressCircle: { value: 40, minValue: 10, maxValue: 90, size: 'lg' },
