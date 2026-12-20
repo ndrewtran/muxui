@@ -1445,6 +1445,21 @@
   transition: none;
 }
 
+/* The rail's padding as a typed length, so a theme's unitless zero still adds to and subtracts from the lengths below. */
+@property --muxui-tabs-rail-inset {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Every filled rail (pill, segment and overflow) is set in the same inset round its tabs, in either orientation. The
+   padding is clamped at zero, as a list's own padding would be, before it sizes the segment radii, a vertical rail's
+   corners, the arrow gutter and the arrows' places. */
+.muxui-tabs__motion:is([data-muxui-tabs-variant='pill'], [data-muxui-tabs-variant='segment'], [data-muxui-tabs-variant='overflow']) {
+  --muxui-tabs-rail-inset: var(--muxui-semantic-layout-inset-tight);
+  --muxui-tabs-rail-padding: max(0px, var(--muxui-tabs-rail-inset));
+}
+
 /* Filled variants keep the selected shape behind the list; the fixed
    foreground layer supplies the selected text colour only inside that shape. */
 .muxui-tabs__motion[data-muxui-tabs-variant='pill'] > .muxui-tabs__list,
@@ -1452,7 +1467,7 @@
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] .muxui-tabs__motion-overflow-content > .muxui-tabs__list {
   border: 0;
   background: transparent;
-  padding: var(--muxui-semantic-layout-inset-tiny);
+  padding: var(--muxui-tabs-rail-padding);
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='pill'] > .muxui-tabs__list {
@@ -1473,23 +1488,13 @@
   max-inline-size: 100%;
 }
 
-/* The rail's padding as a typed length, so a theme's unitless zero still adds to the lengths below. */
-@property --muxui-tabs-rail-inset {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
 /* A vertical pill or overflow rail takes the corners its horizontal rail renders with: half that rail's height, which is
    one tab row from the tokens that size it plus the rail's padding on both sides, capped at the pill radius so a smaller
    theme radius is unchanged. The pill radius alone rounds a vertical rail to half its width, a capsule a selected first
    or last tab pokes past. A label taller than a text line makes a taller row than these tokens describe, and the
-   vertical rail keeps the token corners. The padding is clamped at zero, as the list's own padding is, before it sizes
-   the corners, the arrow gutter and the arrows' places. The rail is never narrower than a tab's minimum and its padding,
-   so a long panel beside it cannot squeeze the tabs past its sides. */
+   vertical rail keeps the token corners. The rail is never narrower than a tab's minimum and its padding, so a long
+   panel beside it cannot squeeze the tabs past its sides. */
 .muxui-tabs__motion[data-muxui-state-orientation='vertical']:is([data-muxui-tabs-variant='pill'], [data-muxui-tabs-variant='overflow']) {
-  --muxui-tabs-rail-inset: var(--muxui-semantic-layout-inset-tiny);
-  --muxui-tabs-rail-padding: max(0px, var(--muxui-tabs-rail-inset));
   --muxui-tabs-rail-size: calc(
     max(var(--muxui-control-target-size, var(--muxui-control-size-md)), var(--muxui-semantic-typography-label-m-line-height))
       + var(--muxui-tabs-rail-padding) * 2
@@ -1511,19 +1516,10 @@
   box-sizing: border-box;
 }
 
-/* The segment rail's padding as a typed length, so a theme's unitless zero still subtracts from its radius. */
-@property --muxui-tabs-segment-inset {
-  syntax: '<length>';
-  inherits: true;
-  initial-value: 0px;
-}
-
-/* A segment rail sits tighter round its tabs than a pill or overflow rail, in either orientation, and the shapes drawn
-   on a tab (the selected indicator, the hover layer and the tab itself, whose outline a focus ring follows) take the
-   rail's radius less that inset, clamped at zero, so they sit concentric inside it. */
+/* The shapes drawn on a segment tab (the selected indicator, the hover layer and the tab itself, whose outline a focus
+   ring follows) take the rail's radius less its padding, clamped at zero, so they sit concentric inside it. */
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] {
-  --muxui-tabs-segment-inset: var(--muxui-semantic-layout-inset-tight);
-  --muxui-tabs-segment-radius: max(0px, calc(var(--muxui-semantic-shape-option-radius) - max(0px, var(--muxui-tabs-segment-inset))));
+  --muxui-tabs-segment-radius: max(0px, calc(var(--muxui-semantic-shape-option-radius) - var(--muxui-tabs-rail-padding)));
   inline-size: fit-content;
   max-inline-size: 100%;
   border-radius: var(--muxui-semantic-shape-option-radius);
@@ -1533,7 +1529,6 @@
   inline-size: max-content;
   max-inline-size: 100%;
   border-radius: var(--muxui-semantic-shape-option-radius);
-  padding: var(--muxui-tabs-segment-inset);
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='pill'] .muxui-tabs__tab,
@@ -1779,8 +1774,8 @@
    row that fits, and a row before its script runs or without one, starts its first tab at the rail's padding, and no
    arrow appearing or leaving moves a tab. */
 .muxui-tabs__motion[data-muxui-tabs-variant='overflow'] {
-  /* The room a round scroll control takes at each end of the rail. A vertical rail supplies its clamped padding. */
-  --muxui-tabs-edge-gutter: calc(var(--muxui-control-target-size, var(--muxui-control-size-md)) + var(--muxui-tabs-rail-padding, var(--muxui-semantic-layout-inset-tiny)));
+  /* The room a round scroll control takes at each end of the rail: the control and the rail's padding. */
+  --muxui-tabs-edge-gutter: calc(var(--muxui-control-target-size, var(--muxui-control-size-md)) + var(--muxui-tabs-rail-padding));
   max-inline-size: 100%;
   min-inline-size: 0;
   overflow: hidden;
@@ -1864,11 +1859,11 @@
 }
 
 .muxui-tabs__motion-edge--left {
-  left: var(--muxui-semantic-layout-inset-tiny);
+  left: var(--muxui-tabs-rail-padding);
 }
 
 .muxui-tabs__motion-edge--right {
-  right: var(--muxui-semantic-layout-inset-tiny);
+  right: var(--muxui-tabs-rail-padding);
 }
 
 .muxui-tabs__motion-edge--before,

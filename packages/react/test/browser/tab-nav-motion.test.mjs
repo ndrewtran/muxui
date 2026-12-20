@@ -105,7 +105,7 @@ for (const engine of browserEngines()) {
     assert.equal(hidden.readyWhileHidden, true, 'hidden: the motion stays ready with its last mark');
     assertSlid(hidden, 'Assigned to me', 'shown again after a value changed while hidden');
 
-    // A later reveal scrolls the new current link into view, across and down.
+    // A later reveal scrolls the new current link into view, across and down: back across more than two 36px links.
     for (const [id, vertical] of [['overflow', false], ['overflow-vertical', true]]) {
       const before = await scrollOf(page, id);
       await page.evaluate((id) => window.__tabNavSet(id, 'one'), id);
@@ -115,7 +115,7 @@ for (const engine of browserEngines()) {
         return link && (vertical ? link.top >= viewport.top - 1 && link.bottom <= viewport.bottom + 1 : link.left >= viewport.left - 1 && link.right <= viewport.right + 1);
       }, { id, vertical }, { timeout: 5000 });
       const after = await scrollOf(page, id);
-      assert.ok((vertical ? before.top - after.top : before.left - after.left) > 100, `${id}: the row scrolled back to the first link`);
+      assert.ok((vertical ? before.top - after.top : before.left - after.left) > 72, `${id}: the row scrolled back to the first link`);
     }
 
     // Right to left: the underline sits on the list's bottom edge under the current label.
