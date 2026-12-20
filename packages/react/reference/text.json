@@ -27,7 +27,7 @@
               "type": "TextColor",
               "values": ["default", "muted"],
               "refs": ["text#TextColor"],
-              "doc": "The text colour: the default, or the muted tone."
+              "doc": "The text colour: the default, or the muted tone. Text that takes an item's type keeps the item's colour by default."
             },
             { "name": "as", "optional": true, "type": "T", "doc": "The element Text renders." },
             {
@@ -154,7 +154,7 @@
           "type": "TextVariant",
           "values": ["display", "heading", "title", "label", "body", "expressive", "mono"],
           "refs": ["text#TextVariant"],
-          "doc": "The typographic role: its size and weight."
+          "doc": "The typographic role: its size and weight. Body when left out, except in a Menu or ListBox item's label or description, where Text left without a variant and size takes the item's type."
         },
         {
           "name": "size",
@@ -162,7 +162,7 @@
           "type": "TextSize",
           "values": ["xs", "sm", "md", "lg"],
           "refs": ["text#TextSize"],
-          "doc": "The size within the role. The display roles (display, heading, title) have no extra-small size."
+          "doc": "The size within the role, md when left out. The display roles (display, heading, title) have no extra-small size."
         },
         {
           "name": "color",
@@ -170,7 +170,7 @@
           "type": "TextColor",
           "values": ["default", "muted"],
           "refs": ["text#TextColor"],
-          "doc": "The text colour: the default, or the muted tone."
+          "doc": "The text colour: the default, or the muted tone. Text that takes an item's type keeps the item's colour by default."
         },
         { "name": "as", "optional": true, "type": "T", "doc": "The element Text renders." },
         {

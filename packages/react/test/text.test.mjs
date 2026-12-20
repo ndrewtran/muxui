@@ -65,6 +65,21 @@ test('Text fills ListBoxItem label and description slots', () => {
   assert.ok(option && label?.id && description?.id);
   assert.equal(option.getAttribute('aria-labelledby'), label.id);
   assert.equal(option.getAttribute('aria-describedby'), description.id);
+  // Without a variant or size, item Text sets no role class and takes the item's type; muted still applies.
+  assert.equal(label.className, 'muxui-text');
+  assert.equal(description.className, 'muxui-text muxui-text--muted');
+});
+
+test('item Text keeps an explicit variant or size', () => {
+  const document = parse(renderToStaticMarkup(h(AriaMenu, { 'aria-label': 'Actions' },
+    h(AriaMenuItem, { id: 'rename', textValue: 'Rename' },
+      h(Text, { size: 'md' }, 'Rename'),
+      h(Text, { slot: 'description', variant: 'mono' }, 'F2'),
+    ),
+  )));
+  const [label, description] = document.querySelectorAll('.muxui-text');
+  assert.equal(label?.className, 'muxui-text muxui-text--body-md');
+  assert.equal(description?.className, 'muxui-text muxui-text--mono-md');
 });
 
 test('unslotted Text joins the default item label slot in ListBoxItem and MenuItem', () => {

@@ -14,8 +14,6 @@
     ],
     "events": [],
     "defaults": {
-      "variant": "body",
-      "size": "md",
       "color": "default",
       "as": "span",
       "truncate": false
@@ -36,7 +34,7 @@
           "expressive",
           "mono"
         ],
-        "description": "The typographic role: its size and weight."
+        "description": "The typographic role: its size and weight. Body when left out, except in a Menu or ListBox item's label or description, where Text left without a variant and size takes the item's type."
       },
       "size": {
         "type": {
@@ -50,7 +48,7 @@
           "md",
           "lg"
         ],
-        "description": "The size within the role. The display roles (display, heading, title) have no extra-small size."
+        "description": "The size within the role, md when left out. The display roles (display, heading, title) have no extra-small size."
       },
       "color": {
         "type": {
@@ -62,7 +60,7 @@
           "default",
           "muted"
         ],
-        "description": "The text colour: the default, or the muted tone."
+        "description": "The text colour: the default, or the muted tone. Text that takes an item's type keeps the item's colour by default."
       },
       "as": {
         "type": {

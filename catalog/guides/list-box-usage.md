@@ -31,6 +31,7 @@ ListBox takes its options from one source. Pass data as items for a plain list, 
 - Give every item a stable string `id`.
 - Start each rich option with a short title that people can scan, and put the detail on a second line.
 - Set `textValue` to the title on an item with custom content, as the rich example does.
+- Give a title or description Text no `variant` or `size`, so it takes the item's type and its focused and disabled colours. Use `color="muted"` for the description.
 
 ## Common mistake
 

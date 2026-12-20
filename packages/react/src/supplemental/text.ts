@@ -26,11 +26,11 @@ export type TextVisualProps =
  * take every value these two take.
  */
 type TextOwnProps<T extends TextElement = 'span'> = {
-  /** The typographic role: its size and weight. */
+  /** The typographic role: its size and weight. Body when left out, except in a Menu or ListBox item's label or description, where Text left without a variant and size takes the item's type. */
   variant?: TextVariant;
-  /** The size within the role. The display roles (display, heading, title) have no extra-small size. */
+  /** The size within the role, md when left out. The display roles (display, heading, title) have no extra-small size. */
   size?: TextSize;
-  /** The text colour: the default, or the muted tone. */
+  /** The text colour: the default, or the muted tone. Text that takes an item's type keeps the item's colour by default. */
   color?: TextColor;
   /** The element Text renders. */
   as?: T;
@@ -59,12 +59,22 @@ const TEXT_SIZES: Readonly<Record<TextVariant, ReadonlySet<TextSize>>> = Object.
 const TEXT_COLORS: ReadonlySet<TextColor> = new Set(['default', 'muted']);
 const TEXT_ELEMENTS: ReadonlySet<TextElement> = new Set(['p', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'label']);
 
+type TextSlotContext = { slots?: Record<string | symbol, unknown> } | null | undefined;
+
 // An unslotted Text joins a context's default slot (ListBoxItem and MenuItem
 // map it to the item label). Contexts with only named slots, such as field
 // labels and descriptions, would throw, so it opts out of those instead.
-function resolveTextSlot(context: { slots?: Record<string | symbol, unknown> } | null | undefined, slot: string | undefined) {
+function resolveTextSlot(context: TextSlotContext, slot: string | undefined) {
   if (slot !== undefined) return slot;
   return context?.slots && !(ARIA_DEFAULT_SLOT in context.slots) ? null : undefined;
+}
+
+// Whether the slot is a Menu or ListBox item's label or description, which take the item's type. Only
+// those items give React Aria's TextContext a label slot beside the default one; a GridList, Tree,
+// Dialog or Toast context has a default and a description slot alone, and a field's has no default.
+function isItemTextSlot(context: TextSlotContext, slot: string | null | undefined) {
+  const slots = context?.slots;
+  return !!slots && 'label' in slots && ARIA_DEFAULT_SLOT in slots && (slot === undefined || slot === 'label' || slot === 'description');
 }
 
 function normalizeTextOption<Value extends string>(value: string | undefined, allowed: ReadonlySet<Value>, option: string): Value {
@@ -77,8 +87,8 @@ type TextRootProps = TextProps<TextElement> & { elementType?: unknown };
 
 /** Apply a canonical Mux typography role while keeping the native host and RAC slot contract. */
 const TextRoot: ForwardRefExoticComponent<TextRootProps & RefAttributes<HTMLElement>> = React.forwardRef<HTMLElement, TextRootProps>(function Text({
-  variant = 'body',
-  size = 'md',
+  variant,
+  size,
   color = 'default',
   as = 'span',
   truncate = false,
@@ -86,20 +96,25 @@ const TextRoot: ForwardRefExoticComponent<TextRootProps & RefAttributes<HTMLElem
   elementType: _elementType,
   ...props
 }, ref) {
-  const resolvedVariant = normalizeTextOption(variant, TEXT_VARIANTS, 'variant');
-  const resolvedSize = normalizeTextOption(size, TEXT_SIZES[resolvedVariant], 'size');
+  // Conditionals, not ??: extraction reads a fallback on an owned prop as an executed default, and an item's type is none.
+  const resolvedVariant = normalizeTextOption(variant === undefined ? 'body' : variant, TEXT_VARIANTS, 'variant');
+  const resolvedSize = normalizeTextOption(size === undefined ? 'md' : size, TEXT_SIZES[resolvedVariant], 'size');
   const resolvedColor = normalizeTextOption(color, TEXT_COLORS, 'color');
   const resolvedElement = normalizeTextOption(as, TEXT_ELEMENTS, 'as');
-  const textContext = React.useContext(AriaTextContext);
+  const textContext = React.useContext(AriaTextContext) as TextSlotContext;
+  const slot = resolveTextSlot(textContext, props.slot);
+  // An item's label or description given no variant or size sets no role class, so it inherits the item's
+  // font size, line height and colour, focused and disabled included. The muted colour still applies.
+  const followsItem = variant === undefined && size === undefined && isItemTextSlot(textContext, slot);
   return h(AriaText, {
     ...(props as AriaTextProps),
     ref,
     // null opts out of a context's slots, which the props type of the attribute does not admit.
-    slot: resolveTextSlot(textContext as Parameters<typeof resolveTextSlot>[0], props.slot) as AriaTextProps['slot'],
+    slot: slot as AriaTextProps['slot'],
     elementType: resolvedElement,
     className: cx(
       'muxui-text',
-      `muxui-text--${resolvedVariant}-${resolvedSize}`,
+      !followsItem && `muxui-text--${resolvedVariant}-${resolvedSize}`,
       resolvedColor !== 'default' && `muxui-text--${resolvedColor}`,
       truncate && 'muxui-text--truncate',
       className,
