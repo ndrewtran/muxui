@@ -5,7 +5,7 @@
 	},
 	"autocomplete": {
 		"narrow": 62,
-		"wide": 62
+		"wide": 59
 	},
 	"avatar": {
 		"narrow": 34,
@@ -269,7 +269,7 @@
 	},
 	"text-area": {
 		"narrow": 158,
-		"wide": 158
+		"wide": 146
 	},
 	"text-editor": {
 		"narrow": 272,
@@ -293,7 +293,7 @@
 	},
 	"token-field": {
 		"narrow": 86,
-		"wide": 60
+		"wide": 58
 	},
 	"toolbar": {
 		"narrow": 48,
