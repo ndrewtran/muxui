@@ -192,13 +192,10 @@ test('a token that differs by mode binds the one variable whose modes carry each
   const primary = (spec) => spec.families[0].variants.find(primaryRest).node;
   const label = (spec) => primary(spec).children.find(({ part }) => part === 'label').text.fills;
 
-  // Same value in every mode through different tokens that reach one Theme step: the default mode's token.
-  const sameValue = compiled(byScheme('root', 'background-color', 'semantic.surface.canvas', 'semantic.color.neutral-10'));
-  assert.deepEqual(primary(sameValue).fills, [{ token: 'semantic.surface.canvas' }]);
-  assert.ok(sameValue.coverage.button.exceptions.some(({ part, field, status, value }) => `${part} ${field} ${status} ${value}` === 'root background-color derived semantic.surface.canvas'));
-  // ListBox's dark surface: raised-opaque reads its own Theme blend slot, which a product theme sets apart from canvas's ramp step.
-  assert.throws(() => compiled(byScheme('root', 'background-color', 'semantic.surface.raised-opaque', 'semantic.surface.canvas')),
-    /button root background-color \(variant=primary,state=rest\): no variable has these values per mode/u);
+  // Same value in every mode through different tokens that reach one Theme step (ListBox's dark surface): the default mode's token.
+  const sameValue = compiled(byScheme('root', 'background-color', 'semantic.surface.raised-opaque', 'semantic.surface.canvas'));
+  assert.deepEqual(primary(sameValue).fills, [{ token: 'semantic.surface.raised-opaque' }]);
+  assert.ok(sameValue.coverage.button.exceptions.some(({ part, field, status, value }) => `${part} ${field} ${status} ${value}` === 'root background-color derived semantic.surface.raised-opaque'));
   // A variable aliasing each mode's token (ListBox's selected item): that stand-in, by its key.
   assert.deepEqual(label(compiled(byScheme('label', 'color', 'semantic.color.neutral-5', 'semantic.content.default'))), [{ token: 'color:component/listbox/item-1-foreground' }]);
   // Only variables equal by value (Popover's text): the one that is not an alias of the other (color/neutral-20).

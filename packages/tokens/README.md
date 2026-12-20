@@ -207,7 +207,9 @@ styles. Change values in the token source, not in Figma: Figma is a
 projection, and a library sync writes what the export lists. A sync never
 deletes a style or variable the export does not list, so the library's
 Figma-only text styles (Expressive, and the Underline, Italic and
-Strikethrough variants) stay as they are.
+Strikethrough variants) stay as they are. Likewise a sync leaves alone any
+Theme mode the export does not list (a product theme), and a Theme variable
+a later sync adds takes Base's value in those modes.
 
 ```sh
 pnpm --filter @muxui/tokens figma:export report     # counts and lossy notes (JSON)
@@ -225,7 +227,7 @@ The library has eight collections:
 | Collection | Modes | Holds |
 | --- | --- | --- |
 | Primitives | Value | reference tokens (palette, dimensions, numbers, font families as Figma family names, durations, easings) and one variable per non-zero shadow layer field |
-| Theme | Base | the brand and neutral ramp steps a Scale preset sets, and five hidden `derived/*` blend slots |
+| Theme | Base | the brand and neutral ramp steps a Scale preset sets, and three hidden `derived/*` blend slots |
 | Colour | Light, Dark | semantic and component colours |
 | Size | Comfortable, Compact | semantic and component dimensions |
 | Typography | Value | `typography/*` sizes, weights, families and line heights |
@@ -238,14 +240,19 @@ an alias plus an opacity in percent, which is how Figma holds a translucent
 token (`color-mix` with transparent). Composed colours do not nest, so a
 composed colour's alias always reaches an opaque colour through plain aliases.
 Each Colour variable takes its Base recipe. A recipe that reaches a ramp step
-aliases it; a blend of two colours reads a hidden `derived/*` Theme slot that
-holds its Base value.
+aliases it. A blend of two colours aliases a Colour variable that reaches
+Theme when the two are equal under Base and every Scale preset (so
+`surface/raised-opaque` follows `surface/canvas`); any other blend reads a
+hidden `derived/*` Theme slot that holds its Base value.
 
 Theme has one mode, Base. A product theme is a new Theme mode, added in
-Figma, that sets the ramp steps and the five blend slots. Theme holds every
+Figma, that sets the ramp steps and the three blend slots. Theme holds every
 ramp step any Scale preset sets, so the export compiles each preset to list
 them. A translucent surface whose weight a Scale preset fits keeps its Base
-weight.
+weight. A few semantic colours (`surface/canvas`, `surface/disabled`,
+`surface/emphasis` and `color/color-50-fg`) take Base's ramp alias rather
+than each preset's own value, so a product mode moves them only through the
+ramp.
 The library has no contrast or direction modes, and a token that differs on
 an axis its collection does not select is reported.
 

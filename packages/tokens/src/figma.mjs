@@ -286,15 +286,21 @@ export function compileFigmaExport({ source }) {
     lossy.push({ subject, code, detail });
   };
 
-  // Theme holds every reference ramp step a Scale preset sets, in either
-  // scheme, so a product theme added as a Theme mode can override them.
+  // Every Scale preset per scheme at standard contrast, as React's preset
+  // stylesheets compile them. Theme holds every reference ramp step a preset
+  // sets, so a product theme added as a Theme mode can override them; the
+  // compiled tokens test whether a blend follows another colour (below).
   const { standardPresets, monochromePresets } = source.theme.scale;
   const themed = new Set();
+  const presetTokens = { light: [], dark: [] };
   for (const [collection, presets] of [['standard', standardPresets], ['monochrome', monochromePresets]]) {
     for (const preset of presets) {
-      const { assignmentsByMode } = compileScalePresetTheme({ source, collection, presetId: preset.id, modes: { contrast: 'standard' } }).generated;
-      for (const id of [...Object.keys(assignmentsByMode.light), ...Object.keys(assignmentsByMode.dark)]) {
-        if (baseGraph.tokens[id].type === 'color' && baseGraph.tokens[id].layer === 'reference') themed.add(id);
+      for (const colorScheme of ['light', 'dark']) {
+        const compiled = compileScalePresetTheme({ source, collection, presetId: preset.id, modes: { colorScheme, contrast: 'standard' } });
+        presetTokens[colorScheme].push(compiled.compiled.tokens);
+        for (const id of Object.keys(compiled.generated.assignmentsByMode[colorScheme])) {
+          if (baseGraph.tokens[id].type === 'color' && baseGraph.tokens[id].layer === 'reference') themed.add(id);
+        }
       }
     }
   }
@@ -409,9 +415,11 @@ export function compileFigmaExport({ source }) {
 
   // Colour variables take their Base recipe per scheme: an alias, a composed
   // colour over a plain opaque variable or, for a deeper tint, over its Theme
-  // or Primitives root. A blend of two colours reads a hidden Theme slot that
-  // holds its Base value, so a product theme can set it as it sets the ramp
-  // steps; a recipe that reaches a ramp step aliases it directly.
+  // or Primitives root. A blend of two colours aliases a Colour variable that
+  // reaches Theme and equals it under Base and every Scale preset (a semantic
+  // token before a component one, then the first by ID); otherwise it reads a
+  // hidden Theme slot holding its Base value, which a product theme sets as
+  // it sets the ramp steps.
   const colourForms = new Map();
   const plainOpaque = (key) => {
     const variable = variables.get(key);
@@ -452,19 +460,33 @@ export function compileFigmaExport({ source }) {
   // Blends with one recipe in a scheme share the slot named after the first of them.
   const colourIds = tokenIds.filter((id) => baseGraph.tokens[id].type === 'color' && baseGraph.tokens[id].layer !== 'reference');
   const slotName = (id, colorScheme) => `derived/${colorScheme === 'dark' ? 'dark-' : ''}${figmaVariableName(id).replaceAll('/', '-')}`;
+  const sameHex = (left, right) => (left.length === 7 ? `${left}ff` : left) === (right.length === 7 ? `${right}ff` : right);
+  const semanticFirst = (id) => (id.startsWith('semantic.') ? 0 : 1);
+  const blendTarget = (id, colorScheme) => {
+    const context = baseContext(colorScheme);
+    const contexts = [context.tokens, ...presetTokens[colorScheme]];
+    return colourIds
+      .filter((other) => other !== id && (!context.tokens[other].mix || context.tokens[other].mix.weight === 1)
+        && variables.get(root(context, other))?.collection === 'theme'
+        && contexts.every((tokens) => sameHex(tokens[other].value, tokens[id].value)))
+      .sort((left, right) => semanticFirst(left) - semanticFirst(right) || compareText(left, right))[0];
+  };
   const blendSlot = (id, colorScheme) => {
     const context = baseContext(colorScheme);
     const recipe = JSON.stringify(context.tokens[id].mix);
-    const [name] = colourIds.filter((other) => context.tokens[other].source !== 'alias' && JSON.stringify(context.tokens[other].mix) === recipe)
-      .map((other) => slotName(other, colorScheme)).sort(compareText);
+    // The slot's name and description come from the member whose name sorts first, whatever asked first.
+    const [[name, member]] = colourIds
+      .filter((other) => context.tokens[other].source !== 'alias' && JSON.stringify(context.tokens[other].mix) === recipe)
+      .map((other) => [slotName(other, colorScheme), other])
+      .sort(([left], [right]) => compareText(left, right));
     const key = `theme:${name}`;
     if (variables.has(key)) return key;
-    const { token, color, weight } = context.tokens[id].mix;
+    const { token, color, weight } = context.tokens[member].mix;
     const percent = (share) => `${round(share * 100, 2)}%`;
     return addVariable({
       collection: 'theme', name, type: 'COLOR', tokenId: null, hidden: true, scopes: [], codeSyntax: {},
-      description: `${colorScheme === 'dark' ? 'Dark' : 'Light'} ${id}: ${percent(weight)} ${token} blended with ${percent(1 - weight)} ${color}. Holds the Base value; each product theme sets this blend.`,
-      values: { Base: composedRaw(context, id) },
+      description: `${colorScheme === 'dark' ? 'Dark' : 'Light'} ${member}: ${percent(weight)} ${token} blended with ${percent(1 - weight)} ${color}. Holds the Base value; each product theme sets this blend.`,
+      values: { Base: composedRaw(context, member) },
     });
   };
   const colourForm = (id, colorScheme) => {
@@ -482,7 +504,13 @@ export function compileFigmaExport({ source }) {
       const rootKey = base && root(context, base.id);
       if (rootKey) return { alias: rootKey, opacity: round(base.weight * 100) };
     }
-    return mix ? { alias: blendSlot(id, colorScheme) } : raw(token, id);
+    if (!mix) return raw(token, id);
+    const follows = blendTarget(id, colorScheme);
+    if (follows) {
+      if (variables.get(keyOf.get(follows)).collection === 'color') colourFormsOf(follows);
+      return { alias: keyOf.get(follows) };
+    }
+    return { alias: blendSlot(id, colorScheme) };
   };
   function colourFormsOf(id) {
     if (!colourForms.has(id)) {

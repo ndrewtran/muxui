@@ -91,9 +91,9 @@ test('the mode audit reports what unifyModes refuses, and unbound fields, pinned
     family: 'list-box',
     modes: MODES.map(({ key: mode }) => mode),
     variants: [{ key, parts: {
-      // Accepted: canvas and neutral-10 reach one Theme step; Popover's text and outline alias border/popup.
+      // Accepted: ListBox's surfaces render the same colour in each mode; Popover's text and outline alias border/popup.
       root: { properties: {
-        'background-color': swap('semantic.surface.canvas', 'semantic.color.neutral-10'),
+        'background-color': swap('semantic.surface.raised-opaque', 'semantic.surface.canvas'),
         'outline-color': swap('semantic.content.on-strong', 'semantic.color.neutral-default-90'),
         'border-top-width': byMode({ kind: 'literal', value: '1px', rule: 'a (x:1)' }, { kind: 'literal', value: '1px', rule: 'b (x:2)' }),
       } },
@@ -105,7 +105,7 @@ test('the mode audit reports what unifyModes refuses, and unbound fields, pinned
   const audited = auditModes(measurement, { source, exported });
   const { inconsistencies } = audited;
   const { root, text } = audited.measurement.variants[0].parts;
-  assert.deepEqual([root.properties['background-color'], root.properties['outline-color'], text.properties.color].map((values) => [...new Set(Object.values(values).map(({ token: id }) => id))]), [['semantic.surface.canvas'], ['semantic.border.popup'], ['semantic.border.popup']]);
+  assert.deepEqual([root.properties['background-color'], root.properties['outline-color'], text.properties.color].map((values) => [...new Set(Object.values(values).map(({ token: id }) => id))]), [['semantic.surface.raised-opaque'], ['semantic.border.popup'], ['semantic.border.popup']]);
   const spec = { coverage: { 'list-box': { exceptions: [{ part: 'label', field: 'fills', status: 'unbound', reason: 'The colour comes from outside the component instance.', value: 'a (x:1)' }, { part: 'root', field: 'fills', status: 'literal', reason: 'Transparent.' }] } } };
   const audit = auditEntries({ measurement: audited.measurement, inconsistencies, spec });
   assert.deepEqual(audit, [
