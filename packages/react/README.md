@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:3a27964249efa87c89752d8cad13653d36efde14c58ded6bf2896a5823b9f402 -->
+<!-- @generated-content-sha256: sha256:8b58e1089ee8f387815d6d00e8c63f6ccdb14696ef65ef7ab8caca38ee0bda54 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -220,9 +220,9 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | InputTags | experimental | . | .muxui-input-tags | tagPlacement, size, placeholder, value, defaultValue, allowDuplicates, maxTags, validate, label, description, errorMessage, disabled, invalid, required |
 | Lightbox | experimental | . | .muxui-lightbox | items, renderContent, selectedKey, defaultSelectedKey, open, defaultOpen, loop, swipeNavigation |
 | Link | experimental | . | .muxui-link | href, disabled, current, target, rel |
-| ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, layout, orientation; section: title; item: id, textValue, disabled |
+| ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, layout, orientation; section: title; item: id, textValue, disabled, icon |
 | Markdown | experimental | ./markdown | .muxui-markdown | source, baseUrl, invalidFallback |
-| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled, pending, variant, size, icon, trailingIcon, iconOnly; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
+| Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled, pending, variant, size, icon, trailingIcon, iconOnly; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, icon, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
 | Message | experimental | . | .muxui-message | sender, author, actions, sources, sourcesExpanded, defaultSourcesExpanded, followUps, streaming, streamingLabel |
 | Meter | experimental | . | .muxui-meter | value, minValue, maxValue, label, formatOptions |
 | MultiSelect | experimental | . | .muxui-multi-select | size, label, placeholder, description, errorMessage, disabled, required, invalid, supportingText, emptyStateTitle, emptyStateDescription, items, selectedKeys, defaultSelectedKeys, showSearch, showFooter, selectedCountFormatter; item: disabled, textValue |
@@ -238,7 +238,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | RangeCalendar | experimental | . | .muxui-range-calendar | label, value, defaultValue, focusedValue, minValue, maxValue, unavailableDateMatcher, disabled, readOnly, required, invalid |
 | Resizable | experimental | . | .muxui-resizable | sizes, defaultSizes, orientation, keyboardStep, keyboardLargeStep, precision, disabled, readOnly |
 | SearchField | experimental | . | .muxui-search-field | label, description, errorMessage, value, defaultValue, disabled, size, readOnly, required, invalid, name, placeholder, inputProps |
-| Select | experimental | . | .muxui-select | label, description, errorMessage, items, value, defaultValue, open, defaultOpen, disabled, size, readOnly, required, invalid, name, placeholder, children, selectedContent, trigger, placement, offset, crossOffset, shouldFlip, containerPadding, modal; trigger: disabled; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items; option: id, textValue, disabled |
+| Select | experimental | . | .muxui-select | label, description, errorMessage, items, value, defaultValue, open, defaultOpen, disabled, size, readOnly, required, invalid, name, placeholder, children, selectedContent, trigger, placement, offset, crossOffset, shouldFlip, containerPadding, modal; trigger: disabled; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items; option: id, textValue, disabled, icon |
 | SelectNative | experimental | . | .muxui-select-native | label, description, errorMessage, disabled, required, invalid, size |
 | Separator | experimental | . | .muxui-separator | orientation |
 | Sidebar | experimental | . | .muxui-sidebar | hideBorder, density; provider: collapsed, defaultCollapsed, shortcut; search: placeholder, value; nav-list: navLabel; section: label, collapsible, expanded, defaultExpanded; nav-item: href, icon, badge, current, items, external, expanded, defaultExpanded, action, className; nav-button: icon, label, current; account-card: name, email, avatarSrc, avatarAlt, status; account-menu: items; mobile-trigger: logo; feature-card: title, description, dismissLabel |
@@ -285,13 +285,14 @@ These contracts are projected from the component bindings in the canonical catal
 - Menu.List and the standalone Menu take selectionMode, selectedIds, and onSelectionChange together for checkable items; the types require all three once selectionMode is set. The application owns the checked ids, a list of strings, so they persist while the popup is closed. single makes radio items, one checked at a time, and pressing the checked item keeps it checked; its selectedIds takes at most one distinct id, and several throw. multiple makes checkbox items that toggle. An item is checked only when it is activated, by a click, Shift+click, Enter, or Space; Shift with the arrow keys, Home, End, Page Up, or Page Down only moves focus, and Cmd or Ctrl+A checks nothing. Left unset, the items are plain action items.
 - A checkable item exposes aria-checked and leads with a check mark slot that shows the mark only while it is checked, so labels stay aligned. A submenu's item in a checkable list keeps the slot, is never checked, has no aria-checked, and its id is never reported. Checked state is separate from aria-current, which an item still forwards.
 - Checking an item calls onSelectionChange, then the item's and the list's onAction and the root's onAction and onSelect; pressing the checked item of a single list calls only the action callbacks. Without a shouldCloseOnSelect on the list or the root, a plain list closes when an item is chosen, and a checkable list follows the menu pattern: a pointer press closes a single list and keeps a multiple list open, Enter closes either, and Space keeps either open. A shouldCloseOnSelect on the item, the list, or the root wins.
+- Menu.Item takes icon, a decorative icon before its label, in a .muxui-menu__item-icon span hidden from assistive technology; in a checkable list it follows the check mark slot, so labels stay aligned. The item's name and typeahead come from its label alone. Only an item given an icon draws its box, which is the item's line height square, and the glyph takes --muxui-item-icon-size, 16px by default. The icon rests in the secondary content colour, takes the item's colour when the item is focused or disabled, so a disabled item fades once, and in forced colours draws in the item's system colour.
 - Menu.Shortcut shows key caps at the end of an item, one kbd per entry of keys, or its children when keys is empty or absent, and is hidden from assistive technology. Give the item its real shortcut with aria-keyshortcuts.
 - Menu.Popup accepts placement, offset, crossOffset, shouldFlip, containerPadding, anchorRef, and modal. Placement uses top, bottom, start, end, or a logical alignment such as bottom-start or end-top. Geometry numbers must be finite, containerPadding and delay must be nonnegative. Without a placement, a top-level popup opens at bottom-start and a popup inside a Menu.Submenu opens beside its item at end-top.
 - For context coordinates, position a consumer-owned element at the desired point and pass its element ref as anchorRef while controlling Menu.Root open. modal=false allows outside content to remain accessible.
-- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__item-chevron, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled. The trigger also carries Button's classes and data-muxui-variant and data-muxui-size, an icon-only trigger IconButton's, and a narrow or square trigger Button's data-muxui-icon-only and its icon, text and trailing icon parts.
+- Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__item-icon, .muxui-menu__item-chevron, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled. The trigger also carries Button's classes and data-muxui-variant and data-muxui-size, an icon-only trigger IconButton's, and a narrow or square trigger Button's data-muxui-icon-only and its icon, text and trailing icon parts.
 - Trigger refs target native buttons and preserve native handlers, as Button's do; the trigger takes onActivate in place of onClick. A caller's preventDefault on pointerdown does not stop the menu opening, while one on keydown does; Select.Trigger honours both. Root, Popup, List, and Item refs target divs; Section and Header refs target section/header elements; Separator refs target an hr; Shortcut refs target a span.
 
-Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `shortcut`, `submenu`, `section`, `header`, `separator`.
+Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `item-icon`, `shortcut`, `submenu`, `section`, `header`, `separator`.
 
 ### ListBox
 
@@ -301,11 +302,12 @@ Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `sho
 - Items require stable string IDs. Supply textValue for rich children so typeahead has an unambiguous text value. Sections are named by Header or title, or by aria-label when no visible header is present.
 - layout=stack navigates along the orientation. layout=grid uses actual item positions for two-dimensional arrow navigation; consumer CSS or style determines the columns and dimensions. Orientation is vertical by default.
 - Root disabled state disables every compound item and suppresses selection/action callbacks. A child disabled=false cannot re-enable an item under a disabled root.
+- ListBox.Item takes icon, and an item record takes it too: a decorative icon before the label, in a .muxui-list-box__item-icon span hidden from assistive technology. The item's name and typeahead come from its label alone. Only an item given an icon draws its box, which is the item's line height square, and the glyph takes --muxui-item-icon-size, 16px by default. The icon rests in the secondary content colour and takes the item's colour when the item is hovered, selected or disabled, so a disabled item fades once. Like the label, it keeps its resting colour on an item that keyboard focus reaches without the pointer. In forced colours it draws in the item's system colour.
 - Data-backed onAction returns the item record. Compound onAction returns identity fields id, key, and value; onSelectionChange always returns string IDs or all.
-- Mux selectors are .muxui-list-box, .muxui-list-box__section, .muxui-list-box__header, and .muxui-list-box__item. Root states include data-muxui-state-layout, data-muxui-state-orientation, data-muxui-state-disabled, and data-muxui-state-focus-visible; items expose data-muxui-state-selected, data-muxui-state-disabled, data-muxui-state-focused, and data-muxui-state-focus-visible.
+- Mux selectors are .muxui-list-box, .muxui-list-box__section, .muxui-list-box__header, .muxui-list-box__item, and .muxui-list-box__item-icon. Root states include data-muxui-state-layout, data-muxui-state-orientation, data-muxui-state-disabled, and data-muxui-state-focus-visible; items expose data-muxui-state-selected, data-muxui-state-disabled, data-muxui-state-focused, and data-muxui-state-focus-visible.
 - Root and Item refs target divs; Section and Header refs target section/header elements.
 
-Public parts: `root`, `section`, `header`, `item`.
+Public parts: `root`, `section`, `header`, `item`, `item-icon`.
 
 ### GridList
 
@@ -354,6 +356,7 @@ Public parts: `root`, `viewport`, `item`.
 - selectedContent customizes the simple default trigger value.
 - Select.Value children customize compound selected content; its default renders the selected item children.
 - Item IDs and textValue are plain strings, and the underlying library's render props and state objects are not public.
+- Select.Item takes icon, and an item record takes it too: a decorative icon before the label in the popup, in a .muxui-select__option-icon span hidden from assistive technology. The trigger's selected value never shows it, including Select.Value's default content, and the item's name and typeahead come from its label alone. Only an option given an icon draws its box, which is the option's line height square, and the glyph takes --muxui-item-icon-size: 16px, and 20px in a large Select's popup. The icon rests in the secondary content colour, takes the option's colour when the option is focused, selected or disabled, so a disabled option fades once, and in forced colours draws in the option's system colour.
 - Arrow keys open and navigate the list.
 - Selection and Escape close the list and restore trigger focus.
 - Root disabled state cannot be overridden by child disabled=false.
@@ -362,7 +365,7 @@ Public parts: `root`, `viewport`, `item`.
 - The placement defaults to bottom-start and the offset to 8px.
 - Popup-specific props override root geometry.
 - anchorRef positions the popup against a consumer-owned element, and modal=false keeps outside content accessible.
-- Select class names are .muxui-select, .muxui-select__label, .muxui-select__trigger, .muxui-select__value, .muxui-select__popup, .muxui-select__list, .muxui-select__option, .muxui-select__description, and .muxui-select__error.
+- Select class names are .muxui-select, .muxui-select__label, .muxui-select__trigger, .muxui-select__value, .muxui-select__popup, .muxui-select__list, .muxui-select__option, .muxui-select__option-icon, .muxui-select__description, and .muxui-select__error.
 - Root states include data-muxui-state-open, data-muxui-state-disabled, data-muxui-state-read-only, and data-muxui-state-invalid.
 - Options expose data-muxui-state-selected, data-muxui-state-disabled, data-muxui-state-focused, and data-muxui-state-focus-visible.
 - Root, Popup, List, and Item refs target divs; Trigger targets a button; Label, Value, Description, and Error target spans.
@@ -370,7 +373,7 @@ Public parts: `root`, `viewport`, `item`.
 - Named forms submit the selected item id, not item.value.
 - errorMessage is shown only while the field is invalid, through the invalid prop or failed validation, and replaces the default message; it never makes the field invalid by itself.
 
-Public parts: `root`, `label`, `trigger`, `value`, `popup`, `list`, `option`, `description`, `error`.
+Public parts: `root`, `label`, `trigger`, `value`, `popup`, `list`, `option`, `option-icon`, `description`, `error`.
 
 ### TextField
 

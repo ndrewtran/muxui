@@ -261,6 +261,9 @@ const EXPLAINED_DIFFERENCES = [
   'flattened-bases table.MuxUITableRow',
   'flattened-bases tree.MuxUITreeItem',
   'flattened-bases tag-group.TagGroupItem',
+  'flattened-bases combo-box.MuxUIOptionItem',
+  'flattened-bases list-box.MuxUIOptionItem',
+  'flattened-bases select.MuxUIOptionItem',
   // Layout only: one line against several, a trailing member separator, and the name of an index signature's key.
   'type-layout data-diff.DataDiffRow',
   'type-layout data-diff.DataDiffValues',

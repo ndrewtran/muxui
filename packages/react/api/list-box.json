@@ -28,10 +28,10 @@
       "items": {
         "type": {
           "kind": "reference",
-          "name": "MuxUIItems"
+          "name": "MuxUIOptionItems"
         },
         "required": false,
-        "description": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+        "description": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
       },
       "selectedIds": {
         "type": {
@@ -229,7 +229,76 @@
         },
         "description": "An item a collection renders from data. Other string-keyed fields are consumer data."
       },
-      "MuxUIItems": {
+      "MuxUIOptionItem": {
+        "type": {
+          "kind": "object",
+          "members": [
+            {
+              "name": "id",
+              "type": {
+                "kind": "string"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "key",
+              "type": {
+                "kind": "string"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "label",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "value",
+              "type": {
+                "kind": "string"
+              },
+              "required": false,
+              "readonly": false,
+              "description": "Consumer data; named Select and ComboBox forms submit the item `id`, not `value`."
+            },
+            {
+              "name": "textValue",
+              "type": {
+                "kind": "string"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "kind": "boolean"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "icon",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": false,
+              "readonly": false,
+              "description": "A decorative icon before the label, hidden from assistive technology. The option's name and typeahead still come from its label."
+            }
+          ],
+          "additional": "unknown"
+        },
+        "description": "An option a ListBox, Select or ComboBox renders from data, which may lead with a decorative icon."
+      },
+      "MuxUIOptionItems": {
         "type": {
           "kind": "array",
           "element": {
@@ -237,7 +306,7 @@
             "members": [
               {
                 "kind": "reference",
-                "name": "MuxUICollectionItem"
+                "name": "MuxUIOptionItem"
               },
               {
                 "kind": "string"
@@ -292,7 +361,8 @@
         "props": [
           "id",
           "textValue",
-          "disabled"
+          "disabled",
+          "icon"
         ],
         "events": [],
         "defaults": {
@@ -319,6 +389,14 @@
             },
             "required": false,
             "description": "Disables the item. A disabled list disables every item whatever this says."
+          },
+          "icon": {
+            "type": {
+              "kind": "host",
+              "name": "React.ReactNode"
+            },
+            "required": false,
+            "description": "A decorative icon before the label, hidden from assistive technology. The item's name and typeahead still come from its label."
           }
         },
         "eventDetails": {},

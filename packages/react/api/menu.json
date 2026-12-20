@@ -801,6 +801,7 @@
           "id",
           "textValue",
           "disabled",
+          "icon",
           "shouldCloseOnSelect"
         ],
         "events": [
@@ -830,6 +831,14 @@
             },
             "required": false,
             "description": "Disables the item. A disabled list or menu disables every item whatever this says."
+          },
+          "icon": {
+            "type": {
+              "kind": "host",
+              "name": "React.ReactNode"
+            },
+            "required": false,
+            "description": "A decorative icon before the label, after a checkable list's check mark, hidden from assistive technology. The item's name and typeahead still come from its label."
           },
           "shouldCloseOnSelect": {
             "type": {

@@ -415,7 +415,7 @@ export type { RadioGroupComponent, RadioGroupProps, RadioOption } from './radio-
 export { TokenField } from './token-field.js';
 export type { TokenFieldProps } from './token-field.js';
 export type { MuxUIColorChannel, MuxUIColorSpace, MuxUIColorValue } from './color-context.js';
-export type { CollectionProps, MuxUICollectionItem, MuxUIItems, MuxUISelection } from './collection-items.js';
+export type { CollectionProps, MuxUICollectionItem, MuxUIItems, MuxUIOptionItem, MuxUIOptionItems, MuxUISelection } from './collection-items.js';
 export { ListBox } from './list-box.js';
 export type { ListBoxItemProps, ListBoxProps, ListBoxSectionProps } from './list-box.js';
 export { GridList } from './grid-list.js';

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:select-option-icons-react",
+  "kind": "example",
+  "name": "Select options with icons",
+  "summary": "Lead every option with a decorative icon in the popup, while the trigger shows only the chosen label.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:select#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 12
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/select/examples/react/option-icons.tsx"
+}

@@ -28,6 +28,14 @@ A ComboBox keeps the input text and the selected option as separate state. The o
 - Make each item's label the text people type to find it. The filter matches that text anywhere in it, ignoring case and accents.
 - Pass every option, not a list filtered in advance, because the ComboBox filters as the user types.
 
+## Option icons
+
+- Give an item an `icon` when a familiar picture helps people tell the options apart, such as a status glyph. The icon sits before the label in the list and is decoration: the input shows only the label, and typing filters by the label.
+- Give every option in a section an icon, or none. An option without an icon draws no space for one, so mixing them in one section breaks the line of labels.
+- An item record's `icon` is rendered, so it must be a ReactNode, such as an icon element. Keep any other data under a different field.
+
+The ComboBox options with icons example gives each status an icon.
+
 ## Common mistake
 
 Expecting the text people type to be submitted. A named ComboBox submits only an option's `id`, and text that matches no option is never submitted. When typed text must count, use Autocomplete.

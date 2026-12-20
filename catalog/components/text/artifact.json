@@ -40,6 +40,7 @@
         "display, heading, and title support the sizes sm, md, and lg; label, body, expressive, and mono also support xs.",
         "The as prop selects p, span, h1 through h6, div, or label without changing caller-supplied role, aria, data, event, or slot props.",
         "The color prop keeps default role color, or applies the existing muted content role.",
+        "Without variant or size, Text takes body md, except as the label or description of a Menu or ListBox item, including the items of Select, ComboBox, Autocomplete, CommandPalette, TagSelect, MultiSelect and Virtualizer: there it sets no role, so it takes the item's font size, line height and color, focused and disabled included. color=\"muted\" still applies, an explicit variant or size sets its role as anywhere else, and a heading (as=\"h1\" through \"h6\") keeps body md.",
         "truncate clips the text to a single line and ends it with an ellipsis.",
         "A truncated block host stays a block; a truncated inline host becomes an inline block aligned to the bottom.",
         "Text sets no width of its own, so it clips only where its container limits the width.",

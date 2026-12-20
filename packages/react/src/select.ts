@@ -24,8 +24,8 @@ import { overlayGeometry, normalizeBoolean } from './overlay-positioning.mjs';
 import type { OverlayGeometry, OverlayGeometryInput } from './overlay-positioning.mjs';
 import { PopoverMotion } from './popover-motion.mjs';
 import { classNames, accessibleName } from './control-utils.ts';
-import { textContent, normalizeItems } from './collection-items.ts';
-import type { MuxUIItems, NormalizedItem } from './collection-items.ts';
+import { textContent, normalizeOptions, optionIcon } from './collection-items.ts';
+import type { MuxUIOptionItems, NormalizedOption } from './collection-items.ts';
 import { CollectionTrigger } from './collection-trigger.ts';
 import { fieldError, lateErrorScope } from './field-error.ts';
 import type { FieldValidationProps, MuxUIAccessibleName, NamedFieldProps } from './fields.ts';
@@ -50,8 +50,8 @@ export type SelectOwnProps = {
   description?: ReactNode;
   /** The message the field shows, in place of the built-in one, only while it is invalid, through the invalid prop or failed validation. It never makes the field invalid by itself. */
   errorMessage?: ReactNode;
-  /** The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered. */
-  items?: MuxUIItems;
+  /** The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered. */
+  items?: MuxUIOptionItems;
   /** The id of the selected item, when the caller controls it. A named Select submits this id, not the item's `value`. */
   value?: string;
   /** The id of the item selected at first, when the Select controls itself. */
@@ -134,8 +134,8 @@ export type SelectPopupProps = HTMLAttributes<HTMLDivElement> & SelectPopupOwnPr
 
 /** The props Mux UI defines for Select.List. Every other attribute of a div passes through to the list. */
 export type SelectListOwnProps = {
-  /** The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered. */
-  items?: MuxUIItems;
+  /** The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered. */
+  items?: MuxUIOptionItems;
 };
 
 type SelectListProps = HTMLAttributes<HTMLDivElement> & SelectListOwnProps;
@@ -148,6 +148,8 @@ export type SelectItemOwnProps = {
   textValue?: string;
   /** Disables the item. A disabled Select disables every item whatever this says. */
   disabled?: boolean;
+  /** A decorative icon before the label in the popup, hidden from assistive technology. The trigger's selected value never shows it, and the item's name and typeahead still come from its label. */
+  icon?: ReactNode;
 };
 
 export type SelectItemProps = Omit<HTMLAttributes<HTMLDivElement>, 'id'> & SelectItemOwnProps;
@@ -258,14 +260,19 @@ export const Select: SelectComponent = /*#__PURE__*/ (() => {
   });
   Select.List = React.forwardRef<HTMLDivElement, SelectListProps>(function SelectList({ children, items, className, ...props }, ref) {
     const context = React.useContext(SelectContext);
-    // normalizeItems takes no items as an empty list, so an omitted list has no default here to state.
-    const normalized = normalizeItems(items);
+    // normalizeOptions takes no items as an empty list, so an omitted list has no default here to state.
+    const normalized = normalizeOptions(items);
     const hasChildren = children !== undefined && children !== null;
-    return React.createElement(AriaListBox<NormalizedItem>, { ...(props as AriaListBoxProps<NormalizedItem>), ref, items: hasChildren ? undefined : normalized, className: classNames('muxui-select__list', className), ...{ 'data-muxui-size': context.resolvedSize }, children: hasChildren ? children : (item: NormalizedItem) => React.createElement(Select.Item, { id: item.id, textValue: item.textValue, disabled: item.disabled }, item.label) });
+    return React.createElement(AriaListBox<NormalizedOption>, { ...(props as AriaListBoxProps<NormalizedOption>), ref, items: hasChildren ? undefined : normalized, className: classNames('muxui-select__list', className), ...{ 'data-muxui-size': context.resolvedSize }, children: hasChildren ? children : (item: NormalizedOption) => React.createElement(Select.Item, { id: item.id, textValue: item.textValue, disabled: item.disabled, icon: item.icon }, item.label) });
   });
-  Select.Item = React.forwardRef<HTMLDivElement, SelectItemProps>(function SelectItem({ children, id, textValue, disabled = false, className, ...props }, ref) {
+  Select.Item = React.forwardRef<HTMLDivElement, SelectItemProps>(function SelectItem({ children, id, textValue, disabled = false, icon, className, ...props }, ref) {
     const context = React.useContext(SelectContext);
     const effectiveDisabled = disabled ? disabled : context.disabled;
+    // The icon leads the option and is decoration; only an option given one draws its box. It is added where the option's
+    // element is rendered, not to its children, because Select.Value's default content is the selected item's children
+    // and the trigger never shows the icon.
+    const leadingIcon = optionIcon(icon, 'muxui-select__option-icon');
+    const itemElement = 'href' in props && props.href ? 'a' : 'div';
     return React.createElement(AriaListBoxItem, {
       ...(props as AriaListBoxItemProps), ref, id,
       // A conditional, not ??: extraction reads a fallback on an owned prop as an executed default, and the item's own text is none.
@@ -273,6 +280,7 @@ export const Select: SelectComponent = /*#__PURE__*/ (() => {
       isDisabled: effectiveDisabled,
       ...{ 'data-muxui-state-disabled': effectiveDisabled || undefined, 'aria-disabled': effectiveDisabled || undefined },
       className: classNames('muxui-select__option', className),
+      ...(leadingIcon ? { render: (domProps: { children?: ReactNode }) => React.createElement(itemElement, domProps, leadingIcon, domProps.children) } : {}),
     }, children);
   });
   Select.Description = React.forwardRef<HTMLSpanElement, HTMLAttributes<HTMLSpanElement>>(function SelectDescription({ children, className, ...props }, ref) {

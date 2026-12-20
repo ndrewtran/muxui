@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:menu-item-icons-react",
+  "kind": "example",
+  "name": "Menu items with icons",
+  "summary": "Lead every item of one section with a decorative icon and leave the other section without, so the labels in each section line up.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:menu#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 1
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/menu/examples/react/item-icons.tsx"
+}

@@ -20,9 +20,9 @@
             {
               "name": "items",
               "optional": true,
-              "type": "MuxUIItems",
-              "refs": ["collection-items#MuxUIItems"],
-              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+              "type": "MuxUIOptionItems",
+              "refs": ["collection-items#MuxUIOptionItems"],
+              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
             },
             {
               "name": "selectedIds",
@@ -106,9 +106,9 @@
             {
               "name": "items",
               "optional": true,
-              "type": "MuxUIItems",
-              "refs": ["collection-items#MuxUIItems"],
-              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+              "type": "MuxUIOptionItems",
+              "refs": ["collection-items#MuxUIOptionItems"],
+              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
             },
             {
               "name": "selectedIds",
@@ -233,6 +233,12 @@
               "optional": true,
               "type": "boolean",
               "doc": "Disables the item. A disabled list disables every item whatever this says."
+            },
+            {
+              "name": "icon",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A decorative icon before the label, hidden from assistive technology. The item's name and typeahead still come from its label."
             }
           ],
           "ref": { "type": "HTMLDivElement" },
@@ -271,15 +277,40 @@
       ]
     },
     {
-      "id": "collection-items#MuxUIItems",
-      "name": "MuxUIItems",
+      "id": "collection-items#MuxUIOptionItem",
+      "name": "MuxUIOptionItem",
       "module": "collection-items",
       "public": [
-        { "entry": ".", "name": "MuxUIItems" }
+        { "entry": ".", "name": "MuxUIOptionItem" }
       ],
       "owner": "shared",
-      "text": "type MuxUIItems = (MuxUICollectionItem | string)[];",
+      "extends": [
+        {
+          "type": "MuxUICollectionItem",
+          "refs": ["collection-items#MuxUICollectionItem"]
+        }
+      ],
+      "text": "interface MuxUIOptionItem extends MuxUICollectionItem {\n  icon?: React.ReactNode;\n}",
+      "members": [
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative icon before the label, hidden from assistive technology. The option's name and typeahead still come from its label."
+        }
+      ],
       "refs": ["collection-items#MuxUICollectionItem"]
+    },
+    {
+      "id": "collection-items#MuxUIOptionItems",
+      "name": "MuxUIOptionItems",
+      "module": "collection-items",
+      "public": [
+        { "entry": ".", "name": "MuxUIOptionItems" }
+      ],
+      "owner": "shared",
+      "text": "type MuxUIOptionItems = (MuxUIOptionItem | string)[];",
+      "refs": ["collection-items#MuxUIOptionItem"]
     },
     {
       "id": "collection-items#MuxUISelection",
@@ -305,7 +336,7 @@
       "id": "list-box#ListBoxItemOwnProps",
       "name": "ListBoxItemOwnProps",
       "module": "list-box",
-      "text": "type ListBoxItemOwnProps = {\n  id: string;\n  textValue?: string;\n  disabled?: boolean;\n};",
+      "text": "type ListBoxItemOwnProps = {\n  id: string;\n  textValue?: string;\n  disabled?: boolean;\n  icon?: React.ReactNode;\n};",
       "members": [
         {
           "name": "id",
@@ -323,6 +354,12 @@
           "optional": true,
           "type": "boolean",
           "doc": "Disables the item. A disabled list disables every item whatever this says."
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative icon before the label, hidden from assistive technology. The item's name and typeahead still come from its label."
         }
       ]
     },
@@ -341,14 +378,14 @@
       "id": "list-box#ListBoxOwnProps",
       "name": "ListBoxOwnProps",
       "module": "list-box",
-      "text": "type ListBoxOwnProps = {\n  items?: MuxUIItems;\n  selectedIds?: MuxUISelection;\n  defaultSelectedIds?: MuxUISelection;\n  disabled?: boolean;\n  selectionMode?: 'none' | 'single' | 'multiple';\n  onSelectionChange?: (ids: MuxUISelection) => void;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  layout?: 'stack' | 'grid';\n  orientation?: 'vertical' | 'horizontal';\n};",
+      "text": "type ListBoxOwnProps = {\n  items?: MuxUIOptionItems;\n  selectedIds?: MuxUISelection;\n  defaultSelectedIds?: MuxUISelection;\n  disabled?: boolean;\n  selectionMode?: 'none' | 'single' | 'multiple';\n  onSelectionChange?: (ids: MuxUISelection) => void;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  layout?: 'stack' | 'grid';\n  orientation?: 'vertical' | 'horizontal';\n};",
       "members": [
         {
           "name": "items",
           "optional": true,
-          "type": "MuxUIItems",
-          "refs": ["collection-items#MuxUIItems"],
-          "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+          "type": "MuxUIOptionItems",
+          "refs": ["collection-items#MuxUIOptionItems"],
+          "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
         },
         {
           "name": "selectedIds",
@@ -407,7 +444,7 @@
         }
       ],
       "refs": [
-        "collection-items#MuxUIItems",
+        "collection-items#MuxUIOptionItems",
         "collection-items#MuxUISelection",
         "collection-items#MuxUICollectionItem"
       ]

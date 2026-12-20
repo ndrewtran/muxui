@@ -27,7 +27,7 @@ const group = (owner, reason, ...names) => Object.fromEntries(names.map((name) =
 const OWNER_EXCEPTIONS = Object.freeze({
   '.': Object.freeze({
     ...group(SHARED, 'the field families share these control, label and validation types', 'ControlSize', 'FieldInputProps', 'FieldValidationProps', 'NamedFieldProps', 'MuxUIAccessibleName', 'MuxUIAriaAccessibleName', 'MuxUIAriaLabel', 'MuxUIDateRange', 'MuxUIDateValue', 'MuxUITimeValue', 'MuxUIValidationErrors'),
-    ...group(SHARED, 'the collection families share these item and selection types', 'MuxUICollectionItem', 'MuxUIItems', 'MuxUISelection', 'CollectionProps'),
+    ...group(SHARED, 'the collection families share these item and selection types', 'MuxUICollectionItem', 'MuxUIItems', 'MuxUIOptionItem', 'MuxUIOptionItems', 'MuxUISelection', 'CollectionProps'),
     ...group(SHARED, 'the colour families share these colour value types', 'MuxUIColorChannel', 'MuxUIColorSpace', 'MuxUIColorValue'),
     ...group(SHARED, 'the overlay families share these placement and accessible-name types', 'MuxUIPlacement', 'OverlayAccessibleName'),
     ...group(SHARED, 'a button-derived pointer type that other families re-export', 'ComponentPointerType'),

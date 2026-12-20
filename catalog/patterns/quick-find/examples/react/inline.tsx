@@ -74,7 +74,7 @@ export function QuickFindInlineExample() {
               <ListBox.Section key={group.id} title={group.title}>
                 {group.items.map((item) => (
                   <ListBox.Item key={item.id} id={item.id} textValue={item.title}>
-                    <span className="find-item"><Text slot="label">{item.title}</Text>{item.hint && <Text slot="description" size="sm" color="muted">{item.hint}</Text>}</span>
+                    <span className="find-item"><Text slot="label" size="md">{item.title}</Text>{item.hint && <Text slot="description" size="sm" color="muted">{item.hint}</Text>}</span>
                   </ListBox.Item>
                 ))}
               </ListBox.Section>

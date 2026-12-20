@@ -32,9 +32,9 @@
             {
               "name": "items",
               "optional": true,
-              "type": "MuxUIItems",
-              "refs": ["collection-items#MuxUIItems"],
-              "doc": "The full option set, filtered as the user types by a case- and accent-insensitive contains match on each item's text. Pass every option rather than a pre-filtered list."
+              "type": "MuxUIOptionItems",
+              "refs": ["collection-items#MuxUIOptionItems"],
+              "doc": "The full option set, filtered as the user types by a case- and accent-insensitive contains match on each item's text. Pass every option rather than a pre-filtered list. An item's `icon` leads its option in the list."
             },
             {
               "name": "sections",
@@ -178,21 +178,46 @@
       ]
     },
     {
-      "id": "collection-items#MuxUIItems",
-      "name": "MuxUIItems",
+      "id": "collection-items#MuxUIOptionItem",
+      "name": "MuxUIOptionItem",
       "module": "collection-items",
       "public": [
-        { "entry": ".", "name": "MuxUIItems" }
+        { "entry": ".", "name": "MuxUIOptionItem" }
       ],
       "owner": "shared",
-      "text": "type MuxUIItems = (MuxUICollectionItem | string)[];",
+      "extends": [
+        {
+          "type": "MuxUICollectionItem",
+          "refs": ["collection-items#MuxUICollectionItem"]
+        }
+      ],
+      "text": "interface MuxUIOptionItem extends MuxUICollectionItem {\n  icon?: React.ReactNode;\n}",
+      "members": [
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative icon before the label, hidden from assistive technology. The option's name and typeahead still come from its label."
+        }
+      ],
       "refs": ["collection-items#MuxUICollectionItem"]
+    },
+    {
+      "id": "collection-items#MuxUIOptionItems",
+      "name": "MuxUIOptionItems",
+      "module": "collection-items",
+      "public": [
+        { "entry": ".", "name": "MuxUIOptionItems" }
+      ],
+      "owner": "shared",
+      "text": "type MuxUIOptionItems = (MuxUIOptionItem | string)[];",
+      "refs": ["collection-items#MuxUIOptionItem"]
     },
     {
       "id": "combo-box#ComboBoxOwnProps",
       "name": "ComboBoxOwnProps",
       "module": "combo-box",
-      "text": "type ComboBoxOwnProps = {\n  label?: Exclude<React.ReactNode, null | undefined | boolean>;\n  description?: React.ReactNode;\n  errorMessage?: React.ReactNode;\n  items?: MuxUIItems;\n  sections?: readonly ComboBoxSection[];\n  value?: string;\n  defaultValue?: string;\n  selectedId?: string | null;\n  defaultSelectedId?: string;\n  disabled?: boolean;\n  size?: 'sm' | 'md' | 'lg';\n  readOnly?: boolean;\n  required?: boolean;\n  invalid?: boolean;\n  name?: string;\n  placeholder?: string;\n  onChange?: (value: string) => void;\n  onSelect?: (item?: MuxUICollectionItem) => void;\n};",
+      "text": "type ComboBoxOwnProps = {\n  label?: Exclude<React.ReactNode, null | undefined | boolean>;\n  description?: React.ReactNode;\n  errorMessage?: React.ReactNode;\n  items?: MuxUIOptionItems;\n  sections?: readonly ComboBoxSection[];\n  value?: string;\n  defaultValue?: string;\n  selectedId?: string | null;\n  defaultSelectedId?: string;\n  disabled?: boolean;\n  size?: 'sm' | 'md' | 'lg';\n  readOnly?: boolean;\n  required?: boolean;\n  invalid?: boolean;\n  name?: string;\n  placeholder?: string;\n  onChange?: (value: string) => void;\n  onSelect?: (item?: MuxUICollectionItem) => void;\n};",
       "members": [
         {
           "name": "label",
@@ -215,9 +240,9 @@
         {
           "name": "items",
           "optional": true,
-          "type": "MuxUIItems",
-          "refs": ["collection-items#MuxUIItems"],
-          "doc": "The full option set, filtered as the user types by a case- and accent-insensitive contains match on each item's text. Pass every option rather than a pre-filtered list."
+          "type": "MuxUIOptionItems",
+          "refs": ["collection-items#MuxUIOptionItems"],
+          "doc": "The full option set, filtered as the user types by a case- and accent-insensitive contains match on each item's text. Pass every option rather than a pre-filtered list. An item's `icon` leads its option in the list."
         },
         {
           "name": "sections",
@@ -308,7 +333,7 @@
         }
       ],
       "refs": [
-        "collection-items#MuxUIItems",
+        "collection-items#MuxUIOptionItems",
         "combo-box#ComboBoxSection",
         "collection-items#MuxUICollectionItem"
       ]
@@ -332,7 +357,7 @@
         { "entry": ".", "name": "ComboBoxSection" }
       ],
       "owner": "combo-box",
-      "text": "interface ComboBoxSection {\n  id: string;\n  title: Exclude<React.ReactNode, null | undefined | boolean>;\n  items: MuxUIItems;\n}",
+      "text": "interface ComboBoxSection {\n  id: string;\n  title: Exclude<React.ReactNode, null | undefined | boolean>;\n  items: MuxUIOptionItems;\n}",
       "members": [
         {
           "name": "id",
@@ -346,12 +371,12 @@
         },
         {
           "name": "items",
-          "type": "MuxUIItems",
-          "refs": ["collection-items#MuxUIItems"],
+          "type": "MuxUIOptionItems",
+          "refs": ["collection-items#MuxUIOptionItems"],
           "doc": "The section's options, in the same forms `items` takes."
         }
       ],
-      "refs": ["collection-items#MuxUIItems"]
+      "refs": ["collection-items#MuxUIOptionItems"]
     },
     {
       "id": "fields#ControlSize",

@@ -61,9 +61,9 @@
             {
               "name": "items",
               "optional": true,
-              "type": "MuxUIItems",
-              "refs": ["collection-items#MuxUIItems"],
-              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+              "type": "MuxUIOptionItems",
+              "refs": ["collection-items#MuxUIOptionItems"],
+              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
             },
             {
               "name": "value",
@@ -216,9 +216,9 @@
             {
               "name": "items",
               "optional": true,
-              "type": "MuxUIItems",
-              "refs": ["collection-items#MuxUIItems"],
-              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+              "type": "MuxUIOptionItems",
+              "refs": ["collection-items#MuxUIOptionItems"],
+              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
             },
             {
               "name": "value",
@@ -531,9 +531,9 @@
             {
               "name": "items",
               "optional": true,
-              "type": "MuxUIItems",
-              "refs": ["collection-items#MuxUIItems"],
-              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+              "type": "MuxUIOptionItems",
+              "refs": ["collection-items#MuxUIOptionItems"],
+              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
             }
           ],
           "ref": { "type": "HTMLDivElement" },
@@ -561,6 +561,12 @@
               "optional": true,
               "type": "boolean",
               "doc": "Disables the item. A disabled Select disables every item whatever this says."
+            },
+            {
+              "name": "icon",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A decorative icon before the label in the popup, hidden from assistive technology. The trigger's selected value never shows it, and the item's name and typeahead still come from its label."
             }
           ],
           "ref": { "type": "HTMLDivElement" },
@@ -617,15 +623,40 @@
       ]
     },
     {
-      "id": "collection-items#MuxUIItems",
-      "name": "MuxUIItems",
+      "id": "collection-items#MuxUIOptionItem",
+      "name": "MuxUIOptionItem",
       "module": "collection-items",
       "public": [
-        { "entry": ".", "name": "MuxUIItems" }
+        { "entry": ".", "name": "MuxUIOptionItem" }
       ],
       "owner": "shared",
-      "text": "type MuxUIItems = (MuxUICollectionItem | string)[];",
+      "extends": [
+        {
+          "type": "MuxUICollectionItem",
+          "refs": ["collection-items#MuxUICollectionItem"]
+        }
+      ],
+      "text": "interface MuxUIOptionItem extends MuxUICollectionItem {\n  icon?: React.ReactNode;\n}",
+      "members": [
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative icon before the label, hidden from assistive technology. The option's name and typeahead still come from its label."
+        }
+      ],
       "refs": ["collection-items#MuxUICollectionItem"]
+    },
+    {
+      "id": "collection-items#MuxUIOptionItems",
+      "name": "MuxUIOptionItems",
+      "module": "collection-items",
+      "public": [
+        { "entry": ".", "name": "MuxUIOptionItems" }
+      ],
+      "owner": "shared",
+      "text": "type MuxUIOptionItems = (MuxUIOptionItem | string)[];",
+      "refs": ["collection-items#MuxUIOptionItem"]
     },
     {
       "id": "fields#ControlSize",
@@ -729,7 +760,7 @@
       "id": "select#SelectItemOwnProps",
       "name": "SelectItemOwnProps",
       "module": "select",
-      "text": "type SelectItemOwnProps = {\n  id: string;\n  textValue?: string;\n  disabled?: boolean;\n};",
+      "text": "type SelectItemOwnProps = {\n  id: string;\n  textValue?: string;\n  disabled?: boolean;\n  icon?: React.ReactNode;\n};",
       "members": [
         {
           "name": "id",
@@ -747,6 +778,12 @@
           "optional": true,
           "type": "boolean",
           "doc": "Disables the item. A disabled Select disables every item whatever this says."
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative icon before the label in the popup, hidden from assistive technology. The trigger's selected value never shows it, and the item's name and typeahead still come from its label."
         }
       ]
     },
@@ -776,7 +813,7 @@
       "id": "select#SelectOwnProps",
       "name": "SelectOwnProps",
       "module": "select",
-      "text": "type SelectOwnProps = {\n  label?: Exclude<React.ReactNode, null | undefined | boolean>;\n  description?: React.ReactNode;\n  errorMessage?: React.ReactNode;\n  items?: MuxUIItems;\n  value?: string;\n  defaultValue?: string;\n  open?: boolean;\n  defaultOpen?: boolean;\n  disabled?: boolean;\n  size?: 'sm' | 'md' | 'lg';\n  readOnly?: boolean;\n  required?: boolean;\n  invalid?: boolean;\n  name?: string;\n  placeholder?: string;\n  children?: React.ReactNode;\n  selectedContent?: React.ReactNode;\n  trigger?: React.ReactElement<React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>, 'button'>;\n  placement?: MuxUIPlacement;\n  offset?: number;\n  crossOffset?: number;\n  shouldFlip?: boolean;\n  containerPadding?: number;\n  modal?: boolean;\n  onChange?: (value?: string) => void;\n  onOpenChange?: (open: boolean) => void;\n};",
+      "text": "type SelectOwnProps = {\n  label?: Exclude<React.ReactNode, null | undefined | boolean>;\n  description?: React.ReactNode;\n  errorMessage?: React.ReactNode;\n  items?: MuxUIOptionItems;\n  value?: string;\n  defaultValue?: string;\n  open?: boolean;\n  defaultOpen?: boolean;\n  disabled?: boolean;\n  size?: 'sm' | 'md' | 'lg';\n  readOnly?: boolean;\n  required?: boolean;\n  invalid?: boolean;\n  name?: string;\n  placeholder?: string;\n  children?: React.ReactNode;\n  selectedContent?: React.ReactNode;\n  trigger?: React.ReactElement<React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>, 'button'>;\n  placement?: MuxUIPlacement;\n  offset?: number;\n  crossOffset?: number;\n  shouldFlip?: boolean;\n  containerPadding?: number;\n  modal?: boolean;\n  onChange?: (value?: string) => void;\n  onOpenChange?: (open: boolean) => void;\n};",
       "members": [
         {
           "name": "label",
@@ -799,9 +836,9 @@
         {
           "name": "items",
           "optional": true,
-          "type": "MuxUIItems",
-          "refs": ["collection-items#MuxUIItems"],
-          "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+          "type": "MuxUIOptionItems",
+          "refs": ["collection-items#MuxUIOptionItems"],
+          "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
         },
         {
           "name": "value",
@@ -952,7 +989,7 @@
           "doc": "Called with the next open state when the popup opens or closes. It is not called for a request to open a disabled Select."
         }
       ],
-      "refs": ["collection-items#MuxUIItems", "overlays#MuxUIPlacement"]
+      "refs": ["collection-items#MuxUIOptionItems", "overlays#MuxUIPlacement"]
     },
     {
       "id": "select#SelectPopupOwnProps",

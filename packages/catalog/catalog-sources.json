@@ -1927,6 +1927,22 @@
     {
       "family": "guide",
       "path": "catalog/guides/tab-nav-usage.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/menu/examples/react/item-icons.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/combo-box/examples/react/option-icons.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/list-box/examples/react/item-icons.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/select/examples/react/option-icons.example.json"
     }
   ]
 }

@@ -132,11 +132,11 @@ export const clientFixtures = [
     element: ({ h, M }) => h(M.Tooltip, { defaultOpen: true, trigger: h(M.Button, null, 'Help'), content: 'Tip' }),
   },
   {
-    family: 'menu', name: 'Menu.Root open with sections', state: 'open',
+    family: 'menu', name: 'Menu.Root open with sections and an item icon', state: 'open',
     element: ({ h, M }) => h(M.Menu.Root, { defaultOpen: true },
       h(M.Menu.Trigger, null, 'Actions'),
       h(M.Menu.Popup, null, h(M.Menu.List, { 'aria-label': 'Actions' },
-        h(M.Menu.Section, null, h(M.Menu.Header, null, 'Edit'), h(M.Menu.Item, { id: 'copy' }, 'Copy')),
+        h(M.Menu.Section, null, h(M.Menu.Header, null, 'Edit'), h(M.Menu.Item, { id: 'copy', icon: h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' })) }, 'Copy')),
         h(M.Menu.Separator),
         h(M.Menu.Item, { id: 'paste' }, 'Paste')))),
   },
@@ -149,12 +149,12 @@ export const clientFixtures = [
         h(M.Menu.Item, { id: 'heading', textValue: 'Heading', 'aria-keyshortcuts': 'Control+Alt+1' }, 'Heading', h(M.Menu.Shortcut, { keys: ['Ctrl', 'Alt', '1'] }))))),
   },
   {
-    family: 'select', name: 'Select open', state: 'open',
-    element: ({ h, M }) => h(M.Select, { label: 'City', items: ['Melbourne', 'Sydney'], defaultOpen: true }),
+    family: 'select', name: 'Select open with option icons', state: 'open',
+    element: ({ h, M }) => h(M.Select, { label: 'City', items: [{ id: 'melbourne', label: 'Melbourne', icon: h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' })) }, { id: 'sydney', label: 'Sydney', icon: h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' })) }], defaultOpen: true }),
   },
   {
-    family: 'combo-box', name: 'ComboBox opened from its trigger', state: 'open',
-    element: ({ h, M }) => h(M.ComboBox, { label: 'City', items: ['Melbourne', 'Sydney'] }),
+    family: 'combo-box', name: 'ComboBox with option icons opened from its trigger', state: 'open',
+    element: ({ h, M }) => h(M.ComboBox, { label: 'City', items: [{ id: 'melbourne', label: 'Melbourne', icon: h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' })) }, { id: 'sydney', label: 'Sydney', icon: h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' })) }] }),
     steps: [({ window, document }) => press(window, find(document, '.muxui-combo-box__trigger'))],
   },
   {

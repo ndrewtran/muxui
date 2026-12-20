@@ -119,6 +119,42 @@
       "refs": ["collection-items#MuxUICollectionItem"]
     },
     {
+      "id": "collection-items#MuxUIOptionItem",
+      "name": "MuxUIOptionItem",
+      "module": "collection-items",
+      "public": [
+        { "entry": ".", "name": "MuxUIOptionItem" }
+      ],
+      "owner": "shared",
+      "extends": [
+        {
+          "type": "MuxUICollectionItem",
+          "refs": ["collection-items#MuxUICollectionItem"]
+        }
+      ],
+      "text": "interface MuxUIOptionItem extends MuxUICollectionItem {\n  icon?: React.ReactNode;\n}",
+      "members": [
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative icon before the label, hidden from assistive technology. The option's name and typeahead still come from its label."
+        }
+      ],
+      "refs": ["collection-items#MuxUICollectionItem"]
+    },
+    {
+      "id": "collection-items#MuxUIOptionItems",
+      "name": "MuxUIOptionItems",
+      "module": "collection-items",
+      "public": [
+        { "entry": ".", "name": "MuxUIOptionItems" }
+      ],
+      "owner": "shared",
+      "text": "type MuxUIOptionItems = (MuxUIOptionItem | string)[];",
+      "refs": ["collection-items#MuxUIOptionItem"]
+    },
+    {
       "id": "collection-items#MuxUISelection",
       "name": "MuxUISelection",
       "module": "collection-items",
