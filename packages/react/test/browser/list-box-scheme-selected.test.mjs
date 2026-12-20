@@ -9,7 +9,9 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // them, in the server markup (the item's own fill) and once the sliding selection layer is ready and has settled (the
 // layer's fill under a clear item), and after a click moves the selection, which also focuses the new item. In multiple
 // selection, with no layer, a clicked and so focused selected item paints as an unfocused selected one. An unselected
-// item keeps the item colour. Runs in every engine named by MUXUI_BROWSER_ENGINES.
+// item keeps the item colour. A disabled selected item keeps an enabled selected item's paint, faded with the item: its
+// own fill with no layer (multiple selection, or the server markup), the layer's under a clear item once ready. Its
+// contrast ratios are logged as diagnostics. Runs in every engine named by MUXUI_BROWSER_ENGINES.
 
 const entry = `
 import React from 'react';
@@ -29,9 +31,10 @@ const page = pageShell({
 
 const schemes = ['dark', 'light'];
 
-// Serialized into the page, so it stays self-contained. Paints every fill from the page down to the selected item onto
-// a canvas, with the selection layer between the list's fill and the item's when it shows, then the label's and the
-// icon's colours over the result, and returns their contrast against it.
+// Serialized into the page, so it stays self-contained. Paints every fill from the page down to the item's parent onto a
+// canvas, with the selection layer over them when it shows. The item is a group: its own fill, then the label's or the
+// icon's colour, composited at the item's opacity (a disabled item fades as a whole). Returns each colour's contrast
+// against the fill the group paints over the same backdrop. Assumes no ancestor fades, and reports it if one does.
 function readSelected({ list, name }) {
   const root = document.querySelector(list);
   const item = [...root.querySelectorAll('[role="option"]')].find((option) => option.textContent.trim() === name);
@@ -42,22 +45,38 @@ function readSelected({ list, name }) {
   const layer = root.querySelector('[data-muxui-list-box-selection]');
   const layerStyle = layer ? getComputedStyle(layer) : null;
   const layerShows = Boolean(layer && !layer.hidden && layerStyle.display !== 'none' && layerStyle.visibility !== 'hidden');
-  const fills = [];
-  for (let node = item; node; node = node.parentElement) fills.unshift(getComputedStyle(node).backgroundColor);
-  if (layerShows) fills.splice(fills.length - 1, 0, layerStyle.backgroundColor);
+  const itemStyle = getComputedStyle(item);
+  const under = [];
+  let ancestorOpacity = 1;
+  for (let node = item.parentElement; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    under.unshift(style.backgroundColor);
+    ancestorOpacity *= Number(style.opacity);
+  }
+  if (layerShows) under.push(layerStyle.backgroundColor);
+  const opacity = Number(itemStyle.opacity);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = 1;
-  canvas.height = 1;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  const paint = (color) => {
+  const canvas = (size = 1) => Object.assign(document.createElement('canvas'), { width: size, height: size });
+  const backdrop = canvas().getContext('2d', { willReadFrequently: true });
+  const group = canvas().getContext('2d');
+  const paint = (context, color) => {
     // An unparseable colour leaves fillStyle untouched, so detect that instead of reusing a stale one.
     context.fillStyle = '#010203';
     context.fillStyle = color;
     if (context.fillStyle === '#010203') throw new Error(`Unparseable colour: ${color}`);
     context.fillRect(0, 0, 1, 1);
   };
-  const pixel = () => [...context.getImageData(0, 0, 1, 1).data];
+  // The pixel the backdrop shows once the item's group, its fill and then `color` if given, lands on it.
+  const composite = (color) => {
+    under.forEach((fill) => paint(backdrop, fill));
+    group.clearRect(0, 0, 1, 1);
+    paint(group, itemStyle.backgroundColor);
+    if (color) paint(group, color);
+    backdrop.globalAlpha = opacity;
+    backdrop.drawImage(group.canvas, 0, 0);
+    backdrop.globalAlpha = 1;
+    return [...backdrop.getImageData(0, 0, 1, 1).data];
+  };
   const luminance = ([red, green, blue]) => {
     const [r, g, b] = [red, green, blue].map((channel) => {
       const value = channel / 255;
@@ -65,12 +84,9 @@ function readSelected({ list, name }) {
     });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  fills.forEach(paint);
-  const background = pixel();
+  const background = composite();
   const contrast = (color) => {
-    fills.forEach(paint);
-    paint(color);
-    const [lighter, darker] = [luminance(background), luminance(pixel())].sort((left, right) => right - left);
+    const [lighter, darker] = [luminance(background), luminance(composite(color))].sort((left, right) => right - left);
     return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
   };
   const labelColor = getComputedStyle(label).color;
@@ -78,11 +94,14 @@ function readSelected({ list, name }) {
   return {
     item: name,
     selected: item.getAttribute('aria-selected') === 'true',
+    disabled: item.hasAttribute('data-muxui-state-disabled') || item.getAttribute('aria-disabled') === 'true',
     focused: item.hasAttribute('data-muxui-state-focused'),
-    background: getComputedStyle(item).backgroundColor,
+    background: itemStyle.backgroundColor,
+    opacity,
+    ancestorOpacity,
     ready: root.getAttribute('data-muxui-list-box-selection-ready') === 'true',
     layerShows,
-    fills,
+    under,
     labelColor,
     iconColor,
     labelRatio: contrast(labelColor),
@@ -116,8 +135,23 @@ function assertReadable(reading, label) {
   assert.equal(reading.iconColor, reading.labelColor, `the icon takes the label's colour. ${detail}`);
 }
 
+// A disabled selected item: faded, with one fill under it, its own or the layer's but never both, and the label colour
+// and fill of `enabled`, an enabled selected item in the same state.
+function assertFaded(reading, enabled, label, t) {
+  const detail = `${label}: ${JSON.stringify({ reading, enabled })}`;
+  t.diagnostic(`${label}: label ${reading.labelRatio}:1, icon ${reading.iconRatio}:1`);
+  assert.equal(reading.selected, true, `the item is selected. ${detail}`);
+  assert.equal(reading.disabled, true, `the item is disabled. ${detail}`);
+  assert.ok(reading.opacity < 1 && reading.ancestorOpacity === 1, `the item, and only the item, fades. ${detail}`);
+  assert.equal(reading.background === 'rgba(0, 0, 0, 0)', reading.layerShows, `the item's own fill shows exactly when the layer does not. ${detail}`);
+  assert.equal(reading.layerShows, enabled.layerShows, `the item has the enabled item's fill source. ${detail}`);
+  assert.equal(reading.layerShows ? reading.under.at(-1) : reading.background, enabled.layerShows ? enabled.under.at(-1) : enabled.background, `the item keeps the selected fill. ${detail}`);
+  assert.equal(reading.labelColor, enabled.labelColor, `the item keeps the selected text colour. ${detail}`);
+  assert.equal(reading.iconColor, reading.labelColor, `the icon takes the label's colour. ${detail}`);
+}
+
 for (const engine of browserEngines()) {
-  test(`a selected ListBox item reads in dark and light, before and after its selection layer settles, in ${engine}`, { timeout: 90_000 }, async () => {
+  test(`a selected ListBox item reads in dark and light, before and after its selection layer settles, in ${engine}`, { timeout: 90_000 }, async (t) => {
     const { url, close } = await startServer({
       entries: ['test/fixtures/list-box-scheme-selected-fixture.mjs'],
       pages: { '/list-box-scheme-selected.html': page },
@@ -137,7 +171,7 @@ for (const engine of browserEngines()) {
           await tab.route('**/list-box-scheme-selected-entry.mjs', (route) => route.abort());
         }
         await tab.goto(`${url}/list-box-scheme-selected.html`, { waitUntil: 'load' });
-        if (hydrate) for (const scheme of schemes) await waitForSettled(tab, `#${scheme}-list`);
+        if (hydrate) for (const scheme of schemes) for (const list of ['list', 'disabled']) await waitForSettled(tab, `#${scheme}-${list}`);
         await awaitFontsAndFrames(tab);
         return tab;
       };
@@ -147,6 +181,9 @@ for (const engine of browserEngines()) {
         const reading = await server.evaluate(readSelected, { list: `#${scheme}-list`, name: 'Inbox' });
         assert.equal(reading.ready, false, `${scheme} server markup has no ready selection layer`);
         assertReadable(reading, `${scheme} server markup`);
+        const multiple = await server.evaluate(readSelected, { list: `#${scheme}-multiple`, name: 'Inbox' });
+        assertFaded(await server.evaluate(readSelected, { list: `#${scheme}-multiple`, name: 'Drafts' }), multiple, `${scheme} server markup, multiple, disabled`, t);
+        assertFaded(await server.evaluate(readSelected, { list: `#${scheme}-disabled`, name: 'Inbox' }), reading, `${scheme} server markup, disabled list`, t);
       }
 
       const hydrated = await open(true);
@@ -155,6 +192,9 @@ for (const engine of browserEngines()) {
         const settled = await hydrated.evaluate(readSelected, { list, name: 'Inbox' });
         assert.equal(settled.layerShows, true, `${scheme} selection layer draws the fill`);
         assertReadable(settled, `${scheme} settled`);
+        const multipleEnabled = await hydrated.evaluate(readSelected, { list: `#${scheme}-multiple`, name: 'Inbox' });
+        assertFaded(await hydrated.evaluate(readSelected, { list: `#${scheme}-multiple`, name: 'Drafts' }), multipleEnabled, `${scheme} hydrated, multiple, disabled`, t);
+        assertFaded(await hydrated.evaluate(readSelected, { list: `#${scheme}-disabled`, name: 'Inbox' }), settled, `${scheme} settled, disabled list`, t);
 
         const unselected = await hydrated.locator(list).getByRole('option', { name: 'Drafts' }).evaluate((item) => {
           const probe = item.parentElement.appendChild(Object.assign(document.createElement('span'), { style: 'color: var(--muxui-item-color)' }));
@@ -173,7 +213,7 @@ for (const engine of browserEngines()) {
 
         const multiple = `#${scheme}-multiple`;
         await hydrated.locator(multiple).getByRole('option', { name: 'Starred' }).click();
-        await hydrated.waitForFunction((root) => document.querySelectorAll(`${root} [role="option"][aria-selected="true"]`).length === 2, multiple);
+        await hydrated.waitForFunction((root) => document.querySelectorAll(`${root} [role="option"][aria-selected="true"]`).length === 3, multiple);
         await waitForIdle(hydrated);
         const resting = await hydrated.evaluate(readSelected, { list: multiple, name: 'Inbox' });
         const focused = await hydrated.evaluate(readSelected, { list: multiple, name: 'Starred' });
