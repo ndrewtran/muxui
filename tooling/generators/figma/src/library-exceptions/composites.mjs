@@ -44,7 +44,11 @@ const TABS_RAIL_STROKE = 'React draws the rail\'s divider as the tab list\'s bor
 const TIE_ROW_EDGE = 'A row\'s border and outline colours default to currentColor, its text colour, which React paints content/default in light mode and content/label through a dark-scope rule (the row draws neither border nor outline at rest). component/selectnative/disabled-label and component/textfield/label carry that pair in every mode, and the library binds neither on the row\'s layer, neither is Virtualizer\'s own and neither is semantic, so no rule picks one. The compile binds component/selectnative/disabled-label, the first by key, which draws every mode as React does.';
 const TAG_EDGE_TINT = 'React rings an outline tag with 80% of its colour\'s heavy tint: the hue at 32% in light mode and 40% in dark (the library\'s component/taggroup/opacity/outline/edge). A bound effect colour takes its variable\'s alpha, so the compile binds component/taggroup/<colour>-tint-heavy, which follows the mode but draws the hue at 40% in light and 50% in dark. A composed variable per tag colour (the hue at the edge opacity per mode) would clear it.';
 
+const MODE_BLEND_SLOT = 'React paints this surface/raised-opaque in light mode and surface/canvas through a dark-scope rule. The two match under Base only: raised-opaque reads its Theme blend slot and canvas a Theme ramp step, which a product theme sets apart, so no one variable carries both and the compile binds the light token in every mode.';
+
 export default Object.freeze([
+  { family: 'list-box', set: 'ListBox', field: 'modeConsistency:root.background-color', variant: 'layout=stack-vertical,state=idle', library: null, generator: { 'light+comfortable': 'semantic.surface.raised-opaque', 'light+compact': 'semantic.surface.raised-opaque', 'dark+comfortable': 'semantic.surface.canvas', 'dark+compact': 'semantic.surface.canvas' }, reason: MODE_BLEND_SLOT, issue: 627 },
+  { family: 'virtualizer', set: 'Virtualizer', field: 'modeConsistency:root.background-color', variant: 'state=idle', library: null, generator: { 'light+comfortable': 'semantic.surface.raised-opaque', 'light+compact': 'semantic.surface.raised-opaque', 'dark+comfortable': 'semantic.surface.canvas', 'dark+compact': 'semantic.surface.canvas' }, reason: MODE_BLEND_SLOT, issue: 627 },
   {
     family: 'list-box',
     set: 'ListBox',
