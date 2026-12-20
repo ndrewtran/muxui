@@ -38,7 +38,7 @@ export const families = {
 };
 
 // Placeholders that keep a colour of their own, not the field placeholder role: only their ratio is held. PromptComposer
-// and the Sidebar's search take muted content, which keeps 4.5:1 on their surfaces where the role does not. The TextEditor's
+// takes muted content and the Sidebar's search neutral step 70, which keep 4.5:1 on their surfaces where the role does not. The TextEditor's
 // selection bar field is held to its own colour and contrast in text-editor-selection-actions.test.mjs.
 export const ownColourFamilies = {
   'prompt-composer': h(M.PromptComposer, { inputProps: { placeholder: 'Ask anything' } }),

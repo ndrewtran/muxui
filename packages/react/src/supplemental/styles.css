@@ -628,8 +628,8 @@
   --muxui-field-color: var(--muxui-semantic-color-neutral-90);
   --muxui-field-focus-border: var(--muxui-focus-ring-color);
   --muxui-field-focus-glow: 0 0 0 0px var(--muxui-focus-ring-glow);
-  /* Muted, not the field placeholder role: that role falls below 4.5:1 on the palette's surfaces. */
-  --muxui-field-placeholder-color: var(--muxui-semantic-content-muted);
+  /* Neutral step 70, not the field placeholder role: that role falls below 4.5:1 on the palette's surfaces. */
+  --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-70);
   --muxui-item-color: var(--muxui-semantic-content-strong);
   /* Focus is a neutral fill and keeps the text colour. */
   --muxui-item-focus-bg: var(--muxui-semantic-color-neutral-16);
@@ -2630,8 +2630,8 @@ header.muxui-header-nav.muxui-header-nav--background {
   position: relative;
   display: flex;
   align-items: center;
-  /* Muted, not the field placeholder role: that role falls below 4.5:1 on the sidebar surface. */
-  --muxui-field-placeholder-color: var(--muxui-semantic-content-muted);
+  /* Neutral step 70, not the field placeholder role: that role falls below 4.5:1 on the sidebar surface. */
+  --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-70);
 }
 
 .muxui-sidebar__search-icon {
