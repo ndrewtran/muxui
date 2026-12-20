@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { modeInconsistencies } from '../src/audit.mjs';
 import { resolveProperty, transformScaleRotation } from '../src/css.mjs';
-import { MODES, hasMotionStates, layerOrders, pseudoText, sampleVariants, styleContext } from '../src/measure.mjs';
+import { MODES, hasMotionStates, layerOrders, loadTokenSource, pseudoText, sampleVariants, styleContext, unifyModes } from '../src/measure.mjs';
 import { tokens } from './support.mjs';
 
 // A canned `CSS.getMatchedStylesForNode` payload, shaped as Chrome returns it.
@@ -235,4 +235,30 @@ test('a pseudo-element draws the strings of its content value, and nothing gener
   assert.throws(() => pseudoText('counter(item) "."', at), /MUXUI_FIGMA_COMPONENTS_PSEUDO_CONTENT: breadcrumbs separator ::before draws counter\(\), which has no fixed text/u);
   assert.throws(() => pseudoText('attr(data-label)', at), /draws attr\(\)/u);
   assert.throws(() => pseudoText('open-quote', at), /draws open-quote/u);
+});
+
+test('variables of one Base colour bind as one only when they reach the same Theme step', async () => {
+  const { source } = await loadTokenSource();
+  const grey = { r: 0.5, g: 0.5, b: 0.5, a: 1 };
+  const colour = (tokenId, alias) => ({ key: `color:${tokenId}`, collection: 'color', tokenId, type: 'COLOR', values: { Light: { alias }, Dark: { alias } } });
+  // A product theme is a Theme mode: it moves the brand variables and leaves the fixed one at grey.
+  const exported = {
+    collections: [{ key: 'primitives', modes: ['Value'] }, { key: 'theme', modes: ['Base'] }, { key: 'color', modes: ['Light', 'Dark'] }],
+    variables: [
+      { key: 'primitives:grey', collection: 'primitives', tokenId: null, type: 'COLOR', values: { Value: { raw: grey } } },
+      { key: 'theme:brand', collection: 'theme', tokenId: null, type: 'COLOR', values: { Base: { alias: 'primitives:grey' } } },
+      colour('semantic.focus.ring', 'theme:brand'),
+      colour('component.textfield.label', 'theme:brand'),
+      colour('component.taggroup.amber-tint-weak', 'primitives:grey'),
+    ],
+    report: { lossy: [] },
+  };
+  const modes = MODES.map(({ key }) => key);
+  const unify = (light, dark) => unifyModes([{ family: 'synthetic', modes, variants: [{ key: 'state=rest', parts: { root: { properties: {
+    color: Object.fromEntries(modes.map((mode) => [mode, { kind: 'token', token: mode.startsWith('dark') ? dark : light }])),
+  } } } }] }], { source, exported });
+  const brand = unify('semantic.focus.ring', 'component.textfield.label');
+  assert.deepEqual(brand.refusals, []);
+  assert.equal(brand.measurements[0].variants[0].parts.root.properties.color[modes[2]].token, 'semantic.focus.ring');
+  assert.deepEqual(unify('semantic.focus.ring', 'component.taggroup.amber-tint-weak').refusals.map(({ reason }) => reason), ['no variable has these values per mode']);
 });

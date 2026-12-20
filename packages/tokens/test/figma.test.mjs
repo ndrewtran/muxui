@@ -46,11 +46,10 @@ test('export is deterministic and independent of source key order', () => {
   assert.equal(document.provenance.sourceDigest, compileTokenGraph(source).sourceRevision);
 });
 
-test('the nine library collections keep their names, modes and variable counts', () => {
+test('the eight library collections keep their names, modes and variable counts', () => {
   assert.deepEqual(document.collections.map(({ name, modes }) => [name, modes]), [
     ['Primitives', ['Value']],
-    ['Theme monochrome', ['Antique', 'Forest', 'Mauve', 'Mountain Meadow', 'Rosewater', 'Teal', 'Sienna']],
-    ['Theme', ['Base', 'Harbour', 'Lagoon', 'Blueprint', 'Violet Dusk', 'Wildflower', 'Terracotta', 'Amber Grove', 'Fern', 'Monochrome']],
+    ['Theme', ['Base']],
     ['Colour', ['Light', 'Dark']],
     ['Size', ['Comfortable', 'Compact']],
     ['Typography', ['Value']],
@@ -63,8 +62,9 @@ test('the nine library collections keep their names, modes and variable counts',
   // Primitives gains twelve pixel line heights and loses radius-s and the relaxed
   // multiplier (+10); Typography swaps nine unitless role line heights for 27
   // per-size pixel ones (+18). Color gains the underline Tabs selected colour (+1).
+  // Theme keeps its ramp steps and three blend slots (-18), and Theme monochrome is gone (-59).
   assert.deepEqual(document.report.summary.variablesByCollection, {
-    primitives: 548, 'theme-monochrome': 59, theme: 59, color: 508, size: 56, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
+    primitives: 548, theme: 41, color: 508, size: 56, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
   }, 'The library variable counts changed. If you added or removed a token, update these counts; '
     + 'the Figma library then needs a sync (packages/tokens/README.md, "Export to Figma").');
   for (const variable of document.variables) {
@@ -78,20 +78,11 @@ test('every token is a variable or an effect style', () => {
   for (const { subject } of document.report.lossy) assert.ok(byKey.has(subject) || source.tokens[subject], subject);
 });
 
-test('Colour variables resolve to the compiled colour in every scheme and Scale preset', () => {
-  const contexts = [];
-  for (const colorScheme of ['light', 'dark']) {
-    const color = colorScheme === 'light' ? 'Light' : 'Dark';
-    contexts.push({ assignment: { color, theme: 'Base' }, tokens: compileTokenGraph(source, { modes: { colorScheme } }).tokens });
-    const { standardPresets, monochromePresets } = source.theme.scale;
-    for (const [collection, preset] of [...standardPresets.map((preset) => ['standard', preset]), ...monochromePresets.map((preset) => ['monochrome', preset])]) {
-      const { tokens } = compileScalePresetTheme({ source, collection, presetId: preset.id, modes: { colorScheme, contrast: 'standard' } }).compiled;
-      const assignment = collection === 'standard'
-        ? { color, theme: preset.name }
-        : { color, theme: 'Monochrome', 'theme-monochrome': preset.name };
-      contexts.push({ assignment, tokens });
-    }
-  }
+test('Colour variables resolve to the compiled Base colour in every scheme', () => {
+  const contexts = ['light', 'dark'].map((colorScheme) => ({
+    assignment: { color: colorScheme === 'light' ? 'Light' : 'Dark' },
+    tokens: compileTokenGraph(source, { modes: { colorScheme } }).tokens,
+  }));
   for (const variable of document.variables.filter(({ type, tokenId }) => type === 'COLOR' && tokenId)) {
     for (const { assignment, tokens } of contexts) {
       // As the browser composes it: nested mixes are not rounded between steps.
@@ -135,50 +126,68 @@ test('Size and Motion variables resolve to the compiled value in every density a
   }
 });
 
-test('derived helper names do not depend on the order tokens are visited', () => {
-  // A token visited before semantic.content.muted that reaches the helper it
-  // shares with semantic.field.label through field.label first.
-  const extended = structuredClone(source);
-  const label = { ...extended.tokens['semantic.field.label'], layer: 'component', meaning: 'Test label.', alias: 'semantic.field.label' };
-  delete label.modes;
-  extended.tokens['component.button.aaa-label'] = label;
-  const derivedKeys = ({ variables }) => variables.filter(({ key }) => key.includes(':derived/')).map(({ key }) => key);
-  assert.deepEqual(derivedKeys(compileFigmaExport({ source: extended })), derivedKeys(document));
-  assert.ok(byKey.has('theme:derived/dark-content-muted'));
-});
-
 test('composed colours are an alias plus opacity over a plain opaque colour', () => {
   assert.deepEqual(byKey.get('color:action/neutral-background').values, {
     Light: { alias: 'color:surface/strong', opacity: 8 },
     Dark: { alias: 'color:surface/strong', opacity: 8 },
   });
-  // Raised is translucent with a weight each preset fits, so Colour reads a derived Theme variable.
+  // Raised is translucent with the Base weight per scheme.
   assert.deepEqual(byKey.get('color:surface/raised').values, {
-    Light: { alias: 'theme:derived/surface-raised' },
-    Dark: { alias: 'theme:derived/dark-surface-raised' },
+    Light: { alias: 'color:color/neutral-30', opacity: 12.6 },
+    Dark: { alias: 'color:color/neutral-30', opacity: 4.7 },
   });
-  assert.deepEqual(byKey.get('theme:derived/surface-raised').values.Base, { alias: 'theme:color/neutral-30', opacity: 12.6 });
-  // Faint is raised at 50%: composed colours do not nest, so it composes the same base at half the weight.
-  assert.deepEqual(byKey.get('theme:derived/surface-faint').values.Base, { alias: 'theme:color/neutral-30', opacity: 6.3 });
+  // Faint is raised at 50%: composed colours do not nest, so it composes the same Theme step at half the weight.
+  assert.deepEqual(byKey.get('color:surface/faint').values.Light, { alias: 'theme:color/neutral-30', opacity: 6.3 });
   assert.deepEqual(byKey.get('color:component/button/danger-ghost-background-hover').values.Light,
     { alias: 'primitives:color/error-60', opacity: 10 });
-  const assignments = modesOf.get('theme').flatMap((theme) => ['Light', 'Dark'].map((color) => ({ color, theme })));
   for (const variable of document.variables.filter(({ values }) => Object.values(values).some(({ opacity }) => opacity !== undefined))) {
-    for (const assignment of assignments) resolve(variable.key, assignment);
+    for (const color of ['Light', 'Dark']) resolve(variable.key, { color });
   }
 });
 
-test('a mixed colour held per preset keeps its unrounded channels, as CSS composes them', () => {
-  const { r } = byKey.get('theme-monochrome:derived/dark-color-neutral-5').values.Antique.raw;
-  // One byte of red would be 32 / 255 = 0.12549.
-  assert.equal(r, 0.126667);
+test('a blend reads a Theme slot that keeps its unrounded channels, as CSS composes them', () => {
+  assert.deepEqual(byKey.get('color:color/neutral-5').values.Dark, { alias: 'theme:derived/dark-color-neutral-5' });
+  const { r } = byKey.get('theme:derived/dark-color-neutral-5').values.Base.raw;
+  // One byte of red would be 14 / 255 = 0.054902.
+  assert.equal(r, 0.056667);
 });
 
-test('Theme holds the ramp per preset and the other collections keep source aliases', () => {
-  const brand = byKey.get('theme:color/brand-50');
-  assert.deepEqual(brand.values.Base, { alias: 'primitives:color/bluegreen-50' });
-  assert.deepEqual(brand.values.Monochrome, { alias: 'theme-monochrome:color/brand-50' });
-  assert.equal(byKey.get('theme-monochrome:color/brand-50').hidden, true);
+test('a blend equal to a Theme-reaching colour under Base and every preset aliases it', () => {
+  // Each preset fits raised's weight so raised over the page colour is the canvas.
+  assert.deepEqual(byKey.get('color:surface/raised-opaque').values, { Light: { alias: 'color:surface/canvas' }, Dark: { alias: 'color:surface/canvas' } });
+});
+
+test('a blend slot takes its name and description from the member that sorts first, whatever is visited first', () => {
+  // A token visited before semantic.content.muted that reaches the slot it shares with semantic.field.label through field.label.
+  const extended = structuredClone(source);
+  const label = { ...extended.tokens['semantic.field.label'], layer: 'component', meaning: 'Test label.', alias: 'semantic.field.label' };
+  delete label.modes;
+  delete label.mix;
+  extended.tokens['component.button.aaa-label'] = label;
+  const slots = ({ variables }) => variables.filter(({ name }) => name.startsWith('derived/')).map(({ key, description, values }) => [key, description, values]);
+  assert.deepEqual(slots(compileFigmaExport({ source: extended })), slots(document));
+  assert.match(byKey.get('theme:derived/dark-content-muted').description, /^Dark semantic\.content\.muted: /u);
+});
+
+test('Theme holds every ramp step a Scale preset sets and one slot per blend, under Base only', () => {
+  const { standardPresets, monochromePresets } = source.theme.scale;
+  for (const [collection, presets] of [['standard', standardPresets], ['monochrome', monochromePresets]]) {
+    for (const { id: presetId } of presets) {
+      const { assignmentsByMode } = compileScalePresetTheme({ source, collection, presetId, modes: { contrast: 'standard' } }).generated;
+      for (const id of [...Object.keys(assignmentsByMode.light), ...Object.keys(assignmentsByMode.dark)]) {
+        if (id.startsWith('reference.color.')) assert.equal(byToken.get(id)?.collection, 'theme', `${presetId} sets ${id}`);
+      }
+    }
+  }
+  // A product theme sets these too. Content muted and field label share one recipe, so one slot.
+  assert.deepEqual(document.variables.filter(({ name }) => name.startsWith('derived/')).map(({ key, hidden }) => [key, hidden]), [
+    'theme:derived/dark-color-neutral-5', 'theme:derived/dark-content-link', 'theme:derived/dark-content-muted',
+  ].map((key) => [key, true]));
+  assert.deepEqual(byKey.get('color:field/label').values.Dark, { alias: 'theme:derived/dark-content-muted' });
+  assert.deepEqual(byKey.get('theme:color/brand-50').values, { Base: { alias: 'primitives:color/bluegreen-50' } });
+});
+
+test('the other collections keep source aliases', () => {
   assert.deepEqual(byKey.get('typography:typography/label-font-family').values, { Value: { alias: 'primitives:typography/body-font' } });
   assert.deepEqual(byKey.get('primitives:typography/body-font').values, { Value: { raw: 'Inter' } });
   assert.deepEqual(byKey.get('size:control/size-md').values, { Comfortable: { raw: 36 }, Compact: { raw: 36 } });

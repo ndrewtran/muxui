@@ -192,7 +192,7 @@ test('a token that differs by mode binds the one variable whose modes carry each
   const primary = (spec) => spec.families[0].variants.find(primaryRest).node;
   const label = (spec) => primary(spec).children.find(({ part }) => part === 'label').text.fills;
 
-  // Same value in every mode through different tokens (ListBox's dark surface): the default mode's token.
+  // Same value in every mode through different tokens that reach one Theme step (ListBox's dark surface): the default mode's token.
   const sameValue = compiled(byScheme('root', 'background-color', 'semantic.surface.raised-opaque', 'semantic.surface.canvas'));
   assert.deepEqual(primary(sameValue).fills, [{ token: 'semantic.surface.raised-opaque' }]);
   assert.ok(sameValue.coverage.button.exceptions.some(({ part, field, status, value }) => `${part} ${field} ${status} ${value}` === 'root background-color derived semantic.surface.raised-opaque'));
@@ -208,7 +208,7 @@ test('a token that differs by mode binds the one variable whose modes carry each
     && error.message.includes('  dark+compact: semantic.color.neutral-default-94'));
   // A variable aliasing each mode's token wins over others equal by value.
   assert.deepEqual(primary(compiled(byScheme('root', 'background-color', 'semantic.color.neutral-default-22', 'semantic.color.neutral-default-88'))).fills, [{ token: 'semantic.color.neutral-22' }]);
-  // Two unrelated semantic variables have these values per mode in every preset: the one the library binds on the layer, else a refusal a pin settles.
+  // Two unrelated semantic variables have these values per mode: the one the library binds on the layer, else a refusal a pin settles.
   const tied = byScheme('root', 'background-color', 'semantic.border.default', 'semantic.action.nav-background-current');
   assert.throws(() => compiled(tied), (error) => error.message.includes('several variables have these values per mode (semantic.border.divider, semantic.color.neutral-22)'));
   const libraryBound = compiled(tied, new Map([['button', new Map([['root', new Set(['semantic.color.neutral-22'])]])]]));

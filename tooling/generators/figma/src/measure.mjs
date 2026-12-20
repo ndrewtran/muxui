@@ -112,9 +112,10 @@ export function libraryPreferences(resolvedSets, { exported, snapshot = libraryS
  *      through each mode's token in that mode, as an alias chain;
  *   3. else the variable whose value equals each mode's token's in that mode.
  * Values compare as the token export resolves them in that mode's Colour and
- * Size modes under every Theme and Theme monochrome mode, so a match holds for
- * every preset, alpha included; a token the export has no variable for
- * matches nothing. Where several variables qualify, the first rule that
+ * Size modes, alpha included, and by the first Theme variable their alias
+ * chain reaches, if any: a product theme is a Theme mode and moves only what
+ * reaches Theme. A token the export has no variable for matches nothing.
+ * Where several variables qualify, the first rule that
  * leaves exactly one decides (`decidedBy`):
  *   `library`: the one the library binds on the same layer (`preferred`,
  *     from `libraryPreferences`);
@@ -139,28 +140,29 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
     }
     return graphs.get(modeKey);
   };
-  // A variable's raw value, by key, in a measured mode's Colour and Size modes under every Theme and Theme monochrome mode.
-  let everywhere;
+  // A variable's raw value, by key, in a measured mode's Colour and Size modes, with its Theme anchor.
+  let resolveInMode;
   const exportValues = (modeKey, ref) => {
-    if (!everywhere) {
+    if (!resolveInMode) {
       exported ??= compileFigmaExport({ source });
       const variables = new Map(exported.variables.map((variable) => [variable.key, variable]));
       const keys = new Map(exported.variables.filter(({ tokenId }) => tokenId).map(({ tokenId, key }) => [tokenId, key]));
       const modesOf = new Map(exported.collections.map(({ key, modes }) => [key, modes]));
-      const presets = modesOf.get('theme').flatMap((theme) => modesOf.get('theme-monochrome').map((monochrome) => ({ theme, 'theme-monochrome': monochrome })));
       const cache = new Map();
-      everywhere = (mode, id) => {
+      resolveInMode = (mode, id) => {
         const key = keys.get(id) ?? (variables.has(id) ? id : undefined);
         if (!key) return undefined;
         const cacheKey = `${mode}|${key}`;
         if (!cache.has(cacheKey)) {
           const selected = MODES.find(({ key: measured }) => measured === mode);
           // An alias step may add an opacity (a percent), which multiplies the alpha of the colour it reaches.
-          const raw = (preset) => {
+          let anchor = null;
+          const raw = () => {
             let variable = variables.get(key);
             let alpha = 1;
             for (let depth = 0; variable && depth < 20; depth += 1) {
-              const value = variable.values[(AXIS_MODES[variable.collection]?.(selected)) ?? preset[variable.collection] ?? modesOf.get(variable.collection)[0]];
+              if (!anchor && variable.collection === 'theme') anchor = variable.key;
+              const value = variable.values[(AXIS_MODES[variable.collection]?.(selected)) ?? modesOf.get(variable.collection)[0]];
               if (value?.alias === undefined) return value?.raw && typeof value.raw === 'object' ? { ...value.raw, a: (value.raw.a ?? 1) * alpha } : value?.raw;
               alpha *= (value.opacity ?? 100) / 100;
               variable = variables.get(value.alias);
@@ -169,15 +171,16 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
           };
           // Colours compare in 8-bit channels, as CSS draws them; numbers to four places.
           const rounded = (value) => (typeof value === 'number' ? Math.round(value * 1e4) / 1e4 : value && typeof value === 'object' ? ['r', 'g', 'b', 'a'].map((channel) => Math.round(value[channel] * 255)) : value);
-          cache.set(cacheKey, JSON.stringify(presets.map((preset) => rounded(raw(preset)))));
+          const value = rounded(raw());
+          cache.set(cacheKey, value === undefined ? undefined : JSON.stringify([value, anchor]));
         }
         return cache.get(cacheKey);
       };
     }
-    return everywhere(modeKey, ref);
+    return resolveInMode(modeKey, ref);
   };
-  // Whether two variables draw alike in a measured mode under every preset.
-  const sameEverywhere = (modeKey, left, right) => {
+  // Whether two variables draw alike in a measured mode.
+  const sameInMode = (modeKey, left, right) => {
     const value = exportValues(modeKey, left);
     return value !== undefined && value === exportValues(modeKey, right);
   };
@@ -284,13 +287,13 @@ export function unifyModes(measurements, { source, exported = undefined, preferr
       return [modeKey, { kind: 'token', token: ref, modeTokens, ...(alternatives.length ? { alternatives, decidedBy } : {}), ...(rule ? { rule } : {}), ...(via ? { via } : {}) }];
     }));
     const fallback = modeTokens[modes[0]];
-    if (modes.every((modeKey) => sameEverywhere(modeKey, fallback, modeTokens[modeKey]))) return bind(fallback);
+    if (modes.every((modeKey) => sameInMode(modeKey, fallback, modeTokens[modeKey]))) return bind(fallback);
     const type = typeOf(fallback);
     if (!type) return refuse(`${fallback} is not a variable`);
     const typed = candidates.filter((candidate) => candidate.type === type && modes.every((modeKey) => candidate.token(modeKey)));
     for (const matches of [
       typed.filter((candidate) => modes.every((modeKey) => chain(modeKey, candidate.token(modeKey)).includes(modeTokens[modeKey]))),
-      typed.filter((candidate) => modes.every((modeKey) => sameEverywhere(modeKey, candidate.ref, modeTokens[modeKey]))),
+      typed.filter((candidate) => modes.every((modeKey) => sameInMode(modeKey, candidate.ref, modeTokens[modeKey]))),
     ]) {
       if (!matches.length) continue;
       const refs = matches.map(({ ref }) => ref).sort();
