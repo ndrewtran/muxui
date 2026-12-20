@@ -56,7 +56,7 @@ The Menu trigger that fits a phone example puts a Share menu between two Buttons
 - Start each item with the verb for what it does, such as Duplicate page.
 - Name each section for what its commands have in common, such as Edit or Export.
 - Give every item a stable string `id`, and a `textValue` when its content is more than plain text.
-- A Text in an item's label or description takes the item's type and its focused and disabled colours. Leave out `variant` and `size` to keep that. A heading Text (`as="h1"` to `as="h6"`) keeps its own role.
+- A Text in an item's label or description takes the item's type and its focused and disabled colours. Leave out `variant` and `size` to keep that. A Text rendered as a heading keeps its own role.
 
 ## Common mistake
 
