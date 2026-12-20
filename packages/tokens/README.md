@@ -225,7 +225,7 @@ The library has eight collections:
 | Collection | Modes | Holds |
 | --- | --- | --- |
 | Primitives | Value | reference tokens (palette, dimensions, numbers, font families as Figma family names, durations, easings) and one variable per non-zero shadow layer field |
-| Theme | Base | the brand and neutral ramp steps a Scale preset sets |
+| Theme | Base | the brand and neutral ramp steps a Scale preset sets, and five hidden `derived/*` blend slots |
 | Colour | Light, Dark | semantic and component colours |
 | Size | Comfortable, Compact | semantic and component dimensions |
 | Typography | Value | `typography/*` sizes, weights, families and line heights |
@@ -237,13 +237,15 @@ A mode value is a literal, an alias to another variable, or a composed colour:
 an alias plus an opacity in percent, which is how Figma holds a translucent
 token (`color-mix` with transparent). Composed colours do not nest, so a
 composed colour's alias always reaches an opaque colour through plain aliases.
-Each Colour variable takes its Base recipe. A blend of two colours is a
-literal, so it keeps its Base colour in every Theme mode.
+Each Colour variable takes its Base recipe. A recipe that reaches a ramp step
+aliases it; a blend of two colours reads a hidden `derived/*` Theme slot that
+holds its Base value.
 
 Theme has one mode, Base. A product theme is a new Theme mode, added in
-Figma, that sets the ramp steps. Theme holds every ramp step any Scale preset
-sets, so the export compiles each preset to list them. A product mode changes
-ramp steps only: surfaces whose weight a Scale preset adjusts follow Base.
+Figma, that sets the ramp steps and the five blend slots. Theme holds every
+ramp step any Scale preset sets, so the export compiles each preset to list
+them. A translucent surface whose weight a Scale preset fits keeps its Base
+weight.
 The library has no contrast or direction modes, and a token that differs on
 an axis its collection does not select is reported.
 

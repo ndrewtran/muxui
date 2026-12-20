@@ -62,9 +62,9 @@ test('the eight library collections keep their names, modes and variable counts'
   // Primitives gains twelve pixel line heights and loses radius-s and the relaxed
   // multiplier (+10); Typography swaps nine unitless role line heights for 27
   // per-size pixel ones (+18). Color gains the underline Tabs selected colour (+1).
-  // Theme keeps only its ramp steps (-21) and Theme monochrome is gone (-59).
+  // Theme keeps its ramp steps and five blend slots (-16), and Theme monochrome is gone (-59).
   assert.deepEqual(document.report.summary.variablesByCollection, {
-    primitives: 548, theme: 38, color: 508, size: 56, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
+    primitives: 548, theme: 43, color: 508, size: 56, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
   }, 'The library variable counts changed. If you added or removed a token, update these counts; '
     + 'the Figma library then needs a sync (packages/tokens/README.md, "Export to Figma").');
   for (const variable of document.variables) {
@@ -145,13 +145,14 @@ test('composed colours are an alias plus opacity over a plain opaque colour', ()
   }
 });
 
-test('a blended colour keeps its unrounded channels, as CSS composes them', () => {
-  const { r } = byKey.get('color:surface/raised-opaque').values.Light.raw;
+test('a blend reads a Theme slot that keeps its unrounded channels, as CSS composes them', () => {
+  assert.deepEqual(byKey.get('color:surface/raised-opaque').values.Light, { alias: 'theme:derived/surface-raised-opaque' });
+  const { r } = byKey.get('theme:derived/surface-raised-opaque').values.Base.raw;
   // One byte of red would be 242 / 255 = 0.94902.
   assert.equal(r, 0.9488);
 });
 
-test('Theme holds every ramp step a Scale preset sets, under Base only', () => {
+test('Theme holds every ramp step a Scale preset sets and one slot per blend, under Base only', () => {
   const { standardPresets, monochromePresets } = source.theme.scale;
   for (const [collection, presets] of [['standard', standardPresets], ['monochrome', monochromePresets]]) {
     for (const { id: presetId } of presets) {
@@ -162,7 +163,12 @@ test('Theme holds every ramp step a Scale preset sets, under Base only', () => {
     }
   }
   assert.ok(!modesOf.has('theme-monochrome'));
-  assert.ok(document.variables.every(({ name }) => !name.startsWith('derived/')));
+  // A product theme sets these too. Content muted and field label share one recipe, so one slot.
+  assert.deepEqual(document.variables.filter(({ name }) => name.startsWith('derived/')).map(({ key, hidden }) => [key, hidden]), [
+    'theme:derived/dark-color-neutral-5', 'theme:derived/dark-content-link', 'theme:derived/dark-content-muted',
+    'theme:derived/dark-surface-raised-opaque', 'theme:derived/surface-raised-opaque',
+  ].map((key) => [key, true]));
+  assert.deepEqual(byKey.get('color:field/label').values.Dark, { alias: 'theme:derived/dark-content-muted' });
   assert.deepEqual(byKey.get('theme:color/brand-50').values, { Base: { alias: 'primitives:color/bluegreen-50' } });
 });
 

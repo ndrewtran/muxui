@@ -196,7 +196,7 @@ test('a token that differs by mode binds the one variable whose modes carry each
   const sameValue = compiled(byScheme('root', 'background-color', 'semantic.surface.canvas', 'semantic.color.neutral-10'));
   assert.deepEqual(primary(sameValue).fills, [{ token: 'semantic.surface.canvas' }]);
   assert.ok(sameValue.coverage.button.exceptions.some(({ part, field, status, value }) => `${part} ${field} ${status} ${value}` === 'root background-color derived semantic.surface.canvas'));
-  // ListBox's dark surface: raised-opaque is a literal blend that a Theme mode does not move, and canvas reaches Theme.
+  // ListBox's dark surface: raised-opaque reads its own Theme blend slot, which a product theme sets apart from canvas's ramp step.
   assert.throws(() => compiled(byScheme('root', 'background-color', 'semantic.surface.raised-opaque', 'semantic.surface.canvas')),
     /button root background-color \(variant=primary,state=rest\): no variable has these values per mode/u);
   // A variable aliasing each mode's token (ListBox's selected item): that stand-in, by its key.

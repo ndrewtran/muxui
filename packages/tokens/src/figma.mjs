@@ -408,8 +408,10 @@ export function compileFigmaExport({ source }) {
   }
 
   // Colour variables take their Base recipe per scheme: an alias, a composed
-  // colour over a plain opaque variable, or, for a deeper tint or a blend, the
-  // tint over its Theme or Primitives root or the composed literal.
+  // colour over a plain opaque variable or, for a deeper tint, over its Theme
+  // or Primitives root. A blend of two colours reads a hidden Theme slot that
+  // holds its Base value, so a product theme can set it as it sets the ramp
+  // steps; a recipe that reaches a ramp step aliases it directly.
   const colourForms = new Map();
   const plainOpaque = (key) => {
     const variable = variables.get(key);
@@ -447,6 +449,24 @@ export function compileFigmaExport({ source }) {
     const [red, green, blue, alpha] = composedChannels(context.tokens, id);
     return { raw: { r: round(red / 255), g: round(green / 255), b: round(blue / 255), a: round(alpha) } };
   };
+  // Blends with one recipe in a scheme share the slot named after the first of them.
+  const colourIds = tokenIds.filter((id) => baseGraph.tokens[id].type === 'color' && baseGraph.tokens[id].layer !== 'reference');
+  const slotName = (id, colorScheme) => `derived/${colorScheme === 'dark' ? 'dark-' : ''}${figmaVariableName(id).replaceAll('/', '-')}`;
+  const blendSlot = (id, colorScheme) => {
+    const context = baseContext(colorScheme);
+    const recipe = JSON.stringify(context.tokens[id].mix);
+    const [name] = colourIds.filter((other) => context.tokens[other].source !== 'alias' && JSON.stringify(context.tokens[other].mix) === recipe)
+      .map((other) => slotName(other, colorScheme)).sort(compareText);
+    const key = `theme:${name}`;
+    if (variables.has(key)) return key;
+    const { token, color, weight } = context.tokens[id].mix;
+    const percent = (share) => `${round(share * 100, 2)}%`;
+    return addVariable({
+      collection: 'theme', name, type: 'COLOR', tokenId: null, hidden: true, scopes: [], codeSyntax: {},
+      description: `${colorScheme === 'dark' ? 'Dark' : 'Light'} ${id}: ${percent(weight)} ${token} blended with ${percent(1 - weight)} ${color}. Holds the Base value; each product theme sets this blend.`,
+      values: { Base: composedRaw(context, id) },
+    });
+  };
   const colourForm = (id, colorScheme) => {
     const context = baseContext(colorScheme);
     const token = context.tokens[id];
@@ -462,7 +482,7 @@ export function compileFigmaExport({ source }) {
       const rootKey = base && root(context, base.id);
       if (rootKey) return { alias: rootKey, opacity: round(base.weight * 100) };
     }
-    return mix ? composedRaw(context, id) : raw(token, id);
+    return mix ? { alias: blendSlot(id, colorScheme) } : raw(token, id);
   };
   function colourFormsOf(id) {
     if (!colourForms.has(id)) {
