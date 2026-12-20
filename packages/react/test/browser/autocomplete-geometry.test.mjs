@@ -4,19 +4,21 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // Autocomplete's suggestions float below the input at its width, stack above the content that follows without moving
 // it, and portal into the nearest Mux UI scope, so a dark or RTL section's popover takes that section's overlay
-// background and direction. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// background and direction. A large Autocomplete's suggestions take md's Text/S at the large item height. Runs in every
+// engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
   import { Autocomplete } from '/src/fields.ts';
   import '/generated/styles.css';
   const h = React.createElement;
-  const scope = (name, attributes) => h('section', { 'data-scope': name, ...attributes },
-    h(Autocomplete, { label: 'City', items: ['Melbourne', 'Sydney'] }),
+  const scope = (name, attributes, props) => h('section', { 'data-scope': name, ...attributes },
+    h(Autocomplete, { label: 'City', items: ['Melbourne', 'Sydney'], ...props }),
     h('p', { 'data-following': true }, 'Following content'));
   createRoot(document.getElementById('root')).render(h('main', null,
     scope('dark', { 'data-muxui-color-scheme': 'dark' }),
-    scope('rtl', { 'data-muxui-direction': 'rtl' })));
+    scope('rtl', { 'data-muxui-direction': 'rtl' }),
+    scope('lg', {}, { size: 'lg' })));
   document.documentElement.dataset.ready = 'true';`;
 
 let server;
@@ -105,6 +107,28 @@ for (const engine of browserEngines()) {
         await input.press('Escape');
         await popover.waitFor({ state: 'detached' });
       }
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test(`A large Autocomplete's suggestions are Text/S at the large item height in ${engine}`, async () => {
+    const browser = await launchBrowser(engine);
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
+      await page.goto(`${server.url}/autocomplete-geometry.html`, { waitUntil: 'load' });
+      const input = page.locator('html[data-ready="true"] [data-scope="lg"] .muxui-autocomplete input');
+      await input.waitFor();
+      await awaitFontsAndFrames(page);
+      await input.click();
+      await input.press('ArrowDown');
+      const option = page.locator('.muxui-autocomplete__list--lg .muxui-autocomplete__option').first();
+      await option.waitFor();
+      await settle(page);
+      assert.deepEqual(await option.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { text: `${style.fontSize}/${style.lineHeight}`, height: node.getBoundingClientRect().height };
+      }), { text: '14px/20px', height: 40 });
     } finally {
       await browser.close();
     }

@@ -9,7 +9,7 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // primary pointer (a phone in landscape, a tablet), it is Text/M and at least 16/24, the smallest size at which iOS does
 // not zoom a focused field. A data-muxui-responsive scope makes both fluid: there a fine pointer's fields follow Text/S as
 // small Text does, also where the attribute is on a wrapper rather than <html>, and a phone's stay 16/24 while a Card body
-// (Text/M) follows the scale. Large fields are 20 px without the attribute. A TextArea is its rows times the line height
+// (Text/M) follows the scale. Large fields take the same text as md ones. A TextArea is its rows times the line height
 // plus its block padding. Server-rendered markup; no script runs. Every engine emulates a coarse pointer from isMobile and
 // hasTouch; each case reads the media query to prove it.
 
@@ -18,6 +18,7 @@ const fixture = renderToString(h('main', { id: 'scope' },
   h(TextField, { id: 'text-input', label: 'Name', defaultValue: 'Ada' }),
   h(NumberField, { label: 'Count', defaultValue: 2 }),
   h(TextArea.Root, { defaultValue: 'Notes' }, h(TextArea.Label, null, 'Notes'), h(TextArea.TextArea, { rows: 4 })),
+  h(TextField, { id: 'text-lg', size: 'lg', label: 'Large name', defaultValue: 'Ada' }),
   h(Input.Root, { size: 'lg' }, h(Input.Label, null, 'Large'), h(Input.Input, { id: 'input-lg' })),
   h(InputTags.Root, { size: 'lg', label: 'Tags', defaultValue: ['One'] }),
   h(Card.Root, null, h(Card.Body, { id: 'card-body' }, 'Body')),
@@ -38,6 +39,7 @@ function readText(tab) {
       textField: read(document.querySelector('#text-input')),
       numberField: read(document.querySelector('.muxui-number-field .muxui-field-input')),
       textArea: read(document.querySelector('.muxui-text-area__textarea')),
+      textLg: read(document.querySelector('#text-lg')),
       inputLg: read(document.querySelector('#input-lg')),
       inputTagsLg: read(document.querySelector('.muxui-input-tags__input')),
       cardBody: read(document.querySelector('#card-body')),
@@ -85,9 +87,9 @@ for (const engine of browserEngines()) {
       await t.test('on a phone-width viewport fields keep 16/24 and a Card body follows the scale', async () => {
         const { fixed, responsive, media } = await open({ viewport: { width: 375, height: 812 } });
         assert.equal(media.phone, true);
-        assert.deepEqual(fixed, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', inputLg: '20px/28px', inputTagsLg: '20px/28px', cardBody: '16px/24px', smallText: '14px/20px', textAreaHeight: 4 * 24 + 2 * 6 });
+        assert.deepEqual(fixed, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', textLg: '16px/24px', inputLg: '16px/24px', inputTagsLg: '16px/24px', cardBody: '16px/24px', smallText: '14px/20px', textAreaHeight: 4 * 24 + 2 * 6 });
         const { smallText, ...fieldsAndBody } = responsive;
-        assert.deepEqual(fieldsAndBody, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', inputLg: '16px/24px', inputTagsLg: '16px/24px', cardBody: '14px/20px', textAreaHeight: 4 * 24 + 2 * 6 });
+        assert.deepEqual(fieldsAndBody, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', textLg: '16px/24px', inputLg: '16px/24px', inputTagsLg: '16px/24px', cardBody: '14px/20px', textAreaHeight: 4 * 24 + 2 * 6 });
         assert.ok(Number.parseFloat(smallText) < 14, `small Text is fluid: ${smallText}`);
       });
 
@@ -103,6 +105,7 @@ for (const engine of browserEngines()) {
         const { fixed, responsive, media } = await open({ viewport: { width: 900, height: 600 } });
         assert.deepEqual(media, { coarse: false, phone: false });
         assert.deepEqual(fields(fixed), ['14px/20px', '14px/20px', '14px/20px']);
+        assert.deepEqual([fixed.textLg, fixed.inputLg, fixed.inputTagsLg], ['14px/20px', '14px/20px', '14px/20px'], 'large fields take md\'s text');
         assert.equal(fixed.textAreaHeight, 4 * 20 + 2 * 8, 'four rows of 20 px and the padding that centres a 36 px line');
         assert.ok(Number.parseFloat(responsive.smallText) < 14, `small Text is fluid: ${responsive.smallText}`);
         assert.deepEqual(fields(responsive), [responsive.smallText, responsive.smallText, responsive.smallText]);

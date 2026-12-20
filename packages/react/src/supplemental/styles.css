@@ -1751,18 +1751,14 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-input-tags--lg .muxui-input-tags__group {
   min-block-size: var(--muxui-control-size-lg);
-  font-size: var(--muxui-semantic-typography-text-l-font-size);
-  line-height: var(--muxui-semantic-typography-text-l-line-height);
-  /* The large text input owns its fixed line box. Keep the group target
+  /* Field text, as md's: large differs only in height and padding. */
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
+  /* The text input owns its fixed line box. Keep the group target
      exact and center that line box rather than adding vertical padding.
      It still grows naturally when content wraps. */
   padding-block: 0;
   padding-inline: var(--muxui-semantic-layout-inset-medium);
-}
-
-.muxui-input-tags--lg .muxui-input-tags__input {
-  font-size: var(--muxui-semantic-typography-text-l-font-size);
-  line-height: var(--muxui-semantic-typography-text-l-line-height);
 }
 
 
@@ -1837,19 +1833,6 @@ header.muxui-header-nav.muxui-header-nav--background {
   min-block-size: var(--muxui-control-size-lg);
   padding-block: max(0px, calc((var(--muxui-control-size-lg) - 1lh) / 2));
   padding-inline: var(--muxui-semantic-layout-inset-medium);
-  font-size: var(--muxui-semantic-typography-text-l-font-size);
-  line-height: var(--muxui-semantic-typography-text-l-line-height);
-}
-
-/* Large field text keeps the field floor (base.css): never below 16/24 on a phone or a touch-first device, where a
-   responsive Text/L would fall under the 16 px at which iOS stops zooming a focused field. */
-@media (max-width: 30rem), (pointer: coarse) {
-  .muxui-input--lg,
-  .muxui-input-tags--lg .muxui-input-tags__group,
-  .muxui-input-tags--lg .muxui-input-tags__input {
-    font-size: max(16px, var(--muxui-semantic-typography-text-l-font-size));
-    line-height: max(24px, var(--muxui-semantic-typography-text-l-line-height));
-  }
 }
 
 /* multi-select */
