@@ -628,7 +628,8 @@
   --muxui-field-color: var(--muxui-semantic-color-neutral-90);
   --muxui-field-focus-border: var(--muxui-focus-ring-color);
   --muxui-field-focus-glow: 0 0 0 0px var(--muxui-focus-ring-glow);
-  --muxui-field-placeholder-color: var(--muxui-semantic-field-placeholder);
+  /* Muted, not the field placeholder role: that role falls below 4.5:1 on the palette's surfaces. */
+  --muxui-field-placeholder-color: var(--muxui-semantic-content-muted);
   --muxui-item-color: var(--muxui-semantic-content-strong);
   /* Focus is a neutral fill and keeps the text colour. */
   --muxui-item-focus-bg: var(--muxui-semantic-color-neutral-16);
@@ -837,6 +838,7 @@
 
 .muxui-command-palette__input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 /* Drop the cancel button and decoration Chromium and WebKit add to a search input, as SearchField does: a ClearButton is
@@ -1706,6 +1708,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-input-tags__input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 .muxui-input-tags__input:disabled {
@@ -1948,11 +1951,12 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-multi-select__value--placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
-/* A disabled MultiSelect keeps its own placeholder colour, neutral step 60. */
+/* A disabled MultiSelect takes the shared disabled placeholder, neutral step 50. */
 .muxui-multi-select__trigger:disabled .muxui-multi-select__value--placeholder {
-  color: var(--muxui-semantic-color-neutral-60);
+  color: var(--muxui-semantic-color-neutral-50);
 }
 
 .muxui-multi-select__value--selected {
@@ -2077,6 +2081,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-multi-select__search-input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 
@@ -2625,6 +2630,8 @@ header.muxui-header-nav.muxui-header-nav--background {
   position: relative;
   display: flex;
   align-items: center;
+  /* Muted, not the field placeholder role: that role falls below 4.5:1 on the sidebar surface. */
+  --muxui-field-placeholder-color: var(--muxui-semantic-content-muted);
 }
 
 .muxui-sidebar__search-icon {
@@ -2654,6 +2661,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-sidebar__search-input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 /* A disabled search (in a disabled fieldset) is dimmed like a disabled Input or TextField and keeps their shared
@@ -4349,6 +4357,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-tag-select__input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 .muxui-tag-select__input:disabled {
@@ -4559,6 +4568,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-text-area__textarea::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 .muxui-text-area__textarea:focus,

@@ -48,7 +48,7 @@
     line-height: var(--muxui-field-line-height);
   }
 }
-.muxui-prompt-composer__input::placeholder { color: var(--muxui-semantic-content-muted); opacity: 1; }
+.muxui-prompt-composer__input::placeholder { color: var(--muxui-semantic-content-muted); font-style: italic; opacity: 1; }
 .muxui-prompt-composer__controls { display: flex; align-items: center; flex: none; gap: var(--muxui-semantic-layout-action-gap); }
 .muxui-prompt-composer button.muxui-button:disabled { pointer-events: auto; }
 .muxui-prompt-composer button.muxui-button:disabled > * { pointer-events: none; }

@@ -2,23 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { Card, Input, InputTags, NumberField, PromptComposer, TextArea, TextField } from '../../generated/index.mjs';
+import { Card, Input, InputTags, NumberField, PromptComposer, Text, TextArea, TextField } from '../../generated/index.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
-// Field text is Text/M, which a data-muxui-responsive scope makes fluid: 14 px on a phone. On a phone-width viewport,
-// and wider with a coarse primary pointer (a phone in landscape, a tablet), field text keeps 16/24, the smallest size at
-// which iOS does not zoom a focused field, while other Text/M text, a Card body here, follows the scale. With a fine
-// pointer at that width fields follow it too, also where the attribute is on a wrapper rather than <html>. Without the
-// attribute both stay 16 px, and large fields 20 px. Server-rendered markup; no script runs. Every engine emulates a coarse pointer from isMobile and hasTouch; each case reads the media query to prove it.
+// Field text is Text/S (14/20) with a fine pointer wider than a phone. On a phone-width viewport, and wider with a coarse
+// primary pointer (a phone in landscape, a tablet), it is Text/M and at least 16/24, the smallest size at which iOS does
+// not zoom a focused field. A data-muxui-responsive scope makes both fluid: there a fine pointer's fields follow Text/S as
+// small Text does, also where the attribute is on a wrapper rather than <html>, and a phone's stay 16/24 while a Card body
+// (Text/M) follows the scale. Large fields are 20 px without the attribute. A TextArea is its rows times the line height
+// plus its block padding. Server-rendered markup; no script runs. Every engine emulates a coarse pointer from isMobile and
+// hasTouch; each case reads the media query to prove it.
 
 const h = React.createElement;
 const fixture = renderToString(h('main', { id: 'scope' },
   h(TextField, { id: 'text-input', label: 'Name', defaultValue: 'Ada' }),
   h(NumberField, { label: 'Count', defaultValue: 2 }),
-  h(TextArea.Root, { defaultValue: 'Notes' }, h(TextArea.Label, null, 'Notes'), h(TextArea.TextArea)),
+  h(TextArea.Root, { defaultValue: 'Notes' }, h(TextArea.Label, null, 'Notes'), h(TextArea.TextArea, { rows: 4 })),
   h(Input.Root, { size: 'lg' }, h(Input.Label, null, 'Large'), h(Input.Input, { id: 'input-lg' })),
   h(InputTags.Root, { size: 'lg', label: 'Tags', defaultValue: ['One'] }),
   h(Card.Root, null, h(Card.Body, { id: 'card-body' }, 'Body')),
+  h(Text, { id: 'small-text', size: 'sm' }, 'Small'),
   h(PromptComposer, { onSend: () => {}, inputProps: { placeholder: 'Write a message' } }),
 ));
 
@@ -38,6 +41,8 @@ function readText(tab) {
       inputLg: read(document.querySelector('#input-lg')),
       inputTagsLg: read(document.querySelector('.muxui-input-tags__input')),
       cardBody: read(document.querySelector('#card-body')),
+      smallText: read(document.querySelector('#small-text')),
+      textAreaHeight: document.querySelector('.muxui-text-area__textarea').getBoundingClientRect().height,
     };
   });
 }
@@ -80,29 +85,34 @@ for (const engine of browserEngines()) {
       await t.test('on a phone-width viewport fields keep 16/24 and a Card body follows the scale', async () => {
         const { fixed, responsive, media } = await open({ viewport: { width: 375, height: 812 } });
         assert.equal(media.phone, true);
-        assert.deepEqual(fixed, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', inputLg: '20px/28px', inputTagsLg: '20px/28px', cardBody: '16px/24px' });
-        assert.deepEqual(responsive, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', inputLg: '16px/24px', inputTagsLg: '16px/24px', cardBody: '14px/20px' });
+        assert.deepEqual(fixed, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', inputLg: '20px/28px', inputTagsLg: '20px/28px', cardBody: '16px/24px', smallText: '14px/20px', textAreaHeight: 4 * 24 + 2 * 6 });
+        const { smallText, ...fieldsAndBody } = responsive;
+        assert.deepEqual(fieldsAndBody, { textField: '16px/24px', numberField: '16px/24px', textArea: '16px/24px', inputLg: '16px/24px', inputTagsLg: '16px/24px', cardBody: '14px/20px', textAreaHeight: 4 * 24 + 2 * 6 });
+        assert.ok(Number.parseFloat(smallText) < 14, `small Text is fluid: ${smallText}`);
       });
 
       await t.test('wider than a phone with a coarse pointer fields keep 16/24 and a Card body follows the scale', async () => {
-        const { responsive, media } = await open({ viewport: { width: 900, height: 600 }, isMobile: true, hasTouch: true });
+        const { fixed, responsive, media } = await open({ viewport: { width: 900, height: 600 }, isMobile: true, hasTouch: true });
         assert.deepEqual(media, { coarse: true, phone: false });
+        assert.deepEqual(fields(fixed), ['16px/24px', '16px/24px', '16px/24px']);
         assert.deepEqual(fields(responsive), ['16px/24px', '16px/24px', '16px/24px']);
         assert.ok(Number.parseFloat(responsive.cardBody) < 16, `the Card body is fluid: ${responsive.cardBody}`);
       });
 
-      await t.test('wider than a phone with a fine pointer fields follow the scale as a Card body does', async () => {
-        const { responsive, media } = await open({ viewport: { width: 900, height: 600 } });
+      await t.test('wider than a phone with a fine pointer fields are Text/S, and follow its scale as small Text does', async () => {
+        const { fixed, responsive, media } = await open({ viewport: { width: 900, height: 600 } });
         assert.deepEqual(media, { coarse: false, phone: false });
-        assert.ok(Number.parseFloat(responsive.cardBody) < 16, `the Card body is fluid: ${responsive.cardBody}`);
-        assert.deepEqual(fields(responsive), [responsive.cardBody, responsive.cardBody, responsive.cardBody]);
+        assert.deepEqual(fields(fixed), ['14px/20px', '14px/20px', '14px/20px']);
+        assert.equal(fixed.textAreaHeight, 4 * 20 + 2 * 8, 'four rows of 20 px and the padding that centres a 36 px line');
+        assert.ok(Number.parseFloat(responsive.smallText) < 14, `small Text is fluid: ${responsive.smallText}`);
+        assert.deepEqual(fields(responsive), [responsive.smallText, responsive.smallText, responsive.smallText]);
       });
 
       await t.test('a responsive wrapper inside the page makes fields follow the scale as <html> does', async () => {
         const { responsive, media } = await open({ viewport: { width: 900, height: 600 } }, 'wrapper');
         assert.deepEqual(media, { coarse: false, phone: false });
-        assert.ok(Number.parseFloat(responsive.cardBody) < 16, `the Card body is fluid: ${responsive.cardBody}`);
-        assert.deepEqual(fields(responsive), [responsive.cardBody, responsive.cardBody, responsive.cardBody]);
+        assert.ok(Number.parseFloat(responsive.smallText) < 14, `small Text is fluid: ${responsive.smallText}`);
+        assert.deepEqual(fields(responsive), [responsive.smallText, responsive.smallText, responsive.smallText]);
       });
 
       await t.test('PromptComposer text is 16/24 on a phone and with a coarse pointer, 14 px with a fine one, at one empty height', async () => {

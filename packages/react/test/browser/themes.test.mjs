@@ -100,7 +100,7 @@ function renderThemeFixture() {
       style: {
         '--muxui-semantic-layout-control-gap': '31px',
         '--muxui-semantic-typography-label-s-font-size': '19px',
-        '--muxui-semantic-typography-text-m-font-size': '19px',
+        '--muxui-semantic-typography-text-s-font-size': '19px',
         '--muxui-semantic-motion-interaction-transition-duration': '123ms',
       },
     },

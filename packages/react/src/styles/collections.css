@@ -2092,6 +2092,7 @@
 
 .muxui-select__value[data-muxui-state-placeholder] {
   color: var(--muxui-semantic-color-neutral-50);
+  font-style: italic;
 }
 
 /* React Aria sets --trigger-width to the trigger's width and places the popup at the trigger's start edge. Border-box
@@ -3415,6 +3416,10 @@
   cursor: not-allowed;
   color: var(--muxui-semantic-content-strong);
   pointer-events: none;
+}
+
+.muxui-token-field__placeholder {
+  font-style: italic;
 }
 
 .muxui-token-field[data-muxui-state-disabled] .muxui-token-field__placeholder,

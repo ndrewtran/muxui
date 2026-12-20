@@ -221,9 +221,9 @@
   outline: none;
 }
 
-/* A disabled NumberField keeps its own placeholder colour: muted in light, fixed neutral step 60 in dark. */
+/* A disabled NumberField's placeholder: the shared neutral step 50 in light, fixed neutral step 60 in dark. */
 .muxui-number-field__control > .muxui-field-input:is(:disabled, [data-muxui-state-disabled])::placeholder {
-  color: var(--muxui-semantic-content-muted);
+  color: var(--muxui-semantic-color-neutral-50);
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {

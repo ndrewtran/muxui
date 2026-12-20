@@ -302,9 +302,9 @@
   --muxui-progress-value-color: var(--muxui-semantic-content-secondary);
 }
 
-/* Field text is Text/M. A responsive scope makes it fluid, so these bind again there. On a phone-width viewport (the
-   library's one width breakpoint) and on any touch-first device, such as a phone in landscape or a tablet, they stay at
-   least 16/24, the smallest size at which iOS does not zoom a focused field. A desktop with a mouse keeps the fluid size. */
+/* Field text is Text/S. A responsive scope makes it fluid, so these bind again there. On a phone-width viewport (the
+   library's one width breakpoint) and on any touch-first device, such as a phone in landscape or a tablet, it is Text/M
+   and at least 16/24, the smallest size at which iOS does not zoom a focused field. A desktop with a mouse keeps Text/S. */
 :root,
 [data-muxui-color-scheme],
 [data-muxui-contrast],
@@ -313,8 +313,8 @@
 [data-muxui-direction],
 [data-muxui-theme],
 [data-muxui-responsive] {
-  --muxui-field-font-size: var(--muxui-semantic-typography-text-m-font-size);
-  --muxui-field-line-height: var(--muxui-semantic-typography-text-m-line-height);
+  --muxui-field-font-size: var(--muxui-semantic-typography-text-s-font-size);
+  --muxui-field-line-height: var(--muxui-semantic-typography-text-s-line-height);
 }
 
 @media (max-width: 30rem), (pointer: coarse) {
@@ -739,14 +739,17 @@
 }
 .muxui-field-input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 .muxui-input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 .muxui-payment-input__input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 /* A disabled placeholder is exempt from the text contrast the role keeps, so a disabled field keeps neutral step 50 for it

@@ -18,7 +18,7 @@ A named size sets the visual size, while a number sets the native count of visib
 ## Content
 
 - Options are native `option` and `optgroup` elements, so their content is plain text.
-- SelectNative has no `placeholder` prop. Add a first option with an empty value for the unselected state, as the Basic React SelectNative example does.
+- SelectNative has no `placeholder` prop. Add a first option with an empty value for the unselected state, as the Basic React SelectNative example does. While it is chosen, the select shows it as a placeholder, italic in the placeholder colour.
 
 ## Common mistake
 

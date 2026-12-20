@@ -649,7 +649,7 @@ test('hydrated controls keep 32/36/40 targets across scoped themes and densities
     assert.deepEqual(await page.evaluate(() => ({
       body: getComputedStyle(document.body).fontSize,
       field: getComputedStyle(document.querySelector('.muxui-field-input')).fontSize,
-    })), { body: '16px', field: '16px' }, 'baseline examples use the 16px root text scale');
+    })), { body: '16px', field: '14px' }, 'baseline examples use the 16px root text scale, where fields are Text/S');
 
     const targetTokens = await page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);

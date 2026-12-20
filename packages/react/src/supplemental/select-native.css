@@ -39,10 +39,21 @@
   appearance: auto;
 }
 
+/* On its empty choice the field shows that choice as a placeholder; the options keep the field text. */
+.muxui-select-native:has(option[value='']:checked) {
+  color: var(--muxui-field-placeholder-color);
+  font-style: italic;
+}
+
 /* Option rows in a multiple select take Chromium's default spacing everywhere; Firefox's own adds 3px per row. */
 .muxui-select-native option {
   padding-block: 0 1px;
   padding-inline: 2px;
+}
+
+.muxui-select-native :is(option, optgroup) {
+  color: var(--muxui-field-color);
+  font-style: normal;
 }
 
 .muxui-select-native__field[data-muxui-size='sm'],
