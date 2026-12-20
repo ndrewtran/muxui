@@ -9,7 +9,10 @@ anatomy records, the comparison with the library and the transport.
   it, and `src/anatomy/index.mjs` discovers records by file name. Helpers
   shared by a group of records live in `src/anatomy/shared/<group>.mjs`
   (groups in `src/library-exceptions/groups.mjs`), helpers for every group in
-  `src/anatomy/shared/common.mjs`; the folder is not scanned. A record's
+  `src/anatomy/shared/common.mjs`; the folder is not scanned. A family the
+  library draws with another family's set (TabNav with the Tabs set) owns no
+  component: its record lists none, names that family in `drawnWith` and says
+  how in `note`. A record's
   fixture can render an `after` element after the component (for CSS that
   styles a last child), a TEXT part can read only its element's own text
   (`ownText`), and an absolute part can sit centred on its measured `left`
