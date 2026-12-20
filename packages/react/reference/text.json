@@ -154,7 +154,7 @@
           "type": "TextVariant",
           "values": ["display", "heading", "title", "label", "body", "expressive", "mono"],
           "refs": ["text#TextVariant"],
-          "doc": "The typographic role: its size and weight. Body when left out, except in a Menu or ListBox item's label or description, where Text left without a variant and size takes the item's type."
+          "doc": "The typographic role: its size and weight. Body when left out, except in the label or description of a Menu or ListBox item, or an item of a family built on them such as Select or ComboBox: there a Text other than a heading, left without a variant and size, takes the item's type."
         },
         {
           "name": "size",

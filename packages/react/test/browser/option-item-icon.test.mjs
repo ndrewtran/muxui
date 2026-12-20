@@ -4,8 +4,9 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // The option families' item icon, as Menu.Item's: a ListBox item's, and a Select or ComboBox option's in its open popup. A
 // decorative box before the label, the item's line height square, with a glyph of --muxui-item-icon-size (20px in a large
-// Select or ComboBox popup). It rests in the secondary content colour, takes the item's colour when the item is focused,
-// hovered or selected, fades once with a disabled item, and draws in the item's system colour in forced colours. The item's
+// Select or ComboBox popup). It rests in the secondary content colour, takes the item's colour when the item is hovered or
+// selected or, in a Select or ComboBox, focused (a ListBox item's keyboard focus recolours neither label nor icon), fades
+// once with a disabled item, and draws in the item's system colour in forced colours. The item's
 // name stays its label, and the Select trigger never shows the icon. Runs in every engine named by MUXUI_BROWSER_ENGINES.
 
 const entry = `
@@ -157,7 +158,7 @@ for (const engine of browserEngines()) {
         }
       });
 
-      await t.test('the icon rests in the secondary colour and follows the item when it is focused', async () => {
+      await t.test('the icon rests in the secondary colour and follows the item as the label does when it is focused', async () => {
         for (const name of ['list-box', 'select', 'combo-box']) {
           const { context, tab } = await open(name);
           try {
@@ -177,11 +178,14 @@ for (const engine of browserEngines()) {
             }
             await tab.waitForFunction((text) => document.querySelector('[role="option"][data-muxui-state-focused]')?.textContent === text, label);
             const focused = await iconState(item, icon);
-            assert.deepEqual([focused.icon, focused.glyph], [focused.item, focused.item], `${name}: focused, the icon takes the item's colour`);
-            // A ListBox's keyboard focus keeps the item's resting colour; a Select or ComboBox option takes the item focus colour.
+            // A ListBox's keyboard focus, without the pointer, keeps the item's resting colour, and the icon its resting
+            // secondary colour, apart from the label as at rest; a Select or ComboBox option takes the item focus colour.
             const expected = await resolveColour(tab, name === 'list-box' ? 'var(--muxui-item-color)' : 'var(--muxui-item-focus-color)');
             assert.equal(focused.item, expected, `${name}: the focused item is ${expected}`);
-            if (name !== 'list-box') {
+            if (name === 'list-box') {
+              assert.deepEqual([focused.icon, focused.glyph], [secondary, secondary], `${name}: focused, the icon keeps its resting colour, as the label does`);
+            } else {
+              assert.deepEqual([focused.icon, focused.glyph], [focused.item, focused.item], `${name}: focused, the icon takes the item's colour`);
               // A focus colour of the item's own, so the icon is seen to follow the token rather than happen to match.
               await item.evaluate((node) => node.style.setProperty('--muxui-item-focus-color', 'rgb(200, 0, 0)'));
               const own = await iconState(item, icon);

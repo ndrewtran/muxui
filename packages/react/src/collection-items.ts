@@ -69,7 +69,7 @@ export function normalizeOptions(items: MuxUIOptionItems = []): NormalizedOption
   });
 }
 
-/** The aria-hidden box an option draws its icon in, before the label, or nothing for an option without an icon. */
+/** The aria-hidden box a menu item or option draws its icon in, before the label, or nothing for an icon that renders nothing (none or a boolean). */
 export function optionIcon(icon: ReactNode, className: string): ReactElement | null {
   return icon == null || typeof icon === 'boolean' ? null : React.createElement('span', { className, 'aria-hidden': 'true' }, icon);
 }

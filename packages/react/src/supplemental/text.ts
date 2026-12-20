@@ -26,7 +26,7 @@ export type TextVisualProps =
  * take every value these two take.
  */
 type TextOwnProps<T extends TextElement = 'span'> = {
-  /** The typographic role: its size and weight. Body when left out, except in a Menu or ListBox item's label or description, where Text left without a variant and size takes the item's type. */
+  /** The typographic role: its size and weight. Body when left out, except in the label or description of a Menu or ListBox item, or an item of a family built on them such as Select or ComboBox: there a Text other than a heading, left without a variant and size, takes the item's type. */
   variant?: TextVariant;
   /** The size within the role, md when left out. The display roles (display, heading, title) have no extra-small size. */
   size?: TextSize;
@@ -58,6 +58,7 @@ const TEXT_SIZES: Readonly<Record<TextVariant, ReadonlySet<TextSize>>> = Object.
 });
 const TEXT_COLORS: ReadonlySet<TextColor> = new Set(['default', 'muted']);
 const TEXT_ELEMENTS: ReadonlySet<TextElement> = new Set(['p', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'label']);
+const HEADING_ELEMENTS: ReadonlySet<TextElement> = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 
 type TextSlotContext = { slots?: Record<string | symbol, unknown> } | null | undefined;
 
@@ -70,7 +71,8 @@ function resolveTextSlot(context: TextSlotContext, slot: string | undefined) {
 }
 
 // Whether the slot is a Menu or ListBox item's label or description, which take the item's type. Only
-// those items give React Aria's TextContext a label slot beside the default one; a GridList, Tree,
+// those items, which Select, ComboBox, Autocomplete, CommandPalette, TagSelect, MultiSelect and Virtualizer
+// render too, give React Aria's TextContext a label slot beside the default one; a GridList, Tree,
 // Dialog or Toast context has a default and a description slot alone, and a field's has no default.
 function isItemTextSlot(context: TextSlotContext, slot: string | null | undefined) {
   const slots = context?.slots;
@@ -87,8 +89,12 @@ type TextRootProps = TextProps<TextElement> & { elementType?: unknown };
 
 /** Apply a canonical Mux typography role while keeping the native host and RAC slot contract. */
 const TextRoot: ForwardRefExoticComponent<TextRootProps & RefAttributes<HTMLElement>> = React.forwardRef<HTMLElement, TextRootProps>(function Text({
-  variant,
-  size,
+  // Each role prop is bound twice: as given, which tells an explicit role from none, then with its default, the one
+  // extraction reads (the last binding of a name).
+  variant: givenVariant,
+  size: givenSize,
+  variant = 'body',
+  size = 'md',
   color = 'default',
   as = 'span',
   truncate = false,
@@ -96,16 +102,17 @@ const TextRoot: ForwardRefExoticComponent<TextRootProps & RefAttributes<HTMLElem
   elementType: _elementType,
   ...props
 }, ref) {
-  // Conditionals, not ??: extraction reads a fallback on an owned prop as an executed default, and an item's type is none.
-  const resolvedVariant = normalizeTextOption(variant === undefined ? 'body' : variant, TEXT_VARIANTS, 'variant');
-  const resolvedSize = normalizeTextOption(size === undefined ? 'md' : size, TEXT_SIZES[resolvedVariant], 'size');
+  const resolvedVariant = normalizeTextOption(variant, TEXT_VARIANTS, 'variant');
+  const resolvedSize = normalizeTextOption(size, TEXT_SIZES[resolvedVariant], 'size');
   const resolvedColor = normalizeTextOption(color, TEXT_COLORS, 'color');
   const resolvedElement = normalizeTextOption(as, TEXT_ELEMENTS, 'as');
   const textContext = React.useContext(AriaTextContext) as TextSlotContext;
   const slot = resolveTextSlot(textContext, props.slot);
   // An item's label or description given no variant or size sets no role class, so it inherits the item's
-  // font size, line height and colour, focused and disabled included. The muted colour still applies.
-  const followsItem = variant === undefined && size === undefined && isItemTextSlot(textContext, slot);
+  // font size, line height and colour, focused and disabled included. The muted colour still applies. A heading
+  // keeps its role: without the class, the base heading rules would give it heading type in the item.
+  const followsItem = givenVariant === undefined && givenSize === undefined && !HEADING_ELEMENTS.has(resolvedElement)
+    && isItemTextSlot(textContext, slot);
   return h(AriaText, {
     ...(props as AriaTextProps),
     ref,

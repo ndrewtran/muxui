@@ -82,6 +82,19 @@ test('item Text keeps an explicit variant or size', () => {
   assert.equal(description?.className, 'muxui-text muxui-text--mono-md');
 });
 
+test('a heading Text in an item keeps body md, so the base heading rules never give it heading type', () => {
+  const document = parse(renderToStaticMarkup(h(AriaListBox, { 'aria-label': 'People' },
+    h(AriaListBoxItem, { id: 'alice', textValue: 'Alice' },
+      h(Text, { as: 'h3' }, 'Alice'),
+      h(Text, { slot: 'description', as: 'h6', color: 'muted' }, 'Owner'),
+    ),
+  )));
+  const [label, description] = document.querySelectorAll('.muxui-text');
+  assert.equal(label?.localName, 'h3');
+  assert.equal(label?.className, 'muxui-text muxui-text--body-md');
+  assert.equal(description?.className, 'muxui-text muxui-text--body-md muxui-text--muted');
+});
+
 test('unslotted Text joins the default item label slot in ListBoxItem and MenuItem', () => {
   const cases = [
     [h(AriaListBox, { 'aria-label': 'People' }, h(AriaListBoxItem, { id: 'alice', textValue: 'Alice' },

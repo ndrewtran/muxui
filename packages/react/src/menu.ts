@@ -30,7 +30,7 @@ import type { ButtonActivationEvent, ButtonSize, ButtonVariant } from './button.
 import { IconButton } from './supplemental/icon-button.ts';
 import type { IconButtonProps } from './supplemental/icon-button.ts';
 import { classNames, accessibleName, withHostAttributes } from './control-utils.ts';
-import { textContent, normalizeItems, collectionItem } from './collection-items.ts';
+import { textContent, normalizeItems, collectionItem, optionIcon } from './collection-items.ts';
 import type { MuxUICollectionItem, MuxUIItems, NormalizedItem } from './collection-items.ts';
 import type { MuxUIAriaAccessibleName } from './fields.ts';
 import type { MuxUIPlacement } from './overlays.ts';
@@ -468,7 +468,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       // given one draws its box.
       children: ({ selectionMode, isSelected, hasSubmenu }: { selectionMode: 'none' | 'single' | 'multiple'; isSelected: boolean; hasSubmenu: boolean }) => {
         const chevron = hasSubmenu ? React.createElement(ChevronRightIcon, { className: 'muxui-menu__item-chevron', 'aria-hidden': 'true', focusable: 'false', size: 16 }) : null;
-        const leadingIcon = icon == null || icon === false ? null : React.createElement('span', { className: 'muxui-menu__item-icon', 'aria-hidden': 'true' }, icon);
+        const leadingIcon = optionIcon(icon, 'muxui-menu__item-icon');
         if (selectionMode === 'none') return chevron || leadingIcon ? React.createElement(React.Fragment, null, leadingIcon, children, chevron) : children;
         return React.createElement(React.Fragment, null,
           React.createElement('span', { className: 'muxui-menu__item-indicator', 'aria-hidden': 'true' },

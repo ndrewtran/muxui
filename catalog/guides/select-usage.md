@@ -22,6 +22,7 @@ Choose by what the field needs, starting with native form behavior against rich 
 - Give an item an `icon` when a familiar picture helps people tell the options apart, such as a globe for Public and a lock for Private. The icon sits before the label in the popup and is decoration: the label still names the option and drives typeahead.
 - The trigger shows only the chosen label, never the icon.
 - Give every option in the list an icon, or none. An option without an icon draws no space for one, so mixing them breaks the line of labels.
+- An item record's `icon` is rendered, so it must be a ReactNode, such as an icon element. Keep any other data under a different field.
 
 The Select options with icons example gives each visibility option an icon.
 

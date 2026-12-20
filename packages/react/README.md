@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:aaa49cff49d9f6eef6670ce38809d6cc230c7fb5e140dc5593127c795a15f7cc -->
+<!-- @generated-content-sha256: sha256:8b58e1089ee8f387815d6d00e8c63f6ccdb14696ef65ef7ab8caca38ee0bda54 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -302,7 +302,7 @@ Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `ite
 - Items require stable string IDs. Supply textValue for rich children so typeahead has an unambiguous text value. Sections are named by Header or title, or by aria-label when no visible header is present.
 - layout=stack navigates along the orientation. layout=grid uses actual item positions for two-dimensional arrow navigation; consumer CSS or style determines the columns and dimensions. Orientation is vertical by default.
 - Root disabled state disables every compound item and suppresses selection/action callbacks. A child disabled=false cannot re-enable an item under a disabled root.
-- ListBox.Item takes icon, and an item record takes it too: a decorative icon before the label, in a .muxui-list-box__item-icon span hidden from assistive technology. The item's name and typeahead come from its label alone. Only an item given an icon draws its box, which is the item's line height square, and the glyph takes --muxui-item-icon-size, 16px by default. The icon rests in the secondary content colour, takes the item's colour when the item is hovered, focused, selected or disabled, so a disabled item fades once, and in forced colours draws in the item's system colour.
+- ListBox.Item takes icon, and an item record takes it too: a decorative icon before the label, in a .muxui-list-box__item-icon span hidden from assistive technology. The item's name and typeahead come from its label alone. Only an item given an icon draws its box, which is the item's line height square, and the glyph takes --muxui-item-icon-size, 16px by default. The icon rests in the secondary content colour and takes the item's colour when the item is hovered, selected or disabled, so a disabled item fades once. Like the label, it keeps its resting colour on an item that keyboard focus reaches without the pointer. In forced colours it draws in the item's system colour.
 - Data-backed onAction returns the item record. Compound onAction returns identity fields id, key, and value; onSelectionChange always returns string IDs or all.
 - Mux selectors are .muxui-list-box, .muxui-list-box__section, .muxui-list-box__header, .muxui-list-box__item, and .muxui-list-box__item-icon. Root states include data-muxui-state-layout, data-muxui-state-orientation, data-muxui-state-disabled, and data-muxui-state-focus-visible; items expose data-muxui-state-selected, data-muxui-state-disabled, data-muxui-state-focused, and data-muxui-state-focus-visible.
 - Root and Item refs target divs; Section and Header refs target section/header elements.

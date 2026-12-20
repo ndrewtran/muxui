@@ -38,6 +38,7 @@ ListBox takes its options from one source. Pass data as items for a plain list, 
 - Give a ListBox.Item, or an item record, an `icon` when a familiar picture helps people find an option faster, such as an inbox or archive glyph. The icon sits before the label and is decoration: the label still names the item and drives typeahead.
 - Give every item in a section an icon, or none. An item without an icon draws no space for one, so mixing them in one section breaks the line of labels.
 - Use an icon that stands for the option, not a decoration repeated on every item, and keep the label: the icon never replaces it.
+- An item record's `icon` is rendered, so it must be a ReactNode, such as an icon element. Keep any other data under a different field.
 
 The ListBox items with icons example gives every item of its Folders section an icon and none to its Labels section.
 
