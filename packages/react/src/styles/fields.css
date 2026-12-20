@@ -125,6 +125,7 @@
   .muxui-autocomplete__list[data-muxui-size] {
     --muxui-control-target-size: var(--muxui-control-size-sm);
     --muxui-item-padding-block: var(--muxui-semantic-layout-inset-tight);
+    /* Read at the root, as the popup portals to <body>: a field's own padding override does not reach it. */
     --muxui-item-padding-inline: calc(var(--muxui-field-padding-inline) - var(--muxui-semantic-layout-inset-tight) - 1px);
     --muxui-item-gap: var(--muxui-semantic-layout-group-gap);
     --muxui-item-font-size: var(--muxui-semantic-typography-text-s-font-size);

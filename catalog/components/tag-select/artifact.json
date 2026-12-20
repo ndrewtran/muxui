@@ -49,7 +49,8 @@
       "lifecycle": "experimental",
       "strategy": "direct",
       "behavior": [
-        "Filters unselected items, adds selected IDs, and removes tags without exposing upstream key types."
+        "Filters unselected items, adds selected IDs, and removes tags without exposing upstream key types.",
+        "With a fine pointer wider than a phone, the list's rows are a size below the field's (32px for sm and md, 36px for lg), and an option's text starts under the field's text; a touch or phone-width screen keeps rows at the field's size."
       ],
       "accessibility": [
         "Filters unselected items, adds selected IDs, and removes tags without exposing upstream key types."

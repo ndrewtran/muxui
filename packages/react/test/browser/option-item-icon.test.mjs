@@ -72,8 +72,8 @@ for (const engine of browserEngines()) {
       browser = await launchBrowser(engine);
       const errors = [];
       // Opens a case and shows its options: a Select opens itself, a ComboBox from its trigger.
-      const open = async (name, search = '') => {
-        const context = await browser.newContext({ viewport: { width: 800, height: 600 }, locale: 'en-US' });
+      const open = async (name, search = '', options = {}) => {
+        const context = await browser.newContext({ viewport: { width: 800, height: 600 }, locale: 'en-US', ...options });
         const tab = await context.newPage();
         tab.setDefaultTimeout(10_000);
         tab.on('pageerror', (error) => errors.push(error.message));
@@ -119,6 +119,24 @@ for (const engine of browserEngines()) {
               `${name}: every item given an icon has one, hidden from assistive technology, and the item without one has no box`);
             for (const row of rows.filter(({ hidden }) => hidden)) assert.ok(row.first && row.beforeLabel, `${name} ${row.label}: the icon leads the item, right before its label`);
             for (const label of labels) assert.equal(await option(tab, label).count(), 1, `${name}: ${label} is named by its label`);
+          } finally {
+            await context.close();
+          }
+        }
+      });
+
+      await t.test('on a touch screen a large popup\'s glyph is 20px', async () => {
+        // Firefox takes no isMobile; a touch context there reports a coarse pointer from hasTouch alone.
+        const touch = engine === 'firefox' ? { hasTouch: true } : { isMobile: true, hasTouch: true };
+        for (const name of ['select', 'combo-box']) {
+          const { context, tab } = await open(name, 'size=lg', { viewport: { width: 900, height: 700 }, ...touch });
+          try {
+            assert.equal(await tab.evaluate(() => matchMedia('(pointer: coarse)').matches), true);
+            const glyph = await option(tab, 'Melbourne').evaluate((node, className) => {
+              const { width, height } = node.querySelector(`.${className} > svg`).getBoundingClientRect();
+              return [width, height];
+            }, familyOf(name).icon);
+            assert.deepEqual(glyph, [20, 20], `${name} size=lg: the glyph is 20px square`);
           } finally {
             await context.close();
           }

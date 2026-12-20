@@ -962,9 +962,10 @@
 
 /* Field dropdowns aligned to the field text, as the Select list is (collections.css): with a fine pointer wider than a
    phone, rows a size below the field's and items starting under the field's text. These popups have no inline padding,
-   so an item's is its field's less the popup's 1px border, from each size's field padding. */
+   so an item's is its field's less the popup's 1px border, from each size's field padding. The lists only, so the
+   MultiSelect search keeps its size; and as the popups portal to <body>, these read the root's values. */
 @media not ((max-width: 30rem) or (pointer: coarse)) {
-  :is(.muxui-multi-select__popup, .muxui-multi-select__listbox, .muxui-tag-select__popup, .muxui-tag-select__listbox)[data-muxui-size] {
+  :is(.muxui-multi-select__listbox, .muxui-tag-select__listbox)[data-muxui-size] {
     --muxui-control-target-size: var(--muxui-control-size-sm);
     --muxui-item-padding-block: var(--muxui-semantic-layout-inset-tight);
     --muxui-item-padding-inline: calc(var(--muxui-field-padding-inline) - 1px);
@@ -974,15 +975,15 @@
     --muxui-item-icon-size: 1rem;
   }
 
-  :is(.muxui-multi-select__popup, .muxui-multi-select__listbox, .muxui-tag-select__popup, .muxui-tag-select__listbox)[data-muxui-size='sm'] {
+  :is(.muxui-multi-select__listbox, .muxui-tag-select__listbox)[data-muxui-size='sm'] {
     --muxui-item-padding-inline: calc(var(--muxui-semantic-layout-inset-tiny) - 1px);
   }
 
-  :is(.muxui-multi-select__popup, .muxui-multi-select__listbox, .muxui-tag-select__popup, .muxui-tag-select__listbox)[data-muxui-size='lg'] {
+  :is(.muxui-multi-select__listbox, .muxui-tag-select__listbox)[data-muxui-size='lg'] {
     --muxui-control-target-size: var(--muxui-control-size-md);
   }
 
-  :is(.muxui-multi-select__popup, .muxui-multi-select__listbox)[data-muxui-size='lg'] {
+  .muxui-multi-select__listbox[data-muxui-size='lg'] {
     --muxui-item-padding-inline: calc(var(--muxui-semantic-layout-inset-medium) - 1px);
   }
 }
@@ -1999,6 +2000,8 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 .muxui-multi-select__popup {
+  /* Border-box, so the popup's outer edges are the trigger's width it takes. */
+  box-sizing: border-box;
   background-color: var(--muxui-popup-bg);
   border: 1px solid var(--muxui-popup-border-color);
   border-radius: var(--muxui-popup-radius);

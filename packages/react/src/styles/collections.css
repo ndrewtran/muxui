@@ -435,9 +435,11 @@
    and md lists 32px, lg 36px) and an item's text starts under the field's: the field's inline padding less the
    popup's padding and 1px border. A Menu has no field and takes md's. Touch keeps rows at the field's size. */
 @media not ((max-width: 30rem) or (pointer: coarse)) {
-  :where(.muxui-select__popup, .muxui-select__list, .muxui-combo-box__popover, .muxui-combo-box__list, .muxui-menu) {
+  /* The lists only, so a search field or other content in the popup keeps its size. */
+  :where(.muxui-select__list, .muxui-combo-box__list, .muxui-menu) {
     --muxui-control-target-size: var(--muxui-control-size-sm);
     --muxui-item-padding-block: var(--muxui-semantic-layout-inset-tight);
+    /* The popup portals to <body>, so this reads the root's values: a field's own padding override does not reach it. */
     --muxui-item-padding-inline: calc(var(--muxui-field-padding-inline) - var(--muxui-semantic-layout-inset-tight) - 1px);
     --muxui-item-gap: var(--muxui-semantic-layout-group-gap);
     --muxui-item-font-size: var(--muxui-semantic-typography-text-s-font-size);
@@ -445,7 +447,7 @@
     --muxui-item-icon-size: 1rem;
   }
 
-  :where(.muxui-select__popup, .muxui-select__list, .muxui-combo-box__popover, .muxui-combo-box__list)[data-muxui-size='lg'] {
+  :where(.muxui-select__list, .muxui-combo-box__list)[data-muxui-size='lg'] {
     --muxui-control-target-size: var(--muxui-control-size-md);
   }
 
