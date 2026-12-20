@@ -52,7 +52,8 @@ function densityMetrics(name) {
     return width;
   };
   const blockGroup = root.querySelector('.muxui-sidebar__nav-children');
-  const link = style('.muxui-sidebar__nav-link');
+  const linkNode = root.querySelector('.muxui-sidebar__nav-link');
+  const link = getComputedStyle(linkNode);
   const children = getComputedStyle(blockGroup);
   const nested = style('.muxui-sidebar__nav-children', blockGroup);
   const sections = root.querySelectorAll('.muxui-sidebar__section');
@@ -68,7 +69,7 @@ function densityMetrics(name) {
       sizeSm: token('control-size-sm'), sizeMd: token('control-size-md'),
     },
     spacing: {
-      linkPaddingBlock: px(link.paddingTop), linkMinBlock: px(link.minBlockSize), navListGap: px(style('.muxui-sidebar__nav-list').rowGap),
+      linkPaddingBlock: px(link.paddingTop), linkMinBlock: px(link.minBlockSize), linkBlock: linkNode.getBoundingClientRect().height, navListGap: px(style('.muxui-sidebar__nav-list').rowGap),
       childrenGap: px(children.rowGap), childrenPaddingBlockStart: px(children.paddingTop), childrenMarginBlockStart: px(children.marginTop), childrenIndent: px(children.paddingLeft),
       nestedIndent: px(nested.paddingLeft), sectionMarginBlockStart: px(getComputedStyle(sections[1]).marginTop),
       labelPaddingBlockStart: px(label.paddingTop), labelPaddingBlockEnd: px(label.paddingBottom), toggleBlock: px(toggle.height),
@@ -122,7 +123,7 @@ for (const engine of browserEngines()) {
         // The default spacing is the one the Sidebar has always drawn, each value from its own token.
         const { tokens: t } = implicit;
         const defaults = {
-          linkPaddingBlock: t.insetTiny, linkMinBlock: t.sizeMd, navListGap: t.denseGap, childrenGap: t.denseGap, childrenPaddingBlockStart: t.insetTiny,
+          linkPaddingBlock: t.insetTiny, linkMinBlock: t.sizeMd, linkBlock: t.sizeMd, navListGap: t.denseGap, childrenGap: t.denseGap, childrenPaddingBlockStart: t.insetTiny,
           childrenMarginBlockStart: t.denseGap, childrenIndent: t.insetXlarge, nestedIndent: t.insetLarge, sectionMarginBlockStart: t.groupGap,
           labelPaddingBlockStart: t.insetSmall, labelPaddingBlockEnd: t.insetTight, toggleBlock: t.sizeMd,
         };
@@ -130,7 +131,7 @@ for (const engine of browserEngines()) {
 
         // Compact steps down to other existing tokens: the small control height, the tight inset, and smaller nesting steps.
         const compacted = {
-          linkPaddingBlock: t.insetTight, linkMinBlock: t.sizeSm, navListGap: 0, childrenGap: 0, childrenPaddingBlockStart: 0,
+          linkPaddingBlock: t.insetTight, linkMinBlock: t.sizeSm, linkBlock: t.sizeSm, navListGap: 0, childrenGap: 0, childrenPaddingBlockStart: 0,
           childrenMarginBlockStart: 0, childrenIndent: t.insetLarge, nestedIndent: t.insetMedium, sectionMarginBlockStart: t.controlGap,
           labelPaddingBlockStart: t.insetTight, labelPaddingBlockEnd: t.insetTight, toggleBlock: t.sizeSm,
         };

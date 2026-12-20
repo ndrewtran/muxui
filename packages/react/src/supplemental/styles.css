@@ -2757,10 +2757,12 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 
+/* Border-box, so the control height is the row's own whatever box model the page sets. */
 .muxui-sidebar__nav-link {
   display: flex;
   align-items: center;
   gap: var(--muxui-semantic-layout-control-gap);
+  box-sizing: border-box;
   padding: var(--muxui-semantic-layout-inset-tiny) var(--muxui-semantic-layout-inset-small);
   min-block-size: var(--muxui-control-size-md);
   border-radius: var(--muxui-semantic-shape-navigation-radius);
@@ -3327,6 +3329,13 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   margin-block-start: var(--muxui-semantic-layout-group-gap);
 }
 
+/* A NavDivider before a Section is one break: the Section drops its gap, so the divider's own margins set equal space
+   on both sides. Each pair rule outweighs the gap rule it replaces. */
+.muxui-sidebar__nav-divider + .muxui-sidebar__section:not(:first-child),
+.muxui-sidebar[data-muxui-sidebar-density='compact'] .muxui-sidebar__nav-divider + .muxui-sidebar__section:not(:first-child) {
+  margin-block-start: 0;
+}
+
 .muxui-sidebar__section-label {
   display: block;
   padding: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-tight);
@@ -3334,6 +3343,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   line-height: var(--muxui-semantic-typography-tiny-line-height);
   font-weight: var(--muxui-semantic-typography-strong-font-weight);
   color: var(--muxui-semantic-color-neutral-70);
+}
+
+/* A plain heading after a divider takes a collapsible heading's offset, half its row less its line, so both start at
+   the same place. */
+.muxui-sidebar__nav-divider + .muxui-sidebar__section > .muxui-sidebar__section-heading > .muxui-sidebar__section-label {
+  padding-block-start: calc((var(--muxui-control-size-md) - var(--muxui-semantic-typography-tiny-line-height)) / 2);
 }
 
 .muxui-sidebar__section-items {
@@ -3390,14 +3405,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 /* Compact density: nav rows, the gaps between them, section labels, and nesting step in from the same spacing tokens.
    Text and icon sizes and focus rings stay as they are. Every row keeps the small control height, above the 24px
-   minimum target size, and border-box makes that height the row's own whatever box model the page sets. Placed before
-   the folded rules so a folded rail wins ties. */
+   minimum target size. Placed before the folded rules so a folded rail wins ties. */
 .muxui-sidebar[data-muxui-sidebar-density='compact'] :is(.muxui-sidebar__nav-list, .muxui-sidebar__section-items, .muxui-sidebar__nav-children) {
   gap: 0;
 }
 
 .muxui-sidebar[data-muxui-sidebar-density='compact'] .muxui-sidebar__nav-link {
-  box-sizing: border-box;
   padding-block: var(--muxui-semantic-layout-inset-tight);
   min-block-size: var(--muxui-control-size-sm);
 }
@@ -3427,6 +3440,11 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-sidebar[data-muxui-sidebar-density='compact'] .muxui-sidebar__section-label {
   padding-block: var(--muxui-semantic-layout-inset-tight);
+}
+
+/* The folded rail keeps its own reset, below. */
+.muxui-sidebar[data-muxui-sidebar-density='compact']:not([data-muxui-collapsed]) .muxui-sidebar__nav-divider + .muxui-sidebar__section > .muxui-sidebar__section-heading > .muxui-sidebar__section-label {
+  padding-block-start: calc((var(--muxui-control-size-sm) - var(--muxui-semantic-typography-tiny-line-height)) / 2);
 }
 
 /* Rows touch, so the next row's fill would paint over the bottom of a focused control's ring. Rows are atomic
@@ -3606,6 +3624,15 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   display: block;
   margin-block: var(--muxui-semantic-layout-group-gap);
   border-block-start: 1px solid var(--muxui-semantic-color-neutral-20);
+}
+
+/* After a NavDivider the divider is the one line, and the clipped heading keeps the rail's padding reset. */
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-divider + .muxui-sidebar__section::before {
+  content: none;
+}
+
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-divider + .muxui-sidebar__section > .muxui-sidebar__section-heading > .muxui-sidebar__section-label {
+  padding-block-start: 0;
 }
 
 /* The avatar is 0.5rem wider than an icon, so its inset is 0.25rem smaller to centre both on the same column. */

@@ -20,7 +20,8 @@ This is a teaching preference, not a limit. Sidebar supports groups of any depth
 
 - Give a row an action of its own, such as Pin or a menu of options, with `action`. It sits after the link as a separate control and tab stop, so it works without hover. Name it for its row, such as Pin Atlas.
 - Folded, the action keeps its tab stop and shows over its row while it has keyboard focus. Pointer users reach it in the open sidebar.
-- Break a long group of rows, such as pinned rows from the rest, with NavDivider inside the list. It is decorative, so use a Section when the groups need names. The Sidebar row actions example shows both.
+- Break a long group of rows, such as pinned rows from the rest, with NavDivider inside the list. Between rows it separates groups without headings. It is decorative, so use a Section when the groups need names. The Sidebar row actions example shows both.
+- To divide named sections visibly, put a NavDivider before each Section inside one NavList. The pair gets equal space above and below the line, and a folded rail draws the line once.
 
 ## Collapsible sections
 

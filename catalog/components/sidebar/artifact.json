@@ -96,7 +96,7 @@
         "Folded, a NavItem action is clipped like the labels and keeps its tab stop; while it has focus or its menu is open, it shows over the row's end on the sidebar's ground.",
         "A NavItem className goes on its list item.",
         "A nested entry takes an icon, drawn smaller than a top-level one, before its label.",
-        "NavDivider is a decorative break between groups of rows inside a NavList or Section: a list item hidden from assistive technology, narrowed to the icon column when folded.",
+        "NavDivider is a decorative break between groups of rows inside a NavList or Section: a list item hidden from assistive technology, narrowed to the icon column when folded. Before a Section it takes the place of the Section's own gap, so the space above and below its line is equal, and a folded rail draws only its line.",
         "NavList with navLabel wraps the list in a nav landmark of that name, which takes the list's place in the column; the list keeps its ref and attributes and still fills and scrolls the column.",
         "Footer is the column's foot after the nav list. It stays in view while the list scrolls, open and folded, and sticks to the bottom of the window when Root runs past it; while a Footer is a direct child, a folding Root clips with overflow: clip instead of hidden, so it is not a scroll container.",
         "Nav rows, nav buttons and collapsible Section headings show a pressed tint, deeper than hover; a current row pressed keeps its current colour under a deeper overlay than its hover.",
