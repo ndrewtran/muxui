@@ -424,6 +424,12 @@
               "doc": "Disables the item. A disabled list or menu disables every item whatever this says."
             },
             {
+              "name": "icon",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A decorative icon before the label, after a checkable list's check mark, hidden from assistive technology. The item's name and typeahead still come from its label."
+            },
+            {
               "name": "onAction",
               "optional": true,
               "type": "() => void",
@@ -613,7 +619,7 @@
       "id": "menu#MenuItemOwnProps",
       "name": "MenuItemOwnProps",
       "module": "menu",
-      "text": "type MenuItemOwnProps = {\n  id: string;\n  textValue?: string;\n  disabled?: boolean;\n  onAction?: () => void;\n  shouldCloseOnSelect?: boolean;\n};",
+      "text": "type MenuItemOwnProps = {\n  id: string;\n  textValue?: string;\n  disabled?: boolean;\n  icon?: React.ReactNode;\n  onAction?: () => void;\n  shouldCloseOnSelect?: boolean;\n};",
       "members": [
         {
           "name": "id",
@@ -631,6 +637,12 @@
           "optional": true,
           "type": "boolean",
           "doc": "Disables the item. A disabled list or menu disables every item whatever this says."
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative icon before the label, after a checkable list's check mark, hidden from assistive technology. The item's name and typeahead still come from its label."
         },
         {
           "name": "onAction",

@@ -33,6 +33,14 @@ The Menu with checked items example checks one text style at a time and turns vi
 
 The Menu for secondary commands example shows the shortcut of its Duplicate page command.
 
+## Item icons
+
+- Give a Menu.Item an `icon` when a familiar picture helps people find a command faster, such as a copy or archive glyph. The icon sits before the label, after the check mark in a checkable menu, and is decoration: the label still names the item and drives typeahead.
+- Give every item in a section an icon, or none. An item without an icon draws no space for one, so mixing them in one section breaks the line of labels.
+- Use an icon that stands for the command, not a decoration repeated on every item, and keep the label: the icon never replaces it.
+
+The Menu items with icons example gives every item of its Edit section an icon and none to its Export section.
+
 ## A trigger that fits a phone
 
 - Give a toolbar's trigger `iconOnly="narrow"`, an `icon` and a label, such as Share. On a wide page it shows both. At the library's width breakpoint, a viewport 30rem wide or narrower, it squares to the size of an IconButton and the label is hidden visually. It stays neutral unless given a variant, and the label names it at every width, so it needs no aria-label. When the label alone is too short, an aria-label may give a fuller name that contains its words, such as Sort: Hot for Hot (WCAG 2.5.3, label in name). It shows no tooltip.

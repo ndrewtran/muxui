@@ -353,6 +353,7 @@ export const partRows: readonly PartRow[] = [
   { family: 'menu', part: 'list', disposition: 'class', hook: 'muxui-menu__list', hookOnly: 'Only the list of a Menu.Root popup carries it, beside muxui-menu, which the list rules select.' },
   { family: 'menu', part: 'item', disposition: 'class', hook: 'muxui-menu__item' },
   { family: 'menu', part: 'item-indicator', disposition: 'class', hook: 'muxui-menu__item-indicator' },
+  { family: 'menu', part: 'item-icon', disposition: 'class', hook: 'muxui-menu__item-icon' },
   { family: 'menu', part: 'shortcut', disposition: 'class', hook: 'muxui-menu__shortcut' },
   { family: 'menu', part: 'submenu', disposition: 'none', reason: 'children' },
   { family: 'menu', part: 'section', disposition: 'class', hook: 'muxui-menu__section', hookOnly: 'The section carries it; its header and items are styled and the section is not.' },

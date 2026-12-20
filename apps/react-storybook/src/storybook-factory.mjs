@@ -2182,11 +2182,13 @@ function anatomyArgsForBinding(record, sourceArgs) {
     delete args.items;
     args.sections = [{ id: 'nearby', title: 'Nearby', items: ['Melbourne'] }, { id: 'other', title: 'Other cities', items: ['Sydney'] }];
   }
-  // Sections, a separator, a shortcut, and a submenu give the list and the open popup every Menu part. The adapter has no submenu of its own to
-  // give the delay control to, so the one built here takes it, and its popup takes the geometry the adapter gives the root's popup.
+  // Sections, a separator, an item icon, a shortcut, and a submenu give the list and the open popup every Menu part. The adapter has no submenu
+  // of its own to give the delay control to, so the one built here takes it, and its popup takes the geometry the adapter gives the root's popup.
+  // The icon leads the Editing section's only item, so every item of that section has one.
   if (record.family === 'Menu') {
+    const saveIcon = e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('path', { d: 'M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z' }), e('path', { d: 'M8 4v5h7V4M8 20v-6h8v6' }));
     args.children = [
-      e(MuxUI.Menu.Section, { key: 'editing', title: 'Editing' }, e(MuxUI.Menu.Item, { id: 'save', textValue: 'Save', 'aria-keyshortcuts': 'Control+S' }, 'Save', e(MuxUI.Menu.Shortcut, { keys: ['Ctrl', 'S'] }))),
+      e(MuxUI.Menu.Section, { key: 'editing', title: 'Editing' }, e(MuxUI.Menu.Item, { id: 'save', textValue: 'Save', 'aria-keyshortcuts': 'Control+S', icon: saveIcon }, 'Save', e(MuxUI.Menu.Shortcut, { keys: ['Ctrl', 'S'] }))),
       e(MuxUI.Menu.Separator, { key: 'separator' }),
       e(MuxUI.Menu.Item, { key: 'delete', id: 'delete' }, 'Delete'),
       e(MuxUI.Menu.Submenu, { key: 'share', delay: args.delay },

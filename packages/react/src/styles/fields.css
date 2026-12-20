@@ -103,6 +103,7 @@
   --muxui-item-gap: var(--muxui-semantic-layout-tight-gap);
   --muxui-item-font-size: var(--muxui-semantic-typography-text-s-font-size);
   --muxui-item-line-height: var(--muxui-semantic-typography-text-s-line-height);
+  --muxui-item-icon-size: 1rem;
 }
 
 .muxui-autocomplete__list--sm [data-muxui-part='header'] {
@@ -119,6 +120,7 @@
   --muxui-item-gap: var(--muxui-semantic-layout-group-gap);
   --muxui-item-font-size: var(--muxui-semantic-typography-text-m-font-size);
   --muxui-item-line-height: var(--muxui-semantic-typography-text-m-line-height);
+  --muxui-item-icon-size: 1.25rem;
 }
 
 .muxui-autocomplete__option[data-muxui-state-selected] {

@@ -153,6 +153,8 @@ export type MenuItemOwnProps = {
   textValue?: string;
   /** Disables the item. A disabled list or menu disables every item whatever this says. */
   disabled?: boolean;
+  /** A decorative icon before the label, after a checkable list's check mark, hidden from assistive technology. The item's name and typeahead still come from its label. */
+  icon?: ReactNode;
   /** Called when the user activates the item, before the list's and the root's callbacks. It is not called while the item is disabled. */
   onAction?: () => void;
   /** Whether choosing this item closes the menu, in place of the list's and the root's setting. Left unset, the item follows them. */
@@ -434,7 +436,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       React.createElement(MenuMotion, { rootRef: ref, children: menu }));
   });
 
-  const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(function MenuItem({ children, id, textValue, disabled = false, className, onAction, shouldCloseOnSelect, ...props }, ref) {
+  const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(function MenuItem({ children, id, textValue, disabled = false, icon, className, onAction, shouldCloseOnSelect, ...props }, ref) {
     const context = React.useContext(MenuContext);
     const effectiveDisabled = disabled ? disabled : context.disabled;
     // The menu moves the tab stop between its items, so the caller's tabIndex is not laid under React Aria's DOM props.
@@ -462,14 +464,17 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       // A submenu's item keeps the slot but is never checked, though React Aria reports it selected when the ids name it.
       // A submenu's item, in any list, ends with a chevron after its children, decoration too: the item's role and
       // aria-haspopup carry the submenu, and textValue comes from the children alone.
+      // An icon sits right before the children, after the check mark's slot, and is decoration as well; only an item
+      // given one draws its box.
       children: ({ selectionMode, isSelected, hasSubmenu }: { selectionMode: 'none' | 'single' | 'multiple'; isSelected: boolean; hasSubmenu: boolean }) => {
         const chevron = hasSubmenu ? React.createElement(ChevronRightIcon, { className: 'muxui-menu__item-chevron', 'aria-hidden': 'true', focusable: 'false', size: 16 }) : null;
-        if (selectionMode === 'none') return chevron ? React.createElement(React.Fragment, null, children, chevron) : children;
+        const leadingIcon = icon == null || icon === false ? null : React.createElement('span', { className: 'muxui-menu__item-icon', 'aria-hidden': 'true' }, icon);
+        if (selectionMode === 'none') return chevron || leadingIcon ? React.createElement(React.Fragment, null, leadingIcon, children, chevron) : children;
         return React.createElement(React.Fragment, null,
           React.createElement('span', { className: 'muxui-menu__item-indicator', 'aria-hidden': 'true' },
             isSelected && !hasSubmenu ? React.createElement(CheckIcon, { className: 'muxui-menu__item-check', 'aria-hidden': 'true', focusable: 'false', size: 16 }) : null),
           hasSubmenu ? React.createElement(MenuSubmenuItemMark, { id }) : null,
-          children, chevron);
+          leadingIcon, children, chevron);
       },
     });
   });

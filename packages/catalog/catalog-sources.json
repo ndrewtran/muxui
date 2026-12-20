@@ -1927,6 +1927,10 @@
     {
       "family": "guide",
       "path": "catalog/guides/tab-nav-usage.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/menu/examples/react/item-icons.example.json"
     }
   ]
 }
