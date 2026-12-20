@@ -161,9 +161,10 @@
   line-height: var(--muxui-semantic-typography-label-s-line-height);
 }
 
-/* Forced colours keep a fill's alpha, so the disc is set opaque, as it was before the tint. */
+/* Forced colours keep a fill's alpha, so the disc is set opaque, as it was before the tint, and its initial names CanvasText
+   for that Canvas disc: an inherited colour leaves the computed text fill, which contrast checkers read, on the page's colour. */
 @media (forced-colors: active) {
-  .muxui-avatar { background: Canvas; }
+  .muxui-avatar { background: Canvas; color: CanvasText; }
 }
 
 .muxui-avatar--sm { inline-size: var(--muxui-control-size-sm); block-size: var(--muxui-control-size-sm); }
