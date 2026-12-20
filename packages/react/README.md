@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:8b58e1089ee8f387815d6d00e8c63f6ccdb14696ef65ef7ab8caca38ee0bda54 -->
+<!-- @generated-content-sha256: sha256:e02a11bdd26afad7aa780e9e89e2120c1545750a66d9dda113a8c3a7d4e1a40a -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -114,7 +114,7 @@ pnpm add ./muxui-react-0.1.0-alpha.0.tgz
 
 ## Cascade layers
 
-Every rule in `styles.css`, `themes.css`, and `themes-apca.css` sits in one of the cascade layers `muxui.tokens`, `muxui.components`, and `muxui.utilities`, in that order. Tokens, theme presets, and direction rules are in `muxui.tokens`; component, field, collection, overlay, and supplemental styles are in `muxui.components`; `muxui.utilities` is declared and empty. Each file starts with the full order statement.
+Every rule in `styles.css`, `themes.css`, and `themes-apca.css` sits in one of the cascade layers `muxui.tokens`, `muxui.components`, and `muxui.utilities`, in that order. Tokens, theme presets, and direction rules are in `muxui.tokens`; component, field, collection, overlay, and supplemental styles are in `muxui.components`, which opens with the forced-colours block that points the text colour tokens at system colours, so it outranks every theme preset; `muxui.utilities` is declared and empty. Each file starts with the full order statement.
 
 For ordinary declarations, CSS outside a layer beats CSS inside one, whatever its specificity, so your own unlayered rules override Mux UI without `!important` or a higher-specificity selector. A rule in a layer ranked after `muxui.components` beats it too, and `muxui.utilities` is the place in Mux UI's own order for rules of yours that should outrank component defaults. To restyle by token, assign the `--muxui-semantic-*` and `--muxui-component-*` variables a component's styles read on a theme scope element, not on one rendered component.
 

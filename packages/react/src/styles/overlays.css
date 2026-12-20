@@ -125,8 +125,11 @@
   box-shadow: var(--muxui-semantic-elevation-modal);
 }
 
-.muxui-dialog__title {
-  color: var(--muxui-semantic-color-neutral-default-94);
+/* A colour ramp in `color` is no system colour under forced colours, so this applies outside them only. */
+@media (forced-colors: none) {
+  .muxui-dialog__title {
+    color: var(--muxui-semantic-color-neutral-default-94);
+  }
 }
 
 .muxui-dialog__description,
@@ -960,15 +963,21 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-popover {
-    color: var(--muxui-semantic-color-neutral-default-90);
+/* A colour ramp in `color` is no system colour under forced colours, so this applies outside them only. */
+@media (forced-colors: none) {
+  @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+    :scope .muxui-popover {
+      color: var(--muxui-semantic-color-neutral-default-90);
+    }
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-dialog__title {
-    color: var(--muxui-semantic-color-neutral-default-16);
+/* A colour ramp in `color` is no system colour under forced colours, so this applies outside them only. */
+@media (forced-colors: none) {
+  @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+    :scope .muxui-dialog__title {
+      color: var(--muxui-semantic-color-neutral-default-16);
+    }
   }
 }
 

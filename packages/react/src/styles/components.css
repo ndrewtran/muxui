@@ -328,6 +328,13 @@
   user-select: none;
 }
 
+/* A colour ramp in `color` is no system colour under forced colours, so the text names one and its computed fill follows. */
+@media (forced-colors: active) {
+  .muxui-checkbox {
+    color: CanvasText;
+  }
+}
+
 /* Explicit md keeps a checkbox at md inside a sized CheckboxGroup. */
 .muxui-checkbox[data-muxui-size='md'] { --muxui-control-target-size: var(--muxui-control-size-md); }
 .muxui-checkbox[data-muxui-size='sm'] { --muxui-control-target-size: var(--muxui-control-size-sm); }
@@ -682,9 +689,12 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-value-label {
-    color: var(--muxui-semantic-color-neutral-default-80);
+/* A colour ramp in `color` is no system colour under forced colours, so this applies outside them only. */
+@media (forced-colors: none) {
+  @scope ([data-muxui-color-scheme='light']) to ([data-muxui-color-scheme]) {
+    :scope .muxui-value-label {
+      color: var(--muxui-semantic-color-neutral-default-80);
+    }
   }
 }
 
@@ -700,9 +710,12 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-value-label {
-    color: var(--muxui-semantic-color-neutral-default-28);
+/* A colour ramp in `color` is no system colour under forced colours, so this applies outside them only. */
+@media (forced-colors: none) {
+  @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+    :scope .muxui-value-label {
+      color: var(--muxui-semantic-color-neutral-default-28);
+    }
   }
 }
 
@@ -1410,9 +1423,12 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-disclosure__panel {
-    color: var(--muxui-semantic-color-neutral-default-28);
+/* A colour ramp in `color` is no system colour under forced colours, so this applies outside them only. */
+@media (forced-colors: none) {
+  @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+    :scope .muxui-disclosure__panel {
+      color: var(--muxui-semantic-color-neutral-default-28);
+    }
   }
 }
 
@@ -1620,9 +1636,12 @@
   }
 }
 
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope :where(.muxui-checkbox-group, .muxui-radio-group, .muxui-radio-group__field) .muxui-field-label {
-    color: var(--muxui-semantic-color-neutral-default-40);
+/* A colour ramp in `color` is no system colour under forced colours, so this applies outside them only. */
+@media (forced-colors: none) {
+  @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+    :scope :where(.muxui-checkbox-group, .muxui-radio-group, .muxui-radio-group__field) .muxui-field-label {
+      color: var(--muxui-semantic-color-neutral-default-40);
+    }
   }
 }
 

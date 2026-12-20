@@ -289,6 +289,35 @@ const systemReducedMotionBlock = `@media (prefers-reduced-motion: reduce) {\n${d
   'canonical mode has no token delta',
 ).replace(/^/gmu, '  ')}\n}`;
 
+// Forced colours force the used text colour, but Chromium resolves the computed -webkit-text-fill-color, which contrast
+// checkers read, against the cascaded one. So under forced colours the text colour tokens name system colours themselves:
+// every rule that reads them cascades a system colour and its fill follows. A system colour is kept as written on any
+// property, a background included, so only tokens that paint text are here, never a colour ramp. The block opens the
+// components layer, so it outranks every token block and theme preset in muxui.tokens at each colour scope, and a
+// component's own forced rule (a selected tab's Highlight pair, say) still wins after it. On a link every other text token
+// follows the inherited link token, so a link keeps the LinkText the browser gives it, or a selected tab's HighlightText.
+const forcedTextColorIds = new Map([
+  ...Object.keys(baseTheme.graph.tokens)
+    .filter((id) => id.startsWith('semantic.content.') || /^semantic\.typography\.[\w-]+-color$/u.test(id))
+    .map((id) => [id, id.startsWith('semantic.content.link') ? 'LinkText' : 'CanvasText']),
+  ...[
+    'semantic.field.content', 'semantic.field.description', 'semantic.field.label', 'semantic.field.placeholder',
+    'semantic.feedback.invalid', 'semantic.feedback.invalid-content',
+    'component.selectnative.disabled-invalid-label', 'component.selectnative.disabled-label', 'component.switch.label',
+    'component.tabs.panel-foreground', 'component.tabs.tab-foreground', 'component.taggroup.label', 'component.textfield.label',
+  ].map((id) => [id, 'CanvasText']),
+]);
+for (const id of forcedTextColorIds.keys()) {
+  if (baseTheme.graph.tokens[id]?.type !== 'color') throw new Error(`MUXUI_REACT_FORCED_TEXT_TOKEN_MISSING: ${id}`);
+}
+const forcedTextColorRule = (selector, entries) => `  ${selector} {\n${entries
+  .sort(([left], [right]) => left.localeCompare(right))
+  .map(([id, color]) => `    ${cssName(id)}: ${color};`)
+  .join('\n')}\n  }`;
+const forcedTextColorBlock = `@media (forced-colors: active) {\n${forcedTextColorRule(':root, [data-muxui-color-scheme], [data-muxui-contrast], [data-muxui-theme]', [...forcedTextColorIds])}\n\n${forcedTextColorRule(':where(a:any-link)', [...forcedTextColorIds]
+  .filter(([id]) => !id.startsWith('semantic.content.link'))
+  .map(([id]) => [id, 'var(--muxui-semantic-content-link)']))}\n}`;
+
 // Both stylesheets compile the same presets; only the method that picks each shade's text colour differs.
 // `themes.css` takes the token source's default method and `themes-apca.css` names APCA.
 const apcaContrastAlgorithm = 'apca-endpoint-v1';
@@ -562,7 +591,7 @@ pnpm add ./muxui-react-${manifest.version}.tgz
 
 ## Cascade layers
 
-Every rule in \`styles.css\`, \`themes.css\`, and \`themes-apca.css\` sits in one of the cascade layers \`muxui.tokens\`, \`muxui.components\`, and \`muxui.utilities\`, in that order. Tokens, theme presets, and direction rules are in \`muxui.tokens\`; component, field, collection, overlay, and supplemental styles are in \`muxui.components\`; \`muxui.utilities\` is declared and empty. Each file starts with the full order statement.
+Every rule in \`styles.css\`, \`themes.css\`, and \`themes-apca.css\` sits in one of the cascade layers \`muxui.tokens\`, \`muxui.components\`, and \`muxui.utilities\`, in that order. Tokens, theme presets, and direction rules are in \`muxui.tokens\`; component, field, collection, overlay, and supplemental styles are in \`muxui.components\`, which opens with the forced-colours block that points the text colour tokens at system colours, so it outranks every theme preset; \`muxui.utilities\` is declared and empty. Each file starts with the full order statement.
 
 For ordinary declarations, CSS outside a layer beats CSS inside one, whatever its specificity, so your own unlayered rules override Mux UI without \`!important\` or a higher-specificity selector. A rule in a layer ranked after \`muxui.components\` beats it too, and \`muxui.utilities\` is the place in Mux UI's own order for rules of yours that should outrank component defaults. To restyle by token, assign the \`--muxui-semantic-*\` and \`--muxui-component-*\` variables a component's styles read on a theme scope element, not on one rendered component.
 
@@ -859,7 +888,7 @@ const componentCssRecords = [...currentSubpathRecords, ...currentEagerRecords];
 if (!componentCssRecords.some(({ slug }) => slug === sharedStyleAnchorSlug)) {
   throw new Error(`MUXUI_REACT_SHARED_STYLE_ANCHOR_MISSING: the shared stylesheet is emitted after the ${sharedStyleAnchorSlug} record, which is not a root or subpath record`);
 }
-const componentCssBody = `${authoredCss}${componentCssRecords.map(({ slug, styleSource, style }) => `${style && styleSource !== sharedStyleSource ? `\n\n${style.trim()}` : ''}${slug === sharedStyleAnchorSlug ? `\n\n${supplementalStylesSource.trim()}` : ''}`).join('')}`;
+const componentCssBody = `${forcedTextColorBlock}\n\n${authoredCss}${componentCssRecords.map(({ slug, styleSource, style }) => `${style && styleSource !== sharedStyleSource ? `\n\n${style.trim()}` : ''}${slug === sharedStyleAnchorSlug ? `\n\n${supplementalStylesSource.trim()}` : ''}`).join('')}`;
 const layeredStylesCss = `${cssLayerOrder}\n\n${cssLayer('muxui.tokens', cssBody)}\n\n${cssLayer('muxui.components', componentCssBody)}`;
 const layeredThemeCss = `${cssLayerOrder}\n\n${cssLayer('muxui.tokens', themeCssBody)}`;
 const layeredApcaThemeCss = `${cssLayerOrder}\n\n${cssLayer('muxui.tokens', apcaThemeCssBody)}`;

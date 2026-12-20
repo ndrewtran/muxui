@@ -3527,13 +3527,6 @@
     color: GrayText;
   }
 
-  /* Chromium forces only the used colour and leaves the computed -webkit-text-fill-color, which contrast checkers read, on
-     the cascaded one, so an unselected, enabled Tab names CanvasText. The (0,4,1) weight outranks the scoped and hover tab
-     colour rules; a link tab, as in TabNav, keeps the LinkText the browser gives it. */
-  .muxui-tabs .muxui-tabs__tab:not(a):not([data-muxui-state-selected], [aria-selected='true']):not([data-muxui-state-disabled], [aria-disabled='true']) {
-    color: CanvasText;
-  }
-
   /* A Virtualizer row's own dimming rule comes later in this file, so this one outranks it. */
   .muxui-virtualizer .muxui-virtualizer__item:is([data-muxui-state-disabled], [aria-disabled='true']) {
     opacity: 1;
@@ -3552,8 +3545,9 @@
     box-shadow: none;
   }
 
-  /* Every tag names CanvasText, so its text fill follows the forced colour, as Badge's does. It ties the variant and disabled
-     colour rules and wins as the later rule; the selected rule below keeps HighlightText. */
+  /* Every tag names CanvasText, so its text fill follows the forced colour, as Badge's does: the tag colour tokens are literal
+     values the shared forced-colours text tokens do not reach. It ties the variant and disabled colour rules and wins as the
+     later rule; the selected rule below keeps HighlightText. */
   .muxui-tag-group__tag[data-muxui-variant] {
     color: CanvasText;
   }
