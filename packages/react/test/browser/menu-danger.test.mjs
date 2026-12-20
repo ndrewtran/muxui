@@ -85,14 +85,17 @@ for (const engine of browserEngines()) {
         const focus = node.querySelector(':scope > .muxui-menu__focus');
         return { hidden: focus.hidden, display: getComputedStyle(focus).display, background: getComputedStyle(focus).backgroundColor };
       });
-      // Waits until the layer has settled on the named item (it follows the focused item, else the hovered one, a frame later).
+      // Waits until the layer has synced to the named item: it follows the focused item, else the hovered one, on the next
+      // frame, so it sits on that item and carries its variant and pressed state. Position alone is not enough: a layer left
+      // on the item from an earlier step still carries that step's state until it syncs.
       const layerOn = async (tab, name, attribute = null) => {
         await tab.waitForFunction(([label, wanted]) => {
           const node = document.querySelector('[role="menu"][aria-label="Post"]');
           const focus = node.querySelector(':scope > .muxui-menu__focus');
           const target = [...node.querySelectorAll('.muxui-menu__item')].find((each) => each.textContent === label);
           const [a, b] = [focus.getBoundingClientRect(), target.getBoundingClientRect()];
-          return !focus.hidden && Math.abs(a.top - b.top) < 0.5 && Math.abs(a.height - b.height) < 0.5 && (wanted === null || focus.hasAttribute(wanted));
+          const synced = ['data-muxui-variant', 'data-muxui-state-pressed'].every((each) => focus.getAttribute(each) === target.getAttribute(each));
+          return !focus.hidden && Math.abs(a.top - b.top) < 0.5 && Math.abs(a.height - b.height) < 0.5 && synced && (wanted === null || focus.hasAttribute(wanted));
         }, [name, attribute]);
         return layer(tab);
       };
@@ -244,6 +247,39 @@ for (const engine of browserEngines()) {
           await tab.mouse.up();
           t.diagnostic(`layer writes over 10 frames: hovered danger ${hovered}, held danger ${held}, held plain ${plainHeld}`);
           assert.deepEqual({ hovered, held, plainHeld }, { hovered: 0, held: 0, plainHeld: 0 });
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('a pointer release and a keyboard move clear the pressed tint, even when frames come late', async () => {
+        const { context, tab } = await open();
+        try {
+          await item(tab, 'Delete').hover();
+          await tab.mouse.down();
+          await layerOn(tab, 'Delete', 'data-muxui-state-pressed');
+          // Hold the page's frames, as a loaded machine delays them, while the pointer is released off the menu and the
+          // keyboard moves focus to Edit and back to Delete.
+          await tab.evaluate(() => {
+            window.heldFrames = [];
+            window.releaseFrames = window.requestAnimationFrame.bind(window);
+            window.requestAnimationFrame = (callback) => window.heldFrames.push(callback);
+          });
+          await tab.mouse.move(780, 580);
+          await tab.mouse.up();
+          await item(tab, 'Edit').focus();
+          await tab.waitForFunction(() => document.querySelector('[aria-label="Post"] .muxui-menu__item[data-muxui-state-focused]')?.textContent === 'Edit', null, { polling: 20 });
+          await tab.keyboard.press('End');
+          await tab.waitForFunction(() => document.querySelector('[aria-label="Post"] .muxui-menu__item[data-muxui-state-focused]')?.textContent === 'Delete', null, { polling: 20 });
+          assert.equal(await item(tab, 'Delete').getAttribute('data-muxui-state-pressed'), null, 'Delete is no longer pressed');
+          // Until a frame runs, the layer still shows the press; the first sync clears it.
+          await tab.evaluate(() => {
+            window.requestAnimationFrame = window.releaseFrames;
+            for (const callback of window.heldFrames.splice(0)) callback(performance.now());
+          });
+          const synced = await layerOn(tab, 'Delete', 'data-muxui-variant');
+          assert.equal(await menu(tab).evaluate((node) => node.querySelector(':scope > .muxui-menu__focus').hasAttribute('data-muxui-state-pressed')), false, 'the layer carries no pressed state');
+          assert.equal(synced.background, await resolve(tab, tint(10), 'background-color'), 'and shows the 10% focus tint');
         } finally {
           await context.close();
         }
