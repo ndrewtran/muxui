@@ -438,7 +438,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       // React Aria's props do not name aria-disabled or the data-* hooks the styles read, and TypeScript accepts such a key in a call only from a spread.
       ...{ 'data-muxui-state-disabled': effectiveDisabled || undefined, 'aria-disabled': effectiveDisabled || undefined },
       className: classNames(standalone ? 'muxui-menu' : 'muxui-menu muxui-menu__list', className),
-      children: hasChildren ? children : (item: NormalizedItem & MuxUIMenuItem) => React.createElement(MenuItem, { id: item.id, textValue: item.textValue, disabled: item.disabled, variant: item.variant }, item.label),
+      children: hasChildren ? children : (item: NormalizedItem) => React.createElement(MenuItem, { id: item.id, textValue: item.textValue, disabled: item.disabled, variant: item.variant === 'danger' ? 'danger' : undefined }, item.label),
     });
     return React.createElement(MenuContext.Provider, { value: { ...context, disabled: effectiveDisabled, check, submenuIds: submenuIds.current } },
       React.createElement(MenuMotion, { rootRef: ref, children: menu }));

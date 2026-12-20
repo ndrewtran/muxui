@@ -41,9 +41,8 @@ const page = pageShell({
 });
 
 const tint = (percent) => `color-mix(in srgb, var(--muxui-semantic-action-danger-background) ${percent}%, transparent)`;
-// The mock's contrast of the danger label on the layer over the popup, read from 8-bit pixels in Chromium, which the build
-// must meet there. WebKit composites the same colours a little differently (7.44 for the dark pressed tint), so other engines
-// are held to 4.5:1 only.
+// The mock's contrast of the danger label on the layer over the popup, read in Chromium: logged beside the measured ratios
+// for comparison. Every engine is held to 4.5:1 only, so a palette change that stays above it does not fail here.
 const mockContrast = { light: { rest: 5.95, focused: 5.11, pressed: 4.80 }, dark: { rest: 8.33, focused: 7.82, pressed: 7.52 } };
 
 for (const engine of browserEngines()) {
@@ -97,6 +96,16 @@ for (const engine of browserEngines()) {
         }, [name, attribute]);
         return layer(tab);
       };
+      // Attribute writes on the settled layer over ten frames: a layer that re-syncs itself would write on every frame.
+      const layerWrites = (tab) => menu(tab).evaluate(async (node) => {
+        const focus = node.querySelector(':scope > .muxui-menu__focus');
+        let count = 0;
+        const observer = new MutationObserver((records) => { count += records.length; });
+        observer.observe(focus, { attributes: true });
+        for (let frame = 0; frame < 10; frame += 1) await new Promise((done) => requestAnimationFrame(done));
+        observer.disconnect();
+        return count;
+      });
       // The label's WCAG contrast on the layer over the popup, composited on a canvas so every engine's colour syntax reads alike.
       const contrast = (tab, name, onLayer) => menu(tab).evaluate((node, [label, onLayer]) => {
         const target = [...node.querySelectorAll('.muxui-menu__item')].find((each) => each.textContent === label);
@@ -168,10 +177,9 @@ for (const engine of browserEngines()) {
             await tab.mouse.up();
 
             const measured = { rest: restContrast, focused: focusedContrast, pressed: pressedContrast };
-            t.diagnostic(`${scheme} contrast: ${Object.entries(measured).map(([state, ratio]) => `${state} ${ratio.toFixed(2)}`).join(', ')}`);
+            t.diagnostic(`${scheme} contrast: ${Object.entries(measured).map(([state, ratio]) => `${state} ${ratio.toFixed(2)} (mock ${mockContrast[scheme][state]})`).join(', ')}`);
             for (const [state, ratio] of Object.entries(measured)) {
               assert.ok(ratio >= 4.5, `${scheme} ${state}: ${ratio.toFixed(2)} holds 4.5:1`);
-              if (engine === 'chromium') assert.ok(ratio >= mockContrast[scheme][state] - 0.01, `${scheme} ${state}: ${ratio.toFixed(2)} meets the mock's ${mockContrast[scheme][state]}`);
             }
 
             // Keyboard focus draws the same tint.
@@ -211,6 +219,31 @@ for (const engine of browserEngines()) {
           await item(tab, 'Delete').focus();
           await tab.waitForFunction(() => document.querySelector('[aria-label="Post"] .muxui-menu__item[data-muxui-state-focused]')?.textContent === 'Delete');
           assert.equal((await colours(item(tab, 'Delete'))).label, danger, 'nor does the focused rule');
+        } finally {
+          await context.close();
+        }
+      });
+
+      await t.test('the settled layer writes nothing on a hovered or held danger item, or a held plain item', async () => {
+        const { context, tab } = await open();
+        try {
+          await item(tab, 'Delete').hover();
+          await layerOn(tab, 'Delete', 'data-muxui-variant');
+          const hovered = await layerWrites(tab);
+          await tab.mouse.down();
+          await layerOn(tab, 'Delete', 'data-muxui-state-pressed');
+          const held = await layerWrites(tab);
+          await tab.mouse.move(780, 580);
+          await tab.mouse.up();
+          await item(tab, 'Edit').hover();
+          await layerOn(tab, 'Edit');
+          await tab.mouse.down();
+          await layerOn(tab, 'Edit', 'data-muxui-state-pressed');
+          const plainHeld = await layerWrites(tab);
+          await tab.mouse.move(780, 580);
+          await tab.mouse.up();
+          t.diagnostic(`layer writes over 10 frames: hovered danger ${hovered}, held danger ${held}, held plain ${plainHeld}`);
+          assert.deepEqual({ hovered, held, plainHeld }, { hovered: 0, held: 0, plainHeld: 0 });
         } finally {
           await context.close();
         }

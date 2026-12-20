@@ -47,11 +47,13 @@ function setDestination(node, target) {
 }
 
 // The layer carries the variant and pressed state of the item it sits on, so the stylesheet can tint it for a danger item.
+// It writes only a change: the observer watches these attributes, so a repeated write would schedule the next sync.
 const MIRRORED_ATTRIBUTES = ['data-muxui-variant', 'data-muxui-state-pressed'];
 
 function mirrorItem(node, item) {
   for (const name of MIRRORED_ATTRIBUTES) {
     const value = item?.getAttribute(name) ?? null;
+    if (node.getAttribute(name) === value) continue;
     if (value === null) node.removeAttribute(name);
     else node.setAttribute(name, value);
   }
