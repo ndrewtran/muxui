@@ -421,7 +421,7 @@ export type { ListBoxItemProps, ListBoxProps, ListBoxSectionProps } from './list
 export { GridList } from './grid-list.js';
 export type { GridListItemProps, GridListProps } from './grid-list.js';
 export { Menu } from './menu.js';
-export type { MenuItemProps, MenuListProps, MenuPopupProps, MenuProps, MenuRootProps, MenuSectionProps, MenuShortcutProps, MenuSubmenuProps, MenuTriggerProps } from './menu.js';
+export type { MenuItemProps, MenuListProps, MenuPopupProps, MenuProps, MenuRootProps, MenuSectionProps, MenuShortcutProps, MenuSubmenuProps, MenuTriggerProps, MuxUIMenuItem } from './menu.js';
 export { Virtualizer } from './virtualizer.js';
 export type { VirtualizerGridProps, VirtualizerProps, VirtualizerStackProps } from './virtualizer.js';
 export { ComboBox } from './combo-box.js';

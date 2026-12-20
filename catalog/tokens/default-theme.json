@@ -2615,6 +2615,19 @@
       "overridePolicy": "theme",
       "alias": "reference.color.error-80"
     },
+    "component.menu.danger-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Label and icon color of a danger Menu item in every state, as the danger-ghost Button's; the dark scheme uses the invalid feedback tone.",
+      "overridePolicy": "theme",
+      "alias": "semantic.action.danger-foreground",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.feedback.invalid"
+        }
+      }
+    },
     "component.disclosuregroup.icon-size": {
       "layer": "component",
       "type": "dimension",

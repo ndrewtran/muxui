@@ -1076,6 +1076,30 @@
   color: inherit;
 }
 
+/* A danger item, as Button danger-ghost: label and icon in the danger colour in every state, disabled included (it fades
+   once, as any item). The resting selector outranks Menu's own item rules (the disabled one included) and the focused
+   one the focused rule above, so neither depends on file order. The focus layer carries the variant and pressed state
+   of the item it sits on (menu-motion.mjs), so it is tinted while on a danger item and more while that item is pressed.
+   Forced colours draw a danger item as any item. */
+@media (forced-colors: none) {
+  .muxui-menu .muxui-menu__item[data-muxui-variant='danger'],
+  .muxui-menu__item[data-muxui-variant='danger'][data-muxui-state-focused]:not([data-muxui-state-disabled]):not([aria-disabled='true']) {
+    color: var(--muxui-component-menu-danger-foreground);
+  }
+
+  .muxui-menu__item[data-muxui-variant='danger'] .muxui-menu__item-icon {
+    color: inherit;
+  }
+
+  .muxui-menu__focus[data-muxui-variant='danger'] {
+    background: color-mix(in srgb, var(--muxui-semantic-action-danger-background) 10%, transparent);
+  }
+
+  .muxui-menu__focus[data-muxui-variant='danger'][data-muxui-state-pressed] {
+    background: color-mix(in srgb, var(--muxui-semantic-action-danger-background) 15%, transparent);
+  }
+}
+
 @media (forced-colors: active) {
   .muxui-menu__focus {
     display: none;

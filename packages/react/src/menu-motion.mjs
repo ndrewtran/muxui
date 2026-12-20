@@ -46,6 +46,17 @@ function setDestination(node, target) {
   node.style.transform = 'none';
 }
 
+// The layer carries the variant and pressed state of the item it sits on, so the stylesheet can tint it for a danger item.
+const MIRRORED_ATTRIBUTES = ['data-muxui-variant', 'data-muxui-state-pressed'];
+
+function mirrorItem(node, item) {
+  for (const name of MIRRORED_ATTRIBUTES) {
+    const value = item?.getAttribute(name) ?? null;
+    if (value === null) node.removeAttribute(name);
+    else node.setAttribute(name, value);
+  }
+}
+
 function createFocusNode(root) {
   const node = root.ownerDocument.createElement('span');
   node.className = 'muxui-menu__focus';
@@ -110,6 +121,7 @@ function observeMenuFocus(root, triggerNode) {
 
     const item = activeMenuItem(root);
     const target = geometry(root, item);
+    mirrorItem(indicator, target ? item : null);
     if (!target) {
       currentItem = null;
       settle(null);
@@ -170,7 +182,9 @@ function observeMenuFocus(root, triggerNode) {
     if (reduced) {
       const item = activeMenuItem(root);
       currentItem = item;
-      settle(geometry(root, item));
+      const target = geometry(root, item);
+      mirrorItem(indicator, target ? item : null);
+      settle(target);
     }
   });
 
@@ -179,7 +193,7 @@ function observeMenuFocus(root, triggerNode) {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ['aria-disabled', 'data-muxui-state-disabled', 'data-muxui-state-focused', 'data-muxui-state-hovered'],
+    attributeFilter: ['aria-disabled', 'data-muxui-state-disabled', 'data-muxui-state-focused', 'data-muxui-state-hovered', ...MIRRORED_ATTRIBUTES],
   });
 
   resizeObserver?.observe(root);

@@ -31,7 +31,7 @@ import { IconButton } from './supplemental/icon-button.ts';
 import type { IconButtonProps } from './supplemental/icon-button.ts';
 import { classNames, accessibleName, withHostAttributes } from './control-utils.ts';
 import { textContent, normalizeItems, collectionItem, optionIcon } from './collection-items.ts';
-import type { MuxUICollectionItem, MuxUIItems, NormalizedItem } from './collection-items.ts';
+import type { MuxUICollectionItem, NormalizedItem } from './collection-items.ts';
 import type { MuxUIAriaAccessibleName } from './fields.ts';
 import type { MuxUIPlacement } from './overlays.ts';
 
@@ -113,8 +113,8 @@ export type MenuPopupProps = HTMLAttributes<HTMLDivElement> & MenuPopupOwnProps 
 
 /** The props Mux UI defines for Menu.List, and for the standalone Menu, which is the same list. */
 export type MenuListOwnProps = {
-  /** The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered. */
-  items?: MuxUIItems;
+  /** The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and a `variant`. Children take precedence: when both are supplied, the items are not rendered. */
+  items?: (MuxUIMenuItem | string)[];
   /** Disables every item and stops the action callbacks. An item's own `disabled={false}` cannot re-enable it under a disabled list. */
   disabled?: boolean;
   /** Whether choosing an item closes the menu, in place of the root's setting. A Menu.Item can still set its own. Left unset with the root's unset too, a plain list closes and a checkable list follows the menu pattern, as the root describes. */
@@ -155,6 +155,8 @@ export type MenuItemOwnProps = {
   disabled?: boolean;
   /** A decorative icon before the label, after a checkable list's check mark, hidden from assistive technology. The item's name and typeahead still come from its label. */
   icon?: ReactNode;
+  /** `danger` draws the label and icon in the danger colour, for an item that destroys or removes something. Left unset, the item is a plain one. */
+  variant?: 'danger';
   /** Called when the user activates the item, before the list's and the root's callbacks. It is not called while the item is disabled. */
   onAction?: () => void;
   /** Whether choosing this item closes the menu, in place of the list's and the root's setting. Left unset, the item follows them. */
@@ -162,6 +164,12 @@ export type MenuItemOwnProps = {
 };
 
 export type MenuItemProps = Omit<HTMLAttributes<HTMLDivElement>, 'id'> & MenuItemOwnProps;
+
+/** An item a Menu.List renders from data, which may be a danger item. */
+export interface MuxUIMenuItem extends MuxUICollectionItem {
+  /** As Menu.Item's `variant`. */
+  variant?: 'danger';
+}
 
 /** The props Mux UI defines for Menu.Section. Every other attribute of a section passes through to it. */
 export type MenuSectionOwnProps = {
@@ -430,13 +438,13 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
       // React Aria's props do not name aria-disabled or the data-* hooks the styles read, and TypeScript accepts such a key in a call only from a spread.
       ...{ 'data-muxui-state-disabled': effectiveDisabled || undefined, 'aria-disabled': effectiveDisabled || undefined },
       className: classNames(standalone ? 'muxui-menu' : 'muxui-menu muxui-menu__list', className),
-      children: hasChildren ? children : (item: NormalizedItem) => React.createElement(MenuItem, { id: item.id, textValue: item.textValue, disabled: item.disabled }, item.label),
+      children: hasChildren ? children : (item: NormalizedItem & MuxUIMenuItem) => React.createElement(MenuItem, { id: item.id, textValue: item.textValue, disabled: item.disabled, variant: item.variant }, item.label),
     });
     return React.createElement(MenuContext.Provider, { value: { ...context, disabled: effectiveDisabled, check, submenuIds: submenuIds.current } },
       React.createElement(MenuMotion, { rootRef: ref, children: menu }));
   });
 
-  const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(function MenuItem({ children, id, textValue, disabled = false, icon, className, onAction, shouldCloseOnSelect, ...props }, ref) {
+  const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(function MenuItem({ children, id, textValue, disabled = false, icon, variant, className, onAction, shouldCloseOnSelect, ...props }, ref) {
     const context = React.useContext(MenuContext);
     const effectiveDisabled = disabled ? disabled : context.disabled;
     // The menu moves the tab stop between its items, so the caller's tabIndex is not laid under React Aria's DOM props.
@@ -456,7 +464,7 @@ export const Menu: MenuComponent = /*#__PURE__*/ (() => {
         context.check?.(id);
         onAction?.();
       } : undefined,
-      ...{ 'data-muxui-state-disabled': effectiveDisabled || undefined, 'aria-disabled': effectiveDisabled || undefined },
+      ...{ 'data-muxui-state-disabled': effectiveDisabled || undefined, 'aria-disabled': effectiveDisabled || undefined, 'data-muxui-variant': variant },
       className: classNames('muxui-menu__item', className),
       render: (domProps: object) => React.createElement(itemElement, withHostAttributes(hostAttributes, domProps)),
       // An item of a checkable list leads with a slot for its check mark, empty while unchecked, so the labels stay
