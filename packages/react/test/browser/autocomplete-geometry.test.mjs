@@ -4,7 +4,7 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 
 // Autocomplete's suggestions float below the input at its width, stack above the content that follows without moving
 // it, and portal into the nearest Mux UI scope, so a dark or RTL section's popover takes that section's overlay
-// background and direction. A large Autocomplete's suggestions take md's Text/S at the large item height. Runs in every
+// background and direction. A large Autocomplete's suggestions take Text/S on md's 36px rows. Runs in every
 // engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `import React from 'react';
@@ -112,7 +112,7 @@ for (const engine of browserEngines()) {
     }
   });
 
-  test(`A large Autocomplete's suggestions are Text/S at the large item height in ${engine}`, async () => {
+  test(`A large Autocomplete's suggestions are Text/S on md's rows in ${engine}`, async () => {
     const browser = await launchBrowser(engine);
     try {
       const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
@@ -128,7 +128,7 @@ for (const engine of browserEngines()) {
       assert.deepEqual(await option.evaluate((node) => {
         const style = getComputedStyle(node);
         return { text: `${style.fontSize}/${style.lineHeight}`, height: node.getBoundingClientRect().height };
-      }), { text: '14px/20px', height: 40 });
+      }), { text: '14px/20px', height: 36 });
     } finally {
       await browser.close();
     }

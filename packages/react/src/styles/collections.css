@@ -431,6 +431,29 @@
   --muxui-item-icon-size: 1.25rem;
 }
 
+/* With a fine pointer wider than a phone, where field text is Text/S, a list's rows are a size below its field's (sm
+   and md lists 32px, lg 36px) and an item's text starts under the field's: the field's inline padding less the
+   popup's padding and 1px border. A Menu has no field and takes md's. Touch keeps rows at the field's size. */
+@media not ((max-width: 30rem) or (pointer: coarse)) {
+  :where(.muxui-select__popup, .muxui-select__list, .muxui-combo-box__popover, .muxui-combo-box__list, .muxui-menu) {
+    --muxui-control-target-size: var(--muxui-control-size-sm);
+    --muxui-item-padding-block: var(--muxui-semantic-layout-inset-tight);
+    --muxui-item-padding-inline: calc(var(--muxui-field-padding-inline) - var(--muxui-semantic-layout-inset-tight) - 1px);
+    --muxui-item-gap: var(--muxui-semantic-layout-group-gap);
+    --muxui-item-font-size: var(--muxui-semantic-typography-text-s-font-size);
+    --muxui-item-line-height: var(--muxui-semantic-typography-text-s-line-height);
+    --muxui-item-icon-size: 1rem;
+  }
+
+  :where(.muxui-select__popup, .muxui-select__list, .muxui-combo-box__popover, .muxui-combo-box__list)[data-muxui-size='lg'] {
+    --muxui-control-target-size: var(--muxui-control-size-md);
+  }
+
+  :where(.muxui-menu__header, .muxui-combo-box__header) {
+    padding-inline: var(--muxui-item-padding-inline);
+  }
+}
+
 /* The list scrolls, not the popover: React Aria keeps the focused option in view by scrolling the list, and when the
    list cannot scroll it scrolls the page, which closes the list. The padding sits inside the scrolling list, so the
    scrollbar meets the popover's edge and the padding scrolls with the options; scroll padding as deep stops a focused

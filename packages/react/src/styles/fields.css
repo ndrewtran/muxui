@@ -119,6 +119,24 @@
   --muxui-item-icon-size: 1.25rem;
 }
 
+/* Aligned to the field text, as the Select and ComboBox lists are (collections.css). The Autocomplete's popover has no
+   inline padding of its own; its list does. */
+@media not ((max-width: 30rem) or (pointer: coarse)) {
+  .muxui-autocomplete__list[data-muxui-size] {
+    --muxui-control-target-size: var(--muxui-control-size-sm);
+    --muxui-item-padding-block: var(--muxui-semantic-layout-inset-tight);
+    --muxui-item-padding-inline: calc(var(--muxui-field-padding-inline) - var(--muxui-semantic-layout-inset-tight) - 1px);
+    --muxui-item-gap: var(--muxui-semantic-layout-group-gap);
+    --muxui-item-font-size: var(--muxui-semantic-typography-text-s-font-size);
+    --muxui-item-line-height: var(--muxui-semantic-typography-text-s-line-height);
+    --muxui-item-icon-size: 1rem;
+  }
+
+  .muxui-autocomplete__list[data-muxui-size='lg'] {
+    --muxui-control-target-size: var(--muxui-control-size-md);
+  }
+}
+
 .muxui-autocomplete__option[data-muxui-state-selected] {
   color: var(--muxui-semantic-selection-track);
   font-weight: var(--muxui-semantic-typography-control-weight);

@@ -7,6 +7,8 @@ import { NumberField } from '../../src/fields.ts';
 import { awaitFontsAndFrames, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 const sizes = Object.freeze({ sm: 32, md: 36, lg: 40 });
+// A field's dropdown rows are a size below the field's with a fine pointer wider than a phone, as these pages are.
+const listRows = Object.freeze({ sm: sizes.sm, md: sizes.sm, lg: sizes.md });
 const compactRemoveMinimum = 24;
 const sizeRows = Object.freeze(Object.keys(sizes));
 const sizedTargets = Object.freeze({
@@ -745,8 +747,8 @@ test('hydrated controls keep 32/36/40 targets across scoped themes and densities
         await awaitFontsAndFrames(popupPage);
         const autocompleteInput = popupPage.locator(`[data-size-row="${size}"] [data-control-id="autocomplete"] .muxui-field-input`);
         await focusAfterScroll(popupPage, autocompleteInput);
-        await waitForAutocompleteOptions(popupPage, size, sizes[size]);
-        collectAutocompleteFailures(await measureAutocompleteOptions(popupPage, size), sizes[size], size, geometryFailures);
+        await waitForAutocompleteOptions(popupPage, size, listRows[size]);
+        collectAutocompleteFailures(await measureAutocompleteOptions(popupPage, size), listRows[size], size, geometryFailures);
         await popupPage.keyboard.press('Escape');
         if (!(await waitForAutocompleteClosed(popupPage))) {
           behaviorFailures.push(`autocomplete-portal/${size} remained visible after Escape`);
@@ -810,11 +812,11 @@ test('hydrated controls keep 32/36/40 targets across scoped themes and densities
           const opener = controlCase.locator(target.opener);
           if (target.focusOnly) await focusAfterScroll(popupPage, opener);
           else await clickAfterScroll(popupPage, opener);
-          await waitForPortalOptions(popupPage, target, sizes[size]);
+          await waitForPortalOptions(popupPage, target, listRows[size]);
           collectPortalFailures(
             await measurePortalOptions(popupPage, target),
             target,
-            sizes[size],
+            listRows[size],
             `portal/${controlId}/${size}`,
             geometryFailures,
           );

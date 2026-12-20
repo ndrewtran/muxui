@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:8b58e1089ee8f387815d6d00e8c63f6ccdb14696ef65ef7ab8caca38ee0bda54 -->
+<!-- @generated-content-sha256: sha256:09ec67d7df4ce26386cbde5b13be29cedda5566d704a20ad72d19714b078aa2a -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -356,7 +356,7 @@ Public parts: `root`, `viewport`, `item`.
 - selectedContent customizes the simple default trigger value.
 - Select.Value children customize compound selected content; its default renders the selected item children.
 - Item IDs and textValue are plain strings, and the underlying library's render props and state objects are not public.
-- Select.Item takes icon, and an item record takes it too: a decorative icon before the label in the popup, in a .muxui-select__option-icon span hidden from assistive technology. The trigger's selected value never shows it, including Select.Value's default content, and the item's name and typeahead come from its label alone. Only an option given an icon draws its box, which is the option's line height square, and the glyph takes --muxui-item-icon-size: 16px, and 20px in a large Select's popup. The icon rests in the secondary content colour, takes the option's colour when the option is focused, selected or disabled, so a disabled option fades once, and in forced colours draws in the option's system colour.
+- Select.Item takes icon, and an item record takes it too: a decorative icon before the label in the popup, in a .muxui-select__option-icon span hidden from assistive technology. The trigger's selected value never shows it, including Select.Value's default content, and the item's name and typeahead come from its label alone. Only an option given an icon draws its box, which is the option's line height square, and the glyph takes --muxui-item-icon-size: 16px, and 20px in a large Select's popup on a phone-width viewport or a touch screen. The icon rests in the secondary content colour, takes the option's colour when the option is focused, selected or disabled, so a disabled option fades once, and in forced colours draws in the option's system colour.
 - Arrow keys open and navigate the list.
 - Selection and Escape close the list and restore trigger focus.
 - Root disabled state cannot be overridden by child disabled=false.
