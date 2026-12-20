@@ -146,6 +146,7 @@ export function placeholders({ values = false, parts, within } = {}) {
       own,
       kind,
       color: style.color,
+      fontStyle: style.fontStyle,
       text: paint([...ground, { color: style.color, opacity: Number(style.opacity) }]),
       // The colour itself, and the field placeholder role where the element sits, to tell whether it follows the role.
       painted: paint([{ color: style.color }]),

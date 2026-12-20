@@ -39,10 +39,15 @@
   appearance: auto;
 }
 
-/* On its empty choice the field shows that choice as a placeholder; the options keep the field text. */
-.muxui-select-native:has(option[value='']:checked) {
+/* On its empty choice a single select shows that choice as a placeholder; its enabled options keep the field text, and
+   disabled ones the browser's dimmed colour. */
+.muxui-select-native:not([multiple]):has(option[value='']:checked) {
   color: var(--muxui-field-placeholder-color);
   font-style: italic;
+}
+
+.muxui-select-native:not([multiple]):has(option[value='']:checked) :is(option, optgroup):not(:disabled) {
+  color: var(--muxui-field-color);
 }
 
 /* Option rows in a multiple select take Chromium's default spacing everywhere; Firefox's own adds 3px per row. */
@@ -52,7 +57,6 @@
 }
 
 .muxui-select-native :is(option, optgroup) {
-  color: var(--muxui-field-color);
   font-style: normal;
 }
 

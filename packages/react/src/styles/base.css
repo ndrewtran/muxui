@@ -1269,7 +1269,7 @@
 }
 
 .muxui-date-segment[data-muxui-state-placeholder][data-muxui-state-disabled] {
-  color: var(--muxui-semantic-color-neutral-default-60);
+  color: var(--muxui-semantic-color-neutral-50);
 }
 
 .muxui-date-segment[data-muxui-state-disabled] {

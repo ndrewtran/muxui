@@ -196,9 +196,9 @@
     box-shadow var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
 }
 
-/* A disabled ColorField keeps its own placeholder colour, fixed neutral step 60 in both schemes. */
+/* A disabled ColorField takes the shared disabled placeholder, neutral step 50. */
 .muxui-color-field .muxui-field-input:is(:disabled, [data-muxui-state-disabled])::placeholder {
-  color: var(--muxui-semantic-color-neutral-default-60);
+  color: var(--muxui-semantic-color-neutral-50);
 }
 
 .muxui-color-field .muxui-field-input[data-muxui-state-focused] {
@@ -2036,10 +2036,6 @@
   min-block-size: max-content;
 }
 /* MuxUI component source: select.css */
-:where(.muxui-select[data-muxui-size='sm']) {
-  --muxui-field-font-size: var(--muxui-semantic-typography-text-s-font-size);
-  --muxui-field-line-height: var(--muxui-semantic-typography-text-s-line-height);
-}
 
 .muxui-select__trigger {
   display: inline-flex;
