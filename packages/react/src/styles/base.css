@@ -972,14 +972,12 @@
   transition: none;
 }
 
-/* Shared group headers use the list/menu primitive. The
-   component-specific header classes remain available for consumer overrides. */
+/* Section titles share the group-label style, selected by each family's header class. :where keeps it at zero
+   specificity, so a consumer rule on one of these classes overrides it. */
 :where(
-  .muxui-select [data-muxui-part='header'],
-  .muxui-combo-box [data-muxui-part='header'],
-  .muxui-autocomplete__list [data-muxui-part='header'],
-  .muxui-list-box [data-muxui-part='header'],
-  .muxui-menu [data-muxui-part='header'],
+  .muxui-menu__header,
+  .muxui-list-box__header,
+  .muxui-combo-box__header,
   .muxui-command-palette__section-header
 ) {
   padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-small) 0;

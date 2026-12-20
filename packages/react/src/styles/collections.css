@@ -957,13 +957,6 @@
   overflow: auto;
 }
 
-.muxui-menu__header,
-.muxui-list-box__header,
-.muxui-combo-box__header {
-  padding: var(--muxui-semantic-layout-inset-tight);
-  font-weight: var(--muxui-semantic-typography-control-weight);
-}
-
 .muxui-menu__separator {
   border: 0;
   border-block-start: 1px solid var(--muxui-semantic-border-strong);
