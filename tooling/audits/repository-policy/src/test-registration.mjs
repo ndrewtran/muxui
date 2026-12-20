@@ -3,8 +3,9 @@
 // The runner starts each file with `node --test --test-force-exit` (run-ci.mjs), and with that flag Node exits as soon
 // as every test it knows of has finished. A test the file registers only after a module-scope `await` (a top-level
 // `await`, or an awaited `test()` in a top-level loop) is unknown until that await settles, so it is lost whenever the
-// earlier tests finish first, and the file still passes. A file must therefore finish its module-scope awaits before
-// its first test; awaits inside a test, a hook or a `describe` body are safe.
+// earlier tests finish first, and the file usually still passes (a test caught as it starts is cancelled instead, which
+// fails it). A file must therefore finish its module-scope awaits before its first test; awaits inside a test, a hook or
+// a `describe` body are safe, and so is a `test()` awaited inside another test, which becomes its subtest.
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parse } from 'acorn';

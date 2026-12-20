@@ -82,7 +82,8 @@ The runner starts a file as `node --test --test-force-exit`, which exits once
 every test Node knows of has ended. A test a file registers only after a
 module-scope `await` (a top-level `await`, or an awaited `test()` in a
 top-level loop) is lost whenever the earlier tests end first, and the file
-still passes. So a test file finishes its module-scope awaits before its first
+usually still passes (a test caught as it starts is cancelled instead, which
+fails it). So a test file finishes its module-scope awaits before its first
 test; `test/test-registration.test.mjs` holds every file to that
 (`src/test-registration.mjs`).
 
