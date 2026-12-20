@@ -35,6 +35,7 @@ import {
   readLockedIntegrity,
   replaceVersions,
 } from '../src/release-proof.mjs';
+import * as npmPublication from '../src/npm-publication.mjs';
 import { deriveCatalogIdentity } from '../src/release-contract.mjs';
 import { attestationDocument, statementOf } from './registry-fake.mjs';
 import { readSupplementalMapping } from '../../../../packages/react/src/supplemental-mapping.mjs';
@@ -792,7 +793,6 @@ test('the release manifest records the full checks, or the main CI run a dry run
 });
 
 // npm-publish.yml: candidate version rule, preflight, and propagation-tolerant read-back.
-const npmPublication = await import('../src/npm-publication.mjs');
 
 test('candidate versions are 0.1.0-rc.N with N >= 1, or a non-rc X.Y.Z, and fix forward to rc.N+1 or the next patch', () => {
   assert.equal(npmPublication.parseCandidateVersion('0.1.0-rc.1'), 1);

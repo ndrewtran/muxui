@@ -45,6 +45,8 @@ async function compileFailure(options) {
   return assert.fail('the fixture catalog unexpectedly compiled');
 }
 
+const patternRecord = JSON.parse(await readFile(join(fixtureDirectory, 'artifact.json'), 'utf8'));
+
 test('E-BL1-01: the fixture pattern compiles with derived group, revision, and exact variant source', async () => {
   const { bundle } = await fixtureCatalog();
   const pattern = bundle.artifacts.find(({ id }) => id === patternId);
@@ -259,7 +261,6 @@ test('E-BL1-01 negative: variant sources must use LF newlines so the bundle keep
 const components = baseBundle.artifacts
   .filter(({ kind }) => kind === 'component')
   .map(({ record }) => record);
-const patternRecord = JSON.parse(await readFile(join(fixtureDirectory, 'artifact.json'), 'utf8'));
 const issuesFor = (text, pattern = patternRecord) => patternImportIssues({
   pattern,
   components,

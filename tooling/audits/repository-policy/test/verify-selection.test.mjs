@@ -70,6 +70,10 @@ const assertChromium = (result, reason, extra = []) => {
   assert.ok(isChromiumOnly(result, fakeTasks));
 };
 
+// The real repository's packages and policy, for the `real:` tests below.
+const packages = await discoverWorkspacePackages(repositoryRoot);
+const policy = await loadPolicy(repositoryRoot);
+
 test('only a full request, no base, a toolchain input or an engine input runs every task on every engine', () => {
   assertFull(fake(modified('AGENTS.md'), { full: true }), /asked for/u);
   assertFull(fake(null), /no base/u);
@@ -188,8 +192,6 @@ test('an empty selection is an error, and a task with no owner runs every task o
 
 // The real repository: structural checks that hold as test files come and go.
 const tasks = discoverTasks();
-const packages = await discoverWorkspacePackages(repositoryRoot);
-const policy = await loadPolicy(repositoryRoot);
 const publishSet = JSON.parse(readFileSync(new URL('../publish-set.json', import.meta.url), 'utf8')).packages.map(({ name }) => name);
 const tracked = trackedFiles();
 const real = (changes) => selectTasks({ tasks, changes, packages, policy, publishSet });

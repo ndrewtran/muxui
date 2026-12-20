@@ -17,6 +17,12 @@ const PARITY_ENFORCED = true;
 const readJson = async (name) => JSON.parse(await readFile(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
 const sample = await readJson('library-export-sample.json');
 
+// The checked-in library snapshot, undefined before the first export.
+const snapshot = await readFile(new URL('../src/library-structure.json', import.meta.url), 'utf8').then(JSON.parse).catch((error) => {
+  if (error.code === 'ENOENT') return undefined;
+  throw error;
+});
+
 test('the comparison lists each structural difference, and exceptions excuse only what they name', () => {
   const snapshot = reduceLibraryExport(sample, { Button: 'button', Tabs: 'tabs' });
   const anatomy = syntheticAnatomy();
@@ -161,11 +167,6 @@ test('repeated layer paths are numbered by document order the same way in the pl
   assert.deepEqual(reduced.modes.map(({ path, collection }) => [path.join(' > '), collection]), [
     ['Actions > plus [2]', 'Icon size'], ['Actions > plus', 'Icon size'], ['Actions', 'Icon colour'], ['Actions', 'Icon size'],
   ]);
-});
-
-const snapshot = await readFile(new URL('../src/library-structure.json', import.meta.url), 'utf8').then(JSON.parse).catch((error) => {
-  if (error.code === 'ENOENT') return undefined;
-  throw error;
 });
 
 test('the generator plans the library structure snapshot', { skip: snapshot ? false : 'no library snapshot yet (src/library-structure.json)' }, async (t) => {

@@ -34,6 +34,15 @@ const styles = [];
 for await (const path of glob('src/**/*.css', { cwd: packageRoot })) {
   styles.push({ path, css: await readFile(resolve(packageRoot, path), 'utf8') });
 }
+// What the later tests read: the catalog and the styled classes (the styling contract inventory), React's sources (the
+// class vocabulary) and the canonical examples (their hooks).
+const catalog = await readCatalog(resolve(packageRoot, '../..'));
+const { selected, styled, isEstablished } = await establishedClasses(packageRoot, styles.map(({ css }) => css));
+const sourceFiles = Object.fromEntries(await Promise.all((await listSources(sourceRoot, ['.ts', '.mjs']))
+  .filter((file) => file !== 'generate.mjs')
+  .map(async (file) => [file, await readFile(resolve(sourceRoot, file), 'utf8')])));
+const exampleFiles = [];
+for await (const path of glob('catalog/{components,patterns}/*/examples/react/*.tsx', { cwd: resolve(packageRoot, '../..') })) exampleFiles.push(path);
 
 test('all authored component styles resolve design tokens through semantic or component roles', () => {
   const failures = [];
@@ -132,8 +141,6 @@ test('semantic styling roles compile across all declared mode combinations', () 
 
 // The styling contract inventory (CSS Stage 2). It proves the contract covers every catalog state and anatomy entry and that each
 // row has the shape its disposition needs; styling-emission.test.mjs proves the class is emitted on the right element.
-const catalog = await readCatalog(resolve(packageRoot, '../..'));
-const { selected, styled, isEstablished } = await establishedClasses(packageRoot, styles.map(({ css }) => css));
 const contract = { partClass, publicSharedClasses, scopeClasses, elementQualifiers, noElementReasons, dispositions };
 const rowKey = (row) => `${row.family}.${row.part}`;
 const rowFailures = (rows = partRows) => partFailures(catalog.anatomy, rows, contract, { styled, isEstablished });
@@ -330,9 +337,6 @@ test('the class naming function agrees with every BEM part class that exists, an
 // applies the same grammar to the classes rendered fixtures carry, which is the half that sees a name built at run time.
 const slugs = [...catalog.anatomy.keys()];
 const cssFiles = Object.fromEntries(styles.map(({ path, css }) => [path.replace(/^src\//u, ''), css]));
-const sourceFiles = Object.fromEntries(await Promise.all((await listSources(sourceRoot, ['.ts', '.mjs']))
-  .filter((file) => file !== 'generate.mjs')
-  .map(async (file) => [file, await readFile(resolve(sourceRoot, file), 'utf8')])));
 const vocabulary = vocabularyFindings({ css: cssFiles, sources: sourceFiles, slugs });
 const vocabularyWith = ({ css = {}, sources = {} }) => vocabularyFindings({
   css: { ...cssFiles, ...Object.fromEntries(Object.entries(css).map(([file, text]) => [file, `${cssFiles[file]}\n${text}\n`])) },
@@ -375,8 +379,6 @@ test('the vocabulary guard refuses a dash-form class, a malformed name, a dynami
 
 // Canonical examples are what consumers copy, so they rely on no internal hook: every Mux class an example spells is a documented
 // hook of the part map, or one the example defines for itself (the number-field sizing example styles four names of its own).
-const exampleFiles = [];
-for await (const path of glob('catalog/{components,patterns}/*/examples/react/*.tsx', { cwd: resolve(packageRoot, '../..') })) exampleFiles.push(path);
 const documentedHooks = new Set(partRows.filter((row) => ['class', 'root-element', 'field', 'composed'].includes(row.disposition)).map((row) => row.hook));
 const isMuxClass = classGrammar(slugs);
 /** The Mux classes an example spells that are neither documented hooks nor its own: the internal hooks it relies on. */

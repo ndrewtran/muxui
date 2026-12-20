@@ -10,6 +10,9 @@ const sourceFiles = (await readdir(sourceRoot, { recursive: true }))
   .filter((path) => path.endsWith('.css'))
   .sort()
   .map((path) => new URL(path, sourceRoot));
+// The authored and generated stylesheets, for the `!important` tests below.
+const authoredCss = Object.fromEntries(await Promise.all(sourceFiles.map(async (url) => [url.pathname.slice(sourceRoot.pathname.length), await readFile(url, 'utf8')])));
+const generatedCss = Object.fromEntries(await Promise.all(['styles.css', 'themes.css', 'themes-apca.css'].map(async (name) => [name, await readFile(new URL(`../generated/${name}`, import.meta.url), 'utf8')])));
 
 test('authored stylesheets are all found', () => {
   const names = sourceFiles.map((url) => url.pathname.slice(sourceRoot.pathname.length));
@@ -114,8 +117,6 @@ test('the mode-aware guard reads the renamed part classes of the migrated famili
 
 // Every `!important` declaration Mux UI authors is a forced-colors or reduced-motion adaptation, or sits on an internal part, and
 // generation carries each one into muxui.components unchanged.
-const authoredCss = Object.fromEntries(await Promise.all(sourceFiles.map(async (url) => [url.pathname.slice(sourceRoot.pathname.length), await readFile(url, 'utf8')])));
-const generatedCss = Object.fromEntries(await Promise.all(['styles.css', 'themes.css', 'themes-apca.css'].map(async (name) => [name, await readFile(new URL(`../generated/${name}`, import.meta.url), 'utf8')])));
 
 /** The declarations of a generated stylesheet with their layer, without the file they came from. */
 const generatedIdentities = (css) => importantDeclarations(css).map(importantIdentity).sort();
