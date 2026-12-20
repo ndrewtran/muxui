@@ -137,7 +137,9 @@ for (const engine of browserEngines()) {
         const end = await page.evaluate(readRow, id);
         assert.deepEqual([end.edges.start.visible, end.edges.far.visible], [true, false], `${id}: at its far end only the start arrow shows`);
         assert.equal(end.clip.far, 0, `${id}: nothing clipped at the far end`);
-        near(end.lastTab, end.listPadding, `${id}: the last tab ends at the rail's padding`);
+        // Chromium stops a right-to-left scroll at a whole pixel, so such a row of fractional width can end up to a pixel short.
+        if (dir === 'rtl') assert.ok(Math.abs(end.lastTab - end.listPadding) < 1, `${id}: the last tab ends at the rail's padding (${end.lastTab}, wanted ${end.listPadding})`);
+        else near(end.lastTab, end.listPadding, `${id}: the last tab ends at the rail's padding`);
 
         // A focused arrow that reaches its end hides, and focus moves to the other arrow.
         await page.evaluate(scrollRow, [id, 0]);

@@ -96,7 +96,7 @@ it is its own 24px value rather than an alias of `line-height-m`, since
 `body-size` does not scale. A theme's own px line height or font size for a
 size that scales, compiled with `theme:css`, scales the same way from the
 theme's value. Component text no longer reads `body-size`: content
-and field text is Text/M, control labels Label/M and emphasised headings
+and field text is Text/M, control labels Label/M (Label/S on sm and md Buttons, ToggleButtons and Tabs) and emphasised headings
 Strong/M, so under responsive sizes it scales with them, while field text keeps
 at least 16/24 on a phone-width viewport and on touch-first devices.
 `body-size` and `body-line-height` remain for glyphs sized beside text, such as

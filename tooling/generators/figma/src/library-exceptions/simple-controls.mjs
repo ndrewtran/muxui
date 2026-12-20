@@ -39,6 +39,7 @@ const EDGE_SHADOW_LAYER = 'The library draws the control elevation\'s edge as a 
 const TIE_FOCUS_OUTLINE = 'React paints this border content/strong in light mode and neutral-80 through a dark-scope rule; component/switch/label and component/tabs/panel-foreground carry that pair in every mode, and the library binds color/neutral-22 on this layer, which is neither, so no rule picks one. The compile binds component/switch/label, the first by key, which draws every mode as React does.';
 const MODE_SWAP = 'React paints this with one token in light mode and another through a dark-scope rule; no library variable holds both values, so the compile binds the light token in every mode. One React token per mode, or a library variable with both values, would clear it.';
 const BUTTON_SAMPLE_ICONS = 'The fixture renders a sample icon on each side of the label so the content slots measure; Figma hides both slots by default, so the library\'s button is narrower. The width also follows the sample text.';
+const LABEL_S = 'React sets sm and md Button and ToggleButton labels in Label/S; the library still uses Label/M until the next Figma sync.';
 const BUTTON_SLOT_GAP = 'The library\'s content slot binds the control gap as its own item spacing, which shows only with more than one item in it; React has no wrapper around an icon, so the slot measures the icon and has no gap.';
 
 export default Object.freeze([
@@ -83,7 +84,8 @@ export default Object.freeze([
   { family: 'link', set: 'Link', field: 'bindings:text[0]', library: { fills: ['Colour/content/link'], textStyle: 'Text/M/Underline' }, generator: { fills: ['Colour/content/link'], textStyle: 'Text/M' }, reason: 'React underlines the link with text-decoration, which no token names; the token export builds text styles from typography roles and sizes only, so it has no Text/M/Underline (one of the library text styles with no token source), and the generator measures no text decoration to choose one. A decoration in the token source, carried into the export\'s text styles and the text compile, would remove this.', issue: 627 },
   { family: 'link', set: 'Link', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 627 },
   { family: 'toggle-button', set: 'ToggleButton', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 627 },
-  { family: 'toggle-button', set: 'ToggleButton', field: 'layout.width', library: 52, generator: 84, reason: SAMPLE_WIDTH, issue: 627 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'layout.width', library: 52, generator: 78, reason: SAMPLE_WIDTH, issue: 627 },
+  { family: 'toggle-button', set: 'ToggleButton', field: 'bindings:text[0]', library: { fills: ['Colour/content/label-muted'], textStyle: 'Label/M' }, generator: { fills: ['Colour/content/label-muted'], textStyle: 'Label/S' }, reason: LABEL_S, issue: 627 },
   {
     family: 'toggle-button', set: 'ToggleButton', field: 'bindings',
     library: { bottomLeftRadius: 'Size/control/radius', bottomRightRadius: 'Size/control/radius', itemSpacing: 'Size/layout/control-gap', minHeight: 'Size/control/size-md', paddingLeft: 'Size/layout/inset-medium', paddingRight: 'Size/layout/inset-medium', topLeftRadius: 'Size/control/radius', topRightRadius: 'Size/control/radius' },
@@ -168,7 +170,8 @@ export default Object.freeze([
   { family: 'form', set: 'Form', field: 'bindings:Field > muxui-field-label > text[0]', library: { fills: ['Colour/component/textfield/label'], textStyle: 'Label/S' }, generator: { fills: ['Colour/component/textfield/label'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/control-weight' }, reason: noStyle('semantic.typography.small-size and control-weight', 'Label/S'), issue: 627 },
   { family: 'form', set: 'Form', field: 'layout.gap', library: 19.8, generator: 20, reason: GRID, issue: 627 },
   { family: 'file-trigger', set: 'FileTrigger', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 627 },
-  { family: 'file-trigger', set: 'FileTrigger', field: 'layout.width', library: 123, generator: 131, reason: SAMPLE_WIDTH, issue: 627 },
+  { family: 'file-trigger', set: 'FileTrigger', field: 'layout.width', library: 123, generator: 119, reason: SAMPLE_WIDTH, issue: 627 },
+  { family: 'file-trigger', set: 'FileTrigger', field: 'bindings:Trigger content > text[0]', library: { fills: ['Colour/component/button/foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/button/foreground'], textStyle: 'Label/S' }, reason: LABEL_S, issue: 627 },
   {
     family: 'file-trigger', set: 'FileTrigger', field: 'bindings:CSS shadow 0 · inside',
     library: { bottomLeftRadius: 'Size/component/button/radius', bottomRightRadius: 'Size/component/button/radius', strokes: ['#0a0d12'], topLeftRadius: 'Size/component/button/radius', topRightRadius: 'Size/component/button/radius' },
@@ -216,7 +219,8 @@ export default Object.freeze([
   { family: 'button', set: 'Button', field: 'layout.gap', library: 5.2, generator: 4, reason: GRID, issue: 627 },
   { family: 'button', set: 'Button', field: 'layout.padding', library: [0, 14, 0, 14], generator: [0, 16, 0, 16], reason: GRID, issue: 627 },
   { family: 'button', set: 'Button', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: FIXED_HEIGHT, issue: 627 },
-  { family: 'button', set: 'Button', field: 'layout.width', library: 66, generator: 130, reason: BUTTON_SAMPLE_ICONS, issue: 627 },
+  { family: 'button', set: 'Button', field: 'layout.width', library: 66, generator: 124, reason: BUTTON_SAMPLE_ICONS, issue: 627 },
+  { family: 'button', set: 'Button', field: 'bindings:muxui-button__label > text[0]', library: { fills: ['Colour/component/button/foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/button/foreground'], textStyle: 'Label/S' }, reason: LABEL_S, issue: 627 },
   {
     family: 'button', set: 'Button', field: 'bindings:CSS shadow 0 · inside',
     library: { bottomLeftRadius: 'Size/component/button/radius', bottomRightRadius: 'Size/component/button/radius', strokes: ['#0a0d12'], topLeftRadius: 'Size/component/button/radius', topRightRadius: 'Size/component/button/radius' },
