@@ -61,6 +61,10 @@ canonical source through `{ source }`:
   never moves shades 5, 10, 60 (the base) or 100, and a shade with no passing
   position stays as generated, so a custom base can still report an unsafe
   foreground.
+  `whiteAnchor` makes neutral shade 5 pure white and gives shade 10 the tuned
+  shade 5 it replaces; shades 12 to 50 lift with it by luminance, and 60 and
+  darker stay. A monochrome palette serves brand and neutral, so its light
+  brand steps lift too.
   The default theme's opaque surfaces are plain aliases of neutral steps, and
   its translucent ones are a neutral step over transparency: hover and pressed
   of `semantic.color.neutral-50`, raised, subtle and track of

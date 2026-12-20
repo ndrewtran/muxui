@@ -96,15 +96,65 @@ test('a moved shade keeps the neighbour lightness margin in its emitted hex', ()
   }
 });
 
-test('the neutral white anchor survives tuning, in neutral and monochrome palettes', () => {
-  const anchored = themeFor(harbour, { whiteAnchor: true }).palettes;
-  assert.equal(shade(anchored.neutral, 5), '#ffffff');
-  assert.equal(shade(anchored.named, 5), '#f7fbfc', 'the named palette has no anchor');
-  assert.equal(shade(generatePalette(harbour.neutralColor, 'neutral', { whiteAnchor: true }), 5), '#ffffff');
-  assert.equal(shade(generateMonochromePalette(harbour.namedColor, { whiteAnchor: true }), 5), '#ffffff');
-  // Shade 100 is still darkened, and the rest still passes against the white end.
-  assert.equal(shade(anchored.neutral, 100), shade(themeFor(harbour).palettes.neutral, 100));
-  assert.deepEqual(themeFor(harbour, { whiteAnchor: true, contrastAlgorithm: APCA }).diagnostics, []);
+const LIGHT_HALF = [5, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 40, 50, 60];
+const lightHalf = (palette) => LIGHT_HALF.map((number) => shade(palette, number)).join(' ');
+const darkHalf = (palette) => palette.filter(({ shade: number }) => number > 60);
+// The approved ramps, unanchored and anchored, for a warm and a cool neutral and the Antique monochrome.
+const anchorCases = [
+  { label: 'warm', palette: (options) => generatePalette('#79716b', 'neutral', options),
+    off: '#fbfaf8 #f6f3f1 #f3f0ed #efece9 #ece8e5 #e8e4e2 #e5e1dd #e1ddd9 #ddd9d5 #d9d4d1 #d5d0cc #d1ccc8 #bab4af #8f8884 #79716b',
+    on: '#ffffff #fbfaf8 #f9f6f3 #f5f2ef #f2eeeb #eeeae8 #ebe7e3 #e7e3df #e3dfda #ded9d6 #dad5d1 #d6d1cd #beb8b3 #98918c #79716b' },
+  { label: 'cool', palette: (options) => generatePalette('#5b6770', 'neutral', options),
+    off: '#f9fafc #f1f4f6 #edf0f3 #e9edf0 #e5e9ec #e0e5e9 #dce1e5 #d7dde1 #d3d9dd #ced4d9 #c9d0d5 #c4cbd1 #abb4bb #818b93 #5b6770',
+    on: '#ffffff #f9fafc #f3f6f9 #eff3f6 #ebeff2 #e6ebef #e2e7eb #dde3e7 #d8dee2 #d3d9de #ced5da #c9d0d6 #adb6bd #88939b #5b6770' },
+  { label: 'Antique monochrome', palette: (options) => generateMonochromePalette('#936400', options),
+    off: '#fcfaf7 #f9f3eb #f7efe5 #f5ebde #f2e7d7 #f0e3d1 #eedfca #ebdbc3 #ead7bd #e6d2b5 #e3cdae #e1c8a7 #cfae80 #ab8346 #936400',
+    on: '#ffffff #fcfaf7 #fdf5eb #fbf1e4 #f8eddd #f6e9d7 #f4e5d0 #f1e1c9 #f0dcc2 #ebd7ba #e8d2b3 #e6cdac #d3b284 #b48b4f #936400' },
+];
+
+test('the white anchor makes shade 5 white and lifts the light end to the tuned shade 5, in neutral and monochrome palettes', () => {
+  for (const { label, palette, off, on } of anchorCases) {
+    const unanchored = palette();
+    const anchored = palette({ whiteAnchor: true });
+    assert.equal(lightHalf(unanchored), off, `${label} unanchored`);
+    assert.equal(lightHalf(anchored), on, `${label} anchored`);
+    assert.equal(shade(anchored, 10), shade(unanchored, 5), `${label} 10 is the unanchored tuned shade 5`);
+    assert.deepEqual(darkHalf(anchored), darkHalf(unanchored), `${label} 70 and darker`);
+  }
+  // In monochrome, one palette serves brand and neutral, so the brand's light steps lift too.
+  const antique = presets.find(({ id }) => id === 'mono-antique');
+  assert.equal(shade(themeFor(antique, { whiteAnchor: true }).palettes.named, 10), '#fcfaf7');
+  assert.equal(shade(themeFor(harbour, { whiteAnchor: true }).palettes.named, 5), '#f7fbfc', 'a standard named palette has no anchor');
+});
+
+test('on the raw ladder the anchor lifts shades 10 to 50 in order and leaves 60 and darker alone', () => {
+  let seed = 5;
+  const channel = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return Math.floor(40 + (seed / 4294967296) * 160).toString(16); };
+  const bases = [...presets.map(({ neutralColor }) => neutralColor), ...Array.from({ length: 40 }, () => `#${channel()}${channel()}${channel()}`)];
+  for (const base of bases) {
+    for (const [kind, palette] of [['neutral', (options) => generatePalette(base, 'neutral', options)], ['monochrome', (options) => generateMonochromePalette(base, options)]]) {
+      const raw = palette({ tune: false });
+      const lifted = palette({ whiteAnchor: true, tune: false });
+      assert.equal(shade(lifted, 5), '#ffffff');
+      assert.equal(shade(lifted, 10), shade(palette(), 5), `${base} ${kind} 10`);
+      lifted.forEach(({ shade: number, hex }, index) => {
+        if (number >= 60) return assert.equal(hex, raw[index].hex, `${base} ${kind} ${number} unchanged`);
+        if (number < 10) return;
+        assert.ok(lightness(hex) > lightness(raw[index].hex), `${base} ${kind} ${number} lighter`);
+        assert.ok(lightness(hex) > lightness(lifted[index + 1].hex), `${base} ${kind} ${number} above ${lifted[index + 1].shade}`);
+      });
+    }
+  }
+  // A white base leaves no light end to stretch: only shade 5 changes, where the lift would turn 12 to 30 black.
+  const white = generatePalette('#ffffff', 'neutral', { tune: false });
+  assert.deepEqual(generatePalette('#ffffff', 'neutral', { whiteAnchor: true, tune: false }).slice(1), white.slice(1));
+});
+
+test('anchored presets keep endpoint contrast in both schemes and shade 100 is still darkened', () => {
+  for (const algorithm of [WCAG, APCA]) {
+    assert.deepEqual(presets.flatMap((preset) => themeFor(preset, { whiteAnchor: true, contrastAlgorithm: algorithm }).diagnostics.map(({ token, colorScheme = 'light' }) => `${preset.id} ${colorScheme} ${token}`)), [], algorithm);
+  }
+  assert.equal(shade(themeFor(harbour, { whiteAnchor: true }).palettes.neutral, 100), shade(themeFor(harbour).palettes.neutral, 100));
 });
 
 test('tuneScalePalette leaves a shade unchanged when no lightness between its neighbours passes', () => {

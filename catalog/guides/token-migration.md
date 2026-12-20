@@ -387,6 +387,10 @@ not normalize older same-major documents or rewrite overrides. Scale imports
 follow the same rule. Saved Scale settings accept numeric curvature factors,
 numeric contrast pivots (or `auto`), and a contrast method (WCAG 2 or APCA);
 invalid values are rejected without conversion.
+White at neutral-5 (`scale.whiteAnchor: true`) now also lifts the light end:
+neutral-10 takes the tuned neutral-5 it replaces and shades 12 to 50 lighten
+with it. A document saved before that change fails with
+`MUXUI_THEME_SCALE_ASSIGNMENT_INVALID` until its assignments are regenerated.
 Regenerate or update a document by choosing current
 roles and preserving each explicit override and mode branch deliberately.
 
