@@ -1525,6 +1525,13 @@
   border-radius: var(--muxui-semantic-shape-option-radius);
 }
 
+/* A small segment rail is as tall as a small ToggleButtonGroup: the sm control and the group's 1px border on each side
+   (a literal, as no token holds it). The tabs take that less the rail's inset. Set on the rail, not the root, so the
+   panels keep the sm target. */
+.muxui-tabs[data-muxui-size='sm'] > .muxui-tabs__motion[data-muxui-tabs-variant='segment'] {
+  --muxui-control-target-size: calc(var(--muxui-control-size-sm) + 2px - 2 * max(0px, var(--muxui-tabs-segment-inset)));
+}
+
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] > .muxui-tabs__list {
   inline-size: max-content;
   max-inline-size: 100%;
@@ -2479,6 +2486,13 @@
   gap: var(--muxui-semantic-layout-control-gap);
   min-inline-size: var(--muxui-tabs-tab-min-inline-size);
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
+}
+
+/* A small Tabs' tabs take the label-s type, as a small Button does; the block padding follows 1lh, so the tab keeps its
+   height. The child combinator keeps a Tabs nested in a panel out of it. */
+.muxui-tabs[data-muxui-size='sm'] > .muxui-tabs__motion .muxui-tabs__tab {
+  font-size: var(--muxui-semantic-typography-label-s-font-size);
+  line-height: var(--muxui-semantic-typography-label-s-line-height);
 }
 
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__tab {

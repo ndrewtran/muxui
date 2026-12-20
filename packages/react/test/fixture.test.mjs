@@ -1169,7 +1169,7 @@ test('a Select.Item takes its Select\'s disabled state and follows it across a r
 test('MuxUI styles bind states and public theme hooks', async () => {
   const css = await readFile(resolve(import.meta.dirname, '../generated/styles.css'), 'utf8');
 
-  assert.match(css, /\n\.muxui-button \{[^}]*border: 0;[^}]*outline: 1px solid transparent;[^}]*font-size: var\(--muxui-semantic-typography-label-m-font-size\);[^}]*font-weight: var\(--muxui-semantic-typography-label-font-weight\);[^}]*line-height: var\(--muxui-semantic-typography-label-m-line-height\);/u);
+  assert.match(css, /\n\.muxui-button \{[^}]*border: 0;[^}]*outline: 1px solid transparent;[^}]*font-size: var\(--muxui-semantic-typography-label-s-font-size\);[^}]*font-weight: var\(--muxui-semantic-typography-label-font-weight\);[^}]*line-height: var\(--muxui-semantic-typography-label-s-line-height\);/u);
   assert.match(css, /\.muxui-button[\s\S]*box-shadow: var\(--muxui-button-shadow\)/u);
   assert.match(css, /--muxui-button-shadow: var\(--muxui-semantic-elevation-control\)/u);
   assert.match(css, /\.muxui-button\[data-muxui-state-hovered\][\s\S]*var\(--muxui-semantic-action-background-hover\)/u);

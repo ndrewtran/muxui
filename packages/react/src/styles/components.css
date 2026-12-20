@@ -87,9 +87,9 @@
   outline-offset: -1px;
   border-radius: var(--muxui-component-button-radius, var(--muxui-semantic-control-radius));
   font-family: var(--muxui-semantic-typography-label-font-family);
-  font-size: var(--muxui-semantic-typography-label-m-font-size);
+  font-size: var(--muxui-semantic-typography-label-s-font-size);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
-  line-height: var(--muxui-semantic-typography-label-m-line-height);
+  line-height: var(--muxui-semantic-typography-label-s-line-height);
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -1062,8 +1062,8 @@
 }
 
 .muxui-toggle-button.muxui-toggle-button--md {
-  font-size: var(--muxui-semantic-typography-label-m-font-size);
-  line-height: var(--muxui-semantic-typography-label-m-line-height);
+  font-size: var(--muxui-semantic-typography-label-s-font-size);
+  line-height: var(--muxui-semantic-typography-label-s-line-height);
   padding-inline: var(--muxui-semantic-layout-inset-medium);
   min-block-size: calc(var(--muxui-control-size-md) + var(--muxui-toggle-button-divider, 0px));
 }
@@ -1206,8 +1206,8 @@
 }
 
 .muxui-button[data-muxui-size='md'] {
-  font-size: var(--muxui-semantic-typography-label-m-font-size);
-  line-height: var(--muxui-semantic-typography-label-m-line-height);
+  font-size: var(--muxui-semantic-typography-label-s-font-size);
+  line-height: var(--muxui-semantic-typography-label-s-line-height);
   padding-inline: var(--muxui-component-button-padding-inline, var(--muxui-semantic-control-padding-inline));
   min-block-size: var(--muxui-component-button-min-height, var(--muxui-control-size-md));
 }
