@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:list-box-item-icons-react",
+  "kind": "example",
+  "name": "ListBox items with icons",
+  "summary": "Lead every item of one section with a decorative icon and leave the other section without, so the labels in each section line up.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:list-box#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 13
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/list-box/examples/react/item-icons.tsx"
+}

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type { MuxUIAriaAccessibleName } from './fields.ts';
 
 /** An item a collection renders from data. Other string-keyed fields are consumer data. */
@@ -16,6 +16,13 @@ export interface MuxUICollectionItem {
 export type MuxUISelection = string[] | 'all';
 export type MuxUIItems = (MuxUICollectionItem | string)[];
 
+/** An option a ListBox, Select or ComboBox renders from data, which may lead with a decorative icon. */
+export interface MuxUIOptionItem extends MuxUICollectionItem {
+  /** A decorative icon before the label, hidden from assistive technology. The option's name and typeahead still come from its label. */
+  icon?: ReactNode;
+}
+export type MuxUIOptionItems = (MuxUIOptionItem | string)[];
+
 export type CollectionProps = MuxUIAriaAccessibleName & { items?: MuxUIItems; selectedIds?: MuxUISelection; defaultSelectedIds?: MuxUISelection; disabled?: boolean; selectionMode?: 'none' | 'single' | 'multiple'; onSelectionChange?: (ids: MuxUISelection) => void; onAction?: (item?: MuxUICollectionItem) => void; className?: string; };
 
 /** An item once `normalizeItems` has given it the fields the collection families read. */
@@ -25,6 +32,11 @@ export interface NormalizedItem extends MuxUICollectionItem {
   label: ReactNode;
   value: string;
   textValue: string;
+}
+
+/** An option once `normalizeOptions` has given it the fields the option families read. */
+export interface NormalizedOption extends NormalizedItem {
+  icon?: ReactNode;
 }
 
 export function textContent(value: unknown): string {
@@ -47,6 +59,19 @@ export function normalizeItems(items: MuxUIItems = []): NormalizedItem[] {
     const label = (source.label ?? source.name ?? source.value ?? id) as ReactNode;
     return { ...source, id, key: id, label, value: source.value ?? id, textValue: source.textValue ?? (textContent(label) || id) };
   });
+}
+
+/** normalizeItems for the option families, keeping each item's icon typed. An item without one gains no `icon` key, so callbacks report the record as before. */
+export function normalizeOptions(items: MuxUIOptionItems = []): NormalizedOption[] {
+  return normalizeItems(items).map((item, index) => {
+    const source = items[index];
+    return typeof source === 'string' || source?.icon === undefined ? item : { ...item, icon: source.icon };
+  });
+}
+
+/** The aria-hidden box an option draws its icon in, before the label, or nothing for an option without an icon. */
+export function optionIcon(icon: ReactNode, className: string): ReactElement | null {
+  return icon == null || typeof icon === 'boolean' ? null : React.createElement('span', { className, 'aria-hidden': 'true' }, icon);
 }
 
 export function keySet(value: MuxUISelection | undefined): Set<string> | 'all' | undefined {

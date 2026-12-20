@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:combo-box-option-icons-react",
+  "kind": "example",
+  "name": "ComboBox options with icons",
+  "summary": "Lead every option with a decorative icon in the list, while the input and the filter use only the label.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:combo-box#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 3
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/combo-box/examples/react/option-icons.tsx"
+}

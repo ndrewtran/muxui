@@ -8,8 +8,8 @@ import { normalizeChoiceControlSize } from './choice-context.mjs';
 import { PopoverMotion } from './popover-motion.mjs';
 import { IconButton } from './supplemental/icon-button.ts';
 import { classNames, accessibleName } from './control-utils.ts';
-import { normalizeItems } from './collection-items.ts';
-import type { MuxUICollectionItem, MuxUIItems, NormalizedItem } from './collection-items.ts';
+import { normalizeOptions, optionIcon } from './collection-items.ts';
+import type { MuxUICollectionItem, MuxUIOptionItems, NormalizedOption } from './collection-items.ts';
 import type { NamedFieldProps } from './fields.ts';
 import { useMuxLabels } from './mux-labels.ts';
 
@@ -26,7 +26,7 @@ export interface ComboBoxSection {
   /** The visible heading, which also names the group for assistive technology. */
   title: Exclude<ReactNode, null | undefined | boolean>;
   /** The section's options, in the same forms `items` takes. */
-  items: MuxUIItems;
+  items: MuxUIOptionItems;
 }
 
 /** The props Mux UI defines for ComboBox. Every other attribute of a div passes through to the root. */
@@ -37,8 +37,8 @@ export type ComboBoxOwnProps = {
   description?: ReactNode;
   /** The message the field shows, in place of the built-in one, only while it is invalid, through the invalid prop or failed validation. It never makes the field invalid by itself. */
   errorMessage?: ReactNode;
-  /** The full option set, filtered as the user types by a case- and accent-insensitive contains match on each item's text. Pass every option rather than a pre-filtered list. */
-  items?: MuxUIItems;
+  /** The full option set, filtered as the user types by a case- and accent-insensitive contains match on each item's text. Pass every option rather than a pre-filtered list. An item's `icon` leads its option in the list. */
+  items?: MuxUIOptionItems;
   /** The full option set in named groups, in place of `items`, filtered the same way. A group with no matching option is hidden. Item ids are unique across the groups. */
   sections?: readonly ComboBoxSection[];
   /** The text in the input, when the caller controls it. When the selected id is also controlled, choosing an option does not update the text: the application sets it, usually to the option's label. */
@@ -76,11 +76,11 @@ export type ComboBoxProps = Omit<ComboBoxOwnProps, 'label'> & NamedFieldProps;
 type DiscardedComboBoxProps = { children?: unknown };
 
 // A section as the list renders it: its options normalized, with ids unique across every section.
-type NormalizedSection = { id: string; title: ReactNode; items: NormalizedItem[] };
+type NormalizedSection = { id: string; title: ReactNode; items: NormalizedOption[] };
 
 // Normalizes the options of every section as one list, so their ids are unique across sections, then splits them back.
 function normalizeSections(sections: readonly ComboBoxSection[]): NormalizedSection[] {
-  const flat = normalizeItems(sections.flatMap((section) => section.items));
+  const flat = normalizeOptions(sections.flatMap((section) => section.items));
   const ids = new Set(flat.map((item) => item.id));
   let start = 0;
   return sections.map((section) => {
@@ -105,8 +105,10 @@ function SectionedList({ sections, size }: { sections: NormalizedSection[]; size
     section.items.map((item) => React.createElement(React.Fragment, { key: item.id }, renderOption(item))))));
 }
 
-function renderOption(item: NormalizedItem) {
-  return React.createElement(AriaListBoxItem, { id: item.id, textValue: item.textValue, isDisabled: item.disabled, ...{ 'data-muxui-state-disabled': item.disabled || undefined, 'aria-disabled': item.disabled || undefined }, className: 'muxui-combo-box__option' }, item.label);
+// An option's icon leads it and is decoration; only an option given one draws its box. The input shows the option's text.
+function renderOption(item: NormalizedOption) {
+  const leadingIcon = optionIcon(item.icon, 'muxui-combo-box__option-icon');
+  return React.createElement(AriaListBoxItem, { id: item.id, textValue: item.textValue, isDisabled: item.disabled, ...{ 'data-muxui-state-disabled': item.disabled || undefined, 'aria-disabled': item.disabled || undefined }, className: 'muxui-combo-box__option' }, leadingIcon ? React.createElement(React.Fragment, null, leadingIcon, item.label) : item.label);
 }
 
 export const ComboBox: ForwardRefExoticComponent<ComboBoxProps & RefAttributes<HTMLDivElement>> = /*#__PURE__*/ (() => {
@@ -117,9 +119,9 @@ export const ComboBox: ForwardRefExoticComponent<ComboBoxProps & RefAttributes<H
     if (defaultSelectedId === '') throw new TypeError('ComboBox defaultSelectedId must be an item id; omit it for no selection');
     const resolvedSize = normalizeChoiceControlSize(size, 'ComboBox');
     if (items !== undefined && sections !== undefined) throw new TypeError('ComboBox takes items or sections, not both');
-    // normalizeItems takes no items as an empty list, so an omitted list has no default here to state.
+    // normalizeOptions takes no items as an empty list, so an omitted list has no default here to state.
     const grouped = sections === undefined ? undefined : normalizeSections(sections);
-    const normalized = grouped === undefined ? normalizeItems(items) : grouped.flatMap((section) => section.items);
+    const normalized = grouped === undefined ? normalizeOptions(items) : grouped.flatMap((section) => section.items);
     const disabledKeys = new Set(normalized.filter((item) => item.disabled).map((item) => item.id));
     // React Aria reports a cleared selection as a null key, except when both the text and
     // the selection are controlled: then the application owns both, so the clear is read from the emptied input.
@@ -144,7 +146,7 @@ export const ComboBox: ForwardRefExoticComponent<ComboBoxProps & RefAttributes<H
     // defaultItems lets React Aria filter options by the typed text; items would mean consumer-filtered.
     // The list is at least as wide as the field, so zero container padding keeps a full-width field's list aligned
     // at the viewport edge instead of pushed past it; the position hook still keeps the list on screen.
-    return React.createElement(AriaComboBox<NormalizedItem | NormalizedSection>, { ...props, ref, defaultItems: grouped === undefined ? normalized : grouped, disabledKeys, ...(value === undefined ? {} : { inputValue: value }), defaultInputValue: defaultValue, selectedKey: selectedId, defaultSelectedKey: defaultSelectedId, onInputChange: handleInput, onSelectionChange: handleSelection, isDisabled: disabled, isReadOnly: readOnly, isRequired: required, isInvalid: invalid ? invalid : undefined, name, className: classNames('muxui-combo-box', className), ...{ 'data-muxui-size': resolvedSize }, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby },
+    return React.createElement(AriaComboBox<NormalizedOption | NormalizedSection>, { ...props, ref, defaultItems: grouped === undefined ? normalized : grouped, disabledKeys, ...(value === undefined ? {} : { inputValue: value }), defaultInputValue: defaultValue, selectedKey: selectedId, defaultSelectedKey: defaultSelectedId, onInputChange: handleInput, onSelectionChange: handleSelection, isDisabled: disabled, isReadOnly: readOnly, isRequired: required, isInvalid: invalid ? invalid : undefined, name, className: classNames('muxui-combo-box', className), ...{ 'data-muxui-size': resolvedSize }, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby },
       label !== undefined ? React.createElement(AriaLabel, { className: 'muxui-field-label' }, label) : null,
       React.createElement(AriaGroup, { className: 'muxui-combo-box__control' },
         React.createElement(AriaInput, { className: 'muxui-field-input', placeholder }),
@@ -153,7 +155,7 @@ export const ComboBox: ForwardRefExoticComponent<ComboBoxProps & RefAttributes<H
       description !== undefined ? React.createElement(AriaText, { slot: 'description', className: 'muxui-field-description' }, description) : null,
       errorMessage !== undefined ? React.createElement(AriaFieldError, { className: 'muxui-field-error' }, errorMessage) : null,
       React.createElement(PopoverMotion, { containerPadding: 0, className: 'muxui-combo-box__popover', ...{ 'data-muxui-size': resolvedSize } }, grouped === undefined
-        ? React.createElement(AriaListBox<NormalizedItem>, { items: normalized, className: 'muxui-combo-box__list', ...{ 'data-muxui-size': resolvedSize }, children: renderOption })
+        ? React.createElement(AriaListBox<NormalizedOption>, { items: normalized, className: 'muxui-combo-box__list', ...{ 'data-muxui-size': resolvedSize }, children: renderOption })
         : React.createElement(SectionedList, { sections: grouped, size: resolvedSize })),
     );
   });

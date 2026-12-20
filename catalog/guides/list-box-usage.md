@@ -32,6 +32,14 @@ ListBox takes its options from one source. Pass data as items for a plain list, 
 - Start each rich option with a short title that people can scan, and put the detail on a second line.
 - Set `textValue` to the title on an item with custom content, as the rich example does.
 
+## Item icons
+
+- Give a ListBox.Item, or an item record, an `icon` when a familiar picture helps people find an option faster, such as an inbox or archive glyph. The icon sits before the label and is decoration: the label still names the item and drives typeahead.
+- Give every item in a section an icon, or none. An item without an icon draws no space for one, so mixing them in one section breaks the line of labels.
+- Use an icon that stands for the option, not a decoration repeated on every item, and keep the label: the icon never replaces it.
+
+The ListBox items with icons example gives every item of its Folders section an icon and none to its Labels section.
+
 ## Common mistake
 
 Using ListBox as a form field. It has no `name` prop and submits nothing, so read the selected IDs in `onSelectionChange` and send them yourself, or use RadioGroup for a single choice.

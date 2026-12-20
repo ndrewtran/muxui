@@ -885,6 +885,20 @@
           "reason": "the collection families share these item and selection types"
         },
         {
+          "name": "MuxUIOptionItem",
+          "kind": "type",
+          "owner": "shared",
+          "module": "collection-items",
+          "reason": "the collection families share these item and selection types"
+        },
+        {
+          "name": "MuxUIOptionItems",
+          "kind": "type",
+          "owner": "shared",
+          "module": "collection-items",
+          "reason": "the collection families share these item and selection types"
+        },
+        {
           "name": "MuxUIPlacement",
           "kind": "type",
           "owner": "shared",

@@ -149,12 +149,12 @@ export const clientFixtures = [
         h(M.Menu.Item, { id: 'heading', textValue: 'Heading', 'aria-keyshortcuts': 'Control+Alt+1' }, 'Heading', h(M.Menu.Shortcut, { keys: ['Ctrl', 'Alt', '1'] }))))),
   },
   {
-    family: 'select', name: 'Select open', state: 'open',
-    element: ({ h, M }) => h(M.Select, { label: 'City', items: ['Melbourne', 'Sydney'], defaultOpen: true }),
+    family: 'select', name: 'Select open with option icons', state: 'open',
+    element: ({ h, M }) => h(M.Select, { label: 'City', items: [{ id: 'melbourne', label: 'Melbourne', icon: h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' })) }, { id: 'sydney', label: 'Sydney', icon: h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' })) }], defaultOpen: true }),
   },
   {
-    family: 'combo-box', name: 'ComboBox opened from its trigger', state: 'open',
-    element: ({ h, M }) => h(M.ComboBox, { label: 'City', items: ['Melbourne', 'Sydney'] }),
+    family: 'combo-box', name: 'ComboBox with option icons opened from its trigger', state: 'open',
+    element: ({ h, M }) => h(M.ComboBox, { label: 'City', items: [{ id: 'melbourne', label: 'Melbourne', icon: h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' })) }, { id: 'sydney', label: 'Sydney', icon: h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' })) }] }),
     steps: [({ window, document }) => press(window, find(document, '.muxui-combo-box__trigger'))],
   },
   {

@@ -2172,16 +2172,20 @@ function anatomyArgsForBinding(record, sourceArgs) {
   if (record.family === 'Sidebar') args.collapsible = true;
   // The label part is the field label Calendar renders only when it has a label.
   if (record.family === 'Calendar') args.label = 'Date';
+  // A decorative glyph for the option families' icon part; every item of a section or list has one, so the labels line up.
+  const pinIcon = () => e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('path', { d: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z' }), e('circle', { cx: 12, cy: 10, r: 2 }));
+  const city = (name) => ({ id: name, label: name, icon: pinIcon() });
   if (record.family === 'ListBox') {
     args.children = e(MuxUI.ListBox.Section, { title: 'Options' },
-      e(MuxUI.ListBox.Item, { id: 'one' }, 'One'),
-      e(MuxUI.ListBox.Item, { id: 'two' }, 'Two'));
+      e(MuxUI.ListBox.Item, { id: 'one', icon: pinIcon() }, 'One'),
+      e(MuxUI.ListBox.Item, { id: 'two', icon: pinIcon() }, 'Two'));
   }
-  // Sections give the open list its section and header parts.
+  // Sections give the open list its section and header parts, and the options' icons its option icon part.
   if (record.family === 'ComboBox') {
     delete args.items;
-    args.sections = [{ id: 'nearby', title: 'Nearby', items: ['Melbourne'] }, { id: 'other', title: 'Other cities', items: ['Sydney'] }];
+    args.sections = [{ id: 'nearby', title: 'Nearby', items: [city('Melbourne')] }, { id: 'other', title: 'Other cities', items: [city('Sydney')] }];
   }
+  if (record.family === 'Select') args.items = [city('Melbourne'), city('Sydney')];
   // Sections, a separator, an item icon, a shortcut, and a submenu give the list and the open popup every Menu part. The adapter has no submenu
   // of its own to give the delay control to, so the one built here takes it, and its popup takes the geometry the adapter gives the root's popup.
   // The icon leads the Editing section's only item, so every item of that section has one.

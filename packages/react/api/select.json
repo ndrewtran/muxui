@@ -97,10 +97,10 @@
       "items": {
         "type": {
           "kind": "reference",
-          "name": "MuxUIItems"
+          "name": "MuxUIOptionItems"
         },
         "required": false,
-        "description": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+        "description": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
       },
       "value": {
         "type": {
@@ -349,7 +349,7 @@
       }
     },
     "types": {
-      "MuxUICollectionItem": {
+      "MuxUIOptionItem": {
         "type": {
           "kind": "object",
           "members": [
@@ -402,13 +402,23 @@
               },
               "required": false,
               "readonly": false
+            },
+            {
+              "name": "icon",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": false,
+              "readonly": false,
+              "description": "A decorative icon before the label, hidden from assistive technology. The option's name and typeahead still come from its label."
             }
           ],
           "additional": "unknown"
         },
-        "description": "An item a collection renders from data. Other string-keyed fields are consumer data."
+        "description": "An option a ListBox, Select or ComboBox renders from data, which may lead with a decorative icon."
       },
-      "MuxUIItems": {
+      "MuxUIOptionItems": {
         "type": {
           "kind": "array",
           "element": {
@@ -416,7 +426,7 @@
             "members": [
               {
                 "kind": "reference",
-                "name": "MuxUICollectionItem"
+                "name": "MuxUIOptionItem"
               },
               {
                 "kind": "string"
@@ -655,15 +665,15 @@
           "items": {
             "type": {
               "kind": "reference",
-              "name": "MuxUIItems"
+              "name": "MuxUIOptionItems"
             },
             "required": false,
-            "description": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+            "description": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered."
           }
         },
         "eventDetails": {},
         "types": {
-          "MuxUICollectionItem": {
+          "MuxUIOptionItem": {
             "type": {
               "kind": "object",
               "members": [
@@ -716,13 +726,23 @@
                   },
                   "required": false,
                   "readonly": false
+                },
+                {
+                  "name": "icon",
+                  "type": {
+                    "kind": "host",
+                    "name": "React.ReactNode"
+                  },
+                  "required": false,
+                  "readonly": false,
+                  "description": "A decorative icon before the label, hidden from assistive technology. The option's name and typeahead still come from its label."
                 }
               ],
               "additional": "unknown"
             },
-            "description": "An item a collection renders from data. Other string-keyed fields are consumer data."
+            "description": "An option a ListBox, Select or ComboBox renders from data, which may lead with a decorative icon."
           },
-          "MuxUIItems": {
+          "MuxUIOptionItems": {
             "type": {
               "kind": "array",
               "element": {
@@ -730,7 +750,7 @@
                 "members": [
                   {
                     "kind": "reference",
-                    "name": "MuxUICollectionItem"
+                    "name": "MuxUIOptionItem"
                   },
                   {
                     "kind": "string"
@@ -747,7 +767,8 @@
         "props": [
           "id",
           "textValue",
-          "disabled"
+          "disabled",
+          "icon"
         ],
         "events": [],
         "defaults": {
@@ -774,6 +795,14 @@
             },
             "required": false,
             "description": "Disables the item. A disabled Select disables every item whatever this says."
+          },
+          "icon": {
+            "type": {
+              "kind": "host",
+              "name": "React.ReactNode"
+            },
+            "required": false,
+            "description": "A decorative icon before the label in the popup, hidden from assistive technology. The trigger's selected value never shows it, and the item's name and typeahead still come from its label."
           }
         },
         "eventDetails": {},

@@ -17,6 +17,14 @@ Choose by what the field needs, starting with native form behavior against rich 
 - Give every item a stable string `id`.
 - Set `textValue` on an item whose content is more than plain text, as the Compound React Select example does.
 
+## Option icons
+
+- Give an item an `icon` when a familiar picture helps people tell the options apart, such as a globe for Public and a lock for Private. The icon sits before the label in the popup and is decoration: the label still names the option and drives typeahead.
+- The trigger shows only the chosen label, never the icon.
+- Give every option in the list an icon, or none. An option without an icon draws no space for one, so mixing them breaks the line of labels.
+
+The Select options with icons example gives each visibility option an icon.
+
 ## Common mistake
 
 Expecting a named Select to submit `item.value`. It submits the selected item's id, so make the id the value the server expects.

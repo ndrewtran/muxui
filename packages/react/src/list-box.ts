@@ -10,8 +10,8 @@ import type {
   ListBoxSectionProps as AriaListBoxSectionProps,
 } from 'react-aria-components';
 import { classNames, accessibleName, withHostAttributes } from './control-utils.ts';
-import { textContent, normalizeItems, keySet, keyList, collectionItem } from './collection-items.ts';
-import type { MuxUICollectionItem, MuxUIItems, MuxUISelection, NormalizedItem } from './collection-items.ts';
+import { textContent, normalizeOptions, optionIcon, keySet, keyList, collectionItem } from './collection-items.ts';
+import type { MuxUICollectionItem, MuxUIOptionItems, MuxUISelection, NormalizedOption } from './collection-items.ts';
 import type { MuxUIAriaAccessibleName } from './fields.ts';
 
 // The props each part defines, as one type per part: the catalog's web.react API is derived from them
@@ -22,8 +22,8 @@ import type { MuxUIAriaAccessibleName } from './fields.ts';
 
 /** The props Mux UI defines for ListBox. ListBox has no `name` and submits nothing. */
 export type ListBoxOwnProps = {
-  /** The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered. */
-  items?: MuxUIItems;
+  /** The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and an `icon`. Children take precedence: when both are supplied, the items are not rendered. */
+  items?: MuxUIOptionItems;
   /** The selected item ids when the caller controls the selection, or `'all'`. */
   selectedIds?: MuxUISelection;
   /** The ids selected at first when the list controls its own selection, or `'all'`. */
@@ -52,6 +52,8 @@ export type ListBoxItemOwnProps = {
   textValue?: string;
   /** Disables the item. A disabled list disables every item whatever this says. */
   disabled?: boolean;
+  /** A decorative icon before the label, hidden from assistive technology. The item's name and typeahead still come from its label. */
+  icon?: ReactNode;
 };
 
 export type ListBoxItemProps = Omit<HTMLAttributes<HTMLDivElement>, 'id'> & ListBoxItemOwnProps;
@@ -80,8 +82,8 @@ export const ListBox: ListBoxComponent = /*#__PURE__*/ (() => {
     accessibleName({ ariaLabel: props['aria-label'], ariaLabelledby: props['aria-labelledby'] }, 'ListBox');
     if (layout !== 'stack' && layout !== 'grid') throw new TypeError('ListBox layout must be stack or grid');
     if (orientation !== 'vertical' && orientation !== 'horizontal') throw new TypeError('ListBox orientation must be vertical or horizontal');
-    // normalizeItems takes no items as an empty list, so an omitted list has no default here to state.
-    const normalized = normalizeItems(items);
+    // normalizeOptions takes no items as an empty list, so an omitted list has no default here to state.
+    const normalized = normalizeOptions(items);
     const hasChildren = children !== undefined && children !== null;
     // Conditionals, not || on the owned disabled: extraction reads a fallback on an owned prop as an executed default.
     const disabledKeys = new Set(normalized.filter((item) => (disabled ? disabled : item.disabled)).map((item) => item.id));
@@ -91,15 +93,15 @@ export const ListBox: ListBoxComponent = /*#__PURE__*/ (() => {
         if (!disabled && !item?.disabled) onAction(item ?? collectionItem(key));
       },
     } : {};
-    const listBox = React.createElement(AriaListBox<NormalizedItem>, {
-      ...(props as AriaListBoxProps<NormalizedItem>), items: hasChildren ? undefined : normalized, selectionMode,
+    const listBox = React.createElement(AriaListBox<NormalizedOption>, {
+      ...(props as AriaListBoxProps<NormalizedOption>), items: hasChildren ? undefined : normalized, selectionMode,
       selectedKeys: keySet(selectedIds), defaultSelectedKeys: keySet(defaultSelectedIds), disabledKeys,
       onSelectionChange: (keys) => { if (!disabled) onSelectionChange?.(keyList(keys)); },
       ...actionProps,
       // React Aria's props do not name aria-disabled or the data-* hooks the styles read, and TypeScript accepts such a key in a call only from a spread.
       ...{ 'data-muxui-state-disabled': disabled ? disabled : undefined, 'aria-disabled': disabled ? disabled : undefined },
       layout, orientation, style, className: classNames('muxui-list-box', className),
-      children: hasChildren ? children : (item: NormalizedItem) => React.createElement(ListBox.Item, { id: item.id, textValue: item.textValue, disabled: item.disabled }, item.label),
+      children: hasChildren ? children : (item: NormalizedOption) => React.createElement(ListBox.Item, { id: item.id, textValue: item.textValue, disabled: item.disabled, icon: item.icon }, item.label),
     });
     return React.createElement(ListBoxContext.Provider, { value: { disabled } },
       React.createElement(ListBoxMotion, { selectionMode, rootRef: ref, children: listBox }));
@@ -113,13 +115,15 @@ export const ListBox: ListBoxComponent = /*#__PURE__*/ (() => {
   ListBox.Header = React.forwardRef<HTMLElement, HTMLAttributes<HTMLElement>>(function ListBoxHeader({ children, className, ...props }, ref) {
     return React.createElement(AriaHeader, { ...props, ref, className: classNames('muxui-list-box__header', className) }, children);
   });
-  ListBox.Item = React.forwardRef<HTMLDivElement, ListBoxItemProps>(function ListBoxItem({ children, id, textValue, disabled = false, className, ...props }, ref) {
+  ListBox.Item = React.forwardRef<HTMLDivElement, ListBoxItemProps>(function ListBoxItem({ children, id, textValue, disabled = false, icon, className, ...props }, ref) {
     const context = React.useContext(ListBoxContext);
     const effectiveDisabled = disabled ? disabled : context.disabled;
     // The list box moves the tab stop between its options, so the caller's tabIndex is not laid under React Aria's DOM props.
     const { tabIndex: _tabIndex, ...hostAttributes } = props;
     // The element React Aria renders: an anchor for an item an untyped caller gives an href, otherwise a div.
     const itemElement = 'href' in props && props.href ? 'a' : 'div';
+    // The icon leads the item and is decoration; only an item given one draws its box.
+    const leadingIcon = optionIcon(icon, 'muxui-list-box__item-icon');
     return React.createElement(AriaListBoxItem, {
       ...(props as AriaListBoxItemProps), ref, id,
       // A conditional, not ??: extraction reads a fallback on an owned prop as an executed default, and the item's own text is none.
@@ -129,7 +133,7 @@ export const ListBox: ListBoxComponent = /*#__PURE__*/ (() => {
       className: classNames('muxui-list-box__item', className),
       // React Aria's DOM filter drops aria-keyshortcuts, aria-current and the other host attributes the type accepts.
       render: (domProps: object) => React.createElement(itemElement, withHostAttributes(hostAttributes, domProps)),
-    }, children);
+    }, leadingIcon ? React.createElement(React.Fragment, null, leadingIcon, children) : children);
   });
   return ListBox;
 })();

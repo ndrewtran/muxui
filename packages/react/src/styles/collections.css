@@ -426,7 +426,10 @@
   .muxui-combo-box__list[data-muxui-size='lg'],
   .muxui-select__popup[data-muxui-size='lg'],
   .muxui-select__list[data-muxui-size='lg']
-) { --muxui-control-target-size: var(--muxui-control-size-lg); }
+) {
+  --muxui-control-target-size: var(--muxui-control-size-lg);
+  --muxui-item-icon-size: 1.25rem;
+}
 
 /* The list scrolls, not the popover: React Aria keeps the focused option in view by scrolling the list, and when the
    list cannot scroll it scrolls the page, which closes the list. The padding sits inside the scrolling list, so the

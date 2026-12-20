@@ -1049,9 +1049,14 @@
 
 /* An item's optional leading icon: a box the item's line height, so it never moves the label's line, holding a glyph of
    the shared item icon size. It rests in the secondary colour and takes the item's colour when the item is focused or
-   disabled, so it follows the label and a disabled item fades once, with no fade of its own. In forced colours it draws
-   in whatever system colour the item takes, such as CanvasText at rest and HighlightText when focused. */
-.muxui-menu__item-icon {
+   disabled, so it follows the label and a disabled item fades once, with no fade of its own. A ListBox, Select or
+   ComboBox option's icon also takes the item's colour while it is selected or, in a ListBox, hovered, the states that
+   recolour those items. In forced colours it draws in whatever system colour the item takes, such as CanvasText at rest
+   and HighlightText when focused. */
+.muxui-menu__item-icon,
+.muxui-list-box__item-icon,
+.muxui-select__option-icon,
+.muxui-combo-box__option-icon {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -1061,17 +1066,23 @@
   color: var(--muxui-semantic-content-secondary);
 }
 
-.muxui-menu__item-icon > :is(svg, img) {
+:is(.muxui-menu__item-icon, .muxui-list-box__item-icon, .muxui-select__option-icon, .muxui-combo-box__option-icon) > :is(svg, img) {
   inline-size: var(--muxui-item-icon-size);
   block-size: var(--muxui-item-icon-size);
 }
 
-.muxui-menu__item:is([data-muxui-state-focused], [data-muxui-state-disabled], [aria-disabled='true']) .muxui-menu__item-icon {
+.muxui-menu__item:is([data-muxui-state-focused], [data-muxui-state-disabled], [aria-disabled='true']) .muxui-menu__item-icon,
+.muxui-list-box__item:is(:hover, [data-muxui-state-hovered], [data-muxui-state-focused], [data-muxui-state-selected], [aria-selected='true'], [data-muxui-state-disabled], [aria-disabled='true']) .muxui-list-box__item-icon,
+.muxui-select__option:is([data-muxui-state-focused], [data-muxui-state-selected], [aria-selected='true'], [data-muxui-state-disabled], [aria-disabled='true']) .muxui-select__option-icon,
+.muxui-combo-box__option:is([data-muxui-state-focused], [data-muxui-state-selected], [aria-selected='true'], [data-muxui-state-disabled], [aria-disabled='true']) .muxui-combo-box__option-icon {
   color: inherit;
 }
 
 @media (forced-colors: active) {
-  .muxui-menu__item-icon {
+  .muxui-menu__item-icon,
+  .muxui-list-box__item-icon,
+  .muxui-select__option-icon,
+  .muxui-combo-box__option-icon {
     color: inherit;
   }
 }

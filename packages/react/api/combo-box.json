@@ -82,10 +82,10 @@
       "items": {
         "type": {
           "kind": "reference",
-          "name": "MuxUIItems"
+          "name": "MuxUIOptionItems"
         },
         "required": false,
-        "description": "The full option set, filtered as the user types by a case- and accent-insensitive contains match on each item's text. Pass every option rather than a pre-filtered list."
+        "description": "The full option set, filtered as the user types by a case- and accent-insensitive contains match on each item's text. Pass every option rather than a pre-filtered list. An item's `icon` leads its option in the list."
       },
       "sections": {
         "type": {
@@ -295,7 +295,7 @@
               "name": "items",
               "type": {
                 "kind": "reference",
-                "name": "MuxUIItems"
+                "name": "MuxUIOptionItems"
               },
               "required": true,
               "readonly": false,
@@ -364,7 +364,76 @@
         },
         "description": "An item a collection renders from data. Other string-keyed fields are consumer data."
       },
-      "MuxUIItems": {
+      "MuxUIOptionItem": {
+        "type": {
+          "kind": "object",
+          "members": [
+            {
+              "name": "id",
+              "type": {
+                "kind": "string"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "key",
+              "type": {
+                "kind": "string"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "label",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "value",
+              "type": {
+                "kind": "string"
+              },
+              "required": false,
+              "readonly": false,
+              "description": "Consumer data; named Select and ComboBox forms submit the item `id`, not `value`."
+            },
+            {
+              "name": "textValue",
+              "type": {
+                "kind": "string"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "kind": "boolean"
+              },
+              "required": false,
+              "readonly": false
+            },
+            {
+              "name": "icon",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": false,
+              "readonly": false,
+              "description": "A decorative icon before the label, hidden from assistive technology. The option's name and typeahead still come from its label."
+            }
+          ],
+          "additional": "unknown"
+        },
+        "description": "An option a ListBox, Select or ComboBox renders from data, which may lead with a decorative icon."
+      },
+      "MuxUIOptionItems": {
         "type": {
           "kind": "array",
           "element": {
@@ -372,7 +441,7 @@
             "members": [
               {
                 "kind": "reference",
-                "name": "MuxUICollectionItem"
+                "name": "MuxUIOptionItem"
               },
               {
                 "kind": "string"
