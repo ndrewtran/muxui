@@ -296,6 +296,7 @@ const systemReducedMotionBlock = `@media (prefers-reduced-motion: reduce) {\n${d
 // components layer, so it outranks every token block and theme preset in muxui.tokens at each colour scope, and a
 // component's own forced rule (a selected tab's Highlight pair, say) still wins after it. On a link every other text token
 // follows the inherited link token, so a link keeps the LinkText the browser gives it, or a selected tab's HighlightText.
+// Its (0,1,1) outranks a scope attribute on the link itself.
 const forcedTextColorIds = new Map([
   ...Object.keys(baseTheme.graph.tokens)
     .filter((id) => id.startsWith('semantic.content.') || /^semantic\.typography\.[\w-]+-color$/u.test(id))
@@ -314,7 +315,7 @@ const forcedTextColorRule = (selector, entries) => `  ${selector} {\n${entries
   .sort(([left], [right]) => left.localeCompare(right))
   .map(([id, color]) => `    ${cssName(id)}: ${color};`)
   .join('\n')}\n  }`;
-const forcedTextColorBlock = `@media (forced-colors: active) {\n${forcedTextColorRule(':root, [data-muxui-color-scheme], [data-muxui-contrast], [data-muxui-theme]', [...forcedTextColorIds])}\n\n${forcedTextColorRule(':where(a:any-link)', [...forcedTextColorIds]
+const forcedTextColorBlock = `@media (forced-colors: active) {\n${forcedTextColorRule(':root, [data-muxui-color-scheme], [data-muxui-contrast], [data-muxui-theme]', [...forcedTextColorIds])}\n\n${forcedTextColorRule('a:any-link', [...forcedTextColorIds]
   .filter(([id]) => !id.startsWith('semantic.content.link'))
   .map(([id]) => [id, 'var(--muxui-semantic-content-link)']))}\n}`;
 
@@ -593,7 +594,7 @@ pnpm add ./muxui-react-${manifest.version}.tgz
 
 Every rule in \`styles.css\`, \`themes.css\`, and \`themes-apca.css\` sits in one of the cascade layers \`muxui.tokens\`, \`muxui.components\`, and \`muxui.utilities\`, in that order. Tokens, theme presets, and direction rules are in \`muxui.tokens\`; component, field, collection, overlay, and supplemental styles are in \`muxui.components\`, which opens with the forced-colours block that points the text colour tokens at system colours, so it outranks every theme preset; \`muxui.utilities\` is declared and empty. Each file starts with the full order statement.
 
-For ordinary declarations, CSS outside a layer beats CSS inside one, whatever its specificity, so your own unlayered rules override Mux UI without \`!important\` or a higher-specificity selector. A rule in a layer ranked after \`muxui.components\` beats it too, and \`muxui.utilities\` is the place in Mux UI's own order for rules of yours that should outrank component defaults. To restyle by token, assign the \`--muxui-semantic-*\` and \`--muxui-component-*\` variables a component's styles read on a theme scope element, not on one rendered component.
+For ordinary declarations, CSS outside a layer beats CSS inside one, whatever its specificity, so your own unlayered rules override Mux UI without \`!important\` or a higher-specificity selector. A rule in a layer ranked after \`muxui.components\` beats it too, and \`muxui.utilities\` is the place in Mux UI's own order for rules of yours that should outrank component defaults. To restyle by token, assign the \`--muxui-semantic-*\` and \`--muxui-component-*\` variables a component's styles read on a theme scope element, not on one rendered component. Under forced colours Mux UI's text colour tokens (\`--muxui-semantic-content-*\` and the other text and label colours) resolve to system text colours, which a browser keeps as written on a background too, so never paint them as a fill behind text.
 
 \`!important\` reverses the layer order, and it works per property. Where Mux UI declares a property \`!important\` (forced colors and reduced motion), that declaration beats a competing declaration of the same property, normal or \`!important\`, in a later layer or in your unlayered CSS. It can lose to an \`!important\` declaration in a layer you rank before Mux UI's layers, or in a \`style\` attribute. It protects only the properties it names: where forced colors work through a component's own custom properties, a direct unlayered \`background\` declaration of yours is not blocked.
 

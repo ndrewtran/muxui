@@ -1472,11 +1472,12 @@
   }
 }
 
-/* A colour ramp in `color` is no system colour under forced colours, so a link names the LinkText the browser gives it and its computed fill follows. */
+/* A colour ramp in `color` is no system colour under forced colours, so a link names the LinkText the browser gives it and its
+   computed fill follows: above the scoped light and dark palette rules and the background variant's rules, and in the mobile
+   drawer, which renders outside the header. */
 @media (forced-colors: active) {
-  /* (0,3,1) outranks the scoped hover and current rules. */
-  .muxui-header-nav a.muxui-header-nav__nav-button:any-link {
-    color: LinkText;
+  a.muxui-header-nav__nav-button:any-link {
+    color: LinkText !important;
   }
 }
 
