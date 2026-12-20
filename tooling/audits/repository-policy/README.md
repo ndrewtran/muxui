@@ -78,6 +78,14 @@ task's variables (Storybook audit mode, worker counts, engines), so the job
 passes it only `JOB` and, in `run-built`, `MUXUI_DOCS_DIST`; a test holds that.
 Nothing is retried.
 
+The runner starts a file as `node --test --test-force-exit`, which exits once
+every test Node knows of has ended. A test a file registers only after a
+module-scope `await` (a top-level `await`, or an awaited `test()` in a
+top-level loop) is lost whenever the earlier tests end first, and the file
+still passes. So a test file finishes its module-scope awaits before its first
+test; `test/test-registration.test.mjs` holds every file to that
+(`src/test-registration.mjs`).
+
 Three limits, each inside the next. `node src/run-ci.mjs --list` prints every
 task's limit on this machine; `CI=1 node src/run-ci.mjs --list` prints CI's.
 
