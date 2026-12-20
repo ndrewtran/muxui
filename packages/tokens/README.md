@@ -54,7 +54,7 @@ canonical source through `{ source }`:
   assignments and light/dark palette projections. `contrastAlgorithm` is
   `wcag2-endpoint-v1` (default) or `apca-endpoint-v1`; it sets how Auto and
   the safe check score the shade-5 and shade-100 text candidates.
-  Palettes are tuned (`theme.scale.algorithm` `muxui-oklch-v2`): shade 5 and
+  Palettes are tuned (`theme.scale.algorithm` `muxui-oklch-v3`): shade 5 and
   shade 100 are strengthened, then each other shade that would fail WCAG 2 4.5:1
   or APCA |Lc| 60 against its endpoint texts, light and dark, moves along OKLCH
   lightness to the nearest passing position between its neighbours. The search
@@ -63,8 +63,12 @@ canonical source through `{ source }`:
   foreground.
   `whiteAnchor` makes neutral shade 5 pure white and gives shade 10 the tuned
   shade 5 it replaces; shades 12 to 50 lift with it by luminance, and 60 and
-  darker stay. A monochrome palette serves brand and neutral, so its light
-  brand steps lift too.
+  darker stay in the raw ladder. Shade 10 is also the dark scheme's text, so on
+  a light base (OKLCH L about 0.61 or more) tuning can move shades 70 to 98,
+  only ever to improve contrast; no preset is affected. A very light base (L
+  about 0.9 or more), whose lifted steps would tie or swap, gets only the white
+  shade 5. A monochrome palette serves brand and neutral, so its light brand
+  steps lift too.
   The default theme's opaque surfaces are plain aliases of neutral steps, and
   its translucent ones are a neutral step over transparency: hover and pressed
   of `semantic.color.neutral-50`, raised, subtle and track of

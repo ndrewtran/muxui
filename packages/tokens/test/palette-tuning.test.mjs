@@ -60,9 +60,11 @@ test('tuned lightness stays strictly monotonic from shade 5 to shade 100', () =>
     if (index > 0) assert.ok(lightness(hex) < lightness(palette[index - 1].hex), `${label} ${palette[index].shade}`);
   });
   for (const preset of presets) {
-    const { palettes } = themeFor(preset);
-    decreasing(palettes.named, `${preset.id} named`);
-    decreasing(palettes.neutral, `${preset.id} neutral`);
+    for (const whiteAnchor of [false, true]) {
+      const { palettes } = themeFor(preset, { whiteAnchor });
+      decreasing(palettes.named, `${preset.id} named ${whiteAnchor}`);
+      decreasing(palettes.neutral, `${preset.id} neutral ${whiteAnchor}`);
+    }
   }
   // Bases outside the presets, from a fixed sequence.
   let seed = 7;
@@ -71,7 +73,12 @@ test('tuned lightness stays strictly monotonic from shade 5 to shade 100', () =>
     const base = `#${channel()}${channel()}${channel()}`;
     for (const kind of ['named', 'neutral']) decreasing(generatePalette(base, kind), `${base} ${kind}`);
     decreasing(generateMonochromePalette(base), `${base} monochrome`);
+    decreasing(generatePalette(base, 'neutral', { whiteAnchor: true }), `${base} neutral anchored`);
+    decreasing(generateMonochromePalette(base, { whiteAnchor: true }), `${base} monochrome anchored`);
   }
+  // Very light bases, where hex rounding once tied or swapped the lifted steps.
+  for (const base of ['#e1e1e1', '#eaf7cd']) decreasing(generatePalette(base, 'neutral', { whiteAnchor: true }), `${base} neutral anchored`);
+  for (const base of ['#fdc9f5', '#e7f8d6', '#cffe78', '#b8ff60']) decreasing(generateMonochromePalette(base, { whiteAnchor: true }), `${base} monochrome anchored`);
 });
 
 test('a moved shade keeps the neighbour lightness margin in its emitted hex', () => {
@@ -145,9 +152,13 @@ test('on the raw ladder the anchor lifts shades 10 to 50 in order and leaves 60 
       });
     }
   }
-  // A white base leaves no light end to stretch: only shade 5 changes, where the lift would turn 12 to 30 black.
-  const white = generatePalette('#ffffff', 'neutral', { tune: false });
-  assert.deepEqual(generatePalette('#ffffff', 'neutral', { whiteAnchor: true, tune: false }).slice(1), white.slice(1));
+  // A near-white base leaves no light end to stretch: only shade 5 changes, where the lift would turn steps black
+  // (#ffffff) or mid grey (#fdfdfd).
+  for (const base of ['#ffffff', '#fdfdfd']) {
+    for (const palette of [(options) => generatePalette(base, 'neutral', options), (options) => generateMonochromePalette(base, options)]) {
+      assert.deepEqual(palette({ whiteAnchor: true, tune: false }).slice(1), palette({ tune: false }).slice(1), base);
+    }
+  }
 });
 
 test('anchored presets keep endpoint contrast in both schemes and shade 100 is still darkened', () => {

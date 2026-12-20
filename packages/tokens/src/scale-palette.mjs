@@ -186,17 +186,19 @@ const tunedLightHex = (hex) => {
 
 // White anchor on a raw neutral ladder: shade 5 becomes white and shade 10 takes the tuned shade 5 it replaces.
 // Shades 12 to 50 keep the tint steps' luminance spacing about shade 60 (Y = Y60 + t * (Y10 - Y60)), so each
-// one's distance from Y60 scales with shade 10's; 60 and darker stay.
+// one's distance from Y60 scales with shade 10's; 60 and darker stay here, though tuning can then move 70 to 98 on a
+// light base, since shade 10 is the dark scheme's text.
 const anchorWhite = (palette) => {
   const whiteOnly = palette.map((entry) => (entry.shade === 5 ? { ...entry, hex: '#ffffff' } : entry));
   const [hex5, hex10, hex60] = [5, 10, 60].map((shade) => shadeHex(palette, shade));
   if (!hex5 || !hex10 || !hex60) return whiteOnly;
   const lifted10 = tunedLightHex(hex5);
   const y60 = getHexRelativeLuminance(hex60);
-  const k = (getHexRelativeLuminance(lifted10) - y60) / (getHexRelativeLuminance(hex10) - y60);
-  // A near-white base leaves no light end to stretch (k would be negative or infinite).
-  if (!(k > 0 && Number.isFinite(k))) return whiteOnly;
-  return palette.map(({ shade, hex }) => {
+  const [lift, span] = [lifted10, hex10].map((hex) => getHexRelativeLuminance(hex) - y60);
+  // A near-white base leaves no light end to stretch.
+  if (!(lift > 0 && span > 0)) return whiteOnly;
+  const k = lift / span;
+  const lifted = palette.map(({ shade, hex }) => {
     if (shade === 5) return { shade, hex: '#ffffff' };
     if (shade === 10) return { shade, hex: lifted10 };
     if (shade < 10 || shade >= 60) return { shade, hex };
@@ -204,6 +206,10 @@ const anchorWhite = (palette) => {
     const targetLuminance = y60 + (getHexRelativeLuminance(hex) - y60) * k;
     return { shade, hex: oklchToHex(findLightnessForLuminance({ targetLuminance, c, h, minL: 0, maxL: 1 }), c, h) };
   });
+  // On a very light base (OKLCH L about 0.9 or more) hex rounding can tie or swap the light steps; it keeps only
+  // the white shade 5.
+  const ordered = lifted.every(({ shade, hex }, index) => shade <= 5 || shade > 60 || toOklch(hex).l < toOklch(lifted[index - 1].hex).l);
+  return ordered ? lifted : whiteOnly;
 };
 
 /**
