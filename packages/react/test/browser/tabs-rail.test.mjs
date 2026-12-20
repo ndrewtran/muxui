@@ -47,13 +47,13 @@ const railPage = pageShell({
 });
 
 // The default theme in each scheme and density, then a pill radius under the computed corner, which the cap must keep (larger than the
-// 8px rail inset, so the arrows still reach into its corners),
+// 4px rail inset, so the arrows still reach into its corners),
 // a theme rail inset written as a unitless zero, which must still add to lengths, and a negative one, which counts as zero.
 const railCases = [
   ...['light', 'dark'].flatMap((scheme) => ['comfortable', 'compact'].map((density) => ({ name: `${scheme} ${density}`, scheme, density, theme: {} }))),
   { name: 'a 12px pill radius', scheme: 'light', density: 'comfortable', theme: { '--muxui-semantic-shape-pill-radius': '12px' } },
-  { name: 'a unitless zero rail inset', scheme: 'light', density: 'comfortable', theme: { '--muxui-semantic-layout-inset-tiny': '0' } },
-  { name: 'a negative rail inset', scheme: 'light', density: 'comfortable', theme: { '--muxui-semantic-layout-inset-tiny': '-3px' } },
+  { name: 'a unitless zero rail inset', scheme: 'light', density: 'comfortable', theme: { '--muxui-semantic-layout-inset-tight': '0' } },
+  { name: 'a negative rail inset', scheme: 'light', density: 'comfortable', theme: { '--muxui-semantic-layout-inset-tight': '-3px' } },
 ];
 
 // Serialized into the page. Reads the rail's rendered corners and how far the selected tab, the overflow viewport and
@@ -179,7 +179,7 @@ for (const engine of browserEngines()) {
             const where = `${id} in ${name}`;
             const horizontal = await tab.locator(`#${horizontalId}`).evaluate(readRail);
             if (theme['--muxui-semantic-shape-pill-radius'] && horizontal.radii.some((radius) => off(radius, 12))) problems.push(`${where}: the horizontal rail did not take the 12px theme radius (${horizontal.radii})`);
-            if (theme['--muxui-semantic-layout-inset-tiny'] && horizontal.listPadding !== '0px') problems.push(`${where}: the horizontal rail's padding is ${horizontal.listPadding}, not the theme inset's zero`);
+            if (theme['--muxui-semantic-layout-inset-tight'] && horizontal.listPadding !== '0px') problems.push(`${where}: the horizontal rail's padding is ${horizontal.listPadding}, not the theme inset's zero`);
             const root = tab.locator(`#${id}`);
             const first = await root.evaluate(readRail);
             first.radii.forEach((radius, corner) => {
@@ -220,15 +220,15 @@ for (const engine of browserEngines()) {
   });
 }
 
-// A segment rail is set in space-4xs round its tabs in either orientation, while pill and overflow keep space-3xs.
+// Every filled rail (segment, pill and overflow) is set in space-4xs round its tabs in either orientation.
 // Computed padding, not box gaps. A segment tab's shapes (the selected indicator, the hover layer and the tab itself) sit
 // concentric in the rail: its 8px radius less the 4px inset.
 // Pill and overflow keep the pill radius; a vertical pill or overflow rail's own corners are the test above.
 const pill = '9999px';
 const insetVariants = {
   segment: { padding: '4px', rail: '8px', indicator: '4px', hover: '4px', tab: '4px' },
-  pill: { padding: '8px', rail: pill, indicator: pill, hover: pill, tab: pill },
-  overflow: { padding: '8px', rail: pill, indicator: pill, hover: pill, tab: pill },
+  pill: { padding: '4px', rail: pill, indicator: pill, hover: pill, tab: pill },
+  overflow: { padding: '4px', rail: pill, indicator: pill, hover: pill, tab: pill },
 };
 
 const insetEntry = `
@@ -253,7 +253,7 @@ const insetPage = pageShell({
 });
 
 for (const engine of browserEngines()) {
-  test(`a segment Tabs rail is set in 4px round concentric tabs and pill and overflow 8px, in both orientations, in ${engine}`, { timeout: 60_000 }, async () => {
+  test(`every filled Tabs rail is set in 4px round its tabs, a segment rail's concentric, in both orientations, in ${engine}`, { timeout: 60_000 }, async () => {
     const { url, close } = await startServer({
       entries: ['src/collections.mjs'],
       pages: { '/tabs-inset.html': insetPage },
