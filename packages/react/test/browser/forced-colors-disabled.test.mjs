@@ -7,8 +7,8 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // enabled item keeps its colour. A disabled item that is selected keeps its selected colours in the families whose
 // selected rule paints the Highlight pair, and takes GrayText in the rest. Each disabled item is read where its text
 // paints, since a descendant with its own colour does not inherit the item's. An enabled selected Table row, underline
-// Tab, GridList item and Tree item takes the Highlight pair in either scheme, whatever fill its family uses outside
-// forced colours, and a disabled one there keeps GrayText. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs) that can emulate forced colours.
+// Tab, GridList item, Tree item and ListBox item takes the Highlight pair in either scheme, whatever fill its family
+// uses outside forced colours, and a disabled one there keeps GrayText. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs) that can emulate forced colours.
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -45,7 +45,8 @@ const entry = `import React from 'react';
       h(Table, { 'aria-label': 'Table', columns, rows, selectionMode: 'single', defaultSelectedIds: ['one'] }),
       h(Tabs, { 'aria-label': 'Tabs', items, variant: 'underline' }),
       h(GridList, { 'aria-label': 'Grid', items, selectionMode: 'single', defaultSelectedIds: ['one'] }),
-      h(Tree, { 'aria-label': 'Tree', items, selectionMode: 'single', defaultSelectedIds: ['one'] })))),
+      h(Tree, { 'aria-label': 'Tree', items, selectionMode: 'single', defaultSelectedIds: ['one'] }),
+      h(ListBox, { 'aria-label': 'List', items, selectionMode: 'single', defaultSelectedIds: ['one'] })))),
     menu: () => h(Menu.Root, { defaultOpen: true },
       h(Menu.Trigger, null, 'Actions'),
       h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Actions', items }))),
@@ -203,6 +204,7 @@ for (const engine of browserEngines()) {
           ['Tabs', '.muxui-tabs__tab'],
           ['GridList', '.muxui-grid-list__item'],
           ['Tree', '.muxui-tree__item'],
+          ['ListBox', '.muxui-list-box__item'],
         ]) {
           const [selected, other] = await read(page, `[data-muxui-color-scheme='${scheme}'] ${selector}`);
           assert.deepEqual([selected.selected, other.selected], [true, false], `${scheme} ${family}: the first item is selected`);

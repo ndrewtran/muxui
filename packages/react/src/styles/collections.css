@@ -3335,7 +3335,7 @@
 }
 
 /* A disabled ListBox item that is selected keeps the selected fill under its selected text, faded with the item. */
-.muxui-list-box__item:is([data-muxui-state-disabled], [aria-disabled='true']):not([data-muxui-state-selected], [aria-selected='true']),
+.muxui-list-box__item:is([data-muxui-state-disabled], [aria-disabled='true']):not(:where([data-muxui-state-selected], [aria-selected='true'])),
 .muxui-menu__item[data-muxui-state-disabled],
 .muxui-menu__item[aria-disabled='true'] {
   background-color: transparent;
@@ -3983,7 +3983,7 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-list-box__item:not([data-muxui-state-selected], [aria-selected='true']) {
+  :scope .muxui-list-box__item:not(:where([data-muxui-state-selected], [aria-selected='true'])) {
     color: var(--muxui-item-color);
   }
 }
@@ -4194,7 +4194,7 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-list-box__item[data-muxui-state-focused]:not([data-muxui-state-selected], [aria-selected='true']) {
+  :scope .muxui-list-box__item[data-muxui-state-focused]:not(:where([data-muxui-state-selected], [aria-selected='true'])) {
     background-color: var(--muxui-semantic-color-neutral-default-94);
     color: var(--muxui-semantic-content-default);
   }
