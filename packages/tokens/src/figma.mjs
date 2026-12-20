@@ -1,6 +1,6 @@
 /*
  * Figma export: a deterministic projection of the canonical token source into
- * the Figma library's nine variable collections, its text styles and its
+ * the Figma library's eight variable collections, its text styles and its
  * effect styles. Values change in the token source, never in Figma; the
  * only Figma-led values are the stand-ins in `FIGMA_STAND_INS`.
  */
@@ -35,13 +35,12 @@ const KEYWORD_CURVES = Object.freeze({
 
 /**
  * The library's collections in creation order. `axis` names the token mode
- * axis a collection's modes select; Theme and Theme monochrome select Scale
- * presets, and their modes come from `theme.scale`.
+ * axis a collection's modes select. Theme holds only Base; a product theme is
+ * a Theme mode added in Figma.
  */
 const COLLECTIONS = Object.freeze([
   { key: 'primitives', name: 'Primitives', modes: ['Value'] },
-  { key: 'theme-monochrome', name: 'Theme monochrome' },
-  { key: 'theme', name: 'Theme' },
+  { key: 'theme', name: 'Theme', modes: ['Base'] },
   { key: 'color', name: 'Colour', axis: 'colorScheme', modes: ['Light', 'Dark'], values: ['light', 'dark'] },
   { key: 'size', name: 'Size', axis: 'density', modes: ['Comfortable', 'Compact'], values: ['comfortable', 'compact'] },
   { key: 'typography', name: 'Typography', modes: ['Value'] },
@@ -259,9 +258,9 @@ function variableScopes(token) {
 
 /**
  * Compile the canonical token source into the Figma library document: the
- * nine collections with their modes, every variable (token-backed, derived per
- * Scale preset, effect layer parts, and the Figma-led stand-ins), text
- * styles, effect styles, and a report of what Figma cannot hold exactly.
+ * eight collections with their modes, every variable (token-backed, effect
+ * layer parts, and the Figma-led stand-ins), text styles, effect styles, and
+ * a report of what Figma cannot hold exactly.
  *
  * A mode value is `{ raw }`, `{ alias: '<collection key>:<name>' }`, or a
  * composed colour `{ alias, opacity }` with opacity in percent; a composed
@@ -287,38 +286,22 @@ export function compileFigmaExport({ source }) {
     lossy.push({ subject, code, detail });
   };
 
-  // Scale presets: Theme has Base, the standard presets and Monochrome; Theme
-  // monochrome has the monochrome presets. Each is compiled per scheme at
-  // standard contrast, exactly as React's preset stylesheets are.
+  // Theme holds every reference ramp step a Scale preset sets, in either
+  // scheme, so a product theme added as a Theme mode can override them.
   const { standardPresets, monochromePresets } = source.theme.scale;
-  const schemes = ['light', 'dark'];
-  const presetContexts = [];
   const themed = new Set();
   for (const [collection, presets] of [['standard', standardPresets], ['monochrome', monochromePresets]]) {
     for (const preset of presets) {
-      for (const colorScheme of schemes) {
-        const compiled = compileScalePresetTheme({ source, collection, presetId: preset.id, modes: { colorScheme, contrast: 'standard' } });
-        presetContexts.push({ collection, name: preset.name, colorScheme, tokens: compiled.compiled.tokens });
-        for (const id of Object.keys(compiled.generated.assignmentsByMode[colorScheme])) {
-          if (baseGraph.tokens[id].type === 'color') {
-            if (baseGraph.tokens[id].layer === 'reference') themed.add(id);
-          } else if (compiled.compiled.tokens[id].value !== graph({ colorScheme }).tokens[id].value) {
-            note(id, 'preset-value-not-exported', `Scale presets change this ${baseGraph.tokens[id].type}; the library has no preset axis for it, so the Base value is exported.`);
-          }
-        }
+      const { assignmentsByMode } = compileScalePresetTheme({ source, collection, presetId: preset.id, modes: { contrast: 'standard' } }).generated;
+      for (const id of [...Object.keys(assignmentsByMode.light), ...Object.keys(assignmentsByMode.dark)]) {
+        if (baseGraph.tokens[id].type === 'color' && baseGraph.tokens[id].layer === 'reference') themed.add(id);
       }
     }
   }
-  const baseContext = (colorScheme) => ({ collection: 'base', name: 'Base', colorScheme, tokens: graph({ colorScheme }).tokens });
-  const contextsFor = (colorScheme) => [baseContext(colorScheme), ...presetContexts.filter((context) => context.colorScheme === colorScheme)];
+  const baseContext = (colorScheme) => ({ colorScheme, tokens: graph({ colorScheme }).tokens });
   const dependency = (colorScheme, id) => graph({ colorScheme }).dependencies[id]?.[0];
 
-  const collections = COLLECTIONS.map(({ key, name, modes }) => ({
-    key,
-    name,
-    modes: key === 'theme' ? ['Base', ...standardPresets.map((preset) => preset.name), 'Monochrome']
-      : key === 'theme-monochrome' ? monochromePresets.map((preset) => preset.name) : [...modes],
-  }));
+  const collections = COLLECTIONS.map(({ key, name, modes }) => ({ key, name, modes: [...modes] }));
   for (const { name, modes } of collections) {
     if (modes.length > FIGMA_MAX_MODES) fail('MUXUI_FIGMA_MODE_LIMIT', `${name} needs ${modes.length} modes; Figma allows ${FIGMA_MAX_MODES}`, { collection: name });
   }
@@ -351,12 +334,6 @@ export function compileFigmaExport({ source }) {
     const name = figmaVariableName(id);
     const collection = collectionFor(token, name, themed);
     tokenVariable(id, name, collection, VARIABLE_TYPES[token.type]);
-    if (collection === 'theme') {
-      addVariable({
-        collection: 'theme-monochrome', name, type: 'COLOR', tokenId: null, hidden: true, scopes: [],
-        codeSyntax: { WEB: `var(${cssName(id)})` }, description: `Monochrome preset values for theme:${name} (read through Theme mode Monochrome).`, values: {},
-      });
-    }
     // A transition also exports the parts CSS declares for it: duration and
     // easing, plus the spring's bounce and visual duration when it has one.
     if (token.type === 'transition') {
@@ -409,8 +386,7 @@ export function compileFigmaExport({ source }) {
     return target ? { alias: target } : raw(token);
   };
 
-  // Theme ramp steps: Base aliases the Primitives palette step with the same
-  // colour, presets hold their generated colours, Monochrome reads Theme monochrome.
+  // Theme ramp steps: Base aliases the Primitives palette step with the same colour.
   const primitiveByHex = new Map();
   for (const id of tokenIds) {
     const token = baseGraph.tokens[id];
@@ -429,22 +405,11 @@ export function compileFigmaExport({ source }) {
     if (graph({ colorScheme: 'dark' }).tokens[id].value !== graph({ colorScheme: 'light' }).tokens[id].value) {
       note(id, 'theme-scheme-differs', 'Base sets this step differently per scheme; Theme has no scheme axis, so the light value is exported.');
     }
-    const mono = variables.get(`theme-monochrome:${variable.name}`);
-    for (const context of presetContexts) {
-      const value = context.tokens[id].value;
-      const other = presetContexts.find((candidate) => candidate.collection === context.collection && candidate.name === context.name && candidate.colorScheme !== context.colorScheme).tokens[id].value;
-      if (value !== other) note(id, 'theme-scheme-differs', `${context.name} sets this step differently per scheme; Theme has no scheme axis, so the light value is exported.`);
-      if (context.colorScheme !== 'light') continue;
-      if (context.collection === 'standard') variable.values[context.name] = raw(context.tokens[id]);
-      else mono.values[context.name] = raw(context.tokens[id]);
-    }
-    variable.values.Monochrome = { alias: mono.key };
   }
 
-  // Colour variables. Per scheme, a token keeps its Base recipe when that
-  // recipe gives its colour under every preset: an alias, a composed colour
-  // over a plain opaque variable, or one literal. Otherwise it reads a hidden
-  // `derived/*` Theme variable holding its value per preset.
+  // Colour variables take their Base recipe per scheme: an alias, a composed
+  // colour over a plain opaque variable, or, for a deeper tint or a blend, the
+  // tint over its Theme or Primitives root or the composed literal.
   const colourForms = new Map();
   const plainOpaque = (key) => {
     const variable = variables.get(key);
@@ -454,12 +419,11 @@ export function compileFigmaExport({ source }) {
       : value.opacity === undefined && plainOpaque(value.alias)));
   };
   // The Theme or Primitives variable a colour reaches through plain aliases in one context.
-  const root = (context, id, collection) => {
+  const root = (context, id) => {
     let current = id;
     for (;;) {
       const variable = variables.get(keyOf.get(current));
-      if (variable.collection === 'theme') return `${collection}:${variable.name}`;
-      if (variable.collection === 'primitives') return variable.key;
+      if (variable.collection === 'theme' || variable.collection === 'primitives') return variable.key;
       const token = context.tokens[current];
       if (token.source === 'alias') current = dependency(context.colorScheme, current);
       else if (token.mix?.weight === 1) current = token.mix.token;
@@ -483,89 +447,22 @@ export function compileFigmaExport({ source }) {
     const [red, green, blue, alpha] = composedChannels(context.tokens, id);
     return { raw: { r: round(red / 255), g: round(green / 255), b: round(blue / 255), a: round(alpha) } };
   };
-  const themeForm = (context, id, collection) => {
-    const token = context.tokens[id];
-    if (token.mix?.color === TRANSPARENT) {
-      const base = tint(context, id);
-      const target = base && root(context, base.id, collection);
-      if (target) return { alias: target, opacity: round(base.weight * 100) };
-    } else if (token.source === 'alias' || token.mix?.weight === 1) {
-      const target = root(context, id, collection);
-      if (target) return { alias: target };
-    }
-    return token.mix ? composedRaw(context, id) : raw(token, id);
-  };
-  // Tokens with the same value under every preset share one derived variable.
-  // It is created under the first member visited; `nameDerivedVariables`
-  // renames it after the member whose name sorts first once all are known.
-  const derivedByValues = new Map();
-  const derivedName = (id, colorScheme) => `derived/${colorScheme === 'dark' ? 'dark-' : ''}${figmaVariableName(id).replaceAll('/', '-')}`;
-  const derivedDescriptions = (name, id, colorScheme) => ({
-    mono: `Monochrome preset values for theme:${name}.`,
-    theme: `${colorScheme === 'dark' ? 'Dark' : 'Light'} ${id} per Scale preset, for Colour variables whose recipe differs by preset.`,
-  });
-  const derived = (id, colorScheme) => {
-    const name = derivedName(id, colorScheme);
-    const values = {};
-    const monoValues = {};
-    for (const context of contextsFor(colorScheme)) {
-      if (context.collection === 'monochrome') monoValues[context.name] = themeForm(context, id, 'theme-monochrome');
-      else values[context.name] = themeForm(context, id, 'theme');
-    }
-    const shared = JSON.stringify([values, monoValues]);
-    if (derivedByValues.has(shared)) {
-      const group = derivedByValues.get(shared);
-      group.members.push([name, id, colorScheme]);
-      return group.key;
-    }
-    const descriptions = derivedDescriptions(name, id, colorScheme);
-    const monoKey = addVariable({
-      collection: 'theme-monochrome', name, type: 'COLOR', tokenId: null, hidden: true, scopes: [], codeSyntax: {},
-      description: descriptions.mono, values: monoValues,
-    });
-    const key = addVariable({
-      collection: 'theme', name, type: 'COLOR', tokenId: null, hidden: true, scopes: [], codeSyntax: {},
-      description: descriptions.theme, values: { ...values, Monochrome: { alias: monoKey } },
-    });
-    derivedByValues.set(shared, { key, monoKey, members: [[name, id, colorScheme]] });
-    return key;
-  };
-  // Rename each shared derived pair after its first member by name and point
-  // every alias at the new keys, so a name never depends on visiting order.
-  const nameDerivedVariables = () => {
-    const renamed = new Map();
-    for (const { key, monoKey, members } of derivedByValues.values()) {
-      const [name, id, colorScheme] = members.sort(([left], [right]) => compareText(left, right))[0];
-      if (`theme:${name}` === key) continue;
-      const descriptions = derivedDescriptions(name, id, colorScheme);
-      for (const [oldKey, description] of [[key, descriptions.theme], [monoKey, descriptions.mono]]) {
-        const variable = variables.get(oldKey);
-        variables.delete(oldKey);
-        renamed.set(oldKey, addVariable({ ...variable, name, description }));
-      }
-    }
-    for (const variable of variables.values()) {
-      for (const value of Object.values(variable.values)) {
-        if (renamed.has(value.alias)) value.alias = renamed.get(value.alias);
-      }
-    }
-  };
-  const sameHex = (left, right) => left === right || (left.length === 7 ? `${left}ff` : left) === (right.length === 7 ? `${right}ff` : right);
   const colourForm = (id, colorScheme) => {
-    const contexts = contextsFor(colorScheme);
-    const base = contexts[0].tokens[id];
-    const target = base.source === 'alias' ? dependency(colorScheme, id) : base.mix?.weight === 1 ? base.mix.token : undefined;
-    if (target && contexts.every(({ tokens }) => sameHex(tokens[id].value, tokens[target].value))) {
+    const context = baseContext(colorScheme);
+    const token = context.tokens[id];
+    const target = token.source === 'alias' ? dependency(colorScheme, id) : token.mix?.weight === 1 ? token.mix.token : undefined;
+    if (target) {
       if (variables.get(keyOf.get(target)).collection === 'color') colourFormsOf(target);
       return { alias: keyOf.get(target) };
     }
-    const { mix } = base;
-    if (mix?.color === TRANSPARENT && contexts.every(({ tokens }) => JSON.stringify(tokens[id].mix) === JSON.stringify(mix))
-      && plainOpaque(keyOf.get(mix.token))) {
-      return { alias: keyOf.get(mix.token), opacity: round(mix.weight * 100) };
+    const { mix } = token;
+    if (mix?.color === TRANSPARENT) {
+      if (plainOpaque(keyOf.get(mix.token))) return { alias: keyOf.get(mix.token), opacity: round(mix.weight * 100) };
+      const base = tint(context, id);
+      const rootKey = base && root(context, base.id);
+      if (rootKey) return { alias: rootKey, opacity: round(base.weight * 100) };
     }
-    if (!target && !mix && contexts.every(({ tokens }) => tokens[id].value === base.value)) return raw(base, id);
-    return { alias: derived(id, colorScheme) };
+    return mix ? composedRaw(context, id) : raw(token, id);
   };
   function colourFormsOf(id) {
     if (!colourForms.has(id)) {
@@ -655,9 +552,6 @@ export function compileFigmaExport({ source }) {
       description: 'Figma-led stand-in with no React token yet (issue #532).', values,
     });
   }
-  // Every Colour variable has its forms now, so every derived group is complete.
-  nameDerivedVariables();
-
   // Text styles: one per typography role and size, bound to its family, size and weight variables.
   const textStyles = [];
   const roles = new Map();

@@ -220,13 +220,12 @@ pnpm --filter @muxui/tokens figma:export map        # token ID to library variab
 the collection's Figma name. Other workspace tools import both from
 `@muxui/tokens/figma`.
 
-The library has nine collections:
+The library has eight collections:
 
 | Collection | Modes | Holds |
 | --- | --- | --- |
 | Primitives | Value | reference tokens (palette, dimensions, numbers, font families as Figma family names, durations, easings) and one variable per non-zero shadow layer field |
-| Theme monochrome | one per monochrome Scale preset | hidden copies of the Theme variables for the monochrome presets |
-| Theme | Base, each standard Scale preset, Monochrome | the brand and neutral ramp steps, and hidden `derived/*` colours |
+| Theme | Base | the brand and neutral ramp steps a Scale preset sets |
 | Colour | Light, Dark | semantic and component colours |
 | Size | Comfortable, Compact | semantic and component dimensions |
 | Typography | Value | `typography/*` sizes, weights, families and line heights |
@@ -238,12 +237,15 @@ A mode value is a literal, an alias to another variable, or a composed colour:
 an alias plus an opacity in percent, which is how Figma holds a translucent
 token (`color-mix` with transparent). Composed colours do not nest, so a
 composed colour's alias always reaches an opaque colour through plain aliases.
-A Colour variable keeps its source recipe when that recipe gives its colour
-under every Scale preset; when it does not (a surface whose weight each preset
-fits, or a blend of two colours), it aliases a hidden `derived/*` Theme
-variable that holds the value per preset. Scale presets are compiled at
-standard contrast; the library has no contrast or direction modes, and a
-token that differs on an axis its collection does not select is reported.
+Each Colour variable takes its Base recipe. A blend of two colours is a
+literal, so it keeps its Base colour in every Theme mode.
+
+Theme has one mode, Base. A product theme is a new Theme mode, added in
+Figma, that sets the ramp steps. Theme holds every ramp step any Scale preset
+sets, so the export compiles each preset to list them. A product mode changes
+ramp steps only: surfaces whose weight a Scale preset adjusts follow Base.
+The library has no contrast or direction modes, and a token that differs on
+an axis its collection does not select is reported.
 
 Library variables with no React token yet are stand-ins named
 `component/<family>/<role>` (plus the icon and Tag opacity helpers), listed in
