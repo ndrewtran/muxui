@@ -3977,7 +3977,7 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-list-box__item {
+  :scope .muxui-list-box__item:not([data-muxui-state-selected], [aria-selected='true']) {
     color: var(--muxui-item-color);
   }
 }
@@ -4188,7 +4188,7 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-list-box__item[data-muxui-state-focused] {
+  :scope .muxui-list-box__item[data-muxui-state-focused]:not([data-muxui-state-selected], [aria-selected='true']) {
     background-color: var(--muxui-semantic-color-neutral-default-94);
     color: var(--muxui-semantic-content-default);
   }
