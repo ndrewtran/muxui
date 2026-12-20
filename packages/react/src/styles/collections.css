@@ -1529,7 +1529,7 @@
    border on each side (a literal, as no token holds it). The tabs take that less the rail's inset, and never less than
    a 24px target. Set on the rail, not the root, so the panels keep the sm target. */
 .muxui-tabs[data-muxui-size='sm'] > .muxui-tabs__motion[data-muxui-tabs-variant='segment']:not([data-muxui-state-orientation='vertical']) {
-  --muxui-control-target-size: max(1.5rem, calc(var(--muxui-control-size-sm) + 2px - 2 * max(0px, var(--muxui-tabs-segment-inset))));
+  --muxui-control-target-size: max(1.5rem, calc(var(--muxui-control-size-sm) + 2px - 2 * var(--muxui-tabs-rail-padding)));
 }
 
 .muxui-tabs__motion[data-muxui-tabs-variant='segment'] > .muxui-tabs__list {
