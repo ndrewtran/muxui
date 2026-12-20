@@ -2473,8 +2473,8 @@
   background-color: transparent;
   color: var(--muxui-semantic-content-default);
   font-family: var(--muxui-semantic-typography-text-font-family);
-  font-size: var(--muxui-semantic-typography-label-m-font-size);
-  line-height: var(--muxui-semantic-typography-label-m-line-height);
+  font-size: var(--muxui-semantic-typography-label-s-font-size);
+  line-height: var(--muxui-semantic-typography-label-s-line-height);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
   cursor: pointer;
   outline: none;
@@ -2488,11 +2488,11 @@
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
 }
 
-/* A small Tabs' tabs take the label-s type, as a small Button does; the block padding follows 1lh, so the tab keeps its
+/* Tabs take the label-s type below lg and label-m at lg, as Buttons do; the block padding follows 1lh, so a tab keeps its
    height. The child combinator keeps a Tabs nested in a panel out of it. */
-.muxui-tabs[data-muxui-size='sm'] > .muxui-tabs__motion .muxui-tabs__tab {
-  font-size: var(--muxui-semantic-typography-label-s-font-size);
-  line-height: var(--muxui-semantic-typography-label-s-line-height);
+.muxui-tabs[data-muxui-size='lg'] > .muxui-tabs__motion .muxui-tabs__tab {
+  font-size: var(--muxui-semantic-typography-label-m-font-size);
+  line-height: var(--muxui-semantic-typography-label-m-line-height);
 }
 
 .muxui-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__tab {
