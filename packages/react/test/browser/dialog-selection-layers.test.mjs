@@ -113,20 +113,36 @@ const begin = () => {
   document.querySelector('#range [data-muxui-date="2026-03-19"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
   if (params.has('change')) window.change();
 };
+// Whether no layer has moved for this many frames. Call it once a frame.
+let last;
+let unmoved = 0;
+window.still = (count) => {
+  const now = JSON.stringify([window.gaps(), window.reveal()]);
+  unmoved = now === last ? unmoved + 1 : 0;
+  last = now;
+  return unmoved >= count;
+};
 let frames = 0;
 requestAnimationFrame(function sample() {
   const drawn = all('#toggle [data-muxui-toggle-motion-ready]').length && all('#range [data-muxui-date="2026-03-19"]').length;
-  // A frame for the layers to be drawn on the first items, then the changes, then a few frames for the layers to follow.
+  // A frame for the layers to be drawn on the first items, then the changes, then the popup is let go once the layers have followed.
   if (drawn) frames += 1;
   if (frames === 1) window.opening = [window.scale()];
   if (frames === 3) { begin(); }
-  if (frames === 8) window.opening.push(window.scale());
-  if (frames < 8) requestAnimationFrame(sample);
+  if (frames < 8 || !window.still(3)) { requestAnimationFrame(sample); return; }
+  window.opening.push(window.scale());
+  document.getElementById('hold').remove();
 });
 
 // A Menu opens in a popup of its own, which only slides, so the page scales its list instead.
 function MenuContent() {
-  React.useLayoutEffect(() => { requestAnimationFrame(() => all('.muxui-menu__item')[1].setAttribute('data-muxui-state-hovered', 'true')); }, []);
+  React.useLayoutEffect(() => {
+    requestAnimationFrame(function hover() {
+      const item = all('.muxui-menu__item')[1];
+      if (item) item.setAttribute('data-muxui-state-hovered', 'true');
+      else requestAnimationFrame(hover);
+    });
+  }, []);
   return h(Menu.Root, { defaultOpen: true }, h(Menu.Trigger, null, 'Menu'), h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Menu' }, items.slice(0, 3).map(({ id, label }) => h(Menu.Item, { key: id, id }, label)))));
 }
 window.menuGap = () => gap(all('.muxui-menu__focus'), all('.muxui-menu__item').slice(1, 2));
@@ -136,13 +152,16 @@ const props = popup === Dialog ? { title: 'Popup' } : { 'aria-label': 'Popup', d
 createRoot(document.getElementById('root')).render(params.has('menu') ? h(MenuContent) : popup ? h(popup, { trigger: h('button', null, 'Open'), defaultOpen: true, ...props }, h(Content)) : h(Content));
 `;
 
-// The popups open slowly, so every layer is drawn, and drawn again after a change, well before they reach full size.
+// The hold keeps a popup at the scale it opens from, however slow the machine, until the page removes it and the popup
+// goes on to full size by itself. A Dialog's Motion animation writes its scale inline and a preview's CSS transition
+// starts from a change of transform, and an important rule stops both.
 const page = (url) => pageShell({
   attributes: `data-muxui-motion="full"${url.searchParams.has('menu') ? ' data-menu-scale' : ''}`,
   head: `<link rel="stylesheet" href="/generated/styles.css"><style>
-    :root { --muxui-semantic-motion-modal-enter-duration: 1200ms; --muxui-semantic-motion-modal-enter-transition-duration: 1200ms; --muxui-semantic-motion-modal-enter-transition-spring-visual-duration: 1200ms; }
     [data-menu-scale] .muxui-menu { scale: 0.9; }
-    .muxui-preview-trigger { transition-duration: 1200ms !important; }
+  </style><style id="hold">
+    .muxui-dialog { --muxui-modal-scale: 0.97 !important; }
+    .muxui-preview-trigger { transform: scale(0.97) !important; }
   </style>`,
   body: '<div id="root"></div>',
   entry: '/dialog-selection-layers-entry.mjs',
@@ -161,17 +180,11 @@ for (const engine of browserEngines()) {
       const errors = [];
       const visit = async (query, run) => {
         const tab = await browser.newPage({ viewport: { width: 1000, height: 1200 } });
-        tab.setDefaultTimeout(10_000);
+        tab.setDefaultTimeout(20_000);
         tab.on('pageerror', (error) => errors.push(error.message));
         await tab.goto(`${url}/dialog-selection-layers.html?${query}`, { waitUntil: 'load' });
         // Full size, and no layer has moved for ten frames.
-        await tab.waitForFunction(() => {
-          if (window.opening?.length !== 2 || window.scale() !== 1) return false;
-          const now = JSON.stringify([window.gaps(), window.reveal()]);
-          window.still = now === window.last ? window.still + 1 : 0;
-          window.last = now;
-          return window.still >= 10;
-        });
+        await tab.waitForFunction(() => window.opening?.length === 2 && window.scale() === 1 && window.still(10));
         const read = await tab.evaluate(run);
         await tab.close();
         return read;
@@ -193,7 +206,7 @@ for (const engine of browserEngines()) {
       }
       await t.test('a Menu whose list was scaled when its item was measured', async () => {
         const tab = await browser.newPage();
-        tab.setDefaultTimeout(10_000);
+        tab.setDefaultTimeout(20_000);
         tab.on('pageerror', (error) => errors.push(error.message));
         await tab.goto(`${url}/dialog-selection-layers.html?menu`, { waitUntil: 'load' });
         await tab.waitForFunction(() => document.querySelector('.muxui-menu__focus')?.hidden === false);
