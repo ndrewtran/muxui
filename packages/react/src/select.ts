@@ -62,7 +62,7 @@ export type SelectOwnProps = {
   defaultOpen?: boolean;
   /** Disables the trigger and every option. A Select.Trigger or Select.Item's own `disabled={false}` cannot re-enable them under a disabled Select. */
   disabled?: boolean;
-  /** The control size. The popup and its options take it too. */
+  /** The control size. The popup's list follows it, with rows a size smaller where the pointer is fine and the window wider than a phone. */
   size?: 'sm' | 'md' | 'lg';
   /** Makes the Select read-only: it keeps its value, and `onChange` is not called when an option is chosen. */
   readOnly?: boolean;

@@ -3,8 +3,8 @@ import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // The option families' item icon, as Menu.Item's: a ListBox item's, and a Select or ComboBox option's in its open popup. A
-// decorative box before the label, the item's line height square, with a glyph of --muxui-item-icon-size (20px in a large
-// Select or ComboBox popup). It rests in the secondary content colour, takes the item's colour when the item is hovered or
+// decorative box before the label, the item's line height square, with a glyph of --muxui-item-icon-size (16px; 20px in a
+// large Select or ComboBox popup only on a phone-width viewport or a touch screen). It rests in the secondary content colour, takes the item's colour when the item is hovered or
 // selected or, in a Select or ComboBox, focused (a ListBox item's keyboard focus recolours neither label nor icon), fades
 // once with a disabled item, and draws in the item's system colour in forced colours. The item's
 // name stays its label, and the Select trigger never shows the icon. Runs in every engine named by MUXUI_BROWSER_ENGINES.
@@ -72,8 +72,8 @@ for (const engine of browserEngines()) {
       browser = await launchBrowser(engine);
       const errors = [];
       // Opens a case and shows its options: a Select opens itself, a ComboBox from its trigger.
-      const open = async (name, search = '') => {
-        const context = await browser.newContext({ viewport: { width: 800, height: 600 }, locale: 'en-US' });
+      const open = async (name, search = '', options = {}) => {
+        const context = await browser.newContext({ viewport: { width: 800, height: 600 }, locale: 'en-US', ...options });
         const tab = await context.newPage();
         tab.setDefaultTimeout(10_000);
         tab.on('pageerror', (error) => errors.push(error.message));
@@ -125,6 +125,24 @@ for (const engine of browserEngines()) {
         }
       });
 
+      await t.test('on a touch screen a large popup\'s glyph is 20px', async () => {
+        // Firefox takes no isMobile; a touch context there reports a coarse pointer from hasTouch alone.
+        const touch = engine === 'firefox' ? { hasTouch: true } : { isMobile: true, hasTouch: true };
+        for (const name of ['select', 'combo-box']) {
+          const { context, tab } = await open(name, 'size=lg', { viewport: { width: 900, height: 700 }, ...touch });
+          try {
+            assert.equal(await tab.evaluate(() => matchMedia('(pointer: coarse)').matches), true);
+            const glyph = await option(tab, 'Melbourne').evaluate((node, className) => {
+              const { width, height } = node.querySelector(`.${className} > svg`).getBoundingClientRect();
+              return [width, height];
+            }, familyOf(name).icon);
+            assert.deepEqual(glyph, [20, 20], `${name} size=lg: the glyph is 20px square`);
+          } finally {
+            await context.close();
+          }
+        }
+      });
+
       await t.test('the Select trigger shows the selected label without its icon', async () => {
         for (const [name, label] of [['select', 'Sydney'], ['select-composed', 'Melbourne']]) {
           const { context, tab } = await open(name);
@@ -139,7 +157,7 @@ for (const engine of browserEngines()) {
       });
 
       await t.test('the box is the item\'s line height and the glyph the item icon size, at each size', async () => {
-        const cases = [['list-box', '', 16], ...['sm', 'md', 'lg'].flatMap((size) => ['select', 'combo-box'].map((name) => [name, `size=${size}`, size === 'lg' ? 20 : 16]))];
+        const cases = [['list-box', '', 16], ...['sm', 'md', 'lg'].flatMap((size) => ['select', 'combo-box'].map((name) => [name, `size=${size}`, 16]))];
         for (const [name, search, expected] of cases) {
           const { context, tab } = await open(name, search);
           try {

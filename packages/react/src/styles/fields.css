@@ -114,9 +114,28 @@
   --muxui-item-padding-block: var(--muxui-semantic-layout-inset-medium);
   --muxui-item-padding-inline: var(--muxui-semantic-layout-inset-large);
   --muxui-item-gap: var(--muxui-semantic-layout-group-gap);
-  --muxui-item-font-size: var(--muxui-semantic-typography-text-m-font-size);
-  --muxui-item-line-height: var(--muxui-semantic-typography-text-m-line-height);
+  --muxui-item-font-size: var(--muxui-semantic-typography-text-s-font-size);
+  --muxui-item-line-height: var(--muxui-semantic-typography-text-s-line-height);
   --muxui-item-icon-size: 1.25rem;
+}
+
+/* Aligned to the field text, as the Select and ComboBox lists are (collections.css). The Autocomplete's popover has no
+   inline padding of its own; its list does. */
+@media not ((max-width: 30rem) or (pointer: coarse)) {
+  .muxui-autocomplete__list[data-muxui-size] {
+    --muxui-control-target-size: var(--muxui-control-size-sm);
+    --muxui-item-padding-block: var(--muxui-semantic-layout-inset-tight);
+    /* Read at the root, as the popup portals to <body>: a field's own padding override does not reach it. */
+    --muxui-item-padding-inline: calc(var(--muxui-field-padding-inline) - var(--muxui-semantic-layout-inset-tight) - 1px);
+    --muxui-item-gap: var(--muxui-semantic-layout-group-gap);
+    --muxui-item-font-size: var(--muxui-semantic-typography-text-s-font-size);
+    --muxui-item-line-height: var(--muxui-semantic-typography-text-s-line-height);
+    --muxui-item-icon-size: 1rem;
+  }
+
+  .muxui-autocomplete__list[data-muxui-size='lg'] {
+    --muxui-control-target-size: var(--muxui-control-size-md);
+  }
 }
 
 .muxui-autocomplete__option[data-muxui-state-selected] {
@@ -221,9 +240,9 @@
   outline: none;
 }
 
-/* A disabled NumberField keeps its own placeholder colour: muted in light, fixed neutral step 60 in dark. */
+/* A disabled NumberField's placeholder: the shared neutral step 50 in light, fixed neutral step 60 in dark. */
 .muxui-number-field__control > .muxui-field-input:is(:disabled, [data-muxui-state-disabled])::placeholder {
-  color: var(--muxui-semantic-content-muted);
+  color: var(--muxui-semantic-color-neutral-50);
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {

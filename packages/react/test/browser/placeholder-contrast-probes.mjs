@@ -35,13 +35,14 @@ export const families = {
   'time-field': h(M.TimeField, { label: 'Start time' }),
   'date-picker': h(M.DatePicker, { label: 'Due date' }),
   'date-range-picker': h(M.DateRangePicker, { label: 'Stay' }),
-  sidebar: h('div', { style: { width: '16rem' } }, h(M.Sidebar.Root, { 'aria-label': 'Workspace' }, h(M.Sidebar.Header, null, h(M.Sidebar.Search)))),
 };
 
-// Placeholders that keep a colour of their own, not the field placeholder role: only their ratio is held. The TextEditor's
+// Placeholders that keep a colour of their own, not the field placeholder role: only their ratio is held. PromptComposer
+// takes muted content and the Sidebar's search neutral step 70, which keep 4.5:1 on their surfaces where the role does not. The TextEditor's
 // selection bar field is held to its own colour and contrast in text-editor-selection-actions.test.mjs.
 export const ownColourFamilies = {
   'prompt-composer': h(M.PromptComposer, { inputProps: { placeholder: 'Ask anything' } }),
+  sidebar: h('div', { style: { width: '16rem' } }, h(M.Sidebar.Root, { 'aria-label': 'Workspace' }, h(M.Sidebar.Header, null, h(M.Sidebar.Search)))),
   'token-field': h(M.TokenField, { label: 'Tags', placeholder: 'Add a tag' }),
 };
 
@@ -145,6 +146,7 @@ export function placeholders({ values = false, parts, within } = {}) {
       own,
       kind,
       color: style.color,
+      fontStyle: style.fontStyle,
       text: paint([...ground, { color: style.color, opacity: Number(style.opacity) }]),
       // The colour itself, and the field placeholder role where the element sits, to tell whether it follows the role.
       painted: paint([{ color: style.color }]),

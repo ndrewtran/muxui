@@ -70,7 +70,8 @@
         "Escape closes the popup, returns focus to the trigger, and keeps the selection. When focus is in the search field, the first Escape clears its text instead.",
         "Keyboard focus stays inside the popup while it is open.",
         "The search field's label and placeholder, the Reset, Select all, and Clear search buttons, and the hidden Required and Invalid text come from the MuxProvider labels, English by default.",
-        "The label, placeholder, selection summary, and empty-state text come from props."
+        "The label, placeholder, selection summary, and empty-state text come from props.",
+        "With a fine pointer wider than a phone, the list's rows are a size below the field's (32px for sm and md, 36px for lg), and an item's checkbox starts under the field's text; a touch or phone-width screen keeps rows at the field's size. The search field keeps its size."
       ],
       "accessibility": [
         "Items have serializable IDs, and the popup filters them by search text.",

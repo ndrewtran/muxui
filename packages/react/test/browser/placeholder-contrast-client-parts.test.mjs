@@ -5,7 +5,7 @@ import { assertPalettes, below, placeholders, presets } from './placeholder-cont
 
 // The placeholders of parts that exist only on the client (a CommandPalette's search row, a TextEditor's document,
 // a MultiSelect's search) reach 4.5:1 on a page of their own, in both schemes and, for a translucent palette, over
-// any backdrop in every preset.
+// any backdrop in every preset, and are italic.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 // The client-rendered parts. A translucent CommandPalette shows the page through its search row, so it is measured over the
@@ -58,6 +58,7 @@ for (const engine of browserEngines()) {
     try {
       const tab = await browser.newPage({ viewport: { width: 900, height: 700 } });
       const shortfalls = [];
+      const upright = [];
       const seen = [];
       // Measures the placeholder, or the typed value where `value` is set, in the default theme and then, for a part that asks
       // for it, in each preset in each contrast, named on the root.
@@ -90,6 +91,7 @@ for (const engine of browserEngines()) {
           const rows = (await tab.evaluate(placeholders, { values })).filter((row) => (row.kind === 'value') === values);
           assert.ok(rows.length > 0, `${label}${name}: ${family} shows its ${values ? 'value' : 'placeholder'}`);
           shortfalls.push(...below(rows, `${label}${name}${values ? ' value' : ''}`));
+          if (!values) upright.push(...rows.filter((row) => row.fontStyle !== 'italic').map((row) => `${label}${name} ${family}`));
         }
       };
       for (const scheme of ['light', 'dark']) {
@@ -116,6 +118,7 @@ for (const engine of browserEngines()) {
       }
       assert.deepEqual(clientCases.map(({ family }) => family).filter((family) => !seen.includes(family)), []);
       assert.deepEqual([...new Set(shortfalls)], []);
+      assert.deepEqual([...new Set(upright)], [], 'every placeholder is italic');
     } finally {
       await browser.close();
       await close();
