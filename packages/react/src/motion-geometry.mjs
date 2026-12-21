@@ -143,14 +143,15 @@ export function layoutScale(element) {
  * is in the host's own CSS pixels: a Dialog scales up as it opens, which shrinks the measured boxes but not the borders
  * and scroll offsets. A caller that measures many nodes at once reads `scale` once.
  */
-export function boxWithin(host, node, scale = layoutScale(host)) {
+export function boxWithin(host, node, scale) {
   if (!node) return null;
+  const { x, y } = scale ?? layoutScale(host);
   const hostRect = host.getBoundingClientRect();
   const nodeRect = node.getBoundingClientRect();
   return {
-    left: (nodeRect.left - hostRect.left) / scale.x + host.scrollLeft - host.clientLeft,
-    top: (nodeRect.top - hostRect.top) / scale.y + host.scrollTop - host.clientTop,
-    width: nodeRect.width / scale.x,
-    height: nodeRect.height / scale.y,
+    left: (nodeRect.left - hostRect.left) / x + host.scrollLeft - host.clientLeft,
+    top: (nodeRect.top - hostRect.top) / y + host.scrollTop - host.clientTop,
+    width: nodeRect.width / x,
+    height: nodeRect.height / y,
   };
 }
