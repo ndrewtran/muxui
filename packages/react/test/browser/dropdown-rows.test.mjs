@@ -88,6 +88,8 @@ async function open(page, id) {
       }
       return Number.NaN;
     };
+    // A popup at a fractional position adds float noise to its boxes, so heights compare to the hundredth.
+    const heightOf = (element) => Math.round(element.getBoundingClientRect().height * 100) / 100;
     const row = document.querySelector('[role="option"], [role="menuitem"]');
     // A Menu has no field.
     const field = kind === 'menu' ? row : document.querySelector(`#${id}`).querySelector(fieldParts);
@@ -96,14 +98,14 @@ async function open(page, id) {
     const check = row.querySelector('.muxui-multi-select__item-check');
     const search = document.querySelector('.muxui-multi-select__search-input');
     return {
-      height: row.getBoundingClientRect().height,
+      height: heightOf(row),
       padding: Number.parseFloat(getComputedStyle(row).paddingLeft),
       fieldPadding: Number.parseFloat(style.paddingLeft),
       // The field's text starts at its padding, as a placeholder or an empty input's text does.
       fieldText: kind === 'menu' ? null : field.getBoundingClientRect().left + Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft),
       rowText: check ? check.getBoundingClientRect().left : textLeft(row),
       headerText: header ? textLeft(header) : null,
-      search: search ? search.getBoundingClientRect().height : null,
+      search: search ? heightOf(search) : null,
     };
   }, { id, kind, fieldParts });
   await page.keyboard.press('Escape');

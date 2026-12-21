@@ -114,6 +114,8 @@ for (const engine of browserEngines()) {
         assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
         await tab.keyboard.press('Escape');
         await menu.waitFor({ state: 'detached', timeout: 5000 });
+        // React Aria restores focus a frame after the menu unmounts, so wait for it instead of reading when the menu detaches.
+        await tab.waitForFunction((node) => document.activeElement === node, await trigger.elementHandle(), { timeout: 5000 }).catch(() => {});
         assert.ok(await trigger.evaluate((node) => node === document.activeElement), 'Escape returns focus to the trigger');
         await tab.keyboard.press('Enter');
         await menu.waitFor({ timeout: 5000 });
