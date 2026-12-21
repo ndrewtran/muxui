@@ -90,8 +90,9 @@ const GUIDES = {
   'icon-button': { native: ['aria-label', 'aria-labelledby', 'type="button"', 'type="submit"'] },
   'select-native': { native: ['FormData.getAll', 'event.currentTarget.value', 'option', 'optgroup'] },
   image: { native: ['width', 'height'] },
-  // Avatar's block is Avatar.Root's; alt is Avatar.Image's native image attribute.
-  avatar: { native: ['alt', 'alt=""'] },
+  // Avatar's block is Avatar.Root's; alt is Avatar.Image's native image attribute, and calc() and clamp() are CSS. A size that takes
+  // any length has no finite values, so its type's description states the names.
+  avatar: { native: ['alt', 'alt=""', 'calc()', 'clamp()'], described: { AvatarSize: ['sm', 'md', 'lg', 'em'] } },
   badge: {},
   'tab-nav': { native: ['aria-label', 'aria-labelledby'] },
   message: { native: ['http', 'https'] },

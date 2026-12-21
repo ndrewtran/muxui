@@ -318,6 +318,9 @@ function propValues(api, prop, stylesheetValues) {
 	if (values === null && detail?.type?.kind === 'reference') {
 		const target = api.types?.[detail.type.name]?.type;
 		values = target?.kind === 'union' ? literals(target.members) : null;
+		if (values === null && target?.kind === 'union' && target.members.every(({ kind }) => ['literal', 'number', 'template'].includes(kind))) {
+			values = [...new Set([...target.members.filter(({ kind }) => kind === 'literal').map(({ value }) => String(value)), ...stylesheetValues])];
+		}
 	}
 	const fallback = api.defaults?.[prop] === undefined ? undefined : String(api.defaults[prop]);
 	return values === null ? { values: stylesheetValues, fallback: undefined } : { values, fallback };

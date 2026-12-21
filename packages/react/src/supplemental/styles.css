@@ -170,6 +170,14 @@
 .muxui-avatar--sm { inline-size: var(--muxui-control-size-sm); block-size: var(--muxui-control-size-sm); }
 .muxui-avatar--lg { inline-size: var(--muxui-control-size-lg); block-size: var(--muxui-control-size-lg); }
 
+/* A custom size sets the box, and the initials keep lg's proportions: 14px on a 20px line in a 40px avatar. */
+.muxui-avatar[data-muxui-size='custom'] {
+  inline-size: var(--muxui-avatar-size);
+  block-size: var(--muxui-avatar-size);
+  font-size: calc(var(--muxui-avatar-size) * 0.35);
+  line-height: calc(var(--muxui-avatar-size) * 0.5);
+}
+
 .muxui-avatar__image,
 .muxui-avatar__fallback {
   grid-area: 1 / 1;

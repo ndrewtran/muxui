@@ -1202,7 +1202,8 @@ export function undeclaredUnobservedStates({ slug, artifact, facts, observations
 
 /**
  * The values and default of a reflected prop: the declared enum, else the declared literal union (resolving a named type through the
- * derived API), else the values the stylesheet selects, with no default. A named type that does not resolve to literals is an error:
+ * derived API), else the values the stylesheet selects, with no default. A named type of literals beside numbers or templates lists
+ * its literals and the values the stylesheet selects. Any other named type is an error:
  * the stylesheet's partial list would pass for the real one (TextField's omits `md`).
  */
 function propValues({ api, prop, stylesheetValues }) {
@@ -1216,6 +1217,10 @@ function propValues({ api, prop, stylesheetValues }) {
   if (values === null && detail?.type?.kind === 'reference') {
     const target = api.types?.[detail.type.name]?.type;
     values = target?.kind === 'union' ? literals(target.members) : null;
+    // AvatarSize also takes any length: its named sizes, and the custom value the stylesheet selects for the rest.
+    if (values === null && target?.kind === 'union' && target.members.every(({ kind }) => ['literal', 'number', 'template'].includes(kind))) {
+      values = unique([...target.members.filter(({ kind }) => kind === 'literal').map(({ value }) => String(value)), ...stylesheetValues]);
+    }
     if (values === null) throw new Error(`${prop}: the type ${detail.type.name} does not resolve to a union of literals in the derived API`);
   }
   if (values !== null) return { values, default: api.defaults?.[prop] === undefined ? undefined : String(api.defaults[prop]) };

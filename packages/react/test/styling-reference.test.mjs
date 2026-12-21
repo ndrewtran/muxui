@@ -637,6 +637,7 @@ test('values and defaults come from the declared type, named references resolve,
     if (type.kind === 'literal') assert.deepEqual(candidate.values, [String(type.value)], `${slug}.${prop}: the declared literal`);
     if (candidate.default !== undefined) assert.ok(candidate.values.includes(candidate.default), `${slug}.${prop}: the default is one of the values`);
   }
+  assert.deepEqual(row('avatar', 'size').values, ['sm', 'md', 'lg', 'custom'], 'a size that takes any length lists its names and the custom value');
   // A named type that is not in the derived API, or is not a union of literals, fails and never degrades to the stylesheet\'s list.
   const change = (edit) => {
     const record = structuredClone(records.get('button'));

@@ -17,9 +17,8 @@
               "name": "size",
               "optional": true,
               "type": "AvatarSize",
-              "values": ["sm", "md", "lg"],
               "refs": ["avatar#AvatarSize"],
-              "doc": "The avatar size."
+              "doc": "The avatar's diameter: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length such as `6rem` or `var(--profile-avatar)`. The initials scale with it."
             },
             {
               "name": "children",
@@ -91,9 +90,8 @@
           "name": "size",
           "optional": true,
           "type": "AvatarSize",
-          "values": ["sm", "md", "lg"],
           "refs": ["avatar#AvatarSize"],
-          "doc": "The avatar size."
+          "doc": "The avatar's diameter: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length such as `6rem` or `var(--profile-avatar)`. The initials scale with it."
         }
       ],
       "refs": ["avatar#AvatarSize"]
@@ -117,8 +115,7 @@
         { "entry": ".", "name": "AvatarSize" }
       ],
       "owner": "avatar",
-      "text": "type AvatarSize = 'sm' | 'md' | 'lg';",
-      "values": ["sm", "md", "lg"]
+      "text": "type AvatarSize = 'sm' | 'md' | 'lg' | number | `${number}${'px' | 'rem' | 'vw' | 'vh' | 'vi' | 'vb' | 'vmin' | 'vmax' | 'svw' | 'svh' | 'lvw' | 'lvh' | 'dvw' | 'dvh' | 'cqw' | 'cqh' | 'cqi' | 'cqb' | 'cqmin' | 'cqmax'}` | `${'var' | 'calc' | 'clamp' | 'min' | 'max'}(${string})`;"
     }
   ]
 }

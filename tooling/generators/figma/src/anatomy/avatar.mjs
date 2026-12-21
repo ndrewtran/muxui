@@ -10,7 +10,8 @@ export default {
     name: 'Avatar',
     component: 'Avatar.Root',
     axes: [
-      { prop: 'size', values: ['sm', 'md', 'lg'] },
+      // The library draws the named sizes; React also takes any length, so size has no finite list to read them from.
+      { name: 'Size', values: { sm: { size: 'sm' }, md: { size: 'md' }, lg: { size: 'lg' } }, default: 'md' },
       { name: 'Content', values: { initials: { children: [fallback] }, image: { children: [{ $h: 'Avatar.Image', src: IMAGE, alt: '' }, fallback] } } },
     ],
     fixture: {},

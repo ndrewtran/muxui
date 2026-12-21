@@ -5,6 +5,7 @@ import { inflateSync } from 'node:zlib';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { Avatar } from '../../src/supplemental/avatar.ts';
+import { AvatarSizes } from '../fixtures/avatar-size-browser-entry.mjs';
 import { ImageAvatarConsumerFixture } from '../fixtures/image-avatar-consumer-fixture.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
@@ -290,6 +291,93 @@ for (const engine of browserEngines()) {
       assert.ok(Math.abs(offset(gaps['small-a']) - offset(gaps['md-a'])) < 0.5, JSON.stringify(gaps));
       assert.ok(Math.abs(gaps['small-ab'].left - gaps['small-ab'].right) < 0.5, JSON.stringify(gaps['small-ab']));
       assert.ok(gaps['small-ab'].left > 0, 'two letters stay inside a 20px avatar');
+    } finally {
+      try {
+        await browser?.close();
+      } finally {
+        await server.close();
+      }
+    }
+  });
+}
+
+// The page's own media query sets --profile-avatar, as an app's stylesheet would.
+const sizesPage = pageShell({
+  head: '<link rel="stylesheet" href="/generated/styles.css"><style>:root { --profile-avatar: 6rem } @media (max-width: 30rem) { :root { --profile-avatar: 3.5rem } }</style>',
+  body: `<div id="root">${renderToString(React.createElement(AvatarSizes))}</div>`,
+  entry: '/test/fixtures/avatar-size-browser-entry.mjs',
+});
+
+// Runs in the page: each avatar's box and type, how far its initials sit from the centre, and how far they reach in the disc.
+function readAvatarSizes() {
+  const near = (value) => Math.round(value * 100) / 100;
+  return Object.fromEntries([...document.querySelectorAll('[id^="initials-"], [id^="nested-"]')].map((avatar) => {
+    const fallback = avatar.querySelector('.muxui-avatar__fallback');
+    const style = getComputedStyle(fallback);
+    const range = document.createRange();
+    range.selectNodeContents(fallback);
+    const [box, text] = [avatar.getBoundingClientRect(), range.getBoundingClientRect()];
+    const image = document.getElementById(avatar.id.replace('initials', 'image'))?.querySelector('img');
+    const [frame, picture] = [image?.parentElement.getBoundingClientRect(), image?.getBoundingClientRect()];
+    return [avatar.id.replace('initials-', ''), {
+      drawn: [box.width, box.height, near(Number.parseFloat(style.fontSize)), near(Number.parseFloat(style.lineHeight))],
+      off: [text.left + text.width / 2 - box.left - box.width / 2, text.top + text.height / 2 - box.top - box.height / 2],
+      text: [near(text.width), near(text.height)],
+      // Room between the padding box and the text.
+      room: near(box.width - 2 * Number.parseFloat(style.paddingInlineStart) - text.width),
+      // From the disc's centre to the corner of the letters, about 0.73em tall: under 1, the round edge clips none of them.
+      reach: near(Math.hypot(text.width, Number.parseFloat(style.fontSize) * 0.73) / box.width),
+      weight: style.fontWeight,
+      image: image && [picture.left - frame.left, picture.top - frame.top, picture.width, picture.height, getComputedStyle(image).objectFit],
+    }];
+  }));
+}
+
+for (const engine of browserEngines()) {
+  test(`Avatar takes any size, scales its initials in lg's proportions, and keeps its server-rendered size in ${engine}`, { timeout: 60_000 }, async (t) => {
+    const server = await startServer({ entries: ['test/fixtures/avatar-size-browser-entry.mjs'], pages: { '/avatar-sizes.html': sizesPage } });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      for (const [width, clamped, varied] of [[1280, 96, 96], [390, 78, 56]]) {
+        const page = await browser.newPage({ viewport: { width, height: 800 } });
+        const errors = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+        await page.goto(`${server.url}/avatar-sizes.html`, { waitUntil: 'load' });
+        await page.locator('#initials-var').waitFor();
+        await awaitFontsAndFrames(page);
+        const served = await page.evaluate(readAvatarSizes);
+        const scaled = (size) => [size, size, Math.round(size * 35) / 100, size / 2];
+        assert.deepEqual(Object.fromEntries(Object.entries(served).map(([name, { drawn }]) => [name, drawn])), {
+          sm: [32, 32, 14, 20], md: [36, 36, 14, 20], lg: [40, 40, 14, 20],
+          24: scaled(24), 40: scaled(40), 56: scaled(56), 96: scaled(96), rem: scaled(96), clamp: scaled(clamped), var: scaled(varied),
+          'nested-md': [36, 36, 14, 20], 'nested-24': scaled(24),
+        }, `${width}px`);
+        const { off: lgOff, ...lg } = served.lg;
+        const { off: customOff, ...custom } = served[40];
+        assert.deepEqual(custom, lg, 'a 40px avatar measures as lg');
+        assert.ok(lgOff.every((value, axis) => Math.abs(value - customOff[axis]) < 0.05), `a 40px avatar places its initials as lg: ${lgOff} ${customOff}`);
+        for (const name of ['24', '56', '96']) {
+          const { drawn: [box], off, reach, image, text, room } = served[name];
+          const label = `${name}px at ${width}px: ${JSON.stringify(served[name])}`;
+          t.diagnostic(`${label}`);
+          assert.ok(Math.abs(off[0]) < 0.5 && Math.abs(off[1]) <= 1, `the initials are centred, ${label}`);
+          assert.ok(text[0] <= box && reach < 1, `the disc clips none of the initials, ${label}`);
+          if (name !== '24') assert.ok(room >= 0, `the initials fit inside the padding, ${label}`);
+          assert.deepEqual(image, [0, 0, box, box, 'cover'], `the image fills the avatar, ${label}`);
+        }
+        await page.evaluate(() => window.__muxuiHydrateAvatars());
+        await awaitFontsAndFrames(page);
+        assert.deepEqual((await page.evaluate(readAvatarSizes)).var, served.var, `hydration leaves the size alone at ${width}px`);
+        assert.deepEqual(errors, []);
+        // The app's media query moves a hydrated avatar with no script of Avatar's own.
+        for (const [viewport, size] of [[480, 56], [481, 96]]) {
+          await page.setViewportSize({ width: viewport, height: 800 });
+          assert.deepEqual((await page.evaluate(readAvatarSizes)).var.drawn, scaled(size), `${viewport}px`);
+        }
+        await page.close();
+      }
     } finally {
       try {
         await browser?.close();

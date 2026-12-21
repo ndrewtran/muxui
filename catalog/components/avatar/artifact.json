@@ -43,6 +43,7 @@
         "Root, Image, and Fallback are Mux-owned compound parts backed by native span and img hosts; they are not React Aria primitives.",
         "Place Image and Fallback directly under Root or inside a React.Fragment; opaque wrapper components are rejected so image and fallback state cannot diverge.",
         "Arbitrary fallback children stay visible while the image loads and after it fails; the image is stacked above them and covers them as soon as it decodes, including before hydration, and a source or source-set change returns to the loading fallback. Without JavaScript a failed image may show the browser's broken-image indicator.",
+        "Size sm, md, or lg matches a control height. Any other size is a number of pixels or a CSS length, such as 96, 6rem, var(--profile-avatar), or clamp(3.5rem, 20vw, 6rem): it sets the box, and the initials scale with it in lg's proportions. A percentage or an em unit throws, since the box and the initials would measure it against different things.",
         "No loading animation is introduced; server markup shows the fallback, unavailable sources use the fallback path, cached native success is reported as loaded, and hydration reconciles native state without replaying callbacks."
       ],
       "accessibility": [
