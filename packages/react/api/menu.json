@@ -594,11 +594,23 @@
         "propDetails": {
           "items": {
             "type": {
-              "kind": "reference",
-              "name": "MuxUIItems"
+              "kind": "array",
+              "element": {
+                "kind": "union",
+                "members": [
+                  {
+                    "kind": "reference",
+                    "name": "MuxUIMenuItem"
+                  },
+                  {
+                    "kind": "string"
+                  }
+                ]
+              },
+              "readonly": false
             },
             "required": false,
-            "description": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+            "description": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and a `variant`. Children take precedence: when both are supplied, the items are not rendered."
           },
           "disabled": {
             "type": {
@@ -775,23 +787,74 @@
             },
             "description": "An item a collection renders from data. Other string-keyed fields are consumer data."
           },
-          "MuxUIItems": {
+          "MuxUIMenuItem": {
             "type": {
-              "kind": "array",
-              "element": {
-                "kind": "union",
-                "members": [
-                  {
-                    "kind": "reference",
-                    "name": "MuxUICollectionItem"
-                  },
-                  {
+              "kind": "object",
+              "members": [
+                {
+                  "name": "id",
+                  "type": {
                     "kind": "string"
-                  }
-                ]
-              },
-              "readonly": false
-            }
+                  },
+                  "required": false,
+                  "readonly": false
+                },
+                {
+                  "name": "key",
+                  "type": {
+                    "kind": "string"
+                  },
+                  "required": false,
+                  "readonly": false
+                },
+                {
+                  "name": "label",
+                  "type": {
+                    "kind": "host",
+                    "name": "React.ReactNode"
+                  },
+                  "required": false,
+                  "readonly": false
+                },
+                {
+                  "name": "value",
+                  "type": {
+                    "kind": "string"
+                  },
+                  "required": false,
+                  "readonly": false,
+                  "description": "Consumer data; named Select and ComboBox forms submit the item `id`, not `value`."
+                },
+                {
+                  "name": "textValue",
+                  "type": {
+                    "kind": "string"
+                  },
+                  "required": false,
+                  "readonly": false
+                },
+                {
+                  "name": "disabled",
+                  "type": {
+                    "kind": "boolean"
+                  },
+                  "required": false,
+                  "readonly": false
+                },
+                {
+                  "name": "variant",
+                  "type": {
+                    "kind": "literal",
+                    "value": "danger"
+                  },
+                  "required": false,
+                  "readonly": false,
+                  "description": "As Menu.Item's `variant`."
+                }
+              ],
+              "additional": "unknown"
+            },
+            "description": "An item a Menu.List renders from data, which may be a danger item."
           }
         }
       },
@@ -802,6 +865,7 @@
           "textValue",
           "disabled",
           "icon",
+          "variant",
           "shouldCloseOnSelect"
         ],
         "events": [
@@ -839,6 +903,17 @@
             },
             "required": false,
             "description": "A decorative icon before the label, after a checkable list's check mark, hidden from assistive technology. The item's name and typeahead still come from its label."
+          },
+          "variant": {
+            "type": {
+              "kind": "literal",
+              "value": "danger"
+            },
+            "required": false,
+            "enum": [
+              "danger"
+            ],
+            "description": "`danger` draws the label and icon in the danger colour, for an item that destroys or removes something. Left unset, the item is a plain one."
           },
           "shouldCloseOnSelect": {
             "type": {

@@ -884,6 +884,7 @@
           "module": "collection-items",
           "reason": "the collection families share these item and selection types"
         },
+        { "name": "MuxUIMenuItem", "kind": "type", "owner": "menu", "module": "menu" },
         {
           "name": "MuxUIOptionItem",
           "kind": "type",

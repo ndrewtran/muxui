@@ -62,8 +62,15 @@ const unnamedIconTrigger = <Menu.Trigger iconOnly><svg aria-hidden="true" /></Me
 const clickTrigger = <Menu.Trigger onClick={() => {}}>Actions</Menu.Trigger>;
 // @ts-expect-error Menu.Trigger takes Button's variants only.
 const unknownTriggerVariant = <Menu.Trigger variant="outline">Actions</Menu.Trigger>;
+// Menu.Item takes the danger variant, and so does an item of a Menu.List's data.
+const dangerItem = <Menu.Item id="delete" variant="danger">Delete</Menu.Item>;
+const dangerData = <Menu aria-label="Post" items={['Edit', { id: 'delete', label: 'Delete', variant: 'danger' }]} />;
+// @ts-expect-error Menu.Item has no other variant.
+const unknownItemVariant = <Menu.Item id="delete" variant="primary">Delete</Menu.Item>;
+// @ts-expect-error Nor does a Menu.List's item data.
+const unknownDataVariant = <Menu.List aria-label="Post" items={[{ id: 'delete', label: 'Delete', variant: 'warning' }]} />;
 // @ts-expect-error Logical placements do not admit physical left/right sides.
 const physicalPlacement = <Select label="City" placement="left" />;
 // @ts-expect-error Simple Select still requires an accessible name.
 const unnamed = <Select items={['one']} />;
-void [styledTrigger, iconTrigger, clickTrigger, unnamedIconTrigger, unknownTriggerVariant, missingItemId, upstreamSelect, upstreamValue, submenuRef, submenuClass, checkable, checkableList, uncheckedIds, unhandledSelection, idsWithoutMode, allIds, noneMode, physicalPlacement, unnamed];
+void [dangerItem, dangerData, unknownItemVariant, unknownDataVariant, styledTrigger, iconTrigger, clickTrigger, unnamedIconTrigger, unknownTriggerVariant, missingItemId, upstreamSelect, upstreamValue, submenuRef, submenuClass, checkable, checkableList, uncheckedIds, unhandledSelection, idsWithoutMode, allIds, noneMode, physicalPlacement, unnamed];

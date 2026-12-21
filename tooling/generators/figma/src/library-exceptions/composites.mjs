@@ -13,6 +13,7 @@ const RADIO_INDICATOR = 'React rounds the indicator with 50%, which no token nam
 const textStyle = (token) => `React sets this text with semantic.typography.${token}, which no text style binds, so the generator binds the font variables; the library uses a text style. A React token change to the text style's size token would remove this.`;
 
 const SUBMENU = 'React opens a submenu only on interaction, so a fixture cannot render the library\'s submenu-open state; the record leaves it out.';
+const MENU_DANGER = 'React leads: Menu.Item variant="danger" is new, and the library has no Variant property on Menu Item until the sync job draws its danger items.';
 const MENU_LAYOUT = 'The library\'s menu surface has no auto layout and a size fixed by hand; React stacks the list in a column sized to its items, so the generator draws a hugging vertical stack.';
 
 const GRID_VIRTUALIZER = 'The library\'s grid and public-default states show a GridList inside a grid Virtualizer, another composition with its own Grid content slot; the record draws the row list only.';
@@ -66,6 +67,9 @@ export default Object.freeze([
   { family: 'menu', set: 'Menu', field: 'layout.padding', library: null, generator: [0, 0, 0, 0], reason: MENU_LAYOUT, issue: 627 },
   { family: 'menu', set: 'Menu', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['HUG', 'HUG'], reason: MENU_LAYOUT, issue: 627 },
   { family: 'menu', set: 'Menu', field: 'bindings:Items', library: null, generator: { paddingBottom: 'Size/layout/inset-tight', paddingLeft: 'Size/layout/inset-tight', paddingRight: 'Size/layout/inset-tight', paddingTop: 'Size/layout/inset-tight' }, reason: 'React pads the list by layout/inset-tight, which the record draws on the Items slot; the library binds no padding on the surface or its slot. Figma should bind it.', issue: 627 },
+  { family: 'menu', set: 'Menu Item', field: 'variantCount', library: 12, generator: 24, reason: MENU_DANGER, issue: 627 },
+  { family: 'menu', set: 'Menu Item', field: 'defaultVariant', library: 'Indicator=none, State=default', generator: 'Variant=default, Indicator=none, State=default', reason: MENU_DANGER, issue: 627 },
+  { family: 'menu', set: 'Menu Item', field: 'variantProperty:Variant', library: null, generator: ['default', 'danger'], reason: MENU_DANGER, issue: 627 },
   { family: 'menu', set: 'Menu Item', field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 627 },
   { family: 'menu', set: 'Menu Item', field: 'layout.gap', library: 9.9, generator: 12, reason: GRID, issue: 627 },
   { family: 'radio-group', set: 'RadioGroup', field: 'layout.sizing', library: ['FIXED', 'HUG'], generator: ['HUG', 'HUG'], reason: FIXED_WIDTH, issue: 627 },

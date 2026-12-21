@@ -41,6 +41,15 @@ The Menu for secondary commands example shows the shortcut of its Duplicate page
 
 The Menu items with icons example gives every item of its Edit section an icon and none to its Export section.
 
+## Danger items
+
+- Give a Menu.Item `variant="danger"` when it destroys or removes something, such as Delete, Remove, Block or Revoke. Its label and icon take the danger colour, and hovering, focusing or pressing it tints its row red. An item of a list's `items` takes the same `variant`.
+- Put a danger item last, after a separator, so it sits apart from the everyday commands.
+- When the action cannot be undone, confirm it in an [AlertDialog](/components/alert-dialog/) before it runs.
+- The colour is a cue, not the only signal: the label and icon must say what the item does, such as Delete post with a trash icon.
+
+The Menu with a danger item example ends a post's actions with Delete post after a separator.
+
 ## A trigger that fits a phone
 
 - Give a toolbar's trigger `iconOnly="narrow"`, an `icon` and a label, such as Share. On a wide page it shows both. At the library's width breakpoint, a viewport 30rem wide or narrower, it squares to the size of an IconButton and the label is hidden visually. It stays neutral unless given a variant, and the label names it at every width, so it needs no aria-label. When the label alone is too short, an aria-label may give a fuller name that contains its words, such as Sort: Hot for Hot (WCAG 2.5.3, label in name). It shows no tooltip.
@@ -56,7 +65,7 @@ The Menu trigger that fits a phone example puts a Share menu between two Buttons
 - Start each item with the verb for what it does, such as Duplicate page.
 - Name each section for what its commands have in common, such as Edit or Export.
 - Give every item a stable string `id`, and a `textValue` when its content is more than plain text.
-- A Text in an item's label or description takes the item's type and its focused and disabled colours. Leave out `variant` and `size` to keep that. A Text rendered as a heading keeps its own role.
+- A Text in an item's label or description takes the item's type and its focused and disabled colours. Leave out the Text's variant and size to keep that. A Text rendered as a heading keeps its own role.
 
 ## Common mistake
 
