@@ -1432,8 +1432,8 @@ const STORY_CONTROL_SAMPLES = {
   HeaderNav: { href: '/start', current: true, variant: 'background' },
   AlertDialog: { open: true, defaultOpen: true, disabled: true, onActivate: () => {}, onOpenChange: () => {} },
   Sidebar: {
-    collapsed: false, defaultCollapsed: false, shortcut: 'b', hideBorder: true, density: 'compact',
-    label: 'Inbox', href: '/inbox', current: true, external: true, badge: '3', icon: ({ className }) => React.createElement('svg', { className }), items: [{ href: '/a', label: 'Alpha' }],
+    collapsed: false, defaultCollapsed: false, shortcut: 'b', pictures: true, hideBorder: true, density: 'compact',
+    label: 'Inbox', href: '/inbox', current: true, external: true, badge: '3', icon: ({ className }) => React.createElement('svg', { className }), picture: React.createElement('span', { id: 'picture' }), items: [{ href: '/a', label: 'Alpha' }],
     expanded: true, defaultExpanded: true, placeholder: 'Find', value: 'roadmap', name: 'Ada', email: 'ada@example.com', avatarSrc: '/ada.png', avatarAlt: 'Ada at work', status: 'online',
     title: 'Try Beta', description: 'Early access', dismissLabel: 'Not now', logo: 'Acme',
     action: React.createElement('button', { type: 'button', 'aria-label': 'Pin Inbox' }), className: 'pinned', collapsible: false, navLabel: 'Workspace',
@@ -1478,6 +1478,8 @@ test('every control of a moved compound reaches the part that owns it and none l
   assert.equal(full.querySelector('.muxui-sidebar__feature-card-dismiss').textContent, 'Not now', 'dismissLabel names its button');
   // The first item takes the row action and the class; collapsible reaches the Projects section.
   assert.equal(full.querySelector('.muxui-sidebar__nav-item.pinned .muxui-sidebar__nav-action button').getAttribute('aria-label'), 'Pin Inbox', 'action sits beside the first link');
+  assert.ok(full.querySelector('.muxui-sidebar__nav-item.pinned .muxui-sidebar__nav-picture > #picture'), 'picture takes the place of the first link\'s icon');
+  assert.ok(full.querySelector('.muxui-sidebar').hasAttribute('data-muxui-sidebar-pictures'), 'pictures reaches the Provider');
   assert.equal(full.querySelector('.muxui-sidebar__section-toggle'), null, 'collapsible: false leaves the Projects heading static');
   assert.equal(full.querySelector('.muxui-sidebar > nav.muxui-sidebar__nav').getAttribute('aria-label'), 'Workspace', 'navLabel names the landmark around the list');
   // Left out, each part keeps its own sample or default.

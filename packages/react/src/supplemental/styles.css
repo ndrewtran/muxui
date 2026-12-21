@@ -2814,6 +2814,12 @@ header.muxui-header-nav.muxui-header-nav--background {
   list-style: none;
 }
 
+/* A row with a picture is the large control height; the picture's own height takes the place of the block padding. */
+.muxui-sidebar__nav-link--picture {
+  padding-block: 0;
+  min-block-size: var(--muxui-control-size-lg);
+}
+
 .muxui-sidebar__nav-link:hover {
   background: var(--muxui-semantic-action-nav-background-hover);
   color: var(--muxui-semantic-color-neutral-100);
@@ -2866,6 +2872,29 @@ header.muxui-header-nav.muxui-header-nav--background {
 }
 
 
+
+/* A row's picture is centred on the icons' line, so it reaches past the 1.25rem icon by the overhang on each side. Nothing
+   here or on the row clips, so a ring drawn just outside the picture shows whole. */
+:is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
+  --muxui-component-sidebar-picture-size: var(--muxui-control-size-sm);
+  --muxui-component-sidebar-picture-overhang: calc((var(--muxui-component-sidebar-picture-size) - 1.25rem) / 2);
+}
+
+.muxui-sidebar__nav-picture {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--muxui-component-sidebar-picture-size);
+  block-size: var(--muxui-component-sidebar-picture-size);
+  margin-inline-start: calc(-1 * var(--muxui-component-sidebar-picture-overhang));
+}
+
+/* Provider's `pictures`: a top-level icon keeps its line and takes the overhang after it, so every label starts where a
+   label beside a picture does. Folded too, so nothing in a row moves as the rail folds. */
+[data-muxui-sidebar-pictures] .muxui-sidebar__nav-link:not(.muxui-sidebar__nav-child-link) > .muxui-sidebar__nav-icon {
+  margin-inline-end: var(--muxui-component-sidebar-picture-overhang);
+}
 
 /* Folded stand-in for a missing icon: the label's first character in the icon column, in the link's own text colour. */
 .muxui-sidebar__nav-mark {
@@ -2952,6 +2981,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
    parent's label. */
 .muxui-sidebar__nav-children :where(.muxui-sidebar__nav-row, summary):where(:has(.muxui-sidebar__nav-icon)) + .muxui-sidebar__nav-children {
   padding-inline-start: calc(var(--muxui-semantic-layout-inset-large) + var(--muxui-semantic-layout-inset-tight));
+}
+
+/* Where a picture or Provider's `pictures` moves a top-level label along, the rows under it move with it. */
+:is(.muxui-sidebar__nav-row, summary):has(.muxui-sidebar__nav-picture) + .muxui-sidebar__nav-children,
+[data-muxui-sidebar-pictures] :is(.muxui-sidebar__nav-row, summary):not(.muxui-sidebar__nav-children *):has(.muxui-sidebar__nav-icon) + .muxui-sidebar__nav-children {
+  margin-inline-start: var(--muxui-component-sidebar-picture-overhang);
 }
 
 /* A collapsed link group keeps its children out of the layout, as a closed details does. */
@@ -3474,6 +3509,11 @@ details[open] > summary .muxui-sidebar__nav-chevron,
    minimum target size. Placed before the folded rules so a folded rail wins ties. */
 .muxui-sidebar[data-muxui-sidebar-density='compact'] :is(.muxui-sidebar__nav-list, .muxui-sidebar__section-items, .muxui-sidebar__nav-children) {
   gap: 0;
+}
+
+/* A compact row's height less its padding: a 24px picture. */
+.muxui-sidebar[data-muxui-sidebar-density='compact'] {
+  --muxui-component-sidebar-picture-size: calc(var(--muxui-control-size-sm) - 2 * var(--muxui-semantic-layout-inset-tight));
 }
 
 .muxui-sidebar[data-muxui-sidebar-density='compact'] .muxui-sidebar__nav-link {

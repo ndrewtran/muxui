@@ -420,7 +420,8 @@
         "catalog/components/sidebar/examples/react/row-actions.tsx",
         "catalog/components/sidebar/examples/react/collapsible-sections.tsx",
         "catalog/components/sidebar/examples/react/pinned-footer.tsx",
-        "catalog/components/sidebar/examples/react/layout-widths.tsx"
+        "catalog/components/sidebar/examples/react/layout-widths.tsx",
+        "catalog/components/sidebar/examples/react/pictures.tsx"
       ],
       "export": {
         "module": ".",

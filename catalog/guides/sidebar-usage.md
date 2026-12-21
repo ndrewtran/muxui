@@ -16,6 +16,14 @@ Use Sidebar for persistent navigation beside the main content, with a separate h
 
 This is a teaching preference, not a limit. Sidebar supports groups of any depth, and a link beside its own group toggle. The Sidebar flat links or a group example shows the same destinations both ways.
 
+## Pictures
+
+- Give a row a `picture` in place of its `icon` when people know the destination by how it looks, such as a team, a person or a project. Use an icon for everything else.
+- The picture is 32px, a small [Avatar](/components/avatar/), or 24px in a `compact` column. Its row is taller than the others.
+- A picture is decorative: it is hidden from assistive technology, and the label names the row, folded too. Say anything else it shows, such as a pending state, in the label or the `badge`.
+- Set `pictures` on Provider when any row can have one. Every label then starts at the same place, in the column, the folded rail and the drawer, and stays there while the first picture is still to come. The Sidebar pictures example shows it.
+- The setting reaches only parts inside the Provider, so wrap a column or drawer that does not fold in one too.
+
 ## Row actions and breaks
 
 - Give a row an action of its own, such as Pin or a menu of options, with `action`. It sits after the link as a separate control and tab stop, so it works without hover. Name it for its row, such as Pin Atlas.
@@ -60,7 +68,7 @@ The column fills the height of its container, so place it in one that has a heig
 ## Content
 
 - Label each destination with a short noun, such as Inbox.
-- Give each top-level item an icon. Without one, a folded rail shows only the first character of the item's label.
+- Give each top-level item an icon or a picture. Without one, a folded rail shows only the first character of the item's label.
 - Folded, header content is clipped to the rail, so give the header a compact leading mark that fits in it.
 
 ## Common mistake

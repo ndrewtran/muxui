@@ -45,6 +45,11 @@ type SidebarProviderOwnProps = {
   onCollapsedChange?: (collapsed: boolean) => void;
   /** A key that toggles the rail with Cmd on macOS or Ctrl elsewhere; ignored while typing in a text field or editor. */
   shortcut?: string;
+  /**
+   * Set it when rows show pictures: every top-level row's label then starts where a label beside a `picture` does, open,
+   * folded and in the MobileTrigger's drawer, whether or not a row has a picture yet.
+   */
+  pictures?: boolean;
 };
 
 /** The props Mux UI defines for Sidebar.Search; its API is the search entry in the catalog's partApis. */
@@ -107,6 +112,11 @@ type SidebarNavItemOwnProps = {
   href?: string;
   /** An icon drawn before the label. Folded, an item without one keeps the first character of its label. */
   icon?: ComponentType<SidebarIconProps>;
+  /**
+   * A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size="sm"`: 32px, or 24px
+   * in a compact Root. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row.
+   */
+  picture?: ReactNode;
   /** A count or short mark shown after the label. */
   badge?: ReactNode;
   /** Marks the item's page with `aria-current="page"`; on a group without `href` it only styles the header. */
@@ -199,6 +209,7 @@ type SidebarFeatureCardProps = PartProps<HTMLDivElement> & SidebarFeatureCardOwn
 /** What Provider shares with Root, Toggle, Search and the nav parts. */
 type SidebarContextValue = {
   collapsed: boolean;
+  pictures: boolean;
   setCollapsed: (next: boolean) => void;
   toggle: () => void;
   rootId: string;
@@ -282,6 +293,7 @@ type SidebarNavNodeProps = SidebarExpandedProps & {
   label: ReactNode;
   href?: string;
   icon?: ComponentType<SidebarIconProps>;
+  picture?: ReactNode;
   badge?: ReactNode;
   current?: boolean;
   external?: boolean;
@@ -294,9 +306,9 @@ type SidebarNavNodeProps = SidebarExpandedProps & {
  * One nav entry at any depth, as a link, a disclosure group, or a link group. Without `href`, items form a native
  * details group; with `href`, the link and a separate toggle button share a row, since a summary cannot hold a link,
  * and so does an action. `child` entries are the rows nested under a top-level NavItem: a label and an optional icon,
- * with no mark, badge, action, or rail tooltip.
+ * with no picture, mark, badge, action, or rail tooltip.
  */
-function SidebarNavNode({ label, href, icon: Icon, badge, current = false, external = false, items, child = false, action, className: itemClassName, expanded, defaultExpanded, onExpandedChange }: SidebarNavNodeProps): ReactElement {
+function SidebarNavNode({ label, href, icon: Icon, picture, badge, current = false, external = false, items, child = false, action, className: itemClassName, expanded, defaultExpanded, onExpandedChange }: SidebarNavNodeProps): ReactElement {
   const sidebar = React.useContext(SidebarContext);
   const [open, setOpen] = useSidebarExpanded({ expanded, defaultExpanded, onExpandedChange });
   const detailsRef = React.useRef<HTMLDetailsElement>(null);
@@ -314,15 +326,17 @@ function SidebarNavNode({ label, href, icon: Icon, badge, current = false, exter
     if (open || !list || !list.contains((list.getRootNode() as Document | ShadowRoot).activeElement)) return;
     controlRef.current?.focus({ preventScroll: true });
   }, [open]);
-  // Folded, an item without an icon keeps a mark in the icon column: the first character of its label, or a dot if it has no text.
-  const initial = child || Icon || !sidebar ? undefined : [...sidebarLabelText(label).trim()][0]?.toUpperCase() ?? '•';
+  const hasPicture = picture !== undefined && picture !== null && picture !== false;
+  if (hasPicture && Icon) throw new Error('Sidebar.NavItem takes an icon or a picture, not both');
+  // Folded, an item without an icon or a picture keeps a mark in the icon column: the first character of its label, or a dot if it has no text.
+  const initial = child || Icon || hasPicture || !sidebar ? undefined : [...sidebarLabelText(label).trim()][0]?.toUpperCase() ?? '•';
   // A component the item is given may take more than a class name, so the spread keeps aria-hidden out of SidebarIconProps.
-  const leading = Icon ? h(Icon, { className: 'muxui-sidebar__nav-icon', ...{ 'aria-hidden': true } }) : initial && h('span', { className: 'muxui-sidebar__nav-mark', 'aria-hidden': true }, initial);
+  const leading = hasPicture ? h('span', { className: 'muxui-sidebar__nav-picture', 'aria-hidden': true }, picture) : Icon ? h(Icon, { className: 'muxui-sidebar__nav-icon', ...{ 'aria-hidden': true } }) : initial && h('span', { className: 'muxui-sidebar__nav-mark', 'aria-hidden': true }, initial);
   // A link group's toggle takes its name from the rendered label, so a label that is a component still names it. A child's label is its link's whole content.
   const linkGroup = Boolean(href && items?.length);
   const body = (...trailing: ReactNode[]) => (child ? [leading, label, ...trailing] : [leading, h('span', { id: linkGroup ? labelId : undefined, className: 'muxui-sidebar__nav-label' }, label), badge && h('span', { className: 'muxui-sidebar__nav-badge' }, badge), ...trailing]);
   const named = (node: ReactElement) => (child ? node : h(SidebarRailTooltip, { label, children: node }));
-  const className = cx('muxui-sidebar__nav-link', child && 'muxui-sidebar__nav-child-link', current && 'muxui-sidebar__nav-link--current');
+  const className = cx('muxui-sidebar__nav-link', child && 'muxui-sidebar__nav-child-link', hasPicture && 'muxui-sidebar__nav-link--picture', current && 'muxui-sidebar__nav-link--current');
   const chevron = h(ChevronDownIcon, { className: 'muxui-sidebar__nav-chevron', 'aria-hidden': true, focusable: 'false' });
   // The action sits beside the link, never inside it, so each keeps its own name and tab stop. A summary cannot hold it.
   const hasAction = action !== undefined && action !== null && action !== false;
@@ -349,7 +363,7 @@ function SidebarNavNode({ label, href, icon: Icon, badge, current = false, exter
   return h('li', { className: cx('muxui-sidebar__nav-item', itemClassName) }, content);
 }
 
-const SidebarProvider = function SidebarProvider({ collapsed, defaultCollapsed = false, onCollapsedChange, shortcut, children }: SidebarProviderProps) {
+const SidebarProvider = function SidebarProvider({ collapsed, defaultCollapsed = false, onCollapsedChange, shortcut, pictures = false, children }: SidebarProviderProps) {
   const controlled = collapsed !== undefined;
   const [internal, setInternal] = React.useState(defaultCollapsed);
   const [customRootId, setRootId] = React.useState<string | undefined>(undefined);
@@ -385,7 +399,7 @@ const SidebarProvider = function SidebarProvider({ collapsed, defaultCollapsed =
       }
     };
   }, [shortcut, toggle, roots, toggles]);
-  const value = React.useMemo(() => ({ collapsed: current, setCollapsed, toggle, rootId: customRootId ?? generatedRootId, setRootId, roots, toggles, menuButtons, requests }), [current, setCollapsed, toggle, customRootId, generatedRootId, roots, toggles, menuButtons]);
+  const value = React.useMemo(() => ({ collapsed: current, pictures, setCollapsed, toggle, rootId: customRootId ?? generatedRootId, setRootId, roots, toggles, menuButtons, requests }), [current, pictures, setCollapsed, toggle, customRootId, generatedRootId, roots, toggles, menuButtons]);
   return h(SidebarContext.Provider, { value }, children);
 };
 const SidebarRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, SidebarProps>(function SidebarRoot({ hideBorder = false, density = 'default', ...props }, ref) {
@@ -439,7 +453,7 @@ const SidebarRoot = /*#__PURE__*/ React.forwardRef<HTMLElement, SidebarProps>(fu
       root.removeEventListener('focusout', track);
     };
   }, [menuButtons, roots]);
-  return h('aside', { ...props, ref: node, id: props.id ?? sidebar?.rootId, 'data-muxui-foldable': dataState(sidebar), 'data-muxui-collapsed': dataState(sidebar?.collapsed), 'data-muxui-sidebar-density': density === 'compact' ? 'compact' : undefined, 'data-muxui-sidebar-ready': ready ? '' : undefined, className: cx('muxui-sidebar', hideBorder && 'muxui-sidebar--no-border', props.className) });
+  return h('aside', { ...props, ref: node, id: props.id ?? sidebar?.rootId, 'data-muxui-foldable': dataState(sidebar), 'data-muxui-collapsed': dataState(sidebar?.collapsed), 'data-muxui-sidebar-density': density === 'compact' ? 'compact' : undefined, 'data-muxui-sidebar-pictures': dataState(sidebar?.pictures), 'data-muxui-sidebar-ready': ready ? '' : undefined, className: cx('muxui-sidebar', hideBorder && 'muxui-sidebar--no-border', props.className) });
 });
 const SidebarToggle = /*#__PURE__*/ React.forwardRef<HTMLButtonElement, SidebarToggleProps>(function SidebarToggle({ onActivate, className, children, ...props }, ref) {
   const sidebar = useSidebarPart('Toggle');
@@ -513,7 +527,7 @@ const SidebarSection = /*#__PURE__*/ React.forwardRef<HTMLLIElement, SidebarSect
 /** The column's foot, after the nav list: it stays in view while the list scrolls, and sticks to the bottom of the window when Root runs past it. */
 const SidebarFooter = /*#__PURE__*/ React.forwardRef<HTMLDivElement, PartProps<HTMLDivElement>>(function SidebarFooter(props, ref) { return nativePart('div', 'muxui-sidebar__footer', props, ref); });
 // The item hands each owned prop to the node, which also draws the nested entries, and the attributes it does not know go along.
-const SidebarNavItem = function SidebarNavItem({ children, href, icon, badge, current = false, external = false, items, expanded, defaultExpanded = false, onExpandedChange, action, className, ...props }: SidebarNavItemProps) { return h(SidebarNavNode, { ...props, href, icon, badge, current, external, items, expanded, defaultExpanded, onExpandedChange, action, className, label: children }); };
+const SidebarNavItem = function SidebarNavItem({ children, href, icon, picture, badge, current = false, external = false, items, expanded, defaultExpanded = false, onExpandedChange, action, className, ...props }: SidebarNavItemProps) { return h(SidebarNavNode, { ...props, href, icon, picture, badge, current, external, items, expanded, defaultExpanded, onExpandedChange, action, className, label: children }); };
 const SidebarNavButton = /*#__PURE__*/ React.forwardRef<HTMLAnchorElement, SidebarNavButtonProps>(function SidebarNavButton({ href, icon: Icon, label, current = false, className, ...props }, ref) { return h('a', { ...props, ref, href, 'aria-label': label, className: cx('muxui-sidebar__nav-button', current && 'muxui-sidebar__nav-button--current', className) }, Icon && h(Icon, { className: 'muxui-sidebar__nav-btn-icon', ...{ 'aria-hidden': true } }), props.children); });
 const SidebarAccountCard = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SidebarAccountCardProps>(function SidebarAccountCard({ name, email, avatarSrc, avatarAlt, status, className, children, ...props }, ref) {
   const sidebar = React.useContext(SidebarContext);
@@ -583,13 +597,14 @@ const SidebarMobileTrigger = function SidebarMobileTrigger({ children, logo }: S
     const { sidebar: current } = latest.current;
     if (wanted && current) sidebarHandoff(() => sidebarColumnCandidates(current, wanted.href), current.roots, (active) => wanted.dialog?.contains(active));
   };
-  // The drawer is always full size, so its navigation ignores the folded state of the desktop sidebar.
+  // The drawer is always full size, so its navigation ignores the folded state of the desktop sidebar. It keeps the Provider's
+  // `pictures`, so the same navigation lines up in both.
   // React Aria's DialogTrigger types its children as a prop, and takes the trigger and the overlay as two children.
   // It hands its trigger's id, state and press handler to every pressable inside it, so the logo clears that: a link or
   // button there keeps its own id and action instead of opening the drawer.
   return h(AriaDialogTrigger, { isOpen: open, onOpenChange: setOpen } as AriaDialogTriggerProps,
     h('header', { ref: header, className: 'muxui-sidebar__mobile-header' }, logo && h('div', { className: 'muxui-sidebar__mobile-logo' }, h(ClearPressResponder, null, logo)), h(IconButton, { ref: button, className: 'muxui-sidebar__mobile-trigger', 'aria-label': labels.sidebarOpenNavigation }, h(MenuIcon, { className: 'muxui-sidebar__mobile-trigger-icon', 'aria-hidden': true, focusable: 'false' }))),
-    h(AriaModalOverlay, { ref: drawer.overlayRef, isExiting: drawer.isExiting, isDismissable: drawer.isDismissable, shouldCloseOnInteractOutside: drawer.shouldCloseOnInteractOutside, className: 'muxui-sidebar__mobile-overlay' }, h(AriaModal, { ref: drawer.panelRef, className: 'muxui-sidebar__mobile-drawer' }, h(AriaDialog, { 'aria-label': labels.sidebarNavigationName, className: 'muxui-sidebar__mobile-dialog', children: ({ close }) => h(SidebarContext.Provider, { value: null }, h(SidebarDrawerExit, { exit }), h('div', { className: 'muxui-sidebar__mobile-close-row' }, h(IconButton, { size: 'sm', className: 'muxui-sidebar__mobile-close-btn', onActivate: close, 'aria-label': labels.sidebarCloseNavigation }, h(XIcon, { className: 'muxui-sidebar__mobile-close-icon', 'aria-hidden': true, focusable: 'false' }))), children) }))));
+    h(AriaModalOverlay, { ref: drawer.overlayRef, isExiting: drawer.isExiting, isDismissable: drawer.isDismissable, shouldCloseOnInteractOutside: drawer.shouldCloseOnInteractOutside, className: 'muxui-sidebar__mobile-overlay' }, h(AriaModal, { ref: drawer.panelRef, className: 'muxui-sidebar__mobile-drawer' }, h(AriaDialog, { 'aria-label': labels.sidebarNavigationName, className: 'muxui-sidebar__mobile-dialog', ...{ 'data-muxui-sidebar-pictures': dataState(sidebar?.pictures) }, children: ({ close }) => h(SidebarContext.Provider, { value: null }, h(SidebarDrawerExit, { exit }), h('div', { className: 'muxui-sidebar__mobile-close-row' }, h(IconButton, { size: 'sm', className: 'muxui-sidebar__mobile-close-btn', onActivate: close, 'aria-label': labels.sidebarCloseNavigation }, h(XIcon, { className: 'muxui-sidebar__mobile-close-icon', 'aria-hidden': true, focusable: 'false' }))), children) }))));
 };
 const SidebarFeatureCard = /*#__PURE__*/ React.forwardRef<HTMLDivElement, SidebarFeatureCardProps>(function SidebarFeatureCard({ title, description, dismissLabel, onDismiss, ...props }, ref) { const labels = useMuxLabels(); return nativePart('div', 'muxui-sidebar__feature-card', props, ref, h(React.Fragment, null, title && h('div', { className: 'muxui-sidebar__feature-card-title' }, title), description && h('div', { className: 'muxui-sidebar__feature-card-description' }, description), props.children, onDismiss && h('button', { type: 'button', className: 'muxui-sidebar__feature-card-dismiss', onClick: onDismiss }, dismissLabel == null ? labels.sidebarDismiss : dismissLabel))); });
 

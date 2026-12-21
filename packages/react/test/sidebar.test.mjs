@@ -394,6 +394,33 @@ test('a NavItem action sits beside its link, outside it, and the item takes a cl
   assert.throws(() => renderToString(nav(h(Sidebar.NavItem, { action, items: [{ href: '/leaf', label: 'Leaf' }] }, 'Group'))), /Sidebar\.NavItem takes an action only with an href/u);
 });
 
+test('a NavItem picture takes the place of its icon and its stand-in mark, and never joins an icon', () => {
+  const picture = h('img', { src: '/atlas.png', alt: '' });
+  const slot = '<span class="muxui-sidebar__nav-picture" aria-hidden="true"><img src="/atlas.png" alt=""/></span><span class="muxui-sidebar__nav-label">Atlas</span>';
+  const items = [{ href: '/atlas/brief', label: 'Brief' }];
+  // The same slot on a link, a link group and a details group, folded or not, with no first letter standing in.
+  for (const props of [{ href: '/atlas' }, { href: '/atlas', items }, { items }]) {
+    for (const defaultCollapsed of [false, true]) {
+      const html = renderToString(h(Sidebar.Provider, { defaultCollapsed }, nav(h(Sidebar.NavItem, { ...props, picture }, 'Atlas'))));
+      assert.ok(html.replaceAll(/ id="[^"]*"(?= class="muxui-sidebar__nav-label")/gu, '').includes(slot), html);
+      assert.match(html, /class="muxui-sidebar__nav-link muxui-sidebar__nav-link--picture"/u);
+      assert.doesNotMatch(html, /nav-mark/u);
+    }
+  }
+  assert.equal(renderToString(nav(h(Sidebar.NavItem, { href: '/atlas', icon: Icon, picture: null }, 'Atlas'))), renderToString(nav(h(Sidebar.NavItem, { href: '/atlas', icon: Icon }, 'Atlas'))), 'no picture leaves the icon');
+  assert.throws(() => renderToString(nav(h(Sidebar.NavItem, { href: '/atlas', icon: Icon, picture }, 'Atlas'))), /Sidebar\.NavItem takes an icon or a picture, not both/u);
+});
+
+test('Provider pictures marks Root and the drawer, and is off by default', async () => {
+  const tree = (props) => h(Sidebar.Provider, props, nav(h(Sidebar.NavItem, { href: '/a' }, 'A')), h(Sidebar.MobileTrigger, null, h(Sidebar.NavItem, { href: '/a' }, 'A')));
+  for (const [props, marked] of [[{ pictures: true }, true], [{}, false]]) {
+    await withDom(tree(props), async (document) => {
+      await click(document.querySelector('.muxui-sidebar__mobile-trigger'));
+      for (const selector of ['.muxui-sidebar', '.muxui-sidebar__mobile-dialog']) assert.equal(document.querySelector(selector).hasAttribute('data-muxui-sidebar-pictures'), marked, `${selector} ${JSON.stringify(props)}`);
+    });
+  }
+});
+
 test('a nested entry draws its icon before its label', () => {
   const html = renderToString(nav(h(Sidebar.NavItem, { defaultExpanded: true, items: [{ href: '/brief', label: 'Brief', icon: Icon }, { href: '/notes', label: 'Notes' }] }, 'Atlas')));
   assert.match(html, /<a class="muxui-sidebar__nav-link muxui-sidebar__nav-child-link"[^>]*href="\/brief"[^>]*><svg class="muxui-sidebar__nav-icon" aria-hidden="true"><\/svg>Brief<\/a>/u);

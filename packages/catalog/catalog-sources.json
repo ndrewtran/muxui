@@ -1955,6 +1955,10 @@
     {
       "family": "example",
       "path": "catalog/components/avatar/examples/react/profile-header.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/sidebar/examples/react/pictures.example.json"
     }
   ]
 }
