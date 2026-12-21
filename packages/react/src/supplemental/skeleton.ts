@@ -3,7 +3,7 @@ import type { CSSProperties, ForwardRefExoticComponent, HTMLAttributes, RefAttri
 import { cx, h, useIsomorphicLayoutEffect } from './part-utils.ts';
 import { useMuxLabels } from '../mux-labels.ts';
 
-/** The sizes of a Skeleton.Circle, the same as Avatar's. */
+/** The sizes of a Skeleton.Circle, the same as Avatar's named sizes. */
 export type SkeletonCircleSize = 'sm' | 'md' | 'lg';
 
 /**
@@ -23,7 +23,7 @@ type SkeletonLineOwnProps = {
 
 /** The props Mux UI defines for Skeleton.Circle; its API is the circle entry in the catalog's partApis. */
 type SkeletonCircleOwnProps = {
-  /** The circle's size, matching an Avatar of the same size. */
+  /** The circle's size, matching an Avatar of the same named size. */
   size?: SkeletonCircleSize;
 };
 

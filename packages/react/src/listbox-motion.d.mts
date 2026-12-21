@@ -3,5 +3,8 @@
 // declaration names it. Remove this file when the module moves to TypeScript.
 import type { ReactElement, Ref } from 'react';
 
-/** Keeps React Aria in control while one selected option's background travels between options; `children` is the ListBox element. */
-export declare function ListBoxMotion(props: { children: ReactElement; selectionMode?: 'none' | 'single' | 'multiple'; rootRef?: Ref<HTMLDivElement> }): ReactElement;
+/**
+ * Keeps React Aria in control while one selected option's background travels between options, and opens the list with
+ * its first selected option in view unless `allSelected`; `children` is the ListBox element.
+ */
+export declare function ListBoxMotion(props: { children: ReactElement; selectionMode?: 'none' | 'single' | 'multiple'; allSelected?: boolean; rootRef?: Ref<HTMLDivElement> }): ReactElement;

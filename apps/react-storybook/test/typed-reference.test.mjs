@@ -557,8 +557,8 @@ test('each Docs page points to the two reference files that hold the package-lev
 const moduleOf = ({ family, tranche }) => import(`../.storybook/generated/${tranche.replaceAll('.', '-').toLowerCase()}-${slugOf(family)}.stories.mjs`);
 
 /** Compare a rendered Controls options row with its actual declaring part, including
- * all alternatives. Nonfinite props need no options list; the two existing selectors
- * over a generic constraint/native number have explicit declaration-backed treatment.
+ * all alternatives. Nonfinite props need no options list; the selectors
+ * over a generic constraint, a native number or a length have explicit declaration-backed treatment.
  */
 function assertControlOptions(control, declarations, { family, name, component, file }) {
   const label = `${family}.${name} finite options`;
@@ -568,6 +568,14 @@ function assertControlOptions(control, declarations, { family, name, component, 
     assert.deepEqual(control.options.filter((value) => typeof value !== 'number').sort(), [...visual].sort(), label);
     const native = control.options.filter((value) => typeof value === 'number');
     assert.ok(native.length > 0 && native.every((value) => Number.isInteger(value) && value > 0), `${label}: positive native row counts`);
+    return;
+  }
+  // Avatar's size is a named size or any length: the declared names, and numbers of pixels.
+  if (family === 'Avatar' && name === 'size') {
+    const named = /^type AvatarSize = ('.*?') \| number\b/u.exec(file.types.find(({ name }) => name === declarations[0].type).text)[1].split(' | ').map((value) => value.slice(1, -1));
+    assert.deepEqual(control.options.filter((value) => typeof value !== 'number').sort(), named.sort(), label);
+    const pixels = control.options.filter((value) => typeof value === 'number');
+    assert.ok(pixels.length > 0 && pixels.every((value) => value > 0), `${label}: positive numbers of pixels`);
     return;
   }
   let values;
@@ -689,6 +697,7 @@ test('finite Controls reject illegal values and missing legal alternatives using
     ['Menu', 'placement', (options) => [...options, 'invented']],
     ['SelectNative', 'size', (options) => options.map((value) => typeof value === 'number' ? 0 : value)],
     ['SelectNative', 'size', (options) => options.filter((value) => value !== 'lg')],
+    ['Avatar', 'size', (options) => options.filter((value) => value !== 'lg')],
   ]) {
     const { default: meta } = await moduleOf(manifest.families.find((record) => record.family === family));
     const file = ownerFile(ownerOf(family));

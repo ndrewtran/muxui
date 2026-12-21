@@ -1,5 +1,5 @@
 import { animate } from 'motion/react';
-import { applyCornerRadii, cornerRadii, observeAncestorAttributes, sameGeometry } from './motion-geometry.mjs';
+import { applyCornerRadii, boxWithin, cornerRadii, observeAncestorAttributes, sameGeometry } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
 const HOVERED_ATTRIBUTE = 'data-muxui-state-hovered';
@@ -7,19 +7,6 @@ const REDUCED_ATTRIBUTE = 'data-muxui-hover-reduced';
 const UNAVAILABLE_SELECTOR = '[data-muxui-state-disabled], [aria-disabled="true"], [disabled]';
 // Everything that changes which item is hovered, or whether one may be.
 const WATCHED_ATTRIBUTES = [HOVERED_ATTRIBUTE, 'aria-disabled', 'disabled', 'data-muxui-state-disabled'];
-
-/** Where `item` sits inside `host`, in the coordinates an absolutely positioned child of `host` takes. */
-function measure(host, item) {
-  const hostRect = host.getBoundingClientRect();
-  const itemRect = item.getBoundingClientRect();
-  if (itemRect.width <= 0 || itemRect.height <= 0) return null;
-  return {
-    left: itemRect.left - hostRect.left + host.scrollLeft - host.clientLeft,
-    top: itemRect.top - hostRect.top + host.scrollTop - host.clientTop,
-    width: itemRect.width,
-    height: itemRect.height,
-  };
-}
 
 function interpolate(from, to, progress) {
   return {
@@ -101,8 +88,8 @@ export function observeHoverLayer({ root, host = root, layer, items, shaped = fa
   };
 
   const show = (item) => {
-    const target = measure(host, item);
-    if (!target) {
+    const target = boxWithin(host, item);
+    if (target.width <= 0 || target.height <= 0) {
       hide();
       return;
     }

@@ -19,12 +19,7 @@
           "name": "AvatarSize"
         },
         "required": false,
-        "enum": [
-          "sm",
-          "md",
-          "lg"
-        ],
-        "description": "The avatar size."
+        "description": "The avatar's diameter: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length such as `6rem` or `var(--profile-avatar)`. The initials scale with it."
       }
     },
     "eventDetails": {},
@@ -44,10 +39,178 @@
             {
               "kind": "literal",
               "value": "lg"
+            },
+            {
+              "kind": "number"
+            },
+            {
+              "kind": "template",
+              "parts": [
+                {
+                  "kind": "number"
+                },
+                {
+                  "kind": "union",
+                  "members": [
+                    {
+                      "kind": "literal",
+                      "value": "px"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "rem"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "template",
+              "parts": [
+                {
+                  "kind": "number"
+                },
+                {
+                  "kind": "union",
+                  "members": [
+                    {
+                      "kind": "literal",
+                      "value": ""
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "s"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "l"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "d"
+                    }
+                  ]
+                },
+                {
+                  "kind": "literal",
+                  "value": "v"
+                },
+                {
+                  "kind": "union",
+                  "members": [
+                    {
+                      "kind": "literal",
+                      "value": "w"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "h"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "i"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "b"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "min"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "max"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "template",
+              "parts": [
+                {
+                  "kind": "number"
+                },
+                {
+                  "kind": "literal",
+                  "value": "cq"
+                },
+                {
+                  "kind": "union",
+                  "members": [
+                    {
+                      "kind": "literal",
+                      "value": "w"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "h"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "i"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "b"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "min"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "max"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "template",
+              "parts": [
+                {
+                  "kind": "union",
+                  "members": [
+                    {
+                      "kind": "literal",
+                      "value": "var"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "calc"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "clamp"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "min"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "max"
+                    }
+                  ]
+                },
+                {
+                  "kind": "literal",
+                  "value": "("
+                },
+                {
+                  "kind": "string"
+                },
+                {
+                  "kind": "literal",
+                  "value": ")"
+                }
+              ]
             }
           ]
         },
-        "description": "The sizes of an Avatar."
+        "description": "The size of an Avatar: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length, but not a percentage or an `em` unit."
       }
     }
   }

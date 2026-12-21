@@ -2,8 +2,12 @@ import React from 'react';
 import type { ForwardRefExoticComponent, HTMLAttributes, ImgHTMLAttributes, ReactElement, ReactNode, RefAttributes, SyntheticEvent } from 'react';
 import { attachRef } from '../motion-geometry.mjs';
 
-/** The sizes of an Avatar. */
-export type AvatarSize = 'sm' | 'md' | 'lg';
+/** The size of an Avatar: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length, but not a percentage or an `em` unit. */
+export type AvatarSize = 'sm' | 'md' | 'lg' | number
+  | `${number}${'px' | 'rem'}`
+  | `${number}${'' | 's' | 'l' | 'd'}v${'w' | 'h' | 'i' | 'b' | 'min' | 'max'}`
+  | `${number}cq${'w' | 'h' | 'i' | 'b' | 'min' | 'max'}`
+  | `${'var' | 'calc' | 'clamp' | 'min' | 'max'}(${string})`;
 
 /**
  * The props Mux UI defines for Avatar.Root, the compound's root; the catalog's
@@ -11,7 +15,7 @@ export type AvatarSize = 'sm' | 'md' | 'lg';
  * Avatar.Fallback take native image and span attributes.
  */
 interface AvatarOwnProps {
-  /** The avatar size. */
+  /** The avatar's diameter: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length such as `6rem` or `var(--profile-avatar)`. The initials scale with it. */
   size?: AvatarSize;
 }
 
@@ -38,18 +42,25 @@ interface AvatarContextValue {
 type AvatarPart = ReactElement<Partial<AvatarImageProps> & { children?: ReactNode }>;
 
 const h = React.createElement;
-// Keyed by the type, so a size added to it must be added here too.
-const AVATAR_SIZES: Readonly<Record<AvatarSize, true>> = { sm: true, md: true, lg: true };
+const NAMED_SIZES: ReadonlySet<unknown> = new Set(['sm', 'md', 'lg']);
+// The units of AvatarSize; a unit added to one must be added to the other.
+const LENGTH = /^(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:px|rem|(?:[sld]?v|cq)(?:w|h|i|b|min|max))$/u;
+const CSS_FUNCTION = /^(?:var|calc|clamp|min|max)\([^;{}]+\)$/u;
 const AvatarContext = React.createContext<AvatarContextValue | null>(null);
 
 function classNames(...values: unknown[]) {
   return values.filter(Boolean).join(' ');
 }
 
-// Untyped callers can pass anything; Object.hasOwn alone would coerce ['md'] to a key.
-function normalizeSize(size: AvatarSize) {
-  if (typeof size !== 'string' || !Object.hasOwn(AVATAR_SIZES, size)) throw new TypeError(`Avatar size must be one of: ${Object.keys(AVATAR_SIZES).join(', ')}.`);
-  return size;
+/**
+ * The CSS length of a custom size, or undefined for a named one. It catches an untyped caller's typo; it does not validate CSS,
+ * so what a function or a custom property holds is the caller's.
+ */
+function customSize(size: AvatarSize) {
+  if (NAMED_SIZES.has(size)) return undefined;
+  if (typeof size === 'number' && Number.isFinite(size) && size > 0) return `${size}px`;
+  if (typeof size === 'string' && ((LENGTH.test(size) && Number.parseFloat(size) > 0) || CSS_FUNCTION.test(size))) return size;
+  throw new TypeError('Avatar size must be sm, md, lg, a number of pixels above 0, or a CSS length such as 96px, 6rem, var(--size) or clamp(3rem, 20vw, 6rem); a percentage or an em unit on its own is not accepted.');
 }
 
 function imageSourceKey(src?: string, srcSet?: string) {
@@ -163,13 +174,14 @@ const AvatarRoot = React.forwardRef<HTMLSpanElement, AvatarRootProps>(function A
   size = 'md',
   children,
   className,
+  style,
   role,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledby,
   'aria-hidden': ariaHidden,
   ...props
 }, ref) {
-  const resolvedSize = normalizeSize(size);
+  const custom = customSize(size);
   const parts = collectAvatarParts(children);
   const imageChild = parts.find((child) => child.type === AvatarImage);
   const hasImage = Boolean(imageChild);
@@ -222,8 +234,9 @@ const AvatarRoot = React.forwardRef<HTMLSpanElement, AvatarRootProps>(function A
     'aria-label': ariaLabel ?? recoveryName,
     'aria-labelledby': ariaLabelledby,
     'aria-hidden': ariaHidden,
-    className: classNames('muxui-avatar', `muxui-avatar--${resolvedSize}`, className),
-    'data-muxui-size': resolvedSize,
+    className: classNames('muxui-avatar', custom === undefined && `muxui-avatar--${size}`, className),
+    style: custom === undefined ? style : { ...style, '--muxui-avatar-size': custom },
+    'data-muxui-size': custom === undefined ? size : 'custom',
     'data-muxui-image-state': !hasImage || !imageAvailable ? 'fallback' : imageFailed ? 'error' : imageStatus === 'loaded' ? 'loaded' : 'loading',
   }, children));
 });

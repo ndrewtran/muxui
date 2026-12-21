@@ -57,7 +57,7 @@
               "type": "SkeletonCircleSize",
               "values": ["sm", "md", "lg"],
               "refs": ["skeleton#SkeletonCircleSize"],
-              "doc": "The circle's size, matching an Avatar of the same size."
+              "doc": "The circle's size, matching an Avatar of the same named size."
             }
           ],
           "ref": { "type": "HTMLSpanElement" },
@@ -161,7 +161,7 @@
           "type": "SkeletonCircleSize",
           "values": ["sm", "md", "lg"],
           "refs": ["skeleton#SkeletonCircleSize"],
-          "doc": "The circle's size, matching an Avatar of the same size."
+          "doc": "The circle's size, matching an Avatar of the same named size."
         }
       ],
       "refs": ["skeleton#SkeletonCircleSize"]

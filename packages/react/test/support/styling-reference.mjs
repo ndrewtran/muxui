@@ -1202,7 +1202,8 @@ export function undeclaredUnobservedStates({ slug, artifact, facts, observations
 
 /**
  * The values and default of a reflected prop: the declared enum, else the declared literal union (resolving a named type through the
- * derived API), else the values the stylesheet selects, with no default. A named type that does not resolve to literals is an error:
+ * derived API), else the values the stylesheet selects, with no default. A named type of literals beside numbers or templates lists
+ * its literals, and `other` holds the attribute values the stylesheet selects for the rest. Any other named type is an error:
  * the stylesheet's partial list would pass for the real one (TextField's omits `md`).
  */
 function propValues({ api, prop, stylesheetValues }) {
@@ -1212,14 +1213,20 @@ function propValues({ api, prop, stylesheetValues }) {
     return values.length > 0 && values.every(({ kind }) => kind === 'literal') ? values.map(({ value }) => String(value)) : null;
   };
   let values = detail?.enum ? detail.enum.map(String) : null;
+  let other = [];
   if (values === null && detail?.type?.kind === 'union') values = literals(detail.type.members);
   if (values === null && detail?.type?.kind === 'reference') {
     const target = api.types?.[detail.type.name]?.type;
     values = target?.kind === 'union' ? literals(target.members) : null;
+    // AvatarSize also takes any length: the prop's values are its names, and the stylesheet selects another attribute value for the rest.
+    if (values === null && target?.kind === 'union' && target.members.every(({ kind }) => ['literal', 'number', 'template'].includes(kind))) {
+      values = target.members.filter(({ kind }) => kind === 'literal').map(({ value }) => String(value));
+      other = stylesheetValues.filter((value) => !values.includes(value));
+    }
     if (values === null) throw new Error(`${prop}: the type ${detail.type.name} does not resolve to a union of literals in the derived API`);
   }
-  if (values !== null) return { values, default: api.defaults?.[prop] === undefined ? undefined : String(api.defaults[prop]) };
-  return { values: [...stylesheetValues], default: undefined };
+  if (values !== null) return { values, other, default: api.defaults?.[prop] === undefined ? undefined : String(api.defaults[prop]) };
+  return { values: [...stylesheetValues], other, default: undefined };
 }
 
 function reflectedRows({ artifact, name, rows, observed, facts }) {
@@ -1236,7 +1243,7 @@ function reflectedRows({ artifact, name, rows, observed, facts }) {
     if (selected.parts.length === 0) continue;
     const emitted = emittedParts({ attribute, rows, observed });
     const stylesheetValues = unique([...byClass].filter(([className]) => rows.some((row) => row.hook === className) || observed.companions.some(({ hook }) => hook === className)).flatMap(([, values]) => [...values]));
-    const { values, default: fallback } = propValues({ api, prop, stylesheetValues });
+    const { values, other, default: fallback } = propValues({ api, prop, stylesheetValues });
     const shown = values.map((value) => value === fallback ? `${value} (default)` : value);
     out.push({
       kind: 'reflected',
@@ -1250,7 +1257,7 @@ function reflectedRows({ artifact, name, rows, observed, facts }) {
       values,
       ...(fallback !== undefined && { default: fallback }),
       ...(selected.companion && { companion: `.${selected.companion.hook}` }),
-      note: `${values.length > 0 ? `Prop ${prop}: ${shown.join(', ')}.` : `Prop ${prop}. The value is the prop value.`}${selected.companion ? ` Selected through .${selected.companion.hook}, which the root element also carries (${pascal(selected.companion.owner)}).` : ''}`,
+      note: `${values.length > 0 ? `Prop ${prop}: ${shown.join(', ')}.` : `Prop ${prop}. The value is the prop value.`}${other.length > 0 ? ` The attribute is ${other.join(', ')} for any other ${prop}.` : ''}${selected.companion ? ` Selected through .${selected.companion.hook}, which the root element also carries (${pascal(selected.companion.owner)}).` : ''}`,
       provenance: unique([...emitted.sources, ...(selected.companion?.sources ?? [])]),
     });
   }

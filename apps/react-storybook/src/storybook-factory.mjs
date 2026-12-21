@@ -6,6 +6,7 @@ import { MUXUI_THEME_PRESETS } from '@muxui/react/themes';
 import { Markdown } from '../../../packages/react/generated/markdown.js';
 import { TextEditor } from '../../../packages/react/generated/text-editor.js';
 import buttonApi from '../../../packages/react/api/button.json' with { type: 'json' };
+import avatarApi from '../../../packages/react/api/avatar.json' with { type: 'json' };
 import selectNativeApi from '../../../packages/react/api/select-native.json' with { type: 'json' };
 import { nonEmittedStates, partRow, selectorOf } from '../../../packages/react/test/support/styling-parts.ts';
 
@@ -293,6 +294,8 @@ const FAMILY_SELECT_PROPS = Object.freeze({
   Tabs: { variant: ['underline', 'pill', 'overflow', 'segment'] },
   Card: { variant: ['elevated', 'outlined', 'filled'], padding: ['sm', 'md', 'lg'] },
   Sidebar: { status: ['online', 'offline'] },
+  // Avatar's derived size is a named size or any length, shown by one number of pixels.
+  Avatar: { size: [...literalMembers(avatarApi.api.propDetails.size.type, avatarApi.api.types), 96] },
   // SelectNative's derived size is a visual size or a positive number, the native list's visible row count.
   SelectNative: { size: [...literalMembers(selectNativeApi.api.propDetails.size.type, selectNativeApi.api.types), 4] },
 });

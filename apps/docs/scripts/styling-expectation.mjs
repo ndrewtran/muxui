@@ -306,7 +306,7 @@ function companionClasses(sources, slug, classRows, exampleNodes) {
 	return [...otherRoots].filter((hook) => roots.every((node) => classNames(node).has(hook)));
 }
 
-/** The values and default of a reflected prop: the declared enum, else the declared literal union (a named type through the derived API), else the values a rule selects. */
+/** The values and default of a reflected prop: the declared enum, else the declared literal union (a named type through the derived API), else the values a rule selects. `other` holds the attribute values a rule selects for a size beyond the named ones. */
 function propValues(api, prop, stylesheetValues) {
 	const detail = api.propDetails?.[prop];
 	const literals = (members) => {
@@ -314,13 +314,18 @@ function propValues(api, prop, stylesheetValues) {
 		return values.length > 0 && values.every(({ kind }) => kind === 'literal') ? values.map(({ value }) => String(value)) : null;
 	};
 	let values = detail?.enum ? detail.enum.map(String) : null;
+	let other = [];
 	if (values === null && detail?.type?.kind === 'union') values = literals(detail.type.members);
 	if (values === null && detail?.type?.kind === 'reference') {
 		const target = api.types?.[detail.type.name]?.type;
 		values = target?.kind === 'union' ? literals(target.members) : null;
+		if (values === null && target?.kind === 'union' && target.members.every(({ kind }) => ['literal', 'number', 'template'].includes(kind))) {
+			values = target.members.filter(({ kind }) => kind === 'literal').map(({ value }) => String(value));
+			other = stylesheetValues.filter((value) => !values.includes(value));
+		}
 	}
 	const fallback = api.defaults?.[prop] === undefined ? undefined : String(api.defaults[prop]);
-	return values === null ? { values: stylesheetValues, fallback: undefined } : { values, fallback };
+	return values === null ? { values: stylesheetValues, other, fallback: undefined } : { values, other, fallback };
 }
 
 /**
@@ -823,7 +828,8 @@ export function checkStyling({ sources, slug, artifact, root, route, measureUrl 
 			}
 			const shown = reflected.values.map((value) => value === reflected.fallback ? `${value} (default)` : value);
 			const wantNote = reflected.values.length > 0 ? `Prop ${reflected.prop}: ${shown.join(', ')}.` : `Prop ${reflected.prop}. The value is the prop value.`;
-			if (!row.notes.startsWith(wantNote)) report(`Hooks row ${reflected.attribute} reads "${row.notes}", the declared values are ${JSON.stringify(reflected.values)} with the default ${JSON.stringify(reflected.fallback ?? null)}.`);
+			const wantOther = reflected.other.length > 0 ? ` The attribute is ${reflected.other.join(', ')} for any other ${reflected.prop}.` : '';
+			if (!row.notes.startsWith(`${wantNote}${wantOther}`)) report(`Hooks row ${reflected.attribute} reads "${row.notes}", the declared values are ${JSON.stringify(reflected.values)} with the default ${JSON.stringify(reflected.fallback ?? null)}.`);
 			if ((reflected.selected.companion !== null) !== /Selected through \.[\w-]+/u.test(row.notes)) report(`Hooks row ${reflected.attribute} ${reflected.selected.companion === null ? 'names a companion hook' : 'does not name the companion hook'} (${reflected.selected.companion}).`);
 		}
 		// "Not set by" rows: exactly the bounded names a family that styles reflected props neither has, selects nor writes.

@@ -5,7 +5,7 @@ import ChevronRightIcon from 'lucide-react/dist/esm/icons/chevron-right.mjs';
 import ChevronUpIcon from 'lucide-react/dist/esm/icons/chevron-up.mjs';
 import ChevronDownIcon from 'lucide-react/dist/esm/icons/chevron-down.mjs';
 import { observeHoverLayer } from './hover-layer-motion.mjs';
-import { sameGeometry } from './motion-geometry.mjs';
+import { layoutScale, sameGeometry } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition } from './motion.mjs';
 import { IconButton } from './supplemental/icon-button.ts';
 import { useMuxLabels } from './mux-labels.ts';
@@ -43,14 +43,15 @@ function readTarget(root, host, orientation, variant) {
   const listRect = list.getBoundingClientRect();
   const targetRect = (variant === 'underline' ? selected.label : selected.tab).getBoundingClientRect();
   if (!listRect.width || !listRect.height || !targetRect.width || !targetRect.height) return null;
+  const scale = layoutScale(host);
   const vertical = orientation === 'vertical' || list.getAttribute('aria-orientation') === 'vertical';
   const rtl = getComputedStyle(list).direction === 'rtl';
   if (variant !== 'underline') {
     return {
-      left: targetRect.left - hostRect.left,
-      top: targetRect.top - hostRect.top,
-      width: targetRect.width,
-      height: targetRect.height,
+      left: (targetRect.left - hostRect.left) / scale.x,
+      top: (targetRect.top - hostRect.top) / scale.y,
+      width: targetRect.width / scale.x,
+      height: targetRect.height / scale.y,
       tab: selected.tab,
       label: selected.label,
     };
@@ -63,21 +64,21 @@ function readTarget(root, host, orientation, variant) {
     const lastColumn = rtl
       ? tabRect.left <= Math.min(...tabRects.map(({ left }) => left)) + 1
       : tabRect.right >= Math.max(...tabRects.map(({ right }) => right)) - 1;
-    const edge = rtl ? (lastColumn ? listRect.left : tabRect.left - 2) : (lastColumn ? listRect.right - 2 : tabRect.right);
+    const edge = rtl ? (lastColumn ? listRect.left : tabRect.left - 2 * scale.x) : (lastColumn ? listRect.right - 2 * scale.x : tabRect.right);
     return {
-      left: edge - hostRect.left,
-      top: targetRect.top - hostRect.top,
+      left: (edge - hostRect.left) / scale.x,
+      top: (targetRect.top - hostRect.top) / scale.y,
       width: 2,
-      height: targetRect.height,
+      height: targetRect.height / scale.y,
       tab: selected.tab,
       label: selected.label,
     };
   }
   const lastLine = tabRect.bottom >= Math.max(...tabRects.map(({ bottom }) => bottom)) - 1;
   return {
-    left: targetRect.left - hostRect.left,
-    top: (lastLine ? listRect.bottom - 2 : tabRect.bottom) - hostRect.top,
-    width: targetRect.width,
+    left: (targetRect.left - hostRect.left) / scale.x,
+    top: ((lastLine ? listRect.bottom - 2 * scale.y : tabRect.bottom) - hostRect.top) / scale.y,
+    width: targetRect.width / scale.x,
     height: 2,
     tab: selected.tab,
     label: selected.label,
@@ -180,16 +181,17 @@ const TYPE_PROPERTIES = [
 function refreshForeground(foreground, list, host) {
   if (!foreground || !list || !host) return [];
   const hostRect = host.getBoundingClientRect();
+  const scale = layoutScale(host);
   const labels = Array.from(list.querySelectorAll('.muxui-tabs__tab-label'), (label) => {
     const rect = label.getBoundingClientRect();
     const tab = label.closest(TAB_SELECTOR);
     const style = getComputedStyle(label);
     return {
       label,
-      left: rect.left - hostRect.left,
-      top: rect.top - hostRect.top,
-      width: rect.width,
-      height: rect.height,
+      left: (rect.left - hostRect.left) / scale.x,
+      top: (rect.top - hostRect.top) / scale.y,
+      width: rect.width / scale.x,
+      height: rect.height / scale.y,
       type: Object.fromEntries(TYPE_PROPERTIES.filter((property) => style[property]).map((property) => [property, style[property]])),
       opacity: tab ? getComputedStyle(tab).opacity : '1',
     };
@@ -224,21 +226,23 @@ function revealDelta(viewport, tab, orientation) {
   const frame = viewport.getBoundingClientRect();
   const item = tab.getBoundingClientRect();
   const styles = getComputedStyle(viewport);
-  const inset = 4;
-  const before = (orientation === 'vertical' ? parseFloat(styles.scrollPaddingTop) : parseFloat(styles.scrollPaddingLeft)) || 0;
-  const after = (orientation === 'vertical' ? parseFloat(styles.scrollPaddingBottom) : parseFloat(styles.scrollPaddingRight)) || 0;
+  // The boxes shrink with a scaled ancestor, and the scroll offset and padding do not.
+  const scale = layoutScale(viewport)[orientation === 'vertical' ? 'y' : 'x'];
+  const inset = 4 * scale;
+  const before = ((orientation === 'vertical' ? parseFloat(styles.scrollPaddingTop) : parseFloat(styles.scrollPaddingLeft)) || 0) * scale;
+  const after = ((orientation === 'vertical' ? parseFloat(styles.scrollPaddingBottom) : parseFloat(styles.scrollPaddingRight)) || 0) * scale;
   if (orientation === 'vertical') {
-    return item.top < frame.top + before + inset
+    return (item.top < frame.top + before + inset
       ? item.top - frame.top - before - inset
       : item.bottom > frame.bottom - after - inset
         ? item.bottom - frame.bottom + after + inset
-        : 0;
+        : 0) / scale;
   }
-  return item.left < frame.left + before + inset
+  return (item.left < frame.left + before + inset
     ? item.left - frame.left - before - inset
     : item.right > frame.right - after - inset
       ? item.right - frame.right + after + inset
-      : 0;
+      : 0) / scale;
 }
 
 /**

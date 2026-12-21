@@ -1,6 +1,6 @@
 import React from 'react';
 import { animate } from 'motion/react';
-import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
+import { boxWithin, sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -20,17 +20,6 @@ function rowKey(row) {
 
 function rowLevel(row) {
   return Number(row.getAttribute('aria-level')) || 1;
-}
-
-function geometry(root, row) {
-  const rootRect = root.getBoundingClientRect();
-  const rowRect = row.getBoundingClientRect();
-  return {
-    left: rowRect.left - rootRect.left + root.scrollLeft - root.clientLeft,
-    top: rowRect.top - rootRect.top + root.scrollTop - root.clientTop,
-    width: rowRect.width,
-    height: rowRect.height,
-  };
 }
 
 function setGeometry(node, target) {
@@ -102,7 +91,7 @@ function makeExitPlaceholder(root, parent, rows, entries, nestedRuns, totalHeigh
     const entry = entries.get(rowKey(row));
     if (!entry) continue;
     const key = rowKey(row);
-    wrapper.appendChild(sanitizeSnapshot(row, entry.rect.height, entry.paddingInlineStart));
+    wrapper.appendChild(sanitizeSnapshot(row, entry.height, entry.paddingInlineStart));
     const nestedRun = nestedRuns.get(key);
     if (nestedRun) wrapper.appendChild(nestedRun.node.cloneNode(true));
   }
@@ -171,7 +160,7 @@ function observeTreeMotion(root) {
         index,
         level: rowLevel(row),
         expanded: row.getAttribute('aria-expanded') === 'true',
-        rect: geometry(root, row),
+        height: row.getBoundingClientRect().height,
         paddingInlineStart: view?.getComputedStyle(row).paddingInlineStart ?? '',
       });
     });
@@ -208,13 +197,13 @@ function observeTreeMotion(root) {
   const syncHover = (rows) => {
     const row = directHoveredRow(root, rows);
     const key = rowKey(row);
-    const target = row ? geometry(root, row) : null;
+    const target = boxWithin(root, row);
     if (!target) {
       settleHover(null);
       return;
     }
     if (key === hoverKey && sameGeometry(hoverTarget, target)) return;
-    const current = hover.hidden ? null : geometry(root, hover);
+    const current = hover.hidden ? null : boxWithin(root, hover);
     hoverKey = key;
     hoverTarget = target;
     if (!current || reduced) {
@@ -288,7 +277,7 @@ function observeTreeMotion(root) {
     const rowKeys = new Set(rows.map(rowKey));
     const nestedRuns = new Map([...exitRuns.entries()].filter(([key]) => rowKeys.has(key)));
     const nestedHeight = [...nestedRuns.values()].reduce((total, nestedRun) => total + nestedRun.node.getBoundingClientRect().height, 0);
-    const startHeight = rows.reduce((total, row) => total + (previousEntries.get(rowKey(row))?.rect.height ?? 0), nestedHeight);
+    const startHeight = rows.reduce((total, row) => total + (previousEntries.get(rowKey(row))?.height ?? 0), nestedHeight);
     const transition = resolvedMotionTransition(root, parent, 'interaction', 'interaction');
     if (!parent || !parentEntry || !firstEntry || !lastEntry || startHeight <= 0 || !transition || reduced) return;
 

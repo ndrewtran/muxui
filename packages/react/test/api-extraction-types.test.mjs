@@ -813,3 +813,13 @@ export declare const Thing: {
     assert.throws(() => read(text), (error) => error instanceof ApiExtractionError && pattern.test(error.message) && wrapperRule.test(error.message), label);
   }
 });
+
+test('a template literal type keeps its text and placeholders in order, and is no enum', () => {
+  const api = extract({ declarations: ownProps("  size?: ThingSize;", "export type ThingSize = 'sm' | `${number}${'px' | 'rem'}` | `var(${string})`;\n") });
+  assert.deepEqual(api.types.ThingSize.type.members, [
+    { kind: 'literal', value: 'sm' },
+    { kind: 'template', parts: [keyword('number'), { kind: 'union', members: [{ kind: 'literal', value: 'px' }, { kind: 'literal', value: 'rem' }] }] },
+    { kind: 'template', parts: [{ kind: 'literal', value: 'var(' }, keyword('string'), { kind: 'literal', value: ')' }] },
+  ]);
+  assert.equal(api.propDetails.size.enum, undefined);
+});

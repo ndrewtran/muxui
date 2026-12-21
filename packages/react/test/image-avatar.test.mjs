@@ -233,6 +233,31 @@ test('Avatar accepts fragments, treats unavailable sources as fallback, and reje
   );
 });
 
+test('Avatar takes a named size or any length, and keeps the caller\'s style', () => {
+  const root = (size, props) => avatarRoot(new JSDOM(renderToStaticMarkup(React.createElement(Avatar.Root, { size, ...props }))).window.document);
+  for (const size of ['sm', 'md', 'lg']) {
+    const named = root(size, { style: { margin: '4px' } });
+    assert.equal(named.dataset.muxuiSize, size);
+    assert.equal(named.className, `muxui-avatar muxui-avatar--${size}`);
+    assert.equal(named.getAttribute('style'), 'margin:4px');
+  }
+  for (const [size, length] of [
+    [96, '96px'], [24.5, '24.5px'], ['6rem', '6rem'], ['.5rem', '.5rem'], ['20cqi', '20cqi'], ['10dvh', '10dvh'], ['10svmin', '10svmin'], ['10lvi', '10lvi'],
+    ['var(--profile-avatar)', 'var(--profile-avatar)'], ['clamp(3.5rem, calc(1rem + 20vw), 6rem)', 'clamp(3.5rem, calc(1rem + 20vw), 6rem)'],
+  ]) {
+    const custom = root(size, { className: 'mine', style: { margin: '4px', '--mine': '1' } });
+    assert.equal(custom.dataset.muxuiSize, 'custom');
+    assert.equal(custom.className, 'muxui-avatar mine');
+    assert.equal(custom.getAttribute('style'), `margin:4px;--mine:1;--muxui-avatar-size:${length}`);
+  }
+  for (const size of [
+    'xl', '', ' ', '96', '50%', '2em', '3ch', '0px', '-4px', '0rem', '6 rem', '6REM', 0, -8, Number.NaN, Number.POSITIVE_INFINITY, null, ['md'], {},
+    'var()', 'var(--a', 'env(x)', 'var(--a); color: red; --b: var(--c)',
+  ]) {
+    assert.throws(() => root(size), { name: 'TypeError', message: /^Avatar size must be sm, md, lg, a number of pixels above 0, or a CSS length such as 96px, 6rem, var\(--size\) or clamp/u }, JSON.stringify(size));
+  }
+});
+
 test('Avatar keeps a decorative fallback out of the accessibility tree after an image error', async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' });
   const restore = installDom(dom);

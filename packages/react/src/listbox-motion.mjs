@@ -1,6 +1,6 @@
 import React from 'react';
 import { animate } from 'motion/react';
-import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
+import { boxWithin, sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -19,18 +19,6 @@ function selectedOption(root) {
 
 function optionKey(option) {
   return option?.getAttribute('data-key') ?? option?.id ?? option?.textContent?.trim() ?? null;
-}
-
-function geometry(root, node) {
-  if (!node) return null;
-  const rootRect = root.getBoundingClientRect();
-  const nodeRect = node.getBoundingClientRect();
-  return {
-    left: nodeRect.left - rootRect.left + root.scrollLeft - root.clientLeft,
-    top: nodeRect.top - rootRect.top + root.scrollTop - root.clientTop,
-    width: nodeRect.width,
-    height: nodeRect.height,
-  };
 }
 
 function setDestination(node, target) {
@@ -103,7 +91,7 @@ function observeListBoxSelection(root, selectionMode) {
     updateObservedOptions();
     const option = selectedOption(root);
     const nextKey = optionKey(option);
-    const target = geometry(root, option);
+    const target = boxWithin(root, option);
     if (!target) {
       currentKey = nextKey;
       settle(null);
@@ -119,7 +107,7 @@ function observeListBoxSelection(root, selectionMode) {
     if (nextKey === currentKey && sameGeometry(currentTarget, target)) return;
 
     const selectionChanged = nextKey !== currentKey;
-    const current = geometry(root, indicator);
+    const current = boxWithin(root, indicator);
     currentKey = nextKey;
     currentTarget = target;
     if (!selectionChanged || reduced) {
@@ -159,7 +147,7 @@ function observeListBoxSelection(root, selectionMode) {
       root.removeAttribute(READY_ATTRIBUTE);
       const option = selectedOption(root);
       currentKey = optionKey(option);
-      settle(geometry(root, option));
+      settle(boxWithin(root, option));
     } else {
       root.setAttribute(READY_ATTRIBUTE, 'true');
       scheduleSync();
@@ -198,9 +186,69 @@ function observeListBoxSelection(root, selectionMode) {
   };
 }
 
-export function ListBoxMotion({ children, selectionMode = 'single', rootRef }) {
+// The least scroll that brings an item into the scrollport on one axis, from how far each of its edges lies past the
+// scrollport's own. It is zero while the item is inside, or covers the whole scrollport.
+function nearestScroll(start, end) {
+  if (start > 0 && end > 0) return Math.min(start, end);
+  if (start < 0 && end < 0) return Math.max(start, end);
+  return 0;
+}
+
+// scrollIntoView would also scroll the list's ancestors, so this moves the list's own offsets, by the least that shows
+// `option` inside the scroll padding. The offsets are signed, so right to left needs nothing more.
+function scrollToOption(root, option) {
+  const style = getComputedStyle(root);
+  const padding = (side) => Number.parseFloat(style[`scrollPadding${side}`]) || 0;
+  const { left, top, width, height } = boxWithin(root, option);
+  const x = left - root.scrollLeft;
+  const y = top - root.scrollTop;
+  const byX = nearestScroll(x - padding('Left'), x + width - root.clientWidth + padding('Right'));
+  const byY = nearestScroll(y - padding('Top'), y + height - root.clientHeight + padding('Bottom'));
+  // jsdom, which measures everything as zero, has no scrollTo.
+  if (byX || byY) root.scrollTo({ left: root.scrollLeft + byX, top: root.scrollTop + byY, behavior: 'instant' });
+}
+
+/**
+ * Opens a scrolling list with its first selected item in view, once: as soon as the list has items and is displayed. A
+ * list scrolled by then stays where it is.
+ */
+function useInitialScroll(root, allSelected) {
+  const opened = React.useRef(false);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!root || opened.current) return undefined;
+    const open = () => {
+      if (!root.clientWidth && !root.clientHeight) return;
+      // React Aria's empty state is an option with no key.
+      if (!directOptions(root).some((option) => option.hasAttribute('data-key'))) return;
+      opened.current = true;
+      const option = allSelected || root.scrollTop !== 0 || root.scrollLeft !== 0 ? null : selectedOption(root);
+      if (option) scrollToOption(root, option);
+    };
+    open();
+    if (opened.current) return undefined;
+    // React Aria adds later items, and a hidden panel is shown, without rendering this component. Both observers run
+    // before the browser paints the change.
+    const retry = () => {
+      open();
+      if (opened.current) stop();
+    };
+    const mutationObserver = new MutationObserver(retry);
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(retry);
+    const stop = () => {
+      mutationObserver.disconnect();
+      resizeObserver?.disconnect();
+    };
+    mutationObserver.observe(root, { childList: true, subtree: true });
+    resizeObserver?.observe(root);
+    return stop;
+  }, [root, allSelected]);
+}
+
+export function ListBoxMotion({ children, selectionMode = 'single', allSelected = false, rootRef }) {
   const [root, setRootRef] = useRootRef(rootRef);
 
+  useInitialScroll(root, allSelected);
   useIsomorphicLayoutEffect(() => observeListBoxSelection(root, selectionMode), [root, selectionMode]);
 
   return React.cloneElement(children, { ref: setRootRef });

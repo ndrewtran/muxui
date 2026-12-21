@@ -70,7 +70,7 @@
               "md",
               "lg"
             ],
-            "description": "The circle's size, matching an Avatar of the same size."
+            "description": "The circle's size, matching an Avatar of the same named size."
           }
         },
         "eventDetails": {},
@@ -93,7 +93,7 @@
                 }
               ]
             },
-            "description": "The sizes of a Skeleton.Circle, the same as Avatar's."
+            "description": "The sizes of a Skeleton.Circle, the same as Avatar's named sizes."
           }
         }
       },

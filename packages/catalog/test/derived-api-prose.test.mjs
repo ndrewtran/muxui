@@ -90,8 +90,9 @@ const GUIDES = {
   'icon-button': { native: ['aria-label', 'aria-labelledby', 'type="button"', 'type="submit"'] },
   'select-native': { native: ['FormData.getAll', 'event.currentTarget.value', 'option', 'optgroup'] },
   image: { native: ['width', 'height'] },
-  // Avatar's block is Avatar.Root's; alt is Avatar.Image's native image attribute.
-  avatar: { native: ['alt', 'alt=""'] },
+  // Avatar's block is Avatar.Root's; alt is Avatar.Image's native image attribute, and clamp() is CSS. A size that takes
+  // any length has no finite values, so its type's description states the names.
+  avatar: { native: ['alt', 'alt=""', 'clamp()'], described: { AvatarSize: ['sm', 'md', 'lg', 'em'] } },
   badge: {},
   'tab-nav': { native: ['aria-label', 'aria-labelledby'] },
   message: { native: ['http', 'https'] },
@@ -221,7 +222,8 @@ const GUIDES = {
   // Sidebar's widths and its ground and edge are public custom properties, which no derived block records, as NumberField's
   // width is; the test after this one checks each is read in Sidebar's stylesheet.
   sidebar: { native: SIDEBAR_CUSTOM_PROPERTIES },
-  skeleton: {},
+  // style is the native attribute that sizes a circle for an avatar at a custom size.
+  skeleton: { native: ['style', 'style={{ width: 96, height: 96 }}'] },
   // The command and hook option fields belong to these declaration types, not the root block.
   'command-palette': { reference: { CommandPaletteCommand: ['subtitle', 'keywords'], UseCommandPaletteOptions: ['onError', 'close'] } },
 };

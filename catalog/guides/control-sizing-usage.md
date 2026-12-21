@@ -60,7 +60,7 @@ actions, and text-editor toolbar buttons are targets; their panels, grids, and
 content remain content-driven. The small-target exceptions above are explicit
 per-action exceptions and are not combined to claim target-size compliance.
 
-Activity, CodeBlock, DataDiff, Message, and PromptComposer have no size prop. Their buttons, DataDiff's selection checkboxes, and PromptComposer's input use the small (`sm`) target, and their roots and content stay content-driven. SelectNative takes the shared targets through its `size` prop; a number there passes to the native select's `size` attribute instead. An Avatar is not an interactive target: its three sizes read the shared size roles for its diameter. Image has no size axis and no interactive part. Text's `size` prop selects a typography step, not a control target.
+Activity, CodeBlock, DataDiff, Message, and PromptComposer have no size prop. Their buttons, DataDiff's selection checkboxes, and PromptComposer's input use the small (`sm`) target, and their roots and content stay content-driven. SelectNative takes the shared targets through its `size` prop; a number there passes to the native select's `size` attribute instead. An Avatar is not an interactive target: `sm`, `md` and `lg` read the shared size roles for its diameter, and any other size is a length of its own. Image has no size axis and no interactive part. Text's `size` prop selects a typography step, not a control target.
 
 `semantic.control.size-md` owns the default `md` target; `size-sm` and
 `size-lg` remain independent shared roles. `component.button.min-height`

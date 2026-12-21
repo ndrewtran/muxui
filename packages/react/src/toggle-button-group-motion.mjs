@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { observeHoverLayer } from './hover-layer-motion.mjs';
-import { applyCornerRadii, cornerRadii, insetRadius, observeAncestorAttributes, sameGeometry, useRootRef } from './motion-geometry.mjs';
+import { applyCornerRadii, boxWithin, cornerRadii, insetRadius, layoutScale, observeAncestorAttributes, sameGeometry, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
 const BUTTON_SELECTOR = '.muxui-toggle-button';
@@ -31,14 +31,10 @@ function buttonKey(button) {
 
 function geometry(root, button) {
   if (!root || !button) return null;
-  const rootRect = root.getBoundingClientRect();
-  const buttonRect = button.getBoundingClientRect();
-  if (!buttonRect.width || !buttonRect.height) return null;
+  const box = boxWithin(root, button);
+  if (!box.width || !box.height) return null;
   return {
-    left: buttonRect.left - rootRect.left + root.scrollLeft - root.clientLeft,
-    top: buttonRect.top - rootRect.top + root.scrollTop - root.clientTop,
-    width: buttonRect.width,
-    height: buttonRect.height,
+    ...box,
     // The fill takes the shape of the button it covers, so a consumer's rounded or spaced buttons need no fill override.
     radii: cornerRadii(button),
   };
@@ -110,9 +106,9 @@ function removeIds(node) {
 
 function refreshForeground(foreground, root) {
   const buttons = directButtons(root);
-  const rootRect = root.getBoundingClientRect();
+  const scale = layoutScale(root);
   foreground.replaceChildren(...buttons.map((button) => {
-    const rect = button.getBoundingClientRect();
+    const box = boxWithin(root, button, scale);
     const style = getComputedStyle(button);
     const copy = button.cloneNode(true);
     removeIds(copy);
@@ -131,10 +127,10 @@ function refreshForeground(foreground, root) {
     copy.setAttribute('aria-hidden', 'true');
     copy.setAttribute('inert', '');
     Object.assign(copy.style, {
-      left: `${rect.left - rootRect.left + root.scrollLeft - root.clientLeft}px`,
-      top: `${rect.top - rootRect.top + root.scrollTop - root.clientTop}px`,
-      width: `${rect.width}px`,
-      height: `${rect.height}px`,
+      left: `${box.left}px`,
+      top: `${box.top}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
       font: style.font,
       letterSpacing: style.letterSpacing,
       lineHeight: style.lineHeight,
@@ -465,33 +461,22 @@ function observeToggleButtonFocus(root) {
     const groupStyle = view.getComputedStyle(root);
     const style = view.getComputedStyle(button);
     const border = (from, side) => Number.parseFloat(from[`border${side}Width`]) || 0;
-    // Viewport pixels per layout pixel, which a scaled ancestor changes. The computed width is the group's own,
-    // unscaled and unrounded, where offsetWidth would round it.
-    const layoutSize = (axis, [start, end]) => {
-      const size = Number.parseFloat(groupStyle[axis]);
-      if (groupStyle.boxSizing === 'border-box') return size;
-      return size + [start, end].reduce((sum, side) => sum + border(groupStyle, side) + (Number.parseFloat(groupStyle[`padding${side}`]) || 0), 0);
-    };
-    // The computed size is serialized to a few decimals, so an unscaled group reads a hair off 1, which would tip a
-    // member edge that lies on half a pixel to the other side of its rounding. Such a scale is 1.
-    const scale = (painted, layout) => {
-      const ratio = painted / layout || 1;
-      return Math.abs(ratio - 1) < 0.001 ? 1 : ratio;
-    };
-    const scaleX = scale(group.width, layoutSize('width', ['Left', 'Right']));
-    const scaleY = scale(group.height, layoutSize('height', ['Top', 'Bottom']));
+    const { x: scaleX, y: scaleY } = layoutScale(root);
     // Boxes paint on whole device pixels, so the clip and the edge do too, or their edges would blur.
     const ratio = view.devicePixelRatio || 1;
     const snap = (value) => Math.round(value * ratio) / ratio;
     // The member's padding box, as insets from the group's border box, in layout pixels.
-    const inset = {
-      Top: (snap(rect.top + (border(style, 'Top') * scaleY)) - snap(group.top)) / scaleY,
-      Right: (snap(group.right) - snap(rect.right - (border(style, 'Right') * scaleX))) / scaleX,
-      Bottom: (snap(group.bottom) - snap(rect.bottom - (border(style, 'Bottom') * scaleY))) / scaleY,
-      Left: (snap(rect.left + (border(style, 'Left') * scaleX)) - snap(group.left)) / scaleX,
-    };
-    // A side on the group's clip is the layer's to draw; the edge draws the rest.
-    const onClip = Object.fromEntries(sides.map((side) => [side, Math.abs(inset[side] - border(groupStyle, side)) < 0.5]));
+    const insets = (at) => ({
+      Top: (at(rect.top + (border(style, 'Top') * scaleY)) - at(group.top)) / scaleY,
+      Right: (at(group.right) - at(rect.right - (border(style, 'Right') * scaleX))) / scaleX,
+      Bottom: (at(group.bottom) - at(rect.bottom - (border(style, 'Bottom') * scaleY))) / scaleY,
+      Left: (at(rect.left + (border(style, 'Left') * scaleX)) - at(group.left)) / scaleX,
+    });
+    const inset = insets(snap);
+    // A side on the group's clip is the layer's to draw; the edge draws the rest. The boxes decide it before they are
+    // snapped, since at a scale the snapping can move a side by more than half a layout pixel.
+    const unsnapped = insets((value) => value);
+    const onClip = Object.fromEntries(sides.map((side) => [side, Math.abs(unsnapped[side] - border(groupStyle, side)) < 0.5]));
     const boxWidth = (snap(group.right) - snap(group.left)) / scaleX;
     const boxHeight = (snap(group.bottom) - snap(group.top)) / scaleY;
     Object.assign(layer.style, {

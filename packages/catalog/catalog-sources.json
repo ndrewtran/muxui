@@ -1951,6 +1951,10 @@
     {
       "family": "example",
       "path": "catalog/components/list-box/examples/react/icon-picker.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/avatar/examples/react/profile-header.example.json"
     }
   ]
 }

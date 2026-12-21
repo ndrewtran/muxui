@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:avatar-profile-header-react",
+  "kind": "example",
+  "name": "Avatar profile header",
+  "summary": "A large avatar at a custom size that follows the viewport, beside a name and a handle.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:avatar#web.react",
+    "guidanceImpact": "normative",
+    "purposes": ["explanation", "validation"],
+    "preference": 2
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/avatar/examples/react/profile-header.tsx"
+}

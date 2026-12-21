@@ -34,7 +34,8 @@
       "slug": "avatar",
       "examples": [
         "catalog/components/avatar/examples/react/basic.tsx",
-        "catalog/components/avatar/examples/react/fallbacks.tsx"
+        "catalog/components/avatar/examples/react/fallbacks.tsx",
+        "catalog/components/avatar/examples/react/profile-header.tsx"
       ],
       "export": {
         "module": ".",

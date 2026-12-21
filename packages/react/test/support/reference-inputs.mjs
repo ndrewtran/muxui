@@ -30,6 +30,7 @@ export * from './shared.js';
 export * from './parts.js';
 export type Keywords = { s: string; n: number; b: boolean; big: bigint; sym: symbol; o: object; v: void; u: undefined; nu: null; ne: never; unk: unknown; a: any };
 export type Literals = 'a' | "b'c" | 1 | -2 | true | false | null;
+export type Templates = \`\${number}\${'px' | 'rem'}\` | \`var(\${string})\`;
 export type Nested = ('a' | 'b') | ('c' | ('d' | 'e'));
 export type Arrays = { list: string[]; ro: readonly string[]; fn: (() => void)[]; un: (string | number)[]; k: keyof Keywords };
 export type Tuples = [string, number?, ...boolean[]] | readonly [a: string, b?: number] | [first: string, ...rest: number[]];

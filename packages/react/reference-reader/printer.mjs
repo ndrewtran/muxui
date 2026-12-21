@@ -65,6 +65,7 @@ export function printType(type) {
   switch (type.kind) {
     case 'keyword': return type.name;
     case 'literal': return typeof type.value === 'string' ? quote(type.value) : String(type.value);
+    case 'template': return `\`${type.parts.map((part) => (part.kind === 'literal' ? part.value.replaceAll(/[\\`]|\$(?=\{)/gu, '\\$&') : `\${${printType(part)}}`)).join('')}\``;
     case 'reference': case 'host': return `${type.name}${printArguments(type.typeArguments)}`;
     case 'parameter': return type.name;
     case 'union': return type.members.map((member) => wrap(member, 3, printType(member))).join(' | ');
