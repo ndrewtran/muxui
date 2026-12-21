@@ -80,6 +80,8 @@ type ListBoxComponent = ForwardRefExoticComponent<ListBoxProps & RefAttributes<H
 
 const ListBoxContext = React.createContext({ disabled: false, iconOnly: false });
 
+const iconOnlyItemError = (id: string) => new TypeError(`ListBox with iconOnly requires an icon and a non-empty label for every item; item "${id}" lacks one.`);
+
 // Keep component creation and metadata local so unused motion can be removed.
 export const ListBox: ListBoxComponent = /*#__PURE__*/ (() => {
   const ListBox = React.forwardRef<HTMLDivElement, ListBoxProps>(function ListBoxRoot({ items, selectedIds, defaultSelectedIds, onSelectionChange, onAction, selectionMode = 'single', disallowEmptySelection = false, disabled = false, children, className, style, layout = 'stack', orientation = 'vertical', iconOnly = false, ...props }, ref) {
@@ -89,6 +91,11 @@ export const ListBox: ListBoxComponent = /*#__PURE__*/ (() => {
     // normalizeOptions takes no items as an empty list, so an omitted list has no default here to state.
     const normalized = normalizeOptions(items);
     const hasChildren = children !== undefined && children !== null;
+    // normalizeOptions names a record that has no label after its value or id, which would become an icon-only item's name.
+    if (iconOnly && !hasChildren) normalized.forEach(({ id }, index) => {
+      const source = items?.[index];
+      if (typeof source !== 'string' && rendersNothing((source?.label ?? source?.name) as ReactNode)) throw iconOnlyItemError(id);
+    });
     // Conditionals, not || on the owned disabled: extraction reads a fallback on an owned prop as an executed default.
     const disabledKeys = new Set(normalized.filter((item) => (disabled ? disabled : item.disabled)).map((item) => item.id));
     const actionProps = onAction ? {
@@ -129,9 +136,7 @@ export const ListBox: ListBoxComponent = /*#__PURE__*/ (() => {
     const itemElement = 'href' in props && props.href ? 'a' : 'div';
     // The icon leads the item and is decoration; only an item given one draws its box.
     const leadingIcon = optionIcon(icon, 'muxui-list-box__item-icon');
-    if (context.iconOnly && (rendersNothing(icon) || rendersNothing(children))) {
-      throw new TypeError(`ListBox with iconOnly requires an icon and a non-empty label for every item; item "${id}" lacks one.`);
-    }
+    if (context.iconOnly && (rendersNothing(icon) || rendersNothing(children))) throw iconOnlyItemError(id);
     // An icon-only list clips the label, so it stays the option's name.
     const label = context.iconOnly ? React.createElement('span', { className: 'muxui-list-box__item-label' }, children) : children;
     return React.createElement(AriaListBoxItem, {

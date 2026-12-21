@@ -222,7 +222,10 @@ test('an icon-only ListBox clips each label and requires an icon and a label on 
   const parts = /data-muxui-icon-only="true".*<span class="muxui-list-box__item-icon" aria-hidden="true"><svg[^>]*><\/svg><\/span><span class="muxui-list-box__item-label">Bell<\/span>/u;
   assert.match(renderToString(item({ icon }, 'Bell')), parts);
   assert.match(renderToString(h(ListBox, { 'aria-label': 'Icon', iconOnly: true, items: [{ id: 'bell', label: 'Bell', icon }] })), parts);
-  for (const element of [item({}, 'Bell'), item({ icon: false }, 'Bell'), item({ icon }), item({ icon }, ' '), h(ListBox, { 'aria-label': 'Icon', iconOnly: true, items: ['Bell'] })]) {
+  const data = (record) => h(ListBox, { 'aria-label': 'Icon', iconOnly: true, items: [record] });
+  // A record's id and value are not labels, so neither names an icon-only item.
+  const unlabelled = [{ id: 'bell', icon }, { id: 'bell', label: null, icon }, { id: 'bell', value: 'Bell', icon }];
+  for (const element of [item({}, 'Bell'), item({ icon: false }, 'Bell'), item({ icon }), item({ icon }, ' '), data('Bell'), ...unlabelled.map(data)]) {
     assert.throws(() => renderToString(element), { name: 'TypeError', message: /iconOnly requires an icon and a non-empty label for every item/u });
   }
   const labelled = renderToString(h(ListBox, { 'aria-label': 'Icon' }, h(ListBox.Item, { id: 'bell', icon }, 'Bell')));

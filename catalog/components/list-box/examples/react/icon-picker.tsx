@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { ListBox, Text, type MuxUISelection } from '@muxui/react';
 
-// A few Lucide icons as path data. An app passes its own icon components.
+// A few icons from Lucide as path data, under the ISC and MIT licences (notice: packages/react/licenses/lucide.ISC-MIT.txt).
+// An app passes its own icon components.
 const icons = [
   { id: 'none', label: 'No icon', path: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M4.929 4.929 19.07 19.071' },
   { id: 'bell', label: 'Bell', path: 'M10.268 21a2 2 0 0 0 3.464 0M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326' },

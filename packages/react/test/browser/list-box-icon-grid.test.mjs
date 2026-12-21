@@ -193,6 +193,46 @@ for (const engine of browserEngines()) {
         });
       });
 
+      for (const [props, forward, back, steps] of [
+        [{}, 'ArrowDown', 'ArrowUp', 4],
+        [{ iconOnly: false, layout: 'stack' }, 'ArrowDown', 'ArrowUp', 8],
+        [{ iconOnly: false, layout: 'stack', orientation: 'horizontal' }, 'ArrowRight', 'ArrowLeft', 8],
+        [{ orientation: 'horizontal' }, 'ArrowRight', 'ArrowLeft', 12],
+      ]) {
+        const label = JSON.stringify(props);
+        await t.test(`a focused item scrolls into view with room for its whole ring: ${label}`, () => within({ ...props, style: box }, async (tab) => {
+          // The scroll offset, and the least room left between the focused item's ring and the scrollport's edges.
+          const readRing = () => tab.evaluate(() => {
+            const list = document.querySelector('.muxui-list-box');
+            const item = document.activeElement;
+            const style = getComputedStyle(item);
+            const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+            const tile = item.getBoundingClientRect();
+            const rect = list.getBoundingClientRect();
+            const left = rect.left + list.clientLeft;
+            const top = rect.top + list.clientTop;
+            return {
+              name: item.textContent, ring, shown: style.outlineStyle, scrolled: list.scrollTop + list.scrollLeft,
+              room: Math.min(tile.left - left, tile.top - top, left + list.clientWidth - tile.right, top + list.clientHeight - tile.bottom) - ring,
+            };
+          });
+          await tab.keyboard.press('Tab');
+          await waitForFocus(tab, names[0]);
+          let furthest = 0;
+          for (const key of [...Array(steps).fill(forward), ...Array(steps).fill(back)]) {
+            const before = await tab.evaluate(() => document.activeElement.textContent);
+            await tab.keyboard.press(key);
+            await tab.waitForFunction((name) => document.activeElement?.matches('[role="option"][data-muxui-state-focus-visible]') && document.activeElement.textContent !== name, before);
+            await awaitFontsAndFrames(tab);
+            const { name, ring, shown, room, scrolled } = await readRing();
+            assert.deepEqual([ring, shown], [3, 'solid'], `${label}: ${name} draws its ring`);
+            assert.ok(room >= 0, `${label}: after ${key} the ring of ${name} is cut off by ${-room}px`);
+            furthest = Math.max(furthest, scrolled);
+          }
+          assert.ok(furthest > 0, `${label}: the focus went past the visible items`);
+        }));
+      }
+
       await t.test('disallowEmptySelection keeps the selected item on a press, a key and Escape, controlled or not', async () => {
         for (const controlled of [false, true]) {
           await within({ controlled, disallowEmptySelection: true, defaultSelectedIds: ['Calendar'], style: box }, async (tab) => {
@@ -220,6 +260,17 @@ for (const engine of browserEngines()) {
             assert.deepEqual(await tab.evaluate(() => window.changes), [[], ['Calendar'], []]);
           });
         }
+      });
+      await t.test('disallowEmptySelection keeps the last item of a multiple selection', async () => {
+        await within({ selectionMode: 'multiple', disallowEmptySelection: true, defaultSelectedIds: ['Bell', 'Calendar'], style: box }, async (tab) => {
+          await option(tab, 'Bell').click();
+          await waitForSelected(tab, 'Calendar');
+          await option(tab, 'Calendar').click();
+          await tab.keyboard.press('Escape');
+          await option(tab, 'Camera').click();
+          await tab.waitForFunction(() => window.changes.length > 1);
+          assert.deepEqual(await tab.evaluate(() => window.changes), [['Calendar'], ['Calendar', 'Camera']], 'neither the press nor Escape cleared Calendar');
+        });
       });
       assert.deepEqual(errors, []);
     } finally {
