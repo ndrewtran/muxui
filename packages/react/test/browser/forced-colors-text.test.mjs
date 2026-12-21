@@ -5,8 +5,8 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // Under forced colours Chromium forces the used text colour but resolves the computed -webkit-text-fill-color, which
 // contrast checkers such as axe read, against the cascaded one. Mux UI's text colour tokens name system colours there, so
 // on every visible text node the colour and the text fill are the same system colour, and the text keeps 4.5:1 on the fill
-// behind it: in either scheme, under a theme preset, and in a dark section nested in a light page. Runs in every engine
-// named by MUXUI_BROWSER_ENGINES (see harness.mjs) that can emulate forced colours.
+// behind it (the system's own Highlight pair aside): in either scheme, under a theme preset, and in a dark section nested
+// in a light page. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs) that can emulate forced colours.
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -95,7 +95,7 @@ function readText() {
     return color;
   };
   const system = new Set(['CanvasText', 'LinkText', 'GrayText', 'HighlightText', 'ButtonText', 'FieldText'].map(resolve));
-  const canvas = resolve('Canvas');
+  const [canvas, highlight, highlightText] = ['Canvas', 'Highlight', 'HighlightText'].map(resolve);
   // Colours are painted onto a 1px canvas so every computed form (rgba, color(), alpha) composites the same way.
   const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const paint = (colors) => {
@@ -134,7 +134,9 @@ function readText() {
     const text = paint([`rgb(${ground.join(',')})`, color]);
     const [light, dark] = [luminance(text), luminance(ground)].sort((a, b) => b - a);
     const ratio = (light + 0.05) / (dark + 0.05);
-    if (ratio < 4.5) failures.push(`${name}: ${color} on rgb(${ground.join(', ')}) is ${ratio.toFixed(2)}:1`);
+    // The Highlight pair's contrast is the system's: Firefox's default is under 3:1.
+    const highlighted = color === highlightText && ground.join() === paint([canvas, highlight]).join();
+    if (ratio < 4.5 && !highlighted) failures.push(`${name}: ${color} on rgb(${ground.join(', ')}) is ${ratio.toFixed(2)}:1`);
   }
   return { count, failures };
 }
