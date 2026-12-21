@@ -1,5 +1,5 @@
 import { createRef } from 'react';
-import { Menu, Sidebar } from '@muxui/react';
+import { Avatar, Menu, Sidebar } from '@muxui/react';
 
 const toggleRef = createRef<HTMLButtonElement>();
 const sectionRef = createRef<HTMLLIElement>();
@@ -95,6 +95,19 @@ const rows = (
   </Sidebar.Root>
 );
 void rows;
+// Rows with a picture of any element, and the Provider setting that lines the other labels up with them.
+const pictured = (
+  <Sidebar.Provider pictures>
+    <Sidebar.NavItem href="/atlas" picture={<Avatar.Root size="sm"><Avatar.Fallback>A</Avatar.Fallback></Avatar.Root>}>Atlas</Sidebar.NavItem>
+  </Sidebar.Provider>
+);
+void pictured;
+// @ts-expect-error A nested entry takes an icon, not a picture.
+const nestedPicture = <Sidebar.NavItem items={[{ label: 'Brief', href: '/brief', picture: <span /> }]}>Atlas</Sidebar.NavItem>;
+// @ts-expect-error The setting belongs to the Provider, which reaches the column and the drawer.
+const rootPictures = <Sidebar.Root aria-label="Workspace" pictures />;
+void nestedPicture;
+void rootPictures;
 // @ts-expect-error The landmark's name is a string.
 const wrongNavLabel = <Sidebar.NavList navLabel={<b>Workspace</b>} />;
 // @ts-expect-error The Section's expanded callback receives a boolean.

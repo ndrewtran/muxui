@@ -52,13 +52,15 @@
         "props": [
           "collapsed",
           "defaultCollapsed",
-          "shortcut"
+          "shortcut",
+          "pictures"
         ],
         "events": [
           "collapsedChange"
         ],
         "defaults": {
-          "defaultCollapsed": false
+          "defaultCollapsed": false,
+          "pictures": false
         },
         "propDetails": {
           "collapsed": {
@@ -81,6 +83,13 @@
             },
             "required": false,
             "description": "A key that toggles the rail with Cmd on macOS or Ctrl elsewhere; ignored while typing in a text field or editor."
+          },
+          "pictures": {
+            "type": {
+              "kind": "boolean"
+            },
+            "required": false,
+            "description": "Set it when rows show pictures: every top-level row's label then starts where a label beside a `picture` does, open,\nfolded and in the MobileTrigger's drawer, whether or not a row has a picture yet."
           }
         },
         "eventDetails": {
@@ -258,6 +267,7 @@
         "props": [
           "href",
           "icon",
+          "picture",
           "badge",
           "current",
           "items",
@@ -296,6 +306,14 @@
             },
             "required": false,
             "description": "An icon drawn before the label. Folded, an item without one keeps the first character of its label."
+          },
+          "picture": {
+            "type": {
+              "kind": "host",
+              "name": "React.ReactNode"
+            },
+            "required": false,
+            "description": "A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size=\"sm\"`. The row\nsets its size, 32px, or 24px in a compact Root, and scales a larger one down. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row."
           },
           "badge": {
             "type": {

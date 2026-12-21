@@ -65,7 +65,7 @@ const BOOLEAN_PROPS = new Set([
   'acceptDirectory', 'allowsMultiple', 'checked', 'collapsed', 'current', 'defaultChecked', 'defaultCollapsed',
   'defaultExpanded', 'defaultOpen', 'defaultSelected', 'disabled', 'dismissable',
   'expanded', 'external', 'invalid', 'indeterminate', 'open', 'pending', 'readOnly', 'required',
-  'showTextWhileLoading', 'lineNumbers', 'copyable', 'wrap', 'streaming', 'sourcesExpanded', 'defaultSourcesExpanded', 'multiple',
+  'showTextWhileLoading', 'lineNumbers', 'copyable', 'wrap', 'streaming', 'sourcesExpanded', 'defaultSourcesExpanded', 'multiple', 'pictures',
   'shouldCloseOnSelect', 'random', 'defaultRandom',
 ]);
 
@@ -1248,11 +1248,11 @@ function SidebarSpecimenIcon({ className }) {
 const SIDEBAR_SAMPLE_ITEMS = [{ href: '#now', label: 'Now' }, { href: '#next', label: 'Next' }, { href: '#later', label: 'Later' }];
 
 /**
- * The flat Sidebar props belong to different parts. Provider owns folding. Root owns hideBorder and density.
+ * The flat Sidebar props belong to different parts. Provider owns folding and pictures. Root owns hideBorder and density.
  * The first NavItem takes label, href, current, external, badge, and icon; the Roadmap group takes items and
  * its open state. Search takes placeholder, value, and onChange. AccountCard takes name, email, avatarSrc,
  * avatarAlt, and status, FeatureCard takes title, description, and dismissLabel, and MobileTrigger takes logo.
- * The first NavItem also takes action and className, and the Projects Section takes collapsible; the Section's open
+ * The first NavItem also takes action, className and a picture, which it draws instead of its icon, and the Projects Section takes collapsible; the Section's open
  * state shares its names with the Roadmap group, which takes them.
  * NavList takes navLabel. The specimen also draws a group break, a row action and the Footer; the Anatomy story adds one
  * named landmark of its own, since a canvas of several sidebars would repeat a landmark name.
@@ -1261,8 +1261,8 @@ const SIDEBAR_SAMPLE_ITEMS = [{ href: '#now', label: 'Now' }, { href: '#next', l
  * removes it here. Whatever is left in `root` is the aside's own: no part-owned arg may stay in it.
  */
 function SidebarPreview({
-  collapsed, defaultCollapsed, onCollapsedChange, shortcut,
-  label, href, current, external, badge, icon, action, className,
+  collapsed, defaultCollapsed, onCollapsedChange, shortcut, pictures,
+  label, href, current, external, badge, icon, picture, action, className,
   items, expanded, defaultExpanded, onExpandedChange, collapsible, navLabel,
   placeholder, value, onChange,
   name, email, avatarSrc, avatarAlt, status,
@@ -1273,14 +1273,14 @@ function SidebarPreview({
   const [dismissed, setDismissed] = React.useState(false);
   const Icon = typeof icon === 'function' ? icon : SidebarSpecimenIcon;
   const navigation = e(MuxUI.Sidebar.NavList, { navLabel },
-    e(MuxUI.Sidebar.NavItem, { href: fallback(href, '#overview'), icon: Icon, current, external, badge, action, className }, fallback(label, 'Overview')),
+    e(MuxUI.Sidebar.NavItem, { href: fallback(href, '#overview'), icon: picture ? undefined : Icon, picture, current, external, badge, action, className }, fallback(label, 'Overview')),
     e(MuxUI.Sidebar.NavItem, { icon: Icon, items: items ?? SIDEBAR_SAMPLE_ITEMS, expanded, defaultExpanded, onExpandedChange }, 'Roadmap'),
     e(MuxUI.Sidebar.NavDivider),
     e(MuxUI.Sidebar.Section, { label: 'Projects', collapsible },
       e(MuxUI.Sidebar.NavItem, { href: '#settings', icon: Icon, action: e(MuxUI.IconButton, { size: 'sm', 'aria-label': 'Pin Settings' }, e(SidebarSpecimenIcon)) }, 'Settings'),
     ),
   );
-  return e(MuxUI.Sidebar.Provider, { collapsed, defaultCollapsed, onCollapsedChange, shortcut },
+  return e(MuxUI.Sidebar.Provider, { collapsed, defaultCollapsed, onCollapsedChange, shortcut, pictures },
     e(MuxUI.Sidebar.Toggle),
     e(MuxUI.Sidebar.Root, root,
       e(MuxUI.Sidebar.Header, null, 'Field team'),
@@ -2454,9 +2454,9 @@ function AnatomyHarness({ record, args }) {
       e(MuxUI.ColorSlider, { label: 'Red', channel: 'red', defaultValue: '#ff0000' }),
       e(MuxUI.ColorSwatch, { color: '#ff0000' }))
     : record.family === 'Sidebar'
-      // One sidebar whose list is a named landmark: the nav part, once, so no landmark name repeats on the canvas.
+      // One sidebar whose list is a named landmark: the nav part, once, so no landmark name repeats on the canvas. Its row has the picture.
       ? e('div', { style: { blockSize: '6rem' } }, e(MuxUI.Sidebar.Root, { 'aria-label': 'Landmark specimen' },
-        e(MuxUI.Sidebar.NavList, { navLabel: 'Specimen navigation' }, e(MuxUI.Sidebar.NavItem, { href: '#specimen' }, 'Specimen'))))
+        e(MuxUI.Sidebar.NavList, { navLabel: 'Specimen navigation' }, e(MuxUI.Sidebar.NavItem, { href: '#specimen', picture: e(MuxUI.Avatar.Root, { size: 'sm' }, e(MuxUI.Avatar.Fallback, null, 'S')) }, 'Specimen'))))
       : record.family === 'Banner'
         // Only an inline Banner carries data-muxui-placement, and the matrix rows are page Banners.
         ? renderFamily('Banner', { ...anatomyArgs, placement: 'inline' })

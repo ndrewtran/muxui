@@ -230,6 +230,8 @@ const markupFlags = {
   current: '[aria-current="page"], [class*="--current"]',
   // Sidebar.Root marks itself folded.
   defaultCollapsed: '[data-muxui-collapsed]',
+  // Sidebar.Provider's setting marks Root.
+  pictures: '[data-muxui-sidebar-pictures]',
   // A Sidebar nav group is a native details element, open once expanded; a Section shows its items while open.
   defaultExpanded: 'details[open], .muxui-sidebar__section-items:not([hidden])',
   // A collapsible Sidebar Section's heading is a button.

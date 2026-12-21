@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:eb2783713d40390dc95b35f790b28497f0c467c3955eea3afd4e4906b96b00b9 -->
+<!-- @generated-content-sha256: sha256:d84df77c03632916216b45410409f923598c1ca7823b3e46d59a0094a605afee -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -241,7 +241,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Select | experimental | . | .muxui-select | label, description, errorMessage, items, value, defaultValue, open, defaultOpen, disabled, size, readOnly, required, invalid, name, placeholder, children, selectedContent, trigger, placement, offset, crossOffset, shouldFlip, containerPadding, modal; trigger: disabled; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items; option: id, textValue, disabled, icon |
 | SelectNative | experimental | . | .muxui-select-native | label, description, errorMessage, disabled, required, invalid, size |
 | Separator | experimental | . | .muxui-separator | orientation |
-| Sidebar | experimental | . | .muxui-sidebar | hideBorder, density; provider: collapsed, defaultCollapsed, shortcut; search: placeholder, value; nav-list: navLabel; section: label, collapsible, expanded, defaultExpanded; nav-item: href, icon, badge, current, items, external, expanded, defaultExpanded, action, className; nav-button: icon, label, current; account-card: name, email, avatarSrc, avatarAlt, status; account-menu: items; mobile-trigger: logo; feature-card: title, description, dismissLabel |
+| Sidebar | experimental | . | .muxui-sidebar | hideBorder, density; provider: collapsed, defaultCollapsed, shortcut, pictures; search: placeholder, value; nav-list: navLabel; section: label, collapsible, expanded, defaultExpanded; nav-item: href, icon, picture, badge, current, items, external, expanded, defaultExpanded, action, className; nav-button: icon, label, current; account-card: name, email, avatarSrc, avatarAlt, status; account-menu: items; mobile-trigger: logo; feature-card: title, description, dismissLabel |
 | Skeleton | experimental | . | .muxui-skeleton | label; line: width; circle: size; block: width, height, aspectRatio |
 | Slider | experimental | . | .muxui-slider | label, value, defaultValue, min, max, step, disabled, readOnly, orientation, name |
 | Switch | experimental | . | .muxui-switch | label, description, errorMessage, selected, defaultSelected, disabled, size, readOnly, required, invalid, name, value |

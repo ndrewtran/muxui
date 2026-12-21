@@ -44,6 +44,12 @@
               "type": "string",
               "doc": "A key that toggles the rail with Cmd on macOS or Ctrl elsewhere; ignored while typing in a text field or editor."
             },
+            {
+              "name": "pictures",
+              "optional": true,
+              "type": "boolean",
+              "doc": "Set it when rows show pictures: every top-level row's label then starts where a label beside a `picture` does, open,\nfolded and in the MobileTrigger's drawer, whether or not a row has a picture yet."
+            },
             { "name": "children", "optional": true, "type": "React.ReactNode" }
           ],
           "ref": null
@@ -274,6 +280,12 @@
               "type": "React.ComponentType<SidebarIconProps>",
               "refs": ["sidebar#SidebarIconProps"],
               "doc": "An icon drawn before the label. Folded, an item without one keeps the first character of its label."
+            },
+            {
+              "name": "picture",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size=\"sm\"`. The row\nsets its size, 32px, or 24px in a compact Root, and scales a larger one down. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row."
             },
             {
               "name": "badge",
@@ -939,7 +951,7 @@
       "id": "sidebar#SidebarNavItemOwnProps",
       "name": "SidebarNavItemOwnProps",
       "module": "sidebar",
-      "text": "type SidebarNavItemOwnProps = {\n  href?: string;\n  icon?: React.ComponentType<SidebarIconProps>;\n  badge?: React.ReactNode;\n  current?: boolean;\n  items?: SidebarNavEntry[];\n  external?: boolean;\n  expanded?: boolean;\n  defaultExpanded?: boolean;\n  onExpandedChange?: (expanded: boolean) => void;\n  action?: React.ReactNode;\n  className?: string;\n};",
+      "text": "type SidebarNavItemOwnProps = {\n  href?: string;\n  icon?: React.ComponentType<SidebarIconProps>;\n  picture?: React.ReactNode;\n  badge?: React.ReactNode;\n  current?: boolean;\n  items?: SidebarNavEntry[];\n  external?: boolean;\n  expanded?: boolean;\n  defaultExpanded?: boolean;\n  onExpandedChange?: (expanded: boolean) => void;\n  action?: React.ReactNode;\n  className?: string;\n};",
       "members": [
         {
           "name": "href",
@@ -953,6 +965,12 @@
           "type": "React.ComponentType<SidebarIconProps>",
           "refs": ["sidebar#SidebarIconProps"],
           "doc": "An icon drawn before the label. Folded, an item without one keeps the first character of its label."
+        },
+        {
+          "name": "picture",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size=\"sm\"`. The row\nsets its size, 32px, or 24px in a compact Root, and scales a larger one down. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row."
         },
         {
           "name": "badge",
@@ -1093,7 +1111,7 @@
       "id": "sidebar#SidebarProviderOwnProps",
       "name": "SidebarProviderOwnProps",
       "module": "sidebar",
-      "text": "type SidebarProviderOwnProps = {\n  collapsed?: boolean;\n  defaultCollapsed?: boolean;\n  onCollapsedChange?: (collapsed: boolean) => void;\n  shortcut?: string;\n};",
+      "text": "type SidebarProviderOwnProps = {\n  collapsed?: boolean;\n  defaultCollapsed?: boolean;\n  onCollapsedChange?: (collapsed: boolean) => void;\n  shortcut?: string;\n  pictures?: boolean;\n};",
       "members": [
         {
           "name": "collapsed",
@@ -1118,6 +1136,12 @@
           "optional": true,
           "type": "string",
           "doc": "A key that toggles the rail with Cmd on macOS or Ctrl elsewhere; ignored while typing in a text field or editor."
+        },
+        {
+          "name": "pictures",
+          "optional": true,
+          "type": "boolean",
+          "doc": "Set it when rows show pictures: every top-level row's label then starts where a label beside a `picture` does, open,\nfolded and in the MobileTrigger's drawer, whether or not a row has a picture yet."
         }
       ]
     },

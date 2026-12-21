@@ -2791,18 +2791,19 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 
-/* Border-box, so the control height is the row's own whatever box model the page sets. */
+/* Border-box, so the control height is the row's own whatever box model the page sets. Twice the control gap, 8px,
+   between the icon, the label and what trails it. */
 .muxui-sidebar__nav-link {
   display: flex;
   align-items: center;
-  gap: var(--muxui-semantic-layout-control-gap);
+  gap: calc(2 * var(--muxui-semantic-layout-control-gap));
   box-sizing: border-box;
   padding: var(--muxui-semantic-layout-inset-tiny) var(--muxui-semantic-layout-inset-small);
   min-block-size: var(--muxui-control-size-md);
   border-radius: var(--muxui-semantic-shape-navigation-radius);
   font-size: var(--muxui-semantic-typography-small-size);
   line-height: var(--muxui-semantic-typography-small-line-height);
-  font-weight: var(--muxui-semantic-typography-strong-font-weight);
+  font-weight: var(--muxui-semantic-typography-body-weight);
   color: var(--muxui-semantic-color-neutral-90);
   text-decoration: none;
   transition:
@@ -2811,6 +2812,12 @@ header.muxui-header-nav.muxui-header-nav--background {
   cursor: pointer;
   user-select: none;
   list-style: none;
+}
+
+/* A row with a picture is the large control height; the picture's own height takes the place of the block padding. */
+.muxui-sidebar__nav-link--picture {
+  padding-block: 0;
+  min-block-size: var(--muxui-control-size-lg);
 }
 
 .muxui-sidebar__nav-link:hover {
@@ -2866,6 +2873,36 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 
+/* A row's picture is centred on the icons' line, so it reaches past the 1.25rem icon by the overhang on each side. Nothing
+   here or on the row clips, so a ring drawn just outside the picture shows whole. */
+:is(.muxui-sidebar, .muxui-sidebar__mobile-dialog) {
+  --muxui-component-sidebar-picture-size: var(--muxui-control-size-sm);
+  --muxui-component-sidebar-picture-overhang: calc((var(--muxui-component-sidebar-picture-size) - 1.25rem) / 2);
+}
+
+.muxui-sidebar__nav-picture {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--muxui-component-sidebar-picture-size);
+  block-size: var(--muxui-component-sidebar-picture-size);
+  margin-inline-start: calc(-1 * var(--muxui-component-sidebar-picture-overhang));
+}
+
+/* The slot sizes the picture, so a larger one, such as a small Avatar in a compact row, stays inside it. */
+.muxui-sidebar__nav-picture > * {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: cover;
+}
+
+/* Provider's `pictures`: a top-level icon keeps its line and takes the overhang after it, so every label starts where a
+   label beside a picture does. Folded too, so nothing in a row moves as the rail folds. */
+[data-muxui-sidebar-pictures] .muxui-sidebar__nav-link:not(.muxui-sidebar__nav-child-link) > .muxui-sidebar__nav-icon {
+  margin-inline-end: var(--muxui-component-sidebar-picture-overhang);
+}
+
 /* Folded stand-in for a missing icon: the label's first character in the icon column, in the link's own text colour. */
 .muxui-sidebar__nav-mark {
   display: none;
@@ -2898,7 +2935,6 @@ header.muxui-header-nav.muxui-header-nav--background {
   margin-left: auto;
   font-size: var(--muxui-semantic-typography-tiny-size);
   line-height: var(--muxui-semantic-typography-tiny-line-height);
-  font-weight: var(--muxui-semantic-typography-control-weight);
   color: var(--muxui-semantic-color-neutral-70);
 }
 
@@ -2939,7 +2975,6 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-sidebar__nav-child-link {
-  font-weight: var(--muxui-semantic-typography-control-weight);
   font-size: var(--muxui-semantic-typography-tiny-size);
   line-height: var(--muxui-semantic-typography-tiny-line-height);
 }
@@ -2947,6 +2982,18 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 /* A group nested in a group indents less, so a category, a block, and its variants fit one column. */
 .muxui-sidebar__nav-children .muxui-sidebar__nav-children {
   padding-inline-start: var(--muxui-semantic-layout-inset-large);
+}
+
+/* Under a nested row with an icon, the indent is the 1rem icon and the row's 8px gap, so the rows inside start at their
+   parent's label. */
+.muxui-sidebar__nav-children :where(.muxui-sidebar__nav-row, summary):where(:has(.muxui-sidebar__nav-icon)) + .muxui-sidebar__nav-children {
+  padding-inline-start: calc(var(--muxui-semantic-layout-inset-large) + var(--muxui-semantic-layout-inset-tight));
+}
+
+/* Where a picture or Provider's `pictures` moves a top-level label along, the rows under it move with it. */
+:is(.muxui-sidebar__nav-row, summary):has(.muxui-sidebar__nav-picture) + .muxui-sidebar__nav-children,
+[data-muxui-sidebar-pictures] :is(.muxui-sidebar__nav-row, summary):not(.muxui-sidebar__nav-children *):has(.muxui-sidebar__nav-icon) + .muxui-sidebar__nav-children {
+  margin-inline-start: var(--muxui-component-sidebar-picture-overhang);
 }
 
 /* A collapsed link group keeps its children out of the layout, as a closed details does. */
@@ -3392,9 +3439,23 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   }
 
   /* A link keeps the LinkText the browser gives it, above the scoped light and dark palette rules. */
-  a.muxui-sidebar__nav-link:any-link,
-  a.muxui-sidebar__nav-link:any-link .muxui-sidebar__nav-badge {
+  a.muxui-sidebar__nav-link:any-link:not(.muxui-sidebar__nav-link--current),
+  a.muxui-sidebar__nav-link:any-link:not(.muxui-sidebar__nav-link--current) .muxui-sidebar__nav-badge {
     color: LinkText !important;
+  }
+
+  /* The current row is told apart by its fill, which forced colours remove, so it takes the Highlight pair with
+     the selected tab, in collections.css: that opts it out of forced colours and gives the content and Badge colours inside
+     it the same pair. Here the fill, the text and the row's own parts keep it above the scoped light and dark palette
+     rules, and the focus ring names a system colour, since nothing forces it. */
+  .muxui-sidebar__nav-link--current,
+  .muxui-sidebar__nav-link--current > :is(.muxui-sidebar__nav-icon, .muxui-sidebar__nav-badge, .muxui-sidebar__nav-external, .muxui-sidebar__nav-chevron) {
+    color: HighlightText !important;
+  }
+
+  .muxui-sidebar__nav-link--current {
+    outline-color: Highlight !important;
+    background: Highlight !important;
   }
 }
 
@@ -3455,6 +3516,11 @@ details[open] > summary .muxui-sidebar__nav-chevron,
    minimum target size. Placed before the folded rules so a folded rail wins ties. */
 .muxui-sidebar[data-muxui-sidebar-density='compact'] :is(.muxui-sidebar__nav-list, .muxui-sidebar__section-items, .muxui-sidebar__nav-children) {
   gap: 0;
+}
+
+/* A compact row's height less its padding: a 24px picture. */
+.muxui-sidebar[data-muxui-sidebar-density='compact'] {
+  --muxui-component-sidebar-picture-size: calc(var(--muxui-control-size-sm) - 2 * var(--muxui-semantic-layout-inset-tight));
 }
 
 .muxui-sidebar[data-muxui-sidebar-density='compact'] .muxui-sidebar__nav-link {
@@ -3891,7 +3957,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   /* The stand-in mark for a missing icon fades in over the icon column without pushing the label along. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-mark {
     display: flex;
-    margin-inline-end: calc(-1 * (1.25rem + var(--muxui-semantic-layout-control-gap)));
+    margin-inline-end: calc(-1 * (1.25rem + 2 * var(--muxui-semantic-layout-control-gap)));
     opacity: 0;
     visibility: hidden;
     transition:
