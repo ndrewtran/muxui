@@ -9,12 +9,12 @@ const entry = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ListBox } from '/src/collections.mjs';
-import { Popover } from '/src/overlays.ts';
+import { Dialog, Popover } from '/src/overlays.ts';
 
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 // The first "disabledCount" items are disabled.
-const { late = false, popover = false, disabledCount = 0, ...props } = JSON.parse(params.get('props'));
+const { late = false, overlay, disabledCount = 0, ...props } = JSON.parse(params.get('props'));
 const glyph = h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' }));
 const items = Array.from({ length: 100 }, (_, index) => ({ id: String(index + 1), label: 'Item ' + (index + 1), icon: glyph, disabled: index < disabledCount }));
 
@@ -35,10 +35,34 @@ requestAnimationFrame(function sample() {
   if (list?.querySelector('[role="option"]')) window.firstPaint = [list.scrollLeft, list.scrollTop];
   else requestAnimationFrame(sample);
 });
-createRoot(document.getElementById('root')).render(popover ? h(Popover, { 'aria-label': 'Picker', trigger: h('button', null, 'Open') }, h(List)) : h(List));
+
+// How far each edge of the selection layer is from the item it should be on.
+window.layerGaps = (item = document.querySelector('[role="option"][aria-selected="true"]')) => {
+  const a = item.getBoundingClientRect();
+  const b = document.querySelector('[data-muxui-list-box-selection]').getBoundingClientRect();
+  return { name: item.textContent, gaps: ['left', 'top', 'right', 'bottom'].map((key) => Math.abs(a[key] - b[key])) };
+};
+// In a Dialog, the scale the layer was first seen at, and where its slide starts if "next" is chosen then.
+if (overlay === 'Dialog') requestAnimationFrame(function sample() {
+  const layer = document.querySelector('[data-muxui-list-box-selection]');
+  if (!layer) return requestAnimationFrame(sample);
+  const list = layer.parentElement;
+  const scale = () => list.getBoundingClientRect().width / list.offsetWidth;
+  const next = params.get('next');
+  const from = list.querySelector('[aria-selected="true"]');
+  window.opening = { scale: scale() };
+  if (!next) return;
+  new MutationObserver((_, observer) => {
+    if (list.querySelector('[aria-selected="true"]') === from) return;
+    observer.disconnect();
+    window.opening.slide = { scale: scale(), ...window.layerGaps(from) };
+  }).observe(layer, { attributes: true, attributeFilter: ['style'] });
+  window.select(next);
+});
+createRoot(document.getElementById('root')).render(overlay ? h({ Dialog, Popover }[overlay], { 'aria-label': 'Picker', trigger: h('button', null, 'Open') }, h(List)) : h(List));
 `;
 
-// The list sits below the fold, unless it is in a Popover, so revealing its item by scrolling the page would show.
+// The list sits below the fold, unless an overlay holds it, so revealing its item by scrolling the page would show.
 const page = (url) => pageShell({
   attributes: `data-muxui-motion="${url.searchParams.get('motion')}"`,
   head: '<link rel="stylesheet" href="/generated/styles.css">',
@@ -75,14 +99,14 @@ for (const engine of browserEngines()) {
     try {
       browser = await launchBrowser(engine);
       const errors = [];
-      const within = async (props, run, { dir = 'ltr', motion = 'full', above = 1200 } = {}) => {
+      const within = async (props, run, { dir = 'ltr', motion = 'full', above = 1200, next } = {}) => {
         const tab = await browser.newPage({ viewport: { width: 800, height: 600 } });
         try {
           tab.setDefaultTimeout(10_000);
           tab.on('pageerror', (error) => errors.push(error.message));
           tab.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
-          await tab.goto(`${url}/list-box-initial-scroll.html?${new URLSearchParams({ dir, motion, above, props: JSON.stringify(props) })}`, { waitUntil: 'load' });
-          if (props.popover) await tab.getByRole('button', { name: 'Open' }).click();
+          await tab.goto(`${url}/list-box-initial-scroll.html?${new URLSearchParams({ dir, motion, above, ...(next && { next }), props: JSON.stringify(props) })}`, { waitUntil: 'load' });
+          if (props.overlay) await tab.getByRole('button', { name: 'Open' }).click();
           await tab.locator('.muxui-list-box').waitFor();
           if (!props.late) await tab.locator('[role="option"]').first().waitFor();
           await awaitFontsAndFrames(tab);
@@ -162,11 +186,28 @@ for (const engine of browserEngines()) {
         assertOpened(await tab.evaluate(measure), 'Item 77', 'bottom');
       }));
 
+      await t.test('the selection layer sits on the item in a Dialog, chosen before or while it scales up', async () => {
+        for (const next of [null, '70']) {
+          await within({ ...grid, overlay: 'Dialog', selectedIds: ['77'] }, async (tab) => {
+            await tab.waitForFunction(() => !document.querySelector('[role="dialog"]').closest('[style*="--muxui-modal-scale"]') && !document.querySelector('[data-muxui-list-box-selection]').getAnimations().length);
+            await awaitFontsAndFrames(tab);
+            const { settled, opening } = await tab.evaluate(() => ({ settled: window.layerGaps(), opening: window.opening }));
+            assert.ok(opening.scale < 1, 'the layer was first drawn while the Dialog scaled up');
+            assert.equal(settled.name, next ? 'Item 70' : 'Item 77');
+            assert.ok(settled.gaps.every((gap) => gap < 0.5), `${settled.name}, settled: ${settled.gaps}`);
+            if (next) {
+              assert.ok(opening.slide.scale < 1, 'the slide started while the Dialog scaled up');
+              assert.ok(opening.slide.gaps.every((gap) => gap < 0.5), `the slide starts on Item 77: ${opening.slide.gaps}`);
+            }
+          }, { above: 0, next });
+        }
+      });
+
       await t.test('focus moving into the list keeps the offset, by Tab in a Popover, by autoFocus and on return', async () => {
-        for (const props of [{ popover: true }, { autoFocus: true }]) {
+        for (const props of [{ overlay: 'Popover' }, { autoFocus: true }]) {
           await within({ ...grid, ...props, defaultSelectedIds: ['77'] }, async (tab) => {
             // A Popover takes the focus itself.
-            if (props.popover) await tab.keyboard.press('Tab');
+            if (props.overlay) await tab.keyboard.press('Tab');
             await tab.waitForFunction(() => document.activeElement?.textContent === 'Item 77');
             await awaitFontsAndFrames(tab);
             const { room, padding, offset, firstPaint } = await tab.evaluate(measure);

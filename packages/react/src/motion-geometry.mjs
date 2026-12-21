@@ -112,3 +112,28 @@ export function observeAncestorAttributes(elements, attributes, onChange) {
   }
   return () => observer.disconnect();
 }
+
+/**
+ * How far the transforms on `element` and its ancestors scale it, for turning a measured box back into CSS pixels. Read
+ * from the transforms, since a measured width over the rounded offsetWidth drifts by pixels across a long list.
+ */
+export function layoutScale(element) {
+  let x = 1;
+  let y = 1;
+  for (const node of collectAncestors(element)) {
+    const { scale, transform } = getComputedStyle(node);
+    if (scale && scale !== 'none') {
+      const [scaleX, scaleY = scaleX] = scale.split(' ').map(Number);
+      x *= scaleX;
+      y *= scaleY;
+    }
+    // Older jsdom releases, which a consumer's tests may run in, have no DOMMatrix.
+    if (transform && transform !== 'none' && typeof DOMMatrix !== 'undefined') {
+      const { a, b, c, d } = new DOMMatrix(transform);
+      x *= Math.hypot(a, b);
+      y *= Math.hypot(c, d);
+    }
+  }
+  // A box scaled to nothing measures as nothing at any scale.
+  return { x: x || 1, y: y || 1 };
+}

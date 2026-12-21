@@ -1,6 +1,6 @@
 import React from 'react';
 import { animate } from 'motion/react';
-import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
+import { layoutScale, sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -21,15 +21,18 @@ function optionKey(option) {
   return option?.getAttribute('data-key') ?? option?.id ?? option?.textContent?.trim() ?? null;
 }
 
+// The box of `node` in the root's scrolled content, in the root's own CSS pixels. A Dialog scales up as it opens, which
+// shrinks the measured boxes but not the borders and scroll offsets.
 function geometry(root, node) {
   if (!node) return null;
+  const scale = layoutScale(root);
   const rootRect = root.getBoundingClientRect();
   const nodeRect = node.getBoundingClientRect();
   return {
-    left: nodeRect.left - rootRect.left + root.scrollLeft - root.clientLeft,
-    top: nodeRect.top - rootRect.top + root.scrollTop - root.clientTop,
-    width: nodeRect.width,
-    height: nodeRect.height,
+    left: (nodeRect.left - rootRect.left) / scale.x + root.scrollLeft - root.clientLeft,
+    top: (nodeRect.top - rootRect.top) / scale.y + root.scrollTop - root.clientTop,
+    width: nodeRect.width / scale.x,
+    height: nodeRect.height / scale.y,
   };
 }
 
@@ -211,18 +214,13 @@ function nearestScroll(start, end) {
 function scrollToOption(root, option) {
   const style = getComputedStyle(root);
   const padding = (side) => Number.parseFloat(style[`scrollPadding${side}`]) || 0;
-  const rootRect = root.getBoundingClientRect();
-  const rect = option.getBoundingClientRect();
-  // A popup that scales in shrinks the boxes, but not the scroll offsets.
-  const scaleX = rootRect.width / root.offsetWidth || 1;
-  const scaleY = rootRect.height / root.offsetHeight || 1;
-  const x = (edge) => (edge - rootRect.left) / scaleX - root.clientLeft;
-  const y = (edge) => (edge - rootRect.top) / scaleY - root.clientTop;
-  root.scrollTo({
-    left: root.scrollLeft + nearestScroll(x(rect.left) - padding('Left'), x(rect.right) - root.clientWidth + padding('Right')),
-    top: root.scrollTop + nearestScroll(y(rect.top) - padding('Top'), y(rect.bottom) - root.clientHeight + padding('Bottom')),
-    behavior: 'instant',
-  });
+  const { left, top, width, height } = geometry(root, option);
+  const x = left - root.scrollLeft;
+  const y = top - root.scrollTop;
+  const byX = nearestScroll(x - padding('Left'), x + width - root.clientWidth + padding('Right'));
+  const byY = nearestScroll(y - padding('Top'), y + height - root.clientHeight + padding('Bottom'));
+  // jsdom, which measures everything as zero, has no scrollTo.
+  if (byX || byY) root.scrollTo({ left: root.scrollLeft + byX, top: root.scrollTop + byY, behavior: 'instant' });
 }
 
 /**
