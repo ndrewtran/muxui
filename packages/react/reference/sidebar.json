@@ -285,7 +285,7 @@
               "name": "picture",
               "optional": true,
               "type": "React.ReactNode",
-              "doc": "A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size=\"sm\"`: 32px, or 24px\nin a compact Root. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row."
+              "doc": "A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size=\"sm\"`. The row\nsets its size, 32px, or 24px in a compact Root, and scales a larger one down. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row."
             },
             {
               "name": "badge",
@@ -970,7 +970,7 @@
           "name": "picture",
           "optional": true,
           "type": "React.ReactNode",
-          "doc": "A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size=\"sm\"`: 32px, or 24px\nin a compact Root. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row."
+          "doc": "A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size=\"sm\"`. The row\nsets its size, 32px, or 24px in a compact Root, and scales a larger one down. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row."
         },
         {
           "name": "badge",

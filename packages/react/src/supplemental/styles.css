@@ -2890,6 +2890,12 @@ header.muxui-header-nav.muxui-header-nav--background {
   margin-inline-start: calc(-1 * var(--muxui-component-sidebar-picture-overhang));
 }
 
+/* The slot sizes the picture, so a larger one, such as a small Avatar in a compact row, stays inside it. */
+.muxui-sidebar__nav-picture > * {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+}
+
 /* Provider's `pictures`: a top-level icon keeps its line and takes the overhang after it, so every label starts where a
    label beside a picture does. Folded too, so nothing in a row moves as the rail folds. */
 [data-muxui-sidebar-pictures] .muxui-sidebar__nav-link:not(.muxui-sidebar__nav-child-link) > .muxui-sidebar__nav-icon {
@@ -3437,18 +3443,18 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     color: LinkText !important;
   }
 
-  /* The current row is told apart by its fill, which forced colours remove, so it takes the Highlight pair as a selected
-     tab does, its icon and badge included. It opts out of forced colours, whose Canvas plate behind text would hide the
-     label, so its focus ring names a system colour too. */
+  /* The current row is told apart by its fill, which forced colours remove, so it takes the Highlight pair with
+     the selected tab, in collections.css: that opts it out of forced colours and gives the content and Badge colours inside
+     it the same pair. Here the fill, the text and the row's own parts keep it above the scoped light and dark palette
+     rules, and the focus ring names a system colour, since nothing forces it. */
   .muxui-sidebar__nav-link--current,
-  .muxui-sidebar__nav-link--current > * {
+  .muxui-sidebar__nav-link--current > :is(.muxui-sidebar__nav-icon, .muxui-sidebar__nav-badge, .muxui-sidebar__nav-external, .muxui-sidebar__nav-chevron) {
     color: HighlightText !important;
   }
 
   .muxui-sidebar__nav-link--current {
     outline-color: Highlight !important;
     background: Highlight !important;
-    forced-color-adjust: none;
   }
 }
 

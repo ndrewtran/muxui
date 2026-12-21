@@ -19,9 +19,9 @@ This is a teaching preference, not a limit. Sidebar supports groups of any depth
 ## Pictures
 
 - Give a row a `picture` in place of its `icon` when people know the destination by how it looks, such as a team, a person or a project. Use an icon for everything else.
-- The picture is 32px, a small [Avatar](/components/avatar/), or 24px in a `compact` column. Its row is taller than the others.
+- Pass a small [Avatar](/components/avatar/) or an image. The row sets its size: 32px in a row taller than the others, or 24px in a `compact` column, where every row is the same height.
 - A picture is decorative: it is hidden from assistive technology, and the label names the row, folded too. Say anything else it shows, such as a pending state, in the label or the `badge`.
-- Set `pictures` on Provider when any row can have one. Every label then starts at the same place, in the column, the folded rail and the drawer, and stays there while the first picture is still to come. The Sidebar pictures example shows it.
+- Set `pictures` on Provider when any row can have one. The label of every top-level row with an icon or a picture then starts at the same place, in the column, the folded rail and the drawer, and stays there while the first picture is still to come. A row with neither keeps its own place, so give it an icon. The Sidebar pictures example shows it.
 - The setting reaches only parts inside the Provider, so wrap a column or drawer that does not fold in one too.
 
 ## Row actions and breaks

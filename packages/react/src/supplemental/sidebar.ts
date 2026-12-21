@@ -113,8 +113,8 @@ type SidebarNavItemOwnProps = {
   /** An icon drawn before the label. Folded, an item without one keeps the first character of its label. */
   icon?: ComponentType<SidebarIconProps>;
   /**
-   * A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size="sm"`: 32px, or 24px
-   * in a compact Root. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row.
+   * A decorative picture drawn before the label in place of `icon`, such as an `Avatar.Root` at `size="sm"`. The row
+   * sets its size, 32px, or 24px in a compact Root, and scales a larger one down. It is hidden from assistive technology, because the label names the row. Folded, it stands for the row.
    */
   picture?: ReactNode;
   /** A count or short mark shown after the label. */
@@ -326,7 +326,8 @@ function SidebarNavNode({ label, href, icon: Icon, picture, badge, current = fal
     if (open || !list || !list.contains((list.getRootNode() as Document | ShadowRoot).activeElement)) return;
     controlRef.current?.focus({ preventScroll: true });
   }, [open]);
-  const hasPicture = picture !== undefined && picture !== null && picture !== false;
+  // Only a top-level row takes a picture, and only one that renders something.
+  const hasPicture = !child && picture !== undefined && picture !== null && picture !== '' && typeof picture !== 'boolean';
   if (hasPicture && Icon) throw new Error('Sidebar.NavItem takes an icon or a picture, not both');
   // Folded, an item without an icon or a picture keeps a mark in the icon column: the first character of its label, or a dot if it has no text.
   const initial = child || Icon || hasPicture || !sidebar ? undefined : [...sidebarLabelText(label).trim()][0]?.toUpperCase() ?? '•';

@@ -408,6 +408,16 @@ test('a NavItem picture takes the place of its icon and its stand-in mark, and n
     }
   }
   assert.equal(renderToString(nav(h(Sidebar.NavItem, { href: '/atlas', icon: Icon, picture: null }, 'Atlas'))), renderToString(nav(h(Sidebar.NavItem, { href: '/atlas', icon: Icon }, 'Atlas'))), 'no picture leaves the icon');
+  // Nothing to draw is no picture: the row keeps its icon, or its stand-in mark, and an icon beside it is fine.
+  for (const empty of ['', true, false, null, undefined]) {
+    for (const icon of [Icon, undefined]) {
+      const row = (props) => renderToString(h(Sidebar.Provider, null, nav(h(Sidebar.NavItem, { href: '/atlas', icon, ...props }, 'Atlas'))));
+      assert.equal(row({ picture: empty }), row({}), `picture ${JSON.stringify(empty)} with ${icon ? 'an icon' : 'no icon'}`);
+    }
+  }
+  // A nested entry's type has no picture; one that arrives untyped is ignored.
+  const nested = (extra) => renderToString(nav(h(Sidebar.NavItem, { items: [{ href: '/atlas/brief', label: 'Brief', icon: Icon, ...extra }] }, 'Atlas')));
+  assert.equal(nested({ picture }), nested({}));
   assert.throws(() => renderToString(nav(h(Sidebar.NavItem, { href: '/atlas', icon: Icon, picture }, 'Atlas'))), /Sidebar\.NavItem takes an icon or a picture, not both/u);
 });
 

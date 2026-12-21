@@ -2052,12 +2052,14 @@
     display: none;
   }
 
-  /* The tab opts out of forced colours, and its label inherits that, so everything the selected-content remap above
-     covers is set to the Highlight pair here: the content and link colours are HighlightText, a soft Badge is
-     HighlightText with no fill, and a solid Badge, neutral or toned, inverts to a HighlightText fill with Highlight text.
-     The repeated attribute and the leading root class (0,7,0) tie the most specific hover, pressed and first-paint fill a
-     selected tab takes, and this comes later, so a hovered or pressed selected tab stays Highlight too. */
-  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected][data-muxui-state-selected][data-muxui-state-selected] {
+  /* A selected tab, and Sidebar's current row, which shares these rules. Each opts out of forced colours, and its label
+     inherits that, so everything the selected-content remap above covers is set to the Highlight pair here: the content
+     and link colours are HighlightText, a soft Badge is HighlightText with no fill, and a solid Badge, neutral or toned,
+     inverts to a HighlightText fill with Highlight text. The repeated attribute and the leading root class (0,7,0) tie the
+     most specific hover, pressed and first-paint fill a selected tab takes, and this comes later, so a hovered or pressed
+     selected tab stays Highlight too. Sidebar's own forced-colours rules answer the row's. */
+  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected][data-muxui-state-selected][data-muxui-state-selected],
+  .muxui-sidebar__nav-link.muxui-sidebar__nav-link--current {
     --muxui-semantic-content-strong: HighlightText;
     --muxui-semantic-content-default: HighlightText;
     --muxui-semantic-content-label: HighlightText;
@@ -2094,14 +2096,16 @@
     forced-color-adjust: none;
   }
 
-  /* Badge sets CanvasText in forced colours, which the Highlight fill would swallow, so inside the selected tab it takes
-     the Highlight pair its tokens now carry, with its edge in its text colour. */
-  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] .muxui-badge {
+  /* Badge sets CanvasText in forced colours, which the Highlight fill would swallow, so inside either it takes the
+     Highlight pair its tokens now carry, with its edge in its text colour. */
+  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] .muxui-badge,
+  .muxui-sidebar__nav-link.muxui-sidebar__nav-link--current .muxui-badge {
     border-color: currentColor;
     color: var(--muxui-badge-text);
   }
 
-  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] .muxui-badge[data-muxui-variant='solid'] {
+  .muxui-tabs .muxui-tabs__motion:not([data-muxui-tabs-variant='underline']) .muxui-tabs__tab[data-muxui-state-selected] .muxui-badge[data-muxui-variant='solid'],
+  .muxui-sidebar__nav-link.muxui-sidebar__nav-link--current .muxui-badge[data-muxui-variant='solid'] {
     color: var(--muxui-badge-solid-text);
   }
 

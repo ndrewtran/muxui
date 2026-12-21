@@ -6,32 +6,35 @@ import { warmUpServer } from './grid-list-probes.mjs';
 // Cross-engine proof for a Sidebar row's picture and Provider's `pictures` setting, in light and dark: a picture is
 // centred on the icons' line in a taller row, open, folded, in the drawer and in a compact Root; the setting lines every
 // top-level label up with the ones beside pictures, with or without a picture, and nested rows follow their parent's
-// label; nothing clips a ring drawn just outside a picture; and nothing in a row moves as the rail folds.
-// Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// label; the slot sizes whatever picture it is given; nothing clips a ring drawn just outside one; nothing in a row moves as
+// the rail folds; and under forced colours a Badge, muted text and a picture in the current row all read. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Avatar } from '/src/supplemental/avatar.ts';
+import { Badge } from '/src/supplemental/badge.ts';
 import { Sidebar } from '/src/supplemental/sidebar.ts';
 
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 const Icon = ({ className }) => h('svg', { className, viewBox: '0 0 24 24', 'aria-hidden': true }, h('rect', { x: 4, y: 4, width: 16, height: 16 }));
-const picture = (size, className) => h(Avatar.Root, { size, className }, h(Avatar.Fallback, null, 'C'));
+const picture = (className) => h(Avatar.Root, { size: 'sm', className }, h(Avatar.Fallback, null, 'C'));
+const image = h('img', { width: 64, height: 64, alt: '', src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64"/></svg>') });
 const item = (label, props) => h(Sidebar.NavItem, { key: label, href: '#' + label.toLowerCase(), ...props }, label);
 const items = (name) => [{ label: name + ' plan', href: '#' + name + '-plan' }, { label: name + ' notes', href: '#' + name + '-notes', icon: Icon, defaultExpanded: true, items: [{ label: name + ' draft', href: '#' + name + '-draft' }] }];
-// Icon rows and a row with neither, then picture rows: plain, ringed with a badge, a link group and a details group.
-const list = (name, { pictured = true, size = 'sm' } = {}) => h(React.Fragment, null,
+// Icon rows and a row with neither, then picture rows: plain, ringed with a badge, a link group, a details group and a 64px image.
+const list = (name, { pictured = true } = {}) => h(React.Fragment, null,
   h(Sidebar.NavList, { 'aria-label': name + ' pages' },
     item('Home', { icon: Icon, badge: '2' }),
     item('Plain'),
     item('Shelf', { icon: Icon, defaultExpanded: true, items: items('shelf') }),
     pictured && h(Sidebar.Section, { label: 'Teams', collapsible: true },
-      item('Ceramics', { picture: picture(size), current: true }),
-      item('Letterpress', { picture: picture(size, 'ringed'), badge: 'Invited' }),
-      item('Weaving', { picture: picture(size), defaultExpanded: true, items: items('weaving') }),
-      item('Dyeing', { href: undefined, picture: picture(size), defaultExpanded: true, items: items('dyeing') }))),
+      item('Ceramics', { picture: picture(), current: true }),
+      item('Letterpress', { picture: picture('ringed'), badge: 'Invited' }),
+      item('Weaving', { picture: picture(), defaultExpanded: true, items: items('weaving') }),
+      item('Dyeing', { href: undefined, picture: picture(), defaultExpanded: true, items: items('dyeing') }),
+      item('Glass', { picture: image }))),
   h(Sidebar.Footer, null, h(Sidebar.NavList, null, item('Help', { icon: Icon }))));
 const root = (name, options, props) => h(Sidebar.Root, { 'aria-label': name, ...props }, list(name, options));
 const views = {
@@ -40,10 +43,16 @@ const views = {
       h(Sidebar.Provider, { pictures: true }, root('on')),
       h(Sidebar.Provider, { pictures: true }, root('on-empty', { pictured: false })),
       h(Sidebar.Provider, null, root('off')),
-      h(Sidebar.Provider, { pictures: true }, root('compact', { size: 24 }, { density: 'compact' })),
+      h(Sidebar.Provider, { pictures: true }, root('compact', {}, { density: 'compact' })),
       h(Sidebar.Provider, { pictures: true, collapsed: true }, root('rail')),
-      h(Sidebar.Provider, { pictures: true, collapsed: true }, root('rail-compact', { size: 24 }, { density: 'compact' }))),
+      h(Sidebar.Provider, { pictures: true, collapsed: true }, root('rail-compact', {}, { density: 'compact' }))),
     h(Sidebar.Provider, { pictures: true }, h(Sidebar.MobileTrigger, null, list('drawer')))),
+  // Current rows holding text with colours of its own; \`data-reads\` names the pair each should read in.
+  forced: () => h(Sidebar.Root, { 'aria-label': 'forced' }, h(Sidebar.NavList, { 'aria-label': 'forced pages' },
+    ...['neutral', 'success'].flatMap((tone) => ['soft', 'solid'].map((variant) => item(tone + ' ' + variant, { icon: Icon, current: true, badge: h('span', { 'data-reads': variant }, h(Badge, { tone, variant }, 'New')) }))),
+    h(Sidebar.NavItem, { href: '#muted', current: true }, h('span', null, 'Archive ', h('span', { 'data-reads': 'soft', style: { color: 'var(--muxui-semantic-content-muted)' } }, 'read only'))),
+    h(Sidebar.NavItem, { href: '#picture', current: true, picture: h('span', { 'data-reads': 'picture', style: { display: 'contents' } }, picture()) }, 'Ceramics'),
+    h(Sidebar.NavItem, { current: true, defaultExpanded: true, items: [{ href: '#child', current: true, label: h(Badge, { variant: 'solid' }, h('span', { 'data-reads': 'solid' }, 'Beta')) }] }, 'Group'))),
   fold: () => h(Sidebar.Provider, { pictures: true }, h(Sidebar.Toggle), h('div', { className: 'rails' }, root('fold'))),
 };
 createRoot(document.getElementById('root')).render(views[params.get('view')]());
@@ -97,6 +106,45 @@ function ringMetrics(selector) {
 }
 
 /**
+ * Every text in the current rows under forced colours: its colour, the fill it is painted on, their contrast, and whether
+ * the two are the system's own Highlight pair, whose contrast is the system's. Runs in the page.
+ */
+function forcedText() {
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const paint = (...colors) => {
+    context.clearRect(0, 0, 1, 1);
+    for (const color of colors) { context.fillStyle = color; context.fillRect(0, 0, 1, 1); }
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  };
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.forcedColorAdjust = 'none';
+  const system = (name) => { probe.style.color = name; return getComputedStyle(probe).color; };
+  const [canvas, canvasText, highlight, highlightText] = ['Canvas', 'CanvasText', 'Highlight', 'HighlightText'].map(system);
+  probe.remove();
+  const pairs = { soft: [highlightText, paint(canvas, highlight)], solid: [highlight, paint(canvas, highlight, highlightText)], picture: [canvasText, paint(canvas)] };
+  const luminance = (rgb) => rgb.map((value) => value / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+  const texts = [];
+  const walker = document.createTreeWalker(document.querySelector('aside'), NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const { parentElement } = node;
+    if (!parentElement.closest('.muxui-sidebar__nav-link--current')) continue;
+    const fills = [];
+    for (let element = parentElement; element; element = element.parentElement) fills.unshift(getComputedStyle(element).backgroundColor);
+    const { color } = getComputedStyle(parentElement);
+    const ground = paint(canvas, ...fills);
+    const [high, low] = [luminance(paint(canvas, ...fills, color)), luminance(ground)].sort((a, b) => b - a);
+    const expected = parentElement.closest('[data-reads]')?.dataset.reads ?? 'soft';
+    texts.push({
+      text: `${node.data} (${expected}) in ${parentElement.closest('.muxui-sidebar__nav-link').textContent}`,
+      color, ground: ground.join(), ratio: Math.round(((high + 0.05) / (low + 0.05)) * 100) / 100,
+      expected: `${pairs[expected][0]} on ${pairs[expected][1].join()}`,
+      highlightPair: ['soft', 'solid'].some((pair) => color === pairs[pair][0] && ground.join() === pairs[pair][1].join()),
+    });
+  }
+  return texts;
+}
+
+/**
  * Folds or unfolds Root and, each frame until it holds its final width, records every top-level row's height, its icon's
  * or picture's place from the row's start, and its label's for as long as the label shows. Runs in the page.
  */
@@ -129,7 +177,7 @@ async function sampleFold() {
 for (const engine of browserEngines()) {
   test(`Sidebar pictures sit on the icons' line and every label lines up with them in ${engine}`, { timeout: 120_000 }, async () => {
     const { url, close } = await startServer({
-      entries: ['src/supplemental/sidebar.ts', 'src/supplemental/avatar.ts'],
+      entries: ['src/supplemental/sidebar.ts', 'src/supplemental/avatar.ts', 'src/supplemental/badge.ts'],
       pages: { '/sidebar-pictures.html': page },
       modules: { '/sidebar-pictures-entry.mjs': entry },
     });
@@ -147,7 +195,7 @@ for (const engine of browserEngines()) {
         return tab;
       };
       const ringed = ['Letterpress'];
-      const pictured = ['Ceramics', ...ringed, 'Weaving', 'Dyeing'];
+      const pictured = ['Ceramics', ...ringed, 'Weaving', 'Dyeing', 'Glass'];
       const icons = ['Home', 'Shelf', 'Help'];
 
       for (const scheme of ['light', 'dark']) {
@@ -205,6 +253,25 @@ for (const engine of browserEngines()) {
           if (!name.startsWith('rail')) near(label, 6, `${name}: the ring stays clear of the label`);
           assert.deepEqual(clipping.filter(({ inRow, room }) => inRow || room < 0), [], `${engine} ${scheme} ${name}: nothing clips the ring`);
           assert.ok(clipping.length > 0, `${engine} ${scheme} ${name}: the boxes that do clip were checked`);
+        }
+        await tab.close();
+      }
+
+      // Under forced colours the current row's fill is Highlight, and everything in it that brings a colour of its own reads
+      // there: a soft Badge and muted text in HighlightText, a solid Badge inverted, a picture on its own Canvas disc.
+      // WebKit has no forced-colors mode.
+      for (const scheme of engine === 'webkit' ? [] : ['light', 'dark']) {
+        const tab = await open(`view=forced&scheme=${scheme}`, { reducedMotion: 'reduce', forcedColors: 'active', colorScheme: scheme });
+        for (const hovered of [false, true]) {
+          if (hovered) await tab.locator('a[href="#neutral solid"]').hover();
+          const texts = await tab.evaluate(forcedText);
+          if (process.env.SIDEBAR_FORCED_PRINT) console.log(engine, scheme, hovered, JSON.stringify(texts, null, 1));
+          assert.equal(texts.length, 14, `${engine} ${scheme}: every text in the current rows was read`);
+          for (const { text, color, ground, ratio, expected, highlightPair } of texts) {
+            const where = `${engine} ${scheme}${hovered ? ', a row hovered' : ''}: ${text}`;
+            assert.equal(`${color} on ${ground}`, expected, where);
+            assert.ok(ratio >= 4.5 || highlightPair, `${where} reads ${ratio}:1`);
+          }
         }
         await tab.close();
       }
