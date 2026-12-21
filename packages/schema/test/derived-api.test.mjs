@@ -158,6 +158,21 @@ test('never is only an optional object member\'s type, a member that must be abs
   rejects(() => validateDerivedApi(absent({ kind: 'record', value: { kind: 'never' }, readonly: true })), /rows\/type\/value never is only/u);
 });
 
+test('a template literal type holds text, string, number, and unions of text', () => {
+  const sized = (...parts) => {
+    const document = derived();
+    document.api.props.push('width');
+    document.api.propDetails.width = { type: { kind: 'template', parts }, required: false };
+    return document;
+  };
+  const text = (value) => ({ kind: 'literal', value });
+  validateDerivedApi(sized({ kind: 'number' }, { kind: 'union', members: [text('px'), text('rem')] }));
+  validateDerivedApi(sized(text('var('), { kind: 'string' }, text(')')));
+  for (const parts of [[], [{ kind: 'boolean' }], [text(1)], [{ kind: 'reference', name: 'Unit' }], [{ kind: 'union', members: [text('px'), { kind: 'string' }] }]]) {
+    rejects(() => validateDerivedApi(sized(...parts)), /width\/type/u);
+  }
+});
+
 test('a record holds caller-keyed values, and the names its values reach are defined', () => {
   const document = derived();
   document.api.props.push('values');

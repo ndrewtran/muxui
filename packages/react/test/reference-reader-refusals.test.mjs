@@ -138,7 +138,7 @@ const REFUSED = [
   ['merged interface declarations', 'MERGED', 'export interface M { a: string }\nexport interface M { b: string }'],
   ['a conditional type', 'UNSUPPORTED', 'export type C<T> = T extends string ? 1 : 2;'],
   ['an infer type', 'UNSUPPORTED', 'export type I<T> = T extends Array<infer U> ? U : never;'],
-  ['a template literal type', 'UNSUPPORTED', 'export type T = `a${string}`;'],
+  ['a template literal type with a boolean placeholder', 'UNSUPPORTED', 'export type T = `a${boolean}`;'],
   ['a bigint literal type', 'UNSUPPORTED', 'export type B = 1n;'],
   ['an enum', 'UNSUPPORTED', 'export declare enum E { A }'],
   ['a class', 'UNSUPPORTED', 'export declare class K {}'],
@@ -207,6 +207,7 @@ test('the printer parenthesizes exactly what the grammar needs', () => {
   assert.equal(printType({ kind: 'keyof', type: union }), 'keyof (string | number)');
   assert.equal(printType({ kind: 'readonly', type: { kind: 'array', element: keyword('string') } }), 'readonly string[]');
   assert.equal(printType({ kind: 'indexed', object: union, index: { kind: 'literal', value: 0 } }), '(string | number)[0]');
+  assert.equal(printType({ kind: 'template', parts: [{ kind: 'literal', value: '`${' }, keyword('number')] }), '`\\`\\${${number}`');
   assert.equal(printType({ kind: 'object', members: [] }), '{}');
 });
 

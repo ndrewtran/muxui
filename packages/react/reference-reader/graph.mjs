@@ -10,12 +10,13 @@
  * `values`. Each is a plain JSON tree (see `TypeNode`). Nothing here depends on the compiler host, the
  * absolute location of the files, or the order the host happens to enumerate anything in.
  *
- * Anything the reader has no exact reading of fails with a named `ReferenceReadError`: a conditional or
- * template type, an overload, a merged declaration, a name that resolves outside the package, React and
+ * Anything the reader has no exact reading of fails with a named `ReferenceReadError`: a conditional
+ * type, an overload, a merged declaration, a name that resolves outside the package, React and
  * the default library. It is never read as opaque text.
  *
  * @typedef {{ kind: 'keyword', name: string }
  *   | { kind: 'literal', value: string | number | boolean | null }
+ *   | { kind: 'template', parts: TypeNode[] }
  *   | { kind: 'reference', id: string, name: string, typeArguments?: TypeNode[] }
  *   | { kind: 'parameter', name: string }
  *   | { kind: 'host', name: string, origin: 'react' | 'library', typeArguments?: TypeNode[] }
@@ -289,6 +290,19 @@ export function readGraph(session, entries) {
         const literal = session.literalOf(node.literal);
         if (literal === undefined) throw unsupported(chain, `a ${kindName(node.literal)} literal type`);
         return { kind: 'literal', value: literal.value };
+      }
+      case 'TemplateLiteralType': {
+        const text = (value) => (value === '' ? [] : [{ kind: 'literal', value }]);
+        const isText = (type) => type.kind === 'literal' && typeof type.value === 'string';
+        return {
+          kind: 'template',
+          parts: [...text(node.head.text), ...node.templateSpans.flatMap((span) => {
+            const type = readType(span.type, chain);
+            const plain = (type.kind === 'keyword' && ['string', 'number'].includes(type.name)) || isText(type) || (type.kind === 'union' && type.members.every(isText));
+            if (!plain) throw unsupported(chain, 'a template literal type whose placeholder is not string, number or a union of string literals');
+            return [type, ...text(span.literal.text)];
+          })],
+        };
       }
       case 'TypeReference': return readReference(node.typeName, node.typeArguments, chain);
       case 'UnionType': return { kind: 'union', members: flatten('union', node.types.map((member) => readType(member, chain))) };

@@ -43,6 +43,7 @@ function treeOf(type) {
     case 'string': case 'number': case 'boolean': case 'void': case 'undefined': case 'never': case 'unknown': return { kind: 'keyword', name: type.kind };
     case 'null': return { kind: 'literal', value: null };
     case 'literal': return { kind: 'literal', value: type.value };
+    case 'template': return { kind: 'template', parts: type.parts.map(treeOf) };
     case 'reference': return { kind: 'reference', id: type.name, name: type.name };
     case 'host': return { kind: 'host', name: type.name, typeArguments: type.typeArguments?.map(treeOf) };
     case 'union': return { kind: 'union', members: type.members.map(treeOf) };

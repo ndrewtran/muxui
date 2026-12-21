@@ -110,7 +110,7 @@ test('every construct outside the grammar fails with the component, prop, and re
     ["  bad?: string extends number ? 'a' : 'b';", '', /Thing\.bad: a conditional type is not in the grammar/u],
     ["  bad?: { [K in 'a' | 'b']: string };", '', /Thing\.bad: a mapped type is not in the grammar/u],
     ["  bad?: ThingEvent['type'];", event, /Thing\.bad: an indexed access type is not in the grammar/u],
-    ["  bad?: `size-${'sm' | 'md'}`;", '', /Thing\.bad: a template literal type is not in the grammar/u],
+    ['  bad?: `size-${boolean}`;', '', /Thing\.bad: a template literal type with a boolean placeholder is not in the grammar/u],
     ['  bad?: typeof value;', 'export declare const value: string;\n', /Thing\.bad: a typeof type is not in the grammar/u],
     ['  bad?: Mode;', 'export declare enum Mode { A = 0, B = 1 }\n', /Thing\.bad -> Mode: Mode is an enum/u],
     ['  bad?: { id: string } & { name: string };', '', /Thing\.bad: an intersection type is not in the grammar/u],

@@ -938,6 +938,20 @@ function declarationReader({ project, declarationRoot, allowed, binders = new Ma
     throw new ApiExtractionError(chain, 'only string, number, and boolean literals are in the grammar');
   }
 
+  /** A template literal type, as its text and placeholders in order. A placeholder is string, number, or a union of string literals. */
+  function templateOf(node, chain) {
+    const text = (value) => (value === '' ? [] : [{ kind: 'literal', value }]);
+    const isText = (type) => type.kind === 'literal' && typeof type.value === 'string';
+    const parts = [...text(node.head.text), ...node.templateSpans.flatMap((span) => {
+      const type = typeOf(span.type, chain);
+      if (!['string', 'number'].includes(type.kind) && !isText(type) && !(type.kind === 'union' && type.members.every(isText))) {
+        throw new ApiExtractionError(chain, `a template literal type with a ${type.kind} placeholder is not in the grammar; a placeholder is string, number, or a union of string literals`);
+      }
+      return [type, ...text(span.literal.text)];
+    })];
+    return { kind: 'template', parts };
+  }
+
   function functionOf(node, chain) {
     if (node.typeParameters?.length) throw new ApiExtractionError(chain, 'a generic function is not in the grammar');
     const parameters = node.parameters.map((parameter) => {
@@ -1107,6 +1121,7 @@ function declarationReader({ project, declarationRoot, allowed, binders = new Ma
     if (KEYWORDS.has(node.kind)) return { kind: KEYWORDS.get(node.kind) };
     switch (node.kind) {
       case SyntaxKind.LiteralType: return literalOf(node, chain);
+      case SyntaxKind.TemplateLiteralType: return templateOf(node, chain);
       // Members keep their source order; the checker's own union order is not used.
       case SyntaxKind.UnionType: return { kind: 'union', members: node.types.map((member) => typeOf(member, chain)) };
       case SyntaxKind.ParenthesizedType: return typeOf(node.type, chain);

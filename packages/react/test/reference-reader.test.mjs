@@ -21,6 +21,7 @@ function conformanceModel(host) {
 test('every type construct prints as the declaration wrote it, in the order it wrote it', () => {
   const text = printed(read(CONFORMANCE));
   assert.equal(text.Literals, "type Literals = 'a' | 'b\\'c' | 1 | -2 | true | false | null;");
+  assert.equal(text.Templates, "type Templates = `${number}${'px' | 'rem'}` | `var(${string})`;");
   assert.equal(text.Nested, "type Nested = 'a' | 'b' | 'c' | 'd' | 'e';");
   assert.equal(text.Tuples, 'type Tuples = [string, number?, ...boolean[]] | readonly [a: string, b?: number] | [first: string, ...rest: number[]];');
   assert.equal(text.Indexed, "type Indexed = Keywords['s'] | Keywords['n'];");
