@@ -2791,11 +2791,12 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 
-/* Border-box, so the control height is the row's own whatever box model the page sets. */
+/* Border-box, so the control height is the row's own whatever box model the page sets. Twice the control gap, 8px,
+   between the icon, the label and what trails it. */
 .muxui-sidebar__nav-link {
   display: flex;
   align-items: center;
-  gap: var(--muxui-semantic-layout-control-gap);
+  gap: calc(2 * var(--muxui-semantic-layout-control-gap));
   box-sizing: border-box;
   padding: var(--muxui-semantic-layout-inset-tiny) var(--muxui-semantic-layout-inset-small);
   min-block-size: var(--muxui-control-size-md);
@@ -2947,6 +2948,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 /* A group nested in a group indents less, so a category, a block, and its variants fit one column. */
 .muxui-sidebar__nav-children .muxui-sidebar__nav-children {
   padding-inline-start: var(--muxui-semantic-layout-inset-large);
+}
+
+/* Under a nested row with an icon, the indent is the 1rem icon and the row's 8px gap, so the rows inside start at their
+   parent's label. */
+.muxui-sidebar__nav-children :where(.muxui-sidebar__nav-row, summary):where(:has(.muxui-sidebar__nav-icon)) + .muxui-sidebar__nav-children {
+  padding-inline-start: calc(var(--muxui-semantic-layout-inset-large) + var(--muxui-semantic-layout-inset-tight));
 }
 
 /* A collapsed link group keeps its children out of the layout, as a closed details does. */
@@ -3891,7 +3898,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   /* The stand-in mark for a missing icon fades in over the icon column without pushing the label along. */
   .muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-mark {
     display: flex;
-    margin-inline-end: calc(-1 * (1.25rem + var(--muxui-semantic-layout-control-gap)));
+    margin-inline-end: calc(-1 * (1.25rem + 2 * var(--muxui-semantic-layout-control-gap)));
     opacity: 0;
     visibility: hidden;
     transition:
