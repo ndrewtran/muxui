@@ -480,14 +480,17 @@ function observeToggleButtonFocus(root) {
     const ratio = view.devicePixelRatio || 1;
     const snap = (value) => Math.round(value * ratio) / ratio;
     // The member's padding box, as insets from the group's border box, in layout pixels.
-    const inset = {
-      Top: (snap(rect.top + (border(style, 'Top') * scaleY)) - snap(group.top)) / scaleY,
-      Right: (snap(group.right) - snap(rect.right - (border(style, 'Right') * scaleX))) / scaleX,
-      Bottom: (snap(group.bottom) - snap(rect.bottom - (border(style, 'Bottom') * scaleY))) / scaleY,
-      Left: (snap(rect.left + (border(style, 'Left') * scaleX)) - snap(group.left)) / scaleX,
-    };
-    // A side on the group's clip is the layer's to draw; the edge draws the rest.
-    const onClip = Object.fromEntries(sides.map((side) => [side, Math.abs(inset[side] - border(groupStyle, side)) < 0.5]));
+    const insets = (at) => ({
+      Top: (at(rect.top + (border(style, 'Top') * scaleY)) - at(group.top)) / scaleY,
+      Right: (at(group.right) - at(rect.right - (border(style, 'Right') * scaleX))) / scaleX,
+      Bottom: (at(group.bottom) - at(rect.bottom - (border(style, 'Bottom') * scaleY))) / scaleY,
+      Left: (at(rect.left + (border(style, 'Left') * scaleX)) - at(group.left)) / scaleX,
+    });
+    const inset = insets(snap);
+    // A side on the group's clip is the layer's to draw; the edge draws the rest. The boxes decide it before they are
+    // snapped, since at a scale the snapping can move a side by more than half a layout pixel.
+    const unsnapped = insets((value) => value);
+    const onClip = Object.fromEntries(sides.map((side) => [side, Math.abs(unsnapped[side] - border(groupStyle, side)) < 0.5]));
     const boxWidth = (snap(group.right) - snap(group.left)) / scaleX;
     const boxHeight = (snap(group.bottom) - snap(group.top)) / scaleY;
     Object.assign(layer.style, {

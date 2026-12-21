@@ -71,8 +71,36 @@ window.gaps = () => {
 };
 window.scale = () => document.getElementById('scale').getBoundingClientRect().width / 100;
 window.reveal = () => document.querySelector('#overflow .muxui-tabs__motion-overflow-viewport').scrollLeft;
-// The focus ring covers its group, and clips itself to the focused button.
-window.ring = () => gap(all('#ring .muxui-toggle-button-group__focus'), all('#ring .muxui-toggle-button-group'));
+// The edges of the focus ring's two parts, from its group's top left corner, and the sides its inner part draws.
+window.ring = () => {
+  const { left, top } = document.querySelector('#ring .muxui-toggle-button-group').getBoundingClientRect();
+  const [layer, edge] = ['', '-edge'].map((part) => document.querySelector('#ring .muxui-toggle-button-group__focus' + part));
+  return {
+    edges: [layer, edge].map((node) => node.getBoundingClientRect()).flatMap((box) => [box.left - left, box.top - top, box.right - left, box.bottom - top]),
+    sides: ['Top', 'Right', 'Bottom', 'Left'].filter((side) => getComputedStyle(edge)['border' + side + 'Width'] !== '0px'),
+  };
+};
+// Places the ring again, as a window resize does, and reads it.
+window.placeRing = () => {
+  window.dispatchEvent(new Event('resize'));
+  return new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.ring()))); });
+};
+// The sides the ring draws on each button, placed with the popup at full size and then held at each of a few scales.
+window.sidesAt = async (scales) => {
+  const buttons = all('#ring .muxui-toggle-button');
+  const result = [];
+  for (const scale of [1, ...scales]) {
+    // A settled Dialog sets no scale of its own, so it takes the root's.
+    document.documentElement.style.setProperty('--muxui-modal-scale', scale);
+    const sides = [];
+    for (const button of buttons) {
+      for (const other of buttons) other.toggleAttribute('data-muxui-state-focus-visible', other === button);
+      sides.push((await window.placeRing()).sides.join(' '));
+    }
+    result.push({ scale: Math.round(window.scale() * 100) / 100, sides });
+  }
+  return result;
+};
 
 // The attributes React Aria marks a hovered or focused item with, set by hand so neither waits for a pointer or a key.
 const begin = () => {
@@ -123,7 +151,7 @@ for (const engine of browserEngines()) {
     try {
       browser = await launchBrowser(engine);
       const errors = [];
-      const open = async (query) => {
+      const visit = async (query, run) => {
         const tab = await browser.newPage({ viewport: { width: 1000, height: 1200 } });
         tab.setDefaultTimeout(10_000);
         tab.on('pageerror', (error) => errors.push(error.message));
@@ -136,23 +164,32 @@ for (const engine of browserEngines()) {
           window.last = now;
           return window.still >= 10;
         });
-        const read = await tab.evaluate(() => ({ gaps: window.gaps(), reveal: window.reveal(), opening: window.opening, ring: window.ring() }));
+        const read = await tab.evaluate(run);
         await tab.close();
         return read;
       };
+      const open = (query) => visit(query, async () => ({ gaps: window.gaps(), reveal: window.reveal(), opening: window.opening, ring: window.ring(), ringAgain: await window.placeRing() }));
       for (const [name, query] of [['a Dialog', 'popup=Dialog'], ['a Dialog, the selection changed as it opens', 'popup=Dialog&change'], ['a preview', 'popup=PreviewTrigger']]) {
         await t.test(name, async () => {
           // The same content in the page, at full size throughout, scrolls its overflow Tabs to the selected tab as it should.
           const { reveal: expected } = await open(query.replace(/^popup=\w+&?/u, ''));
-          const { gaps, reveal, opening, ring } = await open(query);
+          const { gaps, reveal, opening, ring, ringAgain } = await open(query);
           assert.ok(opening.every((scale) => scale < 1), `the layers were drawn at ${opening}`);
           for (const [layer, distance] of Object.entries(gaps)) assert.ok(distance < 0.5, `${layer} is ${distance}px off`);
           // WebKit rounds a scroll offset down to a whole pixel.
           assert.ok(Math.abs(reveal - expected) <= 1, `the overflow row scrolled to ${reveal}, not ${expected}`);
-          // The ring rounds its edges to device pixels at the size it is placed at, so it can be a pixel or so off at full size.
-          assert.ok(ring < 1.5, `the focus ring is ${ring}px off`);
+          // The ring rounds its edges to device pixels at the size it is placed at, so it can move a pixel or so once placed again.
+          ring.edges.forEach((edge, index) => assert.ok(Math.abs(edge - ringAgain.edges[index]) < 2, `the focus ring is at ${ring.edges}, not ${ringAgain.edges}`));
+          assert.deepEqual(ring.sides, ringAgain.sides);
         });
       }
+      await t.test('the focus ring draws each side once at any scale', async () => {
+        // Two are far below the 0.97 a Dialog opens at, so that the rounding moves the edges in every engine, wherever they are.
+        const held = await visit('popup=Dialog', () => window.sidesAt([0.97, 0.75, 0.5]));
+        // The group's border carries the top and bottom of every button, and the outer side of the first and last.
+        const sides = ['Right', 'Right Left', 'Right Left', 'Left'];
+        assert.deepEqual(held, [1, 0.97, 0.75, 0.5].map((scale) => ({ scale, sides })));
+      });
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();
