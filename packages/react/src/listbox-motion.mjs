@@ -198,9 +198,64 @@ function observeListBoxSelection(root, selectionMode) {
   };
 }
 
-export function ListBoxMotion({ children, selectionMode = 'single', rootRef }) {
+// The least scroll that brings an item into the scrollport on one axis, from how far each of its edges lies past the
+// scrollport's own. It is zero while the item is inside, or covers the whole scrollport.
+function nearestScroll(start, end) {
+  if (start > 0 && end > 0) return Math.min(start, end);
+  if (start < 0 && end < 0) return Math.max(start, end);
+  return 0;
+}
+
+// scrollIntoView would also scroll the list's ancestors, so this moves the list's own offsets, by the least that shows
+// `option` inside the scroll padding. The offsets are signed, so right to left needs nothing more.
+function scrollToOption(root, option) {
+  const style = getComputedStyle(root);
+  const padding = (side) => Number.parseFloat(style[`scrollPadding${side}`]) || 0;
+  const rootRect = root.getBoundingClientRect();
+  const rect = option.getBoundingClientRect();
+  // A popup that scales in shrinks the boxes, but not the scroll offsets.
+  const scaleX = rootRect.width / root.offsetWidth || 1;
+  const scaleY = rootRect.height / root.offsetHeight || 1;
+  const x = (edge) => (edge - rootRect.left) / scaleX - root.clientLeft;
+  const y = (edge) => (edge - rootRect.top) / scaleY - root.clientTop;
+  root.scrollTo({
+    left: root.scrollLeft + nearestScroll(x(rect.left) - padding('Left'), x(rect.right) - root.clientWidth + padding('Right')),
+    top: root.scrollTop + nearestScroll(y(rect.top) - padding('Top'), y(rect.bottom) - root.clientHeight + padding('Bottom')),
+    behavior: 'instant',
+  });
+}
+
+/**
+ * Opens a scrolling list with its first selected item in view, once: when the list mounts, or when its first items
+ * arrive. A list scrolled by then stays where it is.
+ */
+function useInitialScroll(root, allSelected) {
+  const opened = React.useRef(false);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!root || opened.current) return undefined;
+    const open = () => {
+      if (directOptions(root).length === 0) return;
+      opened.current = true;
+      const option = allSelected || root.scrollTop !== 0 || root.scrollLeft !== 0 ? null : selectedOption(root);
+      if (option) scrollToOption(root, option);
+    };
+    open();
+    if (opened.current) return undefined;
+    // React Aria adds later items without rendering this component. The observer runs before the browser paints them.
+    const observer = new MutationObserver(() => {
+      open();
+      if (opened.current) observer.disconnect();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [root, allSelected]);
+}
+
+export function ListBoxMotion({ children, selectionMode = 'single', allSelected = false, rootRef }) {
   const [root, setRootRef] = useRootRef(rootRef);
 
+  useInitialScroll(root, allSelected);
   useIsomorphicLayoutEffect(() => observeListBoxSelection(root, selectionMode), [root, selectionMode]);
 
   return React.cloneElement(children, { ref: setRootRef });

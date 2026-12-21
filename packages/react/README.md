@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:d2bae65b2844f5c5419e17ca0f1279b4b002df649fdf583f3ba3d6a077b29e88 -->
+<!-- @generated-content-sha256: sha256:4f88c6391a027e2052f33328cfac504afb825dddba0152ea8af34a54a8c11f0c -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -301,6 +301,7 @@ Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `ite
 - Existing items and controlled or uncontrolled string ID selections remain supported. ListBox.Root aliases ListBox; Section, Header, and Item compose static collections.
 - Options come from items or from children: when both are supplied, children take precedence and items are not rendered.
 - With selectionMode single, pressing the selected item again clears the selection, so a ListBox can end with nothing selected. With disallowEmptySelection an active selection cannot be cleared: the last selected item stays selected when pressed again, and Escape leaves it. The list may still start with nothing selected.
+- A scrolling list opens with its first selected item in view, scrolling itself once when its first items render, never the page, and never again when the selection changes.
 - Items require stable string IDs. Supply textValue for rich children so typeahead has an unambiguous text value. Sections are named by Header or title, or by aria-label when no visible header is present.
 - layout=stack navigates along the orientation. layout=grid uses actual item positions for two-dimensional arrow navigation; consumer CSS or style determines the columns and dimensions. Orientation is vertical by default.
 - iconOnly shows every item, from items or from children, as its icon alone, centred with no inline padding. The label is clipped, not removed, in a .muxui-list-box__item-label span, and section headers stay visible. Each item needs an icon and a label: one without either throws. The icon takes the item's colour at rest too. In a grid the tracks default to auto-fill at the md control size and stretch to fill the row; style.gridTemplateColumns overrides them. A horizontal grid keeps its one row, with columns no narrower than the md control size.

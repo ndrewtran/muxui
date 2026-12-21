@@ -115,8 +115,9 @@ export const ListBox: ListBoxComponent = /*#__PURE__*/ (() => {
       layout, orientation, style, className: classNames('muxui-list-box', className),
       children: hasChildren ? children : (item: NormalizedOption) => React.createElement(ListBox.Item, { id: item.id, textValue: item.textValue, disabled: item.disabled, icon: item.icon }, item.label),
     });
+    const allSelected = selectedIds === 'all' || (selectedIds === undefined && defaultSelectedIds === 'all');
     return React.createElement(ListBoxContext.Provider, { value: { disabled, iconOnly } },
-      React.createElement(ListBoxMotion, { selectionMode, rootRef: ref, children: listBox }));
+      React.createElement(ListBoxMotion, { selectionMode, allSelected, rootRef: ref, children: listBox }));
   }) as ListBoxComponent;
   ListBox.displayName = 'ListBox';
   ListBox.Root = ListBox;
