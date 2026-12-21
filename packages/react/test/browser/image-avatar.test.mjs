@@ -351,7 +351,7 @@ for (const engine of browserEngines()) {
         const scaled = (size) => [size, size, Math.round(size * 35) / 100, size / 2];
         assert.deepEqual(Object.fromEntries(Object.entries(served).map(([name, { drawn }]) => [name, drawn])), {
           sm: [32, 32, 14, 20], md: [36, 36, 14, 20], lg: [40, 40, 14, 20],
-          24: scaled(24), 40: scaled(40), 56: scaled(56), 96: scaled(96), rem: scaled(96), clamp: scaled(clamped), var: scaled(varied),
+          24: scaled(24), 40: scaled(40), 56: scaled(56), 96: scaled(96), rem: scaled(96), clamp: scaled(clamped), var: scaled(varied), unset: [36, 36, 14, 20],
           'nested-md': [36, 36, 14, 20], 'nested-24': scaled(24),
         }, `${width}px`);
         const { off: lgOff, ...lg } = served.lg;
@@ -367,9 +367,10 @@ for (const engine of browserEngines()) {
           if (name !== '24') assert.ok(room >= 0, `the initials fit inside the padding, ${label}`);
           assert.deepEqual(image, [0, 0, box, box, 'cover'], `the image fills the avatar, ${label}`);
         }
+        assert.deepEqual(served.unset.image, [0, 0, 36, 36, 'cover'], `a large image stays inside an avatar whose size names an unset property at ${width}px`);
         await page.evaluate(() => window.__muxuiHydrateAvatars());
         await awaitFontsAndFrames(page);
-        assert.deepEqual((await page.evaluate(readAvatarSizes)).var, served.var, `hydration leaves the size alone at ${width}px`);
+        assert.deepEqual(await page.evaluate(readAvatarSizes), served, `hydration leaves every size alone at ${width}px`);
         assert.deepEqual(errors, []);
         // The app's media query moves a hydrated avatar with no script of Avatar's own.
         for (const [viewport, size] of [[480, 56], [481, 96]]) {

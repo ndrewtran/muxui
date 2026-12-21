@@ -115,7 +115,7 @@
         { "entry": ".", "name": "AvatarSize" }
       ],
       "owner": "avatar",
-      "text": "type AvatarSize = 'sm' | 'md' | 'lg' | number | `${number}${'px' | 'rem' | 'vw' | 'vh' | 'vi' | 'vb' | 'vmin' | 'vmax' | 'svw' | 'svh' | 'lvw' | 'lvh' | 'dvw' | 'dvh' | 'cqw' | 'cqh' | 'cqi' | 'cqb' | 'cqmin' | 'cqmax'}` | `${'var' | 'calc' | 'clamp' | 'min' | 'max'}(${string})`;"
+      "text": "type AvatarSize = 'sm' | 'md' | 'lg' | number | `${number}${'px' | 'rem'}` | `${number}${'' | 's' | 'l' | 'd'}v${'w' | 'h' | 'i' | 'b' | 'min' | 'max'}` | `${number}cq${'w' | 'h' | 'i' | 'b' | 'min' | 'max'}` | `${'var' | 'calc' | 'clamp' | 'min' | 'max'}(${string})`;"
     }
   ]
 }

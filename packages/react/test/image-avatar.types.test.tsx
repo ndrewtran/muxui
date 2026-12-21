@@ -15,7 +15,7 @@ const avatar = (
 );
 const fallbackOnly = <Avatar.Root><Avatar.Fallback>WS</Avatar.Fallback></Avatar.Root>;
 const customAvatars = <>
-  <Avatar.Root size={96} /><Avatar.Root size="6rem" /><Avatar.Root size="24.5px" /><Avatar.Root size="20cqi" />
+  <Avatar.Root size={96} /><Avatar.Root size="6rem" /><Avatar.Root size="24.5px" /><Avatar.Root size="20cqi" /><Avatar.Root size="10svmin" />
   <Avatar.Root size="var(--profile-avatar)" /><Avatar.Root size="clamp(3.5rem, 20vw, 6rem)" />
 </>;
 const unavailableAvatarImage = <Avatar.Image alt="Workspace avatar" />;

@@ -59,78 +59,109 @@
                     {
                       "kind": "literal",
                       "value": "rem"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "template",
+              "parts": [
+                {
+                  "kind": "number"
+                },
+                {
+                  "kind": "union",
+                  "members": [
+                    {
+                      "kind": "literal",
+                      "value": ""
                     },
                     {
                       "kind": "literal",
-                      "value": "vw"
+                      "value": "s"
                     },
                     {
                       "kind": "literal",
-                      "value": "vh"
+                      "value": "l"
                     },
                     {
                       "kind": "literal",
-                      "value": "vi"
+                      "value": "d"
+                    }
+                  ]
+                },
+                {
+                  "kind": "literal",
+                  "value": "v"
+                },
+                {
+                  "kind": "union",
+                  "members": [
+                    {
+                      "kind": "literal",
+                      "value": "w"
                     },
                     {
                       "kind": "literal",
-                      "value": "vb"
+                      "value": "h"
                     },
                     {
                       "kind": "literal",
-                      "value": "vmin"
+                      "value": "i"
                     },
                     {
                       "kind": "literal",
-                      "value": "vmax"
+                      "value": "b"
                     },
                     {
                       "kind": "literal",
-                      "value": "svw"
+                      "value": "min"
                     },
                     {
                       "kind": "literal",
-                      "value": "svh"
+                      "value": "max"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "template",
+              "parts": [
+                {
+                  "kind": "number"
+                },
+                {
+                  "kind": "literal",
+                  "value": "cq"
+                },
+                {
+                  "kind": "union",
+                  "members": [
+                    {
+                      "kind": "literal",
+                      "value": "w"
                     },
                     {
                       "kind": "literal",
-                      "value": "lvw"
+                      "value": "h"
                     },
                     {
                       "kind": "literal",
-                      "value": "lvh"
+                      "value": "i"
                     },
                     {
                       "kind": "literal",
-                      "value": "dvw"
+                      "value": "b"
                     },
                     {
                       "kind": "literal",
-                      "value": "dvh"
+                      "value": "min"
                     },
                     {
                       "kind": "literal",
-                      "value": "cqw"
-                    },
-                    {
-                      "kind": "literal",
-                      "value": "cqh"
-                    },
-                    {
-                      "kind": "literal",
-                      "value": "cqi"
-                    },
-                    {
-                      "kind": "literal",
-                      "value": "cqb"
-                    },
-                    {
-                      "kind": "literal",
-                      "value": "cqmin"
-                    },
-                    {
-                      "kind": "literal",
-                      "value": "cqmax"
+                      "value": "max"
                     }
                   ]
                 }

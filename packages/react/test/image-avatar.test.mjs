@@ -242,7 +242,7 @@ test('Avatar takes a named size or any length, and keeps the caller\'s style', (
     assert.equal(named.getAttribute('style'), 'margin:4px');
   }
   for (const [size, length] of [
-    [96, '96px'], [24.5, '24.5px'], ['6rem', '6rem'], ['.5rem', '.5rem'], ['20cqi', '20cqi'], ['10dvh', '10dvh'],
+    [96, '96px'], [24.5, '24.5px'], ['6rem', '6rem'], ['.5rem', '.5rem'], ['20cqi', '20cqi'], ['10dvh', '10dvh'], ['10svmin', '10svmin'], ['10lvi', '10lvi'],
     ['var(--profile-avatar)', 'var(--profile-avatar)'], ['clamp(3.5rem, calc(1rem + 20vw), 6rem)', 'clamp(3.5rem, calc(1rem + 20vw), 6rem)'],
   ]) {
     const custom = root(size, { className: 'mine', style: { margin: '4px', '--mine': '1' } });

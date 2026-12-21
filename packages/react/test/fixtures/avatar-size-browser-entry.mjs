@@ -3,10 +3,10 @@ import { hydrateRoot } from 'react-dom/client';
 import { Avatar } from '../../src/supplemental/avatar.ts';
 
 const h = React.createElement;
-const wide = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2210%22/%3E';
+const wide = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%221200%22 height=%22900%22/%3E';
 const sizes = {
   sm: 'sm', md: 'md', lg: 'lg', 24: 24, 40: 40, 56: 56, 96: 96, rem: '6rem',
-  clamp: 'clamp(3.5rem, 20vw, 6rem)', var: 'var(--profile-avatar)',
+  clamp: 'clamp(3.5rem, 20vw, 6rem)', var: 'var(--profile-avatar)', unset: 'var(--nope)',
 };
 
 /** One avatar with initials and one with an image at each size, and named and custom avatars nested in a custom one. */

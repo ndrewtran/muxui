@@ -4,7 +4,9 @@ import { attachRef } from '../motion-geometry.mjs';
 
 /** The size of an Avatar: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length, but not a percentage or an `em` unit. */
 export type AvatarSize = 'sm' | 'md' | 'lg' | number
-  | `${number}${'px' | 'rem' | 'vw' | 'vh' | 'vi' | 'vb' | 'vmin' | 'vmax' | 'svw' | 'svh' | 'lvw' | 'lvh' | 'dvw' | 'dvh' | 'cqw' | 'cqh' | 'cqi' | 'cqb' | 'cqmin' | 'cqmax'}`
+  | `${number}${'px' | 'rem'}`
+  | `${number}${'' | 's' | 'l' | 'd'}v${'w' | 'h' | 'i' | 'b' | 'min' | 'max'}`
+  | `${number}cq${'w' | 'h' | 'i' | 'b' | 'min' | 'max'}`
   | `${'var' | 'calc' | 'clamp' | 'min' | 'max'}(${string})`;
 
 /**
@@ -42,7 +44,7 @@ type AvatarPart = ReactElement<Partial<AvatarImageProps> & { children?: ReactNod
 const h = React.createElement;
 const NAMED_SIZES: ReadonlySet<unknown> = new Set(['sm', 'md', 'lg']);
 // The units of AvatarSize; a unit added to one must be added to the other.
-const LENGTH = /^(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:px|rem|vw|vh|vi|vb|vmin|vmax|[sld]v[wh]|cq(?:w|h|i|b|min|max))$/u;
+const LENGTH = /^(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:px|rem|(?:[sld]?v|cq)(?:w|h|i|b|min|max))$/u;
 const CSS_FUNCTION = /^(?:var|calc|clamp|min|max)\([^;{}]+\)$/u;
 const AvatarContext = React.createContext<AvatarContextValue | null>(null);
 
