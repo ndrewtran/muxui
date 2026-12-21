@@ -14,7 +14,7 @@ import { Dialog, Popover } from '/src/overlays.ts';
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 // The first "disabledCount" items are disabled.
-const { late = false, overlay, disabledCount = 0, ...props } = JSON.parse(params.get('props'));
+const { late = false, overlay, ancestor, disabledCount = 0, ...props } = JSON.parse(params.get('props'));
 const glyph = h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M4 12h16' }));
 const items = Array.from({ length: 100 }, (_, index) => ({ id: String(index + 1), label: 'Item ' + (index + 1), icon: glyph, disabled: index < disabledCount }));
 
@@ -23,8 +23,22 @@ function List() {
   const [shown, setShown] = React.useState(late ? [] : items);
   window.select = (id) => setSelected([id]);
   window.arrive = () => setShown(items);
-  return h(ListBox, { 'aria-label': 'Items', ...props, ...(props.selectedIds ? { selectedIds } : {}), items: shown });
+  return h(ListBox, { 'aria-label': 'Items', ...props, ...(props.selectedIds ? { selectedIds } : {}), items: shown, renderEmptyState: () => 'None' });
 }
+
+// Ancestors the list is not simply painted at the scale of, or not painted in at first.
+const ancestors = {
+  // In the top layer, which leaves the scale of the elements around it behind.
+  dialog: function ModalInScaled() {
+    const ref = React.useRef(null);
+    const [open, setOpen] = React.useState(false);
+    React.useLayoutEffect(() => { ref.current.showModal(); setOpen(true); }, []);
+    return h('div', { style: { scale: '0.5' } }, h('dialog', { ref }, open ? h(List) : null));
+  },
+  // A scale does not apply to an inline box.
+  span: () => h('span', { style: { scale: '0.5' } }, h(List)),
+  hidden: () => h('div', { id: 'panel', style: { display: 'none' } }, h(List)),
+};
 
 // A web font that swaps in after the list opens widens the labels, which moves a horizontal list's items.
 await Promise.all([...document.fonts].map((font) => font.load()));
@@ -32,7 +46,7 @@ await Promise.all([...document.fonts].map((font) => font.load()));
 // The offsets in the frame that first paints the items: a rAF callback runs before its frame paints.
 requestAnimationFrame(function sample() {
   const list = document.querySelector('.muxui-list-box');
-  if (list?.querySelector('[role="option"]')) window.firstPaint = [list.scrollLeft, list.scrollTop];
+  if (list?.querySelector('[data-key]')) window.firstPaint = [list.scrollLeft, list.scrollTop];
   else requestAnimationFrame(sample);
 });
 
@@ -59,7 +73,7 @@ if (overlay === 'Dialog') requestAnimationFrame(function sample() {
   }).observe(layer, { attributes: true, attributeFilter: ['style'] });
   window.select(next);
 });
-createRoot(document.getElementById('root')).render(overlay ? h({ Dialog, Popover }[overlay], { 'aria-label': 'Picker', trigger: h('button', null, 'Open') }, h(List)) : h(List));
+createRoot(document.getElementById('root')).render(overlay ? h({ Dialog, Popover }[overlay], { 'aria-label': 'Picker', trigger: h('button', null, 'Open') }, h(List)) : h(ancestors[ancestor] ?? List));
 `;
 
 // The list sits below the fold, unless an overlay holds it, so revealing its item by scrolling the page would show.
@@ -107,8 +121,8 @@ for (const engine of browserEngines()) {
           tab.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
           await tab.goto(`${url}/list-box-initial-scroll.html?${new URLSearchParams({ dir, motion, above, ...(next && { next }), props: JSON.stringify(props) })}`, { waitUntil: 'load' });
           if (props.overlay) await tab.getByRole('button', { name: 'Open' }).click();
-          await tab.locator('.muxui-list-box').waitFor();
-          if (!props.late) await tab.locator('[role="option"]').first().waitFor();
+          await tab.locator('.muxui-list-box').waitFor({ state: 'attached' });
+          if (!props.late) await tab.locator('[role="option"]').first().waitFor({ state: 'attached' });
           await awaitFontsAndFrames(tab);
           await run(tab);
         } finally {
@@ -169,7 +183,7 @@ for (const engine of browserEngines()) {
       });
 
       await t.test('items that arrive later scroll the list then, once', () => within({ ...grid, late: true, selectedIds: ['77'] }, async (tab) => {
-        assert.equal(await tab.locator('[role="option"]').count(), 0);
+        assert.equal(await tab.locator('[role="option"]').textContent(), 'None', 'React Aria renders its empty state as an option');
         await tab.evaluate(() => window.arrive());
         await tab.waitForFunction(() => window.firstPaint);
         await awaitFontsAndFrames(tab);
@@ -184,6 +198,29 @@ for (const engine of browserEngines()) {
       await t.test('a list scaled as it opens, as in a popup that scales in', () => within({ ...grid, style: { ...box, scale: 0.9 }, defaultSelectedIds: ['77'] }, async (tab) => {
         await tab.locator('.muxui-list-box').evaluate((list) => { list.style.scale = '1'; });
         assertOpened(await tab.evaluate(measure), 'Item 77', 'bottom');
+      }));
+
+      await t.test('an ancestor whose scale does not reach the list leaves its scroll and selection layer right', async () => {
+        for (const ancestor of ['dialog', 'span']) {
+          await within({ ...grid, ancestor, defaultSelectedIds: ['77'] }, async (tab) => {
+            const { room, padding } = await tab.evaluate(measure);
+            assert.ok(Math.abs(room.bottom - padding) <= 1, `${ancestor}: ${JSON.stringify(room)}`);
+            const { gaps } = await tab.evaluate(() => window.layerGaps());
+            assert.ok(gaps.every((gap) => gap < 0.5), `${ancestor}: ${gaps}`);
+          });
+        }
+      });
+
+      await t.test('a list that mounts hidden opens when it is first shown', () => within({ ...grid, ancestor: 'hidden', selectedIds: ['77'] }, async (tab) => {
+        await tab.evaluate(() => { document.getElementById('panel').style.display = ''; });
+        await awaitFontsAndFrames(tab);
+        const { offset, room, padding } = await tab.evaluate(measure);
+        assert.ok(Math.abs(room.bottom - padding) <= 1, JSON.stringify(room));
+        // Once only: a change of size later is not another opening.
+        await tab.evaluate(() => { window.select('1'); document.querySelector('.muxui-list-box').style.maxHeight = '11rem'; });
+        await tab.waitForFunction(() => document.querySelector('[aria-selected="true"]')?.textContent === 'Item 1');
+        await awaitFontsAndFrames(tab);
+        assert.deepEqual((await tab.evaluate(measure)).offset, offset);
       }));
 
       await t.test('the selection layer sits on the item in a Dialog, chosen before or while it scales up', async () => {

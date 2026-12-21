@@ -209,8 +209,8 @@ function scrollToOption(root, option) {
 }
 
 /**
- * Opens a scrolling list with its first selected item in view, once: when the list mounts, or when its first items
- * arrive. A list scrolled by then stays where it is.
+ * Opens a scrolling list with its first selected item in view, once: as soon as the list has items and is displayed. A
+ * list scrolled by then stays where it is.
  */
 function useInitialScroll(root, allSelected) {
   const opened = React.useRef(false);
@@ -218,20 +218,30 @@ function useInitialScroll(root, allSelected) {
   useIsomorphicLayoutEffect(() => {
     if (!root || opened.current) return undefined;
     const open = () => {
-      if (directOptions(root).length === 0) return;
+      if (!root.clientWidth && !root.clientHeight) return;
+      // React Aria's empty state is an option with no key.
+      if (!directOptions(root).some((option) => option.hasAttribute('data-key'))) return;
       opened.current = true;
       const option = allSelected || root.scrollTop !== 0 || root.scrollLeft !== 0 ? null : selectedOption(root);
       if (option) scrollToOption(root, option);
     };
     open();
     if (opened.current) return undefined;
-    // React Aria adds later items without rendering this component. The observer runs before the browser paints them.
-    const observer = new MutationObserver(() => {
+    // React Aria adds later items, and a hidden panel is shown, without rendering this component. Both observers run
+    // before the browser paints the change.
+    const retry = () => {
       open();
-      if (opened.current) observer.disconnect();
-    });
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
+      if (opened.current) stop();
+    };
+    const mutationObserver = new MutationObserver(retry);
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(retry);
+    const stop = () => {
+      mutationObserver.disconnect();
+      resizeObserver?.disconnect();
+    };
+    mutationObserver.observe(root, { childList: true, subtree: true });
+    resizeObserver?.observe(root);
+    return stop;
   }, [root, allSelected]);
 }
 

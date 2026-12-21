@@ -113,29 +113,39 @@ export function observeAncestorAttributes(elements, attributes, onChange) {
   return () => observer.disconnect();
 }
 
+// How far an unscaled element's painted size can be from the size its computed style adds up to. Chromium, Firefox and
+// WebKit all stay under 0.05px, which comes from fractional padding; a real scale this close to 1 moves nothing visibly.
+const SCALE_TOLERANCE = 0.1;
+
+/** `painted` over the element's own size on one axis: exactly 1 when they match, and always a positive number. */
+function axisScale(painted, style, offsetSize, axis, sides) {
+  const size = Number.parseFloat(style[axis]);
+  // The computed size keeps the fraction that offsetWidth rounds away.
+  let layout = style.boxSizing === 'border-box' ? size : sides.reduce((sum, side) => (
+    sum + (Number.parseFloat(style[`border${side}Width`]) || 0) + (Number.parseFloat(style[`padding${side}`]) || 0)
+  ), size);
+  let tolerance = SCALE_TOLERANCE;
+  // The computed size of a content box leaves out a scrollbar that takes room, so there the rounded size has to do.
+  if (offsetSize - layout > 1) {
+    layout = offsetSize;
+    tolerance += 0.5;
+  }
+  const ratio = painted / layout;
+  if (!Number.isFinite(ratio) || ratio <= 0 || Math.abs(painted - layout) < tolerance) return 1;
+  return ratio;
+}
+
 /**
- * How far the transforms on `element` and its ancestors scale it, for turning a measured box back into CSS pixels. Read
- * from the transforms, since a measured width over the rounded offsetWidth drifts by pixels across a long list.
+ * Viewport pixels per CSS pixel of `element`, for turning a measured box back into CSS pixels. It is measured, not read
+ * from the transforms above the element, since those do not all apply to it: a dialog in the top layer leaves them behind.
  */
 export function layoutScale(element) {
-  let x = 1;
-  let y = 1;
-  for (const node of collectAncestors(element)) {
-    const { scale, transform } = getComputedStyle(node);
-    if (scale && scale !== 'none') {
-      const [scaleX, scaleY = scaleX] = scale.split(' ').map(Number);
-      x *= scaleX;
-      y *= scaleY;
-    }
-    // Older jsdom releases, which a consumer's tests may run in, have no DOMMatrix.
-    if (transform && transform !== 'none' && typeof DOMMatrix !== 'undefined') {
-      const { a, b, c, d } = new DOMMatrix(transform);
-      x *= Math.hypot(a, b);
-      y *= Math.hypot(c, d);
-    }
-  }
-  // A box scaled to nothing measures as nothing at any scale.
-  return { x: x || 1, y: y || 1 };
+  const { width, height } = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  return {
+    x: axisScale(width, style, element.offsetWidth, 'width', ['Left', 'Right']),
+    y: axisScale(height, style, element.offsetHeight, 'height', ['Top', 'Bottom']),
+  };
 }
 
 /**

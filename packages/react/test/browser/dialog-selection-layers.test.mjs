@@ -9,7 +9,7 @@ import { browserEngines, launchBrowser, pageShell, startServer } from './harness
 const entry = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { GridList, RangeCalendar, Tabs, ToggleButtonGroup, Tree } from '/src/collections.mjs';
+import { GridList, Menu, RangeCalendar, Tabs, ToggleButtonGroup, Tree } from '/src/collections.mjs';
 import { ToggleButton } from '/src/components.ts';
 import { Dialog, PreviewTrigger } from '/src/overlays.ts';
 
@@ -124,16 +124,24 @@ requestAnimationFrame(function sample() {
   if (frames < 8) requestAnimationFrame(sample);
 });
 
+// A Menu opens in a popup of its own, which only slides, so the page scales its list instead.
+function MenuContent() {
+  React.useLayoutEffect(() => { requestAnimationFrame(() => all('.muxui-menu__item')[1].setAttribute('data-muxui-state-hovered', 'true')); }, []);
+  return h(Menu.Root, { defaultOpen: true }, h(Menu.Trigger, null, 'Menu'), h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Menu' }, items.slice(0, 3).map(({ id, label }) => h(Menu.Item, { key: id, id }, label)))));
+}
+window.menuGap = () => gap(all('.muxui-menu__focus'), all('.muxui-menu__item').slice(1, 2));
+
 const popup = { Dialog, PreviewTrigger }[params.get('popup')];
 const props = popup === Dialog ? { title: 'Popup' } : { 'aria-label': 'Popup', delay: 0 };
-createRoot(document.getElementById('root')).render(popup ? h(popup, { trigger: h('button', null, 'Open'), defaultOpen: true, ...props }, h(Content)) : h(Content));
+createRoot(document.getElementById('root')).render(params.has('menu') ? h(MenuContent) : popup ? h(popup, { trigger: h('button', null, 'Open'), defaultOpen: true, ...props }, h(Content)) : h(Content));
 `;
 
 // The popups open slowly, so every layer is drawn, and drawn again after a change, well before they reach full size.
-const page = pageShell({
-  attributes: 'data-muxui-motion="full"',
+const page = (url) => pageShell({
+  attributes: `data-muxui-motion="full"${url.searchParams.has('menu') ? ' data-menu-scale' : ''}`,
   head: `<link rel="stylesheet" href="/generated/styles.css"><style>
     :root { --muxui-semantic-motion-modal-enter-duration: 1200ms; --muxui-semantic-motion-modal-enter-transition-duration: 1200ms; --muxui-semantic-motion-modal-enter-transition-spring-visual-duration: 1200ms; }
+    [data-menu-scale] .muxui-menu { scale: 0.9; }
     .muxui-preview-trigger { transition-duration: 1200ms !important; }
   </style>`,
   body: '<div id="root"></div>',
@@ -183,6 +191,18 @@ for (const engine of browserEngines()) {
           assert.deepEqual(ring.sides, ringAgain.sides);
         });
       }
+      await t.test('a Menu whose list was scaled when its item was measured', async () => {
+        const tab = await browser.newPage();
+        tab.setDefaultTimeout(10_000);
+        tab.on('pageerror', (error) => errors.push(error.message));
+        await tab.goto(`${url}/dialog-selection-layers.html?menu`, { waitUntil: 'load' });
+        await tab.waitForFunction(() => document.querySelector('.muxui-menu__focus')?.hidden === false);
+        const measured = await tab.locator('.muxui-menu').evaluate((menu) => menu.getBoundingClientRect().width / menu.offsetWidth);
+        assert.ok(measured < 0.95, `the Menu was scaled by ${measured}`);
+        const distance = await tab.evaluate(() => { document.documentElement.removeAttribute('data-menu-scale'); return window.menuGap(); });
+        assert.ok(distance < 0.5, `the focus layer is ${distance}px off`);
+        await tab.close();
+      });
       await t.test('the focus ring draws each side once at any scale', async () => {
         // Two are far below the 0.97 a Dialog opens at, so that the rounding moves the edges in every engine, wherever they are.
         const held = await visit('popup=Dialog', () => window.sidesAt([0.97, 0.75, 0.5]));
