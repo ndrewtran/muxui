@@ -17,7 +17,7 @@ The Avatar fallbacks example shows Latin, Cyrillic, and Japanese abbreviations, 
 
 - Use `sm`, `md` or `lg` in a row or a header. They match the control heights, so an avatar lines up with the buttons and fields beside it. `md` is the default.
 - For any other size, such as on a profile page, pass a number of pixels, `size={96}`, or a CSS length, `size="6rem"`. The initials scale with the avatar.
-- Percentages and `em` units are not accepted, on their own or inside `calc()`. Keep them out of a custom property you pass too, which Avatar cannot check.
+- Percentages and `em` units are not accepted on their own. Avatar cannot check inside a CSS function or a custom property, so keep them out of those too: the box and the initials would measure them against different things.
 
 For a size that changes with the viewport, set a custom property in your own stylesheet and pass it. The size is right from the first paint of a server-rendered page.
 

@@ -179,7 +179,7 @@
             }
           ]
         },
-        "description": "The size of an Avatar: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length with no percentage or `em` unit."
+        "description": "The size of an Avatar: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length, but not a percentage or an `em` unit."
       }
     }
   }

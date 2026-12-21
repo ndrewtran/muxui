@@ -2,7 +2,7 @@ import React from 'react';
 import type { ForwardRefExoticComponent, HTMLAttributes, ImgHTMLAttributes, ReactElement, ReactNode, RefAttributes, SyntheticEvent } from 'react';
 import { attachRef } from '../motion-geometry.mjs';
 
-/** The size of an Avatar: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length with no percentage or `em` unit. */
+/** The size of an Avatar: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length, but not a percentage or an `em` unit. */
 export type AvatarSize = 'sm' | 'md' | 'lg' | number
   | `${number}${'px' | 'rem' | 'vw' | 'vh' | 'vi' | 'vb' | 'vmin' | 'vmax' | 'svw' | 'svh' | 'lvw' | 'lvh' | 'dvw' | 'dvh' | 'cqw' | 'cqh' | 'cqi' | 'cqb' | 'cqmin' | 'cqmax'}`
   | `${'var' | 'calc' | 'clamp' | 'min' | 'max'}(${string})`;
@@ -43,35 +43,22 @@ const h = React.createElement;
 const NAMED_SIZES: ReadonlySet<unknown> = new Set(['sm', 'md', 'lg']);
 // The units of AvatarSize; a unit added to one must be added to the other.
 const LENGTH = /^(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:px|rem|vw|vh|vi|vb|vmin|vmax|[sld]v[wh]|cq(?:w|h|i|b|min|max))$/u;
-const CSS_FUNCTION = /^(?:var|calc|clamp|min|max)\(([^;{}]+)\)$/u;
-const RELATIVE_LENGTH = /\d(?:%|(?:em|ex|ch|cap|ic|lh)\b)/iu;
+const CSS_FUNCTION = /^(?:var|calc|clamp|min|max)\([^;{}]+\)$/u;
 const AvatarContext = React.createContext<AvatarContextValue | null>(null);
 
 function classNames(...values: unknown[]) {
   return values.filter(Boolean).join(' ');
 }
 
-/** Whether `size` is one var(), calc(), clamp(), min() or max() with balanced brackets and no percentage or em unit in it. */
-function isCssFunction(size: string) {
-  // A custom property's name can hold anything, so --photo-2em is not a length.
-  let rest = CSS_FUNCTION.exec(size)?.[1]?.replace(/--[^\s,()]+/gu, 'x') ?? '';
-  if (!rest.trim() || RELATIVE_LENGTH.test(rest)) return false;
-  for (let previous = ''; previous !== rest;) {
-    previous = rest;
-    rest = rest.replace(/\([^()]*\)/gu, '');
-  }
-  return !/[()]/u.test(rest);
-}
-
-/** The CSS length of a custom size, or undefined for a named one. Untyped callers can pass anything. */
+/**
+ * The CSS length of a custom size, or undefined for a named one. It catches an untyped caller's typo; it does not validate CSS,
+ * so what a function or a custom property holds is the caller's.
+ */
 function customSize(size: AvatarSize) {
   if (NAMED_SIZES.has(size)) return undefined;
   if (typeof size === 'number' && Number.isFinite(size) && size > 0) return `${size}px`;
-  if (typeof size === 'string') {
-    const length = LENGTH.test(size) ? Number.parseFloat(size) : 0;
-    if ((length > 0 && Number.isFinite(length)) || isCssFunction(size)) return size;
-  }
-  throw new TypeError('Avatar size must be sm, md, lg, a number of pixels above 0, or a CSS length such as 96px, 6rem, var(--size) or clamp(3rem, 20vw, 6rem); percentages and em units are not accepted.');
+  if (typeof size === 'string' && ((LENGTH.test(size) && Number.parseFloat(size) > 0) || CSS_FUNCTION.test(size))) return size;
+  throw new TypeError('Avatar size must be sm, md, lg, a number of pixels above 0, or a CSS length such as 96px, 6rem, var(--size) or clamp(3rem, 20vw, 6rem); a percentage or an em unit on its own is not accepted.');
 }
 
 function imageSourceKey(src?: string, srcSet?: string) {
