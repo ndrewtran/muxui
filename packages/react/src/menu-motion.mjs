@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { PopoverContext } from 'react-aria-components';
-import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
+import { boxWithin, sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -25,16 +25,8 @@ function activeMenuItem(root) {
 }
 
 function geometry(root, node) {
-  if (!node) return null;
-  const rootRect = root.getBoundingClientRect();
-  const nodeRect = node.getBoundingClientRect();
-  if (!nodeRect.width || !nodeRect.height) return null;
-  return {
-    left: nodeRect.left - rootRect.left + root.scrollLeft - root.clientLeft,
-    top: nodeRect.top - rootRect.top + root.scrollTop - root.clientTop,
-    width: nodeRect.width,
-    height: nodeRect.height,
-  };
+  const box = boxWithin(root, node);
+  return box?.width && box.height ? box : null;
 }
 
 function setDestination(node, target) {

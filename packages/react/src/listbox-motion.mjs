@@ -1,6 +1,6 @@
 import React from 'react';
 import { animate } from 'motion/react';
-import { layoutScale, sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
+import { boxWithin, sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -19,21 +19,6 @@ function selectedOption(root) {
 
 function optionKey(option) {
   return option?.getAttribute('data-key') ?? option?.id ?? option?.textContent?.trim() ?? null;
-}
-
-// The box of `node` in the root's scrolled content, in the root's own CSS pixels. A Dialog scales up as it opens, which
-// shrinks the measured boxes but not the borders and scroll offsets.
-function geometry(root, node) {
-  if (!node) return null;
-  const scale = layoutScale(root);
-  const rootRect = root.getBoundingClientRect();
-  const nodeRect = node.getBoundingClientRect();
-  return {
-    left: (nodeRect.left - rootRect.left) / scale.x + root.scrollLeft - root.clientLeft,
-    top: (nodeRect.top - rootRect.top) / scale.y + root.scrollTop - root.clientTop,
-    width: nodeRect.width / scale.x,
-    height: nodeRect.height / scale.y,
-  };
 }
 
 function setDestination(node, target) {
@@ -106,7 +91,7 @@ function observeListBoxSelection(root, selectionMode) {
     updateObservedOptions();
     const option = selectedOption(root);
     const nextKey = optionKey(option);
-    const target = geometry(root, option);
+    const target = boxWithin(root, option);
     if (!target) {
       currentKey = nextKey;
       settle(null);
@@ -122,7 +107,7 @@ function observeListBoxSelection(root, selectionMode) {
     if (nextKey === currentKey && sameGeometry(currentTarget, target)) return;
 
     const selectionChanged = nextKey !== currentKey;
-    const current = geometry(root, indicator);
+    const current = boxWithin(root, indicator);
     currentKey = nextKey;
     currentTarget = target;
     if (!selectionChanged || reduced) {
@@ -162,7 +147,7 @@ function observeListBoxSelection(root, selectionMode) {
       root.removeAttribute(READY_ATTRIBUTE);
       const option = selectedOption(root);
       currentKey = optionKey(option);
-      settle(geometry(root, option));
+      settle(boxWithin(root, option));
     } else {
       root.setAttribute(READY_ATTRIBUTE, 'true');
       scheduleSync();
@@ -214,7 +199,7 @@ function nearestScroll(start, end) {
 function scrollToOption(root, option) {
   const style = getComputedStyle(root);
   const padding = (side) => Number.parseFloat(style[`scrollPadding${side}`]) || 0;
-  const { left, top, width, height } = geometry(root, option);
+  const { left, top, width, height } = boxWithin(root, option);
   const x = left - root.scrollLeft;
   const y = top - root.scrollTop;
   const byX = nearestScroll(x - padding('Left'), x + width - root.clientWidth + padding('Right'));

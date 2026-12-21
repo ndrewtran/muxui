@@ -137,3 +137,20 @@ export function layoutScale(element) {
   // A box scaled to nothing measures as nothing at any scale.
   return { x: x || 1, y: y || 1 };
 }
+
+/**
+ * The box of `node` in the scrolled content of `host`, which is where an absolutely positioned child of `host` sits. It
+ * is in the host's own CSS pixels: a Dialog scales up as it opens, which shrinks the measured boxes but not the borders
+ * and scroll offsets. A caller that measures many nodes at once reads `scale` once.
+ */
+export function boxWithin(host, node, scale = layoutScale(host)) {
+  if (!node) return null;
+  const hostRect = host.getBoundingClientRect();
+  const nodeRect = node.getBoundingClientRect();
+  return {
+    left: (nodeRect.left - hostRect.left) / scale.x + host.scrollLeft - host.clientLeft,
+    top: (nodeRect.top - hostRect.top) / scale.y + host.scrollTop - host.clientTop,
+    width: nodeRect.width / scale.x,
+    height: nodeRect.height / scale.y,
+  };
+}

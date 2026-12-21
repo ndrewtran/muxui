@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { PopoverContext, RangeCalendarStateContext } from 'react-aria-components';
-import { sameGeometry } from './motion-geometry.mjs';
+import { layoutScale, sameGeometry } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, resolvedMotionTransition, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -30,6 +30,7 @@ function clearRangeMarkers(root) {
 function measureSegments(root, selecting) {
   if (!selecting) return [];
   const rootRect = root.getBoundingClientRect();
+  const scale = layoutScale(root);
   const rows = [...root.querySelectorAll(`${RANGE_CELL_SELECTOR}[data-muxui-date]`)].reduce((map, cell) => {
     const row = cell.closest('tr');
     if (!row) return map;
@@ -69,10 +70,10 @@ function measureSegments(root, selecting) {
       segments.push({
         key: `${rowIndex}:${rowSegmentIndex}`,
         row: rowIndex,
-        left,
-        top,
-        width: Math.max(0, right - left),
-        height: Math.max(0, bottom - top),
+        left: left / scale.x,
+        top: top / scale.y,
+        width: Math.max(0, right - left) / scale.x,
+        height: Math.max(0, bottom - top) / scale.y,
         cap,
       });
       rowSegmentIndex += 1;

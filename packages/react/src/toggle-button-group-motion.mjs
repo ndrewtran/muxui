@@ -1,7 +1,7 @@
 import React from 'react';
 import { animate } from 'motion/react';
 import { observeHoverLayer } from './hover-layer-motion.mjs';
-import { applyCornerRadii, cornerRadii, insetRadius, observeAncestorAttributes, sameGeometry, useRootRef } from './motion-geometry.mjs';
+import { applyCornerRadii, boxWithin, cornerRadii, insetRadius, layoutScale, observeAncestorAttributes, sameGeometry, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring } from './motion.mjs';
 
 const BUTTON_SELECTOR = '.muxui-toggle-button';
@@ -31,14 +31,10 @@ function buttonKey(button) {
 
 function geometry(root, button) {
   if (!root || !button) return null;
-  const rootRect = root.getBoundingClientRect();
-  const buttonRect = button.getBoundingClientRect();
-  if (!buttonRect.width || !buttonRect.height) return null;
+  const box = boxWithin(root, button);
+  if (!box.width || !box.height) return null;
   return {
-    left: buttonRect.left - rootRect.left + root.scrollLeft - root.clientLeft,
-    top: buttonRect.top - rootRect.top + root.scrollTop - root.clientTop,
-    width: buttonRect.width,
-    height: buttonRect.height,
+    ...box,
     // The fill takes the shape of the button it covers, so a consumer's rounded or spaced buttons need no fill override.
     radii: cornerRadii(button),
   };
@@ -110,9 +106,9 @@ function removeIds(node) {
 
 function refreshForeground(foreground, root) {
   const buttons = directButtons(root);
-  const rootRect = root.getBoundingClientRect();
+  const scale = layoutScale(root);
   foreground.replaceChildren(...buttons.map((button) => {
-    const rect = button.getBoundingClientRect();
+    const box = boxWithin(root, button, scale);
     const style = getComputedStyle(button);
     const copy = button.cloneNode(true);
     removeIds(copy);
@@ -131,10 +127,10 @@ function refreshForeground(foreground, root) {
     copy.setAttribute('aria-hidden', 'true');
     copy.setAttribute('inert', '');
     Object.assign(copy.style, {
-      left: `${rect.left - rootRect.left + root.scrollLeft - root.clientLeft}px`,
-      top: `${rect.top - rootRect.top + root.scrollTop - root.clientTop}px`,
-      width: `${rect.width}px`,
-      height: `${rect.height}px`,
+      left: `${box.left}px`,
+      top: `${box.top}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
       font: style.font,
       letterSpacing: style.letterSpacing,
       lineHeight: style.lineHeight,

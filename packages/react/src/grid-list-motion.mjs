@@ -1,6 +1,6 @@
 import React from 'react';
 import { animate } from 'motion/react';
-import { sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
+import { boxWithin, sameGeometry, transformFrom, useRootRef } from './motion-geometry.mjs';
 import { observeReducedMotion, resolvedMotionSpring, stopAndRelease } from './motion.mjs';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
@@ -31,18 +31,6 @@ function isHoverable(root, row) {
   return Boolean(row && root.contains(row)
     && !root.matches('[data-muxui-state-disabled], [aria-disabled="true"]')
     && !row.matches(INELIGIBLE_SELECTOR));
-}
-
-function geometry(root, node) {
-  if (!node) return null;
-  const rootRect = root.getBoundingClientRect();
-  const nodeRect = node.getBoundingClientRect();
-  return {
-    left: nodeRect.left - rootRect.left + root.scrollLeft - root.clientLeft,
-    top: nodeRect.top - rootRect.top + root.scrollTop - root.clientTop,
-    width: nodeRect.width,
-    height: nodeRect.height,
-  };
 }
 
 function geometryStyle(target) {
@@ -82,7 +70,7 @@ function observeGridListHover(root) {
   };
 
   const hide = () => {
-    const current = currentTarget ? geometry(root, layer) : null;
+    const current = currentTarget ? boxWithin(root, layer) : null;
     visibleRow = null;
     stop();
     if (current) {
@@ -105,7 +93,7 @@ function observeGridListHover(root) {
   };
 
   const show = (row, immediate = false) => {
-    const target = geometry(root, row);
+    const target = boxWithin(root, row);
     if (!target || target.width <= 0 || target.height <= 0) {
       hide();
       return;
@@ -113,7 +101,7 @@ function observeGridListHover(root) {
 
     if (visibleRow === row && sameGeometry(currentTarget, target)) return;
 
-    const current = currentTarget ? geometry(root, layer) : null;
+    const current = currentTarget ? boxWithin(root, layer) : null;
     stop();
     Object.assign(layer.style, geometryStyle(target));
     layer.style.opacity = '1';

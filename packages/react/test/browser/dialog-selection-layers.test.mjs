@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+
+// The layers Mux UI draws over a measured item (a selected shape, a hover fill, a label copy, a focus ring) in a popup
+// that is still scaling up. A measured box is smaller then, and nothing measures again once the popup has settled, so
+// each layer must land on its item from that first measurement. Runs in every engine named by MUXUI_BROWSER_ENGINES.
+
+const entry = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { GridList, RangeCalendar, Tabs, ToggleButtonGroup } from '/src/collections.mjs';
+import { ToggleButton } from '/src/components.ts';
+import { Dialog, PreviewTrigger } from '/src/overlays.ts';
+
+const h = React.createElement;
+const params = new URLSearchParams(location.search);
+const items = Array.from({ length: 12 }, (_, index) => ({ id: 'i' + index, label: 'Item ' + index, content: '' }));
+const tabs = [['underline', {}], ['vertical', { variant: 'underline', orientation: 'vertical' }], ['segment', { variant: 'segment' }], ['pill', { variant: 'pill' }], ['overflow', { variant: 'overflow' }]];
+
+function Content() {
+  const [value, setValue] = React.useState('i2');
+  window.change = () => setValue('i1');
+  const buttons = () => items.slice(0, 4).map(({ id, label }) => h(ToggleButton, { key: id, id }, label));
+  return h('div', { style: { width: 260 } },
+    h('div', { id: 'scale', style: { width: 100 } }),
+    ...tabs.map(([id, props]) => h('div', { key: id, id }, h(Tabs, { 'aria-label': id, items: id === 'overflow' ? items : items.slice(0, 3), value: id === 'overflow' && value === 'i2' ? 'i9' : value, ...props }))),
+    h('div', { id: 'toggle' }, h(ToggleButtonGroup, { 'aria-label': 'toggle', selectedIds: [value] }, buttons())),
+    h('div', { id: 'ring' }, h(ToggleButtonGroup, { 'aria-label': 'ring', selectionMode: 'multiple' }, buttons())),
+    h('div', { id: 'grid' }, h(GridList, { 'aria-label': 'grid', items: items.slice(0, 3) })),
+    h('div', { id: 'range' }, h(RangeCalendar, { 'aria-label': 'range', defaultValue: { start: '2026-03-09', end: '2026-03-10' } })));
+}
+
+const all = (selector) => [...document.querySelectorAll(selector)];
+const rect = (nodes) => {
+  const boxes = nodes.map((node) => node.getBoundingClientRect());
+  return { left: Math.min(...boxes.map((box) => box.left)), top: Math.min(...boxes.map((box) => box.top)), right: Math.max(...boxes.map((box) => box.right)), bottom: Math.max(...boxes.map((box) => box.bottom)) };
+};
+const edges = ['left', 'top', 'right', 'bottom'];
+const gap = (layer, target, sides = edges) => {
+  if (!layer.length || !target.length) return Infinity;
+  const [a, b] = [rect(layer), rect(target)];
+  return Math.max(...sides.map((side) => Math.abs(a[side] - b[side])));
+};
+// The largest distance between an edge of each layer and the edge it should be on.
+window.gaps = () => {
+  const result = {};
+  for (const [id] of tabs) {
+    const shape = all('#' + id + ' .muxui-tabs__motion-underline');
+    const tab = all('#' + id + ' [role="tab"][aria-selected="true"]');
+    const label = all('#' + id + ' [role="tab"][aria-selected="true"] .muxui-tabs__tab-label');
+    const list = all('#' + id + ' [role="tablist"]');
+    result[id] = id === 'underline' ? Math.max(gap(shape, label, ['left', 'right']), gap(shape, list, ['bottom']))
+      : id === 'vertical' ? Math.max(gap(shape, label, ['top', 'bottom']), gap(shape, list, ['right']))
+        : gap(shape, tab);
+    if (shape[0].style.height !== '2px' && id === 'underline') result[id] = Infinity;
+    result[id + ' hover'] = gap(all('#' + id + ' .muxui-tabs__hover'), all('#' + id + ' [role="tab"]').slice(0, 1));
+    const labels = all('#' + id + ' .muxui-tabs__tab-label');
+    const copies = all('#' + id + ' .muxui-tabs__motion-label');
+    if (copies.length) result[id + ' copies'] = Math.max(...copies.map((copy, index) => gap([copy], [labels[index]])));
+  }
+  const buttons = all('#toggle .muxui-toggle-button:not(.muxui-toggle-button-group__motion-label)');
+  result.toggle = gap(all('#toggle .muxui-toggle-button-group__motion-indicator'), buttons.filter((button) => button.matches('[data-muxui-state-selected]')));
+  result['toggle hover'] = gap(all('#toggle .muxui-toggle-button-group__hover'), [buttons[0]]);
+  result['toggle copies'] = Math.max(...all('#toggle .muxui-toggle-button-group__motion-label').map((copy, index) => gap([copy], [buttons[index]])));
+  result['grid hover'] = gap(all('#grid .muxui-grid-list__hover'), all('#grid [role="row"]').slice(1, 2));
+  result.range = gap(all('#range .muxui-range-calendar__selection-band'), all('#range .muxui-range-calendar__cell[data-muxui-state-selected]'));
+  return result;
+};
+window.scale = () => document.getElementById('scale').getBoundingClientRect().width / 100;
+window.reveal = () => document.querySelector('#overflow .muxui-tabs__motion-overflow-viewport').scrollLeft;
+window.ring = () => { const { left, top } = document.querySelector('#ring .muxui-toggle-button-group').getBoundingClientRect(); return ['', '-edge'].flatMap((part) => { const box = rect(all('#ring .muxui-toggle-button-group__focus' + part)); return [box.left - left, box.top - top, box.right - left, box.bottom - top]; }); };
+
+// The attributes React Aria marks a hovered or focused item with, set by hand so neither waits for a pointer or a key.
+const begin = () => {
+  for (const [id] of tabs) all('#' + id + ' [role="tab"]')[0].setAttribute('data-muxui-state-hovered', 'true');
+  all('#toggle .muxui-toggle-button')[0].setAttribute('data-muxui-state-hovered', 'true');
+  all('#ring .muxui-toggle-button')[1].setAttribute('data-muxui-state-focus-visible', 'true');
+  all('#grid [role="row"]')[1].dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  document.querySelector('#range [data-muxui-date="2026-03-17"]').click();
+  document.querySelector('#range [data-muxui-date="2026-03-19"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  if (params.has('change')) window.change();
+};
+let frames = 0;
+requestAnimationFrame(function sample() {
+  const drawn = all('#toggle [data-muxui-toggle-motion-ready]').length && all('#range [data-muxui-date="2026-03-19"]').length;
+  // A frame for the layers to be drawn on the first items, then the changes, then a few frames for the layers to follow.
+  if (drawn) frames += 1;
+  if (frames === 1) window.opening = [window.scale()];
+  if (frames === 3) { begin(); }
+  if (frames === 8) window.opening.push(window.scale());
+  if (frames < 8) requestAnimationFrame(sample);
+});
+
+const popup = { Dialog, PreviewTrigger }[params.get('popup')];
+const props = popup === Dialog ? { title: 'Popup' } : { 'aria-label': 'Popup', delay: 0 };
+createRoot(document.getElementById('root')).render(popup ? h(popup, { trigger: h('button', null, 'Open'), defaultOpen: true, ...props }, h(Content)) : h(Content));
+`;
+
+// The popups open slowly, so every layer is drawn, and drawn again after a change, well before they reach full size.
+const page = pageShell({
+  attributes: 'data-muxui-motion="full"',
+  head: `<link rel="stylesheet" href="/generated/styles.css"><style>
+    :root { --muxui-semantic-motion-modal-enter-duration: 1200ms; --muxui-semantic-motion-modal-enter-transition-duration: 1200ms; --muxui-semantic-motion-modal-enter-transition-spring-visual-duration: 1200ms; }
+    .muxui-preview-trigger { transition-duration: 1200ms !important; }
+  </style>`,
+  body: '<div id="root"></div>',
+  entry: '/dialog-selection-layers-entry.mjs',
+});
+
+for (const engine of browserEngines()) {
+  test(`measured layers land on their items in a popup that scales up in ${engine}`, { timeout: 110_000 }, async (t) => {
+    const { url, close } = await startServer({
+      entries: ['src/collections.mjs', 'src/components.ts', 'src/overlays.ts'],
+      pages: { '/dialog-selection-layers.html': page },
+      modules: { '/dialog-selection-layers-entry.mjs': entry },
+    });
+    let browser;
+    try {
+      browser = await launchBrowser(engine);
+      const errors = [];
+      const open = async (query) => {
+        const tab = await browser.newPage({ viewport: { width: 1000, height: 1200 } });
+        tab.setDefaultTimeout(10_000);
+        tab.on('pageerror', (error) => errors.push(error.message));
+        await tab.goto(`${url}/dialog-selection-layers.html?${query}`, { waitUntil: 'load' });
+        // Full size, and no layer has moved for ten frames.
+        await tab.waitForFunction(() => {
+          if (window.opening?.length !== 2 || window.scale() !== 1) return false;
+          const now = JSON.stringify([window.gaps(), window.reveal()]);
+          window.still = now === window.last ? window.still + 1 : 0;
+          window.last = now;
+          return window.still >= 10;
+        });
+        const read = await tab.evaluate(() => ({ gaps: window.gaps(), reveal: window.reveal(), opening: window.opening, ring: window.ring() }));
+        // A resize places the ring again, now at full size.
+        read.ringAgain = await tab.evaluate(() => { window.dispatchEvent(new Event('resize')); return new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.ring()))); }); });
+        await tab.close();
+        return read;
+      };
+      for (const [name, query] of [['a Dialog', 'popup=Dialog'], ['a Dialog, the selection changed as it opens', 'popup=Dialog&change'], ['a preview', 'popup=PreviewTrigger']]) {
+        await t.test(name, async () => {
+          // The same content in the page, at full size throughout, scrolls its overflow Tabs to the selected tab as it should.
+          const { reveal: expected } = await open(query.replace(/^popup=\w+&?/u, ''));
+          const { gaps, reveal, opening, ring, ringAgain } = await open(query);
+          assert.ok(opening.every((scale) => scale < 1), `the layers were drawn at ${opening}`);
+          for (const [layer, distance] of Object.entries(gaps)) assert.ok(distance < 0.5, `${layer} is ${distance}px off`);
+          // WebKit rounds a scroll offset down to a whole pixel.
+          assert.ok(Math.abs(reveal - expected) <= 1, `the overflow row scrolled to ${reveal}, not ${expected}`);
+          // The ring rounds its edges to device pixels at the size it is placed at, so it can move a pixel or so once placed again.
+          ring.forEach((edge, index) => assert.ok(Math.abs(edge - ringAgain[index]) < 2, `the focus ring is at ${ring}, not ${ringAgain}`));
+        });
+      }
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser?.close();
+      await close();
+    }
+  });
+}
