@@ -2894,6 +2894,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 .muxui-sidebar__nav-picture > * {
   max-inline-size: 100%;
   max-block-size: 100%;
+  object-fit: cover;
 }
 
 /* Provider's `pictures`: a top-level icon keeps its line and takes the overhang after it, so every label starts where a
