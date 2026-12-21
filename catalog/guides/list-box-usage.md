@@ -17,7 +17,7 @@ The Rich scrollable ListBox with multiple selection example shows titled options
 Compare the same single choice in both. Three short options, Compact, Comfortable, and Spacious, suit a RadioGroup.
 
 - A RadioGroup always keeps one option once the user has chosen. Clicking the chosen option again changes nothing.
-- A ListBox with one selection lets the user click the selected option to clear it, so the selection can end up empty. Handle an empty selection, or use RadioGroup.
+- A ListBox with one selection lets the user click the selected option to clear it, so the selection can end up empty. Handle an empty selection, set `disallowEmptySelection` to keep the last selected option, or use RadioGroup.
 - Choose a ListBox for that same choice only when the options carry a detail line or the list is long enough to scroll, such as a list of templates.
 
 The ListBox or RadioGroup for one choice example shows the three options as a RadioGroup and as a ListBox, then a scrolling list of templates where a ListBox fits.
@@ -37,10 +37,21 @@ ListBox takes its options from one source. Pass data as items for a plain list, 
 
 - Give a ListBox.Item, or an item record, an `icon` when a familiar picture helps people find an option faster, such as an inbox or archive glyph. The icon sits before the label and is decoration: the label still names the item and drives typeahead.
 - Give every item in a section an icon, or none. An item without an icon draws no space for one, so mixing them in one section breaks the line of labels.
-- Use an icon that stands for the option, not a decoration repeated on every item, and keep the label: the icon never replaces it.
+- Use an icon that stands for the option, not a decoration repeated on every item, and keep the label. Only an icon picker hides it, and there it still names the item.
 - An item record's `icon` is rendered, so it must be a ReactNode, such as an icon element. Keep any other data under a different field.
 
 The ListBox items with icons example gives every item of its Folders section an icon and none to its Labels section.
+
+## Icon pickers
+
+Use a grid ListBox with `iconOnly` when someone picks one icon from a set too large for one row, such as an icon for a project. It scrolls, arrow keys move by row and column, and typing a name jumps to its icon. For a handful of choices in one row, use [ToggleButtonGroup](/components/toggle-button-group/).
+
+- Give every item a real label as well as its `icon`. The label is hidden visually, but it names the option and drives typeahead. An item without an icon or a label throws an error.
+- Set `layout` to `grid`. The columns fill the width at the control size. Cap the list's height in its style, and set the columns there only when you need a fixed count.
+- Set `disallowEmptySelection` so pressing the chosen icon again keeps it, and offer a first item such as No icon for people who want none.
+- Name the list with a visible label. The list shows no tooltips, so add a native title attribute to a ListBox.Item when its icon is hard to recognise. An item record has no title.
+
+The ListBox icon picker example shows a labelled picker with a No icon item.
 
 ## Common mistake
 

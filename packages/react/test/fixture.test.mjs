@@ -237,6 +237,8 @@ const markupFlags = {
   // Sidebar's border is removed by a modifier, and an external nav link draws an icon that says so.
   hideBorder: '.muxui-sidebar--no-border',
   external: '.muxui-sidebar__nav-external',
+  // An icon-only ListBox marks itself.
+  iconOnly: '[data-muxui-icon-only]',
 };
 // A progress circle's range shows as the ARIA values of its bar: the value is absent while it is indeterminate.
 const ariaNumber = (doc, attribute) => {
@@ -566,6 +568,13 @@ const behaviourObservers = {
         return container.querySelector('[aria-checked="true"], [aria-pressed="true"]') !== null;
       },
     ),
+  },
+  ListBox: {
+    // Activating the only selected item either keeps or clears the selection.
+    disallowEmptySelection: (props) => withMounted(h(generated.ListBox, { 'aria-label': 'Options', items: ['One', 'Two'], defaultSelectedIds: ['One'], ...props }), async (container) => {
+      await act(async () => container.querySelector('[role="option"]').click());
+      return container.querySelector('[role="option"][aria-selected="true"]') !== null;
+    }),
   },
   ColorModeToggle: {
     // Without an appearance the toggle draws the animated glyph.

@@ -49,7 +49,13 @@
               "optional": true,
               "type": "'none' | 'single' | 'multiple'",
               "values": ["none", "single", "multiple"],
-              "doc": "How many items can be selected. With `single`, pressing the selected item again clears the selection, so the list can end with nothing selected."
+              "doc": "How many items can be selected. With `single`, pressing the selected item again clears the selection, so the list can end with nothing selected, unless `disallowEmptySelection` keeps it."
+            },
+            {
+              "name": "disallowEmptySelection",
+              "optional": true,
+              "type": "boolean",
+              "doc": "Keeps the selection from being cleared: the last selected item stays selected when pressed again, and Escape leaves it. The list may still start with nothing selected."
             },
             {
               "name": "onSelectionChange",
@@ -78,6 +84,12 @@
               "type": "'vertical' | 'horizontal'",
               "values": ["vertical", "horizontal"],
               "doc": "The direction arrow keys move along a stack layout."
+            },
+            {
+              "name": "iconOnly",
+              "optional": true,
+              "type": "boolean",
+              "doc": "Shows every item as its `icon` alone, centred, with its label clipped but still its name and its typeahead text. Every item needs an `icon` and a label. With `layout=\"grid\"` the tracks default to the control size and stretch to fill the row; `style.gridTemplateColumns` overrides them."
             },
             { "name": "children", "optional": true, "type": "React.ReactNode" },
             { "name": "style", "optional": true, "type": "React.CSSProperties" },
@@ -135,7 +147,13 @@
               "optional": true,
               "type": "'none' | 'single' | 'multiple'",
               "values": ["none", "single", "multiple"],
-              "doc": "How many items can be selected. With `single`, pressing the selected item again clears the selection, so the list can end with nothing selected."
+              "doc": "How many items can be selected. With `single`, pressing the selected item again clears the selection, so the list can end with nothing selected, unless `disallowEmptySelection` keeps it."
+            },
+            {
+              "name": "disallowEmptySelection",
+              "optional": true,
+              "type": "boolean",
+              "doc": "Keeps the selection from being cleared: the last selected item stays selected when pressed again, and Escape leaves it. The list may still start with nothing selected."
             },
             {
               "name": "onSelectionChange",
@@ -164,6 +182,12 @@
               "type": "'vertical' | 'horizontal'",
               "values": ["vertical", "horizontal"],
               "doc": "The direction arrow keys move along a stack layout."
+            },
+            {
+              "name": "iconOnly",
+              "optional": true,
+              "type": "boolean",
+              "doc": "Shows every item as its `icon` alone, centred, with its label clipped but still its name and its typeahead text. Every item needs an `icon` and a label. With `layout=\"grid\"` the tracks default to the control size and stretch to fill the row; `style.gridTemplateColumns` overrides them."
             },
             { "name": "children", "optional": true, "type": "React.ReactNode" },
             { "name": "style", "optional": true, "type": "React.CSSProperties" },
@@ -378,7 +402,7 @@
       "id": "list-box#ListBoxOwnProps",
       "name": "ListBoxOwnProps",
       "module": "list-box",
-      "text": "type ListBoxOwnProps = {\n  items?: MuxUIOptionItems;\n  selectedIds?: MuxUISelection;\n  defaultSelectedIds?: MuxUISelection;\n  disabled?: boolean;\n  selectionMode?: 'none' | 'single' | 'multiple';\n  onSelectionChange?: (ids: MuxUISelection) => void;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  layout?: 'stack' | 'grid';\n  orientation?: 'vertical' | 'horizontal';\n};",
+      "text": "type ListBoxOwnProps = {\n  items?: MuxUIOptionItems;\n  selectedIds?: MuxUISelection;\n  defaultSelectedIds?: MuxUISelection;\n  disabled?: boolean;\n  selectionMode?: 'none' | 'single' | 'multiple';\n  disallowEmptySelection?: boolean;\n  onSelectionChange?: (ids: MuxUISelection) => void;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  layout?: 'stack' | 'grid';\n  orientation?: 'vertical' | 'horizontal';\n  iconOnly?: boolean;\n};",
       "members": [
         {
           "name": "items",
@@ -412,7 +436,13 @@
           "optional": true,
           "type": "'none' | 'single' | 'multiple'",
           "values": ["none", "single", "multiple"],
-          "doc": "How many items can be selected. With `single`, pressing the selected item again clears the selection, so the list can end with nothing selected."
+          "doc": "How many items can be selected. With `single`, pressing the selected item again clears the selection, so the list can end with nothing selected, unless `disallowEmptySelection` keeps it."
+        },
+        {
+          "name": "disallowEmptySelection",
+          "optional": true,
+          "type": "boolean",
+          "doc": "Keeps the selection from being cleared: the last selected item stays selected when pressed again, and Escape leaves it. The list may still start with nothing selected."
         },
         {
           "name": "onSelectionChange",
@@ -441,6 +471,12 @@
           "type": "'vertical' | 'horizontal'",
           "values": ["vertical", "horizontal"],
           "doc": "The direction arrow keys move along a stack layout."
+        },
+        {
+          "name": "iconOnly",
+          "optional": true,
+          "type": "boolean",
+          "doc": "Shows every item as its `icon` alone, centred, with its label clipped but still its name and its typeahead text. Every item needs an `icon` and a label. With `layout=\"grid\"` the tracks default to the control size and stretch to fill the row; `style.gridTemplateColumns` overrides them."
         }
       ],
       "refs": [

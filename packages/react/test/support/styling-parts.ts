@@ -344,6 +344,7 @@ export const partRows: readonly PartRow[] = [
   { family: 'list-box', part: 'header', disposition: 'class', hook: 'muxui-list-box__header' },
   { family: 'list-box', part: 'item', disposition: 'class', hook: 'muxui-list-box__item' },
   { family: 'list-box', part: 'item-icon', disposition: 'class', hook: 'muxui-list-box__item-icon' },
+  { family: 'list-box', part: 'item-label', disposition: 'class', hook: 'muxui-list-box__item-label' },
   { family: 'markdown', part: 'root', disposition: 'class', hook: 'muxui-markdown' },
   { family: 'markdown', part: 'heading', disposition: 'class', hook: 'muxui-markdown__heading', hookOnly: 'The heading rules select h1 to h6 by element, not by this class.' },
   { family: 'markdown', part: 'content', disposition: 'none', reason: 'children' },

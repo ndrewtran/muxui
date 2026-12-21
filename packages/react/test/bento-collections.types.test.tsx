@@ -12,6 +12,9 @@ const list = <ListBox.Root aria-label="Colors" layout="grid" orientation="vertic
   <ListBox.Section title={<strong>Colors</strong>}><ListBox.Item id="red" ref={itemRef} textValue="Red"><strong>Red</strong></ListBox.Item></ListBox.Section>
 </ListBox.Root>;
 
+const iconList = <ListBox aria-label="Icon" layout="grid" iconOnly disallowEmptySelection items={[{ id: 'bell', label: 'Bell', icon: <svg /> }]} />;
+const compactList = (compact: boolean) => <ListBox.Root aria-label="Icon" iconOnly={compact} disallowEmptySelection={compact}><ListBox.Item id="bell" title="Bell" icon={<svg />}>Bell</ListBox.Item></ListBox.Root>;
+
 const menu = <Menu.Root open={false} onOpenChange={(open: boolean) => { void open; }} onAction={(item) => { const id: string | undefined = item?.id; void id; }}>
   <Menu.Trigger ref={buttonRef} onPointerDown={(event) => { event.currentTarget.focus(); }} onActivate={(event) => { const kind: 'activate' = event.type; void kind; }}>Actions</Menu.Trigger>
   <Menu.Popup anchorRef={anchorRef} placement="end-top" offset={4} modal={false}>
@@ -28,10 +31,14 @@ const select = <Select.Root name="city" value="melbourne" onChange={(value: stri
 </Select.Root>;
 const customTrigger = <Select label="City" items={['Melbourne']} selectedContent={<strong>City</strong>}
   trigger={<button ref={buttonRef} onClick={(event) => event.currentTarget.focus()}><Select.Value /></button>} />;
-void [list, menu, select, customTrigger];
+void [list, iconList, compactList, menu, select, customTrigger];
 
 // @ts-expect-error Compound items require stable string IDs.
 const missingItemId = <ListBox.Item>Missing</ListBox.Item>;
+// @ts-expect-error An icon-only ListBox is a list-level switch; an item has none.
+const iconOnlyItem = <ListBox.Item id="bell" iconOnly>Bell</ListBox.Item>;
+// @ts-expect-error A ListBox is icon-only or not; Button's narrow and square forms are not its values.
+const squareList = <ListBox aria-label="Icon" iconOnly="square" />;
 // @ts-expect-error Root composition cannot expose upstream selection keys.
 const upstreamSelect = <Select label="City" selectedKey="melbourne" />;
 // @ts-expect-error Select.Value does not expose upstream state/render-prop objects.
@@ -73,4 +80,4 @@ const unknownDataVariant = <Menu.List aria-label="Post" items={[{ id: 'delete', 
 const physicalPlacement = <Select label="City" placement="left" />;
 // @ts-expect-error Simple Select still requires an accessible name.
 const unnamed = <Select items={['one']} />;
-void [dangerItem, dangerData, unknownItemVariant, unknownDataVariant, styledTrigger, iconTrigger, clickTrigger, unnamedIconTrigger, unknownTriggerVariant, missingItemId, upstreamSelect, upstreamValue, submenuRef, submenuClass, checkable, checkableList, uncheckedIds, unhandledSelection, idsWithoutMode, allIds, noneMode, physicalPlacement, unnamed];
+void [dangerItem, dangerData, unknownItemVariant, unknownDataVariant, styledTrigger, iconTrigger, clickTrigger, unnamedIconTrigger, unknownTriggerVariant, missingItemId, upstreamSelect, upstreamValue, submenuRef, submenuClass, checkable, checkableList, uncheckedIds, unhandledSelection, idsWithoutMode, allIds, noneMode, physicalPlacement, unnamed, iconOnlyItem, squareList];
