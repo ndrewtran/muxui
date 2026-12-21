@@ -44,6 +44,7 @@ const entry = `import React from 'react';
       h(Badge, { variant: 'solid' }, 'New'),
       ...['inverse', 'background'].map((variant) => h(HeaderNav.Root, { key: variant, variant }, h(HeaderNav.Secondary, null, h(HeaderNav.NavButton, { href: '#' + variant }, 'Docs ' + variant)))),
       h(Sidebar.Root, { 'aria-label': 'Workspace' }, h(Sidebar.NavList, { 'aria-label': 'Workspace' },
+        h(Sidebar.NavItem, { href: '#home', badge: '1', current: true }, 'Home'),
         h(Sidebar.NavItem, { href: '#inbox', badge: '3' }, 'Inbox'),
         h(Sidebar.Section, { label: 'Projects' }, h(Sidebar.NavItem, { href: '#roadmap' }, 'Roadmap')))),
       // A selected item and a disabled one.

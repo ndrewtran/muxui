@@ -2803,7 +2803,7 @@ header.muxui-header-nav.muxui-header-nav--background {
   border-radius: var(--muxui-semantic-shape-navigation-radius);
   font-size: var(--muxui-semantic-typography-small-size);
   line-height: var(--muxui-semantic-typography-small-line-height);
-  font-weight: var(--muxui-semantic-typography-strong-font-weight);
+  font-weight: var(--muxui-semantic-typography-body-weight);
   color: var(--muxui-semantic-color-neutral-90);
   text-decoration: none;
   transition:
@@ -2899,7 +2899,6 @@ header.muxui-header-nav.muxui-header-nav--background {
   margin-left: auto;
   font-size: var(--muxui-semantic-typography-tiny-size);
   line-height: var(--muxui-semantic-typography-tiny-line-height);
-  font-weight: var(--muxui-semantic-typography-control-weight);
   color: var(--muxui-semantic-color-neutral-70);
 }
 
@@ -2940,7 +2939,6 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-sidebar__nav-child-link {
-  font-weight: var(--muxui-semantic-typography-control-weight);
   font-size: var(--muxui-semantic-typography-tiny-size);
   line-height: var(--muxui-semantic-typography-tiny-line-height);
 }
@@ -3399,9 +3397,23 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   }
 
   /* A link keeps the LinkText the browser gives it, above the scoped light and dark palette rules. */
-  a.muxui-sidebar__nav-link:any-link,
-  a.muxui-sidebar__nav-link:any-link .muxui-sidebar__nav-badge {
+  a.muxui-sidebar__nav-link:any-link:not(.muxui-sidebar__nav-link--current),
+  a.muxui-sidebar__nav-link:any-link:not(.muxui-sidebar__nav-link--current) .muxui-sidebar__nav-badge {
     color: LinkText !important;
+  }
+
+  /* The current row is told apart by its fill, which forced colours remove, so it takes the Highlight pair as a selected
+     tab does, its icon and badge included. It opts out of forced colours, whose Canvas plate behind text would hide the
+     label, so its focus ring names a system colour too. */
+  .muxui-sidebar__nav-link--current,
+  .muxui-sidebar__nav-link--current > * {
+    color: HighlightText !important;
+  }
+
+  .muxui-sidebar__nav-link--current {
+    outline-color: Highlight !important;
+    background: Highlight !important;
+    forced-color-adjust: none;
   }
 }
 
