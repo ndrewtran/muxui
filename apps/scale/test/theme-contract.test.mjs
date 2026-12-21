@@ -324,6 +324,32 @@ test('Scale rejects a 7.0.0 Harbour document with muxui-oklch-v1 palettes, and i
   assert.deepEqual(createScaleDocument(restored, { slug: 'previous-palettes' }), current);
 });
 
+test('Scale rejects a white-anchored muxui-oklch-v2 document, and imports it once its assignments are regenerated', () => {
+  // The light steps muxui-oklch-v2 stored for a white-anchored warm neutral and Antique monochrome, before the anchor lifted them.
+  const LIGHT = [10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 40, 50];
+  const cases = [
+    { settings: { ...MIGRATION_SETTINGS, neutralColor: '#79716b', whiteAnchor: true }, first: 'neutral-10', brand: false,
+      v2: '#f6f3f1 #f3f0ed #efece9 #ece8e5 #e8e4e2 #e5e1dd #e1ddd9 #ddd9d5 #d9d4d1 #d5d0cc #d1ccc8 #bab4af #8f8884' },
+    { settings: { ...MIGRATION_SETTINGS, family: 'mono', presetId: 'antique', namedColor: '#936400', neutralColor: '#936400', whiteAnchor: true }, first: 'brand-10', brand: true,
+      v2: '#f9f3eb #f7efe5 #f5ebde #f2e7d7 #f0e3d1 #eedfca #ebdbc3 #ead7bd #e6d2b5 #e3cdae #e1c8a7 #cfae80 #ab8346' },
+  ];
+  for (const { settings, first, brand, v2 } of cases) {
+    const current = createScaleDocument(settings, { slug: 'anchored' });
+    const written = structuredClone(current);
+    v2.split(' ').forEach((value, index) => {
+      const names = [`neutral-${LIGHT[index]}`, ...(brand && LIGHT[index] % 10 === 0 ? [`brand-${LIGHT[index]}`] : [])];
+      for (const name of names) {
+        assert.notEqual(current.overrides[`reference.color.${name}`].value, value, name);
+        written.overrides[`reference.color.${name}`].value = value;
+      }
+    });
+    const before = structuredClone(written);
+    assert.throws(() => settingsFromDocument(written), new RegExp(`MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: reference\\.color\\.${first}$`, 'u'));
+    assert.deepEqual(written, before, 'rejecting a document does not rewrite it');
+    assert.deepEqual(createScaleDocument(settingsFromDocument(recover(written)), { slug: 'anchored' }), current);
+  }
+});
+
 test('neutral Auto follows the contrast method like the named palette', () => {
   // The Auto marker sits where the compiled foreground first changes.
   const boundary = (algorithm, kind, steps) => {
