@@ -1060,6 +1060,10 @@ export const AVATAR_LOADED_SRC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
 const TAG_SELECT_SAMPLE_ITEMS = [{ id: 'design', label: 'Design' }, { id: 'code', label: 'Code' }];
 const LIGHTBOX_SAMPLE_ITEMS = [{ key: 'one', label: 'One' }, { key: 'two', label: 'Two' }];
 const COLLECTION_SAMPLE_ITEMS = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }];
+/** A decorative glyph for the option families' icon part. */
+const pinIcon = () => e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('path', { d: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z' }), e('circle', { cx: 12, cy: 10, r: 2 }));
+/** An icon-only list needs an icon on every item, so items without one take the pin. */
+const withPinIcons = (items = []) => items.map((item) => ({ icon: pinIcon(), ...(typeof item === 'string' ? { id: item, label: item } : item) }));
 const MULTI_SELECT_SAMPLE_ITEMS = [{ id: 'email', label: 'Email' }, { id: 'sms', label: 'SMS' }];
 const TEXT_EDITOR_SAMPLE_DOCUMENT = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Mux UI' }] }] };
 
@@ -1152,7 +1156,10 @@ const ADAPTERS = {
   // A ComboBox takes items or sections, not both, so sections leave out the fallback items.
   ComboBox: (args) => e(MuxUI.ComboBox, { ...args, label: fallback(args.label, 'Choose a city'), placeholder: fallback(args.placeholder, 'Choose a city'), ...(args.sections === undefined ? { items: ownArg(args, 'items', fallback(args.items, ['Melbourne', 'Sydney'])) } : {}) }),
   GridList: (args) => e(MuxUI.GridList, { ...args, 'aria-label': fallback(args['aria-label'], 'Grid'), items: ownArg(args, 'items', COLLECTION_SAMPLE_ITEMS) }),
-  ListBox: (args) => e(MuxUI.ListBox, { ...args, 'aria-label': fallback(args['aria-label'], 'List'), items: ownArg(args, 'items', COLLECTION_SAMPLE_ITEMS) }),
+  ListBox: (args) => {
+    const items = ownArg(args, 'items', COLLECTION_SAMPLE_ITEMS);
+    return e(MuxUI.ListBox, { ...args, 'aria-label': fallback(args['aria-label'], 'List'), items: args.iconOnly ? withPinIcons(items) : items });
+  },
   // The standalone Menu is an action list. Any open-state arg selects the triggered composition, which owns
   // open state and popup geometry; the list keeps the name, items, and selection callbacks.
   Menu: ({ open, defaultOpen, onOpenChange, placement, offset, crossOffset, shouldFlip, containerPadding, anchorRef, modal, delay: _delay, ...list }) => {
@@ -2172,8 +2179,7 @@ function anatomyArgsForBinding(record, sourceArgs) {
   if (record.family === 'Sidebar') args.collapsible = true;
   // The label part is the field label Calendar renders only when it has a label.
   if (record.family === 'Calendar') args.label = 'Date';
-  // A decorative glyph for the option families' icon part; every item of a section or list has one, so the labels line up.
-  const pinIcon = () => e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 }, e('path', { d: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z' }), e('circle', { cx: 12, cy: 10, r: 2 }));
+  // Every item of a section or list has an icon, so the labels line up.
   const city = (name) => ({ id: name, label: name, icon: pinIcon() });
   if (record.family === 'ListBox') {
     args.children = e(MuxUI.ListBox.Section, { title: 'Options' },
@@ -2454,7 +2460,10 @@ function AnatomyHarness({ record, args }) {
         : record.family === 'Button'
           // Only a Button given icons has the icon, text and trailing icon parts, and only an icon-only form carries data-muxui-icon-only.
           ? e(MuxUI.Button, { variant: anatomyArgs.variant, size: anatomyArgs.size, iconOnly: 'narrow', icon: e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' }, e('path', { d: 'M5 12h14M12 5v14' })), trailingIcon: e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' }, e('path', { d: 'm6 9 6 6 6-6' })) }, 'Add')
-          : null;
+          : record.family === 'ListBox'
+            // Only an icon-only list has the item label part and carries data-muxui-icon-only.
+            ? renderFamily('ListBox', { 'aria-label': 'Icon-only specimen', layout: 'grid', iconOnly: true })
+            : null;
   const content = [
     renderStateCoverage(record, anatomyArgs),
     anatomySupport,

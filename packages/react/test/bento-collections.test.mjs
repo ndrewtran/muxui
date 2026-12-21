@@ -216,6 +216,19 @@ test('an icon-only Menu.Trigger requires a name as IconButton does', () => {
   assert.match(text, /data-muxui-size="md"/u);
 });
 
+test('an icon-only ListBox clips each label and requires an icon and a label on every item', () => {
+  const icon = h('svg', { 'aria-hidden': 'true' });
+  const item = (props, label) => h(ListBox, { 'aria-label': 'Icon', iconOnly: true }, h(ListBox.Item, { id: 'bell', ...props }, label));
+  const parts = /data-muxui-icon-only="true".*<span class="muxui-list-box__item-icon" aria-hidden="true"><svg[^>]*><\/svg><\/span><span class="muxui-list-box__item-label">Bell<\/span>/u;
+  assert.match(renderToString(item({ icon }, 'Bell')), parts);
+  assert.match(renderToString(h(ListBox, { 'aria-label': 'Icon', iconOnly: true, items: [{ id: 'bell', label: 'Bell', icon }] })), parts);
+  for (const element of [item({}, 'Bell'), item({ icon: false }, 'Bell'), item({ icon }), item({ icon }, ' '), h(ListBox, { 'aria-label': 'Icon', iconOnly: true, items: ['Bell'] })]) {
+    assert.throws(() => renderToString(element), { name: 'TypeError', message: /iconOnly requires an icon and a non-empty label for every item/u });
+  }
+  const labelled = renderToString(h(ListBox, { 'aria-label': 'Icon' }, h(ListBox.Item, { id: 'bell', icon }, 'Bell')));
+  assert.doesNotMatch(labelled, /muxui-list-box__item-label|data-muxui-icon-only/u);
+});
+
 test('collection layout and popup geometry reject unsupported or nonfinite inputs', () => {
   assert.throws(() => renderToString(h(ListBox, { 'aria-label': 'List', layout: 'masonry' })), /layout/u);
   assert.throws(() => renderToString(h(ListBox, { 'aria-label': 'List', orientation: 'diagonal' })), /orientation/u);

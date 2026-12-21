@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:6f58c9fbbdeba4a6234cfd9f9ff2c42faa7b6da319d9ddaa1bcd5e62a66d8a04 -->
+<!-- @generated-content-sha256: sha256:f9cd8a4ad963cd3270fa416a090036b5121022e65f960a8f7ec86040123ce282 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -220,7 +220,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | InputTags | experimental | . | .muxui-input-tags | tagPlacement, size, placeholder, value, defaultValue, allowDuplicates, maxTags, validate, label, description, errorMessage, disabled, invalid, required |
 | Lightbox | experimental | . | .muxui-lightbox | items, renderContent, selectedKey, defaultSelectedKey, open, defaultOpen, loop, swipeNavigation |
 | Link | experimental | . | .muxui-link | href, disabled, current, target, rel |
-| ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, layout, orientation; section: title; item: id, textValue, disabled, icon |
+| ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, disallowEmptySelection, layout, orientation, iconOnly; section: title; item: id, textValue, disabled, icon |
 | Markdown | experimental | ./markdown | .muxui-markdown | source, baseUrl, invalidFallback |
 | Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled, pending, variant, size, icon, trailingIcon, iconOnly; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, icon, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
 | Message | experimental | . | .muxui-message | sender, author, actions, sources, sourcesExpanded, defaultSourcesExpanded, followUps, streaming, streamingLabel |
@@ -299,16 +299,17 @@ Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `ite
 
 - Existing items and controlled or uncontrolled string ID selections remain supported. ListBox.Root aliases ListBox; Section, Header, and Item compose static collections.
 - Options come from items or from children: when both are supplied, children take precedence and items are not rendered.
-- With selectionMode single, pressing the selected item again clears the selection, so a ListBox can end with nothing selected.
+- With selectionMode single, pressing the selected item again clears the selection, so a ListBox can end with nothing selected. With disallowEmptySelection an active selection cannot be cleared: the last selected item stays selected when pressed again, and Escape leaves it. The list may still start with nothing selected.
 - Items require stable string IDs. Supply textValue for rich children so typeahead has an unambiguous text value. Sections are named by Header or title, or by aria-label when no visible header is present.
 - layout=stack navigates along the orientation. layout=grid uses actual item positions for two-dimensional arrow navigation; consumer CSS or style determines the columns and dimensions. Orientation is vertical by default.
+- iconOnly shows every item, from items or from children, as its icon alone, centred with no inline padding. The label is clipped, not removed, in a .muxui-list-box__item-label span, and section headers stay visible. Each item needs an icon and a label: one without either throws. The icon takes the item's colour at rest too. In a grid the tracks default to auto-fill at the md control size and stretch to fill the row; style.gridTemplateColumns overrides them. A horizontal grid keeps its one row, with columns no narrower than the md control size.
 - Root disabled state disables every compound item and suppresses selection/action callbacks. A child disabled=false cannot re-enable an item under a disabled root.
 - ListBox.Item takes icon, and an item record takes it too: a decorative icon before the label, in a .muxui-list-box__item-icon span hidden from assistive technology. The item's name and typeahead come from its label alone. Only an item given an icon draws its box, which is the item's line height square, and the glyph takes --muxui-item-icon-size, 16px by default. The icon rests in the secondary content colour and takes the item's colour when the item is hovered, selected or disabled, so a disabled item fades once. Like the label, it keeps its resting colour on an item that keyboard focus reaches without the pointer. In forced colours it draws in the item's system colour.
 - Data-backed onAction returns the item record. Compound onAction returns identity fields id, key, and value; onSelectionChange always returns string IDs or all.
-- Mux selectors are .muxui-list-box, .muxui-list-box__section, .muxui-list-box__header, .muxui-list-box__item, and .muxui-list-box__item-icon. Root states include data-muxui-state-layout, data-muxui-state-orientation, data-muxui-state-disabled, and data-muxui-state-focus-visible; items expose data-muxui-state-selected, data-muxui-state-disabled, data-muxui-state-focused, and data-muxui-state-focus-visible.
+- Mux selectors are .muxui-list-box, .muxui-list-box__section, .muxui-list-box__header, .muxui-list-box__item, .muxui-list-box__item-icon, and .muxui-list-box__item-label. An iconOnly root carries data-muxui-icon-only. Root states include data-muxui-state-layout, data-muxui-state-orientation, data-muxui-state-disabled, and data-muxui-state-focus-visible; items expose data-muxui-state-selected, data-muxui-state-disabled, data-muxui-state-focused, and data-muxui-state-focus-visible.
 - Root and Item refs target divs; Section and Header refs target section/header elements.
 
-Public parts: `root`, `section`, `header`, `item`, `item-icon`.
+Public parts: `root`, `section`, `header`, `item`, `item-icon`, `item-label`.
 
 ### GridList
 

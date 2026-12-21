@@ -1,8 +1,17 @@
+import React from 'react';
 import type { ReactNode } from 'react';
 
 /** The base class followed by the caller's `className`, leaving out whichever is empty. */
 export function classNames(base: string, className?: string | undefined): string {
   return [base, className].filter(Boolean).join(' ');
+}
+
+/**
+ * Whether React renders the node as nothing: nullish, a boolean, or only whitespace. Elements count as content, since a
+ * component's text cannot be read before it renders.
+ */
+export function rendersNothing(node: ReactNode): boolean {
+  return React.Children.toArray(node).every((child) => typeof child === 'string' && child.trim().length === 0);
 }
 
 /** What names a control: a visible label, `aria-label`, or `aria-labelledby`. */

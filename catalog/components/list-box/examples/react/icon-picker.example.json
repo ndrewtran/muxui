@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:list-box-icon-picker-react",
+  "kind": "example",
+  "name": "ListBox icon picker",
+  "summary": "Pick one icon from a labelled, scrolling grid of icon-only items that always keeps a choice, with a No icon item for none.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:list-box#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 14
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/list-box/examples/react/icon-picker.tsx"
+}

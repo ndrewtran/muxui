@@ -191,6 +191,8 @@ const audited = [
       ...expand(['calendar', 'range-calendar'], ['invalid']),
       // Select and ComboBox send isInvalid the same way, so a React Aria context can still make them invalid.
       ...expand(['select', 'combo-box'], ['invalid']),
+      // ListBox sends disallowEmptySelection as true or undefined, so a ListBoxContext can still set it.
+      ...expand(['list-box'], ['disallowEmptySelection']),
     ],
   },
 ];
