@@ -47,16 +47,6 @@ const TAG_EDGE_TINT = 'React rings an outline tag with 80% of its colour\'s heav
 const MENU_ROWS = 'With a fine pointer wider than a phone, React\'s Menu rows are a size below md (32px, control size-sm), padded so item text lines up with an md field\'s text: the field padding less the popup\'s padding and 1px border, a calc no variable binds (7px). The library still draws md rows with inset-small padding. The next Figma sync takes it.';
 
 export default Object.freeze([
-  {
-    family: 'list-box',
-    set: 'ListBox',
-    field: 'modeConsistency:item-1.background-color',
-    variant: 'layout=stack-vertical,state=selected-focus-visible',
-    library: null,
-    generator: { 'light+comfortable': 'semantic.color.neutral-90', 'light+compact': 'semantic.color.neutral-90', 'dark+comfortable': 'semantic.color.neutral-default-94', 'dark+compact': 'semantic.color.neutral-default-94' },
-    reason: 'A selected, focused item paints color/neutral-90 in light and neutral-default-94 in dark (React\'s dark focused-item rule); no library variable has those two values, so Figma draws the light token in both. A React change to one token per mode, or a new library variable, would clear it.',
-    issue: 627,
-  },
   { family: 'button-group', set: 'ButtonGroup', field: 'layout.sizing', library: ['HUG', 'FIXED'], generator: ['HUG', 'HUG'], reason: HUG_HEIGHT, issue: 627 },
   { family: 'button-group', set: 'ButtonGroup', field: 'layout.width', library: 209, generator: 201, reason: 'The width hugs the sample labels: the record\'s Primary and Secondary, and the library\'s own text, which the snapshot does not carry.', issue: 627 },
   { family: 'button-group', set: 'ButtonGroup', field: 'layout.gap', library: 9.9, generator: 12, reason: GRID, issue: 627 },

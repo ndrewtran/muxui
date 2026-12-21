@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:fbe350d389d80ee929c8c885a90dd39fbd2eebdd02bd76a28497a080dd440269 -->
+<!-- @generated-content-sha256: sha256:d2bae65b2844f5c5419e17ca0f1279b4b002df649fdf583f3ba3d6a077b29e88 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -114,9 +114,9 @@ pnpm add ./muxui-react-0.1.0-alpha.0.tgz
 
 ## Cascade layers
 
-Every rule in `styles.css`, `themes.css`, and `themes-apca.css` sits in one of the cascade layers `muxui.tokens`, `muxui.components`, and `muxui.utilities`, in that order. Tokens, theme presets, and direction rules are in `muxui.tokens`; component, field, collection, overlay, and supplemental styles are in `muxui.components`; `muxui.utilities` is declared and empty. Each file starts with the full order statement.
+Every rule in `styles.css`, `themes.css`, and `themes-apca.css` sits in one of the cascade layers `muxui.tokens`, `muxui.components`, and `muxui.utilities`, in that order. Tokens, theme presets, and direction rules are in `muxui.tokens`; component, field, collection, overlay, and supplemental styles are in `muxui.components`, which opens with the forced-colours block that points the text colour tokens at system colours, so it outranks every theme preset; `muxui.utilities` is declared and empty. Each file starts with the full order statement.
 
-For ordinary declarations, CSS outside a layer beats CSS inside one, whatever its specificity, so your own unlayered rules override Mux UI without `!important` or a higher-specificity selector. A rule in a layer ranked after `muxui.components` beats it too, and `muxui.utilities` is the place in Mux UI's own order for rules of yours that should outrank component defaults. To restyle by token, assign the `--muxui-semantic-*` and `--muxui-component-*` variables a component's styles read on a theme scope element, not on one rendered component.
+For ordinary declarations, CSS outside a layer beats CSS inside one, whatever its specificity, so your own unlayered rules override Mux UI without `!important` or a higher-specificity selector. A rule in a layer ranked after `muxui.components` beats it too, and `muxui.utilities` is the place in Mux UI's own order for rules of yours that should outrank component defaults. To restyle by token, assign the `--muxui-semantic-*` and `--muxui-component-*` variables a component's styles read on a theme scope element, not on one rendered component. Under forced colours Mux UI's text colour tokens (`--muxui-semantic-content-*` and the other text and label colours) resolve to system text colours, which a browser keeps as written on a background too, so never paint them as a fill behind text.
 
 `!important` reverses the layer order, and it works per property. Where Mux UI declares a property `!important` (forced colors and reduced motion), that declaration beats a competing declaration of the same property, normal or `!important`, in a later layer or in your unlayered CSS. It can lose to an `!important` declaration in a layer you rank before Mux UI's layers, or in a `style` attribute. It protects only the properties it names: where forced colors work through a component's own custom properties, a direct unlayered `background` declaration of yours is not blocked.
 
@@ -220,7 +220,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | InputTags | experimental | . | .muxui-input-tags | tagPlacement, size, placeholder, value, defaultValue, allowDuplicates, maxTags, validate, label, description, errorMessage, disabled, invalid, required |
 | Lightbox | experimental | . | .muxui-lightbox | items, renderContent, selectedKey, defaultSelectedKey, open, defaultOpen, loop, swipeNavigation |
 | Link | experimental | . | .muxui-link | href, disabled, current, target, rel |
-| ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, layout, orientation; section: title; item: id, textValue, disabled, icon |
+| ListBox | experimental | . | .muxui-list-box | items, selectedIds, defaultSelectedIds, disabled, selectionMode, disallowEmptySelection, layout, orientation, iconOnly; section: title; item: id, textValue, disabled, icon |
 | Markdown | experimental | ./markdown | .muxui-markdown | source, baseUrl, invalidFallback |
 | Menu | experimental | . | .muxui-menu | open, defaultOpen, disabled, shouldCloseOnSelect; trigger: disabled, pending, variant, size, icon, trailingIcon, iconOnly; popup: placement, offset, crossOffset, shouldFlip, containerPadding, modal; list: items, disabled, shouldCloseOnSelect, selectionMode, selectedIds; item: id, textValue, disabled, icon, variant, shouldCloseOnSelect; shortcut: keys; submenu: delay; section: title |
 | Message | experimental | . | .muxui-message | sender, author, actions, sources, sourcesExpanded, defaultSourcesExpanded, followUps, streaming, streamingLabel |
@@ -300,16 +300,17 @@ Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `ite
 
 - Existing items and controlled or uncontrolled string ID selections remain supported. ListBox.Root aliases ListBox; Section, Header, and Item compose static collections.
 - Options come from items or from children: when both are supplied, children take precedence and items are not rendered.
-- With selectionMode single, pressing the selected item again clears the selection, so a ListBox can end with nothing selected.
+- With selectionMode single, pressing the selected item again clears the selection, so a ListBox can end with nothing selected. With disallowEmptySelection an active selection cannot be cleared: the last selected item stays selected when pressed again, and Escape leaves it. The list may still start with nothing selected.
 - Items require stable string IDs. Supply textValue for rich children so typeahead has an unambiguous text value. Sections are named by Header or title, or by aria-label when no visible header is present.
 - layout=stack navigates along the orientation. layout=grid uses actual item positions for two-dimensional arrow navigation; consumer CSS or style determines the columns and dimensions. Orientation is vertical by default.
+- iconOnly shows every item, from items or from children, as its icon alone, centred with no inline padding. The label is clipped, not removed, in a .muxui-list-box__item-label span, and section headers stay visible. Each item needs an icon and a label: one without either throws. The icon takes the item's colour at rest too. In a grid the tracks default to auto-fill at the md control size and stretch to fill the row; style.gridTemplateColumns overrides them. A horizontal grid keeps its one row, with columns no narrower than the md control size.
 - Root disabled state disables every compound item and suppresses selection/action callbacks. A child disabled=false cannot re-enable an item under a disabled root.
 - ListBox.Item takes icon, and an item record takes it too: a decorative icon before the label, in a .muxui-list-box__item-icon span hidden from assistive technology. The item's name and typeahead come from its label alone. Only an item given an icon draws its box, which is the item's line height square, and the glyph takes --muxui-item-icon-size, 16px by default. The icon rests in the secondary content colour and takes the item's colour when the item is hovered, selected or disabled, so a disabled item fades once. Like the label, it keeps its resting colour on an item that keyboard focus reaches without the pointer. In forced colours it draws in the item's system colour.
 - Data-backed onAction returns the item record. Compound onAction returns identity fields id, key, and value; onSelectionChange always returns string IDs or all.
-- Mux selectors are .muxui-list-box, .muxui-list-box__section, .muxui-list-box__header, .muxui-list-box__item, and .muxui-list-box__item-icon. Root states include data-muxui-state-layout, data-muxui-state-orientation, data-muxui-state-disabled, and data-muxui-state-focus-visible; items expose data-muxui-state-selected, data-muxui-state-disabled, data-muxui-state-focused, and data-muxui-state-focus-visible.
+- Mux selectors are .muxui-list-box, .muxui-list-box__section, .muxui-list-box__header, .muxui-list-box__item, .muxui-list-box__item-icon, and .muxui-list-box__item-label. An iconOnly root carries data-muxui-icon-only. Root states include data-muxui-state-layout, data-muxui-state-orientation, data-muxui-state-disabled, and data-muxui-state-focus-visible; items expose data-muxui-state-selected, data-muxui-state-disabled, data-muxui-state-focused, and data-muxui-state-focus-visible.
 - Root and Item refs target divs; Section and Header refs target section/header elements.
 
-Public parts: `root`, `section`, `header`, `item`, `item-icon`.
+Public parts: `root`, `section`, `header`, `item`, `item-icon`, `item-label`.
 
 ### GridList
 

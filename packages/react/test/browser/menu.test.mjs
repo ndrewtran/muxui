@@ -440,7 +440,9 @@ for (const engine of browserEngines()) {
         const tab = await context.newPage();
         const errors = [];
         tab.on('pageerror', (error) => errors.push(error.message));
-        // The rectangles of an element and of the popup, once the popup has stopped moving.
+        // The rectangles of an element and of the popup, once every open popup has finished sliding in. A popup slides on an
+        // inline translate, there from its first render and removed at the end. Two equal readings alone do not show that it
+        // stopped: a slow page can go longer than the wait between them without a frame.
         const measure = (selectors) => tab.evaluate(async (selectors) => {
           // A selector is an element, or a pair of an element and the ancestor of it to measure.
           const read = () => Object.fromEntries(Object.entries(selectors).map(([name, selector]) => {
@@ -449,11 +451,12 @@ for (const engine of browserEngines()) {
             const box = (ancestor === undefined ? element : element.closest(ancestor)).getBoundingClientRect();
             return [name, { left: box.left, right: box.right, top: box.top, bottom: box.bottom }];
           }));
+          const settled = () => [...document.querySelectorAll('.muxui-menu__popup')].every((popup) => popup.style.translate === '');
           let previous = JSON.stringify(read());
           for (let frame = 0; frame < 120; frame += 1) {
             await new Promise((done) => setTimeout(done, 50));
             const current = JSON.stringify(read());
-            if (current === previous) return JSON.parse(current);
+            if (settled() && current === previous) return JSON.parse(current);
             previous = current;
           }
           throw new Error('the popup never stopped moving');

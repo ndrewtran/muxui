@@ -11,8 +11,10 @@
       "defaultSelectedIds",
       "disabled",
       "selectionMode",
+      "disallowEmptySelection",
       "layout",
-      "orientation"
+      "orientation",
+      "iconOnly"
     ],
     "events": [
       "selectionChange",
@@ -21,8 +23,10 @@
     "defaults": {
       "disabled": false,
       "selectionMode": "single",
+      "disallowEmptySelection": false,
       "layout": "stack",
-      "orientation": "vertical"
+      "orientation": "vertical",
+      "iconOnly": false
     },
     "propDetails": {
       "items": {
@@ -80,7 +84,14 @@
           "single",
           "multiple"
         ],
-        "description": "How many items can be selected. With `single`, pressing the selected item again clears the selection, so the list can end with nothing selected."
+        "description": "How many items can be selected. With `single`, pressing the selected item again clears the selection, so the list can end with nothing selected, unless `disallowEmptySelection` keeps it."
+      },
+      "disallowEmptySelection": {
+        "type": {
+          "kind": "boolean"
+        },
+        "required": false,
+        "description": "Keeps the selection from being cleared: the last selected item stays selected when pressed again, and Escape leaves it. The list may still start with nothing selected."
       },
       "layout": {
         "type": {
@@ -123,6 +134,13 @@
           "horizontal"
         ],
         "description": "The direction arrow keys move along a stack layout."
+      },
+      "iconOnly": {
+        "type": {
+          "kind": "boolean"
+        },
+        "required": false,
+        "description": "Shows every item as its `icon` alone, centred, with its label clipped but still its name and its typeahead text. Every item needs an `icon` and a label. With `layout=\"grid\"` the tracks default to the control size and stretch to fill the row; `style.gridTemplateColumns` overrides them."
       }
     },
     "eventDetails": {

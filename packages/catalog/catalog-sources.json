@@ -1947,6 +1947,10 @@
     {
       "family": "example",
       "path": "catalog/components/menu/examples/react/danger-item.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/list-box/examples/react/icon-picker.example.json"
     }
   ]
 }

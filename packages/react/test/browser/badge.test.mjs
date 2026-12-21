@@ -93,14 +93,46 @@ for (const engine of browserEngines()) {
       }
       assert.deepEqual(shortfalls, []);
 
-      // Forced colours: the fill is gone, so the badge keeps a CanvasText edge and CanvasText text.
+      // Forced colours: the fill is gone, so the badge keeps a CanvasText edge and CanvasText text. Chromium leaves the computed
+      // -webkit-text-fill-color, which axe reads, on the cascaded colour, so the text fill must be CanvasText too, in every case.
       if (engine === 'chromium') {
         await tab.emulateMedia({ forcedColors: 'active' });
-        const forced = await tab.locator('#tones .muxui-badge').evaluateAll((nodes) => nodes.map((node) => {
-          const style = getComputedStyle(node);
-          return [style.borderTopStyle, style.borderTopColor === style.color];
-        }));
-        assert.ok(forced.every(([style, same]) => style === 'solid' && same), JSON.stringify(forced));
+        for (const scheme of ['light', 'dark']) {
+          await tab.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
+          const forced = await tab.locator('#tones .muxui-badge').evaluateAll((nodes) => {
+            const system = (value) => {
+              const probe = document.body.appendChild(document.createElement('span'));
+              probe.style.color = value;
+              const color = getComputedStyle(probe).color;
+              probe.remove();
+              return color;
+            };
+            const [canvasText, canvas] = [system('CanvasText'), system('Canvas')];
+            // The forced fill keeps the author alpha, so it is composited over Canvas before it is compared.
+            const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+            const over = (color) => {
+              context.clearRect(0, 0, 1, 1);
+              for (const paint of [canvas, color]) {
+                context.fillStyle = paint;
+                context.fillRect(0, 0, 1, 1);
+              }
+              return context.getImageData(0, 0, 1, 1).data.slice(0, 3).join();
+            };
+            return nodes.map((node) => {
+              const badge = getComputedStyle(node);
+              const text = getComputedStyle(node.querySelector('.muxui-badge__text'));
+              return {
+                name: node.dataset.case,
+                edge: badge.borderTopStyle === 'solid' && badge.borderTopColor === canvasText,
+                color: [badge.color, text.color].every((value) => value === canvasText),
+                fill: [badge.webkitTextFillColor, text.webkitTextFillColor].every((value) => value === canvasText),
+                ground: over(badge.backgroundColor) === over(canvas),
+              };
+            });
+          });
+          const failures = forced.filter(({ edge, color, fill, ground }) => !(edge && color && fill && ground));
+          assert.deepEqual(failures, [], `${scheme}: every badge paints CanvasText text, fill and edge on Canvas`);
+        }
         await tab.emulateMedia({ forcedColors: 'none' });
       } else {
         t.diagnostic(`skipped in ${engine}: forced colours are emulated in Chromium only`);

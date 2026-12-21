@@ -7,8 +7,8 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // enabled item keeps its colour. A disabled item that is selected keeps its selected colours in the families whose
 // selected rule paints the Highlight pair, and takes GrayText in the rest. Each disabled item is read where its text
 // paints, since a descendant with its own colour does not inherit the item's. An enabled selected Table row, underline
-// Tab, GridList item and Tree item takes the Highlight pair in either scheme, whatever fill its family uses outside
-// forced colours, and a disabled one there keeps GrayText. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs) that can emulate forced colours.
+// Tab, GridList item, Tree item and ListBox item takes the Highlight pair in either scheme, whatever fill its family
+// uses outside forced colours, and a disabled one there keeps GrayText. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs) that can emulate forced colours.
 
 const entry = `import React from 'react';
   import { createRoot } from 'react-dom/client';
@@ -45,7 +45,11 @@ const entry = `import React from 'react';
       h(Table, { 'aria-label': 'Table', columns, rows, selectionMode: 'single', defaultSelectedIds: ['one'] }),
       h(Tabs, { 'aria-label': 'Tabs', items, variant: 'underline' }),
       h(GridList, { 'aria-label': 'Grid', items, selectionMode: 'single', defaultSelectedIds: ['one'] }),
-      h(Tree, { 'aria-label': 'Tree', items, selectionMode: 'single', defaultSelectedIds: ['one'] })))),
+      h(Tree, { 'aria-label': 'Tree', items, selectionMode: 'single', defaultSelectedIds: ['one'] }),
+      h(ListBox, { 'aria-label': 'List', items, selectionMode: 'single', defaultSelectedIds: ['one'] })))),
+    // Tabs of every variant, the first selected and the third disabled, in each scheme.
+    tabs: () => h('div', null, ...['light', 'dark'].map((scheme) => h('section', { key: scheme, 'data-muxui-color-scheme': scheme },
+      ...['underline', 'pill', 'overflow', 'segment'].map((variant) => h(Tabs, { key: variant, 'aria-label': variant, variant, items: [...items, { id: 'three', label: 'Three' }].map((item, index) => ({ ...item, disabled: index === 2 })) }))))),
     menu: () => h(Menu.Root, { defaultOpen: true },
       h(Menu.Trigger, null, 'Actions'),
       h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Actions', items }))),
@@ -182,6 +186,39 @@ for (const engine of browserEngines()) {
     }
   });
 
+  // Chromium leaves the computed -webkit-text-fill-color, which axe reads, on the cascaded colour, so each tab's label names
+  // its system colour and its fill follows: HighlightText selected, GrayText disabled, CanvasText otherwise.
+  test(`every Tabs variant keeps each label's text fill on its forced colour in ${engine}`, { skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, async () => {
+    const browser = await launchBrowser(engine);
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    try {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.goto(`${server.url}/forced-colors.html?case=tabs`, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.documentElement.dataset.ready === 'tabs');
+      await awaitFontsAndFrames(page);
+      const failures = await page.evaluate(() => {
+        const system = (value) => {
+          const probe = document.body.appendChild(document.createElement('span'));
+          probe.style.color = value;
+          const color = getComputedStyle(probe).color;
+          probe.remove();
+          return color;
+        };
+        const [canvasText, highlightText, grayText] = [system('CanvasText'), system('HighlightText'), system('GrayText')];
+        return [...document.querySelectorAll('.muxui-tabs__tab')].flatMap((tab) => {
+          const expected = tab.getAttribute('aria-selected') === 'true' ? highlightText : tab.getAttribute('aria-disabled') === 'true' ? grayText : canvasText;
+          const style = getComputedStyle(tab.querySelector('.muxui-tabs__tab-label'));
+          const name = `${tab.closest('[data-muxui-color-scheme]').dataset.muxuiColorScheme} ${tab.closest('[aria-label]').getAttribute('aria-label')} ${tab.textContent}`;
+          return style.color === expected && style.webkitTextFillColor === expected ? [] : [`${name}: color ${style.color}, fill ${style.webkitTextFillColor}`];
+        });
+      });
+      assert.deepEqual(failures, []);
+      assert.equal(await page.locator('.muxui-tabs__tab').count(), 24, 'three tabs in each of four variants and two schemes');
+    } finally {
+      await browser.close();
+    }
+  });
+
   test(`selected collection items take the Highlight pair under forced colours in ${engine}`, { skip: engine === 'webkit' && 'WebKit has no forced-colors mode' }, async () => {
     const browser = await launchBrowser(engine);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
@@ -203,6 +240,7 @@ for (const engine of browserEngines()) {
           ['Tabs', '.muxui-tabs__tab'],
           ['GridList', '.muxui-grid-list__item'],
           ['Tree', '.muxui-tree__item'],
+          ['ListBox', '.muxui-list-box__item'],
         ]) {
           const [selected, other] = await read(page, `[data-muxui-color-scheme='${scheme}'] ${selector}`);
           assert.deepEqual([selected.selected, other.selected], [true, false], `${scheme} ${family}: the first item is selected`);

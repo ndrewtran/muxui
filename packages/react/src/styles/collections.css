@@ -851,6 +851,8 @@
   isolation: isolate;
   max-height: 17.5rem;
   padding: var(--muxui-semantic-layout-inset-tight);
+  /* A focused item stops at the padding, which leaves room for its focus ring. */
+  scroll-padding: var(--muxui-semantic-layout-inset-tight);
   background-color: var(--muxui-popup-bg);
   border: 1px solid var(--muxui-popup-border-color);
   border-radius: var(--muxui-semantic-control-radius);
@@ -938,6 +940,42 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(4rem, 1fr);
   grid-template-columns: none;
+}
+
+/* An icon-only list shows each item's icon alone, centred. The label is clipped, never display: none, so it stays the
+   item's name; the item is its positioned ancestor, so it adds no scroll extent to the list. */
+.muxui-list-box[data-muxui-icon-only] .muxui-list-box__item {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+/* The icon is the item's whole content, so it takes the item's colour at rest too. */
+.muxui-list-box[data-muxui-icon-only] .muxui-list-box__item-icon {
+  color: inherit;
+}
+
+.muxui-list-box[data-muxui-icon-only] .muxui-list-box__item-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muxui-list-box[data-muxui-icon-only][data-muxui-state-layout='stack'][data-muxui-state-orientation='horizontal'] .muxui-list-box__item {
+  min-inline-size: var(--muxui-control-size-md);
+}
+
+.muxui-list-box[data-muxui-icon-only][data-muxui-state-layout='grid'][data-muxui-state-orientation='vertical'] {
+  grid-template-columns: repeat(auto-fill, minmax(var(--muxui-control-size-md), 1fr));
+}
+
+.muxui-list-box[data-muxui-icon-only][data-muxui-state-layout='grid'][data-muxui-state-orientation='horizontal'] {
+  grid-auto-columns: minmax(var(--muxui-control-size-md), 1fr);
 }
 
 .muxui-list-box[data-muxui-state-layout='grid'] > .muxui-list-box__section {
@@ -3354,9 +3392,15 @@
 .muxui-menu__item[data-muxui-state-disabled],
 .muxui-menu__item[aria-disabled='true'] {
   opacity: 0.45;
-  background-color: transparent;
   cursor: not-allowed;
   pointer-events: none;
+}
+
+/* A disabled ListBox item that is selected keeps the selected fill under its selected text, faded with the item. */
+.muxui-list-box__item:is([data-muxui-state-disabled], [aria-disabled='true']):not(:where([data-muxui-state-selected], [aria-selected='true'])),
+.muxui-menu__item[data-muxui-state-disabled],
+.muxui-menu__item[aria-disabled='true'] {
+  background-color: transparent;
 }
 
 .muxui-select__trigger[aria-disabled='true'] {
@@ -3607,6 +3651,13 @@
     outline: 2px solid Highlight;
     outline-offset: 1px;
     box-shadow: none;
+  }
+
+  /* Every tag names CanvasText, so its text fill follows the forced colour, as Badge's does: the tag colour tokens are literal
+     values the shared forced-colours text tokens do not reach. It ties the variant and disabled colour rules and wins as the
+     later rule; the selected rule below keeps HighlightText. */
+  .muxui-tag-group__tag[data-muxui-variant] {
+    color: CanvasText;
   }
 
   .muxui-tag-group__tag[data-muxui-variant='outline'] {
@@ -4001,7 +4052,7 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-list-box__item {
+  :scope .muxui-list-box__item:not(:where([data-muxui-state-selected], [aria-selected='true'])) {
     color: var(--muxui-item-color);
   }
 }
@@ -4212,7 +4263,7 @@
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-list-box__item[data-muxui-state-focused] {
+  :scope .muxui-list-box__item[data-muxui-state-focused]:not(:where([data-muxui-state-selected], [aria-selected='true'])) {
     background-color: var(--muxui-semantic-color-neutral-default-94);
     color: var(--muxui-semantic-content-default);
   }

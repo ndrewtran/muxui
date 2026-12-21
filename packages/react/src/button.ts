@@ -8,7 +8,7 @@ import type {
   RefAttributes,
 } from 'react';
 import { AriaButton } from './substrate.ts';
-import { withHostAttributes } from './control-utils.ts';
+import { rendersNothing, withHostAttributes } from './control-utils.ts';
 import type { ButtonProps as AriaButtonProps, PressEvent } from 'react-aria-components';
 
 export type ButtonPointerType = 'mouse' | 'pen' | 'touch' | 'keyboard' | 'virtual' | undefined;
@@ -102,11 +102,6 @@ export function usePendingSubmitProps(pending: boolean | undefined, type: Button
     ...(hydrated ? {} : { disabled: true }),
   };
 }
-
-// Whether React renders the node as nothing: nullish, a boolean, or only whitespace. Elements count as content,
-// since a component's text cannot be read before it renders.
-const rendersNothing = (node: ReactNode): boolean => React.Children.toArray(node)
-  .every((child) => typeof child === 'string' && child.trim().length === 0);
 
 // Untyped callers can pass anything; Object.hasOwn alone would coerce ['primary'] or a String object to a key.
 function assertButtonOption(name: string, value: unknown, allowed: Readonly<Record<string, true>>) {
