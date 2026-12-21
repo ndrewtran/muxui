@@ -149,6 +149,16 @@ for (const engine of browserEngines()) {
           return { x: Math.round(box.left + 4), y: Math.round(box.top + box.height / 2) };
         });
         assert.deepEqual(await pixelAt(tab, x, y), await pixelAt(tab, 4, 4), `${scheme}: the disc is opaque Canvas over a Highlight backdrop`);
+        // The initial is CanvasText for that disc, and so is its computed text fill, which contrast checkers such as axe read.
+        const initial = await tab.evaluate(() => {
+          const probe = document.body.appendChild(document.createElement('span'));
+          probe.style.color = 'CanvasText';
+          const canvasText = getComputedStyle(probe).color;
+          probe.remove();
+          const style = getComputedStyle(document.querySelector('.muxui-avatar__fallback'));
+          return { color: style.color === canvasText, fill: style.webkitTextFillColor === canvasText };
+        });
+        assert.deepEqual(initial, { color: true, fill: true }, `${scheme}: the initial and its text fill are CanvasText`);
       }
     } finally {
       await browser.close();

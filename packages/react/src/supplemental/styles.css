@@ -161,9 +161,10 @@
   line-height: var(--muxui-semantic-typography-label-s-line-height);
 }
 
-/* Forced colours keep a fill's alpha, so the disc is set opaque, as it was before the tint. */
+/* Forced colours keep a fill's alpha, so the disc is set opaque, as it was before the tint, and its initial names CanvasText
+   for that Canvas disc: an inherited colour leaves the computed text fill, which contrast checkers read, on the page's colour. */
 @media (forced-colors: active) {
-  .muxui-avatar { background: Canvas; }
+  .muxui-avatar { background: Canvas; color: CanvasText; }
 }
 
 .muxui-avatar--sm { inline-size: var(--muxui-control-size-sm); block-size: var(--muxui-control-size-sm); }
@@ -408,6 +409,14 @@
   color: var(--muxui-semantic-color-neutral-70);
   font-size: var(--muxui-semantic-typography-text-m-font-size);
   line-height: var(--muxui-semantic-typography-text-m-line-height);
+}
+
+/* A colour ramp in `color` is no system colour under forced colours, so the text names one and its computed fill follows. */
+@media (forced-colors: active) {
+  .muxui-card__header,
+  .muxui-card__body {
+    color: CanvasText;
+  }
 }
 
 .muxui-card__header + .muxui-card__body {
@@ -1493,6 +1502,15 @@
   }
 }
 
+/* A colour ramp in `color` is no system colour under forced colours, so a link names the LinkText the browser gives it and its
+   computed fill follows: above the scoped light and dark palette rules and the background variant's rules, and in the mobile
+   drawer, which renders outside the header. */
+@media (forced-colors: active) {
+  a.muxui-header-nav__nav-button:any-link {
+    color: LinkText !important;
+  }
+}
+
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-header-nav__mobile-trigger:hover {
     background: var(--muxui-semantic-color-neutral-20);
@@ -2465,6 +2483,13 @@ header.muxui-header-nav.muxui-header-nav--background {
   font-weight: var(--muxui-semantic-typography-control-weight);
 }
 
+/* A colour ramp in `color` is no system colour under forced colours, so the text names one and its computed fill follows. */
+@media (forced-colors: active) {
+  .muxui-progress-circle__label {
+    color: CanvasText;
+  }
+}
+
 .muxui-progress-circle__value {
   color: var(--muxui-semantic-content-muted);
   font-family: var(--muxui-semantic-typography-text-font-family);
@@ -3334,6 +3359,19 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   line-height: var(--muxui-semantic-typography-tiny-line-height);
   font-weight: var(--muxui-semantic-typography-strong-font-weight);
   color: var(--muxui-semantic-color-neutral-70);
+}
+
+/* A colour ramp in `color` is no system colour under forced colours, so the text names one and its computed fill follows. */
+@media (forced-colors: active) {
+  .muxui-sidebar__section-label {
+    color: CanvasText;
+  }
+
+  /* A link keeps the LinkText the browser gives it, above the scoped light and dark palette rules. */
+  a.muxui-sidebar__nav-link:any-link,
+  a.muxui-sidebar__nav-link:any-link .muxui-sidebar__nav-badge {
+    color: LinkText !important;
+  }
 }
 
 .muxui-sidebar__section-items {

@@ -2044,4 +2044,13 @@ html[data-theme='dark'] {
 @media (max-width: 30rem) {
 	.foundation-token-legend { gap: var(--muxui-reference-dimension-space-4xs) var(--muxui-reference-dimension-space-xs); }
 }
+
+/* Starlight paints its skip link in the text-invert colour on a text-accent fill. Mux UI's text tokens name system colours
+   under forced colours, which would make that CanvasText on LinkText, so the link takes the Highlight pair there. */
+@media (forced-colors: active) {
+	.sl-skip-link:focus {
+		background-color: Highlight;
+		color: HighlightText;
+	}
+}
 }

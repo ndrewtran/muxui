@@ -90,9 +90,11 @@
   border: 0;
 }
 
-/* Forced colours replace the fills with Canvas, so the edge drawn in CanvasText keeps the badge's outline, solid or soft. */
+/* Forced colours replace the fills with Canvas, so the edge drawn in CanvasText keeps the badge's outline, solid or soft.
+   The selector matches the solid rule's weight so CanvasText wins the cascade: Chromium forces only the used colour and
+   leaves the computed -webkit-text-fill-color on the cascaded one, which contrast checkers such as axe read. */
 @media (forced-colors: active) {
-  .muxui-badge {
+  .muxui-badge[data-muxui-variant] {
     border-color: CanvasText;
     color: CanvasText;
   }

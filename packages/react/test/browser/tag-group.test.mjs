@@ -176,6 +176,42 @@ test('TagGroup tags focus with an offset outline, keep the outline edge off the 
   }
 });
 
+// Chromium leaves the computed -webkit-text-fill-color, which axe reads, on the cascaded colour, so every tag's colour is a
+// system colour under forced colours and its fill follows: CanvasText at rest and disabled, HighlightText when selected.
+test('every TagGroup colour, variant and state keeps its text fill on its forced colour', { timeout: 30_000 }, async () => {
+  const css = await loadStyles();
+  const items = [...colours.map((color) => ({ id: color, label: color, color })), { id: 'off', label: 'off', color: 'red', disabled: true }];
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setContent(`<!doctype html><html data-muxui-motion="reduced"><head><style>${css}</style></head><body>${renderToString(h('main', null,
+      ...variants.map((variant) => h(TagGroup, { key: variant, 'aria-label': variant, variant, items, selectionMode: 'multiple', defaultSelectedKeys: new Set(['brand']) }))))}</body></html>`);
+    for (const scheme of ['light', 'dark']) {
+      await page.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
+      const failures = await page.evaluate(() => {
+        const system = (value) => {
+          const probe = document.body.appendChild(document.createElement('span'));
+          probe.style.color = value;
+          const color = getComputedStyle(probe).color;
+          probe.remove();
+          return color;
+        };
+        const [canvasText, highlightText] = [system('CanvasText'), system('HighlightText')];
+        return [...document.querySelectorAll('.muxui-tag-group__tag')].flatMap((tag) => {
+          const style = getComputedStyle(tag);
+          const expected = tag.getAttribute('aria-selected') === 'true' ? highlightText : canvasText;
+          const name = `${tag.dataset.muxuiVariant} ${tag.textContent}`;
+          return style.color === expected && style.webkitTextFillColor === expected ? [] : [`${name}: color ${style.color}, fill ${style.webkitTextFillColor}`];
+        });
+      });
+      assert.deepEqual(failures, [], `${scheme}: every tag's text fill is its forced system colour`);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 // The fills mix two basis tints, so the visible weights are asserted here rather than read off the stylesheet.
 test('TagGroup fills and outline edges use the specified weights in each scheme', { timeout: 30_000 }, async () => {
   const css = await loadStyles();

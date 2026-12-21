@@ -3615,6 +3615,13 @@
     box-shadow: none;
   }
 
+  /* Every tag names CanvasText, so its text fill follows the forced colour, as Badge's does: the tag colour tokens are literal
+     values the shared forced-colours text tokens do not reach. It ties the variant and disabled colour rules and wins as the
+     later rule; the selected rule below keeps HighlightText. */
+  .muxui-tag-group__tag[data-muxui-variant] {
+    color: CanvasText;
+  }
+
   .muxui-tag-group__tag[data-muxui-variant='outline'] {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
