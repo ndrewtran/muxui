@@ -233,6 +233,7 @@
   content: attr(data-placeholder) / '';
   float: left;
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
   pointer-events: none;
   height: 0;
 }
@@ -550,6 +551,7 @@
 /* Placeholder text needs 4.5:1, which the field placeholder color does not give on the bar surface. */
 .muxui-text-editor__selection-input::placeholder {
   color: var(--muxui-semantic-content-muted);
+  font-style: italic;
   opacity: 1;
 }
 

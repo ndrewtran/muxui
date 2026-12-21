@@ -628,7 +628,8 @@
   --muxui-field-color: var(--muxui-semantic-color-neutral-90);
   --muxui-field-focus-border: var(--muxui-focus-ring-color);
   --muxui-field-focus-glow: 0 0 0 0px var(--muxui-focus-ring-glow);
-  --muxui-field-placeholder-color: var(--muxui-semantic-field-placeholder);
+  /* Neutral step 70, not the field placeholder role: that role falls below 4.5:1 on the palette's surfaces. */
+  --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-70);
   --muxui-item-color: var(--muxui-semantic-content-strong);
   /* Focus is a neutral fill and keeps the text colour. */
   --muxui-item-focus-bg: var(--muxui-semantic-color-neutral-16);
@@ -837,6 +838,7 @@
 
 .muxui-command-palette__input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 /* Drop the cancel button and decoration Chromium and WebKit add to a search input, as SearchField does: a ClearButton is
@@ -956,6 +958,34 @@
   --muxui-item-gap: var(--muxui-semantic-layout-action-gap);
   --muxui-item-font-size: var(--muxui-semantic-typography-text-m-font-size);
   --muxui-item-line-height: var(--muxui-semantic-typography-text-m-line-height);
+}
+
+/* Field dropdowns aligned to the field text, as the Select list is (collections.css): with a fine pointer wider than a
+   phone, rows a size below the field's and items starting under the field's text. These popups have no inline padding,
+   so an item's is its field's less the popup's 1px border, from each size's field padding. The lists only, so the
+   MultiSelect search keeps its size; and as the popups portal to <body>, these read the root's values. */
+@media not ((max-width: 30rem) or (pointer: coarse)) {
+  :is(.muxui-multi-select__listbox, .muxui-tag-select__listbox)[data-muxui-size] {
+    --muxui-control-target-size: var(--muxui-control-size-sm);
+    --muxui-item-padding-block: var(--muxui-semantic-layout-inset-tight);
+    --muxui-item-padding-inline: calc(var(--muxui-field-padding-inline) - 1px);
+    --muxui-item-gap: var(--muxui-semantic-layout-group-gap);
+    --muxui-item-font-size: var(--muxui-semantic-typography-text-s-font-size);
+    --muxui-item-line-height: var(--muxui-semantic-typography-text-s-line-height);
+    --muxui-item-icon-size: 1rem;
+  }
+
+  :is(.muxui-multi-select__listbox, .muxui-tag-select__listbox)[data-muxui-size='sm'] {
+    --muxui-item-padding-inline: calc(var(--muxui-semantic-layout-inset-tiny) - 1px);
+  }
+
+  :is(.muxui-multi-select__listbox, .muxui-tag-select__listbox)[data-muxui-size='lg'] {
+    --muxui-control-target-size: var(--muxui-control-size-md);
+  }
+
+  .muxui-multi-select__listbox[data-muxui-size='lg'] {
+    --muxui-item-padding-inline: calc(var(--muxui-semantic-layout-inset-medium) - 1px);
+  }
 }
 
 .muxui-command-palette__section {
@@ -1706,6 +1736,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-input-tags__input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 .muxui-input-tags__input:disabled {
@@ -1748,18 +1779,14 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-input-tags--lg .muxui-input-tags__group {
   min-block-size: var(--muxui-control-size-lg);
-  font-size: var(--muxui-semantic-typography-text-l-font-size);
-  line-height: var(--muxui-semantic-typography-text-l-line-height);
-  /* The large text input owns its fixed line box. Keep the group target
+  /* Field text, as md's: large differs only in height and padding. */
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
+  /* The text input owns its fixed line box. Keep the group target
      exact and center that line box rather than adding vertical padding.
      It still grows naturally when content wraps. */
   padding-block: 0;
   padding-inline: var(--muxui-semantic-layout-inset-medium);
-}
-
-.muxui-input-tags--lg .muxui-input-tags__input {
-  font-size: var(--muxui-semantic-typography-text-l-font-size);
-  line-height: var(--muxui-semantic-typography-text-l-line-height);
 }
 
 
@@ -1834,19 +1861,6 @@ header.muxui-header-nav.muxui-header-nav--background {
   min-block-size: var(--muxui-control-size-lg);
   padding-block: max(0px, calc((var(--muxui-control-size-lg) - 1lh) / 2));
   padding-inline: var(--muxui-semantic-layout-inset-medium);
-  font-size: var(--muxui-semantic-typography-text-l-font-size);
-  line-height: var(--muxui-semantic-typography-text-l-line-height);
-}
-
-/* Large field text keeps the field floor (base.css): never below 16/24 on a phone or a touch-first device, where a
-   responsive Text/L would fall under the 16 px at which iOS stops zooming a focused field. */
-@media (max-width: 30rem), (pointer: coarse) {
-  .muxui-input--lg,
-  .muxui-input-tags--lg .muxui-input-tags__group,
-  .muxui-input-tags--lg .muxui-input-tags__input {
-    font-size: max(16px, var(--muxui-semantic-typography-text-l-font-size));
-    line-height: max(24px, var(--muxui-semantic-typography-text-l-line-height));
-  }
 }
 
 /* multi-select */
@@ -1916,22 +1930,20 @@ header.muxui-header-nav.muxui-header-nav--background {
   padding-block: max(0px, calc((var(--muxui-control-target-size, var(--muxui-control-size-md)) - 1lh) / 2));
   padding-inline: var(--muxui-field-padding-inline);
   box-sizing: border-box;
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
 }
 
 .muxui-multi-select__trigger-inner--sm {
   min-block-size: var(--muxui-control-size-sm);
   padding-block: max(0px, calc((var(--muxui-control-size-sm) - 1lh) / 2));
   padding-inline: var(--muxui-semantic-layout-inset-tiny);
-  font-size: var(--muxui-semantic-typography-small-size);
-  line-height: var(--muxui-semantic-typography-small-line-height);
 }
 
 .muxui-multi-select__trigger-inner--lg {
   min-block-size: var(--muxui-control-size-lg);
   padding-block: max(0px, calc((var(--muxui-control-size-lg) - 1lh) / 2));
   padding-inline: var(--muxui-semantic-layout-inset-medium);
-  font-size: var(--muxui-semantic-typography-text-m-font-size);
-  line-height: var(--muxui-semantic-typography-text-m-line-height);
 }
 
 
@@ -1948,11 +1960,12 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-multi-select__value--placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
-/* A disabled MultiSelect keeps its own placeholder colour, neutral step 60. */
+/* A disabled MultiSelect takes the shared disabled placeholder, neutral step 50. */
 .muxui-multi-select__trigger:disabled .muxui-multi-select__value--placeholder {
-  color: var(--muxui-semantic-color-neutral-60);
+  color: var(--muxui-semantic-color-neutral-50);
 }
 
 .muxui-multi-select__value--selected {
@@ -1987,6 +2000,8 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 
 .muxui-multi-select__popup {
+  /* Border-box, so the popup's outer edges are the trigger's width it takes. */
+  box-sizing: border-box;
   background-color: var(--muxui-popup-bg);
   border: 1px solid var(--muxui-popup-border-color);
   border-radius: var(--muxui-popup-radius);
@@ -2077,6 +2092,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-multi-select__search-input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 
@@ -2625,6 +2641,8 @@ header.muxui-header-nav.muxui-header-nav--background {
   position: relative;
   display: flex;
   align-items: center;
+  /* Neutral step 70, not the field placeholder role: that role falls below 4.5:1 on the sidebar surface. */
+  --muxui-field-placeholder-color: var(--muxui-semantic-color-neutral-70);
 }
 
 .muxui-sidebar__search-icon {
@@ -2654,6 +2672,7 @@ header.muxui-header-nav.muxui-header-nav--background {
 
 .muxui-sidebar__search-input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 /* A disabled search (in a disabled fieldset) is dimmed like a disabled Input or TextField and keeps their shared
@@ -4349,20 +4368,11 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-tag-select__input::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 .muxui-tag-select__input:disabled {
   cursor: not-allowed;
-}
-
-.muxui-tag-select__group--sm .muxui-tag-select__input {
-  font-size: var(--muxui-semantic-typography-small-size);
-  line-height: var(--muxui-semantic-typography-small-line-height);
-}
-
-.muxui-tag-select__group--lg .muxui-tag-select__input {
-  font-size: var(--muxui-field-font-size);
-  line-height: var(--muxui-field-line-height);
 }
 
 
@@ -4559,6 +4569,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 .muxui-text-area__textarea::placeholder {
   color: var(--muxui-field-placeholder-color);
+  font-style: italic;
 }
 
 .muxui-text-area__textarea:focus,

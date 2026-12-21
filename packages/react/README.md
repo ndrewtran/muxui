@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:1db1b4b05caa051f6f1ffad13993e153757e5d641efc805c455523f0990d16cb -->
+<!-- @generated-content-sha256: sha256:fbe350d389d80ee929c8c885a90dd39fbd2eebdd02bd76a28497a080dd440269 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -292,6 +292,7 @@ These contracts are projected from the component bindings in the canonical catal
 - For context coordinates, position a consumer-owned element at the desired point and pass its element ref as anchorRef while controlling Menu.Root open. modal=false allows outside content to remain accessible.
 - Mux selectors are .muxui-menu__root, .muxui-menu__trigger, .muxui-menu__popup, .muxui-menu__list, .muxui-menu__item, .muxui-menu__item-indicator, .muxui-menu__item-check, .muxui-menu__item-icon, .muxui-menu__item-chevron, .muxui-menu__shortcut, .muxui-menu__shortcut-key, .muxui-menu__section, .muxui-menu__header, and .muxui-menu__separator. A danger item carries data-muxui-variant="danger". Item states use data-muxui-state-disabled, data-muxui-state-focused, data-muxui-state-focus-visible, data-muxui-state-selected, data-muxui-state-has-submenu, and data-muxui-state-open. Root uses data-muxui-state-open and data-muxui-state-disabled. The trigger also carries Button's classes and data-muxui-variant and data-muxui-size, an icon-only trigger IconButton's, and a narrow or square trigger Button's data-muxui-icon-only and its icon, text and trailing icon parts.
 - Trigger refs target native buttons and preserve native handlers, as Button's do; the trigger takes onActivate in place of onClick. A caller's preventDefault on pointerdown does not stop the menu opening, while one on keydown does; Select.Trigger honours both. Root, Popup, List, and Item refs target divs; Section and Header refs target section/header elements; Separator refs target an hr; Shortcut refs target a span.
+- With a fine pointer wider than a phone, rows are 32px and an item's text, and a section header, start where an md field's text does; a touch or phone-width screen keeps 36px rows.
 
 Public parts: `root`, `trigger`, `popup`, `list`, `item`, `item-indicator`, `item-icon`, `shortcut`, `submenu`, `section`, `header`, `separator`.
 
@@ -357,7 +358,7 @@ Public parts: `root`, `viewport`, `item`.
 - selectedContent customizes the simple default trigger value.
 - Select.Value children customize compound selected content; its default renders the selected item children.
 - Item IDs and textValue are plain strings, and the underlying library's render props and state objects are not public.
-- Select.Item takes icon, and an item record takes it too: a decorative icon before the label in the popup, in a .muxui-select__option-icon span hidden from assistive technology. The trigger's selected value never shows it, including Select.Value's default content, and the item's name and typeahead come from its label alone. Only an option given an icon draws its box, which is the option's line height square, and the glyph takes --muxui-item-icon-size: 16px, and 20px in a large Select's popup. The icon rests in the secondary content colour, takes the option's colour when the option is focused, selected or disabled, so a disabled option fades once, and in forced colours draws in the option's system colour.
+- Select.Item takes icon, and an item record takes it too: a decorative icon before the label in the popup, in a .muxui-select__option-icon span hidden from assistive technology. The trigger's selected value never shows it, including Select.Value's default content, and the item's name and typeahead come from its label alone. Only an option given an icon draws its box, which is the option's line height square, and the glyph takes --muxui-item-icon-size: 16px, and 20px in a large Select's popup on a phone-width viewport or a touch screen. The icon rests in the secondary content colour, takes the option's colour when the option is focused, selected or disabled, so a disabled option fades once, and in forced colours draws in the option's system colour.
 - Arrow keys open and navigate the list.
 - Selection and Escape close the list and restore trigger focus.
 - Root disabled state cannot be overridden by child disabled=false.
@@ -373,6 +374,7 @@ Public parts: `root`, `viewport`, `item`.
 - Error renders only while invalid.
 - Named forms submit the selected item id, not item.value.
 - errorMessage is shown only while the field is invalid, through the invalid prop or failed validation, and replaces the default message; it never makes the field invalid by itself.
+- With a fine pointer wider than a phone, the list's rows are a size below the field's (32px for sm and md, 36px for lg), and an option's text starts under the field's text; a touch or phone-width screen keeps rows at the field's size.
 
 Public parts: `root`, `label`, `trigger`, `value`, `popup`, `list`, `option`, `option-icon`, `description`, `error`.
 

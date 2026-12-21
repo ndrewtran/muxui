@@ -75,7 +75,6 @@ const buildLadder = (
   baseHex,
   mode,
   {
-    whiteAnchor = false,
     shades: customShades,
     darkLRatio: customDarkLRatio,
     darkCRatio: customDarkCRatio,
@@ -118,13 +117,6 @@ const buildLadder = (
     : null;
 
   return shades.map((shade) => {
-    // White anchor: neutral-5 = pure white; neutral-10 = the computed shade-5 value
-    if (isNeutral && whiteAnchor) {
-      if (shade === 5) {
-        return { shade, hex: '#ffffff' };
-      }
-    }
-
     if (shade === 60) {
       return { shade, hex: baseHex.toLowerCase() };
     }
@@ -186,6 +178,40 @@ const buildLadder = (
   });
 };
 
+// The tuned light end: shade 5 at OKLCH L 0.985, keeping 0.6x of its chroma.
+const tunedLightHex = (hex) => {
+  const { c, h } = toOklch(hex);
+  return oklchToHex(TUNED_LIGHT_L, c * TUNED_LIGHT_C_RATIO, h);
+};
+
+// White anchor on a raw neutral ladder: shade 5 becomes white and shade 10 takes the tuned shade 5 it replaces.
+// Shades 12 to 50 keep the tint steps' luminance spacing about shade 60 (Y = Y60 + t * (Y10 - Y60)), so each
+// one's distance from Y60 scales with shade 10's; 60 and darker stay here, though tuning can then move 70 to 98 on a
+// light base, since shade 10 is the dark scheme's text.
+const anchorWhite = (palette) => {
+  const whiteOnly = palette.map((entry) => (entry.shade === 5 ? { ...entry, hex: '#ffffff' } : entry));
+  const [hex5, hex10, hex60] = [5, 10, 60].map((shade) => shadeHex(palette, shade));
+  if (!hex5 || !hex10 || !hex60) return whiteOnly;
+  const lifted10 = tunedLightHex(hex5);
+  const y60 = getHexRelativeLuminance(hex60);
+  const [lift, span] = [lifted10, hex10].map((hex) => getHexRelativeLuminance(hex) - y60);
+  // A near-white base leaves no light end to stretch.
+  if (!(lift > 0 && span > 0)) return whiteOnly;
+  const k = lift / span;
+  const lifted = palette.map(({ shade, hex }) => {
+    if (shade === 5) return { shade, hex: '#ffffff' };
+    if (shade === 10) return { shade, hex: lifted10 };
+    if (shade < 10 || shade >= 60) return { shade, hex };
+    const { c = 0, h } = toOklch(hex);
+    const targetLuminance = y60 + (getHexRelativeLuminance(hex) - y60) * k;
+    return { shade, hex: oklchToHex(findLightnessForLuminance({ targetLuminance, c, h, minL: 0, maxL: 1 }), c, h) };
+  });
+  // On a very light base (OKLCH L about 0.9 or more) hex rounding can tie or swap the light steps; it keeps only
+  // the white shade 5.
+  const ordered = lifted.every(({ shade, hex }, index) => shade <= 5 || shade > 60 || toOklch(hex).l < toOklch(lifted[index - 1].hex).l);
+  return ordered ? lifted : whiteOnly;
+};
+
 /**
  * Generate a tonal palette from a base hex (treated as the -60 shade), tuned so
  * every shade has endpoint text that passes WCAG 2 and APCA (`tuneScalePalette`).
@@ -193,8 +219,8 @@ const buildLadder = (
  * @param {string} baseHex  - hex string including '#'
  * @param {'named'|'neutral'} mode
  * @param {object} [options]
- * @param {boolean} [options.whiteAnchor=false] - Neutral only: force shade-5 to pure
- *   white (#ffffff).
+ * @param {boolean} [options.whiteAnchor=false] - Neutral only: shade 5 becomes pure
+ *   white, shade 10 the tuned shade 5 it replaces, and shades 12 to 50 lift with it.
  * @param {number[]} [options.shades] - Optional shade list override.
  * @param {number} [options.darkLRatio] - Optional shade-100 lightness ratio override.
  * @param {number} [options.darkCRatio] - Optional shade-100 chroma ratio override.
@@ -204,9 +230,11 @@ const buildLadder = (
  * @param {boolean} [options.tune=true] - false returns the raw ladder.
  * @returns {Array<{shade: number, hex: string}>}
  */
-export const generatePalette = (baseHex, mode, { tune = true, ...ladder } = {}) => {
-  const palette = buildLadder(baseHex, mode, ladder);
-  return tune ? tuneScalePalette(palette, mode, { whiteAnchor: mode === 'neutral' && Boolean(ladder.whiteAnchor) }) : palette;
+export const generatePalette = (baseHex, mode, { whiteAnchor = false, tune = true, ...ladder } = {}) => {
+  const anchored = mode === 'neutral' && whiteAnchor;
+  const raw = buildLadder(baseHex, mode, ladder);
+  const palette = anchored ? anchorWhite(raw) : raw;
+  return tune ? tuneScalePalette(palette, mode, { whiteAnchor: anchored }) : palette;
 };
 
 /**
@@ -215,7 +243,8 @@ export const generatePalette = (baseHex, mode, { tune = true, ...ladder } = {}) 
  *
  * @param {string} baseHex
  * @param {object} [options]
- * @param {boolean} [options.whiteAnchor=false] - Force shade-5 to pure white.
+ * @param {boolean} [options.whiteAnchor=false] - Shade 5 becomes pure white, shade 10
+ *   the tuned shade 5 it replaces, and shades 12 to 50 lift with it.
  * @param {boolean} [options.tune=true] - false returns the raw ladder.
  */
 export const generateMonochromePalette = (baseHex, { whiteAnchor = false, tune = true } = {}) => {
@@ -229,11 +258,7 @@ export const generateMonochromePalette = (baseHex, { whiteAnchor = false, tune =
   });
   const getTone = (shade) => tonePalette.find((p) => p.shade === shade)?.hex;
 
-  const palette = chromaPalette.map(({ shade, hex }) => {
-    if (whiteAnchor && shade === 5) {
-      return { shade, hex: '#ffffff' };
-    }
-
+  const matched = chromaPalette.map(({ shade, hex }) => {
     const tone = toOklch(getTone(shade));
     const chroma = toOklch(hex);
     if (!tone || !chroma) {
@@ -247,6 +272,7 @@ export const generateMonochromePalette = (baseHex, { whiteAnchor = false, tune =
 
     return { shade, hex: matchedHex };
   });
+  const palette = whiteAnchor ? anchorWhite(matched) : matched;
   return tune ? tuneScalePalette(palette, 'neutral', { whiteAnchor }) : palette;
 };
 
@@ -367,8 +393,9 @@ const findReadableHex = (hex, pairs, lowerL, upperL) => {
  * Tune a light-scheme palette so every shade has endpoint text that passes WCAG 2
  * (4.5:1) and APCA (|Lc| 60) under Auto.
  *
- * 1. Shade 5 becomes OKLCH L 0.985 at 0.6x chroma (kept as is when `whiteAnchor`), and
- *    shade 100 becomes 0.9x its lightness.
+ * 1. Shade 5 becomes OKLCH L 0.985 at 0.6x chroma, and shade 100 becomes 0.9x its
+ *    lightness. With `whiteAnchor`, shade 5 stays white and shade 10, which already holds
+ *    that tuned value (see `anchorWhite`), never moves.
  * 2. Walking light to dark, a shade that fails in any scheme moves to the nearest
  *    lightness (up to 0.4 away, lighter after darker at equal distance) that passes,
  *    staying strictly between its neighbours. A shade with no passing position stays.
@@ -387,8 +414,7 @@ export const tuneScalePalette = (palette, kind, { whiteAnchor = false } = {}) =>
   const tuned = palette.map((entry) => {
     const { shade, hex } = entry;
     if (shade === 5 && !whiteAnchor) {
-      const { c, h } = toOklch(hex);
-      return { shade, hex: oklchToHex(TUNED_LIGHT_L, c * TUNED_LIGHT_C_RATIO, h) };
+      return { shade, hex: tunedLightHex(hex) };
     }
     if (shade === 100) {
       const { l, c, h } = toOklch(hex);

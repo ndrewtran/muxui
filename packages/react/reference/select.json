@@ -55,7 +55,7 @@
               "type": "ControlSize",
               "values": ["sm", "md", "lg"],
               "refs": ["fields#ControlSize"],
-              "doc": "The control size. The popup and its options take it too."
+              "doc": "The control size. The popup's list follows it, with rows a size smaller where the pointer is fine and the window wider than a phone."
             },
             { "name": "className", "optional": true, "type": "string" },
             {
@@ -255,7 +255,7 @@
               "optional": true,
               "type": "'sm' | 'md' | 'lg'",
               "values": ["sm", "md", "lg"],
-              "doc": "The control size. The popup and its options take it too."
+              "doc": "The control size. The popup's list follows it, with rows a size smaller where the pointer is fine and the window wider than a phone."
             },
             {
               "name": "readOnly",
@@ -875,7 +875,7 @@
           "optional": true,
           "type": "'sm' | 'md' | 'lg'",
           "values": ["sm", "md", "lg"],
-          "doc": "The control size. The popup and its options take it too."
+          "doc": "The control size. The popup's list follows it, with rows a size smaller where the pointer is fine and the window wider than a phone."
         },
         {
           "name": "readOnly",

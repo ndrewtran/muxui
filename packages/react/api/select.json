@@ -161,7 +161,7 @@
           "md",
           "lg"
         ],
-        "description": "The control size. The popup and its options take it too."
+        "description": "The control size. The popup's list follows it, with rows a size smaller where the pointer is fine and the window wider than a phone."
       },
       "readOnly": {
         "type": {

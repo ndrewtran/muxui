@@ -103,7 +103,7 @@ function assertSourceMetadata(source) {
   const { scale, fonts, typography } = source.theme;
   if (!isRecord(scale) || !isRecord(fonts) || !isRecord(typography?.roles)) invalid('theme');
   assertKeys(scale, ['algorithm', 'namedShades', 'neutralShades', 'defaults', 'standardPresets', 'monochromePresets', 'radius', 'contrast', 'surfaces'], 'theme.scale');
-  if (scale.algorithm !== 'muxui-oklch-v2'
+  if (scale.algorithm !== 'muxui-oklch-v3'
     || !sameValue(scale.namedShades, NAMED_SHADES)
     || !sameValue(scale.neutralShades, NEUTRAL_SHADES)) invalid('theme.scale.shades');
   const radius = scale.radius;

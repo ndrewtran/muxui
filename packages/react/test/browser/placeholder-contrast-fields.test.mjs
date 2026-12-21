@@ -11,6 +11,8 @@ import { assertPalettes, below, disabledDocument, disabledFamilies, documentFor,
 // placeholders, in both schemes and in presets.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
+const everyFamily = { ...families, ...ownColourFamilies };
+
 for (const engine of browserEngines()) {
   test(`Enabled placeholder text reaches 4.5:1 on its field surface in both schemes in ${engine}`, { timeout: 120_000 }, async () => {
     const browser = await launchBrowser(engine);
@@ -69,7 +71,7 @@ for (const engine of browserEngines()) {
         }
       };
       for (const scheme of ['light', 'dark']) {
-        await tab.setContent(documentFor(scheme));
+        await tab.setContent(documentFor(scheme, everyFamily));
         const enabledRows = (await tab.evaluate(placeholders)).map((row) => ({ ...row, scope: scheme }));
         await tab.setContent(disabledDocument(scheme));
         const disabledRows = (await tab.evaluate(placeholders)).map((row) => ({ ...row, scope: scheme }));
@@ -80,7 +82,7 @@ for (const engine of browserEngines()) {
       // preset without themes.css.
       for (const fixture of presetFixtures) {
         const nested = fixture.scopes.filter((scope) => scope.nested);
-        await tab.setContent(presetDocument(families, { ...fixture, scopes: nested }));
+        await tab.setContent(presetDocument(everyFamily, { ...fixture, scopes: nested }));
         await assertPalettes(tab, nested);
         const enabledRows = (await tab.evaluate(placeholders)).map(scoped);
         await tab.setContent(presetDocument(disabledFamilies, { ...fixture, scopes: nested }));
@@ -106,7 +108,7 @@ for (const engine of browserEngines()) {
         await assertPalettes(tab, fixture.scopes);
         const rows = (await tab.evaluate(placeholders)).map(scoped);
         assert.deepEqual(fixture.scopes.flatMap(({ name }) => [...Object.keys(families), ...Object.keys(ownColourFamilies)].filter((family) => !rows.some((row) => row.scope === name && row.family === family)).map((family) => `${name} ${family}`)), [], 'every scope shows every placeholder');
-        // PromptComposer and TokenField keep colours of their own, so only their ratio is held.
+        // PromptComposer, TokenField and the Sidebar's search keep colours of their own, so only their ratio is held.
         strays.push(...rows.filter((row) => !Object.hasOwn(ownColourFamilies, row.family) && !same(row.painted, row.role)).map((row) => `${row.scope} ${row.family} ${row.part}`));
         shortfalls.push(...rows.flatMap((row) => below([row], row.scope)));
       }

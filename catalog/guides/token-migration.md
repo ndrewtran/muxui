@@ -96,9 +96,9 @@ it is its own 24px value rather than an alias of `line-height-m`, since
 `body-size` does not scale. A theme's own px line height or font size for a
 size that scales, compiled with `theme:css`, scales the same way from the
 theme's value. Component text no longer reads `body-size`: content
-and field text is Text/M, control labels Label/M (Label/S on sm and md Buttons, ToggleButtons and Tabs) and emphasised headings
-Strong/M, so under responsive sizes it scales with them, while field text keeps
-at least 16/24 on a phone-width viewport and on touch-first devices.
+text is Text/M, field text Text/S, control labels Label/M (Label/S on sm and md Buttons, ToggleButtons and Tabs) and emphasised headings
+Strong/M, so under responsive sizes it scales with them, while field text is
+Text/M and at least 16/24 on a phone-width viewport and on touch-first devices.
 `body-size` and `body-line-height` remain for glyphs sized beside text, such as
 the Select arrow. Theme overrides of `body-size` and `compact-line-height` no
 longer reach component text, and no React component uses `compact-line-height`
@@ -387,6 +387,16 @@ not normalize older same-major documents or rewrite overrides. Scale imports
 follow the same rule. Saved Scale settings accept numeric curvature factors,
 numeric contrast pivots (or `auto`), and a contrast method (WCAG 2 or APCA);
 invalid values are rejected without conversion.
+White at neutral-5 (`scale.whiteAnchor: true`) now also lifts the light end,
+and `theme.scale.algorithm` is `muxui-oklch-v3`: neutral-10 takes the tuned
+neutral-5 it replaces and shades 12 to 50 lighten with it. Documents without
+the anchor are unchanged. An anchored document saved under `muxui-oklch-v2`
+fails with `MUXUI_THEME_SCALE_ASSIGNMENT_INVALID: reference.color.neutral-10`,
+or `reference.color.brand-10` for a monochrome theme, and Scale cannot open
+it, because import validates first. Regenerate it through the authoring API:
+call `generateScaleTheme({ source, ...document.scale })` from
+`@muxui/tokens/authoring`, replace each override that its `assignments` names
+with the new value, keep every other override, then import the result.
 Regenerate or update a document by choosing current
 roles and preserving each explicit override and mode branch deliberately.
 
