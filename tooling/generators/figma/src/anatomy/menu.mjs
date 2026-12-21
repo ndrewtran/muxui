@@ -14,6 +14,12 @@ const itemParts = [1, 2, 3].flatMap((index) => {
   ];
 });
 
+// A danger item takes the variant through the list's items data, as the fixture's one item.
+const variantValues = {
+  default: {},
+  danger: { items: [{ id: 'item', label: 'Label', variant: 'danger' }] },
+};
+
 const indicatorValues = {
   none: {},
   unchecked: { selectionMode: 'multiple', selectedIds: [] },
@@ -74,7 +80,7 @@ export default {
       name: 'Menu Item',
       private: true,
       component: 'Menu',
-      axes: [{ name: 'Indicator', values: indicatorValues }],
+      axes: [{ name: 'Variant', values: variantValues }, { name: 'Indicator', values: indicatorValues }],
       rest: 'default',
       states: ['default', 'hovered', 'focus-visible', 'disabled'],
       semantics: { disabled: { disabled: true } },
@@ -96,9 +102,10 @@ export default {
         { id: 'check', parent: 'indicator', node: 'INSTANCE', of: 'lucide/check', selector: '.muxui-menu__item-indicator svg', bind: ['size', 'text'], when: (variant) => variant.axes.indicator === 'checked' },
         { id: 'label', parent: 'root', node: 'TEXT', selector: '.muxui-menu__item', bind: ['text'] },
       ],
-      preview: ['indicator=none,state=default', 'indicator=none,state=hovered', 'indicator=checked,state=default', 'indicator=unchecked,state=default'],
+      preview: ['variant=default,indicator=none,state=default', 'variant=default,indicator=none,state=hovered', 'variant=default,indicator=checked,state=default', 'variant=default,indicator=unchecked,state=default', 'variant=danger,indicator=none,state=default'],
       notes: [
         'One item of a Menu: Indicator adds the multiple-selection indicator, with a Lucide check when checked.',
+        'Variant danger draws the label in the Menu danger foreground; its hover tint is on the menu\'s focus layer, which this item set does not draw.',
         'The item fills its menu in CSS; the component takes the library\'s 160px preview width.',
       ],
     },

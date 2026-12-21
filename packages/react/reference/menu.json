@@ -22,9 +22,9 @@
             {
               "name": "items",
               "optional": true,
-              "type": "MuxUIItems",
-              "refs": ["collection-items#MuxUIItems"],
-              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+              "type": "(MuxUIMenuItem | string)[]",
+              "refs": ["menu#MuxUIMenuItem"],
+              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and a `variant`. Children take precedence: when both are supplied, the items are not rendered."
             },
             {
               "name": "disabled",
@@ -340,9 +340,9 @@
             {
               "name": "items",
               "optional": true,
-              "type": "MuxUIItems",
-              "refs": ["collection-items#MuxUIItems"],
-              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+              "type": "(MuxUIMenuItem | string)[]",
+              "refs": ["menu#MuxUIMenuItem"],
+              "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and a `variant`. Children take precedence: when both are supplied, the items are not rendered."
             },
             {
               "name": "disabled",
@@ -428,6 +428,13 @@
               "optional": true,
               "type": "React.ReactNode",
               "doc": "A decorative icon before the label, after a checkable list's check mark, hidden from assistive technology. The item's name and typeahead still come from its label."
+            },
+            {
+              "name": "variant",
+              "optional": true,
+              "type": "'danger'",
+              "values": ["danger"],
+              "doc": "`danger` draws the label and icon in the danger colour, for an item that destroys or removes something. Left unset, the item is a plain one."
             },
             {
               "name": "onAction",
@@ -595,17 +602,6 @@
       ]
     },
     {
-      "id": "collection-items#MuxUIItems",
-      "name": "MuxUIItems",
-      "module": "collection-items",
-      "public": [
-        { "entry": ".", "name": "MuxUIItems" }
-      ],
-      "owner": "shared",
-      "text": "type MuxUIItems = (MuxUICollectionItem | string)[];",
-      "refs": ["collection-items#MuxUICollectionItem"]
-    },
-    {
       "id": "fields#MuxUIAriaAccessibleName",
       "name": "MuxUIAriaAccessibleName",
       "module": "fields",
@@ -619,7 +615,7 @@
       "id": "menu#MenuItemOwnProps",
       "name": "MenuItemOwnProps",
       "module": "menu",
-      "text": "type MenuItemOwnProps = {\n  id: string;\n  textValue?: string;\n  disabled?: boolean;\n  icon?: React.ReactNode;\n  onAction?: () => void;\n  shouldCloseOnSelect?: boolean;\n};",
+      "text": "type MenuItemOwnProps = {\n  id: string;\n  textValue?: string;\n  disabled?: boolean;\n  icon?: React.ReactNode;\n  variant?: 'danger';\n  onAction?: () => void;\n  shouldCloseOnSelect?: boolean;\n};",
       "members": [
         {
           "name": "id",
@@ -643,6 +639,13 @@
           "optional": true,
           "type": "React.ReactNode",
           "doc": "A decorative icon before the label, after a checkable list's check mark, hidden from assistive technology. The item's name and typeahead still come from its label."
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "'danger'",
+          "values": ["danger"],
+          "doc": "`danger` draws the label and icon in the danger colour, for an item that destroys or removes something. Left unset, the item is a plain one."
         },
         {
           "name": "onAction",
@@ -680,14 +683,14 @@
       "id": "menu#MenuListOwnProps",
       "name": "MenuListOwnProps",
       "module": "menu",
-      "text": "type MenuListOwnProps = {\n  items?: MuxUIItems;\n  disabled?: boolean;\n  shouldCloseOnSelect?: boolean;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  onSelect?: (item?: MuxUICollectionItem) => void;\n  selectionMode?: 'single' | 'multiple';\n  selectedIds?: string[];\n  onSelectionChange?: (ids: string[]) => void;\n};",
+      "text": "type MenuListOwnProps = {\n  items?: (MuxUIMenuItem | string)[];\n  disabled?: boolean;\n  shouldCloseOnSelect?: boolean;\n  onAction?: (item?: MuxUICollectionItem) => void;\n  onSelect?: (item?: MuxUICollectionItem) => void;\n  selectionMode?: 'single' | 'multiple';\n  selectedIds?: string[];\n  onSelectionChange?: (ids: string[]) => void;\n};",
       "members": [
         {
           "name": "items",
           "optional": true,
-          "type": "MuxUIItems",
-          "refs": ["collection-items#MuxUIItems"],
-          "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, and `disabled`. Children take precedence: when both are supplied, the items are not rendered."
+          "type": "(MuxUIMenuItem | string)[]",
+          "refs": ["menu#MuxUIMenuItem"],
+          "doc": "The options as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and a `variant`. Children take precedence: when both are supplied, the items are not rendered."
         },
         {
           "name": "disabled",
@@ -735,7 +738,7 @@
           "doc": "Called with the next checked item ids when an activated item is checked or unchecked (a click, Shift+click, Enter or Space), before the item's and the list's `onAction`. Moving focus, with Shift or not, checks nothing. Pressing the checked item of a `single` list changes nothing, so it calls only `onAction`. A submenu's item id is never among the ids. It is not called while the list or the menu is disabled."
         }
       ],
-      "refs": ["collection-items#MuxUIItems", "collection-items#MuxUICollectionItem"]
+      "refs": ["menu#MuxUIMenuItem", "collection-items#MuxUICollectionItem"]
     },
     {
       "id": "menu#MenuListProps",
@@ -1085,6 +1088,32 @@
       "owner": "menu",
       "text": "type MenuTriggerProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'disabled' | 'onClick'> & Omit<MenuTriggerOwnProps, 'iconOnly' | 'icon' | 'trailingIcon'> & MenuTriggerForms;",
       "refs": ["menu#MenuTriggerOwnProps", "menu#MenuTriggerForms"]
+    },
+    {
+      "id": "menu#MuxUIMenuItem",
+      "name": "MuxUIMenuItem",
+      "module": "menu",
+      "public": [
+        { "entry": ".", "name": "MuxUIMenuItem" }
+      ],
+      "owner": "menu",
+      "extends": [
+        {
+          "type": "MuxUICollectionItem",
+          "refs": ["collection-items#MuxUICollectionItem"]
+        }
+      ],
+      "text": "interface MuxUIMenuItem extends MuxUICollectionItem {\n  variant?: 'danger';\n}",
+      "members": [
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "'danger'",
+          "values": ["danger"],
+          "doc": "As Menu.Item's `variant`."
+        }
+      ],
+      "refs": ["collection-items#MuxUICollectionItem"]
     },
     {
       "id": "overlays#MuxUIPlacement",
