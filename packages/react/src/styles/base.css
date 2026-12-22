@@ -316,9 +316,10 @@
   }
 }
 
-/* Field text is Text/S. A responsive scope makes it fluid, so these bind again there. On a phone-width viewport (the
-   library's one width breakpoint) and on any touch-first device, such as a phone in landscape or a tablet, it is Text/M
-   and at least 16/24, the smallest size at which iOS does not zoom a focused field. A desktop with a mouse keeps Text/S. */
+/* Field text, and a Checkbox, radio or Switch label, is Text/S. A responsive scope makes it fluid, so these bind again
+   there. On a phone-width viewport (the library's one width breakpoint) and on any touch-first device, such as a phone in
+   landscape or a tablet, it is Text/M and at least 16/24, the smallest size at which iOS does not zoom a focused field.
+   A desktop with a mouse keeps Text/S. */
 :root,
 [data-muxui-color-scheme],
 [data-muxui-contrast],
@@ -1738,8 +1739,8 @@
 .muxui-value-label {
   color: var(--muxui-progress-label-color);
   font-family: var(--muxui-semantic-typography-text-font-family);
-  font-size: var(--muxui-semantic-typography-label-m-font-size);
-  line-height: var(--muxui-semantic-typography-label-m-line-height);
+  font-size: var(--muxui-semantic-typography-label-s-font-size);
+  line-height: var(--muxui-semantic-typography-label-s-line-height);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
 }
 

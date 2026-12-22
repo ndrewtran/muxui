@@ -96,9 +96,12 @@ it is its own 24px value rather than an alias of `line-height-m`, since
 `body-size` does not scale. A theme's own px line height or font size for a
 size that scales, compiled with `theme:css`, scales the same way from the
 theme's value. Component text no longer reads `body-size`: content
-text is Text/M, field text Text/S, control labels Label/M (Label/S on sm and md Buttons, ToggleButtons and Tabs) and emphasised headings
-Strong/M, so under responsive sizes it scales with them, while field text is
-Text/M and at least 16/24 on a phone-width viewport and on touch-first devices.
+text is Text/M, field text and the labels of Checkbox, radios and Switch Text/S,
+field labels (TagGroup, ProgressBar and Meter included) Label/S, control labels
+Label/M (Label/S on sm and md Buttons, ToggleButtons and Tabs) and emphasised headings
+Strong/M, so under responsive sizes it scales with them, while field text, with
+those Checkbox, radio and Switch labels, is Text/M and at least 16/24 on a
+phone-width viewport and on touch-first devices.
 `body-size` and `body-line-height` remain for glyphs sized beside text, such as
 the Select arrow. Theme overrides of `body-size` and `compact-line-height` no
 longer reach component text, and no React component uses `compact-line-height`

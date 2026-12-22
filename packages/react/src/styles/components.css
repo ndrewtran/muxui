@@ -319,6 +319,8 @@
 /* MuxUI component source: checkbox.css */
 .muxui-checkbox {
   color: var(--muxui-semantic-color-neutral-90);
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
   display: inline-flex;
   align-items: center;
   gap: var(--muxui-semantic-layout-group-gap);

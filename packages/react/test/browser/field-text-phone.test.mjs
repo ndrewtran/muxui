@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { Card, Input, InputTags, MultiSelect, NumberField, PromptComposer, TagSelect, Text, TextArea, TextField } from '../../generated/index.mjs';
+import {
+  Card, Checkbox, CheckboxField, Input, InputTags, Meter, MultiSelect, NumberField, ProgressBar, PromptComposer, RadioField, RadioGroup, Sidebar, Switch, SwitchField, TagGroup, TagSelect, Text,
+  TextArea, TextField,
+} from '../../generated/index.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // Field text is Text/S (14/20) with a fine pointer wider than a phone. On a phone-width viewport, and wider with a coarse
@@ -12,6 +15,8 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // (Text/M) follows the scale. Small and large fields, MultiSelect and TagSelect included, take the same text as md ones. A TextArea is its rows times the line height
 // plus its block padding. Server-rendered markup; no script runs. Every engine emulates a coarse pointer from isMobile and
 // hasTouch; each case reads the media query to prove it.
+// A choice control's label and the Sidebar search take the same text as a field; a TagGroup, ProgressBar or Meter label is a
+// field label, 14/20 on every screen.
 
 const h = React.createElement;
 const options = [{ id: 'react', label: 'React' }];
@@ -37,6 +42,63 @@ const page = pageShell({
   body: fixture,
 });
 
+const boxed = (id, child) => h('div', { id }, child);
+const choice = (Field, id, size) => boxed(id, h(Field.Root, { size }, h(Field.Button, null, h(Field.Indicator ?? Field.Thumb), 'Label')));
+const search = (id, collapsed) => boxed(id, collapsed === undefined
+  ? h(Sidebar.Root, { 'aria-label': id }, h(Sidebar.Header, null, h(Sidebar.Search)))
+  : h(Sidebar.Provider, { defaultCollapsed: collapsed }, h(Sidebar.Root, { 'aria-label': id }, h(Sidebar.Header, null, h(Sidebar.Search)))));
+const labelsPage = pageShell({
+  attributes: 'data-muxui-color-scheme="light"',
+  head: '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/generated/styles.css">',
+  body: renderToString(h('main', null,
+    boxed('checkbox-sm', h(Checkbox, { size: 'sm' }, 'Label')),
+    boxed('checkbox-md', h(Checkbox, null, 'Label')),
+    boxed('checkbox-lg', h(Checkbox, { size: 'lg' }, 'Label')),
+    choice(CheckboxField, 'checkbox-field', 'md'),
+    choice(CheckboxField, 'checkbox-field-lg', 'lg'),
+    h(RadioGroup, { label: 'Plan', options: [{ value: 'a', label: 'Label' }] }),
+    h(RadioGroup, { label: 'Plan', size: 'sm', options: [{ value: 'a', label: 'Label' }] }),
+    h(RadioGroup, { 'aria-label': 'Plan' }, choice(RadioField, 'radio-field', 'md'), choice(RadioField, 'radio-field-sm', 'sm')),
+    boxed('switch-md', h(Switch, { label: 'Label' })),
+    boxed('switch-lg', h(Switch, { label: 'Label', size: 'lg' })),
+    choice(SwitchField, 'switch-field', 'md'),
+    choice(SwitchField, 'switch-field-sm', 'sm'),
+    search('search-plain'),
+    search('search-open', false),
+    search('search-folded', true),
+    h(TextField, { label: 'Name' }),
+    h(TagGroup, { label: 'Tags', items: [{ id: 'a', label: 'Tag' }] }),
+    h(ProgressBar, { label: 'Progress', value: 40 }),
+    h(Meter, { label: 'Storage', value: 40 }),
+  )),
+});
+
+const choiceLabels = {
+  checkboxSm: '#checkbox-sm .muxui-checkbox__label',
+  checkbox: '#checkbox-md .muxui-checkbox__label',
+  checkboxLg: '#checkbox-lg .muxui-checkbox__label',
+  checkboxField: '#checkbox-field .muxui-checkbox-field__button',
+  checkboxFieldLg: '#checkbox-field-lg .muxui-checkbox-field__button',
+  radio: '.muxui-radio-group__radio:not(.muxui-radio-group__radio--sm)',
+  radioSm: '.muxui-radio-group__radio--sm',
+  radioField: '#radio-field .muxui-radio-field__button',
+  radioFieldSm: '#radio-field-sm .muxui-radio-field__button',
+  switch: '#switch-md .muxui-switch__label',
+  switchLg: '#switch-lg .muxui-switch__label',
+  switchField: '#switch-field .muxui-switch-field__button',
+  switchFieldSm: '#switch-field-sm .muxui-switch-field__button',
+  search: '#search-plain input',
+  searchOpen: '#search-open input',
+  searchFolded: '#search-folded input',
+};
+const fieldLabels = {
+  textField: '.muxui-text-field .muxui-field-label',
+  tagGroup: '.muxui-tag-group .muxui-field-label',
+  progressBar: '.muxui-progress-bar .muxui-value-label',
+  meter: '.muxui-meter .muxui-value-label',
+};
+const every = (selectors, value) => Object.fromEntries(Object.keys(selectors).map((name) => [name, value]));
+
 function readText(tab) {
   return tab.evaluate(() => {
     const read = (element) => `${getComputedStyle(element).fontSize}/${getComputedStyle(element).lineHeight}`;
@@ -60,7 +122,7 @@ function readText(tab) {
 
 for (const engine of browserEngines()) {
   test(`field text keeps 16 px on a phone and a touch device under responsive sizes in ${engine}`, { timeout: 120_000 }, async (t) => {
-    const { url, close } = await startServer({ pages: { '/field-text-phone.html': page } });
+    const { url, close } = await startServer({ pages: { '/field-text-phone.html': page, '/labels.html': labelsPage } });
     let browser;
     const open = async (options, scope = 'html') => {
       const context = await browser.newContext(options);
@@ -86,6 +148,27 @@ for (const engine of browserEngines()) {
         const style = getComputedStyle(document.querySelector('.muxui-prompt-composer__input'));
         return { text: `${style.fontSize}/${style.lineHeight}`, height: document.querySelector('.muxui-prompt-composer').getBoundingClientRect().height };
       });
+      await context.close();
+      return read;
+    };
+    const readLabels = async (options) => {
+      const context = await browser.newContext(options);
+      const tab = await context.newPage();
+      await tab.goto(`${url}/labels.html`, { waitUntil: 'load' });
+      await tab.locator('#search-plain input').waitFor();
+      await awaitFontsAndFrames(tab);
+      const read = await tab.evaluate(([choices, labels]) => {
+        const text = (selectors) => Object.fromEntries(Object.entries(selectors).map(([name, selector]) => {
+          const style = getComputedStyle(document.querySelector(selector));
+          return [name, `${style.fontSize}/${style.lineHeight}`];
+        }));
+        const searches = [...document.querySelectorAll('.muxui-sidebar__search')].map((search) => {
+          const input = search.querySelector('input').getBoundingClientRect();
+          const icon = search.querySelector('.muxui-sidebar__search-icon').getBoundingClientRect();
+          return { height: input.height, iconOffset: (icon.top + icon.bottom - input.top - input.bottom) / 2 };
+        });
+        return { choices: text(choices), labels: text(labels), searches };
+      }, [choiceLabels, fieldLabels]);
       await context.close();
       return read;
     };
@@ -136,6 +219,19 @@ for (const engine of browserEngines()) {
         assert.equal(coarse.text, '16px/24px');
         assert.equal(fine.text, '14px/20px');
         assert.deepEqual([phone.height, coarse.height], [fine.height, fine.height], 'the padding absorbs the taller line');
+      });
+
+      await t.test('choice labels and the Sidebar search take the field text, and TagGroup, ProgressBar and Meter labels stay 14/20', async () => {
+        for (const [name, options, text] of [
+          ['phone', { viewport: { width: 375, height: 812 } }, '16px/24px'],
+          ['coarse', { viewport: { width: 900, height: 600 }, isMobile: true, hasTouch: true }, '16px/24px'],
+          ['fine', { viewport: { width: 900, height: 600 } }, '14px/20px'],
+        ]) {
+          const read = await readLabels(options);
+          assert.deepEqual(read.choices, every(choiceLabels, text), name);
+          assert.deepEqual(read.labels, every(fieldLabels, '14px/20px'), name);
+          assert.deepEqual(read.searches, Array(3).fill({ height: 36, iconOffset: 0 }), `${name}: the plain, open and folded search keep their height and centre their icon`);
+        }
       });
     } finally {
       await browser?.close();
