@@ -51,7 +51,6 @@ const LENGTH = /^(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:px|rem|(?:[sld]?v|cq)(?:w|h|i|b|m
 const CSS_FUNCTION = /^(?:var|calc|clamp|min|max)\([^;{}]+\)$/u;
 // The colours colorKey picks from, in hash order. Adding, removing or reordering one moves people to other colours: a breaking change.
 const FALLBACK_COLORS = ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'sky', 'indigo', 'purple', 'fuchsia', 'pink'];
-const utf8 = new TextEncoder();
 const AvatarContext = React.createContext<AvatarContextValue | null>(null);
 
 function classNames(...values: unknown[]) {
@@ -73,7 +72,7 @@ function customSize(size: AvatarSize) {
 function colorOf(key?: string) {
   if (!key) return undefined;
   let hash = 0x811c9dc5;
-  for (const byte of utf8.encode(key)) hash = Math.imul(hash ^ byte, 0x01000193);
+  for (const byte of new TextEncoder().encode(key)) hash = Math.imul(hash ^ byte, 0x01000193);
   return FALLBACK_COLORS[(hash >>> 0) % FALLBACK_COLORS.length];
 }
 
