@@ -691,7 +691,10 @@ const tokenRows = (styling) => styling.tokens.groups.flatMap(({ rows }) => rows)
 
 test('token rows are the recipe requirements, each with the record\'s meaning, policy, alias and light and dark values', () => {
   const rows = allRows(tokenRows);
-  assert.deepEqual([...new Set(rows.filter(({ row }) => row.policy === 'fixed').map(({ row }) => row.token))], ['semantic.focus.ring']);
+  // Avatar's colorKey colours are fixed too: a theme does not change them.
+  const fixed = [...new Set(rows.filter(({ row }) => row.policy === 'fixed').map(({ row }) => row.token))];
+  assert.deepEqual(fixed.filter((token) => !token.startsWith('component.avatar.')), ['semantic.focus.ring']);
+  assert.equal(fixed.length, 23, 'and eleven Avatar colours, a background and a foreground each');
   for (const slug of slugs) {
     const required = records.get(slug).bindings['web.react'].tokenRecipe.requirements;
     assert.deepEqual(tokenRows(all.get(slug)).map(({ token }) => token).sort(), required.map(({ token }) => token).sort(), `${slug}: every requirement is a row`);

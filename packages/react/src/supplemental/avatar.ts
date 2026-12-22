@@ -17,6 +17,8 @@ export type AvatarSize = 'sm' | 'md' | 'lg' | number
 interface AvatarOwnProps {
   /** The avatar's diameter: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length such as `6rem` or `var(--profile-avatar)`. The initials scale with it. */
   size?: AvatarSize;
+  /** A stable identifier that picks the fallback's colour, such as a full handle or an account id: the same string always gives the same one of 11 colours. It is read exactly as given, so case and spaces count. Omitted or empty, the fallback takes the surrounding text's colour. */
+  colorKey?: string;
 }
 
 export type AvatarRootProps = AvatarOwnProps & HTMLAttributes<HTMLSpanElement> & {
@@ -35,6 +37,7 @@ interface AvatarContextValue {
   failedKey: string | null;
   loadedKey: string | null;
   rootHasName: boolean;
+  fallbackColor: string | undefined;
   markFailure: (key: string) => void;
   markLoaded: (key: string) => void;
   reconcileImage: (key: string, image: HTMLImageElement | null, available: boolean) => void;
@@ -46,6 +49,9 @@ const NAMED_SIZES: ReadonlySet<unknown> = new Set(['sm', 'md', 'lg']);
 // The units of AvatarSize; a unit added to one must be added to the other.
 const LENGTH = /^(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:px|rem|(?:[sld]?v|cq)(?:w|h|i|b|min|max))$/u;
 const CSS_FUNCTION = /^(?:var|calc|clamp|min|max)\([^;{}]+\)$/u;
+// The colours colorKey picks from, in hash order. Adding, removing or reordering one moves people to other colours: a breaking change.
+const FALLBACK_COLORS = ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'sky', 'indigo', 'purple', 'fuchsia', 'pink'];
+const utf8 = new TextEncoder();
 const AvatarContext = React.createContext<AvatarContextValue | null>(null);
 
 function classNames(...values: unknown[]) {
@@ -61,6 +67,14 @@ function customSize(size: AvatarSize) {
   if (typeof size === 'number' && Number.isFinite(size) && size > 0) return `${size}px`;
   if (typeof size === 'string' && ((LENGTH.test(size) && Number.parseFloat(size) > 0) || CSS_FUNCTION.test(size))) return size;
   throw new TypeError('Avatar size must be sm, md, lg, a number of pixels above 0, or a CSS length such as 96px, 6rem, var(--size) or clamp(3rem, 20vw, 6rem); a percentage or an em unit on its own is not accepted.');
+}
+
+/** The colour of a key: 32-bit FNV-1a over its UTF-8 bytes, modulo the number of colours. Undefined for no key or an empty one. */
+function colorOf(key?: string) {
+  if (!key) return undefined;
+  let hash = 0x811c9dc5;
+  for (const byte of utf8.encode(key)) hash = Math.imul(hash ^ byte, 0x01000193);
+  return FALLBACK_COLORS[(hash >>> 0) % FALLBACK_COLORS.length];
 }
 
 function imageSourceKey(src?: string, srcSet?: string) {
@@ -165,6 +179,7 @@ const AvatarFallback = React.forwardRef<HTMLSpanElement, AvatarFallbackProps>(fu
     hidden: Boolean(hidden || fallbackHidden),
     'aria-hidden': decorative ? true : props['aria-hidden'],
     className: classNames('muxui-avatar__fallback', className),
+    'data-muxui-color': context.fallbackColor,
   }, children);
 });
 
@@ -172,6 +187,7 @@ AvatarFallback.displayName = 'Avatar.Fallback';
 
 const AvatarRoot = React.forwardRef<HTMLSpanElement, AvatarRootProps>(function AvatarRoot({
   size = 'md',
+  colorKey,
   children,
   className,
   style,
@@ -182,6 +198,7 @@ const AvatarRoot = React.forwardRef<HTMLSpanElement, AvatarRootProps>(function A
   ...props
 }, ref) {
   const custom = customSize(size);
+  const fallbackColor = colorOf(colorKey);
   const parts = collectAvatarParts(children);
   const imageChild = parts.find((child) => child.type === AvatarImage);
   const hasImage = Boolean(imageChild);
@@ -223,10 +240,11 @@ const AvatarRoot = React.forwardRef<HTMLSpanElement, AvatarRootProps>(function A
     failedKey: imageFailed ? imageKey : null,
     loadedKey: imageStatus === 'loaded' ? imageKey : null,
     rootHasName: rootHasName || Boolean(recoveryName),
+    fallbackColor,
     markFailure,
     markLoaded,
     reconcileImage,
-  }), [hasImage, imageAvailable, imageLoaded, imageDecorative, imageFailed, imageKey, imageStatus, markFailure, markLoaded, reconcileImage, recoveryName, rootHasName]);
+  }), [hasImage, imageAvailable, imageLoaded, imageDecorative, imageFailed, imageKey, imageStatus, markFailure, markLoaded, reconcileImage, recoveryName, rootHasName, fallbackColor]);
   return h(AvatarContext.Provider, { value: context }, h('span', {
     ...props,
     ref,

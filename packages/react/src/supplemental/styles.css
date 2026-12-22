@@ -206,6 +206,22 @@
   overflow: hidden;
 }
 
+/* A colorKey's colour goes on the fallback, which covers the disc and is hidden once a picture loads, so a picture keeps the
+   plain disc behind it. Under forced colours the fallback stays plain, and the avatar draws its Canvas disc. */
+@media (forced-colors: none) {
+  .muxui-avatar__fallback[data-muxui-color='red'] { background: var(--muxui-component-avatar-red-background); color: var(--muxui-component-avatar-red-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='orange'] { background: var(--muxui-component-avatar-orange-background); color: var(--muxui-component-avatar-orange-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='yellow'] { background: var(--muxui-component-avatar-yellow-background); color: var(--muxui-component-avatar-yellow-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='lime'] { background: var(--muxui-component-avatar-lime-background); color: var(--muxui-component-avatar-lime-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='green'] { background: var(--muxui-component-avatar-green-background); color: var(--muxui-component-avatar-green-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='teal'] { background: var(--muxui-component-avatar-teal-background); color: var(--muxui-component-avatar-teal-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='sky'] { background: var(--muxui-component-avatar-sky-background); color: var(--muxui-component-avatar-sky-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='indigo'] { background: var(--muxui-component-avatar-indigo-background); color: var(--muxui-component-avatar-indigo-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='purple'] { background: var(--muxui-component-avatar-purple-background); color: var(--muxui-component-avatar-purple-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='fuchsia'] { background: var(--muxui-component-avatar-fuchsia-background); color: var(--muxui-component-avatar-fuchsia-foreground); }
+  .muxui-avatar__fallback[data-muxui-color='pink'] { background: var(--muxui-component-avatar-pink-background); color: var(--muxui-component-avatar-pink-foreground); }
+}
+
 /* The fallback's own display would otherwise override the hidden attribute. */
 .muxui-avatar__fallback[hidden] { display: none; }
 

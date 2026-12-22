@@ -3,7 +3,7 @@
   "id": "muxui:example:avatar-fallbacks-react",
   "kind": "example",
   "name": "Avatar fallbacks",
-  "summary": "Use a short abbreviation in the person's own script, and a generic glyph when no useful abbreviation exists.",
+  "summary": "Use a short abbreviation in the person's own script, a generic glyph when no useful abbreviation exists, and colorKey to give each person a steady colour.",
   "lifecycle": "experimental",
   "binding": {
     "ref": "muxui:component:avatar#web.react",

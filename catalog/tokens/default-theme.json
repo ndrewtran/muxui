@@ -5369,6 +5369,292 @@
         }
       }
     },
+    "component.avatar.red-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's red fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.red-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.red-90"
+        }
+      }
+    },
+    "component.avatar.red-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's red fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.red-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.red-20"
+        }
+      }
+    },
+    "component.avatar.orange-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's orange fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.orange-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.orange-90"
+        }
+      }
+    },
+    "component.avatar.orange-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's orange fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.orange-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.orange-20"
+        }
+      }
+    },
+    "component.avatar.yellow-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's yellow fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.yellow-30",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.yellow-90"
+        }
+      }
+    },
+    "component.avatar.yellow-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's yellow fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.yellow-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.yellow-20"
+        }
+      }
+    },
+    "component.avatar.lime-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's lime fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.lime-30",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.lime-90"
+        }
+      }
+    },
+    "component.avatar.lime-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's lime fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.lime-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.lime-20"
+        }
+      }
+    },
+    "component.avatar.green-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's green fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.green-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.green-90"
+        }
+      }
+    },
+    "component.avatar.green-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's green fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.green-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.green-20"
+        }
+      }
+    },
+    "component.avatar.teal-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's teal fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.teal-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.teal-90"
+        }
+      }
+    },
+    "component.avatar.teal-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's teal fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.teal-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.teal-20"
+        }
+      }
+    },
+    "component.avatar.sky-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's sky fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.sky-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.sky-90"
+        }
+      }
+    },
+    "component.avatar.sky-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's sky fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.sky-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.sky-20"
+        }
+      }
+    },
+    "component.avatar.indigo-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's indigo fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.indigo-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.indigo-80"
+        }
+      }
+    },
+    "component.avatar.indigo-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's indigo fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.indigo-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.indigo-20"
+        }
+      }
+    },
+    "component.avatar.purple-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's purple fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.purple-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.purple-90"
+        }
+      }
+    },
+    "component.avatar.purple-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's purple fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.purple-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.purple-20"
+        }
+      }
+    },
+    "component.avatar.fuchsia-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's fuchsia fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.fuchsia-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.fuchsia-90"
+        }
+      }
+    },
+    "component.avatar.fuchsia-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's fuchsia fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.fuchsia-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.fuchsia-20"
+        }
+      }
+    },
+    "component.avatar.pink-background": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Fill of an Avatar's pink fallback, one of the colours colorKey picks.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.pink-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.pink-80"
+        }
+      }
+    },
+    "component.avatar.pink-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Initials or glyph on an Avatar's pink fallback.",
+      "overridePolicy": "fixed",
+      "alias": "reference.color.pink-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "reference.color.pink-20"
+        }
+      }
+    },
     "reference.color.amber-10": {
       "layer": "reference",
       "type": "color",

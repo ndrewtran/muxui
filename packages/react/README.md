@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:d84df77c03632916216b45410409f923598c1ca7823b3e46d59a0094a605afee -->
+<!-- @generated-content-sha256: sha256:2e42df69b4f1374ff578693c0a5ae43f205a1ea3b352cff45e610053a737bec1 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -178,7 +178,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Activity | experimental | . | .muxui-activity | label, items, status, expanded, defaultExpanded, actions |
 | AlertDialog | experimental | . | .muxui-alert-dialog | open, defaultOpen; trigger: disabled; close: disabled |
 | Autocomplete | experimental | . | .muxui-autocomplete | label, description, errorMessage, value, defaultValue, disabled, size, readOnly, required, invalid, name, items, placeholder |
-| Avatar | experimental | . | .muxui-avatar | size |
+| Avatar | experimental | . | .muxui-avatar | size, colorKey |
 | Badge | experimental | . | .muxui-badge | tone, variant, icon, label |
 | Banner | experimental | . | .muxui-banner | placement, title, icon, tone, emphasis, customColor, align, actions, link, dismissible, dismissed, defaultDismissed, dismissLabel, label, alert, role |
 | Breadcrumbs | experimental | . | .muxui-breadcrumbs | items |

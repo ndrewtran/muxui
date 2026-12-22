@@ -11,7 +11,7 @@ The fallback stays visible while the image loads, when no source is given, and a
 - Write the abbreviation in the person's own script. One character can be enough, as in 田 for 田中 太郎.
 - Write each string in your own code. Avatar does not derive an abbreviation from a name.
 
-The Avatar fallbacks example shows Latin, Cyrillic, and Japanese abbreviations, a workspace, and a glyph. The Basic React Avatar example pairs an image with its fallback.
+The Avatar fallbacks example shows Latin, Cyrillic, and Japanese abbreviations, a workspace, a glyph, and fallbacks coloured by handle. The Basic React Avatar example pairs an image with its fallback.
 
 ## Sizes
 
@@ -39,6 +39,19 @@ The fallback takes the colour of the text around the avatar, and the disc behind
 
 - Place an avatar inside an element that sets a text colour. A colour scheme scope alone sets none, so inside a dark scope on a light page with no colour set, the initials inherit the page's dark text, as plain text does.
 - An image with transparent areas shows the 5% tint behind them.
+
+To tell people apart in a list, give `Avatar.Root` a `colorKey`. The fallback then takes one of 11 colours, and the same string always gives the same one, on every page and at every size.
+
+```tsx
+<Avatar.Root colorKey="@ana@example.social"><Avatar.Fallback>AB</Avatar.Fallback></Avatar.Root>
+```
+
+- Pass a stable identifier, such as a full handle or an account id. A display name changes, and the colour would change with it.
+- The string is read exactly as given, so @Ana and @ana can differ. Choose one case and one form, and use them everywhere.
+- A colour is not an identifier. Many people share each one, so keep the name or the initials beside it.
+- The colours don't follow the theme. They have a light and a dark form, and stay the same in every theme and in more contrast.
+- Only the fallback is coloured. A loaded picture looks as it does without a key.
+- A Mux UI release that adds, removes or reorders the colours moves people to other colours, so it counts as a breaking change.
 
 ## Content
 

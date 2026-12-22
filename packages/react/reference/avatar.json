@@ -21,6 +21,12 @@
               "doc": "The avatar's diameter: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length such as `6rem` or `var(--profile-avatar)`. The initials scale with it."
             },
             {
+              "name": "colorKey",
+              "optional": true,
+              "type": "string",
+              "doc": "A stable identifier that picks the fallback's colour, such as a full handle or an account id: the same string always gives the same one of 11 colours. It is read exactly as given, so case and spaces count. Omitted or empty, the fallback takes the surrounding text's colour."
+            },
+            {
               "name": "children",
               "optional": true,
               "type": "React.ReactNode",
@@ -84,7 +90,7 @@
       "id": "avatar#AvatarOwnProps",
       "name": "AvatarOwnProps",
       "module": "avatar",
-      "text": "interface AvatarOwnProps {\n  size?: AvatarSize;\n}",
+      "text": "interface AvatarOwnProps {\n  size?: AvatarSize;\n  colorKey?: string;\n}",
       "members": [
         {
           "name": "size",
@@ -92,6 +98,12 @@
           "type": "AvatarSize",
           "refs": ["avatar#AvatarSize"],
           "doc": "The avatar's diameter: `sm`, `md` or `lg` for a control height, a number of pixels, or a CSS length such as `6rem` or `var(--profile-avatar)`. The initials scale with it."
+        },
+        {
+          "name": "colorKey",
+          "optional": true,
+          "type": "string",
+          "doc": "A stable identifier that picks the fallback's colour, such as a full handle or an account id: the same string always gives the same one of 11 colours. It is read exactly as given, so case and spaces count. Omitted or empty, the fallback takes the surrounding text's colour."
         }
       ],
       "refs": ["avatar#AvatarSize"]
