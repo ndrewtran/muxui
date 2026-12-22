@@ -856,8 +856,9 @@
   animation-timing-function: steps(var(--muxui-toast-time-second-steps), jump-end);
 }
 
-/* The ring holds, and turns grey, while the toast's timer is paused; it holds through an exit. */
-.muxui-toast[data-muxui-toast-paused] .muxui-toast__time {
+/* The ring holds while the toast's timer is paused, and through an exit. It turns grey only while hover or focus holds
+   it: during the entry it stays full in its status colour. */
+.muxui-toast[data-muxui-toast-paused-by-user] .muxui-toast__time {
   --muxui-toast-time-color: var(--muxui-semantic-content-muted);
 }
 
@@ -1106,13 +1107,13 @@
   }
 
   /* The ring draws its own system colours, so the transparent sides of its arcs stay transparent: CanvasText while the
-     time runs, GrayText while it is paused, and no track. */
+     time runs, GrayText while hover or focus holds it, and no track. */
   .muxui-toast__time {
     --muxui-toast-time-color: CanvasText;
     forced-color-adjust: none;
   }
 
-  .muxui-toast[data-muxui-toast-paused] .muxui-toast__time {
+  .muxui-toast[data-muxui-toast-paused-by-user] .muxui-toast__time {
     --muxui-toast-time-color: GrayText;
   }
 

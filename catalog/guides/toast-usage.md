@@ -49,6 +49,6 @@ Duration is in milliseconds, and it defaults to 5000. A `danger` toast has no du
 
 ## Time left
 
-While a toast's timer runs, a ring around its dismiss button empties clockwise to show the time left, and the dismiss button turns round to match it. The ring stops and turns grey whenever the timer pauses: while the pointer is over the toast region, while focus is inside it, and while a toast enters. When the pause ends, the ring and the timer go on from the time left. A toast without a timer, such as a `danger` toast or one with a duration of zero, has no ring.
+While a toast's timer runs, a ring around its dismiss button empties clockwise to show the time left, and the dismiss button turns round to match it. The ring stops whenever the timer pauses. While the pointer is over the toast region or focus is inside it, the ring also turns grey, to show that you are holding it; while a toast enters, it stays full in its status colour and starts when the entry ends. When the pause ends, the ring and the timer go on from the time left. A toast without a timer, such as a `danger` toast or one with a duration of zero, has no ring.
 
-The ring is decorative: it is hidden from assistive technology, and the time left is never announced. Under reduced motion it drops about once a second instead of moving smoothly. Under forced colours it is drawn in the system text colour, and in the system grey while paused.
+The ring is decorative: it is hidden from assistive technology, and the time left is never announced. Under reduced motion it drops about once a second instead of moving smoothly. Under forced colours it is drawn in the system text colour, and in the system grey while hover or focus holds it.

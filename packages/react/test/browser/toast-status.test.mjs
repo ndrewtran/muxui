@@ -25,14 +25,19 @@ window.setTimeout = function setTimeout(callback, delay, ...rest) {
   if (delay > 100_000) window.timerDelays.push(delay);
   return setTimeoutBefore.call(this, callback, delay, ...rest);
 };
-// Records whether each toast already carried the paused attribute when it first reached the page.
-window.firstSeenPaused = {};
+// Records each toast's hold when it first reached the page, and its ring's colour whenever the entry alone holds it.
+window.firstSeen = {};
+window.entryRings = {};
 new MutationObserver(() => {
   for (const node of document.querySelectorAll('.muxui-toast')) {
     const message = node.querySelector('.muxui-toast__message')?.textContent;
-    if (message && !(message in window.firstSeenPaused)) window.firstSeenPaused[message] = node.hasAttribute('data-muxui-toast-paused');
+    const arc = node.querySelector('.muxui-toast__time-arc');
+    if (!message || !arc) continue;
+    const hold = { paused: node.hasAttribute('data-muxui-toast-paused'), byUser: node.hasAttribute('data-muxui-toast-paused-by-user'), exiting: node.hasAttribute('data-muxui-toast-exiting') };
+    if (!(message in window.firstSeen)) window.firstSeen[message] = hold;
+    if (hold.paused && !hold.byUser) (window.entryRings[message] ??= []).push({ ...hold, colour: getComputedStyle(arc).borderTopColor });
   }
-}).observe(document.body, { childList: true, subtree: true });
+}).observe(document.body, { childList: true, subtree: true, attributes: true });
 createRoot(document.getElementById('root')).render(h(ToastProvider, { placement: 'top-start', maxVisible: 10 }, h(Manager)));
 document.documentElement.dataset.ready = 'true';
 `;
@@ -98,6 +103,7 @@ function readToast(message) {
     dismissRadius: getComputedStyle(dismiss).borderTopLeftRadius,
     dismissSize: [dismiss.offsetWidth, dismiss.offsetHeight],
     paused: toast.hasAttribute('data-muxui-toast-paused'),
+    byUser: toast.hasAttribute('data-muxui-toast-paused-by-user'),
   };
 }
 
@@ -208,9 +214,9 @@ for (const engine of browserEngines()) {
             assert.ok(ratio >= need, `${at} ${part}: ${ratio.toFixed(2)}:1, needs ${need}:1`);
           }
         }
-        // Paused, every ring turns to the muted text colour.
+        // Held by the pointer, every ring turns to the muted text colour.
         await tab.locator('.muxui-toast').first().hover();
-        await tab.waitForFunction(() => [...document.querySelectorAll('.muxui-toast')].every((node) => node.hasAttribute('data-muxui-toast-paused')));
+        await tab.waitForFunction(() => [...document.querySelectorAll('.muxui-toast')].every((node) => node.hasAttribute('data-muxui-toast-paused-by-user')));
         const muted = await tab.evaluate(resolveColor, '--muxui-semantic-content-muted');
         for (const { message } of Object.values(variants)) sameColor((await tab.evaluate(readToast, message)).ring.top, muted, `${scheme} paused ring`);
         await tab.mouse.move(630, 360);
@@ -224,7 +230,13 @@ for (const engine of browserEngines()) {
       await tab.evaluate(() => window.toast.add('Timed', { duration: 600_000 }));
       // The entry holds the timer, and the toast reaches the page already paused.
       await tab.waitForFunction(() => document.querySelector('.muxui-toast') && !document.querySelector('.muxui-toast').hasAttribute('data-muxui-toast-paused'));
-      assert.equal(await tab.evaluate(() => window.firstSeenPaused.Timed), true, 'the first commit carries the entry hold');
+      assert.deepEqual(await tab.evaluate(() => window.firstSeen.Timed), { paused: true, byUser: false, exiting: false }, 'the first commit carries the entry hold, which is not the user\'s');
+      // Through the entry the ring stays in its status colour: grey is only for a hold by hover or focus.
+      const accent = await tab.evaluate(resolveColor, '--muxui-semantic-content-secondary');
+      const entry = await tab.evaluate(() => window.entryRings.Timed ?? []);
+      assert.ok(entry.length > 0, 'the entry hold was seen');
+      for (const { colour } of entry) sameColor(colour, accent, 'the ring during the entry');
+      const muted = await tab.evaluate(resolveColor, '--muxui-semantic-content-muted');
       const advanced = async (from) => tab.waitForFunction(({ from }) => {
         const arc = document.querySelector('.muxui-toast__time-half--end > .muxui-toast__time-arc');
         return Number(arc.getAnimations()[0].currentTime) > from;
@@ -235,14 +247,18 @@ for (const engine of browserEngines()) {
       const holds = async (cause, pause, resume) => {
         const timeouts = await tab.evaluate(() => window.timerDelays.length);
         await pause();
-        await tab.waitForFunction(() => document.querySelector('.muxui-toast').hasAttribute('data-muxui-toast-paused'));
+        await tab.waitForFunction(() => document.querySelector('.muxui-toast').hasAttribute('data-muxui-toast-paused-by-user'));
         const held = await tab.evaluate(ringAnimations, 'Timed');
+        const holding = await tab.evaluate(readToast, 'Timed');
+        assert.equal(holding.paused, true, `${cause} pauses the timer`);
+        sameColor(holding.ring.top, muted, `${cause}: the held ring is grey`);
         assert.deepEqual(held.map(({ playState }) => playState), ['paused', 'paused'], `${cause} pauses both halves`);
         // Several frames later the paused ring has not moved.
         await tab.evaluate(() => new Promise((resolve) => { let frames = 6; const tick = () => (--frames ? requestAnimationFrame(tick) : resolve()); requestAnimationFrame(tick); }));
         assert.deepEqual((await tab.evaluate(ringAnimations, 'Timed')).map(({ currentTime }) => currentTime), held.map(({ currentTime }) => currentTime), `${cause}: the ring holds`);
         await resume();
         await tab.waitForFunction(() => !document.querySelector('.muxui-toast').hasAttribute('data-muxui-toast-paused'));
+        sameColor((await tab.evaluate(readToast, 'Timed')).ring.top, accent, `${cause} ends and the ring takes its colour back`);
         await advanced(held[0].currentTime);
         const resumed = await tab.evaluate(ringAnimations, 'Timed');
         assert.deepEqual(resumed.map(({ playState }) => playState), ['running', 'running'], `${cause} ends and the ring runs`);
@@ -318,12 +334,24 @@ for (const engine of browserEngines()) {
         window.exitPaused = [];
         new MutationObserver(() => {
           const node = document.querySelector('.muxui-toast[data-muxui-toast-exiting]');
-          if (node) window.exitPaused.push(node.hasAttribute('data-muxui-toast-paused'));
+          if (node) window.exitPaused.push(node.hasAttribute('data-muxui-toast-paused-by-user'));
         }).observe(document.body, { subtree: true, attributes: true, childList: true });
       });
       await dismiss.click();
       await tab.waitForFunction(() => window.exitPaused.length > 0 && !document.querySelector('.muxui-toast[data-muxui-toast-exiting]'));
-      assert.deepEqual([...new Set(await tab.evaluate(() => window.exitPaused))], [true], 'the exiting toast stays paused');
+      assert.deepEqual([...new Set(await tab.evaluate(() => window.exitPaused))], [true], 'the exiting toast stays held, and grey');
+
+      // Removed during its entry, a toast leaves with its ring held in its status colour, never grey.
+      await tab.mouse.move(630, 360);
+      await tab.evaluate(() => {
+        const key = window.toast.add('Gone', { duration: 600_000 });
+        requestAnimationFrame(() => window.toast.remove(key));
+      });
+      await tab.waitForFunction(() => window.entryRings.Gone?.some(({ exiting }) => exiting) && ![...document.querySelectorAll('.muxui-toast')].some((node) => node.textContent.includes('Gone')));
+      const accent = await tab.evaluate(resolveColor, '--muxui-semantic-content-secondary');
+      const gone = await tab.evaluate(() => window.entryRings.Gone);
+      assert.equal(await tab.evaluate(() => window.firstSeen.Gone.byUser), false);
+      for (const { colour } of gone) sameColor(colour, accent, 'a toast leaving during its entry');
     });
   });
 
@@ -342,7 +370,7 @@ for (const engine of browserEngines()) {
         for (const side of [toast.ring.bottom, toast.ring.left, toast.ring.track]) sameColor(side, 'rgba(0, 0, 0, 0)', `${message}: the open sides and the track stay transparent`);
       }
       await tab.locator('.muxui-toast').first().hover();
-      await tab.waitForFunction(() => [...document.querySelectorAll('.muxui-toast')].every((node) => node.hasAttribute('data-muxui-toast-paused')));
+      await tab.waitForFunction(() => [...document.querySelectorAll('.muxui-toast')].every((node) => node.hasAttribute('data-muxui-toast-paused-by-user')));
       for (const { message } of Object.values(variants)) sameColor((await tab.evaluate(readToast, message)).ring.top, system.GrayText, `${message} paused ring`);
     }, { media: { forcedColors: 'active' } });
   });

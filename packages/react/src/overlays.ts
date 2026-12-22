@@ -2084,7 +2084,8 @@ function toastTimeStyle(duration: number): ToastTimeStyle {
 }
 
 // The time left, as a ring around the dismiss icon: two half-rings that rotate out of view (transform only). CSS runs
-// it for the toast's duration and holds it while the toast carries data-muxui-toast-paused, as its timer does.
+// it for the toast's duration and holds it while the toast carries data-muxui-toast-paused, as its timer does; it turns
+// grey only while data-muxui-toast-paused-by-user says hover or focus holds it, not during the entry.
 function ToastTime({ duration }: { duration: number }) {
   const half = (side: 'end' | 'start') => React.createElement('span', { className: `muxui-toast__time-half muxui-toast__time-half--${side}` },
     React.createElement('span', { className: 'muxui-toast__time-arc' }));
@@ -2117,11 +2118,11 @@ function ToastView({ toast, queue, placement, layoutVersion, onExitComplete, ori
   }, [queue, toast.key]);
   const regionPaused = React.useSyncExternalStore(queue.subscribeRegionPaused, queue.isRegionPaused, queue.isRegionPaused);
   // The timer runs once the entry ends, while neither hover nor focus holds the region. An exiting toast keeps the
-  // state it left with, so a ring dismissed while paused stays grey as the region's hover ends under it.
+  // state it left with, so a ring dismissed while held stays grey as the region's hover ends under it.
   const timeout = toast.timer ? toast.timeout : undefined;
-  const pausedRef = React.useRef(false);
-  if (!toast.isExiting) pausedRef.current = timeout !== undefined && (regionPaused || !entryFinished);
-  const paused = pausedRef.current;
+  const holdRef = React.useRef({ paused: false, byUser: false });
+  if (!toast.isExiting) holdRef.current = { paused: timeout !== undefined && (regionPaused || !entryFinished), byUser: timeout !== undefined && regionPaused };
+  const { paused, byUser } = holdRef.current;
   const lifecycleRef = useMotionLifecycle({
     isOpen: !toast.isExiting,
     placement: placement.startsWith('bottom') ? 'bottom' : 'top',
@@ -2143,7 +2144,7 @@ function ToastView({ toast, queue, placement, layoutVersion, onExitComplete, ori
     nodeRef.current = node;
     lifecycleRef(node);
   }, [lifecycleRef]);
-  return React.createElement(AriaToast, { ref: setRef, toast, className: classNames('muxui-toast', value.className), ...{ 'data-muxui-variant': value.variant, 'data-muxui-toast-paused': paused || undefined, 'data-muxui-toast-exiting': toast.isExiting || undefined, 'aria-hidden': toast.isExiting || undefined, inert: toast.isExiting || undefined } },
+  return React.createElement(AriaToast, { ref: setRef, toast, className: classNames('muxui-toast', value.className), ...{ 'data-muxui-variant': value.variant, 'data-muxui-toast-paused': paused || undefined, 'data-muxui-toast-paused-by-user': byUser || undefined, 'data-muxui-toast-exiting': toast.isExiting || undefined, 'aria-hidden': toast.isExiting || undefined, inert: toast.isExiting || undefined } },
     React.createElement('span', { className: 'muxui-toast__icon', 'aria-hidden': 'true' },
       React.createElement(TOAST_ICONS[value.variant ?? 'neutral'], { className: 'muxui-toast__icon-glyph', 'aria-hidden': 'true', focusable: 'false' })),
     React.createElement(AriaToastContent, { className: 'muxui-toast__content' },
