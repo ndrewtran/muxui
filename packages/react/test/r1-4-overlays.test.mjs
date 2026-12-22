@@ -741,7 +741,7 @@ test('title-less useToast notifications have an accessible RAC name', async () =
     assert.match(styles, /:where\([\s\S]*\.muxui-toast__dismiss[\s\S]*border:\s*0;[\s\S]*outline:\s*1px solid transparent;[\s\S]*appearance:\s*none;/u);
     assert.match(styles, /\.muxui-toast__dismiss\s*\{[^}]*aspect-ratio:\s*1;[\s\S]*min-height:\s*auto;[\s\S]*padding:\s*var\(--muxui-semantic-layout-inset-tight\);[\s\S]*border-radius:\s*var\(--muxui-semantic-shape-option-radius\)/u);
     assert.match(styles, /\.muxui-dialog__close\s*\{[^}]*aspect-ratio:\s*1;[\s\S]*min-height:\s*auto;[\s\S]*padding:\s*var\(--muxui-semantic-layout-inset-tight\);[\s\S]*border-radius:\s*var\(--muxui-semantic-shape-option-radius\)/u);
-    assert.match(styles, /\.muxui-toast\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) auto/u);
+    assert.match(styles, /\.muxui-toast\s*\{[^}]*grid-template-columns:\s*auto minmax\(0, 1fr\) auto/u);
     assert.match(styles, /\.muxui-toast__content\s*\{[^}]*display:\s*grid/u);
   } finally {
     await act(async () => root.unmount());

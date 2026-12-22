@@ -13,12 +13,12 @@ The Toast result and inline failure example compares the two on one Save Button.
 
 ## Variants
 
-Choose the variant from what happened. A variant changes how the toast looks, not how long it stays.
+Choose the variant from what happened. Each variant tints the toast, draws its border in the status colour, and shows its icon, so the status never rests on colour alone.
 
-- `neutral` is the default, for information.
-- `success` is for a completed action.
-- `warning` is for something the user may want to check.
-- `danger` is for a failure.
+- `neutral` is the default, for information, with an info icon.
+- `success` is for a completed action, with a check.
+- `warning` is for something the user may want to check, with a triangle.
+- `danger` is for a failure, with an alert circle. A `danger` toast stays until the user dismisses it, unless it sets a `duration`.
 
 ## Content
 
@@ -27,7 +27,7 @@ Choose the variant from what happened. A variant changes how the toast looks, no
 
 ## Common mistake
 
-Reporting a failure the user must act on only in a toast. It leaves after its duration, and the error text and the way to retry leave with it. Show the error beside the control that failed, and add a toast only if a short note helps.
+Reporting a failure the user must act on only in a toast. A `danger` toast stays until it is dismissed, but it sits away from the control that failed, and once it is dismissed the error text and the way to retry go with it. Show the error beside the control that failed, and add a toast only if a short note helps.
 
 ## Provider and queue
 
@@ -41,8 +41,14 @@ useToast returns a manager. Its add method takes a message and the options `titl
 
 ## Declarative toasts
 
-Mounting Toast enqueues one notification, and it is meant for a result that has already happened. While the same Toast remains mounted and its duration is unchanged, a later render that changes its message, title, variant, or className updates the visible toast in place: the content inside the toast that is already shown changes, and no new toast element appears. The update does not restart the timer and does not call `onDismiss`. The Toast updated in place example shows a second Save updating the first result, with the pending state on the Save Button instead of in a toast. Screen-reader announcement or re-announcement after an in-place Toast update is unverified. Applications must not rely on it for essential information.
+Mounting Toast enqueues one notification, and it is meant for a result that has already happened. While the same Toast remains mounted and how long it stays is unchanged, a later render that changes its message, title, variant, or className updates the visible toast in place: the content inside the toast that is already shown changes, and no new toast element appears. The update does not restart the timer or its ring and does not call `onDismiss`. Changing `duration`, or changing `variant` to or from `danger` without a `duration`, changes how long the toast stays, so it replaces the notification with a new one. The Toast updated in place example shows a second Save updating the first result, with the pending state on the Save Button instead of in a toast. Screen-reader announcement or re-announcement after an in-place Toast update is unverified. Applications must not rely on it for essential information.
 
 ## Timing
 
-Duration is in milliseconds, and it defaults to 5000. A duration of zero keeps the toast until the user dismisses it or the application removes it by key. The largest supported duration is 2147483647 ms, about 24.8 days. A larger duration, a negative one, or one that is not finite throws a TypeError, and no toast is added. The [Behavior](#behavior) section lists when timers pause and what an update, a dismissal, and an unmount do.
+Duration is in milliseconds, and it defaults to 5000. A `danger` toast has no duration unless it sets one, so it stays until the user dismisses it or the application removes it by key; a `danger` toast with a duration leaves when it runs out, like any other. A duration of zero keeps a toast of any variant until the user dismisses it or the application removes it by key. The largest supported duration is 2147483647 ms, about 24.8 days. A larger duration, a negative one, or one that is not finite throws a TypeError, and no toast is added. The [Behavior](#behavior) section lists when timers pause and what an update, a dismissal, and an unmount do.
+
+## Time left
+
+While a toast's timer runs, a ring around its dismiss button empties clockwise to show the time left, and the dismiss button turns round to match it. The ring stops and turns grey whenever the timer pauses: while the pointer is over the toast region, while focus is inside it, and while a toast enters. When the pause ends, the ring and the timer go on from the time left. A toast without a timer, such as a `danger` toast or one with a duration of zero, has no ring.
+
+The ring is decorative: it is hidden from assistive technology, and the time left is never announced. Under reduced motion it drops about once a second instead of moving smoothly. Under forced colours it is drawn in the system text colour, and in the system grey while paused.

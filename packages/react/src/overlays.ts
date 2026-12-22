@@ -1,5 +1,6 @@
 import React from 'react';
 import type {
+  CSSProperties,
   FC,
   FocusEvent,
   ForwardRefExoticComponent,
@@ -13,6 +14,10 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
+import CircleAlertIcon from 'lucide-react/dist/esm/icons/circle-alert.mjs';
+import CircleCheckIcon from 'lucide-react/dist/esm/icons/circle-check.mjs';
+import InfoIcon from 'lucide-react/dist/esm/icons/info.mjs';
+import TriangleAlertIcon from 'lucide-react/dist/esm/icons/triangle-alert.mjs';
 import XIcon from 'lucide-react/dist/esm/icons/x.mjs';
 import { FocusScope } from 'react-aria/FocusScope';
 import { mergeRefs } from 'react-aria/mergeRefs';
@@ -51,7 +56,7 @@ function classNames(base: string | undefined, className?: string) {
 const POPOVER_GEOMETRY = Object.freeze({ placement: 'bottom', offset: 8, crossOffset: 0, shouldFlip: true, containerPadding: 12 } as const);
 const PREVIEW_GEOMETRY = Object.freeze({ placement: 'top', offset: 8, crossOffset: 0, shouldFlip: true, containerPadding: 12 } as const);
 const TOOLTIP_GEOMETRY = Object.freeze({ placement: 'top', offset: 0, crossOffset: 0, shouldFlip: true, containerPadding: 12 } as const);
-// How long a toast stays, in milliseconds, unless it says otherwise.
+// How long a toast stays, in milliseconds, unless it says otherwise. A danger toast stays until it is dismissed.
 const TOAST_DURATION = 5000;
 // React Aria's types make the children of its triggers a required prop. createElement sets that
 // prop from the children it takes after the props, so the props carry only this placeholder.
@@ -67,8 +72,8 @@ function normalizeMaxVisible(value: number | undefined) {
 // 2 ** 31 - 1, the setTimeout maximum, as a literal so the module does no import-time work.
 const MAX_TIMEOUT = 2147483647;
 
-function normalizeToastDuration(value: number | undefined) {
-  const normalized = normalizeNonNegativeFinite(value, TOAST_DURATION, 'Toast duration');
+function normalizeToastDuration(value: number | undefined, variant: ToastOwnProps['variant']) {
+  const normalized = normalizeNonNegativeFinite(value, variant === 'danger' ? 0 : TOAST_DURATION, 'Toast duration');
   if (normalized > MAX_TIMEOUT) throw new TypeError(`Toast duration must not exceed ${MAX_TIMEOUT} ms`);
   return normalized;
 }
@@ -1931,6 +1936,13 @@ function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, clos
   // enters. Resume only a stopped timer once neither applies: RAC's Timer
   // starts a second, unpausable timeout if resumed while running.
   let regionPaused = false;
+  // Told when regionPaused changes, apart from `listeners`, whose layout pass a hover must not trigger.
+  const pauseListeners = new Set<() => void>();
+  const setRegionPaused = (paused: boolean) => {
+    if (regionPaused === paused) return;
+    regionPaused = paused;
+    pauseListeners.forEach((listener) => listener());
+  };
   const entryHolds = new Set<string>();
   const resumeTimer = (record: ToastRecord | undefined) => {
     if (record?.timer && Reflect.get(record.timer, 'timerId') == null && !regionPaused && !entryHolds.has(record.key)) record.timer.resume();
@@ -1972,6 +1984,13 @@ function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, clos
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    subscribeRegionPaused(listener: () => void): () => void {
+      pauseListeners.add(listener);
+      return () => pauseListeners.delete(listener);
+    },
+    isRegionPaused() {
+      return regionPaused;
+    },
     add(content: ToastContent, options?: { timeout?: number; onClose?: () => void }) {
       return queue.add(content, options);
     },
@@ -2004,11 +2023,11 @@ function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, clos
       if (entryHolds.delete(key)) resumeTimer(visibleRecord(key));
     },
     pauseAll() {
-      regionPaused = true;
       queue.pauseAll();
+      setRegionPaused(true);
     },
     resumeAll() {
-      regionPaused = false;
+      setRegionPaused(false);
       queue.visibleToasts.forEach(resumeTimer);
     },
     clear() {
@@ -2037,6 +2056,42 @@ function moveFocusFromExitingToast(node: HTMLElement, returnFocus: Element | nul
   else (active as HTMLElement).blur();
 }
 
+const TOAST_ICONS = {
+  neutral: InfoIcon,
+  success: CircleCheckIcon,
+  warning: TriangleAlertIcon,
+  danger: CircleAlertIcon,
+} as const;
+
+type ToastTimeStyle = CSSProperties & Record<`--muxui-toast-time-${'half' | 'first' | 'first-steps' | 'second' | 'second-steps'}`, string>;
+
+/**
+ * The ring's timing. Each half of the ring empties half the circle: with full motion, half the duration each. Reduced
+ * motion drops the ring about once a second, in whole steps: the end half takes the first half of the steps, rounded
+ * up, and the start half the rest, so every drop lands on a step and an odd count drops unevenly between the halves.
+ */
+function toastTimeStyle(duration: number): ToastTimeStyle {
+  const steps = Math.max(2, Math.round(duration / 1000));
+  const firstSteps = Math.ceil(steps / 2);
+  const first = (duration * firstSteps) / steps;
+  return {
+    '--muxui-toast-time-half': `${duration / 2}ms`,
+    '--muxui-toast-time-first': `${first}ms`,
+    '--muxui-toast-time-first-steps': String(firstSteps),
+    '--muxui-toast-time-second': `${duration - first}ms`,
+    '--muxui-toast-time-second-steps': String(steps - firstSteps),
+  };
+}
+
+// The time left, as a ring around the dismiss icon: two half-rings that rotate out of view (transform only). CSS runs
+// it for the toast's duration and holds it while the toast carries data-muxui-toast-paused, as its timer does.
+function ToastTime({ duration }: { duration: number }) {
+  const half = (side: 'end' | 'start') => React.createElement('span', { className: `muxui-toast__time-half muxui-toast__time-half--${side}` },
+    React.createElement('span', { className: 'muxui-toast__time-arc' }));
+  return React.createElement('span', { className: 'muxui-toast__time', 'aria-hidden': 'true', style: toastTimeStyle(duration) },
+    React.createElement('span', { className: 'muxui-toast__time-track' }), half('end'), half('start'));
+}
+
 interface ToastViewProps {
   toast: ToastRecord;
   queue: ReturnType<typeof createAnimatedToastQueue>;
@@ -2053,10 +2108,20 @@ function ToastView({ toast, queue, placement, layoutVersion, onExitComplete, ori
   const hasTitle = hasRenderableLabel(value.title);
   const nodeRef = React.useRef<HTMLElement | null>(null);
   const entryFinishedRef = React.useRef(false);
+  // The state, so the first commit already reads as held: the entry hold itself lands in an effect.
+  const [entryFinished, setEntryFinished] = React.useState(false);
   const finishEntry = React.useCallback(() => {
     entryFinishedRef.current = true;
+    setEntryFinished(true);
     queue.releaseTimer(toast.key);
   }, [queue, toast.key]);
+  const regionPaused = React.useSyncExternalStore(queue.subscribeRegionPaused, queue.isRegionPaused, queue.isRegionPaused);
+  // The timer runs once the entry ends, while neither hover nor focus holds the region. An exiting toast keeps the
+  // state it left with, so a ring dismissed while paused stays grey as the region's hover ends under it.
+  const timeout = toast.timer ? toast.timeout : undefined;
+  const pausedRef = React.useRef(false);
+  if (!toast.isExiting) pausedRef.current = timeout !== undefined && (regionPaused || !entryFinished);
+  const paused = pausedRef.current;
   const lifecycleRef = useMotionLifecycle({
     isOpen: !toast.isExiting,
     placement: placement.startsWith('bottom') ? 'bottom' : 'top',
@@ -2078,11 +2143,15 @@ function ToastView({ toast, queue, placement, layoutVersion, onExitComplete, ori
     nodeRef.current = node;
     lifecycleRef(node);
   }, [lifecycleRef]);
-  return React.createElement(AriaToast, { ref: setRef, toast, className: classNames('muxui-toast', value.className), ...{ 'data-muxui-variant': value.variant, 'data-muxui-toast-exiting': toast.isExiting || undefined, 'aria-hidden': toast.isExiting || undefined, inert: toast.isExiting || undefined } },
+  return React.createElement(AriaToast, { ref: setRef, toast, className: classNames('muxui-toast', value.className), ...{ 'data-muxui-variant': value.variant, 'data-muxui-toast-paused': paused || undefined, 'data-muxui-toast-exiting': toast.isExiting || undefined, 'aria-hidden': toast.isExiting || undefined, inert: toast.isExiting || undefined } },
+    React.createElement('span', { className: 'muxui-toast__icon', 'aria-hidden': 'true' },
+      React.createElement(TOAST_ICONS[value.variant ?? 'neutral'], { className: 'muxui-toast__icon-glyph', 'aria-hidden': 'true', focusable: 'false' })),
     React.createElement(AriaToastContent, { className: 'muxui-toast__content' },
       React.createElement(AriaText, { slot: 'title', className: classNames('muxui-toast__title', hasTitle ? undefined : 'muxui-toast__title-fallback') }, hasTitle ? value.title : labels.toastFallbackTitle),
       React.createElement(AriaText, { slot: 'description', className: 'muxui-toast__message' }, value.message)),
-    React.createElement(IconButton, { slot: 'close', size: 'sm', className: 'muxui-toast__dismiss', 'aria-label': labels.toastDismiss }, React.createElement(XIcon, { className: 'muxui-toast__dismiss-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })));
+    React.createElement(IconButton, { slot: 'close', size: 'sm', className: 'muxui-toast__dismiss', 'aria-label': labels.toastDismiss },
+      React.createElement(XIcon, { className: 'muxui-toast__dismiss-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 }),
+      timeout === undefined ? null : React.createElement(ToastTime, { duration: timeout })));
 }
 
 /** What a notification added through the manager can say and do. */
@@ -2156,7 +2225,7 @@ export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ ch
   const add = React.useCallback((message: ToastContent['message'], options: ToastOptions = {}) => {
     if (!hasRenderableLabel(message)) throw new Error('Toast requires a message');
     const { duration, onDismiss, ...content } = options;
-    return enqueue({ ...content, message }, { duration: normalizeToastDuration(duration), onDismiss }, false);
+    return enqueue({ ...content, message }, { duration: normalizeToastDuration(duration, content.variant), onDismiss }, false);
   }, [enqueue]);
   const remove = React.useCallback((id: string) => {
     if (!activeRef.current || teardownRequestedRef.current) return;
@@ -2213,9 +2282,9 @@ export interface ToastOwnProps {
   message: Exclude<ReactNode, null | undefined | boolean>;
   /** Says what the message is about. Without one, the notification shows the `toastFallbackTitle` label (Notification). */
   title?: ReactNode;
-  /** How the notification looks, by what happened. It does not change how long the notification stays. */
+  /** How the notification looks, by what happened: its tint, border and icon. A `danger` notification without a `duration` stays until it is dismissed. */
   variant?: 'neutral' | 'success' | 'warning' | 'danger';
-  /** How long the notification stays, in milliseconds. 0 keeps it until it is dismissed or removed. Must be finite, not negative, and at most 2147483647. Changing it replaces the notification with a new one. */
+  /** How long the notification stays, in milliseconds: 5000 by default, and no limit for `danger`. 0 keeps it until it is dismissed or removed. Must be finite, not negative, and at most 2147483647. Changing it, or changing `variant` to or from `danger` without one, replaces the notification with a new one. */
   duration?: number;
   /** Reports the notification being dismissed, by a person or a timeout, at most once. An unmount does not call it. */
   onDismiss?: () => void;
@@ -2229,14 +2298,14 @@ export const Toast: FC<ToastProps> = function Toast({
   message,
   title,
   variant = 'neutral',
-  duration = TOAST_DURATION,
+  duration,
   onDismiss,
   className,
 }) {
   const context = React.useContext(ToastContext);
   if (!context) throw new Error('Toast must be used within ToastProvider');
   if (!hasRenderableLabel(message)) throw new Error('Toast requires a message');
-  const normalizedDuration = normalizeToastDuration(duration);
+  const normalizedDuration = normalizeToastDuration(duration, variant);
   const { addDeclarative, dispose, refresh } = context;
   const contentRef = React.useRef<ToastContent | null>(null);
   const onDismissRef = React.useRef(onDismiss);

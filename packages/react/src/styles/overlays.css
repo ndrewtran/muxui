@@ -674,11 +674,16 @@
   inset-inline-end: var(--muxui-semantic-layout-viewport-inset);
 }
 
+/* Each variant tints the opaque toast fill as Banner does, with a border at 20% of its status colour and the status icon
+   in it; the time-left ring takes the icon's colour. */
 .muxui-toast {
+  --muxui-toast-accent: var(--muxui-semantic-content-secondary);
+  --muxui-toast-tint: var(--muxui-semantic-surface-subtle);
+  --muxui-toast-edge: var(--muxui-component-banner-neutral-edge);
   position: relative;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--muxui-semantic-layout-control-content-gap);
   align-items: start;
   width: 100%;
@@ -689,28 +694,43 @@
   line-height: var(--muxui-semantic-typography-small-line-height);
   pointer-events: auto;
   background-color: var(--muxui-popup-bg);
-  border: 1px solid var(--muxui-popup-border-color);
-  border-inline-start-width: 0.25rem;
+  background-image: linear-gradient(var(--muxui-toast-tint), var(--muxui-toast-tint));
+  border: 1px solid var(--muxui-toast-edge);
   border-radius: var(--muxui-semantic-control-radius);
   box-shadow: var(--muxui-semantic-elevation-toast);
   outline: none;
   transition: none;
 }
 
-.muxui-toast[data-muxui-variant='neutral'] {
-  border-inline-start-color: var(--muxui-semantic-focus-neutral-glow);
-}
-
 .muxui-toast[data-muxui-variant='success'] {
-  border-inline-start-color: var(--muxui-semantic-status-success);
+  --muxui-toast-accent: var(--muxui-component-taggroup-success-foreground);
+  --muxui-toast-tint: var(--muxui-component-taggroup-success-tint-weak);
+  --muxui-toast-edge: var(--muxui-component-banner-success-edge);
 }
 
 .muxui-toast[data-muxui-variant='warning'] {
-  border-inline-start-color: var(--muxui-semantic-status-warning);
+  --muxui-toast-accent: var(--muxui-component-taggroup-warning-foreground);
+  --muxui-toast-tint: var(--muxui-component-taggroup-warning-tint-weak);
+  --muxui-toast-edge: var(--muxui-component-banner-warning-edge);
 }
 
 .muxui-toast[data-muxui-variant='danger'] {
-  border-inline-start-color: var(--muxui-semantic-feedback-invalid);
+  --muxui-toast-accent: var(--muxui-component-taggroup-error-foreground);
+  --muxui-toast-tint: var(--muxui-component-taggroup-error-tint-weak);
+  --muxui-toast-edge: var(--muxui-component-banner-danger-edge);
+}
+
+/* The status icon, centred on the first line of the title, or of the message when the title is hidden. */
+.muxui-toast__icon {
+  display: flex;
+  align-items: center;
+  block-size: var(--muxui-semantic-typography-small-line-height);
+  color: var(--muxui-toast-accent);
+}
+
+.muxui-toast__icon-glyph {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
 }
 
 .muxui-toast[data-muxui-toast-exiting] {
@@ -763,6 +783,96 @@
   --muxui-icon-button-size: 1.5rem;
   min-height: auto;
   padding: var(--muxui-semantic-layout-inset-tight);
+}
+
+/* While the time-left ring shows, the dismiss button is round, so its hover fill and focus ring follow the ring. */
+.muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-toast__dismiss:has(.muxui-toast__time) {
+  border-radius: 50%;
+}
+
+/* The time left: a ring on the dismiss button's box, emptying clockwise from 12 o'clock. Each half is a box whose top and
+   end borders draw a semicircle, rotated out of a half clip: the end half empties in the first half of the time, the
+   start half in the second. Only transform animates. The toast sets the durations inline from its own. */
+.muxui-toast__time {
+  --muxui-toast-time-color: var(--muxui-toast-accent);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.muxui-toast__time-track,
+.muxui-toast__time-half,
+.muxui-toast__time-arc {
+  position: absolute;
+  inset: 0;
+}
+
+.muxui-toast__time-track,
+.muxui-toast__time-arc {
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.muxui-toast__time-track {
+  border-color: var(--muxui-semantic-border-faint);
+}
+
+.muxui-toast__time-half--end {
+  clip-path: inset(0 0 0 50%);
+}
+
+.muxui-toast__time-half--start {
+  clip-path: inset(0 50% 0 0);
+}
+
+/* Physical sides, so the ring empties clockwise in either writing direction. */
+.muxui-toast__time-arc {
+  border-top-color: var(--muxui-toast-time-color);
+  border-right-color: var(--muxui-toast-time-color);
+  animation-duration: var(--muxui-toast-time-half);
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.muxui-toast__time-half--end > .muxui-toast__time-arc {
+  animation-name: muxui-toast-time-end;
+}
+
+.muxui-toast__time-half--start > .muxui-toast__time-arc {
+  animation-name: muxui-toast-time-start;
+  animation-delay: var(--muxui-toast-time-half);
+}
+
+/* Reduced motion: the ring drops once a step, about a second, over the same time. */
+.muxui-toast[data-muxui-motion-reduced] .muxui-toast__time-half--end > .muxui-toast__time-arc {
+  animation-duration: var(--muxui-toast-time-first);
+  animation-timing-function: steps(var(--muxui-toast-time-first-steps), jump-end);
+}
+
+.muxui-toast[data-muxui-motion-reduced] .muxui-toast__time-half--start > .muxui-toast__time-arc {
+  animation-duration: var(--muxui-toast-time-second);
+  animation-delay: var(--muxui-toast-time-first);
+  animation-timing-function: steps(var(--muxui-toast-time-second-steps), jump-end);
+}
+
+/* The ring holds, and turns grey, while the toast's timer is paused; it holds through an exit. */
+.muxui-toast[data-muxui-toast-paused] .muxui-toast__time {
+  --muxui-toast-time-color: var(--muxui-semantic-content-muted);
+}
+
+.muxui-toast:is([data-muxui-toast-paused], [data-muxui-toast-exiting]) .muxui-toast__time-arc {
+  animation-play-state: paused;
+}
+
+@keyframes muxui-toast-time-end {
+  from { transform: rotate(45deg); }
+  to { transform: rotate(225deg); }
+}
+
+@keyframes muxui-toast-time-start {
+  from { transform: rotate(225deg); }
+  to { transform: rotate(405deg); }
 }
 
 @media (max-width: 30rem) {
@@ -932,34 +1042,16 @@
 /* Overlay surfaces follow neutral recipes in dark mode. */
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-dialog,
-  :scope .muxui-preview-trigger,
-  :scope .muxui-toast {
+  :scope .muxui-preview-trigger {
     background: var(--muxui-semantic-surface-canvas);
     border-color: var(--muxui-semantic-border-popup);
   }
 }
 
+/* A toast keeps its tint and status border in dark; only its opaque fill changes. */
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast[data-muxui-variant='neutral'] {
-    border-inline-start-color: var(--muxui-semantic-focus-neutral-glow);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast[data-muxui-variant='success'] {
-    border-inline-start-color: var(--muxui-semantic-status-success);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast[data-muxui-variant='warning'] {
-    border-inline-start-color: var(--muxui-semantic-status-warning);
-  }
-}
-
-@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
-  :scope .muxui-toast[data-muxui-variant='danger'] {
-    border-inline-start-color: var(--muxui-semantic-feedback-invalid);
+  :scope .muxui-toast {
+    background-color: var(--muxui-semantic-surface-canvas);
   }
 }
 
@@ -1001,6 +1093,31 @@
     background: Canvas;
     color: CanvasText;
     box-shadow: none;
+  }
+
+  /* A toast's tint and status border are colour only; the icon and the title carry the status here. */
+  .muxui-toast {
+    border-color: CanvasText;
+    background-image: none;
+  }
+
+  .muxui-toast__icon {
+    color: CanvasText;
+  }
+
+  /* The ring draws its own system colours, so the transparent sides of its arcs stay transparent: CanvasText while the
+     time runs, GrayText while it is paused, and no track. */
+  .muxui-toast__time {
+    --muxui-toast-time-color: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .muxui-toast[data-muxui-toast-paused] .muxui-toast__time {
+    --muxui-toast-time-color: GrayText;
+  }
+
+  .muxui-toast__time-track {
+    border-color: transparent;
   }
 
   .muxui-preview-trigger:focus-visible {
@@ -1110,8 +1227,9 @@
 }
 
 /* Match the reduced-motion contract: animations are settled immediately
-   while retaining its measurable 1ms duration and transition reset. */
-:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) * {
+   while retaining its measurable 1ms duration and transition reset. A toast's
+   time-left ring is exempt: it shows the time left, so it steps instead. */
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :where(:not(.muxui-toast__time-arc)) {
   animation-delay: -1ms !important;
   animation-duration: 1ms !important;
   animation-iteration-count: 1 !important;
