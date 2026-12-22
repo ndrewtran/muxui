@@ -1445,6 +1445,17 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       const active = triggerRef.current?.ownerDocument.activeElement;
       return Boolean(active && popoverRef.current?.contains(active)) || nestedFocus();
     };
+    // Whether a close is asked for by a scroll that moves the card along with its trigger, as the page's does, while
+    // keyboard focus is in the card or an overlay opened from it: moving that focus can be what scrolled the page.
+    // React Aria calls close from its own scroll listener without the event, so this reads window.event, the event being
+    // dispatched, as React DOM does. It is set in all three engines for a listener on window, where a page scroll is
+    // heard, and undefined for one in a shadow tree, whose scroller cannot hold a card portalled to the body.
+    const keepsOpenOnScroll = () => {
+      const { event } = window;
+      const card = popoverRef.current;
+      if (event?.type !== 'scroll' || !card || (event.target instanceof Node && !event.target.contains(card))) return false;
+      return getInteractionModality() !== 'pointer' && focusInside();
+    };
     // Set from another preview closing this one at once until a render, which applies or refuses that close, or an open.
     let forcedClose = false;
     // Focus in a card that another preview closes at once, or in an overlay opened from it, goes back to the trigger once
@@ -1495,6 +1506,7 @@ function usePreviewTriggerState({ isOpen, onOpenChange, delay, closeDelay, disab
       entry,
       open,
       close,
+      keepsOpenOnScroll,
       leave,
       returnFocus,
       // Whether the trigger is taking focus back from its closing card, when its own focus handling does nothing.
@@ -1694,12 +1706,15 @@ export const PreviewTrigger: ForwardRefExoticComponent<PreviewTriggerProps & Ref
         popover.removeAttribute('data-muxui-motion-reduced');
       };
     }, [popover, reducedTriggerRef]);
-    // The Popover reads an OverlayTriggerState, as under React Aria's PreviewTrigger: its Escape and close-on-blur
-    // ask for a close that waits closeDelay.
+    // The Popover reads an OverlayTriggerState, as under React Aria's PreviewTrigger: its Escape, close-on-blur and
+    // close-on-scroll ask for a close that waits closeDelay. A scroll that keeps the preview open is no request at all,
+    // so it leaves a close already pending for another reason to go ahead.
     const overlayState: NonNullable<React.ContextType<typeof AriaOverlayTriggerStateContext>> = {
       isOpen: adapter.isOpen,
       open: () => preview.open(),
-      close: () => preview.close(),
+      close: () => {
+        if (!preview.keepsOpenOnScroll()) preview.close();
+      },
       setOpen: (next) => (next ? preview.open() : preview.close()),
       toggle: () => (adapter.isOpen ? preview.close() : preview.open()),
       point: null,
