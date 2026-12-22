@@ -258,6 +258,41 @@ test('Avatar takes a named size or any length, and keeps the caller\'s style', (
   }
 });
 
+// The looks are pinned: a change here moves people to other colours, which is a breaking release.
+test('Avatar colorKey gives a string one fixed colour, on the fallback only', async () => {
+  const avatar = (props) => React.createElement(Avatar.Root, props, React.createElement(Avatar.Fallback, null, 'A'));
+  for (const [colorKey, color] of [
+    ['@ana@example.social', 'lime'], ['@Ana@example.social', 'fuchsia'], [' @ana@example.social', 'orange'],
+    ['!ceramics@example.social', 'red'], ['@ирина@example.social', 'purple'], ['42', 'lime'],
+  ]) {
+    const root = avatarRoot(new JSDOM(renderToStaticMarkup(avatar({ colorKey }))).window.document);
+    assert.equal(root.querySelector('.muxui-avatar__fallback').dataset.muxuiColor, color, JSON.stringify(colorKey));
+    assert.deepEqual(root.getAttributeNames(), ['class', 'data-muxui-size', 'data-muxui-image-state'], 'the root carries nothing of the key');
+  }
+
+  const today = '<span class="muxui-avatar muxui-avatar--md" data-muxui-size="md" data-muxui-image-state="fallback"><span class="muxui-avatar__fallback">A</span></span>';
+  for (const props of [{}, { colorKey: undefined }, { colorKey: '' }]) assert.equal(renderToStaticMarkup(avatar(props)), today);
+
+  const server = renderToString(avatar({ colorKey: '@ирина@example.social' }));
+  const dom = new JSDOM(`<!doctype html><div id="root">${server}</div>`, { url: 'http://localhost/' });
+  const restore = installDom(dom);
+  const consoleError = console.error;
+  const errors = [];
+  console.error = (...args) => errors.push(args);
+  let root;
+  try {
+    await act(async () => {
+      root = hydrateRoot(document.querySelector('#root'), avatar({ colorKey: '@ирина@example.social' }), { onRecoverableError: (error) => errors.push(error) });
+    });
+    assert.equal(document.querySelector('#root').innerHTML, server);
+    assert.deepEqual(errors, []);
+  } finally {
+    await act(async () => root?.unmount());
+    console.error = consoleError;
+    restore();
+  }
+});
+
 test('Avatar keeps a decorative fallback out of the accessibility tree after an image error', async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' });
   const restore = installDom(dom);

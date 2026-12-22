@@ -44,6 +44,7 @@
         "Place Image and Fallback directly under Root or inside a React.Fragment; opaque wrapper components are rejected so image and fallback state cannot diverge.",
         "Arbitrary fallback children stay visible while the image loads and after it fails; the image is stacked above them and covers them as soon as it decodes, including before hydration, and a source or source-set change returns to the loading fallback. Without JavaScript a failed image may show the browser's broken-image indicator.",
         "Size sm, md, or lg matches a control height. Any other size is a number of pixels or a CSS length, such as 96, 6rem, var(--profile-avatar), or clamp(3.5rem, 20vw, 6rem): it sets the box, and the initials scale with it in lg's proportions. A percentage or an em unit on its own throws, since the box and the initials would measure it against different things; Avatar cannot check inside a CSS function or a custom property, so keep them out of those too.",
+        "colorKey on Root gives Fallback one of 11 colours, worked out from the string alone, so the same string has the same colour on the server, in the browser and without JavaScript. The string is read exactly as given; omitted or empty, the fallback takes the surrounding text's colour. Themes do not change these colours, more contrast keeps them, and forced colours draw the avatar as any other. Once a picture loads, the avatar looks as it does without colorKey. A release that adds, removes or reorders the colours is breaking.",
         "No loading animation is introduced; server markup shows the fallback, unavailable sources use the fallback path, cached native success is reported as loaded, and hydration reconciles native state without replaying callbacks."
       ],
       "accessibility": [
@@ -58,7 +59,29 @@
           { "token": "semantic.control.size-md", "requirement": "required" },
           { "token": "semantic.control.size-lg", "requirement": "required" },
           { "token": "semantic.shape.pill-radius", "requirement": "required" },
-          { "token": "semantic.typography.label-font-family", "requirement": "required" }
+          { "token": "semantic.typography.label-font-family", "requirement": "required" },
+          { "token": "component.avatar.red-background", "requirement": "required" },
+          { "token": "component.avatar.red-foreground", "requirement": "required" },
+          { "token": "component.avatar.orange-background", "requirement": "required" },
+          { "token": "component.avatar.orange-foreground", "requirement": "required" },
+          { "token": "component.avatar.yellow-background", "requirement": "required" },
+          { "token": "component.avatar.yellow-foreground", "requirement": "required" },
+          { "token": "component.avatar.lime-background", "requirement": "required" },
+          { "token": "component.avatar.lime-foreground", "requirement": "required" },
+          { "token": "component.avatar.green-background", "requirement": "required" },
+          { "token": "component.avatar.green-foreground", "requirement": "required" },
+          { "token": "component.avatar.teal-background", "requirement": "required" },
+          { "token": "component.avatar.teal-foreground", "requirement": "required" },
+          { "token": "component.avatar.sky-background", "requirement": "required" },
+          { "token": "component.avatar.sky-foreground", "requirement": "required" },
+          { "token": "component.avatar.indigo-background", "requirement": "required" },
+          { "token": "component.avatar.indigo-foreground", "requirement": "required" },
+          { "token": "component.avatar.purple-background", "requirement": "required" },
+          { "token": "component.avatar.purple-foreground", "requirement": "required" },
+          { "token": "component.avatar.fuchsia-background", "requirement": "required" },
+          { "token": "component.avatar.fuchsia-foreground", "requirement": "required" },
+          { "token": "component.avatar.pink-background", "requirement": "required" },
+          { "token": "component.avatar.pink-foreground", "requirement": "required" }
         ]
       },
       "runtimeProfiles": {}

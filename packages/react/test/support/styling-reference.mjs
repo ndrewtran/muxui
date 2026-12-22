@@ -1901,12 +1901,13 @@ function droppedNotes(dropped) {
 }
 
 /**
- * The note for a family with no token step and no color role left out for contrast: it has no role, none a rule reads, or the rules
+ * The note for a family with no token step and no color role left out for contrast: it has no role, none a rule reads, only fixed ones, or the rules
  * that read its roles match nothing the Basic example renders or cannot be shown to win there.
  */
 function tokenNote({ name, tokenRows, basic }) {
   if (!tokenRows.some(({ group }) => group === 'component')) return `No token step: ${name} has no component roles.`;
   const eligible = tokenRows.filter(canBeStep);
+  if (eligible.length === 0 && tokenRows.some((row) => canBeStep({ ...row, policy: 'theme' }))) return `No token step: ${name}'s color and size roles are fixed, so a theme cannot assign them.`;
   if (eligible.length === 0) return `No token step: ${name} has no color or size role that a Mux rule reads.`;
   const readers = eligible.flatMap(({ readBy }) => readBy.selectors.map(({ selector }) => selector));
   if (readers.some((selector) => parseSelectorList(selector).some((complex) => basic.parsed.elements.some((element) => matchAtRest(complex, element) !== false)))) {

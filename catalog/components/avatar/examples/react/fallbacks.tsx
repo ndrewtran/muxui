@@ -14,6 +14,11 @@ export function AvatarFallbacksExample() {
       <Avatar.Root aria-label="Workspace"><Avatar.Fallback>WS</Avatar.Fallback></Avatar.Root>
       {/* A generic glyph when no useful abbreviation exists. */}
       <Avatar.Root aria-label="Guest"><Avatar.Fallback><PersonGlyph /></Avatar.Fallback></Avatar.Root>
+      {/* Colours picked from each person's full handle, which stays the same when a display name changes. */}
+      <Avatar.Root aria-label="Fay Okoro" colorKey="@fay@example.social"><Avatar.Fallback>FO</Avatar.Fallback></Avatar.Root>
+      <Avatar.Root aria-label="Cleo Hart" colorKey="@cleo@example.social"><Avatar.Fallback>CH</Avatar.Fallback></Avatar.Root>
+      <Avatar.Root aria-label="Dev Patel" colorKey="@dev@example.social"><Avatar.Fallback>DP</Avatar.Fallback></Avatar.Root>
+      <Avatar.Root aria-label="Eli Novak" colorKey="@eli@example.social"><Avatar.Fallback>EN</Avatar.Fallback></Avatar.Root>
     </div>
   );
 }
