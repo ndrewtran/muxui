@@ -230,3 +230,24 @@ test('a ToastProvider hidden and shown again by Activity starts with its timers 
     env.restore();
   }
 });
+
+test('a declarative Toast comes back when Activity shows its provider again', async () => {
+  const env = installDom();
+  const root = createRoot(document.querySelector('#root'));
+  const render = (mode) => act(async () => root.render(React.createElement(React.Activity, { mode },
+    React.createElement(ToastProvider, null, React.createElement(Toast, { message: 'Stays', duration: 0 })))));
+  const shown = () => [...document.body.querySelectorAll('.muxui-toast')].map((node) => node.querySelector('.muxui-toast__message').textContent);
+  try {
+    await render('visible');
+    assert.deepEqual(shown(), ['Stays']);
+    await render('hidden');
+    // The provider's teardown runs in a microtask and clears the queue.
+    await act(async () => { await Promise.resolve(); });
+    await render('visible');
+    await act(async () => { await Promise.resolve(); });
+    assert.deepEqual(shown(), ['Stays'], 'the Toast enqueues again once its provider is active');
+  } finally {
+    await act(async () => root.unmount());
+    env.restore();
+  }
+});

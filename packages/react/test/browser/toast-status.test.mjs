@@ -11,12 +11,14 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 const entry = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { ToastProvider, useToast } from '/src/overlays.ts';
+import { Toast, ToastProvider, useToast } from '/src/overlays.ts';
 const h = React.createElement;
 function Manager() {
   const toast = useToast();
-  React.useEffect(() => { window.toast = toast; }, [toast]);
-  return null;
+  const [declarative, setDeclarative] = React.useState(false);
+  React.useEffect(() => { window.toast = toast; window.setDeclarative = setDeclarative; }, [toast]);
+  // A declarative Toast its owner unmounts: it leaves at once, without an exit.
+  return declarative ? h(Toast, { message: 'Declarative', duration: 600_000 }) : null;
 }
 // Records the delay of each long timeout React Aria's toast timer starts: it starts one with the time left on every resume.
 window.timerDelays = [];
@@ -38,7 +40,7 @@ new MutationObserver(() => {
     if (hold.paused && !hold.byUser) (window.entryRings[message] ??= []).push({ ...hold, colour: getComputedStyle(arc).borderTopColor });
   }
 }).observe(document.body, { childList: true, subtree: true, attributes: true });
-createRoot(document.getElementById('root')).render(h(ToastProvider, { placement: 'top-start', maxVisible: 10 }, h(Manager)));
+createRoot(document.getElementById('root')).render(h(ToastProvider, { placement: 'top-start', maxVisible: Number(new URLSearchParams(location.search).get('max') ?? 10) }, h(Manager)));
 document.documentElement.dataset.ready = 'true';
 `;
 
@@ -148,7 +150,7 @@ after(async () => {
   await server?.close();
 });
 
-async function withPage(engine, run, { media } = {}) {
+async function withPage(engine, run, { media, max = 10 } = {}) {
   if (!browsers.has(engine)) browsers.set(engine, launchBrowser(engine));
   const tab = await (await browsers.get(engine)).newPage({ viewport: { width: 640, height: 720 } });
   try {
@@ -156,7 +158,7 @@ async function withPage(engine, run, { media } = {}) {
     tab.on('pageerror', (error) => errors.push(error.message));
     tab.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     if (media) await tab.emulateMedia(media);
-    await tab.goto(`${server.url}/toast.html`, { waitUntil: 'load' });
+    await tab.goto(`${server.url}/toast.html?max=${max}`, { waitUntil: 'load' });
     await tab.waitForFunction(() => document.documentElement.dataset.ready === 'true' && window.toast);
     await awaitFontsAndFrames(tab);
     await tab.mouse.move(630, 360);
@@ -448,4 +450,135 @@ for (const engine of browserEngines()) {
       }
     });
   });
+
+  test(`F6 still reaches the region after the last toast leaves while the region has focus, or while it exits, in ${engine}`, { timeout: 120_000 }, async () => {
+    await withPage(engine, async (tab) => {
+      const reachByF6 = async (label) => {
+        await tab.locator('#outside').focus();
+        const key = await tab.evaluate((message) => window.toast.add(message, { duration: 0 }), label);
+        await tab.waitForFunction(() => document.querySelector('.muxui-toast:not([data-muxui-toast-paused])'));
+        await tab.keyboard.press('F6');
+        await tab.waitForFunction(() => document.activeElement?.closest('.muxui-toast__region'), undefined, { timeout: 5_000 });
+        return key;
+      };
+      // A: focus is in the region when the app removes the last toast.
+      const first = await reachByF6('A');
+      await tab.evaluate((key) => window.toast.remove(key), first);
+      await tab.waitForFunction(() => !document.querySelector('.muxui-toast__region'));
+      // B: F6 lands while the last toast is leaving.
+      await tab.locator('#outside').focus();
+      const second = await tab.evaluate(() => window.toast.add('B', { duration: 0 }));
+      await tab.waitForFunction(() => document.querySelector('.muxui-toast:not([data-muxui-toast-paused])'));
+      await tab.evaluate((key) => window.toast.remove(key), second);
+      await tab.waitForFunction(() => document.querySelector('.muxui-toast[data-muxui-toast-exiting]'));
+      await tab.keyboard.press('F6');
+      await tab.waitForFunction(() => !document.querySelector('.muxui-toast__region'));
+      // After both, a new toast is reached by F6 again.
+      await reachByF6('After');
+    });
+  });
+
+  test(`a toast that leaves at once while the pointer holds the region leaves no pause behind: the next toast times out in ${engine}`, { timeout: 120_000 }, async () => {
+    await withPage(engine, async (tab) => {
+      // remove() while hovered: the toast exits, and the next one times out.
+      const key = await tab.evaluate(() => window.toast.add('Held', { duration: 600_000 }));
+      await tab.locator('.muxui-toast').hover();
+      await tab.waitForFunction(() => document.querySelector('.muxui-toast[data-muxui-toast-paused-by-user]'));
+      await tab.evaluate((key) => window.toast.remove(key), key);
+      await tab.waitForFunction(() => !document.querySelector('.muxui-toast__region'));
+      await tab.mouse.move(630, 360);
+      await tab.evaluate(() => window.toast.add('Between', { duration: 1_000 }));
+      await tab.waitForFunction(() => !document.querySelector('.muxui-toast'), undefined, { timeout: 15_000 });
+      // Unmounting a declarative Toast removes it without an exit, so the region goes while the pointer is still on it.
+      await tab.evaluate(() => window.setDeclarative(true));
+      await tab.locator('.muxui-toast').hover();
+      await tab.waitForFunction(() => document.querySelector('.muxui-toast[data-muxui-toast-paused-by-user]'));
+      await tab.evaluate(() => window.setDeclarative(false));
+      await tab.waitForFunction(() => !document.querySelector('.muxui-toast__region'));
+      await tab.mouse.move(630, 360);
+      await tab.evaluate(() => window.toast.add('Next', { duration: 1_000 }));
+      await tab.waitForFunction(() => document.querySelector('.muxui-toast:not([data-muxui-toast-paused])'), undefined, { timeout: 5_000 });
+      assert.equal(await tab.evaluate(() => document.querySelector('.muxui-toast').hasAttribute('data-muxui-toast-paused-by-user')), false, 'the next ring is not grey');
+      await tab.waitForFunction(() => !document.querySelector('.muxui-toast'), undefined, { timeout: 15_000 });
+    });
+  });
+
+  for (const max of [1, 3]) {
+    test(`with maxVisible ${max}, toasts keep their order through adds, removals, overflow and exits, and no survivor is moved, in ${engine}`, { timeout: 120_000 }, async () => {
+      await withPage(engine, async (tab) => {
+        const report = await tab.evaluate(async (max) => {
+          // A seeded sequence, so a failure replays.
+          let seed = 20261222 + max;
+          const random = () => {
+            seed = (seed + 0x6d2b79f5) | 0;
+            let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+          const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+          const order = () => [...document.querySelectorAll('.muxui-toast')].map((node) => node.querySelector('.muxui-toast__message').textContent);
+          const keys = new Map();
+          let count = 0;
+          const problems = [];
+          const moved = new Set();
+          new MutationObserver((records) => {
+            for (const record of records) for (const node of record.removedNodes) {
+              if (node.nodeType === 1 && (node.matches('.muxui-toast') || node.querySelector?.('.muxui-toast'))) moved.add(node);
+            }
+          }).observe(document.body, { childList: true, subtree: true });
+          // Two cases found by review: two adds and both removals in one tick, and closing the only shown toast while an
+          // older one waits; then a random run.
+          const steps = [];
+          // The overflow case: remove the oldest of two, add three and remove one of them in one tick, which used to put the
+          // leaving toast below its older neighbour.
+          if (max === 3) steps.push(['add'], ['add'], ['frame'], ['overflow'], ['wait'], ['add'], ['add'], ['add'], ['frame'], ['burst'], ['wait'], ['add'], ['frame'], ['add'], ['frame'], ['removeNewestTwo'], ['wait']);
+          if (max === 1) steps.push(['add'], ['add'], ['frame'], ['removeShown']);
+          for (let index = 0; index < 80; index += 1) {
+            const roll = random();
+            steps.push(roll < 0.4 ? ['add'] : roll < 0.7 ? ['removeAny'] : roll < 0.85 ? ['frame'] : ['wait']);
+          }
+          for (const [step] of steps) {
+            const before = order();
+            const shown = () => [...keys].filter(([message]) => [...document.querySelectorAll('.muxui-toast:not([data-muxui-toast-exiting])')].some((node) => node.querySelector('.muxui-toast__message').textContent === message));
+            if (step === 'add') { count += 1; keys.set(`t${count}`, window.toast.add(`t${count}`, { duration: 0 })); }
+            if (step === 'burst') {
+              const added = [1, 2].map(() => { count += 1; const key = window.toast.add(`t${count}`, { duration: 0 }); keys.set(`t${count}`, key); return key; });
+              added.forEach((key) => window.toast.remove(key));
+            }
+            if (step === 'overflow') {
+              const [oldest] = [...keys][0];
+              window.toast.remove(keys.get(oldest));
+              keys.delete(oldest);
+              for (let index = 0; index < 3; index += 1) { count += 1; keys.set(`t${count}`, window.toast.add(`t${count}`, { duration: 0 })); }
+              const third = `t${count - 2}`;
+              window.toast.remove(keys.get(third));
+              keys.delete(third);
+            }
+            if (step === 'removeNewestTwo') for (const [message, key] of [...keys].slice(-2)) { window.toast.remove(key); keys.delete(message); }
+            if (step === 'removeShown') { const [message, key] = shown()[0] ?? []; if (key) { window.toast.remove(key); keys.delete(message); } }
+            if (step === 'removeAny') {
+              const candidates = [...keys];
+              const pick = candidates[Math.floor(random() * candidates.length)];
+              if (pick) { window.toast.remove(pick[1]); keys.delete(pick[0]); }
+            }
+            if (step === 'wait') await new Promise((resolve) => setTimeout(resolve, 250));
+            await frame();
+            await frame();
+            const after = order();
+            const common = after.filter((message) => before.includes(message));
+            const expected = before.filter((message) => common.includes(message));
+            if (common.join() !== expected.join()) problems.push(`${step}: ${before.join(' ')} became ${after.join(' ')}`);
+            for (const node of moved) if (node.isConnected) problems.push(`${step}: a toast element was moved, ${after.join(' ')}`);
+            moved.clear();
+            // Newest first, shown and leaving alike.
+            const numbers = after.map((message) => Number(message.slice(1)));
+            if (numbers.some((number, index) => index > 0 && number > numbers[index - 1])) problems.push(`${step}: not newest first, ${after.join(' ')}`);
+          }
+          return { problems, steps: steps.length, added: count };
+        }, max);
+        assert.ok(report.added >= 10, `the run adds toasts (${report.added})`);
+        assert.deepEqual(report.problems, []);
+      }, { max });
+    });
+  }
 }

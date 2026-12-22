@@ -1915,7 +1915,12 @@ interface ToastContent {
 // React Aria's timer keeps its pending timeout in a private field, and the queue's records carry a flag for an exit.
 interface ToastRecord extends QueuedToast<ToastContent> {
   isExiting?: boolean;
+  // The order it was added in; React Aria copies it from the add options onto the record.
+  sequence?: number;
 }
+
+// The options React Aria's queue copies onto a toast's record, with Mux's own order.
+type ToastRecordOptions = { timeout?: number; onClose?: () => void; sequence: number };
 
 const ToastContext = React.createContext<{
   manager: ToastManager;
@@ -1948,22 +1953,14 @@ function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, clos
     if (record?.timer && Reflect.get(record.timer, 'timerId') == null && !regionPaused && !entryHolds.has(record.key)) record.timer.resume();
   };
   const visibleRecord = (key: string) => queue.visibleToasts.find((toast) => toast.key === key);
+  let sequence = 0;
   const sameRecords = (first: ToastRecord[], second: ToastRecord[]) => first.length === second.length && first.every((record, index) => record === second[index]);
-  // An exiting toast keeps its place among its neighbours: it goes back in before the next toast that was below it and
-  // is still shown, else after the nearest one above it. An absolute index would drift as new toasts arrive at the
-  // front, and React would move a surviving toast's element to fit, which restarts its ring.
+  // The list is newest first, shown and exiting toasts alike, by the order they were added in. So a toast never changes
+  // place relative to another: React would move a surviving toast's element to fit, which restarts its ring.
   const rebuild = () => {
-    const nextSnapshot: ToastRecord[] = [...baseSnapshot];
-    const placed = (key: string) => nextSnapshot.findIndex((record) => record.key === key);
-    for (let index = snapshot.length - 1; index >= 0; index -= 1) {
-      const record = retained.get(snapshot[index].key);
-      if (!record) continue;
-      const below = snapshot.slice(index + 1).map(({ key }) => placed(key)).find((at) => at >= 0);
-      const above = snapshot.slice(0, index).map(({ key }) => placed(key)).filter((at) => at >= 0).at(-1);
-      nextSnapshot.splice(below ?? (above === undefined ? nextSnapshot.length : above + 1), 0, record);
-    }
-    // A record retained before it reached the snapshot has no neighbours to keep: it goes last.
-    for (const record of retained.values()) if (!nextSnapshot.includes(record)) nextSnapshot.push(record);
+    const nextSnapshot = [...baseSnapshot, ...retained.values()].sort((first, second) => (second.sequence ?? 0) - (first.sequence ?? 0));
+    // The region leaves with its last toast, and its hover and focus with it, so nothing is left to resume the timers.
+    if (nextSnapshot.length === 0) setRegionPaused(false);
     if (sameRecords(snapshot, nextSnapshot)) return;
     snapshot = nextSnapshot;
     listeners.forEach((listener) => listener());
@@ -1999,12 +1996,10 @@ function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, clos
     isRegionPaused() {
       return regionPaused;
     },
-    // Teardown pauses the region before it clears the queue; a provider shown again (by Activity, say) starts unpaused.
-    resetRegionPaused() {
-      setRegionPaused(false);
-    },
     add(content: ToastContent, options?: { timeout?: number; onClose?: () => void }) {
-      return queue.add(content, options);
+      sequence += 1;
+      const numbered: ToastRecordOptions = { ...options, sequence };
+      return queue.add(content, numbered);
     },
     close(key: string) {
       if (retained.has(key)) return;
@@ -2095,7 +2090,8 @@ function toastTimeStyle(duration: number): ToastTimeStyle {
   };
 }
 
-// The time left, as a ring around the dismiss icon: two half-rings that rotate out of view (transform only). CSS runs
+// The time left, as a ring around the dismiss icon: two half-rings that rotate out of view, the spent one fading at its
+// last moment (transform and opacity only). CSS runs
 // it for the toast's duration and holds it while the toast carries data-muxui-toast-paused, as its timer does; it turns
 // grey only while data-muxui-toast-paused-by-user says hover or focus holds it, not during the entry.
 function ToastTime({ duration }: { duration: number }) {
@@ -2205,8 +2201,9 @@ export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ ch
   const motionOriginRef = React.useRef<HTMLSpanElement>(null);
   const [layoutVersion, setLayoutVersion] = React.useState(0);
   React.useEffect(() => animatedQueue.subscribe(() => setLayoutVersion((version) => version + 1)), [animatedQueue]);
-  // React Aria registers the region as an F6 landmark only when its label changes, and the region has no node while it
-  // is empty, so a fixed label never registers. The region is named only while a toast shows, which it always has a node for.
+  // The region mounts with its first toast and unmounts after its last one leaves. React Aria registers an F6 landmark
+  // only on mount with a node, which the region has only while it shows a toast, and keeps a landmark's focus state
+  // until its blur: a fresh region for each run of toasts registers, and starts with none.
   const hasToasts = React.useSyncExternalStore(animatedQueue.subscribe, () => animatedQueue.visibleToasts.length > 0, () => false);
   // The element focused before focus entered the region, for focus restoration.
   const returnFocusRef = React.useRef<Element | null>(null);
@@ -2257,10 +2254,14 @@ export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ ch
   const addDeclarative = React.useCallback((content: ToastContent, options: { duration: number; onDismiss?: () => void }) => enqueue(content, options, true), [enqueue]);
   const refresh = React.useCallback(() => setLayoutVersion((version) => version + 1), []);
   const lifecycleRef = React.useRef(0);
+  // Active again before any child's effect runs, so a declarative Toast that Activity shows again enqueues.
+  useIsomorphicLayoutEffect(() => {
+    activeRef.current = true;
+    teardownRequestedRef.current = false;
+  }, [queue]);
   React.useEffect(() => {
     activeRef.current = true;
     teardownRequestedRef.current = false;
-    animatedQueue.resetRegionPaused();
     const generation = ++lifecycleRef.current;
     return () => {
       teardownRequestedRef.current = true;
@@ -2279,8 +2280,8 @@ export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ ch
     React.createElement('span', { ref: motionOriginRef, className: 'muxui-toast__motion-origin', hidden: true, 'aria-hidden': 'true' }),
     // The region reads the queue only through its subscribe, visibleToasts, add, close, pauseAll, resumeAll, and clear;
     // React Aria types it as the ToastQueue class, whose private members no other object has.
-    React.createElement(UNSTABLE_ToastRegion<ToastContent>, { ref: trackRegionFocus, queue: animatedQueue as unknown as UNSTABLE_ToastQueue<ToastContent>, className: classNames('muxui-toast__region', className), 'aria-label': hasToasts ? labels.toastRegion : undefined, ...{ placement, 'data-muxui-placement': placement },
-      children: ({ toast }) => React.createElement(ToastView, { toast, queue: animatedQueue, placement, layoutVersion, originRef: motionOriginRef, returnFocusRef, onExitComplete: animatedQueue.commitClose }) }));
+    hasToasts ? React.createElement(UNSTABLE_ToastRegion<ToastContent>, { ref: trackRegionFocus, queue: animatedQueue as unknown as UNSTABLE_ToastQueue<ToastContent>, className: classNames('muxui-toast__region', className), 'aria-label': labels.toastRegion, ...{ placement, 'data-muxui-placement': placement },
+      children: ({ toast }) => React.createElement(ToastView, { toast, queue: animatedQueue, placement, layoutVersion, originRef: motionOriginRef, returnFocusRef, onExitComplete: animatedQueue.commitClose }) }) : null);
 };
 
 export function useToast(): ToastManager {

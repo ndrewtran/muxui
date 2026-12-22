@@ -798,7 +798,8 @@
 
 /* The time left: a ring on the dismiss button's box, emptying clockwise from 12 o'clock. Each half is a box whose top and
    end borders draw a semicircle, rotated out of a half clip: the end half empties in the first half of the time, the
-   start half in the second. Only transform animates. The toast sets the durations inline from its own. */
+   start half in the second. Only transform animates, and the spent end half's opacity at its last moment (see
+   muxui-toast-time-end). The toast sets the durations inline from its own. */
 .muxui-toast__time {
   --muxui-toast-time-color: var(--muxui-toast-accent);
   position: absolute;
