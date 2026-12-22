@@ -191,7 +191,16 @@
               "name": "variant",
               "optional": true,
               "type": "ButtonVariant",
-              "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"],
+              "values": [
+                "primary",
+                "neutral",
+                "outline",
+                "ghost",
+                "danger",
+                "danger-neutral",
+                "danger-ghost",
+                "inverse"
+              ],
               "refs": ["button#ButtonVariant"],
               "doc": "Button's visual recipe. Left unset, a text trigger is `neutral` and an icon-only trigger is `ghost`, as IconButton is."
             },
@@ -575,8 +584,17 @@
       "id": "button#ButtonVariant",
       "name": "ButtonVariant",
       "module": "button",
-      "text": "type ButtonVariant = 'primary' | 'neutral' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse';",
-      "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"]
+      "text": "type ButtonVariant = 'primary' | 'neutral' | 'outline' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse';",
+      "values": [
+        "primary",
+        "neutral",
+        "outline",
+        "ghost",
+        "danger",
+        "danger-neutral",
+        "danger-ghost",
+        "inverse"
+      ]
     },
     {
       "id": "collection-items#MuxUICollectionItem",
@@ -1037,7 +1055,16 @@
           "name": "variant",
           "optional": true,
           "type": "ButtonVariant",
-          "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"],
+          "values": [
+            "primary",
+            "neutral",
+            "outline",
+            "ghost",
+            "danger",
+            "danger-neutral",
+            "danger-ghost",
+            "inverse"
+          ],
           "refs": ["button#ButtonVariant"],
           "doc": "Button's visual recipe. Left unset, a text trigger is `neutral` and an icon-only trigger is `ghost`, as IconButton is."
         },

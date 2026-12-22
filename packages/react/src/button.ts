@@ -14,7 +14,7 @@ import type { ButtonProps as AriaButtonProps, PressEvent } from 'react-aria-comp
 export type ButtonPointerType = 'mouse' | 'pen' | 'touch' | 'keyboard' | 'virtual' | undefined;
 
 /** The visual recipes Button and IconButton share. */
-export type ButtonVariant = 'primary' | 'neutral' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse';
+export type ButtonVariant = 'primary' | 'neutral' | 'outline' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse';
 
 /** The control sizes Button and IconButton share. */
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -74,7 +74,7 @@ type ButtonComponentProps = ButtonProps & ButtonIconOnlyForms;
 
 // Records keyed by the prop types, so a value added to a type must be added here too.
 const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, true>> = {
-  primary: true, neutral: true, ghost: true, danger: true, 'danger-neutral': true, 'danger-ghost': true, inverse: true,
+  primary: true, neutral: true, outline: true, ghost: true, danger: true, 'danger-neutral': true, 'danger-ghost': true, inverse: true,
 };
 const BUTTON_SIZES: Readonly<Record<ButtonSize, true>> = { sm: true, md: true, lg: true };
 const BUTTON_ICON_ONLY: Readonly<Record<NonNullable<ButtonOwnProps['iconOnly']>, true>> = { narrow: true, square: true };

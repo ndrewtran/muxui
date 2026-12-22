@@ -88,6 +88,7 @@ test('ColorModeToggle refuses options its appearance or persistence does not tak
   const refuses = (props, message) => assert.throws(() => renderToString(h(ColorModeToggle, props)), { name: 'TypeError', message });
   refuses({ appearance: 'flat' }, /appearance must be one of: animated, icon/u);
   refuses({ size: 'xl' }, /size must be one of: sm, md, lg/u);
+  assert.equal(markup({ appearance: 'icon', mode: 'light', variant: 'outline' }).querySelector('label').getAttribute('data-muxui-variant'), 'outline', 'it takes every Button variant');
   refuses({ appearance: 'icon', variant: 'loud' }, /variant must be one of/u);
   refuses({ icons: { light: 'L', dark: 'D' } }, /animated ColorModeToggle takes no icons or variant/u);
   refuses({ variant: 'neutral' }, /animated ColorModeToggle takes no icons or variant/u);

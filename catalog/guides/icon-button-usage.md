@@ -51,6 +51,7 @@ Choose the variant from where the icon sits and what it does, as for [Button](/c
 
 - `ghost`, the default, is for supporting actions such as Close, Search, or Settings beside other content.
 - `neutral` is a supporting action that needs a visible fill to stand apart from its surroundings.
+- `outline` is a supporting action that needs a visible edge without a fill, such as More beside an outline Button.
 - `primary` is for one clear local primary action, such as Send beside a text field.
 - `danger-ghost` and `danger-neutral` are for destructive actions, only where visible context says what they affect, such as the row of the item they remove.
 - For a destructive main action, use a Button with visible text instead.

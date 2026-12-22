@@ -269,7 +269,7 @@ async function assertButtonMatrix(page, baseUrl, story, scheme) {
 
   if (scheme === 'dark') {
     const pressedBackgrounds = [];
-    for (const variant of ['primary', 'neutral', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse']) {
+    for (const variant of ['primary', 'neutral', 'outline', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse']) {
       const selector = `.muxui-button[data-muxui-variant="${variant}"][data-muxui-size="md"]`;
       const button = page.locator(selector);
       const box = await button.boundingBox();

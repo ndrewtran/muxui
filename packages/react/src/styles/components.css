@@ -1152,13 +1152,23 @@
   --muxui-button-shadow: var(--muxui-semantic-elevation-control);
 }
 
-/* The seven variants are represented directly on the Mux root. */
+/* The eight variants are represented directly on the Mux root. */
 .muxui-button[data-muxui-variant='neutral'] {
   --muxui-button-background: var(--muxui-semantic-action-neutral-background);
   --muxui-button-background-hover: var(--muxui-semantic-action-neutral-background-hover);
   --muxui-button-background-pressed: var(--muxui-semantic-action-neutral-background-pressed);
   --muxui-button-foreground: var(--muxui-semantic-content-strong);
   --muxui-button-border: transparent;
+  --muxui-button-shadow: none;
+}
+
+/* Hover and press take the 8% and 4% tints because the line falls below 3:1 on the 12% one in some dark themes. */
+.muxui-button[data-muxui-variant='outline'] {
+  --muxui-button-background: transparent;
+  --muxui-button-background-hover: var(--muxui-semantic-action-neutral-background);
+  --muxui-button-background-pressed: var(--muxui-semantic-action-neutral-background-subtle);
+  --muxui-button-foreground: var(--muxui-semantic-content-strong);
+  --muxui-button-border: var(--muxui-component-button-outline-border);
   --muxui-button-shadow: none;
 }
 

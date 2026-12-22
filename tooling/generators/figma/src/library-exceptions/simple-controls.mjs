@@ -41,8 +41,13 @@ const MODE_SWAP = 'React paints this with one token in light mode and another th
 const BUTTON_SAMPLE_ICONS = 'The fixture renders a sample icon on each side of the label so the content slots measure; Figma hides both slots by default, so the library\'s button is narrower. The width also follows the sample text.';
 const LABEL_S = 'React sets sm and md Button and ToggleButton labels in Label/S; the library still uses Label/M until the next Figma sync.';
 const BUTTON_SLOT_GAP = 'The library\'s content slot binds the control gap as its own item spacing, which shows only with more than one item in it; React has no wrapper around an icon, so the slot measures the icon and has no gap.';
+const OUTLINE_KIND = 'React leads: the outline variant is new, and the library has no outline Kind until the sync job draws it.';
 
 export default Object.freeze([
+  { family: 'button', set: 'Button', field: 'variantCount', library: 273, generator: 312, reason: OUTLINE_KIND, issue: 627 },
+  { family: 'button', set: 'Button', field: 'variantProperty:Kind', library: ['primary', 'neutral', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'], generator: ['primary', 'neutral', 'outline', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'], reason: OUTLINE_KIND, issue: 627 },
+  { family: 'icon-button', set: 'IconButton', field: 'variantCount', library: 210, generator: 240, reason: OUTLINE_KIND, issue: 627 },
+  { family: 'icon-button', set: 'IconButton', field: 'variantProperty:Kind', library: ['primary', 'neutral', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'], generator: ['primary', 'neutral', 'outline', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'], reason: OUTLINE_KIND, issue: 627 },
   { family: 'icon-button', set: 'IconButton', field: 'instances', library: [{ path: ['muxui-button__label', 'muxui-icon-button__icon', 'svg'], of: 'foundations/Icon / svg@24' }], generator: [], reason: FOUNDATIONS, issue: 627 },
   { family: 'icon-button', set: 'IconButton', field: 'propertyReferences', library: [{ path: ['muxui-button__label', 'muxui-icon-button__icon', 'svg'], node: 'INSTANCE', references: { mainComponent: 'Icon' } }], generator: [], reason: FOUNDATIONS, issue: 627 },
   { family: 'icon-button', set: 'IconButton', field: 'componentProperty:Icon', library: { name: 'Icon', type: 'INSTANCE_SWAP', default: 'foundations/Icon / svg@24' }, generator: null, reason: FOUNDATIONS, issue: 627 },
