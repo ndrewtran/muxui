@@ -484,6 +484,8 @@
   align-items: center;
   gap: calc(2 * var(--muxui-semantic-layout-control-gap));
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
   cursor: pointer;
   outline: none;
   user-select: none;
@@ -2549,6 +2551,8 @@ header.muxui-header-nav.muxui-header-nav--background {
   align-items: center;
   gap: calc(2 * var(--muxui-semantic-layout-control-gap));
   min-block-size: var(--muxui-control-target-size, var(--muxui-control-size-md));
+  font-size: var(--muxui-field-font-size);
+  line-height: var(--muxui-field-line-height);
   cursor: pointer;
   outline: none;
   user-select: none;
@@ -2715,9 +2719,9 @@ header.muxui-header-nav.muxui-header-nav--background {
   border: none;
   box-shadow: 0 0 0 1px var(--muxui-semantic-border-divider) inset;
   background: var(--muxui-semantic-color-neutral-10);
-  font-size: var(--muxui-semantic-typography-small-size);
+  font-size: var(--muxui-field-font-size);
   color: var(--muxui-semantic-color-neutral-100);
-  line-height: var(--muxui-semantic-typography-small-line-height);
+  line-height: var(--muxui-field-line-height);
 }
 
 .muxui-sidebar__search-input::placeholder {

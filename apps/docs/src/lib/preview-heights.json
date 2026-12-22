@@ -172,8 +172,8 @@
 		"wide": 255
 	},
 	"meter": {
-		"narrow": 42,
-		"wide": 42
+		"narrow": 38,
+		"wide": 38
 	},
 	"multi-select": {
 		"narrow": 62,
@@ -188,8 +188,8 @@
 		"wide": 62
 	},
 	"progress-bar": {
-		"narrow": 42,
-		"wide": 42
+		"narrow": 38,
+		"wide": 38
 	},
 	"progress-circle": {
 		"narrow": 98,
@@ -256,8 +256,8 @@
 		"wide": 121
 	},
 	"tag-group": {
-		"narrow": 82,
-		"wide": 82
+		"narrow": 78,
+		"wide": 78
 	},
 	"tag-select": {
 		"narrow": 62,

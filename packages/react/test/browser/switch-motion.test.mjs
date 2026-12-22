@@ -362,9 +362,9 @@ test('SwitchField paints the same switch as Switch on a bare page and under a ho
           // Switch's balanced geometry: a 40x24 track whose 16px thumb sits 4px from the edge it rests against.
           assert.deepEqual([field.track.width, field.track.height, field.thumb.width, field.thumb.height], [40, 24, 16, 16], `${host}, ${name}: track and thumb size`);
           assert.equal(name.endsWith('off') ? field.thumb.start : field.thumb.end, 4, `${host}, ${name}: thumb inset`);
-          // Mux UI's text line height is a fixed 24px, whatever the root around the label sets, and the wrapped label has more than one line.
-          assert.equal(field.label.text['line-height'], '24px', `${host}, ${name}: label line height`);
-          if (name.startsWith('wrapped')) assert.ok(field.label.height >= 48 && field.label.height % 24 === 0, `${host}, ${name}: ${field.label.height}px is whole 24px lines, at least two`);
+          // With a fine pointer the label's line height is a fixed 20px, whatever the root around it sets, and the wrapped label has more than one line.
+          assert.equal(field.label.text['line-height'], '20px', `${host}, ${name}: label line height`);
+          if (name.startsWith('wrapped')) assert.ok(field.label.height >= 40 && field.label.height % 20 === 0, `${host}, ${name}: ${field.label.height}px is whole 20px lines, at least two`);
         }
       }
       await page.close();

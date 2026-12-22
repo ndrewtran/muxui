@@ -14,6 +14,7 @@ const valuePins = (family, set) => {
     { family, set, field: 'layout.sizing', library: ['FIXED', 'FIXED'], generator: ['FIXED', 'HUG'], reason: FIXED_HEIGHT, issue: 627 },
     { family, set, field: 'bindings', library: null, generator: { itemSpacing: 'Size/layout/tight-gap' }, reason: VALUE_GAP, issue: 627 },
     { family, set, field: `bindings:Margin / muxui-${family}__header`, library: null, generator: { paddingBottom: 'Size/layout/control-gap' }, reason: VALUE_MARGIN, issue: 627 },
+    { family, set, field: `bindings:${header} > muxui-value-label > text[0]`, library: { fills: ['Colour/component/meter/label-foreground'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/meter/label-foreground'], textStyle: 'Label/S' }, reason: VALUE_LABEL_S, issue: 627 },
     { family, set, field: `bindings:${header} > muxui-value-output > text[0]`, library: { fills: ['Colour/color/neutral-70'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/label-muted'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/body-weight' }, reason: `${OUTPUT_COLOUR} ${noStyle('semantic.typography.small-size', 'Text/S')}`, issue: 627 },
   ];
 };
@@ -41,6 +42,9 @@ const MODE_SWAP = 'React paints this with one token in light mode and another th
 const BUTTON_SAMPLE_ICONS = 'The fixture renders a sample icon on each side of the label so the content slots measure; Figma hides both slots by default, so the library\'s button is narrower. The width also follows the sample text.';
 const LABEL_S = 'React sets sm and md Button and ToggleButton labels in Label/S; the library still uses Label/M until the next Figma sync.';
 const BUTTON_SLOT_GAP = 'The library\'s content slot binds the control gap as its own item spacing, which shows only with more than one item in it; React has no wrapper around an icon, so the slot measures the icon and has no gap.';
+const CHOICE_TEXT_S = 'React sets a Checkbox, radio or Switch label in the field text, Text/S where the pointer is fine and the window wider than a phone; the library still draws Text/M. The next Figma sync takes it.';
+const SWITCH_TEXT_S = 'React sets a Switch label at the field text size, Text/S where the pointer is fine and the window wider than a phone, in the label weight; no text style binds that pair, so the generator binds the font variables. The library still draws Label/M. The next Figma sync takes it.';
+const VALUE_LABEL_S = 'React sets the ProgressBar and Meter label in Label/S, on a 20 px line; the library still uses Label/M until the next Figma sync.';
 const OUTLINE_KIND = 'React leads: the outline variant is new, and the library has no outline Kind until the sync job draws it.';
 
 export default Object.freeze([
@@ -257,13 +261,18 @@ export default Object.freeze([
     generator: null, reason: SWITCH_THUMB, issue: 627,
   },
   { family: 'switch', set: 'Switch', field: 'bindings:muxui-field-description > text[0]', library: { fills: ['Colour/content/default'], textStyle: 'Text/S' }, generator: { fills: ['Colour/content/default'], fontSize: 'Typography/typography/small-size', fontWeight: 'Typography/typography/body-weight' }, reason: noStyle('semantic.typography.small-size', 'Text/S'), issue: 627 },
-  { family: 'meter', set: 'Meter', field: 'layout.height', library: 42, generator: 40, reason: GRID, issue: 627 },
-  { family: 'progress-bar', set: 'ProgressBar', field: 'layout.height', library: 42, generator: 40, reason: GRID, issue: 627 },
+  { family: 'meter', set: 'Meter', field: 'layout.height', library: 42, generator: 36, reason: `${GRID} ${VALUE_LABEL_S}`, issue: 627 },
+  { family: 'progress-bar', set: 'ProgressBar', field: 'layout.height', library: 42, generator: 36, reason: `${GRID} ${VALUE_LABEL_S}`, issue: 627 },
   { family: "toggle-button", set: "ToggleButton", field: "modeConsistency:focus-outline.border-top-color", variant: "variant=quiet,size=sm,selected=true,state=idle", library: null, generator: {"light+comfortable": "semantic.content.strong", "light+compact": "semantic.content.strong", "dark+comfortable": "semantic.color.neutral-80", "dark+compact": "semantic.color.neutral-80"}, reason: TIE_FOCUS_OUTLINE, issue: 627 },
   { family: "toggle-button", set: "ToggleButton", field: "modeConsistency:focus-outline.border-right-color", variant: "variant=quiet,size=sm,selected=true,state=idle", library: null, generator: {"light+comfortable": "semantic.content.strong", "light+compact": "semantic.content.strong", "dark+comfortable": "semantic.color.neutral-80", "dark+compact": "semantic.color.neutral-80"}, reason: TIE_FOCUS_OUTLINE, issue: 627 },
   { family: "toggle-button", set: "ToggleButton", field: "modeConsistency:focus-outline.border-bottom-color", variant: "variant=quiet,size=sm,selected=true,state=idle", library: null, generator: {"light+comfortable": "semantic.content.strong", "light+compact": "semantic.content.strong", "dark+comfortable": "semantic.color.neutral-80", "dark+compact": "semantic.color.neutral-80"}, reason: TIE_FOCUS_OUTLINE, issue: 627 },
   { family: "toggle-button", set: "ToggleButton", field: "modeConsistency:focus-outline.border-left-color", variant: "variant=quiet,size=sm,selected=true,state=idle", library: null, generator: {"light+comfortable": "semantic.content.strong", "light+compact": "semantic.content.strong", "dark+comfortable": "semantic.color.neutral-80", "dark+compact": "semantic.color.neutral-80"}, reason: TIE_FOCUS_OUTLINE, issue: 627 },
-  { family: "checkbox", set: "Checkbox", field: "layout.width", library: 179, generator: 73, reason: SAMPLE_WIDTH, issue: 627 },
+  { family: "checkbox", set: "Checkbox", field: "layout.width", library: 179, generator: 68, reason: SAMPLE_WIDTH, issue: 627 },
   { family: "checkbox-field", set: "CheckboxField", field: "bindings:muxui-checkbox-field__button", library: {"itemSpacing": "Size/layout/control-gap", "minHeight": "Size/control/size-md"}, generator: {"minHeight": "Size/control/size-md"}, reason: INDICATOR_GAP, issue: 627 },
   { family: "radio-field", set: "RadioField", field: "bindings:muxui-radio-field__button", library: {"itemSpacing": "Size/layout/control-gap", "minHeight": "Size/control/size-md"}, generator: {"minHeight": "Size/control/size-md"}, reason: INDICATOR_GAP, issue: 627 },
+  { family: 'checkbox', set: 'Checkbox', field: 'bindings:muxui-checkbox__label > text[0]', library: { fills: ['Colour/color/neutral-90'], textStyle: 'Text/M' }, generator: { fills: ['Colour/color/neutral-90'], textStyle: 'Text/S' }, reason: CHOICE_TEXT_S, issue: 627 },
+  { family: 'checkbox-field', set: 'CheckboxField', field: 'bindings:muxui-checkbox-field__button > text[0]', library: { fills: ['Colour/typography/text-color'], textStyle: 'Text/M' }, generator: { fills: ['Colour/typography/text-color'], textStyle: 'Text/S' }, reason: CHOICE_TEXT_S, issue: 627 },
+  { family: 'radio-field', set: 'RadioField', field: 'bindings:muxui-radio-field__button > text[0]', library: { fills: ['Colour/typography/text-color'], textStyle: 'Text/M' }, generator: { fills: ['Colour/typography/text-color'], textStyle: 'Text/S' }, reason: CHOICE_TEXT_S, issue: 627 },
+  { family: 'switch', set: 'Switch', field: 'bindings:muxui-switch > muxui-switch__label > text[0]', library: { fills: ['Colour/component/switch/label'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/switch/label'], fontSize: 'Typography/typography/text-s-font-size', fontWeight: 'Typography/typography/label-font-weight' }, reason: SWITCH_TEXT_S, issue: 627 },
+  { family: 'switch-field', set: 'SwitchField', field: 'bindings:muxui-switch > text[0]', library: { fills: ['Colour/component/switch/label'], textStyle: 'Label/M' }, generator: { fills: ['Colour/component/switch/label'], fontSize: 'Typography/typography/text-s-font-size', fontWeight: 'Typography/typography/label-font-weight' }, reason: SWITCH_TEXT_S, issue: 627 },
 ]);
