@@ -147,7 +147,7 @@ async function assertPendingThenSettled(tab, errors) {
 // radius, joins square), Toolbar buttons and the Lightbox close control. A scheme scope assigns distinct values and the computed style
 // must follow, in each scheme. A stylesheet with the three reads removed, leaving their fallbacks, must fail the checks.
 const generatedStyles = await readFile(resolve(import.meta.dirname, '../../generated/styles.css'), 'utf8');
-const roleVariants = ['primary', 'neutral', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'];
+const roleVariants = ['primary', 'neutral', 'outline', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'];
 const roleSizes = ['sm', 'md', 'lg'];
 const assignedRoles = { background: 'rgb(10, 20, 30)', foreground: 'rgb(240, 230, 220)', radius: '3px' };
 // The roles a consumer assigned before the component roles were read: semantic roles on a nested element.

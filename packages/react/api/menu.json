@@ -226,6 +226,7 @@
             "enum": [
               "primary",
               "neutral",
+              "outline",
               "ghost",
               "danger",
               "danger-neutral",
@@ -410,6 +411,10 @@
                 {
                   "kind": "literal",
                   "value": "neutral"
+                },
+                {
+                  "kind": "literal",
+                  "value": "outline"
                 },
                 {
                   "kind": "literal",

@@ -134,8 +134,8 @@ test('R1.1 MuxUI Button proves SSR, hydration, disabled and pending state', asyn
   }
 });
 
-test('Button exposes seven variants with stable root hooks', async () => {
-  const variants = ['primary', 'neutral', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'];
+test('Button exposes eight variants with stable root hooks', async () => {
+  const variants = ['primary', 'neutral', 'outline', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'];
   const sizes = ['sm', 'md', 'lg'];
   const defaults = renderToString(React.createElement(Button, null, 'Save'));
   assert.match(defaults, /data-muxui-variant="primary"/u);

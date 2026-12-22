@@ -65,6 +65,7 @@ export default {
       'variant=primary,size=md,state=pending',
       'variant=primary,size=md,state=pending-inline',
       'variant=neutral,size=md,state=idle',
+      'variant=outline,size=md,state=idle',
       'variant=ghost,size=md,state=hovered',
       'variant=ghost,size=md,state=focus-visible',
       'variant=danger,size=md,state=idle',

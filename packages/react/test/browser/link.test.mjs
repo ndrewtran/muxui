@@ -89,7 +89,7 @@ hydrateRoot(document.getElementById('root'), h(React.Fragment, null, h(Breadcrum
 `;
 
 // One Button and one Link carrying Button's class, variant and size per variant, hydrated so React Aria writes its states.
-const variants = ['primary', 'neutral', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'];
+const variants = ['primary', 'neutral', 'outline', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'];
 const pairPage = (scheme) => pageShell({
   attributes: `data-muxui-color-scheme="${scheme}" data-muxui-motion="reduced"`,
   head: '<link rel="stylesheet" href="/generated/styles.css">',

@@ -32,7 +32,16 @@
               "name": "variant",
               "optional": true,
               "type": "ButtonVariant",
-              "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"],
+              "values": [
+                "primary",
+                "neutral",
+                "outline",
+                "ghost",
+                "danger",
+                "danger-neutral",
+                "danger-ghost",
+                "inverse"
+              ],
               "refs": ["button#ButtonVariant"],
               "doc": "Button's visual recipe, chosen by where the icon sits and what it does."
             },
@@ -150,7 +159,16 @@
           "name": "variant",
           "optional": true,
           "type": "ButtonVariant",
-          "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"],
+          "values": [
+            "primary",
+            "neutral",
+            "outline",
+            "ghost",
+            "danger",
+            "danger-neutral",
+            "danger-ghost",
+            "inverse"
+          ],
           "refs": ["button#ButtonVariant"],
           "doc": "The visual recipe, chosen by the action's emphasis and consequence."
         },
@@ -237,8 +255,17 @@
       "id": "button#ButtonVariant",
       "name": "ButtonVariant",
       "module": "button",
-      "text": "type ButtonVariant = 'primary' | 'neutral' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse';",
-      "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"]
+      "text": "type ButtonVariant = 'primary' | 'neutral' | 'outline' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse';",
+      "values": [
+        "primary",
+        "neutral",
+        "outline",
+        "ghost",
+        "danger",
+        "danger-neutral",
+        "danger-ghost",
+        "inverse"
+      ]
     },
     {
       "id": "icon-button#IconButtonName",
@@ -268,7 +295,16 @@
           "name": "variant",
           "optional": true,
           "type": "ButtonVariant",
-          "values": ["primary", "neutral", "ghost", "danger", "danger-neutral", "danger-ghost", "inverse"],
+          "values": [
+            "primary",
+            "neutral",
+            "outline",
+            "ghost",
+            "danger",
+            "danger-neutral",
+            "danger-ghost",
+            "inverse"
+          ],
           "refs": ["button#ButtonVariant"],
           "doc": "Button's visual recipe, chosen by where the icon sits and what it does."
         },

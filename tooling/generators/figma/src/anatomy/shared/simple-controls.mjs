@@ -2,8 +2,9 @@
  * Helpers the simple-controls group's records share.
  */
 
+// An outline Button's icon is the strong content colour, as a neutral one's, so it selects the same mode.
 const ICON_COLOURS = Object.freeze({
-  primary: 'Primary', neutral: 'Neutral', ghost: 'Ghost', danger: 'Danger', 'danger-neutral': 'Danger neutral', 'danger-ghost': 'Danger ghost', inverse: 'Inverse',
+  primary: 'Primary', neutral: 'Neutral', outline: 'Neutral', ghost: 'Ghost', danger: 'Danger', 'danger-neutral': 'Danger neutral', 'danger-ghost': 'Danger ghost', inverse: 'Inverse',
 });
 
 /** The Icon colour and Icon size modes the library sets on a Button's label, from its Kind (variant) and Size. */

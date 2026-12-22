@@ -83,7 +83,7 @@ export type ColorModeToggleProps = LabelHTMLAttributes<HTMLLabelElement>
 // Keyed by the types, so a value added to one must be added here too.
 const APPEARANCES: Record<ColorModeToggleAppearance, true> = { animated: true, icon: true };
 const SIZES: Record<ButtonSize, true> = { sm: true, md: true, lg: true };
-const VARIANTS: Record<ButtonVariant, true> = { primary: true, neutral: true, ghost: true, danger: true, 'danger-neutral': true, 'danger-ghost': true, inverse: true };
+const VARIANTS: Record<ButtonVariant, true> = { primary: true, neutral: true, outline: true, ghost: true, danger: true, 'danger-neutral': true, 'danger-ghost': true, inverse: true };
 
 function oneOf<T extends string>(name: string, value: unknown, values: Record<T, true>): T {
   if (typeof value !== 'string' || !Object.hasOwn(values, value)) throw new TypeError(`ColorModeToggle ${name} must be one of: ${Object.keys(values).join(', ')}.`);

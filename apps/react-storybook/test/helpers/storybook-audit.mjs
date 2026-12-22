@@ -247,7 +247,7 @@ async function assertButtonMatrix(page, baseUrl, story, scheme) {
   await waitForDocumentAnimations(page);
   await page.addScriptTag({ content: axe.source });
   const buttonCount = await page.locator('.muxui-button-matrix .muxui-button').count();
-  assert.equal(buttonCount, 21, `${scheme} Button Matrix must render 21 supported tuples`);
+  assert.equal(buttonCount, 24, `${scheme} Button Matrix must render 24 supported tuples`);
   const result = await runAxe(page, '.muxui-button-matrix');
   assert.equal(result.violations.length, 0, `${scheme} Button Matrix has axe violations:\n${formatViolations(result.violations)}`);
 
@@ -269,7 +269,7 @@ async function assertButtonMatrix(page, baseUrl, story, scheme) {
 
   if (scheme === 'dark') {
     const pressedBackgrounds = [];
-    for (const variant of ['primary', 'neutral', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse']) {
+    for (const variant of ['primary', 'neutral', 'outline', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse']) {
       const selector = `.muxui-button[data-muxui-variant="${variant}"][data-muxui-size="md"]`;
       const button = page.locator(selector);
       const box = await button.boundingBox();

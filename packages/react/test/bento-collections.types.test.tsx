@@ -61,14 +61,14 @@ const allIds = <Menu aria-label="Style" selectionMode="single" selectedIds="all"
 // @ts-expect-error A Menu list is plain actions or checkable; none is not a mode.
 const noneMode = <Menu aria-label="View" selectionMode="none" selectedIds={[]} onSelectionChange={() => {}} />;
 // Menu.Trigger takes Button's variant, size and pending, and an icon-only trigger requires a name as IconButton does.
-const styledTrigger = <Menu.Trigger variant="ghost" size="sm" pending={false}>Actions</Menu.Trigger>;
+const styledTrigger = <Menu.Trigger variant="outline" size="sm" pending={false}>Actions</Menu.Trigger>;
 const iconTrigger = <Menu.Trigger iconOnly aria-label="More actions" size="lg"><svg aria-hidden="true" /></Menu.Trigger>;
 // @ts-expect-error An icon-only Menu.Trigger requires aria-label or aria-labelledby.
 const unnamedIconTrigger = <Menu.Trigger iconOnly><svg aria-hidden="true" /></Menu.Trigger>;
 // @ts-expect-error Menu.Trigger takes onActivate in place of onClick, as Button does.
 const clickTrigger = <Menu.Trigger onClick={() => {}}>Actions</Menu.Trigger>;
 // @ts-expect-error Menu.Trigger takes Button's variants only.
-const unknownTriggerVariant = <Menu.Trigger variant="outline">Actions</Menu.Trigger>;
+const unknownTriggerVariant = <Menu.Trigger variant="loud">Actions</Menu.Trigger>;
 // Menu.Item takes the danger variant, and so does an item of a Menu.List's data.
 const dangerItem = <Menu.Item id="delete" variant="danger">Delete</Menu.Item>;
 const dangerData = <Menu aria-label="Post" items={['Edit', { id: 'delete', label: 'Delete', variant: 'danger' }]} />;

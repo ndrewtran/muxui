@@ -616,8 +616,8 @@ test('IconButton\'s variant is selected through the Button hook its root element
 
 test('values and defaults come from the declared type, named references resolve, and an unresolvable one is an error', () => {
   const row = (slug, name) => reflectedRowsOf(all.get(slug)).find(({ hook }) => hook === `data-muxui-${name}`);
-  assert.deepEqual([row('button', 'variant').values, row('button', 'variant').default], [['primary', 'neutral', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'], 'primary']);
-  assert.match(row('button', 'variant').note, /^Prop variant: primary \(default\), neutral, ghost, danger, danger-neutral, danger-ghost, inverse\./u);
+  assert.deepEqual([row('button', 'variant').values, row('button', 'variant').default], [['primary', 'neutral', 'outline', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'], 'primary']);
+  assert.match(row('button', 'variant').note, /^Prop variant: primary \(default\), neutral, outline, ghost, danger, danger-neutral, danger-ghost, inverse\./u);
   // TextField\'s stylesheet selects sm and lg only; the declared type and default hold md.
   const stylesheetSizes = [...facts.selection.get('data-muxui-size').get('muxui-text-field')].sort();
   assert.deepEqual(stylesheetSizes, ['lg', 'sm']);

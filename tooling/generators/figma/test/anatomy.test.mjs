@@ -290,7 +290,7 @@ test('TextEditor shows its placeholder in every state whose document is empty an
 test('the test samples measure states away from the base combination', () => {
   const sampled = (key) => sampleVariants(resolvedSets.find((set) => set.key === key)).variants.map((variant) => variant.key);
   for (const [key, expected] of [
-    ['button', ['variant=danger,size=md,state=pending-disabled', 'variant=danger-ghost,size=md,state=pending-focus-visible', 'variant=inverse,size=md,state=pressed']],
+    ['button', ['variant=danger,size=md,state=pending-disabled', 'variant=danger-ghost,size=md,state=pending-focus-visible', 'variant=inverse,size=md,state=hovered']],
     ['checkbox', ['size=md,value=indeterminate,state=hovered']],
     ['switch', ['size=md,selected=true,state=pressed']],
   ]) {

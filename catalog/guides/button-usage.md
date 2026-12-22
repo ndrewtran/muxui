@@ -19,13 +19,14 @@ one of the `danger` variants; there is no separate `tone` property.
 Choose the variant from the action's emphasis, then from its consequence.
 
 - `primary` is the main affirmative action of a group, such as Save or Continue. Give each group one.
-- `neutral` is a lower-emphasis action beside the main one, such as Cancel or Back.
+- `neutral` is a lower-emphasis action beside the main one, such as Cancel or Back. It is the default choice for that emphasis.
+- `outline` is a secondary action that needs a visible edge without a filled shape, such as beside a filled main action or on a tinted surface. A `neutral` Button beside it reads as a state, such as Joined, so give two actions of equal weight the same variant.
 - `ghost` is the lowest emphasis, such as Reset or an action in a toolbar.
 - `danger` is a destructive action that is the main action of its group, such as Delete in a confirmation.
 - `danger-neutral` and `danger-ghost` are destructive actions at the lower emphasis of `neutral` and `ghost`, such as Remove in a list row.
 - `inverse` is chosen by the surface it sits on, not by emphasis. It fills with the strong neutral, dark in the light theme and light in the dark theme.
 
-The Button emphasis in groups example shows one main action with lower-emphasis neighbours, a destructive confirmation, and a destructive action in a row.
+The Button emphasis in groups example shows one main action with lower-emphasis neighbours, an outline action with an icon beside a main one, a destructive confirmation, and a destructive action in a row.
 
 ## Content
 

@@ -62,10 +62,11 @@ test('the eight library collections keep their names, modes and variable counts'
   // Primitives gains twelve pixel line heights and loses radius-s and the relaxed
   // multiplier (+10); Typography swaps nine unitless role line heights for 27
   // per-size pixel ones (+18). Color gains the underline Tabs selected colour (+1)
-  // and Avatar's eleven fallback colours, a background and a foreground each (+22).
+  // and Avatar's eleven fallback colours, a background and a foreground each (+22),
+  // and the outline Button's line (+1).
   // Theme keeps its ramp steps and three blend slots (-18), and Theme monochrome is gone (-59).
   assert.deepEqual(document.report.summary.variablesByCollection, {
-    primitives: 548, theme: 41, color: 531, size: 56, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
+    primitives: 548, theme: 41, color: 532, size: 56, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
   }, 'The library variable counts changed. If you added or removed a token, update these counts; '
     + 'the Figma library then needs a sync (packages/tokens/README.md, "Export to Figma").');
   for (const variable of document.variables) {

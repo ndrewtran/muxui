@@ -153,7 +153,7 @@ test('Dialog keeps three alternatives, IconButton and Text show the facts their 
 
 test('a finite union is expanded unless the text already is that union, and a comment is absent when the declaration has none', () => {
 	const iconButton = partNamed(page('icon-button'), 'IconButton');
-	assert.equal(rowNamed(iconButton, 'variant').values, "'primary' | 'neutral' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse'");
+	assert.equal(rowNamed(iconButton, 'variant').values, "'primary' | 'neutral' | 'outline' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse'");
 	assert.equal(plain(rowNamed(iconButton, 'variant').type), 'ButtonVariant');
 	const resizable = partNamed(page('resizable'), 'Resizable');
 	assert.equal('values' in rowNamed(resizable, 'orientation'), false, "'horizontal' | 'vertical' is already the union");
