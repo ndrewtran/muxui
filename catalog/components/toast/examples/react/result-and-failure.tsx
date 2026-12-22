@@ -26,7 +26,7 @@ function SaveControls() {
       add(`Saved as version ${version + 1}`, { title: 'Project', variant: 'success' });
     } catch {
       // A failure the user must act on stays beside the Button, with the error and the retry. No toast is added,
-      // so repeating the failure changes this one message instead of stacking notices that expire.
+      // so repeating the failure changes this one message instead of stacking notices.
       setFailure('Could not save the project. The connection dropped.');
     } finally {
       setSaving(false);

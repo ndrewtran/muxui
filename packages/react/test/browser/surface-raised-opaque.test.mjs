@@ -13,7 +13,8 @@ const canvasInDark = { dark: '--muxui-semantic-surface-canvas' };
 const panels = [
   { name: 'Dialog', markup: '<div class="muxui-dialog" style="position: static; transform: none">Dialog</div>', ...canvasInDark },
   { name: 'Popover with a color scheme', markup: '<div class="muxui-popover__positioner" data-muxui-color-scheme="%scheme%"><div class="muxui-popover">Popover</div></div>', part: '.muxui-popover' },
-  { name: 'Toast', markup: '<div class="muxui-toast">Toast</div>', ...canvasInDark },
+  // A toast lays its variant's status tint over the colour.
+  { name: 'Toast', markup: '<div class="muxui-toast">Toast</div>', ...canvasInDark, layered: true },
   { name: 'Select popup', markup: '<div class="muxui-select__popup">Select</div>', ...canvasInDark },
   { name: 'ComboBox popover', markup: '<div class="muxui-combo-box__popover">ComboBox</div>', ...canvasInDark },
   { name: 'Autocomplete list', markup: '<div class="muxui-autocomplete__popover"><div class="muxui-autocomplete__list">Autocomplete</div></div>', part: '.muxui-autocomplete__list' },
@@ -81,7 +82,7 @@ for (const engine of browserEngines()) {
         return [
           ...(color === token ? [] : [`${label}: ${color}, not ${name} ${token}`]),
           ...(rgba[3] === 255 ? [] : [`${label}: alpha ${rgba[3]}`]),
-          // Only a surface that layers hover, subtle or a change tint over the colour keeps an image: one one-colour gradient.
+          // Only a surface that layers hover, subtle, a change or a status tint over the colour keeps an image: one one-colour gradient.
           ...((layered ? /^linear-gradient\(/u.test(image) && !image.includes('), linear-gradient(') : image === 'none') ? [] : [`${label}: image ${image}`]),
         ];
       });

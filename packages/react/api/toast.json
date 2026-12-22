@@ -15,8 +15,7 @@
       "dismiss"
     ],
     "defaults": {
-      "variant": "neutral",
-      "duration": 5000
+      "variant": "neutral"
     },
     "propDetails": {
       "message": {
@@ -84,14 +83,14 @@
           "warning",
           "danger"
         ],
-        "description": "How the notification looks, by what happened. It does not change how long the notification stays."
+        "description": "How the notification looks, by what happened: its tint, border and icon. A `danger` notification without a `duration` stays until it is dismissed."
       },
       "duration": {
         "type": {
           "kind": "number"
         },
         "required": false,
-        "description": "How long the notification stays, in milliseconds. 0 keeps it until it is dismissed or removed. Must be finite, not negative, and at most 2147483647. Changing it replaces the notification with a new one."
+        "description": "How long the notification stays, in milliseconds: 5000 by default, and no limit for `danger`. 0 keeps it until it is dismissed or removed. Must be finite, not negative, and at most 2147483647. Changing it, or changing `variant` to or from `danger` without one, replaces a shown notification with a new one; a dismissed one stays gone until the Toast is remounted."
       }
     },
     "eventDetails": {

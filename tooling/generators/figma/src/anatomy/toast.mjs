@@ -26,9 +26,11 @@ export default {
       { name: 'Show dismiss button', type: 'BOOLEAN', part: 'dismiss', default: true },
     ],
     parts: [
-      // The border is not bound: its inline-start side takes the variant's tone colour, and the spec draws one stroke colour.
-      // The toast fills its region, which CSS sizes to 384 px.
+      // The border is not bound yet: the library still draws today's border/popup and 4 px tone side, and the Figma sync binds
+      // the variant's status edge. The overlay is the variant's tint. The toast fills its region, which CSS sizes to 384 px.
       { id: 'root', node: 'FRAME', selector: '.muxui-toast', bind: ['fill', 'overlay', 'radius', 'padding', 'gap', 'size', 'shadow'], layout: { direction: 'HORIZONTAL', previewWidth: 384 } },
+      // The status icon's box; its glyph is a Foundations helper the generator does not plan, so the frame is drawn empty.
+      { id: 'icon', parent: 'root', name: 'muxui-toast__icon', node: 'FRAME', selector: '.muxui-toast__icon', bind: ['size'], layout: { direction: 'HORIZONTAL', align: 'CENTER' } },
       { id: 'content', parent: 'root', name: 'muxui-toast__content', node: 'FRAME', selector: '.muxui-toast__content', bind: ['gap', 'size'], layout: { direction: 'VERTICAL' } },
       ...framedText('title', 'content', '.muxui-toast__title'),
       ...framedText('message', 'content', '.muxui-toast__message'),
@@ -38,8 +40,9 @@ export default {
     notes: [
       'One toast in its provider\'s region; the region is not part of the library component. A duration of 0 keeps it visible.',
       'The dismiss button carries the interaction states, as dismiss-hovered, dismiss-pressed and dismiss-focus-visible.',
-      'CSS lays the toast out as a grid of the content and the dismiss button; the record draws it as a row.',
-      'The border is not drawn: its inline-start side takes the variant\'s tone colour, and a Figma stroke has one colour; it waits on per-side stroke colours in the spec.',
+      'CSS lays the toast out as a grid of the status icon, the content and the dismiss button; the record draws it as a row. The icon\'s glyph is a Foundations helper, so its frame is drawn empty.',
+      'Each variant lays its status tint over the fill, drawn as the overlay, and has a 1 px border in its status edge colour, which the record does not bind yet.',
+      'A toast with a timer also shows a time-left ring around its dismiss button, which is round while it shows; the record\'s duration of 0 has neither, as a danger toast without a duration does.',
     ],
   }],
 };

@@ -191,7 +191,8 @@ const GUIDES = {
   'prompt-composer': { native: ['onSubmit', '@', '/', 'inputProps.placeholder', 'inputProps.maxLength'] },
   // item.value is a field of an item record, which the guide says a named Select does not submit.
   select: { native: ['item.value'] },
-  toast: { reference: { ToastProvider: ['maxVisible', 'placement', 'top-start', 'top-end', 'bottom-start', 'bottom-end', 'className'] }, from: { button: ['pending'] } },
+  // key is React's own: changing it remounts the declarative Toast.
+  toast: { native: ['key'], reference: { ToastProvider: ['maxVisible', 'placement', 'top-start', 'top-end', 'bottom-start', 'bottom-end', 'className'] }, from: { button: ['pending'] } },
   // aria-label and aria-labelledby name the group, which the public type offers beside the derived props; neutral is the Button variant the guide advises for attached buttons.
   'button-group': { native: ['aria-label', 'aria-labelledby'], from: { button: ['neutral'] } },
   // null and 0 are the values the guide states for an indeterminate and an empty circle.
@@ -609,7 +610,11 @@ test('the defaults and finite values the derived guides state are their derived 
   const [toast, toastApi] = await Promise.all([guide('toast'), derivedApi('toast')]);
   assert.deepEqual(bulletSubjects(toast, 'Variants'), toastApi.api.propDetails.variant.enum);
   assert.equal(bulletDefault(toast, 'Variants'), toastApi.api.defaults.variant);
-  assert.equal(Number(/Duration is in milliseconds, and it defaults to (\d+)\./u.exec(toast)?.[1]), toastApi.api.defaults.duration);
+  // The duration's default depends on the variant, so the API states it in the prop's description, not as one default.
+  const statedDuration = /Duration is in milliseconds, and it defaults to (\d+)\./u.exec(toast)?.[1];
+  assert.ok(statedDuration, 'the Toast guide states its default duration');
+  assert.equal(/in milliseconds: (\d+) by default, and no limit for `danger`\./u.exec(toastApi.api.propDetails.duration.description)?.[1], statedDuration);
+  assert.match(toast, /A `danger` toast has no duration unless it sets one/u);
 
   // Form validates natively by default, which its guide marks first among the timing choices.
   const [form, formApi] = await Promise.all([guide('form'), derivedApi('form')]);
