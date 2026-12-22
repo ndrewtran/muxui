@@ -728,6 +728,12 @@
   color: var(--muxui-toast-accent);
 }
 
+/* Without a title, the icon and the message's first line move down to centre on the dismiss button's line; a longer
+   message wraps below it. With a title, the icon stays on the title's line. */
+.muxui-toast:has(> .muxui-toast__content > .muxui-toast__title-fallback) > :is(.muxui-toast__icon, .muxui-toast__content) {
+  margin-block-start: calc((var(--muxui-control-size-sm) - var(--muxui-semantic-typography-small-line-height)) / 2);
+}
+
 .muxui-toast__icon-glyph {
   inline-size: 1.25rem;
   block-size: 1.25rem;
@@ -866,9 +872,12 @@
   animation-play-state: paused;
 }
 
+/* The spent end half also fades out at its last moment, so its edge leaves no hairline where the two clips meet at
+   6 o'clock. */
 @keyframes muxui-toast-time-end {
   from { transform: rotate(45deg); }
-  to { transform: rotate(225deg); }
+  99.9% { opacity: 1; }
+  to { transform: rotate(225deg); opacity: 0; }
 }
 
 @keyframes muxui-toast-time-start {
@@ -1119,6 +1128,12 @@
 
   .muxui-toast__time-track {
     border-color: transparent;
+  }
+
+  /* Button's transparent outline turns visible here, which would draw a full circle under the ring. While a ring shows
+     it is the button's edge, so the outline goes, except the focus outline. */
+  .muxui-button.muxui-icon-button[data-muxui-icon-button].muxui-toast__dismiss:has(.muxui-toast__time):not(:focus-visible) {
+    outline: none;
   }
 
   .muxui-preview-trigger:focus-visible {

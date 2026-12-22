@@ -165,3 +165,68 @@ test('a declarative Toast follows the same rules, and updating it in place keeps
     await page.cleanup();
   }
 });
+
+test('a dismissed declarative Toast stays gone when a prop change would have replaced it', async () => {
+  let update;
+  const dismissals = [];
+  function Owner() {
+    const [props, setProps] = React.useState({ message: 'Saved', variant: 'neutral' });
+    update = (next) => setProps((current) => ({ ...current, ...next }));
+    return React.createElement(Toast, { ...props, onDismiss: () => dismissals.push(props.variant) });
+  }
+  const page = await mount(React.createElement(Owner));
+  try {
+    await act(async () => page.toasts()[0].querySelector('.muxui-toast__dismiss').click());
+    await wait(600);
+    assert.deepEqual(dismissals, ['neutral']);
+    assert.equal(page.toasts().length, 0);
+    // Danger without a duration would replace a shown toast; a dismissed one stays gone, as it does for a new duration.
+    await act(async () => update({ variant: 'danger' }));
+    await wait(100);
+    assert.equal(page.toasts().length, 0, 'a variant change brings nothing back');
+    await act(async () => update({ duration: 9000 }));
+    await wait(100);
+    assert.equal(page.toasts().length, 0, 'a duration change brings nothing back');
+    // A timed-out Toast stays gone too.
+    await page.render(null);
+    await page.render(React.createElement(Toast, { message: 'Brief', duration: 30 }));
+    await wait(200);
+    assert.equal(page.toasts().length, 0);
+    await page.render(React.createElement(Toast, { message: 'Brief', duration: 30, variant: 'danger' }));
+    await wait(100);
+    assert.equal(page.toasts().length, 0, 'the timed-out Toast does not come back as danger');
+    // A remount, by a new key, shows it again.
+    await page.render(React.createElement(Toast, { key: 'again', message: 'Brief', duration: 0 }));
+    assert.equal(page.toasts().length, 1);
+  } finally {
+    await page.cleanup();
+  }
+});
+
+test('a ToastProvider hidden and shown again by Activity starts with its timers running', async () => {
+  const env = installDom();
+  const root = createRoot(document.querySelector('#root'));
+  let manager;
+  function CaptureManager() {
+    manager = useToast();
+    return null;
+  }
+  const render = (mode) => act(async () => root.render(React.createElement(React.Activity, { mode }, React.createElement(ToastProvider, null, React.createElement(CaptureManager)))));
+  try {
+    assert.ok(React.Activity, 'this React has Activity');
+    await render('visible');
+    await render('hidden');
+    // The teardown, which pauses the region, runs in a microtask.
+    await act(async () => { await Promise.resolve(); });
+    await render('visible');
+    const dismissed = [];
+    await act(async () => manager.add('After', { duration: 30, onDismiss: () => dismissed.push('After') }));
+    const toast = document.body.querySelector('.muxui-toast');
+    assert.equal(toast.hasAttribute('data-muxui-toast-paused-by-user'), false, 'the ring is not grey');
+    await wait(150);
+    assert.deepEqual(dismissed, ['After'], 'the toast times out');
+  } finally {
+    await act(async () => root.unmount());
+    env.restore();
+  }
+});

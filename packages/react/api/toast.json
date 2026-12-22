@@ -90,7 +90,7 @@
           "kind": "number"
         },
         "required": false,
-        "description": "How long the notification stays, in milliseconds: 5000 by default, and no limit for `danger`. 0 keeps it until it is dismissed or removed. Must be finite, not negative, and at most 2147483647. Changing it, or changing `variant` to or from `danger` without one, replaces the notification with a new one."
+        "description": "How long the notification stays, in milliseconds: 5000 by default, and no limit for `danger`. 0 keeps it until it is dismissed or removed. Must be finite, not negative, and at most 2147483647. Changing it, or changing `variant` to or from `danger` without one, replaces a shown notification with a new one; a dismissed one stays gone until the Toast is remounted."
       }
     },
     "eventDetails": {

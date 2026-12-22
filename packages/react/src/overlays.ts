@@ -1928,7 +1928,7 @@ const TOAST_PLACEMENTS = new Set(['top-start', 'top-end', 'bottom-start', 'botto
 function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, closingKeys: Set<string>) {
   let baseSnapshot: ToastRecord[] = [...queue.visibleToasts];
   let snapshot = baseSnapshot;
-  const retained = new Map<string, { record: ToastRecord; index: number; sequence: number }>();
+  const retained = new Map<string, ToastRecord>();
   const skipRetention = new Set<string>();
   const listeners = new Set<() => void>();
   let suppressRetention = false;
@@ -1949,13 +1949,21 @@ function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, clos
   };
   const visibleRecord = (key: string) => queue.visibleToasts.find((toast) => toast.key === key);
   const sameRecords = (first: ToastRecord[], second: ToastRecord[]) => first.length === second.length && first.every((record, index) => record === second[index]);
+  // An exiting toast keeps its place among its neighbours: it goes back in before the next toast that was below it and
+  // is still shown, else after the nearest one above it. An absolute index would drift as new toasts arrive at the
+  // front, and React would move a surviving toast's element to fit, which restarts its ring.
   const rebuild = () => {
-    const nextSnapshot = [...baseSnapshot];
-    [...retained.values()]
-      .sort((first, second) => first.index - second.index || first.sequence - second.sequence)
-      .forEach(({ record, index }) => {
-        nextSnapshot.splice(Math.min(index, nextSnapshot.length), 0, record);
-      });
+    const nextSnapshot: ToastRecord[] = [...baseSnapshot];
+    const placed = (key: string) => nextSnapshot.findIndex((record) => record.key === key);
+    for (let index = snapshot.length - 1; index >= 0; index -= 1) {
+      const record = retained.get(snapshot[index].key);
+      if (!record) continue;
+      const below = snapshot.slice(index + 1).map(({ key }) => placed(key)).find((at) => at >= 0);
+      const above = snapshot.slice(0, index).map(({ key }) => placed(key)).filter((at) => at >= 0).at(-1);
+      nextSnapshot.splice(below ?? (above === undefined ? nextSnapshot.length : above + 1), 0, record);
+    }
+    // A record retained before it reached the snapshot has no neighbours to keep: it goes last.
+    for (const record of retained.values()) if (!nextSnapshot.includes(record)) nextSnapshot.push(record);
     if (sameRecords(snapshot, nextSnapshot)) return;
     snapshot = nextSnapshot;
     listeners.forEach((listener) => listener());
@@ -1963,13 +1971,13 @@ function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, clos
   const onQueueChange = () => {
     const nextBase: ToastRecord[] = [...queue.visibleToasts];
     const nextKeys = new Set(nextBase.map((toast) => toast.key));
-    for (const [index, record] of baseSnapshot.entries()) {
+    for (const record of baseSnapshot) {
       if (nextKeys.has(record.key)) continue;
       // A visible record can leave the base snapshot because a newer toast
       // displaced it into RAC's private queue. Retain only records whose
       // queue-owned onClose callback marked an actual dismissal.
       if (suppressRetention || skipRetention.delete(record.key) || !closingKeys.delete(record.key)) continue;
-      retained.set(record.key, { record: { ...record, isExiting: true }, index, sequence: retained.size });
+      retained.set(record.key, { ...record, isExiting: true });
     }
     for (const key of nextKeys) retained.delete(key);
     baseSnapshot = nextBase;
@@ -1990,6 +1998,10 @@ function createAnimatedToastQueue(queue: UNSTABLE_ToastQueue<ToastContent>, clos
     },
     isRegionPaused() {
       return regionPaused;
+    },
+    // Teardown pauses the region before it clears the queue; a provider shown again (by Activity, say) starts unpaused.
+    resetRegionPaused() {
+      setRegionPaused(false);
     },
     add(content: ToastContent, options?: { timeout?: number; onClose?: () => void }) {
       return queue.add(content, options);
@@ -2193,6 +2205,9 @@ export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ ch
   const motionOriginRef = React.useRef<HTMLSpanElement>(null);
   const [layoutVersion, setLayoutVersion] = React.useState(0);
   React.useEffect(() => animatedQueue.subscribe(() => setLayoutVersion((version) => version + 1)), [animatedQueue]);
+  // React Aria registers the region as an F6 landmark only when its label changes, and the region has no node while it
+  // is empty, so a fixed label never registers. The region is named only while a toast shows, which it always has a node for.
+  const hasToasts = React.useSyncExternalStore(animatedQueue.subscribe, () => animatedQueue.visibleToasts.length > 0, () => false);
   // The element focused before focus entered the region, for focus restoration.
   const returnFocusRef = React.useRef<Element | null>(null);
   const trackRegionFocus = React.useCallback((node: HTMLDivElement | null) => {
@@ -2245,6 +2260,7 @@ export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ ch
   React.useEffect(() => {
     activeRef.current = true;
     teardownRequestedRef.current = false;
+    animatedQueue.resetRegionPaused();
     const generation = ++lifecycleRef.current;
     return () => {
       teardownRequestedRef.current = true;
@@ -2263,7 +2279,7 @@ export const ToastProvider: FC<ToastProviderProps> = function ToastProvider({ ch
     React.createElement('span', { ref: motionOriginRef, className: 'muxui-toast__motion-origin', hidden: true, 'aria-hidden': 'true' }),
     // The region reads the queue only through its subscribe, visibleToasts, add, close, pauseAll, resumeAll, and clear;
     // React Aria types it as the ToastQueue class, whose private members no other object has.
-    React.createElement(UNSTABLE_ToastRegion<ToastContent>, { ref: trackRegionFocus, queue: animatedQueue as unknown as UNSTABLE_ToastQueue<ToastContent>, className: classNames('muxui-toast__region', className), 'aria-label': labels.toastRegion, ...{ placement, 'data-muxui-placement': placement },
+    React.createElement(UNSTABLE_ToastRegion<ToastContent>, { ref: trackRegionFocus, queue: animatedQueue as unknown as UNSTABLE_ToastQueue<ToastContent>, className: classNames('muxui-toast__region', className), 'aria-label': hasToasts ? labels.toastRegion : undefined, ...{ placement, 'data-muxui-placement': placement },
       children: ({ toast }) => React.createElement(ToastView, { toast, queue: animatedQueue, placement, layoutVersion, originRef: motionOriginRef, returnFocusRef, onExitComplete: animatedQueue.commitClose }) }));
 };
 
@@ -2285,7 +2301,7 @@ export interface ToastOwnProps {
   title?: ReactNode;
   /** How the notification looks, by what happened: its tint, border and icon. A `danger` notification without a `duration` stays until it is dismissed. */
   variant?: 'neutral' | 'success' | 'warning' | 'danger';
-  /** How long the notification stays, in milliseconds: 5000 by default, and no limit for `danger`. 0 keeps it until it is dismissed or removed. Must be finite, not negative, and at most 2147483647. Changing it, or changing `variant` to or from `danger` without one, replaces the notification with a new one. */
+  /** How long the notification stays, in milliseconds: 5000 by default, and no limit for `danger`. 0 keeps it until it is dismissed or removed. Must be finite, not negative, and at most 2147483647. Changing it, or changing `variant` to or from `danger` without one, replaces a shown notification with a new one; a dismissed one stays gone until the Toast is remounted. */
   duration?: number;
   /** Reports the notification being dismissed, by a person or a timeout, at most once. An unmount does not call it. */
   onDismiss?: () => void;
@@ -2310,6 +2326,9 @@ export const Toast: FC<ToastProps> = function Toast({
   const { addDeclarative, dispose, refresh } = context;
   const contentRef = React.useRef<ToastContent | null>(null);
   const onDismissRef = React.useRef(onDismiss);
+  // Once dismissed, by a person or a timeout, this Toast stays gone until it is remounted: a prop change that would
+  // replace a live notification does not bring it back.
+  const dismissedRef = React.useRef(false);
   // Enqueue once; later renders update the same record in place, so inline
   // callbacks or JSX do not re-enqueue the toast or reset its timer.
   useIsomorphicLayoutEffect(() => {
@@ -2327,11 +2346,12 @@ export const Toast: FC<ToastProps> = function Toast({
     let dismissed = false;
     const content = contentRef.current;
     // The layout effect above has always filled the record by now.
-    if (!content) return undefined;
+    if (!content || dismissedRef.current) return undefined;
     const key = addDeclarative(content, {
       duration: normalizedDuration,
       onDismiss: () => {
         dismissed = true;
+        dismissedRef.current = true;
         onDismissRef.current?.();
       },
     });

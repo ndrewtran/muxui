@@ -24,6 +24,7 @@ Choose the variant from what happened. Each variant tints the toast, draws its b
 
 - Write the message as the result in one short sentence, such as Report exported.
 - Add a title only to say what the message is about, such as Export.
+- Say the outcome in the title or the message, such as Export failed. The status icon and the tint are not announced, so a screen reader hears only the words.
 
 ## Common mistake
 
@@ -37,11 +38,13 @@ Components that call useToast or mount Toast sit inside a ToastProvider, which r
 - `placement` is the viewport corner of the region: `top-start`, `top-end`, `bottom-start`, or `bottom-end`. It defaults to `top-end`.
 - `className` styles the region.
 
+While a toast shows, F6 moves focus to the notifications region, where Tab moves through each toast and its dismiss button.
+
 useToast returns a manager. Its add method takes a message and the options `title`, `variant`, `duration`, `onDismiss`, and `className`, enqueues a toast, and returns the toast's key. Its remove method closes the toast with that key, so keep the key when the application needs to close the toast itself. The Toast keys and removal example sets both provider props, keeps a pending export on its Button, and removes the finished result's toast by its key.
 
 ## Declarative toasts
 
-Mounting Toast enqueues one notification, and it is meant for a result that has already happened. While the same Toast remains mounted and how long it stays is unchanged, a later render that changes its message, title, variant, or className updates the visible toast in place: the content inside the toast that is already shown changes, and no new toast element appears. The update does not restart the timer or its ring and does not call `onDismiss`. Changing `duration`, or changing `variant` to or from `danger` without a `duration`, changes how long the toast stays, so it replaces the notification with a new one. The Toast updated in place example shows a second Save updating the first result, with the pending state on the Save Button instead of in a toast. Screen-reader announcement or re-announcement after an in-place Toast update is unverified. Applications must not rely on it for essential information.
+Mounting Toast enqueues one notification, and it is meant for a result that has already happened. While the same Toast remains mounted and how long it stays is unchanged, a later render that changes its message, title, variant, or className updates the visible toast in place: the content inside the toast that is already shown changes, and no new toast element appears. The update does not restart the timer or its ring and does not call `onDismiss`. Changing `duration`, or changing `variant` to or from `danger` without a `duration`, changes how long the toast stays, so it replaces the notification with a new one. A Toast that was dismissed, or that timed out, stays gone through any prop change; only remounting it, or changing its `key`, shows it again. The Toast updated in place example shows a second Save updating the first result, with the pending state on the Save Button instead of in a toast. Screen-reader announcement or re-announcement after an in-place Toast update is unverified. Applications must not rely on it for essential information.
 
 ## Timing
 

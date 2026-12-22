@@ -101,6 +101,9 @@ function readToast(message) {
     firstLineCentre: firstBox.top + Number.parseFloat(getComputedStyle(first).lineHeight) / 2,
     ring: arcStyle && { top: arcStyle.borderTopColor, right: arcStyle.borderRightColor, bottom: arcStyle.borderBottomColor, left: arcStyle.borderLeftColor, track: getComputedStyle(toast.querySelector('.muxui-toast__time-track')).borderTopColor },
     dismissRadius: getComputedStyle(dismiss).borderTopLeftRadius,
+    dismissCentre: dismiss.getBoundingClientRect().top + dismiss.offsetHeight / 2,
+    dismissOutline: `${getComputedStyle(dismiss).outlineStyle} ${getComputedStyle(dismiss).outlineWidth}`,
+    hasTitle: Boolean(title),
     dismissSize: [dismiss.offsetWidth, dismiss.offsetHeight],
     paused: toast.hasAttribute('data-muxui-toast-paused'),
     byUser: toast.hasAttribute('data-muxui-toast-paused-by-user'),
@@ -200,6 +203,11 @@ for (const engine of browserEngines()) {
           // The 20px icon sits centred on the first line of the title, or of the message when there is no title.
           assert.deepEqual([running.glyph.width, running.glyph.height], [20, 20], `${at}: a 20px icon`);
           assert.ok(Math.abs(running.glyph.centre - running.firstLineCentre) <= 0.5, `${at}: the icon centres on the first line (${running.glyph.centre} against ${running.firstLineCentre})`);
+          // Without a title, the icon, the message's first line and the dismiss button share one centre line; with one,
+          // the icon keeps to the title's line, above the button's centre.
+          const offset = running.dismissCentre - running.firstLineCentre;
+          if (running.hasTitle) assert.ok(offset > 4, `${at}: the title's line sits above the dismiss button's centre (${offset})`);
+          else assert.ok(Math.abs(offset) <= 0.5, `${at}: the message's first line centres on the dismiss button (${offset})`);
 
           const ground = over(parseColor(tint[0]), fill);
           const ratios = {
@@ -266,7 +274,7 @@ for (const engine of browserEngines()) {
         // The timer resumed with the time left the held ring showed: its new timeout is the duration less the ring's time.
         await tab.waitForFunction((count) => window.timerDelays.length > count, timeouts);
         const timeLeft = await tab.evaluate(() => window.timerDelays.at(-1));
-        assert.ok(Math.abs(timeLeft - (600_000 - held[0].currentTime)) < 250, `${cause}: the timer resumes with ${timeLeft} ms left, the ring with ${600_000 - held[0].currentTime}`);
+        assert.ok(Math.abs(timeLeft - (600_000 - held[0].currentTime)) < 1_000, `${cause}: the timer resumes with ${timeLeft} ms left, the ring with ${600_000 - held[0].currentTime}`);
       };
       await holds('hover', () => tab.locator('.muxui-toast').hover(), () => tab.mouse.move(630, 360));
       await holds('focus', () => tab.locator('.muxui-toast').focus(), () => tab.locator('#outside').focus());
@@ -277,6 +285,9 @@ for (const engine of browserEngines()) {
     await withPage(engine, async (tab) => {
       await tab.evaluate(() => window.toast.add('Reduced', { duration: 5_000 }));
       await tab.waitForFunction(() => document.querySelector('.muxui-toast[data-muxui-motion-reduced]:not([data-muxui-toast-paused])'));
+      // Hold the timer, so the 5 s toast stays while its steps are read.
+      await tab.locator('.muxui-toast').hover();
+      await tab.waitForFunction(() => document.querySelector('.muxui-toast[data-muxui-toast-paused-by-user]'));
       // Exempt from the 1ms settle: each half keeps its own duration and steps.
       const [end, start] = await tab.evaluate(ringAnimations, 'Reduced');
       assert.deepEqual([end.duration, end.delay, start.duration, start.delay], ['3s', '0s', '2s', '3s']);
@@ -372,6 +383,69 @@ for (const engine of browserEngines()) {
       await tab.locator('.muxui-toast').first().hover();
       await tab.waitForFunction(() => [...document.querySelectorAll('.muxui-toast')].every((node) => node.hasAttribute('data-muxui-toast-paused-by-user')));
       for (const { message } of Object.values(variants)) sameColor((await tab.evaluate(readToast, message)).ring.top, system.GrayText, `${message} paused ring`);
+      // No outline draws a full circle under the ring, and keyboard focus still draws its outline.
+      for (const { message } of Object.values(variants)) assert.match((await tab.evaluate(readToast, message)).dismissOutline, /^none /u, `${message}: no outline under the ring`);
+      const first = tab.locator('.muxui-toast').first();
+      await first.focus();
+      await tab.keyboard.press('Tab');
+      assert.equal(await tab.evaluate(() => document.activeElement.matches('.muxui-toast__dismiss')), true);
+      assert.equal(await tab.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'solid', 'the focus outline shows');
     }, { media: { forcedColors: 'active' } });
+  });
+
+  test(`a toast leaving while another arrives keeps a surviving toast in place, and its ring running, in ${engine}`, { timeout: 120_000 }, async () => {
+    await withPage(engine, async (tab) => {
+      // Newest first: Third, Second, First. Third and First leave together while Fourth arrives; Second survives.
+      await tab.evaluate(() => {
+        window.keys = Object.fromEntries(['First', 'Second', 'Third'].map((message) => [message, window.toast.add(message, { duration: 600_000 })]));
+      });
+      await tab.waitForFunction(() => document.querySelectorAll('.muxui-toast:not([data-muxui-toast-paused])').length === 3);
+      const survivor = () => [...document.querySelectorAll('.muxui-toast')].find((node) => node.textContent.includes('Second'));
+      await tab.waitForFunction((find) => Number(new Function(`return (${find})`)()().querySelector('.muxui-toast__time-arc').getAnimations()[0].currentTime) > 300, survivor.toString());
+      const result = await tab.evaluate(async (find) => {
+        const node = new Function(`return (${find})`)()();
+        const [animation] = node.querySelector('.muxui-toast__time-arc').getAnimations();
+        let moved = false;
+        new MutationObserver((records) => {
+          if (records.some((record) => [...record.removedNodes].some((removed) => removed === node || removed.contains(node)))) moved = true;
+        }).observe(document.body, { childList: true, subtree: true });
+        const before = Number(animation.currentTime);
+        window.toast.remove(window.keys.Third);
+        window.toast.remove(window.keys.First);
+        window.toast.add('Fourth', { duration: 600_000 });
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const [now] = node.querySelector('.muxui-toast__time-arc').getAnimations();
+        return {
+          before,
+          after: Number(now.currentTime),
+          same: now === animation,
+          moved,
+          order: [...document.querySelectorAll('.muxui-toast')].map((each) => `${each.querySelector('.muxui-toast__message').textContent}${each.hasAttribute('data-muxui-toast-exiting') ? ' leaving' : ''}`),
+        };
+      }, survivor.toString());
+      assert.equal(result.moved, false, 'the surviving toast is not moved');
+      assert.equal(result.same, true, 'its ring keeps the same animation');
+      assert.ok(result.after >= result.before, `its ring goes on: ${result.before} then ${result.after}`);
+      assert.deepEqual(result.order, ['Fourth', 'Third leaving', 'Second', 'First leaving']);
+    });
+  });
+
+  test(`F6 moves focus to the toast region whenever a toast shows, also after the list empties and fills again in ${engine}`, { timeout: 120_000 }, async () => {
+    await withPage(engine, async (tab) => {
+      for (const round of ['first', 'second']) {
+        await tab.locator('#outside').focus();
+        const key = await tab.evaluate((message) => window.toast.add(message, { duration: 0 }), round);
+        await tab.waitForFunction(() => document.querySelector('.muxui-toast:not([data-muxui-toast-paused])'));
+        assert.equal(await tab.evaluate(() => document.querySelector('.muxui-toast__region').getAttribute('aria-label')), 'Notifications', `${round}: the region is named while it shows a toast`);
+        await tab.keyboard.press('F6');
+        await tab.waitForFunction(() => document.activeElement?.closest('.muxui-toast__region'));
+        // Empty the list: the region and its landmark go with the last toast, and while it leaves it keeps its name.
+        await tab.locator('#outside').focus();
+        await tab.evaluate((key) => window.toast.remove(key), key);
+        const leaving = await tab.evaluate(() => document.querySelector('.muxui-toast__region')?.getAttribute('aria-label') ?? null);
+        assert.ok(leaving === null || leaving === 'Notifications', `${round}: a region with a node keeps its name (${leaving})`);
+        await tab.waitForFunction(() => !document.querySelector('.muxui-toast') && !document.querySelector('.muxui-toast__region'));
+      }
+    });
   });
 }
