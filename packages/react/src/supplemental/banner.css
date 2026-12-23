@@ -227,8 +227,9 @@
   gap: var(--muxui-semantic-layout-group-gap);
 }
 
-/* A dismiss Button alone lies out in the group's place, so an application that hides it leaves no empty group and no gap. */
-.muxui-banner__body > .muxui-banner__actions:has(> .muxui-banner__dismiss-action:only-child) {
+/* A dismiss Button alone lies out in the group's place, so an application that hides it leaves no empty group and no gap. On a page
+   Banner only: inline, the group is what puts the actions under the text. */
+.muxui-banner:not([data-muxui-placement='inline']) > .muxui-banner__body > .muxui-banner__actions:has(> .muxui-banner__dismiss-action:only-child) {
   display: contents;
 }
 
