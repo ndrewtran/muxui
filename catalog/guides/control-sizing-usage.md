@@ -22,10 +22,12 @@ and errors are outside the target.
 
 `xs` is for dense rows of secondary actions, not for a main action. ColorModeToggle
 and `Menu.Trigger` take it too, since they are drawn as those buttons, and so
-does a Link given Button's class and size attribute. 24px is the minimum target
-size in WCAG 2.2 AA (2.5.8). Leave at least 4px between neighbours, because the
-focus ring reaches 4px past the button. ToggleButton, fields and choice controls
-have no `xs` size.
+does a Link styled as a Button, with Button's class and size attribute. Put the
+Link's text in a `muxui-button__label` span, as Button does, so that a
+one-character Link is still 24px wide. 24px is the minimum target size in WCAG
+2.2 AA (2.5.8). Leave at least 4px between neighbours, because the focus ring
+reaches 4px past the button. ToggleButton, fields and choice controls have no
+`xs` size.
 
 Use `min-block-size`, coordinated typography, padding, and icons. Text-bearing
 controls may grow when text is enlarged, including at 200% zoom. Icon-only
