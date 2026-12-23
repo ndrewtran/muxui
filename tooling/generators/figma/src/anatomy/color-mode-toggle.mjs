@@ -39,6 +39,7 @@ export default {
       'Animated draws a sun that morphs into a moon in SVG; the record draws its glyph frame only, since its circles and mask are not record parts.',
       'Icon is a ghost IconButton showing a Lucide sun or moon instance by mode.',
       'The fixture is not persisted, so the toggle never writes the document\'s colour mode.',
+      'React leads: the xs size is new, so Size leaves it out until the sync job draws it (#627).',
     ],
   }],
 };
