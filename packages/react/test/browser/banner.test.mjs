@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
@@ -6,7 +8,7 @@ import { Button } from '../../src/button.ts';
 import { Link } from '../../src/components.ts';
 import { Banner } from '../../src/supplemental/banner.ts';
 import { contrastRatio, over } from '../support/contrast.mjs';
-import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, packageRoot, pageShell, startServer } from './harness.mjs';
 
 // Custom colours across the range: violet and sky blue, a light yellow, the grey where white and black text meet, and the extremes.
 const customColors = ['#6d28d9', '#0ea5e9', '#fde047', '#767676', '#000000', '#ffffff'];
@@ -23,7 +25,7 @@ function tree(h, { Banner, Button, Link }, customColors) {
     ...props,
   }, 'The site is read-only on Saturday.');
   const cases = [];
-  for (const emphasis of ['subtle', 'solid']) {
+  for (const emphasis of ['subtle', 'solid', 'striped']) {
     for (const tone of ['neutral', 'brand', 'success', 'warning', 'danger']) cases.push(banner(`${emphasis}-${tone}`, { tone, emphasis }));
     customColors.forEach((customColor, index) => cases.push(banner(`${emphasis}-custom-${index}`, { customColor, emphasis })));
   }
@@ -55,8 +57,20 @@ const page = pageShell({
   entry: '/banner-entry.mjs',
 });
 
-/** Runs in the page: the colours a Banner and one of its controls show, as computed strings. */
+/**
+ * Runs in the page: the colours a Banner and one of its controls show, as computed strings. A striped Banner's mixes and relative
+ * colours compute to oklab() and oklch(), which the page's own canvas turns into the sRGB pixels the engine paints.
+ */
 function readColors({ id, control }) {
+  const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const painted = (color) => {
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+  };
+  const srgb = (value) => value.replace(/okl(?:ab|ch)\([^)]*\)/gu, painted);
   const root = document.getElementById(id);
   const style = getComputedStyle(root);
   const out = { background: style.backgroundColor, tint: style.backgroundImage, text: style.color, icon: getComputedStyle(root.querySelector('.muxui-banner__icon')).color };
@@ -65,8 +79,12 @@ function readColors({ id, control }) {
     const own = getComputedStyle(node);
     Object.assign(out, { fill: own.backgroundColor, label: own.color, shadow: own.boxShadow, line: `${own.textDecorationLine} ${own.textDecorationThickness}`, outline: `${own.outlineWidth} ${own.outlineColor}` });
   }
-  return out;
+  return Object.fromEntries(Object.entries(out).map(([name, value]) => [name, srgb(value)]));
 }
+
+// The condition of the stylesheet's fallback for an engine without relative colours, and one that every engine takes as missing.
+const fallbackCondition = '@supports not (color: oklch(from red 0.38 min(c, 0.13) h))';
+const forcedFallback = '@supports not (color: missing(red))';
 
 /** A computed colour as channels: rgb(), rgba(), or color(srgb ...). */
 function parseColor(value) {
@@ -86,6 +104,15 @@ const groundOf = ({ background, tint }) => {
   const base = parseColor(background);
   assert.equal(base.a, 1, 'the ground is opaque');
   return layer ? over(layer, base) : base;
+};
+
+/** Every colour behind a Banner's text: a striped Banner's ground and its stripe, or any other's one ground. */
+const groundsOf = (read, striped) => {
+  if (!striped) return [groundOf(read)];
+  const ground = parseColor(read.background);
+  const stripe = colorsIn(read.tint)[0];
+  assert.deepEqual([ground.a, stripe.a], [1, 1], 'the ground and the stripe are opaque');
+  return [ground, stripe];
 };
 
 const round = (value) => Math.round(value * 100) / 100;
@@ -121,22 +148,39 @@ for (const engine of browserEngines()) {
 
       const ids = await tab.evaluate(() => [...document.querySelectorAll('.muxui-banner:not(#alert, [data-muxui-placement="inline"])')].map((node) => node.id));
       const failures = [];
-      const lowest = { text: Infinity, icon: Infinity, control: {}, ring: Infinity };
+      // The lowest contrast of each part, for the emphases that lay one colour behind it and for striped, with where it is.
+      const lowest = { plain: {}, striped: {} };
+      const keep = (id, part, ratio, where) => {
+        const parts = lowest[id.startsWith('striped-') ? 'striped' : 'plain'];
+        if (!(ratio >= parts[part]?.ratio)) parts[part] = { ratio, where };
+      };
       const check = (label, ratio, need) => {
         if (ratio < need) failures.push(`${label}: ${round(ratio)}:1, needs ${need}:1`);
       };
+      const lightStriped = {};
       for (const scheme of ['light', 'dark']) {
         await tab.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
         for (const id of ids) {
           const at = `${scheme} ${id}`;
           const base = await tab.evaluate(readColors, { id });
-          const ground = groundOf(base);
-          const text = contrastRatio(parseColor(base.text), ground);
-          const icon = contrastRatio(parseColor(base.icon), ground);
+          const striped = id.startsWith('striped-');
+          const grounds = groundsOf(base, striped);
+          // The least contrast over every colour behind it; `colorOn` gives the colour itself, or what it shows over that ground.
+          const least = (color, colorOn = (ground) => ground) => Math.min(...grounds.map((ground) => contrastRatio(color, colorOn(ground))));
+          if (striped) {
+            assert.match(base.tint, /^linear-gradient\(135deg, /u, `${at}: it has stripes and no tint layer`);
+            assert.equal(base.tint.match(/gradient/gu).length, 1, `${at}: the stripes are the only layer`);
+            assert.notDeepEqual(grounds[1], grounds[0], `${at}: the stripe shows on the ground`);
+            // The ground, the stripe, the text and the icon.
+            if (scheme === 'light') lightStriped[id] = base;
+            else assert.deepEqual(base, lightStriped[id], `${id}: the same in light and dark`);
+          }
+          const text = least(parseColor(base.text));
+          const icon = least(parseColor(base.icon));
           check(`${at} message`, text, 4.5);
           check(`${at} icon`, icon, 3);
-          lowest.text = Math.min(lowest.text, text);
-          lowest.icon = Math.min(lowest.icon, icon);
+          keep(id, 'message', text, at);
+          keep(id, 'icon', icon, at);
           for (const { name, selector, need } of controls) {
             const locator = tab.locator(`#${id} ${selector}`);
             await locator.scrollIntoViewIfNeeded();
@@ -154,9 +198,9 @@ for (const engine of browserEngines()) {
             assert.notDeepEqual(states.hover, states.rest, `${at} ${name}: hover shows`);
             assert.notDeepEqual(states.pressed, states.hover, `${at} ${name}: press shows`);
             for (const [state, colors] of Object.entries(states)) {
-              const ratio = contrastRatio(parseColor(colors.label), over(parseColor(colors.fill), ground));
+              const ratio = least(parseColor(colors.label), (ground) => over(parseColor(colors.fill), ground));
               check(`${at} ${name} ${state}`, ratio, need);
-              lowest.control[name] = Math.min(lowest.control[name] ?? Infinity, ratio);
+              keep(id, name, ratio, `${at} ${state}`);
             }
             // The keyboard ring: a gap of the ground, then the foreground ring, which must stand apart from the Banner.
             // Focus from the keyboard: back one stop and forward again. WebKit's Tab skips buttons and links, and a key press there
@@ -173,9 +217,9 @@ for (const engine of browserEngines()) {
             const focused = await tab.evaluate(readColors, { id, control: selector });
             const ring = colorsIn(focused.shadow).at(-1);
             assert.ok(ring, `${at} ${name}: a focus ring shows (${focused.shadow})`);
-            const ringRatio = contrastRatio(ring, ground);
+            const ringRatio = least(ring);
             check(`${at} ${name} focus ring`, ringRatio, 3);
-            lowest.ring = Math.min(lowest.ring, ringRatio);
+            keep(id, 'ring', ringRatio, `${at} ${name}`);
             await tab.evaluate(() => document.activeElement.blur());
           }
         }
@@ -235,6 +279,26 @@ for (const engine of browserEngines()) {
           assert.ok(colorsIn(read.shadow).some(({ a }) => a > 0), `${at}: the Button is raised (${read.shadow})`);
         }
       }
+      // The engine draws a striped custom colour from the colour itself, not as the solid fill it falls back to.
+      assert.ok(await tab.evaluate(() => CSS.supports('color', 'oklch(from red 0.38 min(c, 0.13) h)')), 'the engine has relative colours');
+      const [stripedCustom, solidCustom] = await Promise.all(['striped-custom-0', 'solid-custom-0'].map((id) => tab.evaluate(readColors, { id })));
+      assert.notEqual(stripedCustom.background, solidCustom.background, 'a striped custom colour is not its solid fill');
+      assert.notEqual(stripedCustom.text, solidCustom.text, 'its text is a tint of the colour, not white or black');
+      // Without relative colours it is the solid fill with its white or black text and icon, and no stripes: the stylesheet again,
+      // with its fallback's condition made true.
+      const styles = await readFile(resolve(packageRoot, 'generated/styles.css'), 'utf8');
+      assert.equal(styles.split(fallbackCondition).length, 2, 'the stylesheet has the fallback');
+      const plain = await browser.newPage();
+      await plain.route('**/generated/styles.css', (route) => route.fulfill({ contentType: 'text/css', body: styles.replace(fallbackCondition, forcedFallback) }));
+      await plain.goto(`${server.url}/banner.html`, { waitUntil: 'load' });
+      await plain.waitForFunction(() => document.documentElement.dataset.ready === 'true');
+      for (const index of customColors.keys()) {
+        const { tint, ...drawn } = await plain.evaluate(readColors, { id: `striped-custom-${index}` });
+        const { tint: _tint, ...solid } = await plain.evaluate(readColors, { id: `solid-custom-${index}` });
+        assert.deepEqual(drawn, solid, `${customColors[index]}: it draws as solid`);
+        assert.ok(colorsIn(tint).every(({ a }) => a === 0), `${customColors[index]}: it has no stripes (${tint})`);
+      }
+      await plain.close();
       // A subtle neutral Banner, page and inline, is the subtle surface itself in both schemes: the translucent surface over the
       // opaque page colour, with no other tint.
       for (const scheme of ['light', 'dark']) {
@@ -258,7 +322,7 @@ for (const engine of browserEngines()) {
         t.diagnostic(`${scheme} inline neutral: Button fill ${round(contrastRatio(parseColor(neutral.fill), ground))}:1, edge ${round(contrastRatio(parseColor(neutral.edge), ground))}:1 on the ground`);
       }
       t.diagnostic(`lowest inline:${Object.entries(lowestInline).map(([name, ratio]) => `${name} ${round(ratio)}`).join(', ')}`);
-      t.diagnostic(`lowest: message ${round(lowest.text)}, icon ${round(lowest.icon)}, ${Object.entries(lowest.control).map(([name, ratio]) => `${name} ${round(ratio)}`).join(', ')}, ring ${round(lowest.ring)}`);
+      for (const [group, parts] of Object.entries(lowest)) t.diagnostic(`lowest ${group}: ${Object.entries(parts).map(([part, { ratio, where }]) => `${part} ${round(ratio)} (${where})`).join(', ')}`);
       assert.deepEqual(failures, [], failures.join('\n'));
 
       // Forced colours, still under reduced motion so no colour is caught mid-transition: a CanvasText boundary on Canvas, no tint, and
@@ -267,14 +331,19 @@ for (const engine of browserEngines()) {
         await tab.emulateMedia({ forcedColors: 'active' });
         const forced = await tab.evaluate(() => {
           const system = getComputedStyle(document.getElementById('system'));
-          const root = getComputedStyle(document.getElementById('solid-danger'));
-          const action = getComputedStyle(document.querySelector('#solid-danger .muxui-banner__action'));
-          return { canvasText: system.color, buttonText: system.borderTopColor, border: [root.borderTopStyle, root.borderTopWidth, root.borderTopColor], image: root.backgroundImage, text: root.color, action: action.color };
+          const read = (id) => {
+            const root = getComputedStyle(document.getElementById(id));
+            const action = getComputedStyle(document.querySelector(`#${id} .muxui-banner__action`));
+            return { id, border: [root.borderTopStyle, root.borderTopWidth, root.borderTopColor], image: root.backgroundImage, text: root.color, action: action.color };
+          };
+          return { canvasText: system.color, buttonText: system.borderTopColor, banners: ['solid-danger', 'striped-danger', 'striped-custom-0'].map(read) };
         });
-        assert.deepEqual(forced.border, ['solid', '1px', forced.canvasText]);
-        assert.equal(forced.image, 'none');
-        assert.equal(forced.text, forced.canvasText);
-        assert.equal(forced.action, forced.buttonText);
+        for (const { id, border, image, text, action } of forced.banners) {
+          assert.deepEqual(border, ['solid', '1px', forced.canvasText], id);
+          assert.equal(image, 'none', `${id}: no tint and no stripes`);
+          assert.equal(text, forced.canvasText, id);
+          assert.equal(action, forced.buttonText, id);
+        }
         // Inline: a CanvasText edge all the way round.
         const edges = await tab.evaluate(() => {
           const style = getComputedStyle(document.getElementById('inline-danger'));

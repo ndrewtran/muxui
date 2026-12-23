@@ -81,6 +81,28 @@ test('a theme stylesheet declares the radii and weight a document changes, with 
   }
 });
 
+test("a striped Banner's neutral and brand colours follow a compiled theme's palette, the same in light and dark", () => {
+  const { body } = compileThemeStylesheet(moss, { source });
+  for (const tone of ['neutral', 'brand']) {
+    for (const [role, step] of [['deep', 90], ['deepest', 100], ['foreground', 20], ['icon', 30]]) {
+      const { value } = moss.overrides[`reference.color.${tone}-${step}`];
+      assert.notEqual(value, source.tokens[`reference.color.${tone}-${step}`].value, 'the theme has a palette of its own');
+      for (const block of blocks(body)) assert.match(block, new RegExp(`^ +--muxui-component-banner-striped-${tone}-${role}: ${value};$`, 'mu'));
+    }
+  }
+});
+
+test("a striped brand Banner follows a document that recolours only the semantic brand ramp, per scheme", () => {
+  // The ramp inverts in dark, so each scheme's document writes the same four shades at that scheme's steps.
+  const shades = { deep: '#7a1f52', deepest: '#5a143b', foreground: '#f3c1dc', icon: '#e795c0' };
+  for (const [scheme, steps] of [['light', { deep: 90, deepest: 100, foreground: 20, icon: 30 }], ['dark', { deep: 10, deepest: 5, foreground: 80, icon: 70 }]]) {
+    const document = themeDocument('example-plum', Object.fromEntries(Object.entries(steps).map(([role, step]) => [`semantic.color.color-${step}`, { type: 'color', unit: 'hex', value: shades[role] }])));
+    document.modes.colorScheme = [scheme];
+    const { tokens } = compileThemeAuthoringDocument(document, { source, modes: { colorScheme: scheme } });
+    for (const [role, value] of Object.entries(shades)) assert.equal(tokens[`component.banner.striped-brand-${role}`].value, value, `${scheme} ${role}`);
+  }
+});
+
 test('a document without Scale inputs declares only what it changes and what reads it', () => {
   const ring = themeDocument('example-ring', { 'semantic.focus.neutral-ring': { type: 'color', unit: 'hex', value: '#5b3fa8' } });
   const { body, tokenIds } = compileThemeStylesheet(ring, { source });

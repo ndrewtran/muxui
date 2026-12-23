@@ -88,16 +88,17 @@
         "required": false,
         "enum": [
           "subtle",
-          "solid"
+          "solid",
+          "striped"
         ],
-        "description": "A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only."
+        "description": "A tint of the colour over the surface, the colour as a solid fill, or a deep shade of it with diagonal stripes. Inline is subtle only."
       },
       "customColor": {
         "type": {
           "kind": "string"
         },
         "required": false,
-        "description": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever\ncontrasts more. A colour that cannot be read or is not opaque falls back to the tone. Page only."
+        "description": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Subtle keeps the default text colour on a tint of it, solid\nhas white or black text and controls, whichever contrasts more, and striped a light tint of the colour itself, or\ndraws as solid in a browser without relative colours. A colour that cannot be read or is not opaque falls back to the tone.\nPage only."
       },
       "align": {
         "type": {
@@ -273,10 +274,14 @@
             {
               "kind": "literal",
               "value": "solid"
+            },
+            {
+              "kind": "literal",
+              "value": "striped"
             }
           ]
         },
-        "description": "How strongly a Banner is coloured: a tint of its tone over the surface, or the tone's solid fill."
+        "description": "How strongly a Banner is coloured: a tint of its tone over the surface, the tone's solid fill, or a deep shade of the tone with diagonal stripes."
       },
       "BannerLink": {
         "type": {

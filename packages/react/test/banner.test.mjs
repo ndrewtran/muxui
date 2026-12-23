@@ -37,14 +37,14 @@ test('Banner is a region named by its label, then its title, then Notice, and an
 
 test('Banner validates its options and takes at most two actions', () => {
   assert.throws(() => renderToString(h(Banner, { tone: 'info' }, 'x')), /Banner tone must be one of: neutral, brand, success, warning, danger\./u);
-  assert.throws(() => renderToString(h(Banner, { emphasis: 'bold' }, 'x')), /Banner emphasis must be one of: subtle, solid\./u);
+  assert.throws(() => renderToString(h(Banner, { emphasis: 'bold' }, 'x')), /Banner emphasis must be one of: subtle, solid, striped\./u);
   assert.throws(() => renderToString(h(Banner, { align: 'end' }, 'x')), /Banner align must be one of: start, center\./u);
   assert.throws(() => renderToString(h(Banner, { actions: [...actions, { id: 'three', label: 'Three', onAction: () => {} }] }, 'x')), /Banner takes at most two actions\./u);
   assert.throws(() => renderToString(h(Banner, { actions: h('button') }, 'x')), /A page Banner takes its actions as a list\./u);
   assert.throws(() => renderToString(h(Banner, { placement: 'top' }, 'x')), /Banner placement must be one of: page, inline\./u);
   // Inline is subtle, at the start, in the page's colours and unnamed; an untyped caller's page-only option is an error, not dropped.
   const inline = (props) => () => renderToString(h(Banner, { placement: 'inline', ...props }, 'x'));
-  assert.throws(inline({ emphasis: 'solid' }), /An inline Banner is subtle only\./u);
+  for (const emphasis of ['solid', 'striped']) assert.throws(inline({ emphasis }), /An inline Banner is subtle only\./u, emphasis);
   assert.throws(inline({ align: 'center' }), /An inline Banner aligns to the start only\./u);
   for (const props of [{ customColor: '#6d28d9' }, { link: { label: 'Status', href: '/status' } }, { label: 'Notice' }, { alert: true }]) {
     assert.throws(inline(props), /An inline Banner takes no customColor, link, label or alert/u, JSON.stringify(props));

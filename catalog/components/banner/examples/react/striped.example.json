@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:banner-striped-react",
+  "kind": "example",
+  "name": "Striped React Banner",
+  "summary": "Say that the whole site is read-only for now in a striped Banner with a title, an icon and a link.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:banner#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 3
+  },
+  "complexity": "minimal",
+  "prerequisites": [],
+  "source": "catalog/components/banner/examples/react/striped.tsx"
+}

@@ -13032,6 +13032,186 @@
         "color": "#00000000",
         "weight": 0.2
       }
+    },
+    "component.banner.striped-neutral-deep": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Lighter of the two deep shades a striped neutral Banner mixes for its ground and its stripes; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.neutral-default-90"
+    },
+    "component.banner.striped-neutral-deepest": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Darker of the two deep shades a striped neutral Banner mixes for its ground and its stripes; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.neutral-default-100"
+    },
+    "component.banner.striped-neutral-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Text, and the colour the controls draw, on a striped neutral Banner; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.neutral-default-20"
+    },
+    "component.banner.striped-neutral-icon": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Icon on a striped neutral Banner; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.neutral-default-30"
+    },
+    "component.banner.striped-brand-deep": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Lighter of the two deep shades a striped brand Banner mixes for its ground and its stripes; the brand ramp inverts in dark, so each scheme takes the step that is this shade there.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.color-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.color-10"
+        }
+      }
+    },
+    "component.banner.striped-brand-deepest": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Darker of the two deep shades a striped brand Banner mixes for its ground and its stripes; the brand ramp inverts in dark, so each scheme takes the step that is this shade there.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.color-100",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.color-5"
+        }
+      }
+    },
+    "component.banner.striped-brand-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Text, and the colour the controls draw, on a striped brand Banner; the brand ramp inverts in dark, so each scheme takes the step that is this shade there.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.color-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.color-80"
+        }
+      }
+    },
+    "component.banner.striped-brand-icon": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Icon on a striped brand Banner; the brand ramp inverts in dark, so each scheme takes the step that is this shade there.",
+      "overridePolicy": "theme",
+      "alias": "semantic.color.color-30",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.color-70"
+        }
+      }
+    },
+    "component.banner.striped-success-deep": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Lighter of the two deep shades a striped success Banner mixes for its ground and its stripes; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.success-90"
+    },
+    "component.banner.striped-success-deepest": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Darker of the two deep shades a striped success Banner mixes for its ground and its stripes; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.success-100"
+    },
+    "component.banner.striped-success-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Text, and the colour the controls draw, on a striped success Banner; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.success-20"
+    },
+    "component.banner.striped-success-icon": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Icon on a striped success Banner; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.success-30"
+    },
+    "component.banner.striped-warning-deep": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Lighter of the two deep shades a striped warning Banner mixes for its ground and its stripes; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.warning-90"
+    },
+    "component.banner.striped-warning-deepest": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Darker of the two deep shades a striped warning Banner mixes for its ground and its stripes; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.warning-100"
+    },
+    "component.banner.striped-warning-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Text, and the colour the controls draw, on a striped warning Banner; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.warning-20"
+    },
+    "component.banner.striped-warning-icon": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Icon on a striped warning Banner; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.warning-30"
+    },
+    "component.banner.striped-danger-deep": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Lighter of the two deep shades a striped danger Banner mixes for its ground and its stripes; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.error-90"
+    },
+    "component.banner.striped-danger-deepest": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Darker of the two deep shades a striped danger Banner mixes for its ground and its stripes; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.error-100"
+    },
+    "component.banner.striped-danger-foreground": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Text, and the colour the controls draw, on a striped danger Banner; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.error-20"
+    },
+    "component.banner.striped-danger-icon": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Icon on a striped danger Banner; the same in light and dark.",
+      "overridePolicy": "theme",
+      "alias": "reference.color.error-30"
     }
   }
 }

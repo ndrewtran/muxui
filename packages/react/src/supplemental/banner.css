@@ -1,5 +1,6 @@
 /* Banner: a notice, across the top of the page or inline in the content. Each tone sets two colours, the ground and the foreground, and the tint a subtle Banner lays over
    the surface; a subtle neutral Banner has no tint and is grounded on the subtle surface instead, the theme's own panel colour.
+   A striped Banner lays diagonal stripes, a third colour, over its ground instead of a tint.
    The text, the icon, the Link, the action Buttons and every focus ring draw only those two colours, so each keeps the message's
    own contrast at rest, hover and press. Only the dismiss icon, which needs 3:1 rather than 4.5:1, sits on a fill mixed from the
    foreground. An inline Banner is subtle only, so its own controls draw the page's colours on its ground. */
@@ -109,6 +110,72 @@
 .muxui-banner[data-muxui-emphasis='solid'][data-muxui-tone='custom'] {
   --muxui-banner-ground: var(--muxui-banner-custom);
   --muxui-banner-foreground: var(--muxui-banner-custom-foreground);
+}
+
+/* Striped: a deep shade of the tone, the same in light and dark. The ground and the stripe are one mix of the palette's two
+   deepest steps, 30% and 55% of the way to the deepest. */
+.muxui-banner[data-muxui-emphasis='striped'] {
+  --muxui-banner-deep: var(--muxui-component-banner-striped-neutral-deep);
+  --muxui-banner-deepest: var(--muxui-component-banner-striped-neutral-deepest);
+  --muxui-banner-ground: color-mix(in oklab, var(--muxui-banner-deep), var(--muxui-banner-deepest) 30%);
+  --muxui-banner-stripe: color-mix(in oklab, var(--muxui-banner-deep), var(--muxui-banner-deepest) 55%);
+  --muxui-banner-foreground: var(--muxui-component-banner-striped-neutral-foreground);
+  --muxui-banner-icon: var(--muxui-component-banner-striped-neutral-icon);
+}
+
+.muxui-banner[data-muxui-emphasis='striped'][data-muxui-tone='brand'] {
+  --muxui-banner-deep: var(--muxui-component-banner-striped-brand-deep);
+  --muxui-banner-deepest: var(--muxui-component-banner-striped-brand-deepest);
+  --muxui-banner-foreground: var(--muxui-component-banner-striped-brand-foreground);
+  --muxui-banner-icon: var(--muxui-component-banner-striped-brand-icon);
+}
+
+.muxui-banner[data-muxui-emphasis='striped'][data-muxui-tone='success'] {
+  --muxui-banner-deep: var(--muxui-component-banner-striped-success-deep);
+  --muxui-banner-deepest: var(--muxui-component-banner-striped-success-deepest);
+  --muxui-banner-foreground: var(--muxui-component-banner-striped-success-foreground);
+  --muxui-banner-icon: var(--muxui-component-banner-striped-success-icon);
+}
+
+.muxui-banner[data-muxui-emphasis='striped'][data-muxui-tone='warning'] {
+  --muxui-banner-deep: var(--muxui-component-banner-striped-warning-deep);
+  --muxui-banner-deepest: var(--muxui-component-banner-striped-warning-deepest);
+  --muxui-banner-foreground: var(--muxui-component-banner-striped-warning-foreground);
+  --muxui-banner-icon: var(--muxui-component-banner-striped-warning-icon);
+}
+
+.muxui-banner[data-muxui-emphasis='striped'][data-muxui-tone='danger'] {
+  --muxui-banner-deep: var(--muxui-component-banner-striped-danger-deep);
+  --muxui-banner-deepest: var(--muxui-component-banner-striped-danger-deepest);
+  --muxui-banner-foreground: var(--muxui-component-banner-striped-danger-foreground);
+  --muxui-banner-icon: var(--muxui-component-banner-striped-danger-icon);
+}
+
+/* A custom colour keeps its hue at the palette's depths, with its chroma held to what each depth can show. */
+.muxui-banner[data-muxui-emphasis='striped'][data-muxui-tone='custom'] {
+  --muxui-banner-deep: oklch(from var(--muxui-banner-custom) 0.38 min(c, 0.13) h);
+  --muxui-banner-deepest: oklch(from var(--muxui-banner-custom) 0.3 min(c, 0.11) h);
+  --muxui-banner-foreground: oklch(from var(--muxui-banner-custom) 0.86 min(c, 0.07) h);
+  --muxui-banner-icon: oklch(from var(--muxui-banner-custom) 0.77 min(c, 0.11) h);
+}
+
+/* Without relative colours a custom colour draws as solid does, with no stripes. */
+@supports not (color: oklch(from red 0.38 min(c, 0.13) h)) {
+  .muxui-banner[data-muxui-emphasis='striped'][data-muxui-tone='custom'] {
+    --muxui-banner-ground: var(--muxui-banner-custom);
+    --muxui-banner-stripe: transparent;
+    --muxui-banner-foreground: var(--muxui-banner-custom-foreground);
+    --muxui-banner-icon: var(--muxui-banner-foreground);
+  }
+}
+
+/* The stripes take the place of the tint layer. One square tile, two stripes wide, holds a stripe and a gap at 45 degrees and
+   meets itself on every side; each is 20px along the Banner. Forced colours have none. */
+@media (forced-colors: none) {
+  .muxui-banner[data-muxui-emphasis='striped'] {
+    background-image: linear-gradient(135deg, var(--muxui-banner-stripe) 25%, transparent 0 50%, var(--muxui-banner-stripe) 0 75%, transparent 0);
+    background-size: 40px 40px;
+  }
 }
 
 /* The icon, the text and the actions wrap as one row; the dismiss button stays at the end. */

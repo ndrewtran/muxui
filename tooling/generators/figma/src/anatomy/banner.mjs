@@ -32,9 +32,10 @@ export default {
     scenarios: { 'two-actions': { actions: [action('action', 'Action'), action('second', 'Second action')] } },
     stateTarget: '.muxui-banner',
     // The library's 31 variants: every page tone, emphasis and alignment at rest, the interaction states on the
-    // default page Banner, and each tone inline, which is subtle and at the start only.
+    // default page Banner, and each tone inline, which is subtle and at the start only. Striped waits for the library sync.
     exclude: (variant) => {
       const { tone, emphasis, align, placement } = variant.axes;
+      if (emphasis === 'striped') return true;
       if (placement === 'inline') return emphasis !== 'subtle' || align !== 'start' || variant.state !== 'idle';
       return variant.state !== 'idle' && (tone !== 'neutral' || emphasis !== 'subtle' || align !== 'start');
     },

@@ -97,15 +97,15 @@
                   "name": "emphasis",
                   "optional": true,
                   "type": "BannerEmphasis",
-                  "values": ["subtle", "solid"],
+                  "values": ["subtle", "solid", "striped"],
                   "refs": ["banner#BannerEmphasis"],
-                  "doc": "A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only."
+                  "doc": "A tint of the colour over the surface, the colour as a solid fill, or a deep shade of it with diagonal stripes. Inline is subtle only."
                 },
                 {
                   "name": "customColor",
                   "optional": true,
                   "type": "string",
-                  "doc": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever\ncontrasts more. A colour that cannot be read or is not opaque falls back to the tone. Page only."
+                  "doc": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Subtle keeps the default text colour on a tint of it, solid\nhas white or black text and controls, whichever contrasts more, and striped a light tint of the colour itself, or\ndraws as solid in a browser without relative colours. A colour that cannot be read or is not opaque falls back to the tone.\nPage only."
                 },
                 {
                   "name": "align",
@@ -169,7 +169,7 @@
                   "optional": true,
                   "type": "'subtle'",
                   "values": ["subtle"],
-                  "doc": "A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only."
+                  "doc": "A tint of the colour over the surface, the colour as a solid fill, or a deep shade of it with diagonal stripes. Inline is subtle only."
                 },
                 {
                   "name": "align",
@@ -225,8 +225,8 @@
         { "entry": ".", "name": "BannerEmphasis" }
       ],
       "owner": "banner",
-      "text": "type BannerEmphasis = 'subtle' | 'solid';",
-      "values": ["subtle", "solid"]
+      "text": "type BannerEmphasis = 'subtle' | 'solid' | 'striped';",
+      "values": ["subtle", "solid", "striped"]
     },
     {
       "id": "banner#BannerHostProps",
@@ -298,15 +298,15 @@
           "name": "emphasis",
           "optional": true,
           "type": "BannerEmphasis",
-          "values": ["subtle", "solid"],
+          "values": ["subtle", "solid", "striped"],
           "refs": ["banner#BannerEmphasis"],
-          "doc": "A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only."
+          "doc": "A tint of the colour over the surface, the colour as a solid fill, or a deep shade of it with diagonal stripes. Inline is subtle only."
         },
         {
           "name": "customColor",
           "optional": true,
           "type": "string",
-          "doc": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever\ncontrasts more. A colour that cannot be read or is not opaque falls back to the tone. Page only."
+          "doc": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Subtle keeps the default text colour on a tint of it, solid\nhas white or black text and controls, whichever contrasts more, and striped a light tint of the colour itself, or\ndraws as solid in a browser without relative colours. A colour that cannot be read or is not opaque falls back to the tone.\nPage only."
         },
         {
           "name": "align",
