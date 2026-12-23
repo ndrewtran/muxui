@@ -64,7 +64,8 @@
       "examples": [
         "catalog/components/banner/examples/react/basic.tsx",
         "catalog/components/banner/examples/react/custom-color.tsx",
-        "catalog/components/banner/examples/react/inline.tsx"
+        "catalog/components/banner/examples/react/inline.tsx",
+        "catalog/components/banner/examples/react/striped.tsx"
       ],
       "export": {
         "module": ".",

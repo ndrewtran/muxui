@@ -81,6 +81,17 @@ test('a theme stylesheet declares the radii and weight a document changes, with 
   }
 });
 
+test("a striped Banner's neutral and brand colours follow a compiled theme's palette, the same in light and dark", () => {
+  const { body } = compileThemeStylesheet(moss, { source });
+  for (const tone of ['neutral', 'brand']) {
+    for (const [role, step] of [['deep', 90], ['deepest', 100], ['foreground', 20], ['icon', 30]]) {
+      const { value } = moss.overrides[`reference.color.${tone}-${step}`];
+      assert.notEqual(value, source.tokens[`reference.color.${tone}-${step}`].value, 'the theme has a palette of its own');
+      for (const block of blocks(body)) assert.match(block, new RegExp(`^ +--muxui-component-banner-striped-${tone}-${role}: ${value};$`, 'mu'));
+    }
+  }
+});
+
 test('a document without Scale inputs declares only what it changes and what reads it', () => {
   const ring = themeDocument('example-ring', { 'semantic.focus.neutral-ring': { type: 'color', unit: 'hex', value: '#5b3fa8' } });
   const { body, tokenIds } = compileThemeStylesheet(ring, { source });

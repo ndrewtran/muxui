@@ -12,9 +12,9 @@ Use Banner for a notice. On the page, the default placement, it is about the who
 ## Tone and colour
 
 - Pick the tone by what the notice means: `neutral` for general news, `brand` for announcements, `success`, `warning` and `danger` for the state of the site or of what a person did.
-- Use `subtle` for most notices and `solid` for a page Banner that must stand out. Inline is subtle only.
+- Use `subtle` for most notices and `solid` for a page Banner that must stand out. Use `striped`, a deep shade of the tone with diagonal stripes, for a page Banner about an unusual state of the site, such as read-only or a test copy. Inline is subtle only.
 - Say what the notice is about in the `title` or the message, such as Maintenance. The tone is colour only, and colour is gone under forced colours and for many readers. Give an inline Banner the tone's icon too.
-- A `customColor`, on a page Banner only, must be an opaque `#rgb`, `#rrggbb` or `rgb()` colour. Its text and controls are white or black, whichever contrasts more, so any opaque colour reads; any other value falls back to the tone.
+- A `customColor`, on a page Banner only, must be an opaque `#rgb`, `#rrggbb` or `rgb()` colour. Any opaque colour reads: `subtle` keeps the default text colour on a tint of it, `solid` has white or black text and controls, whichever contrasts more, and `striped` takes deep and light shades of the colour itself, or draws as `solid` in a browser without relative colours. Any other value falls back to the tone.
 
 ## Content
 
@@ -35,7 +35,7 @@ Use Banner for a notice. On the page, the default placement, it is about the who
 - An inline Banner is never a region and has no name. Give it `role="alert"` for an error or warning that appears after an action, `role="status"` for a result such as Saved, and no role for a notice that is part of the page from the start.
 - Nothing on a Banner animates. It appears and goes at once, so an application that slides it in or out owns that motion and its reduced motion case.
 
-The Basic React Banner example announces planned maintenance with a title, an icon, an action, a link and a dismiss button. The Custom colour React Banner example fills one with a custom colour and keeps its dismissal. The Inline React Banner example reports a form error with a list and a Link as an alert, and confirms a saved change as a status with an Undo Button that posts without script.
+The Basic React Banner example announces planned maintenance with a title, an icon, an action, a link and a dismiss button. The Custom colour React Banner example fills one with a custom colour and keeps its dismissal. The Inline React Banner example reports a form error with a list and a Link as an alert, and confirms a saved change as a status with an Undo Button that posts without script. The Striped React Banner example says the site is read-only for now.
 
 ## Common mistake
 

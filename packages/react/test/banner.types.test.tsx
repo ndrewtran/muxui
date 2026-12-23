@@ -5,7 +5,7 @@ const ref = createRef<HTMLElement>();
 
 const page = <Banner ref={ref} title="Maintenance" emphasis="solid" customColor="#6d28d9" align="center" label="Site notice" alert
   actions={[{ id: 'schedule', label: 'See the schedule', onAction: () => {} }]} link={{ label: 'Status', href: '#status' }}>Read-only on Saturday.</Banner>;
-const explicitPage = <Banner placement="page" tone="warning">Read-only on Saturday.</Banner>;
+const explicitPage = <Banner placement="page" tone="warning" emphasis="striped">Read-only on Saturday.</Banner>;
 const inline = <Banner ref={ref} placement="inline" role="alert" tone="danger" title="Not saved" emphasis="subtle" align="start" dismissible
   actions={<><Button size="sm" variant="neutral">Retry</Button><Link href="#help">Help</Link></>}>
   <p>Two fields need a fix.</p>
@@ -23,6 +23,8 @@ const pageRole = <Banner role="status">Saved.</Banner>;
 const pageNodeActions = <Banner actions={<Button>Retry</Button>}>Saved.</Banner>;
 // @ts-expect-error an inline Banner is subtle only.
 const inlineSolid = <Banner placement="inline" emphasis="solid">Saved.</Banner>;
+// @ts-expect-error an inline Banner is subtle only.
+const inlineStriped = <Banner placement="inline" emphasis="striped">Saved.</Banner>;
 // @ts-expect-error an inline Banner aligns to the start only.
 const inlineCentre = <Banner placement="inline" align="center">Saved.</Banner>;
 // @ts-expect-error an inline Banner takes no custom colour.
@@ -37,4 +39,4 @@ const inlineAlert = <Banner placement="inline" alert>Saved.</Banner>;
 const inlineRegion = <Banner placement="inline" role="region">Saved.</Banner>;
 // @ts-expect-error placement is page or inline.
 const sidebar = <Banner placement="sidebar">Saved.</Banner>;
-void [pageRole, pageNodeActions, inlineSolid, inlineCentre, inlineCustom, inlineLink, inlineLabel, inlineAlert, inlineRegion, sidebar];
+void [pageRole, pageNodeActions, inlineSolid, inlineStriped, inlineCentre, inlineCustom, inlineLink, inlineLabel, inlineAlert, inlineRegion, sidebar];

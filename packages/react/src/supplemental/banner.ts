@@ -9,8 +9,8 @@ import { useMuxLabels } from '../mux-labels.ts';
 
 /** The named colours of a Banner. */
 export type BannerTone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger';
-/** How strongly a Banner is coloured: a tint of its tone over the surface, or the tone's solid fill. */
-export type BannerEmphasis = 'subtle' | 'solid';
+/** How strongly a Banner is coloured: a tint of its tone over the surface, the tone's solid fill, or a deep shade of the tone with diagonal stripes. */
+export type BannerEmphasis = 'subtle' | 'solid' | 'striped';
 /** Where a Banner's icon, text and actions sit. */
 export type BannerAlign = 'start' | 'center';
 /** One action Button on a Banner. The first is filled, the second outlined. */
@@ -39,11 +39,12 @@ type BannerOwnProps = {
   icon?: ReactNode;
   /** The named colour. A valid customColor takes its place. */
   tone?: BannerTone;
-  /** A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only. */
+  /** A tint of the colour over the surface, the colour as a solid fill, or a deep shade of it with diagonal stripes. Inline is subtle only. */
   emphasis?: BannerEmphasis;
   /**
-   * An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Text and controls on it are white or black, whichever
-   * contrasts more. A colour that cannot be read or is not opaque falls back to the tone. Page only.
+   * An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Subtle keeps the default text colour on a tint of it, solid
+   * has white or black text and controls, whichever contrasts more, and striped a light tint of the colour itself. A colour that
+   * cannot be read or is not opaque falls back to the tone. Page only.
    */
   customColor?: string;
   /** Where the icon, text and actions sit: at the start, or centred as a group. Inline is start only. */
@@ -88,7 +89,7 @@ export type BannerPageProps = BannerSharedProps & Pick<BannerOwnProps, 'emphasis
 /** An inline Banner: a notice inside the content, subtle and at the start, with any controls as its actions. */
 export type BannerInlineProps = BannerSharedProps & Pick<BannerOwnProps, 'role'> & {
   placement: 'inline';
-  /** A tint of the colour over the surface, or the colour as a solid fill. Inline is subtle only. */
+  /** A tint of the colour over the surface, the colour as a solid fill, or a deep shade of it with diagonal stripes. Inline is subtle only. */
   emphasis?: 'subtle';
   /** Where the icon, text and actions sit: at the start, or centred as a group. Inline is start only. */
   align?: 'start';
@@ -105,7 +106,7 @@ export type BannerProps = (BannerPageProps | BannerInlineProps) & BannerHostProp
 
 // Keyed by the types, so a value added to one must be added here too.
 const TONES: Record<BannerTone, true> = { neutral: true, brand: true, success: true, warning: true, danger: true };
-const EMPHASES: Record<BannerEmphasis, true> = { subtle: true, solid: true };
+const EMPHASES: Record<BannerEmphasis, true> = { subtle: true, solid: true, striped: true };
 const ALIGNS: Record<BannerAlign, true> = { start: true, center: true };
 const PLACEMENTS: Record<BannerPlacement, true> = { page: true, inline: true };
 const ROLES: Record<BannerRole, true> = { status: true, alert: true };
@@ -143,7 +144,7 @@ function luminance(rgb: Rgb) {
 
 /**
  * The text colour on a custom fill: white or black, whichever has the higher WCAG 2 contrast ratio. One of them always
- * reaches at least 4.58:1 on an opaque fill, so a custom colour never needs a third colour.
+ * reaches at least 4.58:1 on an opaque fill, so a solid custom colour never needs a third colour.
  */
 function bannerForeground(rgb: Rgb): '#ffffff' | '#000000' {
   const fill = luminance(rgb);

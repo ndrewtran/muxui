@@ -1959,6 +1959,10 @@
     {
       "family": "example",
       "path": "catalog/components/sidebar/examples/react/pictures.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/banner/examples/react/striped.example.json"
     }
   ]
 }
