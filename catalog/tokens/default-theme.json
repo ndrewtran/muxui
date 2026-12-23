@@ -13069,33 +13069,53 @@
       "layer": "component",
       "type": "color",
       "unit": "hex",
-      "meaning": "Lighter of the two deep shades a striped brand Banner mixes for its ground and its stripes; the same in light and dark.",
+      "meaning": "Lighter of the two deep shades a striped brand Banner mixes for its ground and its stripes; the brand ramp inverts in dark, so each scheme takes the step that is this shade there.",
       "overridePolicy": "theme",
-      "alias": "reference.color.brand-90"
+      "alias": "semantic.color.color-90",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.color-10"
+        }
+      }
     },
     "component.banner.striped-brand-deepest": {
       "layer": "component",
       "type": "color",
       "unit": "hex",
-      "meaning": "Darker of the two deep shades a striped brand Banner mixes for its ground and its stripes; the same in light and dark.",
+      "meaning": "Darker of the two deep shades a striped brand Banner mixes for its ground and its stripes; the brand ramp inverts in dark, so each scheme takes the step that is this shade there.",
       "overridePolicy": "theme",
-      "alias": "reference.color.brand-100"
+      "alias": "semantic.color.color-100",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.color-5"
+        }
+      }
     },
     "component.banner.striped-brand-foreground": {
       "layer": "component",
       "type": "color",
       "unit": "hex",
-      "meaning": "Text, and the colour the controls draw, on a striped brand Banner; the same in light and dark.",
+      "meaning": "Text, and the colour the controls draw, on a striped brand Banner; the brand ramp inverts in dark, so each scheme takes the step that is this shade there.",
       "overridePolicy": "theme",
-      "alias": "reference.color.brand-20"
+      "alias": "semantic.color.color-20",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.color-80"
+        }
+      }
     },
     "component.banner.striped-brand-icon": {
       "layer": "component",
       "type": "color",
       "unit": "hex",
-      "meaning": "Icon on a striped brand Banner; the same in light and dark.",
+      "meaning": "Icon on a striped brand Banner; the brand ramp inverts in dark, so each scheme takes the step that is this shade there.",
       "overridePolicy": "theme",
-      "alias": "reference.color.brand-30"
+      "alias": "semantic.color.color-30",
+      "modes": {
+        "colorScheme.dark": {
+          "alias": "semantic.color.color-70"
+        }
+      }
     },
     "component.banner.striped-success-deep": {
       "layer": "component",

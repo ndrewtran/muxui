@@ -98,7 +98,7 @@
           "kind": "string"
         },
         "required": false,
-        "description": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Subtle keeps the default text colour on a tint of it, solid\nhas white or black text and controls, whichever contrasts more, and striped a light tint of the colour itself. A colour that\ncannot be read or is not opaque falls back to the tone. Page only."
+        "description": "An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Subtle keeps the default text colour on a tint of it, solid\nhas white or black text and controls, whichever contrasts more, and striped a light tint of the colour itself, or\ndraws as solid in a browser without relative colours. A colour that cannot be read or is not opaque falls back to the tone.\nPage only."
       },
       "align": {
         "type": {

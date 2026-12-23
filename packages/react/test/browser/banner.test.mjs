@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
@@ -6,7 +8,7 @@ import { Button } from '../../src/button.ts';
 import { Link } from '../../src/components.ts';
 import { Banner } from '../../src/supplemental/banner.ts';
 import { contrastRatio, over } from '../support/contrast.mjs';
-import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
+import { awaitFontsAndFrames, browserEngines, launchBrowser, packageRoot, pageShell, startServer } from './harness.mjs';
 
 // Custom colours across the range: violet and sky blue, a light yellow, the grey where white and black text meet, and the extremes.
 const customColors = ['#6d28d9', '#0ea5e9', '#fde047', '#767676', '#000000', '#ffffff'];
@@ -62,9 +64,11 @@ const page = pageShell({
 function readColors({ id, control }) {
   const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
   const painted = (color) => {
+    context.clearRect(0, 0, 1, 1);
     context.fillStyle = color;
     context.fillRect(0, 0, 1, 1);
-    return `rgb(${[...context.getImageData(0, 0, 1, 1).data].slice(0, 3).join(', ')})`;
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r}, ${g}, ${b}, ${a / 255})`;
   };
   const srgb = (value) => value.replace(/okl(?:ab|ch)\([^)]*\)/gu, painted);
   const root = document.getElementById(id);
@@ -77,6 +81,10 @@ function readColors({ id, control }) {
   }
   return Object.fromEntries(Object.entries(out).map(([name, value]) => [name, srgb(value)]));
 }
+
+// The condition of the stylesheet's fallback for an engine without relative colours, and one that every engine takes as missing.
+const fallbackCondition = '@supports not (color: oklch(from red 0.38 min(c, 0.13) h))';
+const forcedFallback = '@supports not (color: missing(red))';
 
 /** A computed colour as channels: rgb(), rgba(), or color(srgb ...). */
 function parseColor(value) {
@@ -149,6 +157,7 @@ for (const engine of browserEngines()) {
       const check = (label, ratio, need) => {
         if (ratio < need) failures.push(`${label}: ${round(ratio)}:1, needs ${need}:1`);
       };
+      const lightStriped = {};
       for (const scheme of ['light', 'dark']) {
         await tab.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
         for (const id of ids) {
@@ -162,6 +171,9 @@ for (const engine of browserEngines()) {
             assert.match(base.tint, /^linear-gradient\(135deg, /u, `${at}: it has stripes and no tint layer`);
             assert.equal(base.tint.match(/gradient/gu).length, 1, `${at}: the stripes are the only layer`);
             assert.notDeepEqual(grounds[1], grounds[0], `${at}: the stripe shows on the ground`);
+            // The ground, the stripe, the text and the icon.
+            if (scheme === 'light') lightStriped[id] = base;
+            else assert.deepEqual(base, lightStriped[id], `${id}: the same in light and dark`);
           }
           const text = least(parseColor(base.text));
           const icon = least(parseColor(base.icon));
@@ -272,6 +284,21 @@ for (const engine of browserEngines()) {
       const [stripedCustom, solidCustom] = await Promise.all(['striped-custom-0', 'solid-custom-0'].map((id) => tab.evaluate(readColors, { id })));
       assert.notEqual(stripedCustom.background, solidCustom.background, 'a striped custom colour is not its solid fill');
       assert.notEqual(stripedCustom.text, solidCustom.text, 'its text is a tint of the colour, not white or black');
+      // Without relative colours it is the solid fill with its white or black text and icon, and no stripes: the stylesheet again,
+      // with its fallback's condition made true.
+      const styles = await readFile(resolve(packageRoot, 'generated/styles.css'), 'utf8');
+      assert.equal(styles.split(fallbackCondition).length, 2, 'the stylesheet has the fallback');
+      const plain = await browser.newPage();
+      await plain.route('**/generated/styles.css', (route) => route.fulfill({ contentType: 'text/css', body: styles.replace(fallbackCondition, forcedFallback) }));
+      await plain.goto(`${server.url}/banner.html`, { waitUntil: 'load' });
+      await plain.waitForFunction(() => document.documentElement.dataset.ready === 'true');
+      for (const index of customColors.keys()) {
+        const { tint, ...drawn } = await plain.evaluate(readColors, { id: `striped-custom-${index}` });
+        const { tint: _tint, ...solid } = await plain.evaluate(readColors, { id: `solid-custom-${index}` });
+        assert.deepEqual(drawn, solid, `${customColors[index]}: it draws as solid`);
+        assert.ok(colorsIn(tint).every(({ a }) => a === 0), `${customColors[index]}: it has no stripes (${tint})`);
+      }
+      await plain.close();
       // A subtle neutral Banner, page and inline, is the subtle surface itself in both schemes: the translucent surface over the
       // opaque page colour, with no other tint.
       for (const scheme of ['light', 'dark']) {

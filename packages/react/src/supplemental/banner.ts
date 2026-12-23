@@ -43,8 +43,9 @@ type BannerOwnProps = {
   emphasis?: BannerEmphasis;
   /**
    * An opaque colour, as #rgb, #rrggbb or rgb(), in place of the tone. Subtle keeps the default text colour on a tint of it, solid
-   * has white or black text and controls, whichever contrasts more, and striped a light tint of the colour itself. A colour that
-   * cannot be read or is not opaque falls back to the tone. Page only.
+   * has white or black text and controls, whichever contrasts more, and striped a light tint of the colour itself, or
+   * draws as solid in a browser without relative colours. A colour that cannot be read or is not opaque falls back to the tone.
+   * Page only.
    */
   customColor?: string;
   /** Where the icon, text and actions sit: at the start, or centred as a group. Inline is start only. */
