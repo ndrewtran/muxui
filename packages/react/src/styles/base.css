@@ -1005,9 +1005,22 @@
   font-size: var(--muxui-group-label-font-size);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
   line-height: var(--muxui-group-label-line-height);
+  cursor: default;
+}
+
+/* ListBox and ComboBox titles are capitals; a Menu's is set as written. */
+:where(.muxui-list-box__header, .muxui-combo-box__header) {
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  cursor: default;
+}
+
+:where(.muxui-menu__header) {
+  padding-block-end: var(--muxui-semantic-layout-inset-tight);
+}
+
+/* A Separator's margin is all the room above the title it leads. */
+:where(.muxui-menu__separator + .muxui-menu__section > .muxui-menu__header) {
+  padding-block-start: 0;
 }
 
 .muxui-select__option,
