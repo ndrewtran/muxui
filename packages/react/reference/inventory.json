@@ -61,6 +61,7 @@
         { "name": "Banner", "kind": "value", "owner": "banner", "module": "banner" },
         { "name": "BannerAction", "kind": "type", "owner": "banner", "module": "banner" },
         { "name": "BannerAlign", "kind": "type", "owner": "banner", "module": "banner" },
+        { "name": "BannerDismissControl", "kind": "type", "owner": "banner", "module": "banner" },
         { "name": "BannerEmphasis", "kind": "type", "owner": "banner", "module": "banner" },
         { "name": "BannerInlineProps", "kind": "type", "owner": "banner", "module": "banner" },
         { "name": "BannerLink", "kind": "type", "owner": "banner", "module": "banner" },

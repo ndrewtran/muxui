@@ -40,16 +40,35 @@ test('Banner validates its options and takes at most two actions', () => {
   assert.throws(() => renderToString(h(Banner, { emphasis: 'bold' }, 'x')), /Banner emphasis must be one of: subtle, solid, striped\./u);
   assert.throws(() => renderToString(h(Banner, { align: 'end' }, 'x')), /Banner align must be one of: start, center\./u);
   assert.throws(() => renderToString(h(Banner, { actions: [...actions, { id: 'three', label: 'Three', onAction: () => {} }] }, 'x')), /Banner takes at most two actions\./u);
+  assert.throws(() => renderToString(h(Banner, { dismissControl: 'text' }, 'x')), /Banner dismissControl must be one of: icon, button\./u);
   assert.throws(() => renderToString(h(Banner, { actions: h('button') }, 'x')), /A page Banner takes its actions as a list\./u);
   assert.throws(() => renderToString(h(Banner, { placement: 'top' }, 'x')), /Banner placement must be one of: page, inline\./u);
   // Inline is subtle, at the start, in the page's colours and unnamed; an untyped caller's page-only option is an error, not dropped.
   const inline = (props) => () => renderToString(h(Banner, { placement: 'inline', ...props }, 'x'));
   for (const emphasis of ['solid', 'striped']) assert.throws(inline({ emphasis }), /An inline Banner is subtle only\./u, emphasis);
   assert.throws(inline({ align: 'center' }), /An inline Banner aligns to the start only\./u);
-  for (const props of [{ customColor: '#6d28d9' }, { link: { label: 'Status', href: '/status' } }, { label: 'Notice' }, { alert: true }]) {
-    assert.throws(inline(props), /An inline Banner takes no customColor, link, label or alert/u, JSON.stringify(props));
+  for (const props of [{ customColor: '#6d28d9' }, { link: { label: 'Status', href: '/status' } }, { label: 'Notice' }, { alert: true }, { dismissControl: 'button' }]) {
+    assert.throws(inline(props), /An inline Banner takes no customColor, link, label, alert or dismissControl/u, JSON.stringify(props));
   }
   assert.throws(inline({ role: 'region' }), /Banner role must be one of: status, alert\./u);
+});
+
+test('dismissControl button is a labelled Button after the actions and before the link, in place of the X, and needs dismissible', () => {
+  const banner = (props) => parse(h(Banner, { dismissible: true, dismissControl: 'button', ...props }, 'Text')).querySelector('section');
+  const group = (node) => [...node.querySelector('.muxui-banner__actions').children].map((control) => [control.tagName, control.textContent]);
+  const link = { label: 'Status', href: '/status' };
+  // Two actions is still the limit, and the dismiss Button is not one of them.
+  const full = banner({ actions, link, dismissLabel: 'Dismiss' });
+  assert.deepEqual(group(full), [['BUTTON', 'One'], ['BUTTON', 'Two'], ['BUTTON', 'Dismiss'], ['A', 'Status']]);
+  const button = full.querySelector('.muxui-banner__dismiss-action');
+  assert.equal(button.className, 'muxui-button muxui-banner__action muxui-banner__dismiss-action');
+  assert.equal(button.dataset.muxuiSize, 'sm');
+  assert.equal(button.getAttribute('aria-label'), null, 'its text is its name');
+  assert.equal(full.querySelector('.muxui-banner__dismiss'), null, 'no X');
+  assert.deepEqual(group(banner({})), [['BUTTON', 'Dismiss notice']], 'alone, the group renders for it, with the default label');
+  // Not dismissible, it is not there, and the group goes with it when nothing else is in it.
+  assert.equal(banner({ dismissible: false }).querySelector('.muxui-banner__actions'), null);
+  assert.deepEqual(group(banner({ dismissible: false, link })), [['A', 'Status']]);
 });
 
 test('an inline Banner is an unnamed div with its role, a title line, a block message and any actions', () => {
@@ -103,19 +122,23 @@ test('Banner dismissal is kept by Banner, or by the caller, and reported once pe
   const host = document.querySelector('#root');
   const root = createRoot(host);
   const calls = [];
-  const press = async () => act(async () => host.querySelector('.muxui-banner__dismiss').click());
   try {
-    await act(async () => root.render(h(Banner, { dismissible: true, onDismiss: () => calls.push('own') }, 'Text')));
-    await press();
-    assert.equal(host.querySelector('.muxui-banner'), null, 'uncontrolled: the Banner goes');
-    assert.deepEqual(calls, ['own']);
+    for (const [dismissControl, selector] of [['icon', '.muxui-banner__dismiss'], ['button', '.muxui-banner__dismiss-action']]) {
+      const press = async () => act(async () => host.querySelector(selector).click());
+      calls.length = 0;
+      await act(async () => root.render(h(Banner, { key: dismissControl, dismissControl, dismissible: true, onDismiss: () => calls.push('own') }, 'Text')));
+      await press();
+      assert.equal(host.querySelector('.muxui-banner'), null, `${dismissControl}, uncontrolled: the Banner goes`);
+      assert.deepEqual(calls, ['own'], dismissControl);
 
-    await act(async () => root.render(h(Banner, { key: 'controlled', dismissible: true, dismissed: false, onDismiss: () => calls.push('controlled') }, 'Text')));
-    await press();
-    assert.ok(host.querySelector('.muxui-banner'), 'controlled: the Banner stays until the caller dismisses it');
-    assert.deepEqual(calls, ['own', 'controlled']);
-    await act(async () => root.render(h(Banner, { key: 'controlled', dismissible: true, dismissed: true }, 'Text')));
-    assert.equal(host.querySelector('.muxui-banner'), null);
+      const key = `controlled ${dismissControl}`;
+      await act(async () => root.render(h(Banner, { key, dismissControl, dismissible: true, dismissed: false, onDismiss: () => calls.push('controlled') }, 'Text')));
+      await press();
+      assert.ok(host.querySelector('.muxui-banner'), `${dismissControl}, controlled: the Banner stays until the caller dismisses it`);
+      assert.deepEqual(calls, ['own', 'controlled'], dismissControl);
+      await act(async () => root.render(h(Banner, { key, dismissControl, dismissible: true, dismissed: true }, 'Text')));
+      assert.equal(host.querySelector('.muxui-banner'), null, dismissControl);
+    }
 
     await act(async () => root.render(h(Banner, { key: 'default', defaultDismissed: true }, 'Text')));
     assert.equal(host.querySelector('.muxui-banner'), null, 'defaultDismissed starts it dismissed');

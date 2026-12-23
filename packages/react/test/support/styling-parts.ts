@@ -70,6 +70,8 @@ export type PartRow = {
    * `composedOf` root class. Only a Mux component the caller passes (a `Button`) brings its own root class.
    */
   readonly callerSupplied?: string;
+  /** How an application may put the class on an element of its own, printed in the row's note. */
+  readonly appUse?: string;
   /** For a `none` row. */
   readonly reason?: NoElementReason;
 };
@@ -125,6 +127,7 @@ export const partRows: readonly PartRow[] = [
   { family: 'banner', part: 'message', disposition: 'class', hook: 'muxui-banner__message' },
   { family: 'banner', part: 'actions', disposition: 'class', hook: 'muxui-banner__actions' },
   { family: 'banner', part: 'action', disposition: 'class', hook: 'muxui-banner__action' },
+  { family: 'banner', part: 'dismiss-action', disposition: 'class', hook: 'muxui-banner__dismiss-action', appUse: 'An app may put it, with muxui-banner__action, on its own Button or Link styled as a Button anywhere in a page Banner, which is then outlined the same.' },
   { family: 'banner', part: 'link', disposition: 'class', hook: 'muxui-banner__link' },
   { family: 'banner', part: 'dismiss', disposition: 'class', hook: 'muxui-banner__dismiss' },
   { family: 'breadcrumbs', part: 'root', disposition: 'class', hook: 'muxui-breadcrumbs' },

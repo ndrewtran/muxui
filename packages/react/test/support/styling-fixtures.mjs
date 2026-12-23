@@ -46,6 +46,10 @@ export const clientFixtures = [
     element: ({ h, M }) => h(M.TagSelect.Root, { label: 'Label', items, invalid: true, errorMessage: 'Error', description: 'Description' }, (item) => item.label),
   },
   {
+    family: 'banner', name: 'Banner dismissed by a Button', state: 'dismissible',
+    element: ({ h, M }) => h(M.Banner, { dismissible: true, dismissControl: 'button', dismissLabel: 'Dismiss' }, 'Message'),
+  },
+  {
     family: 'switch', name: 'Switch invalid with description', state: 'invalid',
     element: ({ h, M }) => h(M.Switch, { label: 'Label', description: 'Description', errorMessage: 'Error', invalid: true }),
   },

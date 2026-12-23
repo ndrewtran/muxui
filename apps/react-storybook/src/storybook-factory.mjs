@@ -2458,8 +2458,11 @@ function AnatomyHarness({ record, args }) {
       ? e('div', { style: { blockSize: '6rem' } }, e(MuxUI.Sidebar.Root, { 'aria-label': 'Landmark specimen' },
         e(MuxUI.Sidebar.NavList, { navLabel: 'Specimen navigation' }, e(MuxUI.Sidebar.NavItem, { href: '#specimen', picture: e(MuxUI.Avatar.Root, { size: 'sm' }, e(MuxUI.Avatar.Fallback, null, 'S')) }, 'Specimen'))))
       : record.family === 'Banner'
-        // Only an inline Banner carries data-muxui-placement, and the matrix rows are page Banners.
-        ? renderFamily('Banner', { ...anatomyArgs, placement: 'inline' })
+        // Only an inline Banner carries data-muxui-placement, and only dismissControl button has the dismiss-action part; the matrix rows are page
+        // Banners with the X.
+        ? e(React.Fragment, null,
+          renderFamily('Banner', { ...anatomyArgs, placement: 'inline' }),
+          renderFamily('Banner', { ...anatomyArgs, dismissControl: 'button', dismissLabel: 'Dismiss', label: 'Dismiss button specimen' }))
         : record.family === 'Button'
           // Only a Button given icons has the icon, text and trailing icon parts, and only an icon-only form carries data-muxui-icon-only.
           ? e(MuxUI.Button, { variant: anatomyArgs.variant, size: anatomyArgs.size, iconOnly: 'narrow', icon: e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' }, e('path', { d: 'M5 12h14M12 5v14' })), trailingIcon: e('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' }, e('path', { d: 'm6 9 6 6 6-6' })) }, 'Add')

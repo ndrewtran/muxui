@@ -16,6 +16,7 @@
       "actions",
       "link",
       "dismissible",
+      "dismissControl",
       "dismissed",
       "defaultDismissed",
       "dismissLabel",
@@ -33,6 +34,7 @@
       "align": "start",
       "actions": [],
       "dismissible": false,
+      "dismissControl": "icon",
       "defaultDismissed": false,
       "alert": false
     },
@@ -148,6 +150,18 @@
         "required": false,
         "description": "Shows the dismiss button."
       },
+      "dismissControl": {
+        "type": {
+          "kind": "reference",
+          "name": "BannerDismissControl"
+        },
+        "required": false,
+        "enum": [
+          "icon",
+          "button"
+        ],
+        "description": "How a dismissible Banner shows its dismissal: icon, an X at the end, or button, an outlined Button with the dismiss label as\nits text, after the actions and before the link. It is not one of the two actions. Page only: inline, put a Button in the\nactions."
+      },
       "dismissed": {
         "type": {
           "kind": "boolean"
@@ -167,7 +181,7 @@
           "kind": "string"
         },
         "required": false,
-        "description": "The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice)."
+        "description": "The dismiss button's accessible name, which is also its text with dismissControl button. Defaults to the `bannerDismiss` label (Dismiss notice)."
       },
       "label": {
         "type": {
@@ -262,6 +276,22 @@
           ]
         },
         "description": "Where a Banner's icon, text and actions sit."
+      },
+      "BannerDismissControl": {
+        "type": {
+          "kind": "union",
+          "members": [
+            {
+              "kind": "literal",
+              "value": "icon"
+            },
+            {
+              "kind": "literal",
+              "value": "button"
+            }
+          ]
+        },
+        "description": "How a page Banner shows its dismissal: an X at the end, or a Button with its label among the actions."
       },
       "BannerEmphasis": {
         "type": {

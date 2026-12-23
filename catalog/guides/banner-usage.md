@@ -23,9 +23,11 @@ Use Banner for a notice. On the page, the default placement, it is about the who
 
 ## Actions and dismissal
 
-- On a page Banner, give at most two actions and one link. Banner draws them in its own colours, so they read on every tone; do not place other controls inside it.
+- On a page Banner, give at most two actions and one link. Banner draws them in its own colours, so they read on every tone; the only other controls to place inside it are ones that carry its action classes, as below.
 - On an inline Banner, `actions` takes any controls under the text: Buttons, Links, or a small form whose submit Button posts without script. They keep the page's colours, and a neutral Button is filled with the page's surface and raised a little, so it shows on the Banner.
 - Name each action by what it does, such as See the schedule or Undo, and use a Link to go somewhere else.
+- On a page Banner, use `dismissControl="button"` when dismissing should be plain to see, such as an announcement each person is expected to put away. A Button takes the place of the X, after the actions and before the link; it is always outlined and is not one of the two actions. Its text is `dismissLabel`, so give it a short one, such as Dismiss. Keep the X when dismissing matters less than the message. On an inline Banner, put a Button in the actions.
+- `.muxui-banner__dismiss-action` selects that Button, for example to hide it without script. Put it with `muxui-banner__action` on a Button of your own, or a Link styled as a Button, anywhere in a page Banner to draw the same outlined look, such as in a `.muxui-banner__actions` group inside the message.
 - Dismissal is off by default. Banner remembers nothing: control `dismissed` and store the dismissal yourself when it should last beyond the page.
 - Banner does not move focus. When the dismiss button is pressed, move focus somewhere sensible, such as the main content, in `onDismiss`.
 

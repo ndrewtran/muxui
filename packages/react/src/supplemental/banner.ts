@@ -17,6 +17,8 @@ export type BannerAlign = 'start' | 'center';
 export type BannerAction = { id: string; label: string; onAction: () => void };
 /** The Link on a Banner, after its actions. */
 export type BannerLink = { label: string; href: string };
+/** How a page Banner shows its dismissal: an X at the end, or a Button with its label among the actions. */
+export type BannerDismissControl = 'icon' | 'button';
 /** Where a Banner sits: across the top of the page, or inside the content, beside what it is about. */
 export type BannerPlacement = 'page' | 'inline';
 /** How an inline Banner is announced: as a status, as an alert, or not at all when it is part of the page from the start. */
@@ -59,13 +61,19 @@ type BannerOwnProps = {
   link?: BannerLink;
   /** Shows the dismiss button. */
   dismissible?: boolean;
+  /**
+   * How a dismissible Banner shows its dismissal: icon, an X at the end, or button, an outlined Button with the dismiss label as
+   * its text, after the actions and before the link. It is not one of the two actions. Page only: inline, put a Button in the
+   * actions.
+   */
+  dismissControl?: BannerDismissControl;
   /** Whether the Banner is dismissed, when the caller controls it. A dismissed Banner renders nothing. */
   dismissed?: boolean;
   /** Whether the Banner starts dismissed, when Banner controls it. */
   defaultDismissed?: boolean;
   /** Reports the dismiss button being pressed. Banner stores nothing. */
   onDismiss?: () => void;
-  /** The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice). */
+  /** The dismiss button's accessible name, which is also its text with dismissControl button. Defaults to the `bannerDismiss` label (Dismiss notice). */
   dismissLabel?: string;
   /** The region's accessible name. Without it the title names the region, and without a title the `bannerName` label (Notice) does. Page only. */
   label?: string;
@@ -81,7 +89,7 @@ type BannerOwnProps = {
 type BannerSharedProps = Pick<BannerOwnProps, 'title' | 'icon' | 'tone' | 'dismissible' | 'dismissed' | 'defaultDismissed' | 'onDismiss' | 'dismissLabel'>;
 
 /** A page Banner: a named region, or an alert, across the top of the page. */
-export type BannerPageProps = BannerSharedProps & Pick<BannerOwnProps, 'emphasis' | 'customColor' | 'align' | 'link' | 'label' | 'alert'> & {
+export type BannerPageProps = BannerSharedProps & Pick<BannerOwnProps, 'emphasis' | 'customColor' | 'align' | 'link' | 'dismissControl' | 'label' | 'alert'> & {
   placement?: 'page';
   actions?: readonly BannerAction[];
   role?: never;
@@ -97,6 +105,7 @@ export type BannerInlineProps = BannerSharedProps & Pick<BannerOwnProps, 'role'>
   actions?: ReactNode;
   customColor?: never;
   link?: never;
+  dismissControl?: never;
   label?: never;
   alert?: never;
 };
@@ -109,6 +118,7 @@ export type BannerProps = (BannerPageProps | BannerInlineProps) & BannerHostProp
 const TONES: Record<BannerTone, true> = { neutral: true, brand: true, success: true, warning: true, danger: true };
 const EMPHASES: Record<BannerEmphasis, true> = { subtle: true, solid: true, striped: true };
 const ALIGNS: Record<BannerAlign, true> = { start: true, center: true };
+const DISMISS_CONTROLS: Record<BannerDismissControl, true> = { icon: true, button: true };
 const PLACEMENTS: Record<BannerPlacement, true> = { page: true, inline: true };
 const ROLES: Record<BannerRole, true> = { status: true, alert: true };
 
@@ -157,13 +167,13 @@ const renders = (node: ReactNode) => node != null && typeof node !== 'boolean' &
 
 /**
  * A notice: a message with an optional title and icon, actions and a dismiss button. On the page it is a named region, or an
- * alert when asked, with up to two actions and a link that draw only the Banner's own two colours, so they keep the message's
- * contrast at rest, hover and press. Inline it is a subtle block inside the content, a status, an alert or unannounced, whose
+ * alert when asked, with up to two actions, a dismiss Button when asked and a link that draw only the Banner's own two colours, so
+ * they keep the message's contrast at rest, hover and press. Inline it is a subtle block inside the content, a status, an alert or unannounced, whose
  * title, message and actions stack, and whose actions are any controls in the page's colours.
  */
 export const Banner: ForwardRefExoticComponent<BannerProps & RefAttributes<HTMLElement>> = /*#__PURE__*/ React.forwardRef<HTMLElement, BannerProps>(function Banner({
   placement = 'page', title, icon, tone = 'neutral', emphasis = 'subtle', customColor, align = 'start', actions = [], link,
-  dismissible = false, dismissed, defaultDismissed = false, onDismiss, dismissLabel, label, alert = false, role,
+  dismissible = false, dismissControl = 'icon', dismissed, defaultDismissed = false, onDismiss, dismissLabel, label, alert = false, role,
   // Untyped callers' HTML never reaches the element.
   className, style, children, dangerouslySetInnerHTML: _html, ...props
 }: BannerProps & { dangerouslySetInnerHTML?: unknown }, ref) {
@@ -171,11 +181,12 @@ export const Banner: ForwardRefExoticComponent<BannerProps & RefAttributes<HTMLE
   const named = oneOf('tone', tone, TONES);
   const shown = oneOf('emphasis', emphasis, EMPHASES);
   const placed = oneOf('align', align, ALIGNS);
+  const dismissedBy = oneOf('dismissControl', dismissControl, DISMISS_CONTROLS);
   if (inline) {
     // Inline draws its controls in the page's colours, which hold their contrast on a subtle tint at the start only.
     if (shown !== 'subtle') throw new TypeError('An inline Banner is subtle only.');
     if (placed !== 'start') throw new TypeError('An inline Banner aligns to the start only.');
-    if (customColor !== undefined || link !== undefined || label !== undefined || alert) throw new TypeError('An inline Banner takes no customColor, link, label or alert; give it a role instead of alert.');
+    if (customColor !== undefined || link !== undefined || label !== undefined || alert || dismissedBy !== 'icon') throw new TypeError('An inline Banner takes no customColor, link, label, alert or dismissControl; give it a role instead of alert, and put a dismiss Button in its actions.');
     if (role !== undefined) oneOf('role', role, ROLES);
   } else {
     if (!Array.isArray(actions)) throw new TypeError('A page Banner takes its actions as a list.');
@@ -192,7 +203,10 @@ export const Banner: ForwardRefExoticComponent<BannerProps & RefAttributes<HTMLE
     onDismiss?.();
   };
   const iconPart = icon ? h('span', { className: 'muxui-banner__icon', 'aria-hidden': true }, icon) : null;
-  const dismissButton = dismissible ? h(IconButton, { className: 'muxui-banner__dismiss', size: 'sm', variant: 'ghost', 'aria-label': dismissLabel === undefined ? labels.bannerDismiss : dismissLabel, onActivate: dismiss },
+  const dismissName = dismissLabel === undefined ? labels.bannerDismiss : dismissLabel;
+  const dismissAction = dismissible && dismissedBy === 'button'
+    ? h(Button, { size: 'sm', variant: 'neutral', className: 'muxui-banner__action muxui-banner__dismiss-action', onActivate: dismiss }, dismissName) : null;
+  const dismissButton = dismissible && dismissedBy === 'icon' ? h(IconButton, { className: 'muxui-banner__dismiss', size: 'sm', variant: 'ghost', 'aria-label': dismissName, onActivate: dismiss },
     h(XIcon, { className: 'muxui-banner__dismiss-icon', 'aria-hidden': 'true', focusable: 'false', size: 16 })) : null;
   const data = { 'data-muxui-tone': named, 'data-muxui-emphasis': shown, 'data-muxui-align': placed };
 
@@ -233,9 +247,10 @@ export const Banner: ForwardRefExoticComponent<BannerProps & RefAttributes<HTMLE
       title ? h('span', { id: titleId, className: 'muxui-banner__title' }, title) : null,
       title && children != null ? ' ' : null,
       children != null ? h('span', { className: 'muxui-banner__message' }, children) : null),
-    pageActions.length > 0 || link ? h('div', { className: 'muxui-banner__actions' },
-      // The first action is filled and the second outlined; the stylesheet tells them apart by order.
+    pageActions.length > 0 || dismissAction || link ? h('div', { className: 'muxui-banner__actions' },
+      // The first action is filled and the second outlined; the stylesheet tells them apart by order, and the dismiss Button, always outlined, by class.
       pageActions.map((action) => h(Button, { key: action.id, size: 'sm', variant: 'neutral', className: 'muxui-banner__action', onActivate: () => action.onAction() }, action.label)),
+      dismissAction,
       link ? h(Link, { className: 'muxui-banner__link', href: link.href }, link.label) : null) : null),
   dismissButton);
 });

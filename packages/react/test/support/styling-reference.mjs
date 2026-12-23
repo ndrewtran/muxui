@@ -1055,6 +1055,7 @@ function classNote(row, { qualifierTag, owner, throughOwner, rootHook, observedA
   if (row.callerSupplied !== undefined) sentences.push(row.callerSupplied);
   else if (row.composedOf !== undefined) sentences.push(`Composed from ${pascal(row.composedOf)}: also carries .muxui-${row.composedOf}.`);
   if (row.exception !== undefined) sentences.push(row.exception);
+  if (row.appUse !== undefined) sentences.push(row.appUse);
   if (row.styledThrough !== undefined) sentences.push(`Styled through .${row.styledThrough}, which the element also carries${throughOwner === undefined ? '' : ` (${pascal(throughOwner)})`}.`);
   if (row.hookOnly !== undefined) sentences.push('Hook only: no Mux rule styles it.');
   if (hasRenders && !observedAnywhere) sentences.push('Not in a catalog example.');
