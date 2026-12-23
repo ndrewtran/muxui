@@ -366,7 +366,7 @@ test('a font size floored by max(<px>, token) is the token where the token clear
     const spec = compileComponentSpec({ resolvedSets: [resolved], measurements: [measured], source, exported });
     return { text: spec.families[0].variants[0].node.children.find(({ part }) => part === 'label').text, notes: spec.coverage.button.exceptions.filter(({ part, field }) => part === 'label' && field === 'text.fontSize') };
   };
-  // CommandPalette's input: text-l is 20 px in both densities, over the 16 px floor.
+  // As CommandPalette's input is floored: text-l is 20 px in both densities, over the 16 px floor.
   const clear = floored('max(16px, var(--muxui-semantic-typography-text-l-font-size))', ['semantic.typography.text-l-font-size']);
   assert.deepEqual(clear.text.fontSize, { token: 'semantic.typography.text-l-font-size' });
   assert.deepEqual(clear.notes.map(({ status }) => status), ['derived']);

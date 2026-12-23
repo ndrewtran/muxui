@@ -106,7 +106,8 @@ phone-width viewport and on touch-first devices.
 the Select arrow. Theme overrides of `body-size` and `compact-line-height` no
 longer reach component text, and no React component uses `compact-line-height`
 now. The moved text is `1rem`, so a page whose root font size is not 16px sees
-it change. CommandPalette's phone input now follows `--muxui-field-font-size`.
+it change. CommandPalette's search input is Text/M and at least 16/24 on every
+screen.
 
 Radii: `reference.dimension.radius-s` (6px) is removed, and with it the `s`
 multiplier of `theme.scale.radius`; `semantic.shape.radius-s` and

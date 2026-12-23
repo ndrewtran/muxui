@@ -817,7 +817,7 @@
 
 /* The field's leading icon, as tall as the input's text, as MultiSelect's search icon is drawn. */
 .muxui-command-palette__search-field {
-  --muxui-command-palette-search-icon-size: max(16px, var(--muxui-semantic-typography-text-l-font-size));
+  --muxui-command-palette-search-icon-size: max(16px, var(--muxui-semantic-typography-text-m-font-size));
 }
 
 .muxui-command-palette__search-icon {
@@ -858,10 +858,10 @@
   min-width: 0;
   width: 100%;
   padding-inline-start: var(--muxui-semantic-layout-inset-tight);
-  /* At least 16 px, the smallest size at which iOS does not zoom a focused field, which a fluid size in a
-     data-muxui-responsive scope could fall below at any width. */
-  font-size: max(16px, var(--muxui-semantic-typography-text-l-font-size));
-  line-height: var(--muxui-semantic-typography-text-l-line-height);
+  /* Text/M on every screen, at least 16/24: iOS zooms a focused field below 16 px, which Text/M can be in
+     a data-muxui-responsive scope. */
+  font-size: max(16px, var(--muxui-semantic-typography-text-m-font-size));
+  line-height: max(24px, var(--muxui-semantic-typography-text-m-line-height));
   transition:
     border-color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),
     box-shadow var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing),
@@ -1295,16 +1295,6 @@
   .muxui-command-palette__popup .muxui-command-palette__listbox {
     max-height: none;
     overscroll-behavior: contain;
-  }
-
-  /* Field text on a phone, which the field size keeps at least 16 px. The icon takes the same size. */
-  .muxui-command-palette__input {
-    font-size: var(--muxui-field-font-size);
-    line-height: var(--muxui-field-line-height);
-  }
-
-  .muxui-command-palette__search-field {
-    --muxui-command-palette-search-icon-size: var(--muxui-field-font-size);
   }
 }
 
