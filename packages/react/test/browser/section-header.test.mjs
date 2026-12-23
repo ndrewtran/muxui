@@ -2,18 +2,25 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
-// A section title in a Menu, a ListBox or a ComboBox takes the shared group-label style: the label face at the
-// group-label size, line height and muted colour, not the size, weight and colour it would inherit. The expected values
-// come from a probe that reads the same custom properties in the page, so no theme value is written here. A Menu title is
-// also set as written, clear of the line above it and of its first item. Runs in every engine named by
+// A section title in a Menu, a ListBox, a ComboBox or a CommandPalette takes the shared group-label style: the label face
+// at the group-label size, line height and muted colour, not the size, weight and colour it would inherit. The expected
+// values come from a probe that reads the same custom properties in the page, so no theme value is written here. A title
+// is also set as written, clear of what is above it and of its first item. Runs in every engine named by
 // MUXUI_BROWSER_ENGINES.
 
 const entry = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ComboBox, ListBox, Menu } from '/src/collections.mjs';
+import { CommandPalette } from '/src/supplemental/command-palette.ts';
 
 const h = React.createElement;
+const palette = (titles) => h(CommandPalette.Root, { defaultOpen: true },
+  h(CommandPalette.Backdrop, null, h(CommandPalette.Popup, { 'aria-label': 'Commands' }, h(CommandPalette.Content, null,
+    h(CommandPalette.SearchField, null, h(CommandPalette.Input, { placeholder: 'Search' })),
+    h(CommandPalette.ListBox, null, titles.map((title) => h(CommandPalette.Section, { key: title },
+      h(CommandPalette.SectionHeader, null, title), h(CommandPalette.Item, { id: title, title: title + ' command' }))))))));
+const listBox = (props) => h(ListBox, { 'aria-label': 'Fruit', ...props }, ['Top', 'Options'].map((title) => h(ListBox.Section, { key: title, title }, h(ListBox.Item, { id: title }, 'Lemon'))));
 const params = new URLSearchParams(location.search);
 document.documentElement.dataset.muxuiColorScheme = params.get('scheme') ?? 'light';
 const cases = {
@@ -24,6 +31,7 @@ const cases = {
   'list-box': () => h(ListBox, { 'aria-label': 'Fruit' },
     h(ListBox.Section, { title: 'Edit' }, h(ListBox.Item, { id: 'lemon' }, 'Lemon'), h(ListBox.Item, { id: 'lime' }, 'Lime'))),
   'combo-box': () => h(ComboBox, { label: 'Topic', sections: [{ id: 'edit', title: 'Edit', items: [{ id: 'baking', label: 'Baking' }, { id: 'bikes', label: 'Bikes' }] }] }),
+  'command-palette': () => palette(['Edit']),
   // One title at the top, one after a line, one after items, and one an app styles with a class of its own.
   'menu-titles': () => h(Menu, { 'aria-label': 'Actions', selectionMode: 'multiple' },
     h(Menu.Section, { title: 'Top' }, h(Menu.Item, { id: 'rename' }, 'Rename')),
@@ -32,6 +40,11 @@ const cases = {
     h(Menu.Section, { title: 'Items' }, h(Menu.Item, { id: 'export' }, 'Export')),
     h(Menu.Separator),
     h(Menu.Section, null, h(Menu.Header, { className: 'app-title' }, 'App'), h(Menu.Item, { id: 'delete' }, 'Delete'))),
+  // One title at the top and one after the first section's options.
+  'list-box-titles': () => listBox(),
+  'list-box-grid-titles': () => listBox({ layout: 'grid' }),
+  'combo-box-titles': () => h(ComboBox, { label: 'Topic', sections: ['Top', 'Options'].map((title) => ({ id: title, title, items: [{ id: title + '-item', label: 'Baking' }] })) }),
+  'command-palette-titles': () => palette(['Top', 'Options']),
 };
 createRoot(document.getElementById('root')).render(cases[params.get('case')]());
 `;
@@ -45,16 +58,18 @@ const page = pageShell({
   entry: '/section-header-entry.mjs',
 });
 
+const openComboBox = (tab) => tab.locator('.muxui-combo-box__trigger').click();
 // How each case shows its section title.
 const cases = [
   { name: 'menu', ready: 'menu', header: '.muxui-menu__header', open: async () => {} },
   { name: 'list-box', ready: 'listbox', header: '.muxui-list-box__header', open: async () => {} },
-  { name: 'combo-box', ready: 'combobox', header: '.muxui-combo-box__header', open: async (tab) => tab.locator('.muxui-combo-box__trigger').click() },
+  { name: 'combo-box', ready: 'combobox', header: '.muxui-combo-box__header', open: openComboBox },
+  { name: 'command-palette', ready: 'dialog', header: '.muxui-command-palette__section-header', open: async () => {} },
 ];
 
 /**
- * Each section title by its text: its case and letter spacing, the room from what is above it (a line, an item or the
- * list's own edge) to its text, and the room from its text to its first item. Runs in the page.
+ * Each section title by its text: its case and letter spacing, the room from what is above it (a line, an item, the
+ * palette's search field or the list's own edge) to its text, and the room from its text to its first item. Runs in the page.
  */
 function readTitles(selector) {
   const px = (value) => Number.parseFloat(value);
@@ -62,8 +77,10 @@ function readTitles(selector) {
   return Object.fromEntries([...document.querySelectorAll(selector)].map((title) => {
     const style = getComputedStyle(title);
     const box = title.getBoundingClientRect();
-    const before = title.parentElement.previousElementSibling;
     const list = title.parentElement.parentElement;
+    let before = title.parentElement.previousElementSibling ?? list.closest('.muxui-command-palette__content')?.querySelector('.muxui-command-palette__search-field');
+    // A section of a grid ListBox has no box, so its last option's stands in.
+    if (before && getComputedStyle(before).display === 'contents') before = before.lastElementChild;
     const top = before ? before.getBoundingClientRect().bottom : list.getBoundingClientRect().top + px(getComputedStyle(list).borderTopWidth);
     return [title.textContent, {
       textTransform: style.textTransform,
@@ -77,7 +94,7 @@ function readTitles(selector) {
 for (const engine of browserEngines()) {
   test(`a section title takes the group-label style in ${engine}`, { timeout: 120_000 }, async (t) => {
     const { url, close } = await startServer({
-      entries: ['src/collections.mjs'],
+      entries: ['src/collections.mjs', 'src/supplemental/command-palette.ts'],
       pages: { '/section-header.html': page },
       modules: { '/section-header-entry.mjs': entry },
     });
@@ -122,12 +139,12 @@ for (const engine of browserEngines()) {
       }
       // Firefox takes no isMobile; a touch context there reports a coarse pointer from hasTouch alone.
       const touch = { viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine === 'firefox' ? {} : { isMobile: true }) };
+      const quiet = { textTransform: 'none', letterSpacing: 'normal' };
       for (const [name, options] of [['1440px wide with a mouse', desktop], ['390px wide on touch', touch]]) {
         await t.test(`Menu titles are set as written, 8px under a line and 4px over their items, ${name}`, async () => {
           const tab = await load(options, 'case=menu-titles');
           await tab.getByRole('menu').waitFor();
           await awaitFontsAndFrames(tab);
-          const quiet = { textTransform: 'none', letterSpacing: 'normal' };
           assert.deepEqual(await tab.evaluate(readTitles, '.muxui-menu__header'), {
             Top: { ...quiet, above: 8, below: 4 },
             Line: { ...quiet, above: 8, below: 4 },
@@ -135,6 +152,22 @@ for (const engine of browserEngines()) {
             App: { textTransform: 'uppercase', letterSpacing: 'normal', above: 28, below: 12 },
           });
           await tab.close();
+        });
+        // These lists draw no line between sections, so a later title stands further from the options above it.
+        await t.test(`the other lists' titles are set as written, 12px under options and 4px over their own, ${name}`, async () => {
+          for (const [list, header, open] of [
+            ['list-box', '.muxui-list-box__header'],
+            ['list-box-grid', '.muxui-list-box__header'],
+            ['combo-box', '.muxui-combo-box__header', openComboBox],
+            ['command-palette', '.muxui-command-palette__section-header'],
+          ]) {
+            const tab = await load(options, `case=${list}-titles`);
+            await open?.(tab);
+            await tab.locator(header).first().waitFor();
+            await awaitFontsAndFrames(tab);
+            assert.deepEqual(await tab.evaluate(readTitles, header), { Top: { ...quiet, above: 8, below: 4 }, Options: { ...quiet, above: 12, below: 4 } }, list);
+            await tab.close();
+          }
         });
       }
       assert.deepEqual(errors, [], errors.join('\n'));
