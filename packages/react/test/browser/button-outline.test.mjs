@@ -11,7 +11,7 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, packageRoot } from 
 // Runs in every engine named by MUXUI_BROWSER_ENGINES.
 const h = React.createElement;
 const [generatedStyles, generatedThemes] = await Promise.all(['styles', 'themes'].map((name) => readFile(resolve(packageRoot, `generated/${name}.css`), 'utf8')));
-const sizes = ['sm', 'md', 'lg'];
+const sizes = ['xs', 'sm', 'md', 'lg'];
 const outlineDocument = (body, scheme = 'light') => `<!doctype html><html data-muxui-color-scheme="${scheme}" data-muxui-motion="reduced"><head><style>${generatedStyles}</style><style>${generatedThemes}</style></head><body>${renderToString(body)}</body></html>`;
 const plus = () => h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'aria-hidden': 'true' }, h('path', { d: 'M5 12h14M12 5v14' }));
 const outlineBoxes = h('div', null, ...sizes.flatMap((size) => ['neutral', 'outline'].map((variant) => h('div', { key: `${size}-${variant}`, 'data-boxes': `${size}-${variant}` },

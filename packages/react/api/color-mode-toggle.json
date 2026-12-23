@@ -73,11 +73,12 @@
         },
         "required": false,
         "enum": [
+          "xs",
           "sm",
           "md",
           "lg"
         ],
-        "description": "IconButton's square sizes: sm draws a 16 px icon, md and lg a 20 px one."
+        "description": "IconButton's square sizes: xs and sm draw a 16 px icon, md and lg a 20 px one."
       },
       "persist": {
         "type": {
@@ -153,6 +154,10 @@
         "type": {
           "kind": "union",
           "members": [
+            {
+              "kind": "literal",
+              "value": "xs"
+            },
             {
               "kind": "literal",
               "value": "sm"

@@ -49,7 +49,7 @@
               "name": "size",
               "optional": true,
               "type": "ButtonSize",
-              "values": ["sm", "md", "lg"],
+              "values": ["xs", "sm", "md", "lg"],
               "refs": ["button#ButtonSize"],
               "doc": "The square control size."
             },
@@ -176,7 +176,7 @@
           "name": "size",
           "optional": true,
           "type": "ButtonSize",
-          "values": ["sm", "md", "lg"],
+          "values": ["xs", "sm", "md", "lg"],
           "refs": ["button#ButtonSize"],
           "doc": "The control size."
         },
@@ -248,8 +248,8 @@
       "id": "button#ButtonSize",
       "name": "ButtonSize",
       "module": "button",
-      "text": "type ButtonSize = 'sm' | 'md' | 'lg';",
-      "values": ["sm", "md", "lg"]
+      "text": "type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';",
+      "values": ["xs", "sm", "md", "lg"]
     },
     {
       "id": "button#ButtonVariant",
@@ -312,7 +312,7 @@
           "name": "size",
           "optional": true,
           "type": "ButtonSize",
-          "values": ["sm", "md", "lg"],
+          "values": ["xs", "sm", "md", "lg"],
           "refs": ["button#ButtonSize"],
           "doc": "The square control size."
         },

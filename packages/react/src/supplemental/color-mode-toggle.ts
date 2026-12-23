@@ -30,7 +30,7 @@ type ColorModeToggleOwnProps = {
   icons?: ColorModeToggleIcons;
   /** IconButton's visual recipe. Icon appearance only. */
   variant?: ButtonVariant;
-  /** IconButton's square sizes: sm draws a 16 px icon, md and lg a 20 px one. */
+  /** IconButton's square sizes: xs and sm draw a 16 px icon, md and lg a 20 px one. */
   size?: ButtonSize;
   /** Saves the mode in localStorage and writes it to the document root. Without it the page keeps the mode, and gives mode and onModeChange. */
   persist?: boolean;
@@ -82,7 +82,7 @@ export type ColorModeToggleProps = LabelHTMLAttributes<HTMLLabelElement>
 
 // Keyed by the types, so a value added to one must be added here too.
 const APPEARANCES: Record<ColorModeToggleAppearance, true> = { animated: true, icon: true };
-const SIZES: Record<ButtonSize, true> = { sm: true, md: true, lg: true };
+const SIZES: Record<ButtonSize, true> = { xs: true, sm: true, md: true, lg: true };
 const VARIANTS: Record<ButtonVariant, true> = { primary: true, neutral: true, outline: true, ghost: true, danger: true, 'danger-neutral': true, 'danger-ghost': true, inverse: true };
 
 function oneOf<T extends string>(name: string, value: unknown, values: Record<T, true>): T {

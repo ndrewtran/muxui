@@ -51,7 +51,7 @@
         "The animated appearance, the default, draws a sun that morphs into a moon in SVG in currentColor, once per change; reduced motion, from the operating system or data-muxui-motion=\"reduced\" on the toggle or an ancestor, shows the new shape at once.",
         "The icon appearance shows a static icon per mode, Lucide's Sun and Moon unless icons gives others, drawn with IconButton's variants and states; the icons swap with no transition.",
         "The icon shows the active scheme, not the one a press would select: a sun in light mode and a moon in dark mode.",
-        "size takes IconButton's sizes on both appearances: sm is a 16 px icon, md and lg a 20 px one.",
+        "size takes IconButton's sizes on both appearances: xs and sm are a 16 px icon, md and lg a 20 px one.",
         "Both appearances are one switch on a label, named Toggle dark mode by default, so the role, the checked state and the ref are the same.",
         "An unknown appearance, size or variant throws, as do icons, or a variant other than ghost, on the animated appearance."
       ],

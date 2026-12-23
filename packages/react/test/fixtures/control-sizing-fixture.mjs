@@ -5,6 +5,7 @@ import {
   ColorField,
   ComboBox,
   ListBox,
+  Menu,
   RadioGroup,
   Select,
   Table,
@@ -28,6 +29,7 @@ import { AlertDialog } from '../../src/supplemental/alert-dialog.ts';
 import { CheckboxField } from '../../src/supplemental/checkbox-field.ts';
 import { ColorModeToggle } from '../../src/supplemental/color-mode-toggle.ts';
 import { CommandPalette } from '../../src/supplemental/command-palette.ts';
+import { IconButton } from '../../src/supplemental/icon-button.ts';
 import { HeaderNav } from '../../src/supplemental/header-nav.ts';
 import { Input } from '../../src/supplemental/input.ts';
 import { InputTags } from '../../src/supplemental/input-tags.ts';
@@ -268,6 +270,15 @@ function ClientTimeFieldRows() {
   );
 }
 
+// Only Button, IconButton and the controls drawn as them have the xs size.
+function extraSmallControls() {
+  return h('section', { 'data-size-row': 'xs' }, h('h2', null, 'Extra small · 24px'),
+    control('button', h(Button, { size: 'xs' }, 'Reply')),
+    control('icon-button', h(IconButton, { 'aria-label': 'More', size: 'xs' }, h('svg', { viewBox: '0 0 16 16' }))),
+    control('menu-trigger', h(Menu.Root, null, h(Menu.Trigger, { size: 'xs' }, 'More'))),
+    control('color-mode-toggle', h(ColorModeToggle, { 'aria-label': 'Extra-small color mode', mode: 'light', onModeChange: () => {}, persist: false, size: 'xs' })));
+}
+
 function defaults() {
   return h('section', { 'data-default-controls': true },
     control('option-default', h(ListBox, { 'aria-label': 'Options', items: [{ id: 'one', label: 'One' }] })),
@@ -316,6 +327,7 @@ export function ControlSizingFixture() {
   return h('main', { id: 'control-sizing-fixture' },
     h(HydrationReadyMarker),
     h(ClientTimeFieldRows),
+    extraSmallControls(),
     defaults(),
   );
 }

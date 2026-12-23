@@ -17,7 +17,7 @@ export type ButtonPointerType = 'mouse' | 'pen' | 'touch' | 'keyboard' | 'virtua
 export type ButtonVariant = 'primary' | 'neutral' | 'outline' | 'ghost' | 'danger' | 'danger-neutral' | 'danger-ghost' | 'inverse';
 
 /** The control sizes Button and IconButton share. */
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 
 /** What `onActivate` reports for one activation. */
 export interface ButtonActivationEvent {
@@ -76,7 +76,7 @@ type ButtonComponentProps = ButtonProps & ButtonIconOnlyForms;
 const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, true>> = {
   primary: true, neutral: true, outline: true, ghost: true, danger: true, 'danger-neutral': true, 'danger-ghost': true, inverse: true,
 };
-const BUTTON_SIZES: Readonly<Record<ButtonSize, true>> = { sm: true, md: true, lg: true };
+const BUTTON_SIZES: Readonly<Record<ButtonSize, true>> = { xs: true, sm: true, md: true, lg: true };
 const BUTTON_ICON_ONLY: Readonly<Record<NonNullable<ButtonOwnProps['iconOnly']>, true>> = { narrow: true, square: true };
 
 const subscribeToNothing = () => () => {};

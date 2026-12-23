@@ -11,7 +11,8 @@ const props: ColorModeToggleProps = { appearance: 'icon', storageKey: 'theme', d
 const animatedIcons = <ColorModeToggle icons={{ light: <Sun />, dark: <Moon /> }} />;
 // @ts-expect-error The animated appearance takes no variant.
 const animatedVariant = <ColorModeToggle variant="neutral" />;
-// @ts-expect-error Sizes are IconButton's: sm, md and lg.
+const extraSmall = <ColorModeToggle size="xs" />;
+// @ts-expect-error Sizes are IconButton's: xs, sm, md and lg.
 const wrongSize = <ColorModeToggle size="xl" />;
 // @ts-expect-error A toggle the page keeps needs mode.
 const unpersistedNoMode = <ColorModeToggle persist={false} onModeChange={setMode} />;

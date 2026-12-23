@@ -58,6 +58,12 @@
   min-block-size: var(--muxui-control-size-sm);
 }
 
+.muxui-icon-button.muxui-button[data-muxui-size='xs'] {
+  inline-size: var(--muxui-control-size-xs);
+  min-block-size: var(--muxui-control-size-xs);
+  padding: 0;
+}
+
 .muxui-icon-button.muxui-button[data-muxui-size='sm'] {
   inline-size: var(--muxui-control-size-sm);
   min-block-size: var(--muxui-control-size-sm);
@@ -70,6 +76,7 @@
   min-block-size: var(--muxui-control-size-lg);
 }
 
+.muxui-icon-button.muxui-button[data-muxui-size='xs'] svg,
 .muxui-icon-button.muxui-button[data-muxui-size='sm'] svg {
   width: 1rem;
   height: 1rem;
@@ -531,6 +538,11 @@
   color: var(--muxui-semantic-color-neutral-90);
   cursor: pointer;
   border-radius: 999px;
+}
+
+.muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-size='xs'] {
+  --muxui-color-mode-toggle-box: var(--muxui-control-size-xs);
+  --muxui-color-mode-toggle-icon: 1rem;
 }
 
 .muxui-color-mode-toggle[data-muxui-appearance='animated'][data-muxui-size='sm'] {

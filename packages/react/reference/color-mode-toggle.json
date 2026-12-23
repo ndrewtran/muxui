@@ -21,9 +21,9 @@
               "name": "size",
               "optional": true,
               "type": "ButtonSize",
-              "values": ["sm", "md", "lg"],
+              "values": ["xs", "sm", "md", "lg"],
               "refs": ["button#ButtonSize"],
-              "doc": "IconButton's square sizes: sm draws a 16 px icon, md and lg a 20 px one."
+              "doc": "IconButton's square sizes: xs and sm draw a 16 px icon, md and lg a 20 px one."
             },
             {
               "name": "disabled",
@@ -245,8 +245,8 @@
       "id": "button#ButtonSize",
       "name": "ButtonSize",
       "module": "button",
-      "text": "type ButtonSize = 'sm' | 'md' | 'lg';",
-      "values": ["sm", "md", "lg"]
+      "text": "type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';",
+      "values": ["xs", "sm", "md", "lg"]
     },
     {
       "id": "button#ButtonVariant",
@@ -365,9 +365,9 @@
           "name": "size",
           "optional": true,
           "type": "ButtonSize",
-          "values": ["sm", "md", "lg"],
+          "values": ["xs", "sm", "md", "lg"],
           "refs": ["button#ButtonSize"],
-          "doc": "IconButton's square sizes: sm draws a 16 px icon, md and lg a 20 px one."
+          "doc": "IconButton's square sizes: xs and sm draw a 16 px icon, md and lg a 20 px one."
         },
         {
           "name": "persist",

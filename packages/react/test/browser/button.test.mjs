@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { Button, ButtonGroup, IconButton, LightboxClose, ToggleButton, Toolbar } from '../../generated/index.mjs';
+import { Button, ButtonGroup, IconButton, LightboxClose, Link, Menu, ToggleButton, Toolbar } from '../../generated/index.mjs';
 import { SubmitForms, submitControls } from './button-submit-fixture.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
@@ -24,7 +24,7 @@ const icon = () => h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria
   h('path', { d: 'M8 3v10M3 8h10', stroke: 'currentColor', strokeWidth: 2 }));
 const label = (text) => h('span', null, text);
 
-createRoot(document.getElementById('root')).render(h('div', null, ['sm', 'md', 'lg'].map((size) => h('div', { key: size, 'data-size-row': size },
+createRoot(document.getElementById('root')).render(h('div', null, ['xs', 'sm', 'md', 'lg'].map((size) => h('div', { key: size, 'data-size-row': size },
   h(Button, { id: size + '-leading', size, variant: 'ghost' }, icon(), label('New')),
   h(Button, { id: size + '-trailing', size, variant: 'ghost' }, label('Next'), icon()),
   h(Button, { id: size + '-pending', size, variant: 'ghost', pending: true, showTextWhileLoading: true }, icon(), label('Saving'))))));
@@ -143,12 +143,13 @@ async function assertPendingThenSettled(tab, errors) {
 
 // Button reads three component roles: the primary variant's background and foreground, and the corner radius of a
 // Button or IconButton at the md and lg sizes. Four things keep their own corner geometry and do not follow the radius
-// role: the sm size (option radius), the controls of an attached ButtonGroup at every size (outer corners at the control
+// role: the xs and sm sizes (option radius), the controls of an attached ButtonGroup at every size (outer corners at the control
 // radius, joins square), Toolbar buttons and the Lightbox close control. A scheme scope assigns distinct values and the computed style
 // must follow, in each scheme. A stylesheet with the three reads removed, leaving their fallbacks, must fail the checks.
 const generatedStyles = await readFile(resolve(import.meta.dirname, '../../generated/styles.css'), 'utf8');
 const roleVariants = ['primary', 'neutral', 'outline', 'ghost', 'danger', 'danger-neutral', 'danger-ghost', 'inverse'];
-const roleSizes = ['sm', 'md', 'lg'];
+const roleSizes = ['xs', 'sm', 'md', 'lg'];
+const isSmall = (size) => size === 'xs' || size === 'sm';
 const assignedRoles = { background: 'rgb(10, 20, 30)', foreground: 'rgb(240, 230, 220)', radius: '3px' };
 // The roles a consumer assigned before the component roles were read: semantic roles on a nested element.
 const semanticRoles = { background: 'rgb(30, 120, 40)', foreground: 'rgb(200, 100, 50)', radius: '5px' };
@@ -222,9 +223,10 @@ function observeRoles({ variants, sizes, assigned, semantic }) {
         } else {
           check(set.background === plain.background && set.foreground === plain.foreground, `other variants keep their colours ${name}`);
         }
-        // sm keeps the option radius; md and lg follow the role and default to the control radius.
-        check(set.radius === (size === 'sm' ? plain.radius : assigned.radius), `radius ${name}`);
-        check(plain.radius === resolved(`plain-${name}`, 'border-top-left-radius', size === 'sm' ? 'shape-option-radius' : 'control-radius'), `default radius ${name}`);
+        // xs and sm keep the option radius; md and lg follow the role and default to the control radius.
+        const small = size === 'xs' || size === 'sm';
+        check(set.radius === (small ? plain.radius : assigned.radius), `radius ${name}`);
+        check(plain.radius === resolved(`plain-${name}`, 'border-top-left-radius', small ? 'shape-option-radius' : 'control-radius'), `default radius ${name}`);
         if (primary && size === 'md') {
           check(plain.background === resolved(`plain-${name}`, 'background-color', 'selection-track'), `default background ${name}`);
           check(plain.foreground === resolved(`plain-${name}`, 'color', 'action-foreground'), `default foreground ${name}`);
@@ -262,15 +264,15 @@ function observeRoles({ variants, sizes, assigned, semantic }) {
   return failures;
 }
 
-// An svg placed directly beside a Button or ToggleButton label takes the size's icon size: IconButton's 1rem at sm, and
+// An svg placed directly beside a Button or ToggleButton label takes the size's icon size: IconButton's 1rem at xs and sm, and
 // the icon-size role (1.25rem) at md and lg. An icon inside the caller's own wrapper, IconButton's icon and the pending
-// spinner keep their sizes. The scope assigns the role above the label text.
+// spinner keep their sizes. The scope assigns the role above the label text. ToggleButton has no xs size.
 function iconFixture(css) {
   const h = React.createElement;
   const glyph = () => h('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' }, h('path', { d: 'M5 12h14', stroke: 'currentColor' }));
   const controls = (scope) => roleSizes.flatMap((size) => [
     h(Button, { key: `button-${size}`, id: `${scope}-button-${size}`, size }, glyph(), 'Join'),
-    h(ToggleButton, { key: `toggle-${size}`, id: `${scope}-toggle-${size}`, size }, glyph(), 'Join'),
+    size === 'xs' ? null : h(ToggleButton, { key: `toggle-${size}`, id: `${scope}-toggle-${size}`, size }, glyph(), 'Join'),
     h(Button, { key: `wrapped-${size}`, id: `${scope}-wrapped-${size}`, size }, h('span', null, glyph()), 'Join'),
     h(IconButton, { key: `icon-${size}`, id: `${scope}-icon-${size}`, size, 'aria-label': 'Add' }, glyph()),
     h(Button, { key: `pending-${size}`, id: `${scope}-pending-${size}`, size, pending: true, showTextWhileLoading: true }, 'Saving'),
@@ -295,7 +297,123 @@ function weightFixture(css) {
     + `<style>${css}</style></head><body>${body}</body></html>`;
 }
 
+// The xs size: 24px high in every variant, form and density, with 12/16 text, a 16px icon and spinner, 8px at each side, 6px between the
+// parts and 8px corners. Its square forms are 24 by 24.
+const xsGlyph = () => React.createElement('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'aria-hidden': 'true' }, React.createElement('path', { d: 'M5 12h14M12 5v14' }));
+const xsForms = (variant) => {
+  const h = React.createElement;
+  const props = { variant, size: 'xs' };
+  const link = { href: '#reply', 'data-muxui-variant': variant, 'data-muxui-size': 'xs' };
+  return {
+    text: h(Button, props, 'Reply'),
+    icon: h(Button, { ...props, icon: xsGlyph() }, 'Reply'),
+    trailing: h(Button, { ...props, trailingIcon: xsGlyph() }, 'Reply'),
+    pending: h(Button, { ...props, icon: xsGlyph(), pending: true }, 'Reply'),
+    'pending-text': h(Button, { ...props, pending: true, showTextWhileLoading: true }, h('span', { className: 'muxui-button__text' }, 'Reply')),
+    link: h(Link, { ...link, className: 'muxui-button' }, h('span', { className: 'muxui-button__label' }, 'Reply')),
+    square: h(Button, { ...props, iconOnly: 'square', icon: xsGlyph() }, 'Reply'),
+    'square-pending': h(Button, { ...props, iconOnly: 'square', icon: xsGlyph(), pending: true }, 'Reply'),
+    'icon-button': h(IconButton, { ...props, 'aria-label': 'Reply' }, xsGlyph()),
+    'icon-button-pending': h(IconButton, { ...props, pending: true, 'aria-label': 'Reply' }, xsGlyph()),
+    'icon-link': h(Link, { ...link, className: 'muxui-button muxui-icon-button', 'aria-label': 'Reply' }, xsGlyph()),
+  };
+};
+function xsFixture() {
+  const h = React.createElement;
+  const props = { size: 'xs' };
+  const trigger = (triggerProps) => h(Menu.Root, null, h(Menu.Trigger, { ...props, variant: 'neutral', iconOnly: true, 'aria-label': 'More', ...triggerProps }, xsGlyph()));
+  const row = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', padding: '8px' };
+  return renderToString(h('div', null,
+    // Whole-pixel boxes at the top of the page, for reading the focus ring from a screenshot.
+    h('div', { style: row }, h(Button, { ...props, id: 'ring-text', variant: 'neutral', style: { inlineSize: '64px' } }, 'Reply'),
+      h(Button, { ...props, id: 'ring-square', variant: 'neutral', iconOnly: 'square', icon: xsGlyph() }, 'Reply'),
+      h(IconButton, { ...props, id: 'ring-icon-button', variant: 'neutral', 'aria-label': 'Reply' }, xsGlyph())),
+    ...roleVariants.map((variant) => h('div', { key: variant, style: row }, ...Object.entries(xsForms(variant)).map(([form, control]) => h('div', { key: form, 'data-form': `${variant} ${form}`, style: { display: 'flex' } }, control)))),
+    // Toolbar and ButtonGroup restyle or stretch their children, and Menu.Root wraps its trigger.
+    ...['horizontal', 'vertical'].map((orientation) => h(Toolbar, { key: orientation, 'data-place': `${orientation} toolbar`, 'aria-label': 'Actions', orientation },
+      h(Button, props, 'Cut'), h(Button, { ...props, icon: xsGlyph() }, 'Copy'), h(Button, { ...props, iconOnly: 'square', icon: xsGlyph() }, 'Paste'), h(IconButton, { ...props, 'aria-label': 'Undo' }, xsGlyph()), trigger())),
+    ...[true, false].flatMap((attached) => ['horizontal', 'vertical'].map((orientation) => h(ButtonGroup, { key: `${attached}-${orientation}`, 'data-place': `${orientation} group${attached ? ', attached' : ''}`, 'aria-label': 'Save', attached, orientation },
+      h(Button, { ...props, variant: 'neutral' }, 'Save'), h(IconButton, { ...props, variant: 'neutral', 'aria-label': 'Copy' }, xsGlyph()), trigger()))),
+    h('div', { style: row }, h(Button, { ...props, id: 'one-character' }, '1')),
+    h('div', { style: { display: 'flex', inlineSize: '60px' } }, h(Button, { ...props, id: 'crowded' }, 'Mark as read'), h(Button, props, 'Mark as read'))));
+}
+
 for (const engine of browserEngines()) {
+  test(`The xs size is 24px high in every variant, form, group and density in ${engine}`, { timeout: 60_000 }, async () => {
+    const browser = await launchBrowser(engine);
+    try {
+      const tab = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1000, height: 800 } });
+      await tab.setContent(`<!doctype html><html data-muxui-color-scheme="light"><head><style>${generatedStyles}</style></head><body>${xsFixture()}</body></html>`);
+      await awaitFontsAndFrames(tab);
+      const textForm = { height: 24, text: '12px 16px 500', padding: '0px 8px', gap: null, radius: '8px', icon: null, spinner: null };
+      const squareForm = { height: 24, width: 24, radius: '8px', icon: [16, 16], spinner: null };
+      const forms = {
+        text: textForm, link: textForm,
+        icon: { ...textForm, gap: 6, icon: [16, 16] }, trailing: { ...textForm, gap: 6, icon: [16, 16] },
+        pending: { ...textForm, gap: 6, icon: [16, 16], spinner: [16, 16] }, 'pending-text': { ...textForm, gap: 6, spinner: [16, 16] },
+        square: squareForm, 'square-pending': { ...squareForm, spinner: [16, 16] },
+        'icon-button': squareForm, 'icon-button-pending': { ...squareForm, spinner: [16, 16] }, 'icon-link': squareForm,
+      };
+      for (const density of ['comfortable', 'compact']) {
+        await tab.evaluate((value) => { document.documentElement.dataset.muxuiDensity = value; }, density);
+        const measured = await tab.evaluate(() => {
+          // Firefox lays a box out to within a layout unit of where it sits on the row.
+          const round = (value) => Math.round(value * 100) / 100;
+          const size = (node) => { if (!node) return null; const { width, height } = node.getBoundingClientRect(); return [round(width), round(height)]; };
+          const read = (button) => {
+            const style = getComputedStyle(button);
+            const [width, height] = size(button);
+            const spinner = button.querySelector('.muxui-button__spinner');
+            const icon = button.querySelector('svg:not(.muxui-button__spinner)');
+            const shared = { height, radius: style.borderRadius, icon: size(icon), spinner: size(spinner) };
+            if (width === height) return { ...shared, width };
+            // The part beside the text: its icon, or the inline spinner of a pending Button that keeps its text.
+            const [part, text] = [icon ?? spinner, button.querySelector('.muxui-button__text')].map((node) => node?.getBoundingClientRect());
+            return { ...shared, text: `${style.fontSize} ${style.lineHeight} ${style.fontWeight}`, padding: style.padding, gap: part ? round(Math.max(text.left - part.right, part.left - text.right)) : null };
+          };
+          const box = (selector) => { const node = document.querySelector(selector); return { width: size(node)[0], label: size(node.querySelector('.muxui-button__label'))[0] }; };
+          return {
+            forms: Object.fromEntries([...document.querySelectorAll('[data-form]')].map((node) => [node.dataset.form, read(node.firstElementChild)])),
+            places: Object.fromEntries([...document.querySelectorAll('[data-place]')].map((node) => [node.dataset.place, [...node.children].map((child) => [size(child)[1], size(child.matches('.muxui-button') ? child : child.firstElementChild)[1]])])),
+            oneCharacter: box('#one-character').width,
+            crowded: box('#crowded'),
+          };
+        });
+        assert.deepEqual(measured.forms, Object.fromEntries(roleVariants.flatMap((variant) => Object.entries(forms).map(([form, expected]) => [`${variant} ${form}`, expected]))), density);
+        // Each child's height, then its button's: the two differ only for a Menu.Root around its trigger.
+        assert.equal(Object.keys(measured.places).length, 6);
+        for (const [place, children] of Object.entries(measured.places)) assert.deepEqual(children, children.map(() => [24, 24]), `${density}: ${place}`);
+        assert.equal(measured.oneCharacter, 24, `${density}: a one-character label leaves the target 24px wide`);
+        assert.equal(measured.crowded.width, measured.crowded.label + 16, `${density}: a crowded Button keeps its label inside`);
+      }
+
+      // The focus ring fills the fourth pixel past the box on every side, and the fifth is the page.
+      await tab.keyboard.press('Tab');
+      for (const form of ['text', 'square', 'icon-button']) {
+        const button = tab.locator(`#ring-${form}`);
+        await button.focus();
+        const box = await button.boundingBox();
+        assert.ok(Object.values(box).every(Number.isInteger), `${form}: a whole-pixel box, ${JSON.stringify(box)}`);
+        const clip = { x: Math.round(box.x) - 6, y: Math.round(box.y) - 6, width: box.width + 12, height: 36 };
+        const png = (await tab.screenshot({ clip })).toString('base64');
+        const seen = await tab.evaluate(async ({ source, right }) => {
+          const image = Object.assign(new Image(), { src: `data:image/png;base64,${source}` });
+          await image.decode();
+          const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+          canvas.drawImage(image, 0, 0);
+          const at = (x, y) => [...canvas.getImageData(x, y, 1, 1).data].join(' ');
+          const sides = (reach) => [at(18, 6 - reach), at(18, 29 + reach), at(6 - reach, 18), at(right + reach, 18)];
+          return { ring: sides(4), page: sides(5) };
+        }, { source: png, right: 5 + box.width });
+        assert.equal(new Set(seen.ring).size, 1, `${form}: the same ring on every side, ${seen.ring}`);
+        assert.equal(new Set(seen.page).size, 1, `${form}: nothing past it, ${seen.page}`);
+        assert.notEqual(seen.ring[0], seen.page[0], `${form}: the ring shows 4px out`);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
   test(`A Button label keeps its Button's weight when the host sets a weight on span in ${engine}`, { timeout: 120_000 }, async () => {
     const browser = await launchBrowser(engine);
     try {
@@ -326,16 +444,16 @@ for (const engine of browserEngines()) {
         const edge = (id, selector) => document.getElementById(id).querySelector(selector).getBoundingClientRect().width;
         return Object.fromEntries(['plain', 'assigned'].flatMap((scope) => sizeNames.map((size) => [`${scope} ${size}`, {
           button: edge(`${scope}-button-${size}`, '.muxui-button__label > svg'),
-          toggle: edge(`${scope}-toggle-${size}`, 'svg'),
+          toggle: size === 'xs' ? null : edge(`${scope}-toggle-${size}`, 'svg'),
           wrapped: edge(`${scope}-wrapped-${size}`, 'svg'),
           iconButton: edge(`${scope}-icon-${size}`, 'svg'),
           spinner: edge(`${scope}-pending-${size}`, '.muxui-button__spinner'),
         }])));
       }, roleSizes);
-      const expected = (icon, size) => ({ button: icon, toggle: icon, wrapped: 24, iconButton: size === 'sm' ? 16 : 20, spinner: 16 });
+      const expected = (icon, size) => ({ button: icon, toggle: size === 'xs' ? null : icon, wrapped: 24, iconButton: isSmall(size) ? 16 : 20, spinner: 16 });
       assert.deepEqual(sizes, {
-        'plain sm': expected(16, 'sm'), 'plain md': expected(20, 'md'), 'plain lg': expected(20, 'lg'),
-        'assigned sm': expected(16, 'sm'), 'assigned md': expected(28, 'md'), 'assigned lg': expected(28, 'lg'),
+        'plain xs': expected(16, 'xs'), 'plain sm': expected(16, 'sm'), 'plain md': expected(20, 'md'), 'plain lg': expected(20, 'lg'),
+        'assigned xs': expected(16, 'xs'), 'assigned sm': expected(16, 'sm'), 'assigned md': expected(28, 'md'), 'assigned lg': expected(28, 'lg'),
       });
     } finally {
       await browser.close();
@@ -379,7 +497,7 @@ for (const engine of browserEngines()) {
       await tab.goto(`${url}/button.html`, { waitUntil: 'load' });
       await tab.locator('#lg-pending').waitFor();
       await awaitFontsAndFrames(tab);
-      for (const size of ['sm', 'md', 'lg']) {
+      for (const [size, gap] of Object.entries({ xs: 6, sm: 4, md: 4, lg: 12 })) {
         for (const kind of ['leading', 'trailing', 'pending']) {
           const m = await tab.locator(`#${size}-${kind}`).evaluate((button) => {
             const content = button.querySelector('.muxui-button__label');
@@ -393,7 +511,7 @@ for (const engine of browserEngines()) {
             };
           });
           const name = `${size} ${kind}`;
-          assert.ok(m.gap > 0, `${name}: the size recipe sets a gap`);
+          assert.equal(m.gap, gap, `${name}: the size recipe's gap`);
           assert.ok(Math.abs(m.offset) < 0.5, `${name}: icon and label centers differ by ${m.offset}px`);
           assert.ok(Math.abs(m.spacing - m.gap) < 0.5, `${name}: icon and label are ${m.spacing}px apart, expected ${m.gap}px`);
         }

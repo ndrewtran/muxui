@@ -245,6 +245,7 @@
   --muxui-focus-ring-inner: var(--muxui-semantic-focus-inner);
   --muxui-focus-ring-outer: var(--muxui-semantic-focus-neutral-ring);
   --muxui-focus-ring-glow: var(--muxui-semantic-focus-neutral-halo);
+  --muxui-control-size-xs: var(--muxui-semantic-control-size-xs);
   --muxui-control-size-sm: var(--muxui-semantic-control-size-sm);
   --muxui-control-size-md: var(--muxui-semantic-control-size-md);
   --muxui-control-size-lg: var(--muxui-semantic-control-size-lg);

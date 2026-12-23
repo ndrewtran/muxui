@@ -19,7 +19,7 @@ const icon = () => h('svg', { viewBox: '0 0 16 16', fill: 'currentColor', 'aria-
 const list = h(Menu.Popup, null, h(Menu.List, { 'aria-label': 'Actions' }, h(Menu.Item, { id: 'copy' }, 'Copy')));
 const rows = [];
 for (const variant of ['neutral', 'ghost']) {
-  for (const size of ['sm', 'md', 'lg']) {
+  for (const size of ['xs', 'sm', 'md', 'lg']) {
     for (const state of ['rest', 'disabled', 'pending']) {
       const props = { variant, size, disabled: state === 'disabled', pending: state === 'pending' };
       const id = [variant, size, state].join('-');
@@ -75,7 +75,7 @@ for (const engine of browserEngines()) {
 
       await t.test('each trigger matches its Button at rest, disabled and pending, and an icon-only one is square', async () => {
         for (const variant of ['neutral', 'ghost']) {
-          for (const size of ['sm', 'md', 'lg']) {
+          for (const size of ['xs', 'sm', 'md', 'lg']) {
             for (const state of ['rest', 'disabled', 'pending']) {
               const id = [variant, size, state].join('-');
               const trigger = await look(tab.locator(`#trigger-${id}`));
@@ -92,7 +92,7 @@ for (const engine of browserEngines()) {
       await t.test('keyboard focus draws the Button ring on each trigger', async () => {
         // A Tab puts the page in keyboard modality, so a scripted focus then shows the ring.
         await tab.keyboard.press('Tab');
-        for (const size of ['sm', 'md', 'lg']) {
+        for (const size of ['xs', 'sm', 'md', 'lg']) {
           const id = `neutral-${size}-rest`;
           const ring = async (selector) => {
             await tab.locator(selector).focus();
