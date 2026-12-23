@@ -98,7 +98,7 @@ assert(options.decorations.length > 0, 'The Shiki transformer produced no canoni
 
 const expectedInlineGuides = new Map([
 	['foundations/shape/index.html', ['semantic.shape.container-radius', 'semantic.shape.overlay-radius', 'semantic.shape.pill-radius']],
-	['foundations/spacing/index.html', ['semantic.control.size-sm', 'semantic.control.size-md', 'semantic.control.size-lg']],
+	['foundations/spacing/index.html', ['semantic.control.size-xs', 'semantic.control.size-sm', 'semantic.control.size-md', 'semantic.control.size-lg']],
 ]);
 const canonicalValues = new Set(FOUNDATION_TOKENS.flatMap(({ id, cssName }) => [id, cssName]));
 let renderedCanonicalCodes = 0;
@@ -139,7 +139,7 @@ for (const [relativePath, expectedValues] of expectedInlineGuides) {
 const expectedFoundationFamilies = new Map([
 	['foundations/spacing/index.html', new Map([
 		['reference-space', ['reference.dimension.space-4xs', 'reference.dimension.space-4xl']],
-		['semantic-control-sizes', ['semantic.control.size-sm', 'semantic.control.size-lg']],
+		['semantic-control-sizes', ['semantic.control.size-xs', 'semantic.control.size-lg']],
 		['semantic-navigation-insets', ['semantic.layout.navigation-inset-inline']],
 		['semantic-control-padding', ['semantic.control.padding-block', 'semantic.control.padding-inline']],
 	])],
