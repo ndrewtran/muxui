@@ -247,18 +247,18 @@ async function assertButtonMatrix(page, baseUrl, story, scheme) {
   await waitForDocumentAnimations(page);
   await page.addScriptTag({ content: axe.source });
   const buttonCount = await page.locator('.muxui-button-matrix .muxui-button').count();
-  assert.equal(buttonCount, 24, `${scheme} Button Matrix must render 24 supported tuples`);
+  assert.equal(buttonCount, 32, `${scheme} Button Matrix must render 32 supported tuples`);
   const result = await runAxe(page, '.muxui-button-matrix');
   assert.equal(result.violations.length, 0, `${scheme} Button Matrix has axe violations:\n${formatViolations(result.violations)}`);
 
-  const geometry = await page.evaluate(() => Object.fromEntries(['sm', 'md', 'lg'].map((size) => {
+  const geometry = await page.evaluate(() => Object.fromEntries(['xs', 'sm', 'md', 'lg'].map((size) => {
     const button = document.querySelector(`.muxui-button[data-muxui-variant="primary"][data-muxui-size="${size}"]`);
     if (!button) throw new Error(`missing primary ${size} button`);
     const rect = button.getBoundingClientRect();
     return [size, { width: rect.width, height: rect.height }];
   })));
-  assert.ok(geometry.sm.height < geometry.md.height && geometry.md.height < geometry.lg.height, `${scheme} Button Matrix heights must increase sm < md < lg: ${JSON.stringify(geometry)}`);
-  assert.ok(geometry.sm.width < geometry.md.width && geometry.md.width < geometry.lg.width, `${scheme} Button Matrix widths must increase sm < md < lg: ${JSON.stringify(geometry)}`);
+  assert.ok(geometry.xs.height < geometry.sm.height && geometry.sm.height < geometry.md.height && geometry.md.height < geometry.lg.height, `${scheme} Button Matrix heights must increase xs < sm < md < lg: ${JSON.stringify(geometry)}`);
+  assert.ok(geometry.xs.width < geometry.sm.width && geometry.sm.width < geometry.md.width && geometry.md.width < geometry.lg.width, `${scheme} Button Matrix widths must increase xs < sm < md < lg: ${JSON.stringify(geometry)}`);
 
   const destructive = await page.locator('.muxui-button[data-muxui-variant="danger"][data-muxui-size="md"]').evaluate((button) => {
     const style = getComputedStyle(button);
