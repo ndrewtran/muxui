@@ -4,6 +4,7 @@ import XIcon from 'lucide-react/dist/esm/icons/x.mjs';
 import { Button } from '../button.ts';
 import { Link } from '../components.ts';
 import { IconButton } from './icon-button.ts';
+import { cssColor, customForeground, parseCustomColor } from './custom-color.ts';
 import { cx, h } from './part-utils.ts';
 import { useMuxLabels } from '../mux-labels.ts';
 
@@ -127,41 +128,6 @@ function oneOf<T extends string>(name: string, value: unknown, values: Record<T,
   return value as T;
 }
 
-type Rgb = readonly [number, number, number];
-
-/** An opaque #rgb, #rrggbb, rgb() or rgba() colour as 0 to 255 channels; anything else, or any transparency, is null. */
-function parseBannerColor(value: string): Rgb | null {
-  const text = value.trim().toLowerCase();
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/u.exec(text)?.[1];
-  if (hex) {
-    const full = hex.length === 3 ? [...hex].map((digit) => digit + digit).join('') : hex;
-    return [0, 2, 4].map((at) => Number.parseInt(full.slice(at, at + 2), 16)) as unknown as Rgb;
-  }
-  const rgb = /^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/u.exec(text);
-  if (!rgb) return null;
-  const channels = rgb.slice(1, 4).map(Number);
-  const alpha = rgb[4] === undefined ? 1 : rgb[4].endsWith('%') ? Number.parseFloat(rgb[4]) / 100 : Number(rgb[4]);
-  return channels.every((channel) => channel <= 255) && alpha === 1 ? channels as unknown as Rgb : null;
-}
-
-/** WCAG 2 relative luminance. */
-function luminance(rgb: Rgb) {
-  const [r, g, b] = rgb.map((channel) => {
-    const value = channel / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  }) as unknown as Rgb;
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-/**
- * The text colour on a custom fill: white or black, whichever has the higher WCAG 2 contrast ratio. One of them always
- * reaches at least 4.58:1 on an opaque fill, so a solid custom colour never needs a third colour.
- */
-function bannerForeground(rgb: Rgb): '#ffffff' | '#000000' {
-  const fill = luminance(rgb);
-  return 1.05 / (fill + 0.05) >= (fill + 0.05) / 0.05 ? '#ffffff' : '#000000';
-}
-
 /** Whether a node renders anything: an empty list, a boolean, null and undefined render nothing. */
 const renders = (node: ReactNode) => node != null && typeof node !== 'boolean' && node !== '' && !(Array.isArray(node) && node.length === 0);
 
@@ -224,10 +190,10 @@ export const Banner: ForwardRefExoticComponent<BannerProps & RefAttributes<HTMLE
   }
 
   const pageActions = actions as readonly BannerAction[];
-  const custom = customColor === undefined ? null : parseBannerColor(customColor);
+  const custom = customColor === undefined ? null : parseCustomColor(customColor);
   const colors = custom ? {
-    '--muxui-banner-custom': `rgb(${custom.join(' ')})`,
-    '--muxui-banner-custom-foreground': bannerForeground(custom),
+    '--muxui-banner-custom': cssColor(custom),
+    '--muxui-banner-custom-foreground': customForeground(custom),
   } as CSSProperties : undefined;
   const name = label ? { 'aria-label': label } : title ? { 'aria-labelledby': titleId } : { 'aria-label': labels.bannerName };
   // An untyped caller's role is dropped: a page Banner is a region, or an alert.

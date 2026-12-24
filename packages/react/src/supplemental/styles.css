@@ -4104,6 +4104,408 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   }
 }
 
+/* NavTile: a link that stands out among the rows. Boxes lie behind its words, bottom to top: the ground (::before), the
+   picture, and the edge line with a cover's scrim (::after). Folded, the link shrinks to a row of the rail, the picture to a
+   row's picture, and the ground and the line fade. The picture is placed in lengths and percentages alone, so it moves. */
+.muxui-sidebar__nav-tile {
+  --muxui-component-sidebar-tile-row: var(--muxui-control-size-lg);
+  /* What the picture and the external icon take from the words' width, at either end. */
+  --muxui-component-sidebar-tile-words-start: 0px;
+  --muxui-component-sidebar-tile-words-end: 0px;
+  --muxui-component-sidebar-tile-wash: 16%;
+  --muxui-component-sidebar-tile-wash-pressed: 24%;
+  margin-block: var(--muxui-semantic-layout-tight-gap);
+  list-style: none;
+}
+
+@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
+  :scope .muxui-sidebar__nav-tile {
+    --muxui-component-sidebar-tile-wash: 27%;
+    --muxui-component-sidebar-tile-wash-pressed: 32%;
+  }
+}
+
+.muxui-sidebar[data-muxui-sidebar-density='compact'] .muxui-sidebar__nav-tile {
+  --muxui-component-sidebar-tile-row: var(--muxui-control-size-sm);
+}
+
+/* The one row is the words' height, as a share the fold can shrink. */
+.muxui-sidebar__nav-tile-link {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: safe center;
+  box-sizing: border-box;
+  min-block-size: var(--muxui-component-sidebar-tile-row);
+  padding: var(--muxui-semantic-layout-inset-small);
+  overflow: clip;
+  border-radius: var(--muxui-semantic-shape-navigation-surface-radius);
+  font-size: var(--muxui-semantic-typography-small-size);
+  line-height: var(--muxui-semantic-typography-small-line-height);
+  font-weight: var(--muxui-semantic-typography-body-weight);
+  color: var(--muxui-component-sidebar-tile-text);
+  text-decoration: none;
+  transition: background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+  cursor: pointer;
+  user-select: none;
+}
+
+.muxui-sidebar__nav-tile-link:focus-visible {
+  outline: 2px solid var(--muxui-semantic-focus-ring);
+  outline-offset: 2px;
+}
+
+.muxui-sidebar__nav-tile-link::before,
+.muxui-sidebar__nav-tile-link::after,
+.muxui-sidebar__nav-tile-picture {
+  position: absolute;
+  z-index: -2;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.muxui-sidebar__nav-tile-link::before,
+.muxui-sidebar__nav-tile-link::after {
+  content: '';
+}
+
+.muxui-sidebar__nav-tile-link::before {
+  background-color: var(--muxui-component-sidebar-tile-ground);
+  transition: background-color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+}
+
+.muxui-sidebar__nav-tile-link::after {
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--muxui-component-sidebar-tile-line);
+  transition: box-shadow var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
+  pointer-events: none;
+}
+
+/* The picture is whatever node the caller gives, stretched to the box and cropped to fill it. It has the tile's corners of
+   its own, since the fold takes it off the tile's edge. */
+.muxui-sidebar__nav-tile-picture {
+  display: flex;
+  overflow: clip;
+  border-radius: var(--muxui-semantic-shape-navigation-surface-radius);
+}
+
+.muxui-sidebar__nav-tile-picture > *,
+.muxui-sidebar__nav-tile-picture :is(img, picture, video) {
+  flex: none;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.muxui-sidebar__nav-tile .muxui-sidebar__nav-label {
+  margin-inline-start: var(--muxui-component-sidebar-tile-words-start);
+}
+
+.muxui-sidebar__nav-tile-words,
+.muxui-sidebar__nav-tile-words > span {
+  display: block;
+}
+
+.muxui-sidebar__nav-tile-words > span {
+  overflow: hidden;
+}
+
+.muxui-sidebar__nav-tile-words > :is(.muxui-sidebar__nav-tile-title, .muxui-sidebar__nav-tile-description) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.muxui-sidebar__nav-tile-words > .muxui-sidebar__nav-tile-title {
+  -webkit-line-clamp: 3;
+  font-weight: var(--muxui-semantic-typography-strong-font-weight);
+}
+
+.muxui-sidebar__nav-tile-meta {
+  font-size: var(--muxui-semantic-typography-tiny-size);
+  line-height: var(--muxui-semantic-typography-tiny-line-height);
+  color: var(--muxui-component-sidebar-tile-text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muxui-sidebar__nav-tile .muxui-sidebar__nav-external {
+  margin-inline-start: var(--muxui-semantic-layout-group-gap);
+  color: currentColor;
+}
+
+.muxui-sidebar__nav-tile:has(.muxui-sidebar__nav-external) {
+  --muxui-component-sidebar-tile-words-end: calc(0.75rem + var(--muxui-semantic-layout-group-gap));
+}
+
+/* Edge: a wash of the colour on the page's background, under the page's own text. */
+.muxui-sidebar__nav-tile[data-muxui-variant='edge'] {
+  --muxui-component-sidebar-tile-ink: var(--muxui-component-sidebar-tile-color, var(--muxui-semantic-content-muted));
+  --muxui-component-sidebar-tile-ground: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) var(--muxui-component-sidebar-tile-wash), var(--muxui-semantic-surface-background));
+  --muxui-component-sidebar-tile-line: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) 30%, var(--muxui-semantic-border-default));
+  --muxui-component-sidebar-tile-text: var(--muxui-semantic-content-default);
+  --muxui-component-sidebar-tile-text-faint: color-mix(in oklab, var(--muxui-semantic-content-default) 92%, transparent);
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='edge']:hover {
+  --muxui-component-sidebar-tile-line: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) 45%, var(--muxui-semantic-content-muted));
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='edge']:is(:active, :has([data-muxui-state-pressed])) {
+  --muxui-component-sidebar-tile-ground: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) var(--muxui-component-sidebar-tile-wash-pressed), var(--muxui-semantic-surface-background));
+}
+
+.muxui-sidebar__nav-tile--picture[data-muxui-variant='edge'] {
+  --muxui-component-sidebar-tile-words-start: 4rem;
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='edge'] .muxui-sidebar__nav-tile-picture {
+  inline-size: 4rem;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* Edge and solid keep a row of their picture's height. */
+.muxui-sidebar__nav-tile--picture:not([data-muxui-variant='cover']) > .muxui-sidebar__nav-tile-link {
+  min-block-size: 4rem;
+}
+
+/* Solid: the colour itself, with black or white text, and an edge in the text's colour so the tile never sinks into the page. */
+.muxui-sidebar__nav-tile[data-muxui-variant='solid'] {
+  --muxui-component-sidebar-tile-ground: var(--muxui-component-sidebar-tile-color, var(--muxui-semantic-action-neutral-background));
+  --muxui-component-sidebar-tile-line: color-mix(in srgb, var(--muxui-component-sidebar-tile-foreground, transparent) 18%, transparent);
+  --muxui-component-sidebar-tile-text: var(--muxui-component-sidebar-tile-foreground, var(--muxui-semantic-content-default));
+  --muxui-component-sidebar-tile-text-faint: var(--muxui-component-sidebar-tile-faint, var(--muxui-semantic-content-muted));
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='solid']:hover {
+  --muxui-component-sidebar-tile-ground: var(--muxui-component-sidebar-tile-hover, var(--muxui-semantic-action-nav-background-current));
+  --muxui-component-sidebar-tile-line: color-mix(in srgb, var(--muxui-component-sidebar-tile-text) 45%, transparent);
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='solid']:is(:active, :has([data-muxui-state-pressed])) {
+  --muxui-component-sidebar-tile-ground: var(--muxui-component-sidebar-tile-pressed, color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, var(--muxui-semantic-action-nav-background-current)));
+  --muxui-component-sidebar-tile-line: color-mix(in srgb, var(--muxui-component-sidebar-tile-text) 70%, transparent);
+}
+
+.muxui-sidebar__nav-tile--picture[data-muxui-variant='solid'] {
+  --muxui-component-sidebar-tile-words-start: calc(2.5rem + var(--muxui-semantic-layout-group-gap));
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='solid'] .muxui-sidebar__nav-tile-picture {
+  inset-block-start: calc(50% - 1.25rem);
+  inset-inline-start: var(--muxui-semantic-layout-inset-small);
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 50%;
+}
+
+/* Cover: the picture fills the tile and the words stand at its foot, on the colour. The scrim is as solid as the colour
+   needs over any picture, and it is at full strength 4px above the words. The component always sets these colours, black where
+   the caller gives none. */
+.muxui-sidebar__nav-tile[data-muxui-variant='cover'] {
+  --muxui-component-sidebar-tile-ground: var(--muxui-component-sidebar-tile-color, transparent);
+  --muxui-component-sidebar-tile-line: color-mix(in srgb, var(--muxui-component-sidebar-tile-text) 22%, transparent);
+  --muxui-component-sidebar-tile-text: var(--muxui-component-sidebar-tile-foreground, var(--muxui-semantic-content-default));
+  --muxui-component-sidebar-tile-text-faint: var(--muxui-component-sidebar-tile-text);
+  --muxui-component-sidebar-tile-scrim: color-mix(in srgb, var(--muxui-component-sidebar-tile-ground) var(--muxui-component-sidebar-tile-cover, 100%), transparent);
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='cover'] > .muxui-sidebar__nav-tile-link {
+  align-items: safe end;
+  padding-block-start: 6.5rem;
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='cover'] > .muxui-sidebar__nav-tile-link::after {
+  background: linear-gradient(to bottom, transparent 3.25rem, var(--muxui-component-sidebar-tile-scrim) 6.25rem);
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='cover']:hover > .muxui-sidebar__nav-tile-link::after {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--muxui-component-sidebar-tile-scrim) 45%, transparent), var(--muxui-component-sidebar-tile-scrim) 6.25rem);
+}
+
+.muxui-sidebar__nav-tile[data-muxui-variant='cover']:is(:active, :has([data-muxui-state-pressed])) > .muxui-sidebar__nav-tile-link::after {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--muxui-component-sidebar-tile-scrim) 80%, transparent), var(--muxui-component-sidebar-tile-scrim) 6.25rem);
+}
+
+/* The current page: a line inside the tile in its text's colour, inside a rim of the fill where the fill can match the text. */
+.muxui-sidebar__nav-tile--current > .muxui-sidebar__nav-tile-link::after {
+  box-shadow: inset 0 0 0 2px var(--muxui-component-sidebar-tile-color, var(--muxui-component-sidebar-tile-text)), inset 0 0 0 4px var(--muxui-component-sidebar-tile-foreground, transparent);
+}
+
+.muxui-sidebar__nav-tile--current[data-muxui-variant='edge'] > .muxui-sidebar__nav-tile-link::after {
+  box-shadow: inset 0 0 0 2px var(--muxui-component-sidebar-tile-text);
+}
+
+/* The rail's stand-in for a missing picture: the title's first letter on the colour, or on the neutral ground. */
+.muxui-sidebar__nav-tile .muxui-sidebar__nav-mark {
+  position: absolute;
+  inset-block-start: calc(50% - var(--muxui-component-sidebar-picture-size) / 2);
+  inset-inline-start: calc(var(--muxui-semantic-layout-inset-small) - var(--muxui-component-sidebar-picture-overhang));
+  inline-size: var(--muxui-component-sidebar-picture-size);
+  block-size: var(--muxui-component-sidebar-picture-size);
+  margin: 0;
+  border-radius: var(--muxui-semantic-shape-indicator-radius);
+  background: var(--muxui-component-sidebar-tile-color, var(--muxui-component-sidebar-tile-ground));
+  color: var(--muxui-component-sidebar-tile-foreground, var(--muxui-semantic-content-default));
+}
+
+/* Folded, the tile is a row of the rail, with a row's height, corners and state fills. Its words lose their height, the
+   padding under them makes up the row, and they are clipped as every label is. */
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile {
+  margin-block: 0;
+}
+
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile > .muxui-sidebar__nav-tile-link {
+  grid-template-rows: minmax(0, 0fr);
+  min-block-size: var(--muxui-component-sidebar-tile-row);
+  padding-block: var(--muxui-semantic-layout-inset-small) calc(var(--muxui-component-sidebar-tile-row) - var(--muxui-semantic-layout-inset-small));
+  border-radius: var(--muxui-semantic-shape-navigation-radius);
+}
+
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile .muxui-sidebar__nav-tile-picture {
+  inset-block-start: calc(50% - var(--muxui-component-sidebar-picture-size) / 2);
+  inset-inline-start: calc(var(--muxui-semantic-layout-inset-small) - var(--muxui-component-sidebar-picture-overhang));
+  inline-size: var(--muxui-component-sidebar-picture-size);
+  block-size: var(--muxui-component-sidebar-picture-size);
+  border-radius: var(--muxui-semantic-shape-indicator-radius);
+}
+
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile[data-muxui-variant='solid'] .muxui-sidebar__nav-tile-picture {
+  border-radius: 50%;
+}
+
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile-link::before,
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile-link::after {
+  opacity: 0;
+}
+
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile-link:hover {
+  background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+}
+
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile-link:is(:active, [data-muxui-state-pressed]) {
+  background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 12%, transparent);
+}
+
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile--current > .muxui-sidebar__nav-tile-link {
+  background-color: var(--muxui-semantic-action-nav-background-current);
+}
+
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile--current > .muxui-sidebar__nav-tile-link:is(:active, [data-muxui-state-pressed]) {
+  background-image: linear-gradient(color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 12%, transparent), color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 12%, transparent));
+}
+
+/* The words keep the lines they have when open: the tile's script holds their open width here, and a tile that has not been
+   open yet takes the default column's. */
+.muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile-words {
+  inline-size: var(--muxui-component-sidebar-tile-words, calc(var(--muxui-component-sidebar-open-size) - 2 * (var(--muxui-semantic-layout-inset-large) + var(--muxui-semantic-layout-inset-small)) - var(--muxui-component-sidebar-tile-words-start) - var(--muxui-component-sidebar-tile-words-end)));
+}
+
+/* Unfolding, that width stays until the sidebar is open. */
+.muxui-sidebar[data-muxui-foldable]:not([data-muxui-collapsed]) .muxui-sidebar__nav-tile-words {
+  transition: inline-size 0s var(--muxui-component-sidebar-fold-transition-duration);
+  transition-behavior: allow-discrete;
+}
+
+.muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-tile {
+  transition: margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+}
+
+.muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-tile-link {
+  transition:
+    background var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing),
+    grid-template-rows var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    min-block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    border-radius var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+}
+
+.muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-tile-picture {
+  transition:
+    inset var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    inline-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    block-size var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+    border-radius var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+}
+
+.muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-tile-link::before {
+  transition:
+    background-color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing),
+    opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+}
+
+.muxui-sidebar[data-muxui-foldable] .muxui-sidebar__nav-tile-link::after {
+  transition:
+    box-shadow var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing),
+    opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
+}
+
+/* Forced colours drop every fill and shadow, so the tile's edge is an outline, and a cover's words stand on Canvas. The current
+   tile takes the current row's Highlight pair. */
+@media (forced-colors: active) {
+  .muxui-sidebar__nav-tile {
+    --muxui-component-sidebar-tile-forced-ground: Canvas;
+    --muxui-component-sidebar-tile-forced-text: LinkText;
+  }
+
+  .muxui-sidebar__nav-tile--current {
+    --muxui-component-sidebar-tile-forced-ground: Highlight;
+    --muxui-component-sidebar-tile-forced-text: HighlightText;
+  }
+
+  .muxui-sidebar__nav-tile > .muxui-sidebar__nav-tile-link {
+    color: var(--muxui-component-sidebar-tile-forced-text);
+  }
+
+  .muxui-sidebar__nav-tile--current > .muxui-sidebar__nav-tile-link {
+    forced-color-adjust: none;
+  }
+
+  .muxui-sidebar__nav-tile > .muxui-sidebar__nav-tile-link:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .muxui-sidebar__nav-tile > .muxui-sidebar__nav-tile-link::before {
+    background-color: var(--muxui-component-sidebar-tile-forced-ground);
+  }
+
+  .muxui-sidebar__nav-tile > .muxui-sidebar__nav-tile-link::after {
+    outline: 1px solid var(--muxui-component-sidebar-tile-forced-text);
+    outline-offset: -1px;
+    box-shadow: none;
+  }
+
+  .muxui-sidebar__nav-tile--current > .muxui-sidebar__nav-tile-link::after {
+    outline-color: Highlight;
+  }
+
+  .muxui-sidebar__nav-tile[data-muxui-variant='cover'] > .muxui-sidebar__nav-tile-link::after,
+  .muxui-sidebar__nav-tile[data-muxui-variant='cover']:is(:hover, :active, :has([data-muxui-state-pressed])) > .muxui-sidebar__nav-tile-link::after {
+    background: linear-gradient(to bottom, transparent 3.25rem, var(--muxui-component-sidebar-tile-forced-ground) 6.25rem);
+  }
+
+  .muxui-sidebar__nav-tile :is(.muxui-sidebar__nav-tile-meta, .muxui-sidebar__nav-mark) {
+    color: inherit;
+  }
+
+  .muxui-sidebar__nav-tile .muxui-sidebar__nav-mark {
+    background: none;
+  }
+
+  .muxui-sidebar[data-muxui-collapsed] .muxui-sidebar__nav-tile > .muxui-sidebar__nav-tile-link {
+    background: var(--muxui-component-sidebar-tile-forced-ground);
+  }
+}
+
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar {
     background: var(--muxui-component-sidebar-background, var(--muxui-semantic-color-neutral-14));
