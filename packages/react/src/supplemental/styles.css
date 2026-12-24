@@ -93,7 +93,10 @@
   left: 50%;
   transform: translate(-50%, -50%) translateY(var(--muxui-modal-y, 0px)) scale(var(--muxui-modal-scale, 1));
   z-index: 101;
-  width: min(90vw, 27.5rem);
+  /* 27.5rem of content where there is room; in a narrow window the viewport inset on each side, padding and border
+     counted. The box is named, so a page that sets box-sizing on everything gets the same sizes. */
+  box-sizing: border-box;
+  width: min(100vw - 2 * var(--muxui-semantic-layout-viewport-inset), 27.5rem + 2 * var(--muxui-semantic-layout-inset-large) + 2px);
   background-color: var(--muxui-semantic-color-neutral-10);
   border: 1px solid var(--muxui-semantic-color-neutral-20);
   border-radius: var(--muxui-semantic-shape-overlay-radius);
@@ -1239,7 +1242,6 @@
   padding: 0;
 }
 
-/* A row of hints, each a label beside its Shortcut. */
 /* Menu's line between sections. The palette's column would otherwise shrink it to a dot. */
 .muxui-command-palette__separator {
   flex: none;
@@ -1248,6 +1250,7 @@
   border-block-start: 1px solid var(--muxui-semantic-border-strong);
 }
 
+/* A row of hints, each a label beside its Shortcut. */
 .muxui-command-palette__footer {
   display: flex;
   flex-wrap: wrap;

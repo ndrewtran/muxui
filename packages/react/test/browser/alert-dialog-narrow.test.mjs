@@ -3,7 +3,7 @@ import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
 // In a narrow window AlertDialog's popup, its padding and border included, ends 20px from each edge, whatever it holds. A
-// window with room for it keeps the popup's own width. Runs in every engine named by MUXUI_BROWSER_ENGINES (see
+// window with room for it keeps the popup's own width. A page that sets box-sizing on everything gets the same sizes. Runs in every engine named by MUXUI_BROWSER_ENGINES (see
 // harness.mjs).
 
 const entry = `
@@ -18,7 +18,9 @@ const content = {
   plain: ['Delete the project?', 'This removes the project and everything in it.', 'Cancel', 'Delete'],
   long: [word, word + ' ' + word, 'Keep the project and go back to the list', 'Delete the project and every file in it'],
 };
-const [title, description, cancel, confirm] = content[new URLSearchParams(location.search).get('content')];
+const params = new URLSearchParams(location.search);
+const [title, description, cancel, confirm] = content[params.get('content')];
+if (params.has('reset')) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { box-sizing: border-box }' }));
 createRoot(document.getElementById('root')).render(
   h(AlertDialog.Root, null,
     h(AlertDialog.Trigger, null, 'Open'),
@@ -46,7 +48,7 @@ for (const engine of browserEngines()) {
       const browser = await launchBrowser(engine);
       try {
         for (const [width, expected] of [[360, 320], [390, 350], [500, 460], [523, 482], [1440, 482]]) {
-          for (const content of ['plain', 'long']) {
+          for (const content of ['plain', 'long', 'plain&reset']) {
             const context = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1000 });
             const tab = await context.newPage();
             tab.setDefaultTimeout(10_000);

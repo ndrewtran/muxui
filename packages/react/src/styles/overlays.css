@@ -142,12 +142,6 @@
   color: var(--muxui-semantic-color-neutral-default-60);
 }
 
-/* AlertDialog's popup is min(90vw, 27.5rem) of content (supplemental/styles.css), so in a narrow window its padding and
-   border ran past both edges. It takes the Dialog's cap, which counts them and keeps the viewport inset on each side. */
-.muxui-alert-dialog__popup {
-  max-inline-size: calc(100vw - (2 * var(--muxui-semantic-layout-viewport-inset)) - (2 * var(--muxui-semantic-layout-inset-large)) - 2px);
-}
-
 /* A sheet rests on the bottom edge of the visible viewport. React Aria sets --visual-viewport-height on the
    backdrop, and the sheet adds how far that viewport is scrolled down the page, so the sheet stays above an
    on-screen keyboard. The panel scrolls as one, so a title or description of any length scrolls with the content,
