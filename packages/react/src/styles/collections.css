@@ -353,6 +353,13 @@
   transition: box-shadow var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
 }
 
+/* An option is a pointer target, so its swatch is 24px with the border inside, where a ColorSwatch alone is smaller. */
+.muxui-color-swatch-picker__item > .muxui-color-swatch {
+  box-sizing: border-box;
+  width: var(--muxui-control-size-xs);
+  height: var(--muxui-control-size-xs);
+}
+
 .muxui-color-swatch-picker__item[data-muxui-state-focus-visible] {
   box-shadow:
     0 0 0 2px var(--muxui-semantic-focus-inner),
@@ -401,7 +408,8 @@
 }
 
 /* React Aria sets --trigger-width to the field's width and places the popover at the field's start edge. Border-box
-   sizing and no start margin keep the whole popover, border included, at least that wide and flush with the field.
+   sizing and no start margin keep the whole popover, border included, at least that wide and flush with the field. A
+   longer option widens it, up to the 12px it keeps from each side of the window; past that the option wraps.
    React Aria also sets the popover's max-height inline, to the space it finds below or above the field, and that
    overrides any max-height here, so the list holds the height cap; as a column, the popover shrinks the list into the
    space. */
@@ -410,6 +418,7 @@
   display: flex;
   flex-direction: column;
   min-width: var(--trigger-width);
+  max-width: calc(100% - 24px);
   margin-block-start: -1px;
   box-shadow: var(--muxui-semantic-elevation-overlay);
 }

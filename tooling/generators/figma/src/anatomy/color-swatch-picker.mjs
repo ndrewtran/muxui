@@ -35,6 +35,7 @@ export default {
     notes: [
       'Each swatch item is a Swatch slot holding a ColorSwatch instance, as the library draws it; the slot takes the item\'s corners.',
       'The first swatch carries the selection and the interaction state.',
+      'React leads: each swatch is 24 px square with its border, while the ColorSwatch instance here stays 22 px until the library sync (#627).',
       'The picker wraps its swatches in CSS; the record draws one row at the library\'s 200px preview width.',
     ],
   }],

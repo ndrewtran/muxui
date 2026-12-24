@@ -69,6 +69,10 @@ export type ComboBoxOwnProps = {
   onSelect?: (item?: MuxUICollectionItem) => void;
 };
 
+// The distance from the window's edges that Popover and Menu keep (their containerPadding). The stylesheet caps the
+// list's width by the same distance on each side.
+const WINDOW_DISTANCE = 12;
+
 export type ComboBoxProps = Omit<ComboBoxOwnProps, 'label'> & NamedFieldProps;
 
 // A React Aria prop that ComboBox does not publish. The component destructures it so a value an untyped caller
@@ -143,18 +147,26 @@ export const ComboBox: ForwardRefExoticComponent<ComboBoxProps & RefAttributes<H
       onChange?.(next);
       if (bothControlled && next === '' && selectedId !== null) onSelect?.(undefined);
     };
+    const controlRef = React.useRef<HTMLDivElement>(null);
+    const [windowDistance, setWindowDistance] = React.useState(WINDOW_DISTANCE);
+    // The list is at least as wide as the field. A field nearer a side of the window than the distance the list keeps
+    // would have its list pushed off it, so the list then keeps the field's distance.
+    const measureDistance = (open: boolean) => {
+      const control = controlRef.current;
+      if (!open || !control) return;
+      const { left, right } = control.getBoundingClientRect();
+      setWindowDistance(Math.max(0, Math.min(WINDOW_DISTANCE, left, control.ownerDocument.documentElement.clientWidth - right)));
+    };
     // defaultItems lets React Aria filter options by the typed text; items would mean consumer-filtered.
-    // The list is at least as wide as the field, so zero container padding keeps a full-width field's list aligned
-    // at the viewport edge instead of pushed past it; the position hook still keeps the list on screen.
-    return React.createElement(AriaComboBox<NormalizedOption | NormalizedSection>, { ...props, ref, defaultItems: grouped === undefined ? normalized : grouped, disabledKeys, ...(value === undefined ? {} : { inputValue: value }), defaultInputValue: defaultValue, selectedKey: selectedId, defaultSelectedKey: defaultSelectedId, onInputChange: handleInput, onSelectionChange: handleSelection, isDisabled: disabled, isReadOnly: readOnly, isRequired: required, isInvalid: invalid ? invalid : undefined, name, className: classNames('muxui-combo-box', className), ...{ 'data-muxui-size': resolvedSize }, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby },
+    return React.createElement(AriaComboBox<NormalizedOption | NormalizedSection>, { ...props, ref, defaultItems: grouped === undefined ? normalized : grouped, disabledKeys, ...(value === undefined ? {} : { inputValue: value }), defaultInputValue: defaultValue, selectedKey: selectedId, defaultSelectedKey: defaultSelectedId, onInputChange: handleInput, onSelectionChange: handleSelection, onOpenChange: measureDistance, isDisabled: disabled, isReadOnly: readOnly, isRequired: required, isInvalid: invalid ? invalid : undefined, name, className: classNames('muxui-combo-box', className), ...{ 'data-muxui-size': resolvedSize }, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby },
       label !== undefined ? React.createElement(AriaLabel, { className: 'muxui-field-label' }, label) : null,
-      React.createElement(AriaGroup, { className: 'muxui-combo-box__control' },
+      React.createElement(AriaGroup, { ref: controlRef, className: 'muxui-combo-box__control' },
         React.createElement(AriaInput, { className: 'muxui-field-input', placeholder }),
         React.createElement(IconButton, { className: 'muxui-combo-box__trigger', 'aria-label': labels.comboBoxShowOptions },
           React.createElement(ChevronDownIcon, { className: 'muxui-combo-box__arrow', 'aria-hidden': 'true', focusable: 'false', size: 16 }))),
       description !== undefined ? React.createElement(AriaText, { slot: 'description', className: 'muxui-field-description' }, description) : null,
       errorMessage !== undefined ? React.createElement(AriaFieldError, { className: 'muxui-field-error' }, errorMessage) : null,
-      React.createElement(PopoverMotion, { containerPadding: 0, className: 'muxui-combo-box__popover', ...{ 'data-muxui-size': resolvedSize } }, grouped === undefined
+      React.createElement(PopoverMotion, { containerPadding: windowDistance, className: 'muxui-combo-box__popover', ...{ 'data-muxui-size': resolvedSize } }, grouped === undefined
         ? React.createElement(AriaListBox<NormalizedOption>, { items: normalized, className: 'muxui-combo-box__list', ...{ 'data-muxui-size': resolvedSize }, children: renderOption })
         : React.createElement(SectionedList, { sections: grouped, size: resolvedSize })),
     );

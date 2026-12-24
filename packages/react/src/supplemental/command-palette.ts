@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ButtonHTMLAttributes, ChangeEvent, ContextType, ForwardRefExoticComponent, HTMLAttributes, InputHTMLAttributes, ReactElement, ReactNode, RefAttributes, RefObject } from 'react';
+import { mergeRefs } from 'react-aria/mergeRefs';
 import { Autocomplete as AriaAutocomplete, AutocompleteStateContext as AriaAutocompleteStateContext, Collection as AriaCollection, Dialog as AriaDialog, FieldInputContext as AriaFieldInputContext, Header as AriaHeader, Heading as AriaHeading, InputContext as AriaInputContext, ListBoxSection as AriaListBoxSection, useFilter, useLocale } from 'react-aria-components';
 import { AriaButton, AriaInput, AriaListBox, AriaListBoxItem, AriaSearchField } from '../substrate.ts';
 import type {
@@ -509,7 +510,7 @@ const CommandPaletteSearchField = /*#__PURE__*/ React.forwardRef<HTMLDivElement,
   const icon = h(SearchIcon, { className: 'muxui-command-palette__search-icon', 'aria-hidden': true, focusable: 'false' });
   return h(AriaSearchField, { ...(props as AriaSearchFieldProps), ref, 'aria-label': props['aria-label'] ?? labels.commandPaletteSearch, className: cx('muxui-command-palette__search-field', `muxui-command-palette__search-field--${variant}`, className) }, icon, children);
 });
-const CommandPaletteInput = /*#__PURE__*/ React.forwardRef<HTMLInputElement, CommandPaletteInputProps>(function CommandPaletteInput({ disabled, className, onKeyDown, ...props }, ref) {
+const CommandPaletteInput = /*#__PURE__*/ React.forwardRef<HTMLInputElement, CommandPaletteInputProps>(function CommandPaletteInput({ disabled, autoFocus, className, onKeyDown, ...props }, ref) {
   const { size } = useCommandPart('Input');
   const { onKeyDown: navigate, ...inputContext } = React.useContext(AriaInputContext) as AriaInputProps;
   // The query is the application's value, or else the text the Autocomplete holds, which typing and a SearchField's
@@ -518,8 +519,14 @@ const CommandPaletteInput = /*#__PURE__*/ React.forwardRef<HTMLInputElement, Com
   const autocomplete = React.useContext(AriaAutocompleteStateContext);
   const query = props.value === undefined ? autocomplete?.inputValue ?? '' : String(props.value);
   useIsomorphicLayoutEffect(() => { reportQuery?.(query); }, [reportQuery, query]);
+  // React's own autoFocus runs before the palette's focus scope is in place, so a Dialog the palette opens over, which
+  // keeps focus inside itself, takes that focus back. An effect runs once the scope is in place.
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const setInputRef = React.useMemo(() => mergeRefs(inputRef, ref), [ref]);
+  const focusesOnMount = autoFocus ?? true;
+  React.useEffect(() => { if (focusesOnMount) inputRef.current?.focus(); }, []);
   return h(AriaInputContext.Provider, { value: inputContext }, h(AriaInput, {
-    ...(props as AriaInputProps), ref, disabled, autoFocus: props.autoFocus ?? true, ...{ 'data-muxui-size': size },
+    ...(props as AriaInputProps), ref: setInputRef, disabled, ...{ 'data-muxui-size': size },
     className: cx('muxui-command-palette__input', className),
     onKeyDown(event) {
       onKeyDown?.(event);
