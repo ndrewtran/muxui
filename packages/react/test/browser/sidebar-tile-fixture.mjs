@@ -3,7 +3,7 @@ import { warmUpServer } from './grid-list-probes.mjs';
 
 // The pages of sidebar-tile.test.mjs, which also stand on their own as a comparison of every case of Sidebar.NavTile:
 // `?view=cases` draws each case once in each variant, and `?view=fold` is a folding rail beside its Toggle.
-// `scheme`, `dir`, `density`, `motion`, `width` (Root's own width) and `folded` set the rest.
+// `scheme`, `dir`, `density`, `motion`, `open` (the open size, set on Root), `width` (a width of Root's own) and `folded` set the rest.
 
 const entry = `
 import React from 'react';
@@ -75,7 +75,7 @@ function Fold() {
   const shown = variant === 'all' ? VARIANTS : [variant];
   return h(Sidebar.Provider, { pictures: true, defaultCollapsed: params.has('folded') },
     h('div', { className: 'shell' },
-      h(Sidebar.Root, { 'aria-label': 'Workspace', density, style: params.has('width') ? { '--open': params.get('width') } : undefined, className: params.has('width') ? 'sized' : undefined },
+      h(Sidebar.Root, { 'aria-label': 'Workspace', density, style: { '--width': params.get('width') ?? undefined, '--muxui-component-sidebar-open-size': params.get('open') ?? undefined }, className: params.has('width') ? 'sized' : undefined },
         h(Sidebar.NavList, { 'aria-label': 'Pages' },
           h(Sidebar.NavItem, { href: '#home', icon: Icon }, 'Home'),
           ...shown.flatMap((each, index) => [tile(each, { ...USUAL, ...LONG }, each), row(ROWS[index])]),
@@ -90,17 +90,21 @@ const Drawer = () => h(Sidebar.Provider, { pictures: true }, h(Sidebar.MobileTri
 const Cases = () => h('main', { className: 'cases' },
   ...Object.entries(CASES).map(([name, children]) => h('section', { key: name, 'aria-label': name }, h('h2', null, name), h('div', { className: 'columns' }, VARIANTS.map((variant) => h('div', { key: variant, 'data-variant': variant }, column(variant + ', ' + name, children(variant))))))),
   h('section', { 'aria-label': 'Rail' }, h('h2', null, 'Rail'), h('div', { className: 'columns' }, VARIANTS.map((variant) => h('div', { key: variant, 'data-variant': variant }, column(variant + ' rail', RAIL(variant), { collapsed: true }))))));
-// One scheme inside the other: the inner region draws the inner scheme's wash.
+// One scheme inside the other: the inner region draws the inner scheme's wash, of a colour and of the neutral.
+const washes = (name) => column(name, [tile('edge', { ...USUAL, picture: undefined }, name), tile('edge', { ...USUAL, picture: undefined, color: undefined }, name + '-neutral')]);
 const Nested = () => ['light', 'dark'].map((outer) => h('div', { key: outer, 'data-muxui-color-scheme': outer, className: 'nested' },
-  column(outer, tile('edge', { ...USUAL, picture: undefined }, outer)),
-  h('div', { 'data-muxui-color-scheme': outer === 'light' ? 'dark' : 'light' }, column(outer + ' inner', tile('edge', { ...USUAL, picture: undefined }, outer + '-inner')))));
+  washes(outer), h('div', { 'data-muxui-color-scheme': outer === 'light' ? 'dark' : 'light' }, washes(outer + '-inner'))));
 const Parts = () => h('div', { className: 'columns' }, ...VARIANTS.map((variant) => column(variant, [
   tile(variant, { ...USUAL, picture: h(Avatar.Root, { size: 'sm' }, h(Avatar.Fallback, null, 'LW')) }, variant + '-avatar'),
   tile(variant, { ...USUAL, picture: h('picture', null, image(PICTURES.lantern)) }, variant + '-picture'),
   tile(variant, { title: 'Lantern Walk', color: '#343d78', picture: image(PICTURES.lantern) }, variant + '-title'),
+  tile(variant, { ...USUAL, external: true }, variant + '-external'),
 ])));
+// An edge tile in a usual, a white, a very light and a black colour and in none, as the current page's and not.
+const EDGES = { usual: '#343d78', white: '#ffffff', light: '#fff6d6', black: '#000000', neutral: undefined };
+const States = () => h('div', { className: 'columns' }, ...[false, true].map((current) => h('div', { key: current }, column(current ? 'Current' : 'Others', Object.entries(EDGES).map(([name, color]) => tile('edge', { ...USUAL, picture: undefined, color, current }, name + (current ? '-current' : '')))))));
 const Contrast = () => h('div', { className: 'columns' }, VARIANTS.map((variant) => h('div', { key: variant }, column(variant, contrast(variant)))));
-createRoot(document.getElementById('root')).render(h({ cases: Cases, contrast: Contrast, drawer: Drawer, fold: Fold, nested: Nested, parts: Parts }[params.get('view') ?? 'cases']));
+createRoot(document.getElementById('root')).render(h({ cases: Cases, contrast: Contrast, drawer: Drawer, fold: Fold, nested: Nested, parts: Parts, states: States }[params.get('view') ?? 'cases']));
 `;
 
 const css = `
@@ -112,8 +116,8 @@ const css = `
 .columns > [data-variant] { inline-size: 258px; }
 .nested { display: flex; gap: 24px; padding: 24px; background: var(--muxui-semantic-surface-background); }
 .shell { display: flex; block-size: 900px; }
-.sized:not([data-muxui-collapsed]) { inline-size: var(--open); }
-[data-wordless] .muxui-sidebar__nav-tile-words { opacity: 0; }
+.sized:not([data-muxui-collapsed]) { inline-size: var(--width); }
+[data-wordless] :is(.muxui-sidebar__nav-tile-words, .muxui-sidebar__nav-external) { opacity: 0; }
 `;
 
 const page = (url) => pageShell({

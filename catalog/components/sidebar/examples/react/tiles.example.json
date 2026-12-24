@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:sidebar-tiles-react",
+  "kind": "example",
+  "name": "Sidebar tiles",
+  "summary": "Compare the three variants of a tile that stands out among a sidebar's rows, each with the same words, picture and colour.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:sidebar#web.react",
+    "guidanceImpact": "normative",
+    "purposes": [
+      "explanation",
+      "validation"
+    ],
+    "preference": 8
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/sidebar/examples/react/tiles.tsx"
+}

@@ -1967,6 +1967,10 @@
     {
       "family": "example",
       "path": "catalog/components/tabs/examples/react/page-panels.example.json"
+    },
+    {
+      "family": "example",
+      "path": "catalog/components/sidebar/examples/react/tiles.example.json"
     }
   ]
 }

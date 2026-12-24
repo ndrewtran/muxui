@@ -380,6 +380,7 @@ const partRenders = {
   'Sidebar.provider': { scope: '.muxui-sidebar', render: () => sidebarRoot() },
   'Sidebar.search': { render: () => h(generated.Sidebar.Search) },
   'Sidebar.nav-item': { scope: 'ul', render: () => h('ul', null, h(generated.Sidebar.NavItem, { href: '/leaf' }, 'Leaf'), h(generated.Sidebar.NavItem, { items: [{ href: '/child', label: 'Child' }] }, 'Group')) },
+  'Sidebar.nav-tile': { scope: 'ul', render: () => h('ul', null, h(generated.Sidebar.NavTile, { href: '/walk', title: 'Lantern walk' })) },
   'Sidebar.nav-button': { scope: 'a', render: () => h(generated.Sidebar.NavButton, { href: '/docs', label: 'Docs' }) },
   'Sidebar.section': { scope: 'li', render: () => h(generated.Sidebar.Section, { label: 'Projects' }, h(generated.Sidebar.NavItem, { href: '/a' }, 'A')) },
   // AlertDialog.Trigger is the one button a closed dialog renders; Close sits in the popup and states no default.

@@ -4112,16 +4112,21 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   /* What the picture and the external icon take from the words' width, at either end. */
   --muxui-component-sidebar-tile-words-start: 0px;
   --muxui-component-sidebar-tile-words-end: 0px;
-  --muxui-component-sidebar-tile-wash: 16%;
-  --muxui-component-sidebar-tile-wash-pressed: 24%;
+  --muxui-component-sidebar-tile-wash-part: 16%;
+  --muxui-component-sidebar-tile-wash-part-pressed: 24%;
+  /* Laid over the ground and the edge line, by an edge tile without a colour alone. */
+  --muxui-component-sidebar-tile-tint: transparent;
+  --muxui-component-sidebar-tile-edge-tint: transparent;
+  /* A band inside the edge line, by a pressed edge tile alone: its fill has little room to change. */
+  --muxui-component-sidebar-tile-press: transparent;
   margin-block: var(--muxui-semantic-layout-tight-gap);
   list-style: none;
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   :scope .muxui-sidebar__nav-tile {
-    --muxui-component-sidebar-tile-wash: 27%;
-    --muxui-component-sidebar-tile-wash-pressed: 32%;
+    --muxui-component-sidebar-tile-wash-part: 27%;
+    --muxui-component-sidebar-tile-wash-part-pressed: 32%;
   }
 }
 
@@ -4174,14 +4179,14 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-sidebar__nav-tile-link::before {
-  background-color: var(--muxui-component-sidebar-tile-ground);
+  background: linear-gradient(var(--muxui-component-sidebar-tile-tint), var(--muxui-component-sidebar-tile-tint)) var(--muxui-component-sidebar-tile-ground);
   transition: background-color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
 }
 
 .muxui-sidebar__nav-tile-link::after {
   z-index: -1;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--muxui-component-sidebar-tile-line);
+  box-shadow: inset 0 0 0 1px var(--muxui-component-sidebar-tile-edge-tint), inset 0 0 0 1px var(--muxui-component-sidebar-tile-edge), inset 0 0 0 3px var(--muxui-component-sidebar-tile-press);
   transition: box-shadow var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
   pointer-events: none;
 }
@@ -4246,21 +4251,38 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   --muxui-component-sidebar-tile-words-end: calc(0.75rem + var(--muxui-semantic-layout-group-gap));
 }
 
-/* Edge: a wash of the colour on the page's background, under the page's own text. */
+/* Edge: a wash of the colour on the page's background, under the page's own text. Without a colour the
+   theme's neutral tints take its place. */
 .muxui-sidebar__nav-tile[data-muxui-variant='edge'] {
   --muxui-component-sidebar-tile-ink: var(--muxui-component-sidebar-tile-color, var(--muxui-semantic-content-muted));
-  --muxui-component-sidebar-tile-ground: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) var(--muxui-component-sidebar-tile-wash), var(--muxui-semantic-surface-background));
-  --muxui-component-sidebar-tile-line: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) 30%, var(--muxui-semantic-border-default));
+  --muxui-component-sidebar-tile-ground: var(--muxui-semantic-surface-background);
+  --muxui-component-sidebar-tile-tint: var(--muxui-component-sidebar-tile-wash);
+  --muxui-component-sidebar-tile-edge: var(--muxui-semantic-border-default);
+  --muxui-component-sidebar-tile-edge-tint: var(--muxui-component-sidebar-tile-line);
   --muxui-component-sidebar-tile-text: var(--muxui-semantic-content-default);
-  --muxui-component-sidebar-tile-text-faint: color-mix(in oklab, var(--muxui-semantic-content-default) 92%, transparent);
+  --muxui-component-sidebar-tile-text-faint: var(--muxui-component-sidebar-tile-meta);
+}
+
+.muxui-sidebar__nav-tile--color[data-muxui-variant='edge'] {
+  --muxui-component-sidebar-tile-ground: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) var(--muxui-component-sidebar-tile-wash-part), var(--muxui-semantic-surface-background));
+  --muxui-component-sidebar-tile-tint: transparent;
+  --muxui-component-sidebar-tile-edge: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) 30%, var(--muxui-semantic-border-default));
+  --muxui-component-sidebar-tile-edge-tint: transparent;
 }
 
 .muxui-sidebar__nav-tile[data-muxui-variant='edge']:hover {
-  --muxui-component-sidebar-tile-line: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) 45%, var(--muxui-semantic-content-muted));
+  --muxui-component-sidebar-tile-edge: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) 45%, var(--muxui-semantic-content-muted));
 }
 
 .muxui-sidebar__nav-tile[data-muxui-variant='edge']:is(:active, :has([data-muxui-state-pressed])) {
-  --muxui-component-sidebar-tile-ground: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) var(--muxui-component-sidebar-tile-wash-pressed), var(--muxui-semantic-surface-background));
+  --muxui-component-sidebar-tile-ground: color-mix(in srgb, var(--muxui-semantic-content-muted) 8%, var(--muxui-semantic-surface-background));
+  --muxui-component-sidebar-tile-edge: var(--muxui-semantic-content-default);
+  --muxui-component-sidebar-tile-edge-tint: transparent;
+  --muxui-component-sidebar-tile-press: color-mix(in srgb, var(--muxui-semantic-content-default) 35%, transparent);
+}
+
+.muxui-sidebar__nav-tile--color[data-muxui-variant='edge']:is(:active, :has([data-muxui-state-pressed])) {
+  --muxui-component-sidebar-tile-ground: color-mix(in oklab, var(--muxui-component-sidebar-tile-ink) var(--muxui-component-sidebar-tile-wash-part-pressed), var(--muxui-semantic-surface-background));
 }
 
 .muxui-sidebar__nav-tile--picture[data-muxui-variant='edge'] {
@@ -4281,19 +4303,19 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 /* Solid: the colour itself, with black or white text, and an edge in the text's colour so the tile never sinks into the page. */
 .muxui-sidebar__nav-tile[data-muxui-variant='solid'] {
   --muxui-component-sidebar-tile-ground: var(--muxui-component-sidebar-tile-color, var(--muxui-semantic-action-neutral-background));
-  --muxui-component-sidebar-tile-line: color-mix(in srgb, var(--muxui-component-sidebar-tile-foreground, transparent) 18%, transparent);
+  --muxui-component-sidebar-tile-edge: color-mix(in srgb, var(--muxui-component-sidebar-tile-foreground, transparent) 18%, transparent);
   --muxui-component-sidebar-tile-text: var(--muxui-component-sidebar-tile-foreground, var(--muxui-semantic-content-default));
   --muxui-component-sidebar-tile-text-faint: var(--muxui-component-sidebar-tile-faint, var(--muxui-semantic-content-muted));
 }
 
 .muxui-sidebar__nav-tile[data-muxui-variant='solid']:hover {
   --muxui-component-sidebar-tile-ground: var(--muxui-component-sidebar-tile-hover, var(--muxui-semantic-action-nav-background-current));
-  --muxui-component-sidebar-tile-line: color-mix(in srgb, var(--muxui-component-sidebar-tile-text) 45%, transparent);
+  --muxui-component-sidebar-tile-edge: color-mix(in srgb, var(--muxui-component-sidebar-tile-text) 45%, transparent);
 }
 
 .muxui-sidebar__nav-tile[data-muxui-variant='solid']:is(:active, :has([data-muxui-state-pressed])) {
   --muxui-component-sidebar-tile-ground: var(--muxui-component-sidebar-tile-pressed, color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, var(--muxui-semantic-action-nav-background-current)));
-  --muxui-component-sidebar-tile-line: color-mix(in srgb, var(--muxui-component-sidebar-tile-text) 70%, transparent);
+  --muxui-component-sidebar-tile-edge: color-mix(in srgb, var(--muxui-component-sidebar-tile-text) 70%, transparent);
 }
 
 .muxui-sidebar__nav-tile--picture[data-muxui-variant='solid'] {
@@ -4313,7 +4335,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
    the caller gives none. */
 .muxui-sidebar__nav-tile[data-muxui-variant='cover'] {
   --muxui-component-sidebar-tile-ground: var(--muxui-component-sidebar-tile-color, transparent);
-  --muxui-component-sidebar-tile-line: color-mix(in srgb, var(--muxui-component-sidebar-tile-text) 22%, transparent);
+  --muxui-component-sidebar-tile-edge: color-mix(in srgb, var(--muxui-component-sidebar-tile-text) 22%, transparent);
   --muxui-component-sidebar-tile-text: var(--muxui-component-sidebar-tile-foreground, var(--muxui-semantic-content-default));
   --muxui-component-sidebar-tile-text-faint: var(--muxui-component-sidebar-tile-text);
   --muxui-component-sidebar-tile-scrim: color-mix(in srgb, var(--muxui-component-sidebar-tile-ground) var(--muxui-component-sidebar-tile-cover, 100%), transparent);
@@ -4322,6 +4344,15 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 .muxui-sidebar__nav-tile[data-muxui-variant='cover'] > .muxui-sidebar__nav-tile-link {
   align-items: safe end;
   padding-block-start: 6.5rem;
+}
+
+/* The colour stays 1px inside the picture, or it shows as a hairline round the corners, which both draw antialiased. */
+.muxui-sidebar__nav-tile[data-muxui-variant='cover'] > .muxui-sidebar__nav-tile-link::before {
+  inset-block-start: 1px;
+  inset-inline-start: 1px;
+  inline-size: calc(100% - 2px);
+  block-size: calc(100% - 2px);
+  border-radius: calc(var(--muxui-semantic-shape-navigation-surface-radius) - 1px);
 }
 
 .muxui-sidebar__nav-tile[data-muxui-variant='cover'] > .muxui-sidebar__nav-tile-link::after {
@@ -4342,7 +4373,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 .muxui-sidebar__nav-tile--current[data-muxui-variant='edge'] > .muxui-sidebar__nav-tile-link::after {
-  box-shadow: inset 0 0 0 2px var(--muxui-component-sidebar-tile-text);
+  box-shadow: inset 0 0 0 2px var(--muxui-component-sidebar-tile-text), inset 0 0 0 4px var(--muxui-component-sidebar-tile-press);
 }
 
 /* The rail's stand-in for a missing picture: the title's first letter on the colour, or on the neutral ground. */
@@ -4354,7 +4385,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
   block-size: var(--muxui-component-sidebar-picture-size);
   margin: 0;
   border-radius: var(--muxui-semantic-shape-indicator-radius);
-  background: var(--muxui-component-sidebar-tile-color, var(--muxui-component-sidebar-tile-ground));
+  background: linear-gradient(var(--muxui-component-sidebar-tile-tint), var(--muxui-component-sidebar-tile-tint)) var(--muxui-component-sidebar-tile-color, var(--muxui-component-sidebar-tile-ground));
   color: var(--muxui-component-sidebar-tile-foreground, var(--muxui-semantic-content-default));
 }
 
@@ -4450,7 +4481,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 }
 
 /* Forced colours drop every fill and shadow, so the tile's edge is an outline, and a cover's words stand on Canvas. The current
-   tile takes the current row's Highlight pair. */
+   tile takes the Highlight pair with the current row, in collections.css. */
 @media (forced-colors: active) {
   .muxui-sidebar__nav-tile {
     --muxui-component-sidebar-tile-forced-ground: Canvas;
@@ -4466,16 +4497,12 @@ details[open] > summary .muxui-sidebar__nav-chevron,
     color: var(--muxui-component-sidebar-tile-forced-text);
   }
 
-  .muxui-sidebar__nav-tile--current > .muxui-sidebar__nav-tile-link {
-    forced-color-adjust: none;
-  }
-
   .muxui-sidebar__nav-tile > .muxui-sidebar__nav-tile-link:focus-visible {
     outline-color: Highlight;
   }
 
   .muxui-sidebar__nav-tile > .muxui-sidebar__nav-tile-link::before {
-    background-color: var(--muxui-component-sidebar-tile-forced-ground);
+    background: var(--muxui-component-sidebar-tile-forced-ground);
   }
 
   .muxui-sidebar__nav-tile > .muxui-sidebar__nav-tile-link::after {
@@ -4490,6 +4517,8 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
   .muxui-sidebar__nav-tile[data-muxui-variant='cover'] > .muxui-sidebar__nav-tile-link::after,
   .muxui-sidebar__nav-tile[data-muxui-variant='cover']:is(:hover, :active, :has([data-muxui-state-pressed])) > .muxui-sidebar__nav-tile-link::after {
+    /* The browser drops a gradient, system colours or not, and gives text alone a ground of its own, not the external icon. */
+    forced-color-adjust: none;
     background: linear-gradient(to bottom, transparent 3.25rem, var(--muxui-component-sidebar-tile-forced-ground) 6.25rem);
   }
 

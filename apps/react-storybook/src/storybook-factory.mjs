@@ -126,7 +126,8 @@ const UNCONTROLLED_PROPS = new Map(CONTROLLED_DEFAULT_PAIRS);
 // Card's adapter routes selected, pending, disabled, and activation to the Card.Button it renders beside the static root.
 // HeaderNav's adapter routes href and current to the links it renders, so Logo's and NavButton's props join the root's, which owns none.
 // AlertDialog's adapter routes disabled and activation to the trigger and the close control it renders, so their props join the root's.
-// Sidebar's adapter drives the provider, the search, and the nav, account, mobile and feature parts it renders from the root's one set of args.
+// Sidebar's adapter drives the provider, the search, and the nav, account, mobile and feature parts it renders from the root's one set of args. Its tile
+// takes the props that are its own alone; the names it shares belong to the first row and the feature card, and the tile keeps samples for them.
 // CommandPalette's adapter drives one input of each of three parts, so they join the root's by name and not as whole parts: the Trigger's disabled,
 // the Backdrop's dismissable, and the id, title, description, href, target and activation of the Item the first command renders. The Item's textValue,
 // disabled and closeOnSelect are set by the hook or follow the root, and no other part's props are driven, so none of those is offered. An entry
@@ -136,7 +137,7 @@ export const STORY_API_PARTS = Object.freeze({
   Card: Object.freeze(['button']),
   HeaderNav: Object.freeze(['logo', 'nav-button']),
   AlertDialog: Object.freeze(['trigger', 'close']),
-  Sidebar: Object.freeze(['provider', 'search', 'nav-list', 'section', 'nav-item', 'nav-button', 'account-card', 'account-menu', 'mobile-trigger', 'feature-card']),
+  Sidebar: Object.freeze(['provider', 'search', 'nav-list', 'section', 'nav-item', Object.freeze({ part: 'nav-tile', props: Object.freeze(['variant', 'color', 'meta']) }), 'nav-button', 'account-card', 'account-menu', 'mobile-trigger', 'feature-card']),
   CommandPalette: Object.freeze([
     Object.freeze({ part: 'trigger', props: Object.freeze(['disabled']) }),
     Object.freeze({ part: 'backdrop', props: Object.freeze(['dismissable']) }),
@@ -1245,6 +1246,11 @@ function SidebarSpecimenIcon({ className }) {
   return e('svg', { className, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, 'aria-hidden': true }, e('rect', { x: 4, y: 4, width: 16, height: 16, rx: 3 }));
 }
 
+/** A picture for the specimen's tile, in the theme's own colours. */
+const SIDEBAR_SPECIMEN_PICTURE = e('svg', { viewBox: '0 0 80 80', preserveAspectRatio: 'xMidYMid slice' },
+  e('rect', { width: 80, height: 80, fill: 'var(--muxui-semantic-surface-strong)' }),
+  e('circle', { cx: 40, cy: 40, r: 18, fill: 'var(--muxui-semantic-surface-background)' }));
+
 const SIDEBAR_SAMPLE_ITEMS = [{ href: '#now', label: 'Now' }, { href: '#next', label: 'Next' }, { href: '#later', label: 'Later' }];
 
 /**
@@ -1254,7 +1260,7 @@ const SIDEBAR_SAMPLE_ITEMS = [{ href: '#now', label: 'Now' }, { href: '#next', l
  * avatarAlt, and status, FeatureCard takes title, description, and dismissLabel, and MobileTrigger takes logo.
  * The first NavItem also takes action, className and a picture, which it draws instead of its icon, and the Projects Section takes collapsible; the Section's open
  * state shares its names with the Roadmap group, which takes them.
- * NavList takes navLabel. The specimen also draws a group break, a row action and the Footer; the Anatomy story adds one
+ * The tile in the Projects Section takes variant, color and meta. NavList takes navLabel. The specimen also draws a group break, a row action and the Footer; the Anatomy story adds one
  * named landmark of its own, since a canvas of several sidebars would repeat a landmark name.
  * onAction belongs to the AccountMenu inside the card, whose own items stay its Menu.Item children here. One
  * navigation fills the column and the mobile drawer, and the consumer owns the FeatureCard, so dismissing it
@@ -1264,6 +1270,7 @@ function SidebarPreview({
   collapsed, defaultCollapsed, onCollapsedChange, shortcut, pictures,
   label, href, current, external, badge, icon, picture, action, className,
   items, expanded, defaultExpanded, onExpandedChange, collapsible, navLabel,
+  variant, color, meta,
   placeholder, value, onChange,
   name, email, avatarSrc, avatarAlt, status,
   title, description, dismissLabel, logo,
@@ -1277,6 +1284,7 @@ function SidebarPreview({
     e(MuxUI.Sidebar.NavItem, { icon: Icon, items: items ?? SIDEBAR_SAMPLE_ITEMS, expanded, defaultExpanded, onExpandedChange }, 'Roadmap'),
     e(MuxUI.Sidebar.NavDivider),
     e(MuxUI.Sidebar.Section, { label: 'Projects', collapsible },
+      e(MuxUI.Sidebar.NavTile, { href: '#field-day', title: 'Field day', description: 'Saturday at ten', meta: fallback(meta, '12 places left'), picture: SIDEBAR_SPECIMEN_PICTURE, variant, color }),
       e(MuxUI.Sidebar.NavItem, { href: '#settings', icon: Icon, action: e(MuxUI.IconButton, { size: 'sm', 'aria-label': 'Pin Settings' }, e(SidebarSpecimenIcon)) }, 'Settings'),
     ),
   );

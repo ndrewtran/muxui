@@ -5,7 +5,7 @@ import { withTiles } from './sidebar-tile-fixture.mjs';
 
 // Cross-engine proof for Sidebar.NavTile: each variant's sizes and spacing, open, compact, right to left and in the drawer;
 // the link's name and where its lines are cut; the current page's line; the wash following its own region's scheme; every
-// line's contrast on the pixels really behind it; and the fold, which moves the tile's height, picture and words to a row of
+// line's contrast on the pixels really behind it; a press that shows apart from the pointer and the current page; and the fold, which moves the tile's height, picture and words to a row of
 // the rail and back on the rail's own clock, or at once under reduced motion.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
@@ -42,8 +42,9 @@ function readTiles(selector) {
       title: line('.muxui-sidebar__nav-tile-title'),
       description: line('.muxui-sidebar__nav-tile-description'),
       meta: line('.muxui-sidebar__nav-tile-meta'),
-      line: getComputedStyle(link, '::after').boxShadow,
-      ground: getComputedStyle(link, '::before').backgroundColor,
+      // The widths of the line's layers that paint anything.
+      line: getComputedStyle(link, '::after').boxShadow.split(/,(?![^(]*\))/u).filter((layer) => !/, 0\)|\/ 0\)|transparent/u.test(layer)).map((layer) => /(\d+)px inset/u.exec(layer)?.[1]).join(),
+      ground: [getComputedStyle(link, '::before').backgroundColor, getComputedStyle(link, '::before').backgroundImage].join(' '),
     }];
   }));
 }
@@ -95,6 +96,17 @@ async function lowestContrast({ png, lines }) {
   });
 }
 
+/** The colours of a screenshot's pixels, row by row; runs in the page. */
+async function readPixels(png) {
+  const image = new Image();
+  image.src = `data:image/png;base64,${png}`;
+  await image.decode();
+  const context = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+  context.drawImage(image, 0, 0);
+  const { data } = context.getImageData(0, 0, image.width, image.height);
+  return Array.from({ length: data.length / 4 }, (_, at) => [...data.slice(at * 4, at * 4 + 3)]);
+}
+
 /** Each line's box on the page and its colour as 0 to 255 channels and an alpha; runs in the page. */
 function readLines(selector) {
   const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -142,16 +154,18 @@ for (const engine of browserEngines()) {
       // The current page: a 2px line in the text's colour, on the one tile that is current.
       assert.equal(await tab.locator('.muxui-sidebar__nav-tile [aria-current="page"]').count(), 1, 'one tile is the current page');
       assert.equal(await tab.locator('a[href="#bare"]').getAttribute('aria-current'), 'page');
-      assert.match(bare.line, / 0px 0px 0px 2px inset$/u, 'the current tile has a 2px line');
-      for (const [name, tile] of Object.entries({ edge, solid, cover, neutral })) assert.match(tile.line, / 0px 0px 0px 1px inset$/u, `${name} has its edge line`);
+      assert.equal(bare.line, '2', 'the current tile has a 2px line');
+      assert.deepEqual([edge.line, solid.line, cover.line, neutral.line], ['1', '1', '1', ''], 'the others have a 1px edge, or none on the neutral ground');
       await tab.context().close();
 
       // The wash is the scheme of the region the tile is in, not the page's.
       const nested = await open('view=nested');
       const washes = await nested.evaluate(readTiles, '.nested');
-      assert.notEqual(washes.light.ground, washes.dark.ground, 'light and dark washes differ');
-      assert.equal(washes['dark-inner'].ground, washes.light.ground, 'a light region in a dark page has the light wash');
-      assert.equal(washes['light-inner'].ground, washes.dark.ground, 'a dark region in a light page has the dark wash');
+      for (const tile of ['', '-neutral']) {
+        assert.notEqual(washes[`light${tile}`].ground, washes[`dark${tile}`].ground, 'light and dark washes differ');
+        assert.equal(washes[`dark-inner${tile}`].ground, washes[`light${tile}`].ground, 'a light region in a dark page has the light wash');
+        assert.equal(washes[`light-inner${tile}`].ground, washes[`dark${tile}`].ground, 'a dark region in a light page has the dark wash');
+      }
       await nested.context().close();
 
       // Any one node fills the picture's box: an Avatar and a picture element as an image does.
@@ -186,6 +200,12 @@ for (const engine of browserEngines()) {
         assert.ok(system.outlines.every((width) => width === '1px'), `an outline on every tile (${system.outlines})`);
         assert.equal(system.current, system.highlight, 'the current tile stands on Highlight');
         await forced.context().close();
+        // The external icon of a cover stands on the words' ground, not on the picture.
+        const icon = await open('view=parts', { forcedColors: 'active', reducedMotion: 'reduce' });
+        const clip = await icon.evaluate(() => { document.documentElement.dataset.wordless = ''; const { x, y, width, height } = document.querySelector('a[href="#cover-external"] .muxui-sidebar__nav-external').getBoundingClientRect(); return { x, y, width, height }; });
+        const behind = await icon.evaluate(readPixels, (await icon.screenshot({ clip })).toString('base64'));
+        assert.deepEqual([...new Set(behind.map(String))], ['255,255,255'], 'the icon is on Canvas');
+        await icon.context().close();
       }
       assert.deepEqual(errors, [], 'the pages logged no errors');
     });
@@ -207,13 +227,42 @@ for (const engine of browserEngines()) {
         // Five colours, none included, each with no picture, a white one and a black one, in three variants, with three lines.
         assert.equal(await check('aside', 'at rest'), 135);
         for (const variant of ['edge', 'solid', 'cover']) {
-          for (const tile of ['none none', '777777 none', 'none ffffff']) {
+          for (const tile of ['none none', '777777 none', 'ffffff none', 'none ffffff']) {
             const link = tab.locator(`a[href="#${variant} ${tile}"]`);
             await link.hover();
             await check(`a[href="#${variant} ${tile}"]`, 'hovered');
             await tab.mouse.down();
             await check(`a[href="#${variant} ${tile}"]`, 'pressed');
             await tab.mouse.up();
+          }
+        }
+        await tab.context().close();
+      }));
+    });
+  });
+
+  test(`Sidebar.NavTile shows a press apart from rest, hover and the current page in ${engine}`, { timeout: 120_000 }, async () => {
+    await withTiles(engine, async ({ open }) => {
+      const luminance = (rgb) => rgb.map((value) => value / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+      const contrast = (one, other) => { const [high, low] = [luminance(one), luminance(other)].sort((a, b) => b - a); return (high + 0.05) / (low + 0.05); };
+      await Promise.all(['light', 'dark'].map(async (scheme) => {
+        const tab = await open(`view=states&scheme=${scheme}`, { reducedMotion: 'reduce' });
+        // The four pixels inside the tile's end edge, halfway down, where the line and the band are.
+        const edgeOf = async (id) => {
+          const { x, y, width } = await tab.locator(`a[href="#${id}"]`).boundingBox();
+          return tab.evaluate(readPixels, (await tab.screenshot({ clip: { x: x + width - 4, y: y + 30, width: 4, height: 1 } })).toString('base64'));
+        };
+        for (const name of ['usual', 'white', 'light', 'black', 'neutral']) {
+          await tab.mouse.move(0, 0);
+          const others = { rest: await edgeOf(name), current: await edgeOf(`${name}-current`) };
+          await tab.locator(`a[href="#${name}"]`).hover();
+          others.hover = await edgeOf(name);
+          await tab.mouse.down();
+          const pressed = await edgeOf(name);
+          await tab.mouse.up();
+          for (const [state, edge] of Object.entries(others)) {
+            const apart = Math.max(...edge.map((pixel, index) => contrast(pixel, pressed[index])));
+            assert.ok(apart >= 1.8, `${scheme} ${name}: pressed is ${apart.toFixed(2)}:1 from ${state} at the edge`);
           }
         }
         await tab.context().close();
@@ -294,6 +343,15 @@ for (const engine of browserEngines()) {
         const early = await started.evaluate(readTiles, 'aside');
         for (const variant of ['edge', 'solid', 'cover', 'bare']) assert.deepEqual([early[variant].words.width, early[variant].words.height], [rest.tiles[variant].words.width, rest.tiles[variant].words.height], `${variant} unfolds with its open lines from a sidebar that started folded`);
         await started.context().close();
+        // The open size is how a column takes another width, so one that starts folded knows it before it has been open.
+        const resized = await open('view=fold&folded=1&open=320px');
+        await resized.evaluate(holdFold, { fold: false, at: 0.05 });
+        const first = await resized.evaluate(readTiles, 'aside');
+        await resized.evaluate(holdFold, { fold: false, finish: true });
+        const last = await resized.evaluate(readTiles, 'aside');
+        for (const variant of ['edge', 'solid', 'cover', 'bare']) assert.deepEqual([first[variant].words.width, first[variant].words.height], [last[variant].words.width, last[variant].words.height], `${variant} unfolds with its open lines at the size Root sets`);
+        assert.equal(last.edge.width, 280, 'the open size sets the width');
+        await resized.context().close();
       } else t.diagnostic(`${engine} has no discrete transitions, so the fold's middle is not held`);
       await tab.context().close();
 

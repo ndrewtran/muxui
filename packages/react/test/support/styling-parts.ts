@@ -477,6 +477,8 @@ export const partRows: readonly PartRow[] = [
   { family: 'sidebar', part: 'nav-item', disposition: 'class', hook: 'muxui-sidebar__nav-item' },
   { family: 'sidebar', part: 'nav-picture', disposition: 'class', hook: 'muxui-sidebar__nav-picture' },
   { family: 'sidebar', part: 'nav-action', disposition: 'class', hook: 'muxui-sidebar__nav-action' },
+  { family: 'sidebar', part: 'nav-tile', disposition: 'class', hook: 'muxui-sidebar__nav-tile' },
+  { family: 'sidebar', part: 'nav-tile-picture', disposition: 'class', hook: 'muxui-sidebar__nav-tile-picture' },
   { family: 'sidebar', part: 'nav-button', disposition: 'class', hook: 'muxui-sidebar__nav-button', selector: 'a.muxui-sidebar__nav-button' },
   { family: 'sidebar', part: 'account-card', disposition: 'class', hook: 'muxui-sidebar__account-card' },
   { family: 'sidebar', part: 'account-menu', disposition: 'class', hook: 'muxui-sidebar__account-menu' },

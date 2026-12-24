@@ -163,9 +163,9 @@ const audited = [
       ...expand(['prompt-composer'], ['disabled', 'pending', 'defaultValue', 'multiple']),
       // HeaderNav.NavButton renders a plain anchor: current becomes its class and aria-current, and no React Aria component receives it.
       ...expand(['header-nav.nav-button'], ['current']),
-      // Sidebar.NavItem and NavButton render links and a details group of their own: current becomes a class and aria-current, defaultExpanded seeds the group's own state, and no React Aria context reaches either.
+      // Sidebar.NavItem, NavTile and NavButton render links and a details group of their own: current becomes a class and aria-current, defaultExpanded seeds the group's own state, and no React Aria context reaches either.
       ...expand(['sidebar.nav-item'], ['current', 'defaultExpanded']),
-      ...expand(['sidebar.nav-button'], ['current']),
+      ...expand(['sidebar.nav-tile', 'sidebar.nav-button'], ['current']),
       // Sidebar.Section seeds its own open state from defaultExpanded, and its heading is a React Aria button that receives none of it.
       ...expand(['sidebar.section'], ['defaultExpanded']),
       // MultiSelect turns required and invalid into a status line, a description and data attributes of its own: aria-required is unsupported on the button that opens it, so React Aria receives neither.

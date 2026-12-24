@@ -1436,7 +1436,7 @@ const STORY_CONTROL_SAMPLES = {
     label: 'Inbox', href: '/inbox', current: true, external: true, badge: '3', icon: ({ className }) => React.createElement('svg', { className }), picture: React.createElement('span', { id: 'picture' }), items: [{ href: '/a', label: 'Alpha' }],
     expanded: true, defaultExpanded: true, placeholder: 'Find', value: 'roadmap', name: 'Ada', email: 'ada@example.com', avatarSrc: '/ada.png', avatarAlt: 'Ada at work', status: 'online',
     title: 'Try Beta', description: 'Early access', dismissLabel: 'Not now', logo: 'Acme',
-    action: React.createElement('button', { type: 'button', 'aria-label': 'Pin Inbox' }), className: 'pinned', collapsible: false, navLabel: 'Workspace',
+    action: React.createElement('button', { type: 'button', 'aria-label': 'Pin Inbox' }), className: 'pinned', collapsible: false, navLabel: 'Workspace', variant: 'solid', color: '#343d78', meta: '3 places left',
     onCollapsedChange: () => {}, onChange: () => {}, onExpandedChange: () => {}, onAction: () => {}, onDismiss: () => {},
   },
 };
@@ -1482,6 +1482,11 @@ test('every control of a moved compound reaches the part that owns it and none l
   assert.ok(full.querySelector('.muxui-sidebar').hasAttribute('data-muxui-sidebar-pictures'), 'pictures reaches the Provider');
   assert.equal(full.querySelector('.muxui-sidebar__section-toggle'), null, 'collapsible: false leaves the Projects heading static');
   assert.equal(full.querySelector('.muxui-sidebar > nav.muxui-sidebar__nav').getAttribute('aria-label'), 'Workspace', 'navLabel names the landmark around the list');
+  // The tile takes the three props that are its own.
+  const tile = full.querySelector('.muxui-sidebar .muxui-sidebar__nav-tile');
+  assert.equal(tile.getAttribute('data-muxui-variant'), 'solid', 'variant draws the tile');
+  assert.equal(tile.style.getPropertyValue('--muxui-component-sidebar-tile-color'), 'rgb(52 61 120)', 'color fills it');
+  assert.equal(tile.textContent, 'Field day Saturday at ten 3 places left', 'meta is its small line');
   // Left out, each part keeps its own sample or default.
   const bare = new JSDOM(renderToStaticMarkup(renderFamily('Sidebar', { avatarSrc: '/ada.png' }))).window.document;
   assert.equal(bare.querySelector('.muxui-sidebar__account-avatar').getAttribute('alt'), 'Sample user');

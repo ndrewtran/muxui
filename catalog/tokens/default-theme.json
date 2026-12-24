@@ -2554,6 +2554,65 @@
         "weight": 0.12
       }
     },
+    "component.sidebar.tile-wash": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Tint an edge Sidebar tile without a colour lays over the page's background: neutral step 70 at 17% in the light scheme and step 80 at 22% in the dark scheme.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-70",
+        "color": "#00000000",
+        "weight": 0.17
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-80",
+            "color": "#00000000",
+            "weight": 0.22
+          }
+        }
+      }
+    },
+    "component.sidebar.tile-line": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Tint the 1px edge of an edge Sidebar tile without a colour lays over the default border: neutral step 70 at 32% in the light scheme and step 80 at 25% in the dark scheme.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.color.neutral-70",
+        "color": "#00000000",
+        "weight": 0.32
+      },
+      "modes": {
+        "colorScheme.dark": {
+          "mix": {
+            "space": "srgb",
+            "token": "semantic.color.neutral-80",
+            "color": "#00000000",
+            "weight": 0.25
+          }
+        }
+      }
+    },
+    "component.sidebar.tile-meta": {
+      "layer": "component",
+      "type": "color",
+      "unit": "hex",
+      "meaning": "Small last line of an edge Sidebar tile: the default content colour at 92%.",
+      "overridePolicy": "theme",
+      "mix": {
+        "space": "srgb",
+        "token": "semantic.content.default",
+        "color": "#00000000",
+        "weight": 0.92
+      }
+    },
     "component.button.background": {
       "layer": "component",
       "type": "color",

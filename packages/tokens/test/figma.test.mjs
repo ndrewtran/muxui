@@ -63,11 +63,12 @@ test('the eight library collections keep their names, modes and variable counts'
   // multiplier (+10); Typography swaps nine unitless role line heights for 27
   // per-size pixel ones (+18). Color gains the underline Tabs selected colour (+1)
   // and Avatar's eleven fallback colours, a background and a foreground each (+22),
-  // the outline Button's line (+1), and the striped Banner's four colours in each of its five tones (+20).
+  // the outline Button's line (+1), the striped Banner's four colours in each of its five tones (+20),
+  // and a Sidebar edge tile's neutral wash and line and its small text (+3).
   // Size gains the xs control size of Button and IconButton (+1).
   // Theme keeps its ramp steps and three blend slots (-18), and Theme monochrome is gone (-59).
   assert.deepEqual(document.report.summary.variablesByCollection, {
-    primitives: 548, theme: 41, color: 552, size: 57, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
+    primitives: 548, theme: 41, color: 555, size: 57, typography: 83, motion: 61, 'icon-colour': 1, 'icon-size': 2,
   }, 'The library variable counts changed. If you added or removed a token, update these counts; '
     + 'the Figma library then needs a sync (packages/tokens/README.md, "Export to Figma").');
   for (const variable of document.variables) {

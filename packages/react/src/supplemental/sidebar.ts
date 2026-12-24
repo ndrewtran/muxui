@@ -427,6 +427,7 @@ const SidebarNavTile = function SidebarNavTile({ href, title, description, meta,
     };
   }, [collapsed]);
   const hasPicture = renders(picture);
+  const name = title.trim();
   // Over a picture the words always need a ground of their own, so a cover without a colour stands on black.
   const fill = (color === undefined ? null : parseCustomColor(color)) ?? (variant === 'cover' && hasPicture ? NAV_TILE_BLACK : null);
   const surface = fill && customSurface(fill);
@@ -440,7 +441,7 @@ const SidebarNavTile = function SidebarNavTile({ href, title, description, meta,
   } as CSSProperties : undefined;
   const leading = hasPicture
     ? h('span', { className: 'muxui-sidebar__nav-tile-picture', 'aria-hidden': true }, picture)
-    : sidebar && h('span', { className: 'muxui-sidebar__nav-mark', 'aria-hidden': true }, [...title.trim()][0]?.toUpperCase() ?? '•');
+    : sidebar && h('span', { className: 'muxui-sidebar__nav-mark', 'aria-hidden': true }, [...name][0]?.toUpperCase() ?? '•');
   // The spaces keep the lines apart in the link's name; they are not drawn between blocks.
   const link = h(AriaLink, { href, className: 'muxui-sidebar__nav-tile-link', ...{ 'aria-current': current ? 'page' : undefined } },
     leading,
@@ -450,11 +451,11 @@ const SidebarNavTile = function SidebarNavTile({ href, title, description, meta,
       renders(meta) && h(React.Fragment, null, ' ', h('span', { className: 'muxui-sidebar__nav-tile-meta' }, meta)))),
     external && h(ExternalLinkIcon, { className: 'muxui-sidebar__nav-external', 'aria-hidden': true, focusable: 'false' }));
   return h('li', {
-    className: cx('muxui-sidebar__nav-tile', hasPicture && 'muxui-sidebar__nav-tile--picture', current && 'muxui-sidebar__nav-tile--current', className),
+    className: cx('muxui-sidebar__nav-tile', hasPicture && 'muxui-sidebar__nav-tile--picture', fill && 'muxui-sidebar__nav-tile--color', current && 'muxui-sidebar__nav-tile--current', className),
     style: colors,
     // Without a picture there is nothing to cover.
     'data-muxui-variant': variant === 'cover' && !hasPicture ? 'solid' : variant,
-  }, h(SidebarRailTooltip, { label: title, children: link }));
+  }, h(SidebarRailTooltip, { label: name, children: link }));
 };
 
 const SidebarProvider = function SidebarProvider({ collapsed, defaultCollapsed = false, onCollapsedChange, shortcut, pictures = false, children }: SidebarProviderProps) {

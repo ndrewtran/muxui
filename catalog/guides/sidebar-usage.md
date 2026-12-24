@@ -24,6 +24,18 @@ This is a teaching preference, not a limit. Sidebar supports groups of any depth
 - Set `pictures` on Provider when any row can have one. The label of every top-level row with an icon or a picture then starts at the same place, in the column, the folded rail and the drawer, and stays there while the first picture is still to come. A row with neither keeps its own place, so give it an icon. The Sidebar pictures example shows it.
 - The setting reaches only parts inside the Provider, so wrap a column or drawer that does not fold in one too.
 
+## Tiles
+
+- Use a NavTile for one or two destinations that should stand out for a while, such as an event, a campaign or a featured project. Use a NavItem for everything else: a tile takes the room of two rows or more, and a column of tiles has nothing that stands out.
+- A tile needs only a `title` and an `href`. Add a `description` and a small `meta` line when they help people decide. The title is cut after three lines, the description after two and the small line after one.
+- A tile has no icon, badge, action or nested items. A destination that needs one is a NavItem.
+- `edge` is the default `variant` and the quietest: the picture runs down the start edge beside a light wash of the colour. `solid` fills the tile with the colour, for a stronger call. `cover` fills it with the picture, for when the picture is the reason to look.
+- Use one variant in a sidebar. Several in one column compete, and none of them stands out.
+- Give `color` any opaque hex or rgb() colour, even one a person picks. Mux UI works out readable text from it, so there is no text colour to choose. A value it cannot read, or one that is not opaque, is ignored: the tile is neutral, or a `cover` puts its words on black.
+- Pass one image, or a node that fills its box, as the `picture`. It is cropped to a tall strip in `edge`, a circle in `solid`, and the whole tile in `cover`, where the words sit over its lower half. Folded, it is a 32px square, or a circle in `solid`. Choose one with its subject in the middle that still reads when small, and no words in it.
+- The picture is decorative and hidden from assistive technology, so say anything it adds in the words. Without a picture, a folded tile shows the first character of its title on the colour.
+- The Sidebar tiles example shows the three variants with the same content.
+
 ## Row actions and breaks
 
 - Give a row an action of its own, such as Pin or a menu of options, with `action`. It sits after the link as a separate control and tab stop, so it works without hover. Name it for its row, such as Pin Atlas.
@@ -46,6 +58,7 @@ This is a teaching preference, not a limit. Sidebar supports groups of any depth
 ## Widths and colours
 
 - A layout beside a folding sidebar can read its widths from `--muxui-component-sidebar-open-size` and `--muxui-component-sidebar-rail-size`, instead of restating them. Add the 1px edge unless the border is hidden.
+- Change the open width with `--muxui-component-sidebar-open-size`, set on Root or above it, not with a width on Root. A sidebar that loads folded lays a tile's words out for that size, so another width wraps them again once, as it first unfolds.
 - Set `--muxui-component-sidebar-background` and `--muxui-component-sidebar-border-color` on Root to give one sidebar the page's ground and edge, in light and dark. The Sidebar beside a layout example uses all four.
 - Parts of your own inside Root that change when it folds can run on its clock: transition them over `--muxui-component-sidebar-fold-transition-duration` with `--muxui-component-sidebar-fold-transition-easing`. Reduced motion sets the duration to zero. To remove a part once it has faded, delay its removal by the same duration.
 
