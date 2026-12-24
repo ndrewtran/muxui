@@ -188,7 +188,9 @@ for (const engine of browserEngines()) {
                 const input = document.querySelector('#palette-input');
                 const icon = document.querySelector('.muxui-command-palette__search-icon').getBoundingClientRect();
                 const { fontSize, lineHeight } = getComputedStyle(input);
-                return { text: `${fontSize}/${lineHeight}`, icon: [icon.width, icon.height], height: input.getBoundingClientRect().height };
+                // WebKit on Linux reports 31.99999 for 32.
+                const px = (value) => Math.round(value * 100) / 100;
+                return { text: `${fontSize}/${lineHeight}`, icon: [icon.width, icon.height].map(px), height: px(input.getBoundingClientRect().height) };
               });
               assert.equal(await tab.evaluate(() => matchMedia('(pointer: coarse)').matches), coarse);
               const fixed = await read();
