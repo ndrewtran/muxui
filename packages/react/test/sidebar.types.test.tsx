@@ -1,5 +1,6 @@
 import { createRef } from 'react';
 import { Avatar, Menu, Sidebar } from '@muxui/react';
+import type { SidebarNavTileProps, SidebarNavTileVariant } from '@muxui/react';
 
 const toggleRef = createRef<HTMLButtonElement>();
 const sectionRef = createRef<HTMLLIElement>();
@@ -108,6 +109,28 @@ const nestedPicture = <Sidebar.NavItem items={[{ label: 'Brief', href: '/brief',
 const rootPictures = <Sidebar.Root aria-label="Workspace" pictures />;
 void nestedPicture;
 void rootPictures;
+// A tile needs a title and a destination alone, and takes two more lines, a picture and a colour.
+const variant: SidebarNavTileVariant = 'cover';
+const tileProps: SidebarNavTileProps = { href: '/walk', title: 'Lantern walk' };
+const tiles = (
+  <Sidebar.NavList>
+    <Sidebar.NavTile {...tileProps} />
+    <Sidebar.NavTile href="/walk" title="Lantern walk" description={<em>Saturday</em>} meta={48} picture={<img src="/walk.png" alt="" />} color="#343d78" variant={variant} current external className="event" />
+  </Sidebar.NavList>
+);
+void tiles;
+// @ts-expect-error A tile is a link, so it needs a destination.
+const tileWithoutHref = <Sidebar.NavTile title="Lantern walk" />;
+// @ts-expect-error The title names the tile and its tooltip, so it is a string.
+const tileNodeTitle = <Sidebar.NavTile href="/walk" title={<b>Lantern walk</b>} />;
+// @ts-expect-error A tile has one of three variants.
+const tileVariant = <Sidebar.NavTile href="/walk" title="Lantern walk" variant="quiet" />;
+// @ts-expect-error A tile takes no action; a NavItem does.
+const tileAction = <Sidebar.NavTile href="/walk" title="Lantern walk" action={<button type="button" />} />;
+void tileWithoutHref;
+void tileNodeTitle;
+void tileVariant;
+void tileAction;
 // @ts-expect-error The landmark's name is a string.
 const wrongNavLabel = <Sidebar.NavList navLabel={<b>Workspace</b>} />;
 // @ts-expect-error The Section's expanded callback receives a boolean.

@@ -6,7 +6,8 @@ Use RadioGroup to choose exactly one option from a short, visible list. Give Rad
 
 - Use [Select](/components/select/) when the list is long enough that showing every option would crowd the page.
 - Use [CheckboxGroup](/components/checkbox-group/) when several options can be chosen.
-- Use [ToggleButtonGroup](/components/toggle-button-group/) for modes that apply as soon as they are chosen, such as a view mode. RadioGroup is for a named choice that a form submits.
+- Use [ToggleButtonGroup](/components/toggle-button-group/) for a field or a setting with a few short options in a row, such as text alignment. RadioGroup is for a named choice that a form submits.
+- Use [Tabs](/components/tabs/) to change the view or the content displayed.
 
 ## Options or RadioField
 

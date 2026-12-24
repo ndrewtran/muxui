@@ -20,9 +20,9 @@
             {
               "name": "items",
               "optional": true,
-              "type": "MuxUIItems",
-              "refs": ["collection-items#MuxUIItems"],
-              "doc": "The tabs as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and the `panel` the tab shows."
+              "type": "(MuxUITabItem | string)[]",
+              "refs": ["tabs#MuxUITabItem"],
+              "doc": "The tabs as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and either the `panel` the tab shows or the `panelId` of an element the caller draws."
             },
             {
               "name": "value",
@@ -123,17 +123,6 @@
       ]
     },
     {
-      "id": "collection-items#MuxUIItems",
-      "name": "MuxUIItems",
-      "module": "collection-items",
-      "public": [
-        { "entry": ".", "name": "MuxUIItems" }
-      ],
-      "owner": "shared",
-      "text": "type MuxUIItems = (MuxUICollectionItem | string)[];",
-      "refs": ["collection-items#MuxUICollectionItem"]
-    },
-    {
       "id": "fields#ControlSize",
       "name": "ControlSize",
       "module": "fields",
@@ -155,17 +144,48 @@
       "text": "type MuxUIAriaAccessibleName = {\n  'aria-label': string;\n  'aria-labelledby'?: never;\n} | {\n  'aria-label'?: never;\n  'aria-labelledby': string;\n};"
     },
     {
+      "id": "tabs#MuxUITabItem",
+      "name": "MuxUITabItem",
+      "module": "tabs",
+      "public": [
+        { "entry": ".", "name": "MuxUITabItem" }
+      ],
+      "owner": "tabs",
+      "extends": [
+        {
+          "type": "MuxUICollectionItem",
+          "refs": ["collection-items#MuxUICollectionItem"]
+        }
+      ],
+      "text": "interface MuxUITabItem extends MuxUICollectionItem {\n  panel?: React.ReactNode;\n  panelId?: string;\n}",
+      "members": [
+        {
+          "name": "panel",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "The content Tabs shows while the tab is selected. Without a `panel` or a `panelId`, the tab shows an empty panel."
+        },
+        {
+          "name": "panelId",
+          "optional": true,
+          "type": "string",
+          "doc": "In place of `panel`, the id of an element the caller draws elsewhere on the page. Tabs draws no panel for the item, and the tab points at the element with `aria-controls` while it is selected. The caller gives the element the `tabpanel` role and a name of its own, shows and hides it, and keeps it on the page while its tab is selected. An item with both a `panel` and a `panelId` throws a TypeError."
+        }
+      ],
+      "refs": ["collection-items#MuxUICollectionItem"]
+    },
+    {
       "id": "tabs#TabsOwnProps",
       "name": "TabsOwnProps",
       "module": "tabs",
-      "text": "type TabsOwnProps = {\n  items?: MuxUIItems;\n  value?: string;\n  defaultValue?: string;\n  disabled?: boolean;\n  orientation?: 'horizontal' | 'vertical';\n  keyboardActivation?: 'automatic' | 'manual';\n  size?: ControlSize;\n  variant?: 'underline' | 'pill' | 'overflow' | 'segment';\n  onChange?: (value: string) => void;\n};",
+      "text": "type TabsOwnProps = {\n  items?: (MuxUITabItem | string)[];\n  value?: string;\n  defaultValue?: string;\n  disabled?: boolean;\n  orientation?: 'horizontal' | 'vertical';\n  keyboardActivation?: 'automatic' | 'manual';\n  size?: ControlSize;\n  variant?: 'underline' | 'pill' | 'overflow' | 'segment';\n  onChange?: (value: string) => void;\n};",
       "members": [
         {
           "name": "items",
           "optional": true,
-          "type": "MuxUIItems",
-          "refs": ["collection-items#MuxUIItems"],
-          "doc": "The tabs as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and the `panel` the tab shows."
+          "type": "(MuxUITabItem | string)[]",
+          "refs": ["tabs#MuxUITabItem"],
+          "doc": "The tabs as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and either the `panel` the tab shows or the `panelId` of an element the caller draws."
         },
         {
           "name": "value",
@@ -221,7 +241,7 @@
           "doc": "Called with the id of the tab the user selects. It is not called for a disabled tab or while Tabs is disabled."
         }
       ],
-      "refs": ["collection-items#MuxUIItems", "fields#ControlSize"]
+      "refs": ["tabs#MuxUITabItem", "fields#ControlSize"]
     },
     {
       "id": "tabs#TabsProps",

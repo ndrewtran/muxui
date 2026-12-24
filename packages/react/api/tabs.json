@@ -28,11 +28,23 @@
     "propDetails": {
       "items": {
         "type": {
-          "kind": "reference",
-          "name": "MuxUIItems"
+          "kind": "array",
+          "element": {
+            "kind": "union",
+            "members": [
+              {
+                "kind": "reference",
+                "name": "MuxUITabItem"
+              },
+              {
+                "kind": "string"
+              }
+            ]
+          },
+          "readonly": false
         },
         "required": false,
-        "description": "The tabs as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and the `panel` the tab shows."
+        "description": "The tabs as data: strings, or items with an `id`, a `label`, a `textValue`, `disabled`, and either the `panel` the tab shows or the `panelId` of an element the caller draws."
       },
       "value": {
         "type": {
@@ -185,7 +197,7 @@
         },
         "description": "The shared control sizes."
       },
-      "MuxUICollectionItem": {
+      "MuxUITabItem": {
         "type": {
           "kind": "object",
           "members": [
@@ -238,29 +250,30 @@
               },
               "required": false,
               "readonly": false
+            },
+            {
+              "name": "panel",
+              "type": {
+                "kind": "host",
+                "name": "React.ReactNode"
+              },
+              "required": false,
+              "readonly": false,
+              "description": "The content Tabs shows while the tab is selected. Without a `panel` or a `panelId`, the tab shows an empty panel."
+            },
+            {
+              "name": "panelId",
+              "type": {
+                "kind": "string"
+              },
+              "required": false,
+              "readonly": false,
+              "description": "In place of `panel`, the id of an element the caller draws elsewhere on the page. Tabs draws no panel for the item, and the tab points at the element with `aria-controls` while it is selected. The caller gives the element the `tabpanel` role and a name of its own, shows and hides it, and keeps it on the page while its tab is selected. An item with both a `panel` and a `panelId` throws a TypeError."
             }
           ],
           "additional": "unknown"
         },
-        "description": "An item a collection renders from data. Other string-keyed fields are consumer data."
-      },
-      "MuxUIItems": {
-        "type": {
-          "kind": "array",
-          "element": {
-            "kind": "union",
-            "members": [
-              {
-                "kind": "reference",
-                "name": "MuxUICollectionItem"
-              },
-              {
-                "kind": "string"
-              }
-            ]
-          },
-          "readonly": false
-        }
+        "description": "An item Tabs renders from data. Its content is the `panel` Tabs draws, or an element the caller draws and names with `panelId`."
       }
     }
   }

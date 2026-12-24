@@ -1407,3 +1407,47 @@
     outline-offset: 1px;
   }
 }
+
+/* Under the system's reduced motion every form control changes its edge, fill and mark at once, as a Button does
+   (components.css), wherever its transition is declared. The interaction tokens keep their time there by design. A
+   data-muxui-motion='reduced' scope already stops every element in it (overlays.css), but not a pseudo-element, so the dot
+   a radio draws with one is named for both. */
+@media (prefers-reduced-motion: reduce) {
+  :where(
+    .muxui-field-input,
+    .muxui-input,
+    .muxui-text-area__textarea,
+    .muxui-number-field__control,
+    .muxui-payment-input__input,
+    .muxui-payment-input__card-icon,
+    .muxui-input-tags__group,
+    .muxui-token-field,
+    .muxui-select__trigger,
+    .muxui-select__arrow,
+    .muxui-combo-box__control,
+    .muxui-combo-box__arrow,
+    .muxui-multi-select__trigger,
+    .muxui-tag-select__group,
+    .muxui-date-picker__control,
+    .muxui-date-range-picker__control,
+    .muxui-checkbox__indicator,
+    .muxui-checkbox-field__indicator,
+    .muxui-radio-group__indicator,
+    .muxui-radio-field__indicator,
+    .muxui-radio-field__dot,
+    .muxui-slider__fill,
+    .muxui-slider__thumb,
+    .muxui-color-area__thumb,
+    .muxui-color-slider__thumb,
+    .muxui-color-wheel__thumb,
+    .muxui-color-swatch-picker__item,
+    .muxui-drop-zone
+  ),
+  :where(.muxui-radio-group__indicator)::after {
+    transition-duration: 0s !important;
+  }
+}
+
+:where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) :where(.muxui-radio-group__indicator)::after {
+  transition-duration: 0s !important;
+}

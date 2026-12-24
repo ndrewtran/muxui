@@ -30,6 +30,8 @@
     "nav-item",
     "nav-picture",
     "nav-action",
+    "nav-tile",
+    "nav-tile-picture",
     "nav-button",
     "account-card",
     "account-menu",
@@ -55,6 +57,8 @@
       "The fold shortcut is ignored while focus is in an input, textarea, select, or contenteditable element, including inside a shadow root, and during IME composition.",
       "A collapsible Section heading is a button that reports aria-expanded and controls its list, which stays named by the heading; closing it moves focus from an item it hides to the button.",
       "A NavItem action is a separate control after the link, with its own name and tab stop, reachable without hover; folded, it keeps its tab stop and shows while it has focus.",
+      "A NavTile is a link named by its words in order: title, description, then meta. Its picture is hidden from assistive technology, and current marks its page with aria-current=\"page\".",
+      "A NavTile's words keep at least 4.5:1 against what is behind them for any color, and in cover over any picture.",
       "A NavDivider is a list item hidden from assistive technology, so a list stays a list of items.",
       "NavList with navLabel is wrapped in a nav landmark of that name; without it, the column has no navigation landmark of its own."
     ]
@@ -98,12 +102,17 @@
         "A NavItem with an href takes an action, a control the caller supplies and names, such as an IconButton or a Menu trigger, shown after the link and before a link group's toggle; it is a separate tab stop, and an action without href throws.",
         "Folded, a NavItem action is clipped like the labels and keeps its tab stop; while it has focus or its menu is open, it shows over the row's end on the sidebar's ground.",
         "A NavItem className goes on its list item.",
+        "NavTile is a link that stands out among the rows of a NavList or Section: a title of up to three lines, a description of up to two and a small meta line of one, each cut with an ellipsis, over a colour, a picture or both. Only href and title are required. It takes external and current as a NavItem does, and no badge, icon, action or nested items; its className goes on its list item.",
+        "variant on NavTile is edge, solid or cover, named on the list item by data-muxui-variant. edge, the default, runs the picture down the start edge at the tile's full height, beside a wash of the colour on the page's background under the ordinary text. solid fills the tile with the colour, with a round 40px picture. cover fills the tile with the picture and stands the words at its foot on the colour; without a picture it is drawn, and named, as solid.",
+        "color on NavTile takes what customColor on a Banner takes: an opaque #rgb, #rrggbb or rgb(). Mux UI works out the rest from it: white or black text, whichever contrasts more, a fainter small line, the hovered and pressed fills, and how solid the colour must be under a cover's words. A colour that cannot be read or is not opaque is ignored, so the tile is neutral, and a cover's words stand on black.",
+        "A NavTile picture is one node, such as an image, a picture element or an Avatar. The tile stretches it to its own box, and an img, picture or video in it is cropped to fill that box: 64px wide by the tile's height in edge, a 40px circle in solid, the whole tile in cover.",
+        "Folded, a NavTile is a row of the rail named by its title in the tooltip: its picture where every row's is and at the same size, round in solid and a rounded square otherwise, or without one the first character of its title on the colour. Folding and unfolding move its height, picture and words between the two on the fold clock, and reduced motion swaps them at once.",
         "A nested entry takes an icon, drawn smaller than a top-level one, before its label.",
         "NavDivider is a decorative break between groups of rows inside a NavList or Section: a list item hidden from assistive technology, narrowed to the icon column when folded. Before a Section it takes the place of the Section's own gap, so the space above and below its line is equal, and a folded rail draws only its line.",
         "NavList with navLabel wraps the list in a nav landmark of that name, which takes the list's place in the column; the list keeps its ref and attributes and still fills and scrolls the column.",
         "Footer is the column's foot after the nav list. It stays in view while the list scrolls, open and folded, and sticks to the bottom of the window when Root runs past it; while a Footer is a direct child, a folding Root clips with overflow: clip instead of hidden, so it is not a scroll container.",
         "Nav rows, nav buttons and collapsible Section headings show a pressed tint, deeper than hover; a current row pressed keeps its current colour under a deeper overlay than its hover.",
-        "The open width is --muxui-component-sidebar-open-size (16rem) and the folded width is --muxui-component-sidebar-rail-size, both declared at the document root and the rail size again in every Mux UI scope, so a layout beside Root reads the same values; both exclude Root's 1px edge, and either set on Root or an ancestor inside the scope changes Root's width.",
+        "The open width is --muxui-component-sidebar-open-size (16rem) and the folded width is --muxui-component-sidebar-rail-size, both declared at the document root and the rail size again in every Mux UI scope, so a layout beside Root reads the same values; both exclude Root's 1px edge, and either set on Root or an ancestor inside the scope changes Root's width. A sidebar that loads folded lays a NavTile's words out for the open size, so a width given to Root any other way wraps them again once, as its first unfold ends.",
         "--muxui-component-sidebar-background and --muxui-component-sidebar-border-color, set on Root or an ancestor, replace the sidebar's ground and edge in light and dark; the Footer and a folded row's focused action read the same ground.",
         "With several Providers that set a shortcut, the one whose Root or Toggle holds the focus handles the chord, otherwise the one mounted last, whatever shortcut changes happened since; only that Provider prevents the default.",
         "The shortcut yields to a control outside Sidebar that handles the chord itself; only targets inside a Root or Toggle are taken before they can stop it.",
@@ -121,6 +130,8 @@
         "The fold shortcut is ignored while focus is in an input, textarea, select, or contenteditable element, including inside a shadow root, and during IME composition.",
         "A collapsible Section heading is a button that reports aria-expanded and controls its list, which stays named by the heading; closing it moves focus from an item it hides to the button.",
         "A NavItem action is a separate control after the link, with its own name and tab stop, reachable without hover; folded, it keeps its tab stop and shows while it has focus.",
+        "A NavTile is a link named by its words in order: title, description, then meta. Its picture is hidden from assistive technology, and current marks its page with aria-current=\"page\".",
+        "A NavTile's words keep at least 4.5:1 against what is behind them for any color, and in cover over any picture.",
         "A NavDivider is a list item hidden from assistive technology, so a list stays a list of items.",
         "NavList with navLabel is wrapped in a nav landmark of that name; without it, the column has no navigation landmark of its own."
       ],
@@ -156,6 +167,18 @@
             "requirement": "required"
           },
           {
+            "token": "component.sidebar.tile-wash",
+            "requirement": "required"
+          },
+          {
+            "token": "component.sidebar.tile-line",
+            "requirement": "required"
+          },
+          {
+            "token": "component.sidebar.tile-meta",
+            "requirement": "required"
+          },
+          {
             "token": "semantic.motion.reveal-transition",
             "requirement": "required"
           },
@@ -177,6 +200,38 @@
           },
           {
             "token": "semantic.layout.inset-large",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.layout.inset-small",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.control.size-lg",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.shape.navigation-surface-radius",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.surface.background",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.border.default",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.content.muted",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.action.neutral-background",
+            "requirement": "required"
+          },
+          {
+            "token": "semantic.action.nav-background-current",
             "requirement": "required"
           }
         ]

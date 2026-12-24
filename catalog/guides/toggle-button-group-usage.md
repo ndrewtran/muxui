@@ -2,10 +2,11 @@
 
 Use the Mux UI ToggleButtonGroup contract and provide an accessible name.
 
-## ToggleButtonGroup or RadioGroup
+## ToggleButtonGroup, RadioGroup, or Tabs
 
-- Use ToggleButtonGroup for modes or options that apply as soon as they are chosen, such as text alignment or a view mode in an editor.
-- Use [RadioGroup](/components/radio-group/) for a named choice in a form. ToggleButtonGroup has no `name` prop, so it adds nothing to the form's data.
+- Use ToggleButtonGroup for a form field or a setting, as you would a radio button, when it has a few short options, such as text alignment.
+- Use [Tabs](/components/tabs/) to change the view or the content displayed, such as Write and Preview above a text area. A ToggleButtonGroup sets a value.
+- Use [RadioGroup](/components/radio-group/) when the form submits the choice by name. ToggleButtonGroup has no `name` prop, so it adds nothing to the form's data.
 - Use a single [ToggleButton](/components/toggle-button/) for one independent option, such as Bold.
 
 ## Single or multiple

@@ -391,6 +391,11 @@
       0 0 0 4px var(--muxui-banner-foreground);
     text-decoration-line: underline;
   }
+
+  /* The Link's own focus mark is an outline, which would show beside the ring. A Button's outline is its border, so it stays. */
+  .muxui-banner .muxui-banner__actions .muxui-link.muxui-banner__link:not(.muxui-button):is(:focus-visible, [data-muxui-state-focus-visible]) {
+    outline: none;
+  }
 }
 
 /* Forced colours: system colours and a visible boundary. The tone is colour only, so it is gone here; the title and message

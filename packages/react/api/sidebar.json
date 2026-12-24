@@ -632,6 +632,131 @@
           }
         }
       },
+      "nav-tile": {
+        "member": "NavTile",
+        "props": [
+          "href",
+          "title",
+          "description",
+          "meta",
+          "picture",
+          "color",
+          "variant",
+          "current",
+          "external",
+          "className"
+        ],
+        "events": [],
+        "defaults": {
+          "variant": "edge",
+          "current": false,
+          "external": false
+        },
+        "propDetails": {
+          "href": {
+            "type": {
+              "kind": "string"
+            },
+            "required": true,
+            "description": "The destination."
+          },
+          "title": {
+            "type": {
+              "kind": "string"
+            },
+            "required": true,
+            "description": "The tile's name, up to three lines. Folded, it is the tooltip, and its first character stands in for a missing picture."
+          },
+          "description": {
+            "type": {
+              "kind": "host",
+              "name": "React.ReactNode"
+            },
+            "required": false,
+            "description": "A line under the title, up to two lines long."
+          },
+          "meta": {
+            "type": {
+              "kind": "host",
+              "name": "React.ReactNode"
+            },
+            "required": false,
+            "description": "A small last line, such as a count or a date, cut at one line."
+          },
+          "picture": {
+            "type": {
+              "kind": "host",
+              "name": "React.ReactNode"
+            },
+            "required": false,
+            "description": "A decorative picture, such as an image: one node, which the tile stretches to its own box and crops to fill it. It is\nhidden from assistive technology, because the words name the tile. Folded, it stands for the tile."
+          },
+          "color": {
+            "type": {
+              "kind": "string"
+            },
+            "required": false,
+            "description": "An opaque colour, as #rgb, #rrggbb or rgb(). `edge` washes the page's background with it under the ordinary text;\n`solid` and `cover` fill with it under white or black text, whichever contrasts more. A colour that cannot be read\nor is not opaque draws the tile without one, in neutral."
+          },
+          "variant": {
+            "type": {
+              "kind": "reference",
+              "name": "SidebarNavTileVariant"
+            },
+            "required": false,
+            "enum": [
+              "edge",
+              "solid",
+              "cover"
+            ],
+            "description": "How the tile is drawn. `cover` without a picture is drawn as `solid`."
+          },
+          "current": {
+            "type": {
+              "kind": "boolean"
+            },
+            "required": false,
+            "description": "Marks the tile's page with `aria-current=\"page\"` and a line inside the tile."
+          },
+          "external": {
+            "type": {
+              "kind": "boolean"
+            },
+            "required": false,
+            "description": "Marks the link as leaving the application, with an icon that says so."
+          },
+          "className": {
+            "type": {
+              "kind": "string"
+            },
+            "required": false,
+            "description": "A class for the tile's list element."
+          }
+        },
+        "eventDetails": {},
+        "types": {
+          "SidebarNavTileVariant": {
+            "type": {
+              "kind": "union",
+              "members": [
+                {
+                  "kind": "literal",
+                  "value": "edge"
+                },
+                {
+                  "kind": "literal",
+                  "value": "solid"
+                },
+                {
+                  "kind": "literal",
+                  "value": "cover"
+                }
+              ]
+            },
+            "description": "How a NavTile is drawn: `edge`, the picture along the tile's start edge beside a wash of the colour; `solid`, the colour\nitself with a round picture; or `cover`, the picture over the whole tile with the words on the colour at its foot."
+          }
+        }
+      },
       "nav-button": {
         "member": "NavButton",
         "props": [

@@ -914,6 +914,7 @@
           "module": "collection-items",
           "reason": "the collection families share these item and selection types"
         },
+        { "name": "MuxUITabItem", "kind": "type", "owner": "tabs", "module": "tabs" },
         { "name": "MuxUITableColumn", "kind": "type", "owner": "table", "module": "table" },
         { "name": "MuxUITableRow", "kind": "type", "owner": "table", "module": "table" },
         { "name": "MuxUITableSortDescriptor", "kind": "type", "owner": "table", "module": "table" },
@@ -1218,6 +1219,8 @@
         { "name": "SidebarNavEntry", "kind": "type", "owner": "sidebar", "module": "sidebar" },
         { "name": "SidebarNavItemProps", "kind": "type", "owner": "sidebar", "module": "sidebar" },
         { "name": "SidebarNavListProps", "kind": "type", "owner": "sidebar", "module": "sidebar" },
+        { "name": "SidebarNavTileProps", "kind": "type", "owner": "sidebar", "module": "sidebar" },
+        { "name": "SidebarNavTileVariant", "kind": "type", "owner": "sidebar", "module": "sidebar" },
         { "name": "SidebarProps", "kind": "type", "owner": "sidebar", "module": "sidebar" },
         { "name": "SidebarProviderProps", "kind": "type", "owner": "sidebar", "module": "sidebar" },
         { "name": "SidebarSectionProps", "kind": "type", "owner": "sidebar", "module": "sidebar" },

@@ -59,6 +59,7 @@ import {
   Tooltip,
   Virtualizer,
   type MuxUIDropEvent,
+  type MuxUIItems,
   reactCompatibility,
   useToast,
 } from '@muxui/react';
@@ -278,6 +279,8 @@ const unsupportedCancellation = (
 );
 void unsupportedCancellation;
 
+// Items typed for any collection family still go to one whose items have fields of their own, such as a tab's panelId.
+const sharedItems: MuxUIItems = [{ id: 'overview', label: 'Overview' }, 'Activity'];
 const r13Collections = (
   <>
     <Calendar label="Date" defaultValue="2026-08-26" />
@@ -331,6 +334,8 @@ const r13EnrichedCollections = (
     <Tabs aria-label="Overflow sections" variant="overflow" />
     <Tabs aria-label="Segment sections" variant="segment" />
     <Tabs aria-label="Underline sections" variant="underline" />
+    <Tabs aria-label="Views" items={[{ id: 'write', label: 'Write', panelId: 'write-panel' }, { id: 'help', label: 'Help', panel: <p>Help</p> }, 'Notes']} />
+    <Tabs aria-label="Shared items" items={sharedItems} />
     <CheckboxGroup aria-label="Choices" orientation="horizontal" size="sm" />
     <RadioGroup aria-label="Choice" size="sm" />
     <ToggleButtonGroup aria-label="Styles" size="sm" disallowEmptySelection selectionMode="multiple" selectedIds={['bold'] as readonly string[]} onSelectionChange={(ids) => { const value: readonly string[] = ids; void value; }} />
@@ -377,6 +382,10 @@ void menuLabel;
 // @ts-expect-error Tabs use an ARIA accessible name, not a field label.
 const tabsLabel = <Tabs label="Sections" aria-label="Sections" />;
 void tabsLabel;
+// @ts-expect-error A tab names the caller's panel by its id, a string.
+const tabsPanelId = <Tabs aria-label="Sections" items={[{ id: 'write', panelId: 1 }]} />;
+void tabsPanelId;
+
 // @ts-expect-error Tabs variants belong to Mux UI's finite visual contract.
 const tabsVariant = <Tabs aria-label="Sections" variant="rail" />;
 void tabsVariant;

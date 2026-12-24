@@ -54,6 +54,12 @@ const entry = `import React from 'react';
       })),
     // A field far wider than its options, so a list sized by its options alone shows as narrower than the field.
     list: () => h('div', { style: { width: '600px', padding: '24px' } }, h(ComboBox, { label: 'Town', items: towns })),
+    // A field of ?width placed ?start from the window's start edge, with an option about as wide as ?option says.
+    edge: () => {
+      const params = new URLSearchParams(location.search);
+      const label = { short: 'Perth', wide: 'Melbourne and the wider Mornington Peninsula', long: 'Melbourne and the wider Mornington Peninsula, with every island off its coast' }[params.get('option')];
+      return h('div', { style: { boxSizing: 'border-box', width: params.get('width') + 'px', marginInlineStart: params.get('start') + 'px' } }, h(ComboBox, { label: 'Region', items: [{ id: 'a', label }, { id: 'b', label: 'Sydney' }] }));
+    },
     // Forty options, far more than the list shows, above content that makes the page taller than the viewport.
     long: () => h('div', { style: { width: '320px', padding: '24px', minHeight: '300vh' } }, h(ComboBox, { label: 'Option', items: options })),
   };
@@ -285,6 +291,90 @@ test('real browser ComboBox opens its list at the field\'s width and draws each 
     await page.close();
   }
 });
+
+// The list is at least as wide as its field and grows for a longer option, keeping the 12px from the window's edges that
+// other overlays keep. Where the field itself is nearer an edge, the list may come as near, so it stays flush.
+for (const engine of engines) {
+  test(`real browser ComboBox keeps its list off the edges of a phone window in ${engine}`, { timeout: 90_000 }, async () => {
+    const { url } = server;
+    const engineBrowser = engine === 'chromium' ? browser : await launchBrowser(engine);
+    try {
+      const page = await engineBrowser.newPage({ viewport: { width: 390, height: 700 } });
+      page.setDefaultTimeout(10_000);
+      // [field start, field width, option, list start, list end]; null is an edge set by the option's own text, checked below.
+      for (const [start, width, option, listStart, listEnd] of [
+        [16, 358, 'short', 16, 374], [16, 358, 'long', 12, 378],
+        [16, 200, 'short', 16, 216], [16, 200, 'wide', 16, null], [16, 200, 'long', 12, 378],
+        [100, 200, 'wide', null, null], [174, 200, 'wide', null, null],
+        [0, 390, 'short', 0, 390], [0, 390, 'long', 0, 390],
+        [4, 382, 'short', 4, 386], [4, 382, 'long', 4, 386],
+      ]) {
+        const label = `a ${width}px field at ${start}px with a ${option} option`;
+        await page.goto(`${url}/combo-box.html?case=edge&start=${start}&width=${width}&option=${option}`, { waitUntil: 'load' });
+        await page.waitForFunction(() => document.documentElement.dataset.ready === 'edge');
+        await awaitFontsAndFrames(page);
+        // Reduced motion opens the list in place, so its geometry is read at rest.
+        await page.evaluate(() => { document.documentElement.dataset.muxuiMotion = 'reduced'; });
+        await page.locator('.muxui-combo-box__trigger').click();
+        await page.locator('.muxui-combo-box__popover').waitFor();
+        await awaitFontsAndFrames(page);
+        const list = await page.locator('.muxui-combo-box__popover').boundingBox();
+        const [from, to] = [Math.round(list.x), Math.round(list.x + list.width)];
+        assert.deepEqual([listStart ?? from, listEnd ?? to], [from, to], `${label}: the list runs from ${list.x}px to ${list.x + list.width}px`);
+        if (listEnd === null) assert.ok(from >= 12 && to <= 378 && list.width > width, `${label}: the list runs from ${list.x}px to ${list.x + list.width}px`);
+      }
+      await page.close();
+    } finally {
+      if (engineBrowser !== browser) await engineBrowser.close();
+    }
+  });
+}
+
+// A positioned or transformed body is the block the list is placed in. React Aria keeps the list from its start edge, in the document's
+// coordinates, so a body with a margin or a border, or a centred one, still has the list on its field.
+for (const engine of engines) {
+  test(`real browser ComboBox keeps its list on the field in a positioned body in ${engine}`, { timeout: 90_000 }, async () => {
+    const { url } = server;
+    const engineBrowser = engine === 'chromium' ? browser : await launchBrowser(engine);
+    try {
+      const margin = 'position: relative; margin: 8px';
+      for (const [body, window, start, width, option, field, { locale = 'en-US', scroll = [0, 0] } = {}] of [
+        [margin, 390, 0, 374, 'short', [8, 382]], [margin, 390, 0, 374, 'long', [8, 382]],
+        [margin, 390, 0, 374, 'short', [8, 382], { locale: 'ar' }],
+        ['position: relative; margin: 16px', 390, 0, 358, 'short', [16, 374]],
+        ['position: relative; margin: 0 8px; border: 3px solid', 390, 0, 368, 'short', [11, 379]],
+        ['transform: translateX(0); margin: 8px', 390, 0, 374, 'short', [8, 382]],
+        ['position: relative; margin: 0 auto; max-width: 900px', 1280, 0, 900, 'long', [190, 1090]],
+        ['position: relative; margin: 0 auto; max-width: 900px', 1280, 0, 200, 'short', [190, 390]],
+        [margin, 390, 0, 374, 'short', [8, 382], { scroll: [0, 900] }],
+        [margin, 390, 8, 200, 'short', [10, 210], { scroll: [6, 0] }],
+      ]) {
+        const label = `body { ${body} } in ${window}px, ${locale}, scrolled ${scroll}, with a ${option} option`;
+        const page = await engineBrowser.newPage({ viewport: { width: window, height: 700 }, locale });
+        page.setDefaultTimeout(10_000);
+        await page.goto(`${url}/combo-box-scroll.html?case=edge&start=${start}&width=${width}&option=${option}`, { waitUntil: 'load' });
+        await page.waitForFunction(() => document.documentElement.dataset.ready === 'edge');
+        await page.evaluate(({ body, locale, scroll }) => {
+          Object.assign(document.documentElement, { dir: locale === 'ar' ? 'rtl' : 'ltr' }).dataset.muxuiMotion = 'reduced';
+          document.body.style.cssText = body;
+          // Room to scroll to, with the field in view once there.
+          if (scroll[0] || scroll[1]) document.getElementById('root').style.cssText = `padding-block-start: ${scroll[1] + 100}px; width: 2000px; height: 3000px`;
+          window.scrollTo(...scroll);
+        }, { body, locale, scroll });
+        await awaitFontsAndFrames(page);
+        await page.locator('.muxui-combo-box__trigger').click();
+        await page.locator('.muxui-combo-box__popover').waitFor();
+        await awaitFontsAndFrames(page);
+        const sides = (selector) => page.locator(selector).boundingBox().then(({ x, width }) => [Math.round(x), Math.round(x + width)]);
+        assert.deepEqual(await sides('.muxui-combo-box__control'), field, `${label}: the field`);
+        assert.deepEqual(await sides('.muxui-combo-box__popover'), field, `${label}: the list`);
+        await page.close();
+      }
+    } finally {
+      if (engineBrowser !== browser) await engineBrowser.close();
+    }
+  });
+}
 
 // React Aria keeps the focused option in view by scrolling the list, and scrolls the page when the list cannot
 // scroll, which closes the list. A tall viewport leaves the list its 17.5rem cap; a short one leaves it only the space

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { AnchorHTMLAttributes, ChangeEventHandler, ComponentType, ForwardRefExoticComponent, HTMLAttributes, ReactElement, ReactNode, RefAttributes, RefObject } from 'react';
+import type { AnchorHTMLAttributes, ChangeEventHandler, ComponentType, CSSProperties, ForwardRefExoticComponent, HTMLAttributes, ReactElement, ReactNode, RefAttributes, RefObject } from 'react';
 import { Dialog as AriaDialog, DialogTrigger as AriaDialogTrigger, Focusable as AriaFocusable, MenuTrigger as AriaMenuTrigger } from 'react-aria-components';
 import { AriaButton, AriaLink, AriaModal, AriaModalOverlay } from '../substrate.ts';
 import type { DialogTriggerProps as AriaDialogTriggerProps } from 'react-aria-components';
@@ -17,6 +17,7 @@ import type { MenuListProps } from '../menu.ts';
 import { Tooltip } from '../overlays.ts';
 import { IconButton } from './icon-button.ts';
 import type { IconButtonProps } from './icon-button.ts';
+import { cssColor, customSurface, parseCustomColor } from './custom-color.ts';
 import { h, useIsomorphicLayoutEffect, cx, dataState, nativePart } from './part-utils.ts';
 import type { PartProps } from './part-utils.ts';
 import { sidebarUnreachable, sidebarFocusFirst, sidebarHandoff, SidebarDrawerExit, useDrawerMotion } from './navigation-drawer.ts';
@@ -24,8 +25,8 @@ import { useMuxLabels } from '../mux-labels.ts';
 
 /**
  * The props Mux UI defines for Sidebar.Root, the compound's root; the catalog's web.react API is derived from
- * this type (Decision 0031). Provider, Search, NavList, Section, NavItem, NavButton, AccountCard, AccountMenu, MobileTrigger
- * and FeatureCard define theirs in the OwnProps types below, and Toggle, Header, Divider, NavDivider and Footer define none.
+ * this type (Decision 0031). Provider, Search, NavList, Section, NavItem, NavTile, NavButton, AccountCard, AccountMenu,
+ * MobileTrigger and FeatureCard define theirs in the OwnProps types below, and Toggle, Header, Divider, NavDivider and Footer define none.
  * They are type literals, not interfaces, so the public props types stay assignable to Record<string, unknown>.
  */
 type SidebarOwnProps = {
@@ -140,6 +141,43 @@ type SidebarNavItemOwnProps = {
   className?: string;
 };
 
+/**
+ * How a NavTile is drawn: `edge`, the picture along the tile's start edge beside a wash of the colour; `solid`, the colour
+ * itself with a round picture; or `cover`, the picture over the whole tile with the words on the colour at its foot.
+ */
+export type SidebarNavTileVariant = 'edge' | 'solid' | 'cover';
+
+/** The props Mux UI defines for Sidebar.NavTile; its API is the nav-tile entry in the catalog's partApis. */
+type SidebarNavTileOwnProps = {
+  /** The destination. */
+  href: string;
+  /** The tile's name, up to three lines. Folded, it is the tooltip, and its first character stands in for a missing picture. */
+  title: string;
+  /** A line under the title, up to two lines long. */
+  description?: ReactNode;
+  /** A small last line, such as a count or a date, cut at one line. */
+  meta?: ReactNode;
+  /**
+   * A decorative picture, such as an image: one node, which the tile stretches to its own box and crops to fill it. It is
+   * hidden from assistive technology, because the words name the tile. Folded, it stands for the tile.
+   */
+  picture?: ReactNode;
+  /**
+   * An opaque colour, as #rgb, #rrggbb or rgb(). `edge` washes the page's background with it under the ordinary text;
+   * `solid` and `cover` fill with it under white or black text, whichever contrasts more. A colour that cannot be read
+   * or is not opaque draws the tile without one, in neutral.
+   */
+  color?: string;
+  /** How the tile is drawn. `cover` without a picture is drawn as `solid`. */
+  variant?: SidebarNavTileVariant;
+  /** Marks the tile's page with `aria-current="page"` and a line inside the tile. */
+  current?: boolean;
+  /** Marks the link as leaving the application, with an icon that says so. */
+  external?: boolean;
+  /** A class for the tile's list element. */
+  className?: string;
+};
+
 /** The props Mux UI defines for Sidebar.NavButton; its API is the nav-button entry in the catalog's partApis. */
 type SidebarNavButtonOwnProps = {
   /** An icon drawn inside the button. */
@@ -197,6 +235,7 @@ export type SidebarToggleProps = Omit<IconButtonProps, 'aria-label' | 'aria-labe
 type SidebarSearchProps = PartProps<HTMLDivElement> & SidebarSearchOwnProps;
 export type SidebarSectionProps = PartProps<HTMLLIElement> & SidebarSectionOwnProps;
 export type SidebarNavItemProps = SidebarNavItemOwnProps & { children?: ReactNode };
+export type SidebarNavTileProps = SidebarNavTileOwnProps;
 export type SidebarNavListProps = PartProps<HTMLUListElement> & SidebarNavListOwnProps;
 type SidebarNavButtonProps = AnchorHTMLAttributes<HTMLAnchorElement> & SidebarNavButtonOwnProps;
 type SidebarAccountCardProps = PartProps<HTMLDivElement> & SidebarAccountCardOwnProps;
@@ -260,20 +299,22 @@ function sidebarColumnCandidates({ roots, toggles }: SidebarContextValue, href: 
   return [links.find((link) => link.getAttribute('href') === href), links.find((link) => link.getAttribute('aria-current') === 'page'), ...toggles, ...roots];
 }
 
+/** Whether an optional node of a row renders anything. */
+const renders = (node: ReactNode) => node !== undefined && node !== null && node !== '' && typeof node !== 'boolean';
 /** The text a NavItem label spells out, through elements and fragments. */
 function sidebarLabelText(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(sidebarLabelText).join('');
   return React.isValidElement<{ children?: ReactNode }>(node) ? sidebarLabelText(node.props.children) : '';
 }
-/** Names a folded icon with a Mux Tooltip; outside a Provider it returns the trigger untouched. */
-function SidebarRailTooltip({ label, children }: { label: ReactNode; children: ReactElement }) {
+/** Names a folded icon with a Mux Tooltip, unless `disabled`; outside a Provider it returns the trigger untouched. */
+function SidebarRailTooltip({ label, disabled = false, children }: { label: ReactNode; disabled?: boolean; children: ReactElement }) {
   const sidebar = React.useContext(SidebarContext);
   if (!sidebar || label === undefined || label === null || label === '') return children;
   // Native hosts join the tooltip trigger through Focusable; React Aria links already consume it.
   const trigger = typeof children.type === 'string' ? h(AriaFocusable, null, children) : children;
   // The checks above leave content that renders something, which the Tooltip's own type cannot see.
-  return h(Tooltip, { content: label as Exclude<ReactNode, null | undefined | boolean>, trigger, placement: 'end', offset: 8, disabled: !sidebar.collapsed });
+  return h(Tooltip, { content: label as Exclude<ReactNode, null | undefined | boolean>, trigger, placement: 'end', offset: 8, disabled: disabled || !sidebar.collapsed });
 }
 /** The visible header of the outermost nav group around `node`: where focus goes when folding hides the nested link it was on. */
 function sidebarGroupHeader(node: Element) {
@@ -327,7 +368,7 @@ function SidebarNavNode({ label, href, icon: Icon, picture, badge, current = fal
     controlRef.current?.focus({ preventScroll: true });
   }, [open]);
   // Only a top-level row takes a picture, and only one that renders something.
-  const hasPicture = !child && picture !== undefined && picture !== null && picture !== '' && typeof picture !== 'boolean';
+  const hasPicture = !child && renders(picture);
   if (hasPicture && Icon) throw new Error('Sidebar.NavItem takes an icon or a picture, not both');
   // Folded, an item without an icon or a picture keeps a mark in the icon column: the first character of its label, or a dot if it has no text.
   const initial = child || Icon || hasPicture || !sidebar ? undefined : [...sidebarLabelText(label).trim()][0]?.toUpperCase() ?? '•';
@@ -363,6 +404,63 @@ function SidebarNavNode({ label, href, icon: Icon, picture, badge, current = fal
   }
   return h('li', { className: cx('muxui-sidebar__nav-item', itemClassName) }, content);
 }
+
+const NAV_TILE_BLACK = [0, 0, 0] as const;
+/**
+ * A link that stands out among the rows: up to three lines of words over a colour, a picture, or both. Folded it is a row of
+ * the rail, and every part of it is the same element in both states, so each moves between its two places on the fold clock.
+ */
+const SidebarNavTile = function SidebarNavTile({ href, title, description, meta, picture, color, variant = 'edge', current = false, external = false, className }: SidebarNavTileProps) {
+  const sidebar = React.useContext(SidebarContext);
+  const collapsed = Boolean(sidebar?.collapsed);
+  const words = React.useRef<HTMLSpanElement>(null);
+  // Folding and unfolding, the words keep the lines they have when open while the edge crops them, so they need their open
+  // width. A cleanup runs before Root's attribute changes, so this reads it while Root is still open; a tile that starts
+  // folded takes the stylesheet's, from the default open size. What the picture and the external icon take is added back, and
+  // the stylesheet takes off what they take by then, since either can change while the rail is folded.
+  useIsomorphicLayoutEffect(() => {
+    if (collapsed) return undefined;
+    return () => {
+      const element = words.current;
+      if (!element) return;
+      const style = getComputedStyle(element);
+      const [start, end] = ['start', 'end'].map((side) => style.getPropertyValue(`--muxui-component-sidebar-tile-words-${side}`));
+      // A column the page has hidden has no width to read.
+      element.style.setProperty('--muxui-component-sidebar-tile-room', style.width === 'auto' ? '' : `calc(${style.width} + ${start} + ${end})`);
+    };
+  }, [collapsed]);
+  const hasPicture = renders(picture);
+  const name = title.trim();
+  // Over a picture the words always need a ground of their own, so a cover without a colour stands on black.
+  const fill = (color === undefined ? null : parseCustomColor(color)) ?? (variant === 'cover' && hasPicture ? NAV_TILE_BLACK : null);
+  const surface = fill && customSurface(fill);
+  const colors = fill && surface ? {
+    '--muxui-component-sidebar-tile-color': cssColor(fill),
+    '--muxui-component-sidebar-tile-foreground': cssColor(surface.foreground),
+    '--muxui-component-sidebar-tile-faint': cssColor(surface.faint),
+    '--muxui-component-sidebar-tile-hover': cssColor(surface.hover),
+    '--muxui-component-sidebar-tile-pressed': cssColor(surface.pressed),
+    '--muxui-component-sidebar-tile-cover': `${Math.round(surface.cover * 100)}%`,
+  } as CSSProperties : undefined;
+  const leading = hasPicture
+    ? h('span', { className: 'muxui-sidebar__nav-tile-picture', 'aria-hidden': true }, picture)
+    : sidebar && h('span', { className: 'muxui-sidebar__nav-mark', 'aria-hidden': true }, [...name][0]?.toUpperCase() ?? '•');
+  // The spaces keep the lines apart in the link's name; they are not drawn between blocks.
+  const link = h(AriaLink, { href, className: 'muxui-sidebar__nav-tile-link', ...{ 'aria-current': current ? 'page' : undefined } },
+    leading,
+    h('span', { className: 'muxui-sidebar__nav-label' }, h('span', { ref: words, className: 'muxui-sidebar__nav-tile-words' },
+      h('span', { className: 'muxui-sidebar__nav-tile-title' }, title),
+      renders(description) && h(React.Fragment, null, ' ', h('span', { className: 'muxui-sidebar__nav-tile-description' }, description)),
+      renders(meta) && h(React.Fragment, null, ' ', h('span', { className: 'muxui-sidebar__nav-tile-meta' }, meta)))),
+    external && h(ExternalLinkIcon, { className: 'muxui-sidebar__nav-external', 'aria-hidden': true, focusable: 'false' }));
+  return h('li', {
+    className: cx('muxui-sidebar__nav-tile', hasPicture && 'muxui-sidebar__nav-tile--picture', fill && 'muxui-sidebar__nav-tile--color', current && 'muxui-sidebar__nav-tile--current', className),
+    style: colors,
+    // Without a picture there is nothing to cover.
+    'data-muxui-variant': variant === 'cover' && !hasPicture ? 'solid' : variant,
+    // A blank title has no tooltip, but keeps its place in the tree, so the link stays mounted as the title comes and goes.
+  }, h(SidebarRailTooltip, { label: name || '•', disabled: name === '', children: link }));
+};
 
 const SidebarProvider = function SidebarProvider({ collapsed, defaultCollapsed = false, onCollapsedChange, shortcut, pictures = false, children }: SidebarProviderProps) {
   const controlled = collapsed !== undefined;
@@ -621,6 +719,8 @@ export const Sidebar: {
   NavDivider: ForwardRefExoticComponent<PartProps<HTMLLIElement> & RefAttributes<HTMLLIElement>>;
   Section: ForwardRefExoticComponent<SidebarSectionProps & RefAttributes<HTMLLIElement>>;
   NavItem: ComponentType<SidebarNavItemProps>;
+  /** A link that stands out among a list's rows, with a title, up to two more lines, a picture and a colour of its own. */
+  NavTile: ComponentType<SidebarNavTileProps>;
   NavButton: ForwardRefExoticComponent<SidebarNavButtonProps & RefAttributes<HTMLAnchorElement>>;
   /** Shows the account. While an `AccountMenu` is mounted inside it, its Account options button opens that menu; without one the card has no button. */
   AccountCard: ForwardRefExoticComponent<SidebarAccountCardProps & RefAttributes<HTMLDivElement>>;
@@ -641,6 +741,7 @@ export const Sidebar: {
   NavDivider: SidebarNavDivider,
   Section: SidebarSection,
   NavItem: SidebarNavItem,
+  NavTile: SidebarNavTile,
   NavButton: SidebarNavButton,
   AccountCard: SidebarAccountCard,
   AccountMenu: SidebarAccountMenu,

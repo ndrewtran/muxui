@@ -421,6 +421,52 @@ test('a NavItem picture takes the place of its icon and its stand-in mark, and n
   assert.throws(() => renderToString(nav(h(Sidebar.NavItem, { href: '/atlas', icon: Icon, picture }, 'Atlas'))), /Sidebar\.NavItem takes an icon or a picture, not both/u);
 });
 
+test('a NavTile renders its words in order, its variant and the colours worked out from its own', () => {
+  const tile = (props, provider) => {
+    const list = nav(h(Sidebar.NavTile, { href: '/walk', title: 'Lantern walk', ...props }));
+    return new JSDOM(renderToString(provider ? h(Sidebar.Provider, provider, list) : list)).window.document.querySelector('li');
+  };
+  const picture = h('img', { src: '/walk.png', alt: '' });
+  const full = tile({ description: 'Saturday', meta: 0, picture, color: '#343d78', variant: 'cover', current: true, external: true, className: 'event' });
+  assert.equal(full.textContent, 'Lantern walk Saturday 0', 'spaces keep the lines apart in the name, and a zero is a line');
+  assert.equal(full.className, 'muxui-sidebar__nav-tile muxui-sidebar__nav-tile--picture muxui-sidebar__nav-tile--color muxui-sidebar__nav-tile--current event');
+  assert.equal(full.querySelector('a').getAttribute('href'), '/walk');
+  assert.equal(full.querySelector('a').getAttribute('aria-current'), 'page');
+  assert.equal(full.querySelector('.muxui-sidebar__nav-tile-picture[aria-hidden="true"] > img').getAttribute('src'), '/walk.png');
+  assert.ok(full.querySelector('.muxui-sidebar__nav-external'));
+  assert.equal(full.style.getPropertyValue('--muxui-component-sidebar-tile-foreground'), 'rgb(255 255 255)');
+  // Only the title and the address are needed, an empty line draws nothing, and edge is the default.
+  const least = tile({ description: '', meta: null, picture: false });
+  assert.equal(least.textContent, 'Lantern walk');
+  assert.equal(least.getAttribute('data-muxui-variant'), 'edge');
+  assert.equal(least.querySelector('.muxui-sidebar__nav-tile-picture, .muxui-sidebar__nav-external, [aria-current]'), null);
+  // A cover needs a picture, and its words need a ground over one; a colour that cannot be read is no colour.
+  assert.equal(tile({ variant: 'cover' }).getAttribute('data-muxui-variant'), 'solid');
+  const color = (props) => tile(props).style.getPropertyValue('--muxui-component-sidebar-tile-color');
+  assert.deepEqual([color({ color: 'nope' }), color({ color: 'rgb(0 0 0 / 50%)', variant: 'solid' }), color({ color: 'nope', variant: 'cover', picture })], ['', '', 'rgb(0 0 0)']);
+  // Inside a Provider the first character stands in for a missing picture, or a dot for a missing title.
+  assert.deepEqual([{}, { title: ' ' }, { picture }].map((props) => tile(props, {}).querySelector('.muxui-sidebar__nav-mark')?.textContent), ['L', '\u2022', undefined]);
+});
+
+test('a NavTile link stays mounted and focused as its title goes blank and comes back', async () => {
+  let setTitle;
+  function Titled() {
+    const [title, set] = React.useState('Lantern walk');
+    setTitle = set;
+    return h(Sidebar.Provider, null, nav(h(Sidebar.NavTile, { href: '/walk', title })));
+  }
+  await withDom(h(Titled), async (document) => {
+    const link = document.querySelector('a');
+    await act(async () => link.focus());
+    for (const title of ['', 'Lantern walk']) {
+      await act(async () => setTitle(title));
+      // Compared as booleans: a failure would otherwise print the whole document.
+      assert.ok(document.querySelector('a') === link, `the same link with the title ${JSON.stringify(title)}`);
+      assert.ok(document.activeElement === link, 'focus stays on it');
+    }
+  });
+});
+
 test('Provider pictures marks Root and the drawer, and is off by default', async () => {
   const tree = (props) => h(Sidebar.Provider, props, nav(h(Sidebar.NavItem, { href: '/a' }, 'A')), h(Sidebar.MobileTrigger, null, h(Sidebar.NavItem, { href: '/a' }, 'A')));
   for (const [props, marked] of [[{ pictures: true }, true], [{}, false]]) {

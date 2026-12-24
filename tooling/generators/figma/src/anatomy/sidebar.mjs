@@ -166,6 +166,7 @@ export default {
       'Collapsed folds the rail through the Provider; mobile adds the drawer trigger, with the drawer closed.',
       'The library\'s account-menu-open and mobile-open states are left out: the account menu and the drawer open only on a press, which no prop does. Its nav-keyboard-focus is left out as well: keyboard focus on a nav row is the focus-visible state.',
       'Rows are drawn without icons: the nav icons, chevrons, search, account and drawer glyphs are Foundations helpers in the library, which the generator does not plan. The row action is an IconButton instance.',
+      'React leads: NavTile, a link that stands out with a picture and a colour in one of three variants, has no layer or variant here until the library sync (#627); the fixture draws none.',
       'The rail fills its container; the component takes a 256px preview width, the 16rem the examples use.',
     ],
   }],
