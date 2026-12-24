@@ -278,6 +278,8 @@ type CommandPaletteContextValue = {
   triggerRef: RefObject<HTMLButtonElement | null>;
   /** The Root's element, where a Backdrop with no trigger takes reduced motion from. */
   rootRef: RefObject<HTMLDivElement | null>;
+  /** Set for the parts inside a Popup. */
+  inPopup?: boolean;
 };
 const CommandPaletteContext = React.createContext<CommandPaletteContextValue | null>(null);
 const COMMAND_PALETTE_SIZES: ReadonlySet<string> = new Set(['sm', 'md', 'lg']);
@@ -357,10 +359,11 @@ const CommandPalettePopup = /*#__PURE__*/ React.forwardRef<HTMLElement, CommandP
   // className reaches the dialog inside the popup, so the translucent modifier is the popup's own prop. A translucent
   // popup opens and closes at full opacity: a fade would show the page through it unblurred. The popup is portalled out
   // of the Root, so the width the size sets is a modifier on the popup itself.
-  const { size } = useCommandPart('Popup');
+  const palette = useCommandPart('Popup');
+  const { size } = palette;
   const [popupNode, setPopupNode] = React.useState<HTMLDivElement | null>(null);
   useVisualViewportTop(popupNode);
-  return h(MotionModalPopupForwardRef, { ref: setPopupNode, className: cx('muxui-command-palette__popup', size !== 'md' && `muxui-command-palette__popup--${size}`, translucent && 'muxui-command-palette__popup--translucent'), fade: !translucent }, h(AriaDialog, { ...(props as AriaDialogProps), ref, className: cx('muxui-command-palette__dialog', className) }, children));
+  return h(MotionModalPopupForwardRef, { ref: setPopupNode, className: cx('muxui-command-palette__popup', size !== 'md' && `muxui-command-palette__popup--${size}`, translucent && 'muxui-command-palette__popup--translucent'), fade: !translucent }, h(CommandPaletteContext.Provider, { value: { ...palette, inPopup: true } }, h(AriaDialog, { ...(props as AriaDialogProps), ref, className: cx('muxui-command-palette__dialog', className) }, children)));
 });
 const CommandPaletteTitle = /*#__PURE__*/ React.forwardRef<HTMLHeadingElement, CommandPaletteTitleProps>(function CommandPaletteTitle({ className, ...props }, ref) {
   return h(AriaHeading, { ...props, ref, slot: 'title', className: cx('muxui-command-palette__title', className) });
@@ -511,7 +514,7 @@ const CommandPaletteSearchField = /*#__PURE__*/ React.forwardRef<HTMLDivElement,
   return h(AriaSearchField, { ...(props as AriaSearchFieldProps), ref, 'aria-label': props['aria-label'] ?? labels.commandPaletteSearch, className: cx('muxui-command-palette__search-field', `muxui-command-palette__search-field--${variant}`, className) }, icon, children);
 });
 const CommandPaletteInput = /*#__PURE__*/ React.forwardRef<HTMLInputElement, CommandPaletteInputProps>(function CommandPaletteInput({ disabled, autoFocus, className, onKeyDown, ...props }, ref) {
-  const { size } = useCommandPart('Input');
+  const { size, inPopup = false } = useCommandPart('Input');
   const { onKeyDown: navigate, ...inputContext } = React.useContext(AriaInputContext) as AriaInputProps;
   // The query is the application's value, or else the text the Autocomplete holds, which typing and a SearchField's
   // clear both change.
@@ -519,14 +522,15 @@ const CommandPaletteInput = /*#__PURE__*/ React.forwardRef<HTMLInputElement, Com
   const autocomplete = React.useContext(AriaAutocompleteStateContext);
   const query = props.value === undefined ? autocomplete?.inputValue ?? '' : String(props.value);
   useIsomorphicLayoutEffect(() => { reportQuery?.(query); }, [reportQuery, query]);
-  // React's own autoFocus runs before the palette's focus scope is in place, so a Dialog the palette opens over, which
-  // keeps focus inside itself, takes that focus back. An effect runs once the scope is in place.
+  // In a Popup, React's own autoFocus runs before the palette's focus scope is in place, so a Dialog the palette opens
+  // over, which keeps focus inside itself, takes that focus back. An effect runs once the scope is in place. Outside a
+  // Popup the attribute does it, which a server's HTML carries, so hydration does not take focus from another field.
   const inputRef = React.useRef<HTMLInputElement>(null);
   const setInputRef = React.useMemo(() => mergeRefs(inputRef, ref), [ref]);
   const focusesOnMount = autoFocus ?? true;
-  React.useEffect(() => { if (focusesOnMount) inputRef.current?.focus(); }, []);
+  React.useEffect(() => { if (inPopup && focusesOnMount) inputRef.current?.focus(); }, []);
   return h(AriaInputContext.Provider, { value: inputContext }, h(AriaInput, {
-    ...(props as AriaInputProps), ref: setInputRef, disabled, ...{ 'data-muxui-size': size },
+    ...(props as AriaInputProps), ref: setInputRef, disabled, autoFocus: !inPopup && focusesOnMount, ...{ 'data-muxui-size': size },
     className: cx('muxui-command-palette__input', className),
     onKeyDown(event) {
       onKeyDown?.(event);
@@ -583,7 +587,8 @@ function CommandPaletteSeparatorLine({ separator, lineRef, ...props }: CommandPa
   const listed = collection?.getItem(separator) ? { role: 'none', ...props, hidden: props.hidden || !partsItems(collection, separator) } : props;
   return h('hr', { ...listed, ref: lineRef, className: cx('muxui-command-palette__separator', props.className) });
 }
-const CommandPaletteSeparator = /*#__PURE__*/ React.forwardRef<HTMLHRElement, CommandPaletteSeparatorProps>(function CommandPaletteSeparator(props, ref) {
+// React Aria gives an element that an items render function returns the item itself as its value.
+const CommandPaletteSeparator = /*#__PURE__*/ React.forwardRef<HTMLHRElement, CommandPaletteSeparatorProps & { value?: unknown }>(function CommandPaletteSeparator({ value: _value, ...props }, ref) {
   // A ListBox reads its children as nodes, and its list ends at an element that is none, such as a plain hr. The id is
   // the node's key, so it is not the caller's id, which goes to the line.
   const separator = React.useId();

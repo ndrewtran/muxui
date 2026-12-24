@@ -150,12 +150,19 @@ export const ComboBox: ForwardRefExoticComponent<ComboBoxProps & RefAttributes<H
     const controlRef = React.useRef<HTMLDivElement>(null);
     const [windowDistance, setWindowDistance] = React.useState(WINDOW_DISTANCE);
     // The list is at least as wide as the field. A field nearer a side of the window than the distance the list keeps
-    // would have its list pushed off it, so the list then keeps the field's distance.
+    // would have its list pushed off it, so the list then keeps the field's distance. React Aria keeps it from the left
+    // of the block the list is placed in, in the document's coordinates: the window's edge, or the body's when it is
+    // positioned, transformed or the like. An empty box placed there shows which.
     const measureDistance = (open: boolean) => {
       const control = controlRef.current;
       if (!open || !control) return;
+      const { body, documentElement } = control.ownerDocument;
       const { left, right } = control.getBoundingClientRect();
-      setWindowDistance(Math.max(0, Math.min(WINDOW_DISTANCE, left, control.ownerDocument.documentElement.clientWidth - right)));
+      const probe = body.appendChild(control.ownerDocument.createElement('div'));
+      probe.style.cssText = 'position: absolute; left: 0; margin: 0';
+      const blockLeft = probe.getBoundingClientRect().left + documentElement.scrollLeft;
+      probe.remove();
+      setWindowDistance(Math.max(0, Math.min(WINDOW_DISTANCE, left - blockLeft, documentElement.clientWidth - right)));
     };
     // defaultItems lets React Aria filter options by the typed text; items would mean consumer-filtered.
     return React.createElement(AriaComboBox<NormalizedOption | NormalizedSection>, { ...props, ref, defaultItems: grouped === undefined ? normalized : grouped, disabledKeys, ...(value === undefined ? {} : { inputValue: value }), defaultInputValue: defaultValue, selectedKey: selectedId, defaultSelectedKey: defaultSelectedId, onInputChange: handleInput, onSelectionChange: handleSelection, onOpenChange: measureDistance, isDisabled: disabled, isReadOnly: readOnly, isRequired: required, isInvalid: invalid ? invalid : undefined, name, className: classNames('muxui-combo-box', className), ...{ 'data-muxui-size': resolvedSize }, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby },

@@ -330,6 +330,52 @@ for (const engine of engines) {
   });
 }
 
+// A positioned or transformed body is the block the list is placed in. React Aria keeps the list from its start edge, in the document's
+// coordinates, so a body with a margin or a border, or a centred one, still has the list on its field.
+for (const engine of engines) {
+  test(`real browser ComboBox keeps its list on the field in a positioned body in ${engine}`, { timeout: 90_000 }, async () => {
+    const { url } = server;
+    const engineBrowser = engine === 'chromium' ? browser : await launchBrowser(engine);
+    try {
+      const margin = 'position: relative; margin: 8px';
+      for (const [body, window, start, width, option, field, { locale = 'en-US', scroll = [0, 0] } = {}] of [
+        [margin, 390, 0, 374, 'short', [8, 382]], [margin, 390, 0, 374, 'long', [8, 382]],
+        [margin, 390, 0, 374, 'short', [8, 382], { locale: 'ar' }],
+        ['position: relative; margin: 16px', 390, 0, 358, 'short', [16, 374]],
+        ['position: relative; margin: 0 8px; border: 3px solid', 390, 0, 368, 'short', [11, 379]],
+        ['transform: translateX(0); margin: 8px', 390, 0, 374, 'short', [8, 382]],
+        ['position: relative; margin: 0 auto; max-width: 900px', 1280, 0, 900, 'long', [190, 1090]],
+        ['position: relative; margin: 0 auto; max-width: 900px', 1280, 0, 200, 'short', [190, 390]],
+        [margin, 390, 0, 374, 'short', [8, 382], { scroll: [0, 900] }],
+        [margin, 390, 8, 200, 'short', [10, 210], { scroll: [6, 0] }],
+      ]) {
+        const label = `body { ${body} } in ${window}px, ${locale}, scrolled ${scroll}, with a ${option} option`;
+        const page = await engineBrowser.newPage({ viewport: { width: window, height: 700 }, locale });
+        page.setDefaultTimeout(10_000);
+        await page.goto(`${url}/combo-box-scroll.html?case=edge&start=${start}&width=${width}&option=${option}`, { waitUntil: 'load' });
+        await page.waitForFunction(() => document.documentElement.dataset.ready === 'edge');
+        await page.evaluate(({ body, locale, scroll }) => {
+          Object.assign(document.documentElement, { dir: locale === 'ar' ? 'rtl' : 'ltr' }).dataset.muxuiMotion = 'reduced';
+          document.body.style.cssText = body;
+          // Room to scroll to, with the field in view once there.
+          if (scroll[0] || scroll[1]) document.getElementById('root').style.cssText = `padding-block-start: ${scroll[1] + 100}px; width: 2000px; height: 3000px`;
+          window.scrollTo(...scroll);
+        }, { body, locale, scroll });
+        await awaitFontsAndFrames(page);
+        await page.locator('.muxui-combo-box__trigger').click();
+        await page.locator('.muxui-combo-box__popover').waitFor();
+        await awaitFontsAndFrames(page);
+        const sides = (selector) => page.locator(selector).boundingBox().then(({ x, width }) => [Math.round(x), Math.round(x + width)]);
+        assert.deepEqual(await sides('.muxui-combo-box__control'), field, `${label}: the field`);
+        assert.deepEqual(await sides('.muxui-combo-box__popover'), field, `${label}: the list`);
+        await page.close();
+      }
+    } finally {
+      if (engineBrowser !== browser) await engineBrowser.close();
+    }
+  });
+}
+
 // React Aria keeps the focused option in view by scrolling the list, and scrolls the page when the list cannot
 // scroll, which closes the list. A tall viewport leaves the list its 17.5rem cap; a short one leaves it only the space
 // React Aria reports below the field.

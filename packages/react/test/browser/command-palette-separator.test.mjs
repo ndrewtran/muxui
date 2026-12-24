@@ -6,7 +6,7 @@ import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startSer
 // a query the application filters by reaches the items on both sides. A separator with no item on one side is hidden,
 // whether the application leaves the emptied section out or keeps it with its header alone (?headers), and of two in a
 // row one shows. In the list it has no role, since a listbox holds only options and groups; outside a list it is the
-// plain separator. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
+// plain separator. One a list's items render function returns takes no attribute from React Aria. Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `
 import React from 'react';
@@ -17,6 +17,12 @@ const h = React.createElement;
 const headers = new URLSearchParams(location.search).has('headers');
 const sections = [['One', ['Alpha', 'Apple']], ['Two', ['Beta']], ['Three', ['Apricot', 'Gamma']]];
 window.activated = [];
+// ?items draws the list from items and a render function instead of children.
+const items = [{ id: 'alpha' }, { id: 'line', separator: true }, { id: 'beta' }];
+const fromItems = () => h(CommandPalette.Root, { defaultOpen: true },
+  h(CommandPalette.Backdrop, null, h(CommandPalette.Popup, { 'aria-label': 'Commands' }, h(CommandPalette.Content, null,
+    h(CommandPalette.SearchField, null, h(CommandPalette.Input, { id: 'search' })),
+    h(CommandPalette.ListBox, { items }, (item) => (item.separator ? h(CommandPalette.Separator) : h(CommandPalette.Item, { title: item.id })))))));
 function Palette() {
   const [query, setQuery] = React.useState('');
   const shown = sections.map(([title, items]) => [title, items.filter((item) => item.toLowerCase().includes(query))]);
@@ -30,7 +36,7 @@ function Palette() {
           h(CommandPalette.SectionHeader, null, title),
           items.map((item) => h(CommandPalette.Item, { key: item, id: item, title: item, onActivate: ({ id }) => window.activated.push(id) }))) : null)))))));
 }
-createRoot(document.getElementById('root')).render(h(Palette));
+createRoot(document.getElementById('root')).render(h(new URLSearchParams(location.search).has('items') ? fromItems : Palette));
 `;
 
 const page = pageShell({
@@ -106,6 +112,14 @@ for (const engine of browserEngines()) {
           assert.deepEqual(errors, [], errors.join('\n'));
           await tab.close();
         }
+
+        const tab = await browser.newPage();
+        await tab.goto(`${server.url}/command-palette-separator.html?items`, { waitUntil: 'load' });
+        const line = tab.locator('.muxui-command-palette__listbox .muxui-command-palette__separator');
+        await line.waitFor();
+        assert.deepEqual(await line.evaluate((node) => node.getAttributeNames().sort()), ['class', 'id', 'role'], 'a separator from a render function');
+        assert.equal(await tab.getByRole('option').count(), 2, 'the items around it');
+        await tab.close();
       } finally {
         await browser.close();
       }
