@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, pageShell, startServer } from './harness.mjs';
 
-// On a 390 px phone the CommandPalette popup is a full-width panel from the top of the visible viewport, with a 16 px
-// input, also in a data-muxui-responsive scope, and a 16 px leading search icon. It ends above a shortened visual viewport, as an on-screen keyboard leaves, and
-// follows that viewport as it scrolls down the page. Backdrop scrim left unset paints the modal scrim there, scrim={false}
-// keeps it transparent. At a desktop width the popup stays the 12vh card, unset scrim is transparent, and the icon is 20 px.
+// On a 390 px phone the CommandPalette popup is a full-width panel from the top of the visible viewport. It ends above a
+// shortened visual viewport, as an on-screen keyboard leaves, and follows that viewport as it scrolls down the page.
+// Backdrop scrim left unset paints the modal scrim there, scrim={false} keeps it transparent. At a desktop width the
+// popup stays the 12vh card and an unset scrim is transparent. On every screen, at every size and in both SearchField
+// variants, the input is 16/24 with a 16 px leading search icon, also in a data-muxui-responsive scope.
 // Runs in every engine named by MUXUI_BROWSER_ENGINES (see harness.mjs).
 
 const entry = `
@@ -14,17 +15,18 @@ import { createRoot } from 'react-dom/client';
 import { CommandPalette } from '/src/supplemental/command-palette.ts';
 
 const h = React.createElement;
-// ?scrim=true|false sets the Backdrop's scrim; without it the prop is unset. ?titled adds a Title and a Close.
+// ?scrim=true|false sets the Backdrop's scrim; without it the prop is unset. ?titled adds a Title and a Close. ?size and
+// ?variant set the Root's size and the SearchField's variant.
 const params = new URLSearchParams(location.search);
 const scrim = params.get('scrim');
 const rows = Array.from({ length: 20 }, (_, index) => h(CommandPalette.Item, { key: index, id: 'row-' + index, title: 'Command ' + (index + 1) }));
 createRoot(document.getElementById('root')).render(
-  h(CommandPalette.Root, { defaultOpen: true },
+  h(CommandPalette.Root, { defaultOpen: true, size: params.get('size') ?? undefined },
     h(CommandPalette.Backdrop, { scrim: scrim === null ? undefined : scrim === 'true' }, h(CommandPalette.Popup, { 'aria-label': 'Commands' },
       params.has('titled') ? h(CommandPalette.Title, { id: 'palette-title' }, 'Commands') : null,
       params.has('titled') ? h(CommandPalette.Close, { id: 'palette-close' }) : null,
       h(CommandPalette.Content, null,
-        h(CommandPalette.SearchField, null, h(CommandPalette.Input, { id: 'palette-input', placeholder: 'Search commands' })),
+        h(CommandPalette.SearchField, { variant: params.get('variant') ?? undefined }, h(CommandPalette.Input, { id: 'palette-input', placeholder: 'Search commands' })),
         h(CommandPalette.ListBox, null, rows))))));
 `;
 
@@ -91,8 +93,8 @@ for (const engine of browserEngines()) {
       modules: { '/command-palette-phone-entry.mjs': entry },
     });
     let browser;
-    const open = async (viewport, query = '') => {
-      const context = await browser.newContext({ viewport, locale: 'en-US', reducedMotion: 'reduce' });
+    const open = async (viewport, query = '', device = {}) => {
+      const context = await browser.newContext({ viewport, locale: 'en-US', reducedMotion: 'reduce', ...device });
       await context.addInitScript(installViewport);
       const tab = await context.newPage();
       const errors = [];
@@ -109,14 +111,8 @@ for (const engine of browserEngines()) {
       await t.test('on a phone the popup spans the width from the top, with a 16 px input and icon and the scrim', async () => {
         const { tab, done } = await open(phone);
         const read = await readPalette(tab);
-        // A data-muxui-responsive scope makes text-m fluid, below 16 px on a phone; the input keeps 16 px there too.
-        const responsive = await tab.evaluate(() => {
-          document.documentElement.setAttribute('data-muxui-responsive', '');
-          return getComputedStyle(document.querySelector('#palette-input')).fontSize;
-        });
         await done();
         assert.deepEqual([read.popup.top, read.popup.left, read.popup.width], [0, 0, read.viewportWidth], 'a full-width panel from the top edge');
-        assert.equal(responsive, '16px', 'a responsive scope keeps the 16 px input');
         assert.ok(read.transform === 'none' || read.transform === 'matrix(1, 0, 0, 1, 0, 0)', `the panel rests unscaled: ${read.transform}`);
         assert.equal(read.inputFont, '16px');
         assert.deepEqual(read.icon, { width: 16, height: 16, hidden: 'true', first: true }, 'a decorative 16 px icon leads the field');
@@ -174,27 +170,52 @@ for (const engine of browserEngines()) {
         near(card.close.bottom, card.title.bottom, 'on a desktop Close lines up with the Title');
       });
 
-      await t.test('a data-muxui-responsive scope keeps the input at least 16 px at every width', async () => {
-        // Its fluid text-l is about 15.6 px at 500 px, between the phone query and the clamp's top.
-        for (const viewport of [{ width: 500, height: 800 }, { width: 1280, height: 800 }]) {
-          const { tab, done } = await open(viewport);
-          const size = await tab.evaluate(() => {
-            document.documentElement.setAttribute('data-muxui-responsive', '');
-            return Number.parseFloat(getComputedStyle(document.querySelector('#palette-input')).fontSize);
-          });
-          await done();
-          assert.ok(size >= 16, `at ${viewport.width} px the responsive input is ${size} px`);
-        }
-      });
+      // Firefox takes no isMobile; a touch context there reports a coarse pointer from hasTouch alone.
+      const touch = engine === 'firefox' ? { hasTouch: true } : { isMobile: true, hasTouch: true };
+      for (const [name, viewport, device, coarse] of [
+        ['a desktop', { width: 1280, height: 800 }, {}, false],
+        // A responsive scope's fluid Text/M is under 16/24 here, between the phone query and its full size.
+        ['a narrow window', { width: 640, height: 800 }, {}, false],
+        ['a phone', phone, touch, true],
+        ['a tablet', { width: 900, height: 900 }, touch, true],
+      ]) {
+        await t.test(`on ${name} the input is 16/24 with a 16 px icon in both variants at every size, also in a responsive scope`, async () => {
+          // Each size's input height, which the text never stretches.
+          for (const [size, height] of [['sm', 32], ['md', 36], ['lg', 40]]) {
+            for (const variant of ['inline', 'default']) {
+              const { tab, done } = await open(viewport, `?size=${size}&variant=${variant}`, device);
+              const read = () => tab.evaluate(() => {
+                const input = document.querySelector('#palette-input');
+                const icon = document.querySelector('.muxui-command-palette__search-icon').getBoundingClientRect();
+                const { fontSize, lineHeight } = getComputedStyle(input);
+                // WebKit on Linux reports 31.99999 for 32.
+                const px = (value) => Math.round(value * 100) / 100;
+                return { text: `${fontSize}/${lineHeight}`, icon: [icon.width, icon.height].map(px), height: px(input.getBoundingClientRect().height) };
+              });
+              assert.equal(await tab.evaluate(() => matchMedia('(pointer: coarse)').matches), coarse);
+              const fixed = await read();
+              const fluid = await tab.evaluate(() => {
+                document.documentElement.setAttribute('data-muxui-responsive', '');
+                const probe = document.body.appendChild(document.createElement('span'));
+                probe.style.fontSize = 'var(--muxui-semantic-typography-text-m-font-size)';
+                return Number.parseFloat(getComputedStyle(probe).fontSize);
+              });
+              if (viewport.width < 800) assert.ok(fluid < 16, `the responsive Text/M is ${fluid} px, so the floor is what holds`);
+              const responsive = await read();
+              await done();
+              const expected = { text: '16px/24px', icon: [16, 16], height };
+              assert.deepEqual({ fixed, responsive }, { fixed: expected, responsive: expected }, `${size} ${variant}`);
+            }
+          }
+        });
+      }
 
-      await t.test('at a desktop width the popup stays a 12vh card with an unset scrim transparent and a 20 px icon', async () => {
+      await t.test('at a desktop width the popup stays a 12vh card with an unset scrim transparent', async () => {
         const { tab, done } = await open({ width: 1280, height: 800 });
         const read = await readPalette(tab);
         await done();
         assert.equal(Math.round(read.popup.top), Math.round(read.viewportHeight * 0.12), 'the card sits 12vh down');
         assert.equal(read.popup.cssWidth, '640px', 'the card is 40rem wide');
-        assert.equal(read.inputFont, '20px');
-        assert.deepEqual(read.icon, { width: 20, height: 20, hidden: 'true', first: true }, 'a decorative 20 px icon leads the field');
         assert.equal(read.backdrop, 'rgba(0, 0, 0, 0)', 'an unset scrim stays transparent at a desktop width');
       });
     } finally {

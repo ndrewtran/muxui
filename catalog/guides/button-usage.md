@@ -28,6 +28,14 @@ Choose the variant from the action's emphasis, then from its consequence.
 
 The Button emphasis in groups example shows one main action with lower-emphasis neighbours, an outline action with an icon beside a main one, a destructive confirmation, and a destructive action in a row.
 
+## The extra-small size
+
+`xs` is 24px high with 12px text, a 16px icon, and 6px between them. Use it for a dense row of secondary actions, such as Reply, Share and Save under a comment. Do not use it for a main action: give that one the medium or large size.
+
+- Leave at least 4px between neighbours, because the focus ring reaches 4px past the Button. An attached ButtonGroup joins its Buttons instead, and draws the focused one above its neighbours.
+- 24px is the minimum target size in WCAG 2.2 AA (2.5.8), so do not make an `xs` Button any smaller. A label of one character still gets a Button 24px wide.
+- The compact density and a touch screen leave its height at 24px, as they leave the other sizes at theirs.
+
 ## Content
 
 - Start the label with the verb for the result, such as Save changes or Delete project, not OK or Yes.
@@ -36,7 +44,7 @@ The Button emphasis in groups example shows one main action with lower-emphasis 
 
 ## An icon beside the label
 
-Place a decorative icon directly in the Button, before or after the label. An svg placed there takes the Button's icon size: 1rem at the small size, as in IconButton, and Button's icon size role, 1.25rem by default, at the medium and large sizes. To give one icon another size, set the svg's width and height with CSS, such as a class; its width and height attributes do not change it.
+Place a decorative icon directly in the Button, before or after the label. An svg placed there takes the Button's icon size: 1rem at the extra-small and small sizes, as in IconButton, and Button's icon size role, 1.25rem by default, at the medium and large sizes. To give one icon another size, set the svg's width and height with CSS, such as a class; its width and height attributes do not change it.
 
 The Button keeps its control height for an icon no taller than the control, placed directly beside the label or in a wrapper displayed as flex. In an inline or block wrapper, the icon sits on a line of text, and the space below that line can make the Button taller.
 
@@ -60,7 +68,7 @@ Use `iconOnly="square"` when the app decides when its toolbar is compact. The Bu
 
 ## Corner radius
 
-At the medium and large sizes, a Button takes its corners from the Button radius role, which defaults to the theme's control radius. The small size (`sm`) takes the theme's option radius instead, the radius that list options, rows, fields and small ToggleButtons also use, so setting the Button radius role leaves small Buttons as they are. IconButton follows the same rule.
+At the medium and large sizes, a Button takes its corners from the Button radius role, which defaults to the theme's control radius. The extra-small and small sizes (`xs` and `sm`) take the theme's option radius instead, the radius that list options, rows, fields and small ToggleButtons also use, so setting the Button radius role leaves those Buttons as they are. IconButton follows the same rule.
 
 A theme sets the two roles separately. Changing the option radius also changes the options, rows and fields that share it:
 
@@ -68,7 +76,7 @@ A theme sets the two roles separately. Changing the option radius also changes t
 :root {
   /* Button and IconButton at the medium and large sizes */
   --muxui-component-button-radius: 4px;
-  /* Button and IconButton at the small size, with options, rows and fields */
+  /* Button and IconButton at the extra-small and small sizes, with options, rows and fields */
   --muxui-semantic-shape-option-radius: 4px;
 }
 ```

@@ -49,6 +49,15 @@ const sizedTargets = Object.freeze({
   tabs: { count: 2, selector: '.muxui-tabs__tab' },
 });
 
+// The xs size, which only Button, IconButton and the controls drawn as them have.
+const extraSmallHeight = 24;
+const extraSmallTargets = Object.freeze({
+  button: { selector: '.muxui-button' },
+  'icon-button': { selector: '.muxui-button' },
+  'menu-trigger': { selector: '.muxui-button' },
+  'color-mode-toggle': { selector: '.muxui-color-mode-toggle' },
+});
+
 const defaultTargets = Object.freeze({
   'option-default': { count: 1, selector: '.muxui-list-box__item' },
   'tree-default': { count: 2, selector: '.muxui-tree__item-content' },
@@ -586,14 +595,14 @@ async function waitForCommandPaletteClosed(page, size) {
   }
 }
 
-function collectMeasurementFailures(measurements, expectedHeight, label, failures) {
+function collectMeasurementFailures(measurements, expectedHeight, label, failures, targets = sizedTargets) {
   for (const [id, target] of Object.entries(measurements)) {
-    const expectedCount = sizedTargets[id].count ?? 1;
+    const expectedCount = targets[id].count ?? 1;
     if (target.count !== expectedCount) failures.push(`${label}/${id} locator count ${target.count}, expected ${expectedCount}`);
     if (target.count === 0) continue;
     const [node] = target.nodes;
     if (!(node.height > 0 && node.width > 0)) failures.push(`${label}/${id} has zero geometry`);
-    const targetHeight = sizedTargets[id].expectedHeight ?? expectedHeight;
+    const targetHeight = targets[id].expectedHeight ?? expectedHeight;
     if (Math.abs(node.height - targetHeight) >= 0.01) failures.push(
       `${label}/${id} (${node.selector}) rendered ${node.height}px, expected ${targetHeight}px; `
       + `min-block-size ${node.minBlockSize}, padding-block ${node.paddingBlock}, font-size ${node.fontSize}`
@@ -634,7 +643,7 @@ after(async () => {
   await server?.close();
 });
 
-test('hydrated controls keep 32/36/40 targets across scoped themes and densities', { timeout: 120_000 }, async () => {
+test('hydrated controls keep 24/32/36/40 targets across scoped themes and densities', { timeout: 120_000 }, async () => {
   const { url } = server;
   const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
   try {
@@ -660,8 +669,10 @@ test('hydrated controls keep 32/36/40 targets across scoped themes and densities
         md: style.getPropertyValue('--muxui-control-size-md').trim(),
         sm: style.getPropertyValue('--muxui-control-size-sm').trim(),
         xl: style.getPropertyValue('--muxui-control-size-xl').trim(),
+        xs: style.getPropertyValue('--muxui-control-size-xs').trim(),
       };
     });
+    assert.equal(targetTokens.xs, '1.5rem');
     assert.equal(targetTokens.sm, '2rem');
     assert.equal(targetTokens.md, '2.25rem');
     assert.equal(targetTokens.lg, '2.5rem');
@@ -712,6 +723,7 @@ test('hydrated controls keep 32/36/40 targets across scoped themes and densities
           const measurements = await measureTargets(page, `[data-size-row="${size}"]`, sizedTargets);
           collectMeasurementFailures(measurements, sizes[size], `${scheme}/${density}/${size}`, geometryFailures);
         }
+        collectMeasurementFailures(await measureTargets(page, '[data-size-row="xs"]', extraSmallTargets), extraSmallHeight, `${scheme}/${density}/xs`, geometryFailures, extraSmallTargets);
         const defaults = await measureTargets(page, '[data-default-controls]', defaultTargets);
         collectDefaultMeasurementFailures(defaults, `${scheme}/${density}/defaults`, geometryFailures);
         collectTableCellFailures(

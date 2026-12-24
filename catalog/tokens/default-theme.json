@@ -1303,6 +1303,18 @@
         "unit": "rem"
       }
     },
+    "semantic.control.size-xs": {
+      "layer": "semantic",
+      "type": "dimension",
+      "unit": "px",
+      "meaning": "Extra-small control size for Button and IconButton; 24px is the WCAG 2.2 AA minimum target.",
+      "overridePolicy": "theme",
+      "value": 24,
+      "relative": {
+        "value": 1.5,
+        "unit": "rem"
+      }
+    },
     "semantic.control.size-sm": {
       "layer": "semantic",
       "type": "dimension",

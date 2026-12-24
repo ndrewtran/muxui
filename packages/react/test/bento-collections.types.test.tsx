@@ -62,7 +62,7 @@ const allIds = <Menu aria-label="Style" selectionMode="single" selectedIds="all"
 const noneMode = <Menu aria-label="View" selectionMode="none" selectedIds={[]} onSelectionChange={() => {}} />;
 // Menu.Trigger takes Button's variant, size and pending, and an icon-only trigger requires a name as IconButton does.
 const styledTrigger = <Menu.Trigger variant="outline" size="sm" pending={false}>Actions</Menu.Trigger>;
-const iconTrigger = <Menu.Trigger iconOnly aria-label="More actions" size="lg"><svg aria-hidden="true" /></Menu.Trigger>;
+const iconTrigger = <Menu.Trigger iconOnly aria-label="More actions" size="xs"><svg aria-hidden="true" /></Menu.Trigger>;
 // @ts-expect-error An icon-only Menu.Trigger requires aria-label or aria-labelledby.
 const unnamedIconTrigger = <Menu.Trigger iconOnly><svg aria-hidden="true" /></Menu.Trigger>;
 // @ts-expect-error Menu.Trigger takes onActivate in place of onClick, as Button does.

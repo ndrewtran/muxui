@@ -15,7 +15,7 @@ function ColorModeFixture() {
 function SizesFixture() {
   const keep = () => {};
   return e('div', { id: 'sizes', style: { display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '8px' } },
-    ['animated', 'icon'].flatMap((appearance) => ['sm', 'md', 'lg'].flatMap((size) => ['light', 'dark'].map((mode) => e(ColorModeToggle, {
+    ['animated', 'icon'].flatMap((appearance) => ['xs', 'sm', 'md', 'lg'].flatMap((size) => ['light', 'dark'].map((mode) => e(ColorModeToggle, {
       key: `${appearance}-${size}-${mode}`,
       appearance,
       size,
@@ -170,13 +170,13 @@ for (const engine of browserEngines()) {
     let browser;
     try {
       browser = await launchBrowser(engine);
-      // Control boxes 32, 36 and 40 px, the same as IconButton's, and icons of 16, 20 and 20 px.
-      const expected = { sm: { box: 32, icon: 16 }, md: { box: 36, icon: 20 }, lg: { box: 40, icon: 20 } };
+      // Control boxes 24, 32, 36 and 40 px, the same as IconButton's, and icons of 16, 16, 20 and 20 px.
+      const expected = { xs: { box: 24, icon: 16 }, sm: { box: 32, icon: 16 }, md: { box: 36, icon: 20 }, lg: { box: 40, icon: 20 } };
       // Playwright emulates forced colours in Chromium only.
       for (const forcedColors of engine === 'chromium' ? ['none', 'active'] : ['none']) {
         const { tab, errors } = await open(browser, server, '/sizes.html', { forcedColors });
         for (const appearance of ['animated', 'icon']) {
-          for (const size of ['sm', 'md', 'lg']) {
+          for (const size of ['xs', 'sm', 'md', 'lg']) {
             for (const mode of ['light', 'dark']) {
               const name = `${appearance} ${size} ${mode}`;
               const toggle = tab.locator(`label:has(input[aria-label="${name}"])`);

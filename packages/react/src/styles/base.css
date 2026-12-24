@@ -245,6 +245,7 @@
   --muxui-focus-ring-inner: var(--muxui-semantic-focus-inner);
   --muxui-focus-ring-outer: var(--muxui-semantic-focus-neutral-ring);
   --muxui-focus-ring-glow: var(--muxui-semantic-focus-neutral-halo);
+  --muxui-control-size-xs: var(--muxui-semantic-control-size-xs);
   --muxui-control-size-sm: var(--muxui-semantic-control-size-sm);
   --muxui-control-size-md: var(--muxui-semantic-control-size-md);
   --muxui-control-size-lg: var(--muxui-semantic-control-size-lg);
@@ -991,23 +992,44 @@
   transition: none;
 }
 
-/* Section titles share the group-label style, selected by each family's header class. :where keeps it at zero
-   specificity, so a consumer rule on one of these classes overrides it. */
+/* Section titles share the group-label style, set as written, selected by each family's header class. :where keeps it
+   at zero specificity, so a consumer rule on one of these classes overrides it. */
 :where(
   .muxui-menu__header,
   .muxui-list-box__header,
   .muxui-combo-box__header,
   .muxui-command-palette__section-header
 ) {
-  padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-small) 0;
+  padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-small);
   color: var(--muxui-group-label-color);
   font-family: var(--muxui-semantic-typography-label-font-family);
   font-size: var(--muxui-group-label-font-size);
   font-weight: var(--muxui-semantic-typography-label-font-weight);
   line-height: var(--muxui-group-label-line-height);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   cursor: default;
+}
+
+/* A Separator's margin is all the room above the title it leads. */
+:where(.muxui-menu__separator + .muxui-menu__section > .muxui-menu__header) {
+  padding-block-start: 0;
+}
+
+/* The other lists draw no line between sections, so a later title sits 12px under the options before it. A ListBox and
+   a ComboBox list have a 4px gap of their own; a horizontal ListBox sets its sections side by side. */
+:where(
+  .muxui-list-box[data-muxui-state-orientation='vertical'] > .muxui-list-box__section:not(:first-child) > .muxui-list-box__header,
+  .muxui-combo-box__section:not(:first-child) > .muxui-combo-box__header
+) {
+  padding-block-start: var(--muxui-semantic-layout-inset-tiny);
+}
+
+:where(.muxui-command-palette__section:not(:first-child) > .muxui-command-palette__section-header) {
+  padding-block-start: var(--muxui-semantic-layout-inset-small);
+}
+
+/* In these lists the gap between options is also the room under a title. */
+:where(.muxui-combo-box__header, .muxui-list-box[data-muxui-state-layout='grid'] .muxui-list-box__header) {
+  padding-block-end: 0;
 }
 
 .muxui-select__option,

@@ -80,6 +80,7 @@ export default {
       'React places icons inside the label beside its text; the library draws them as Leading content and Trailing content slots beside the label frame, hidden until Show leading icon or Show trailing icon. The fixture renders a sample icon on each side so the slots measure, each holding a Lucide plus.',
       'Pending hides the label (pending) or keeps it beside the spinner (pending-inline); the spinner is motion, which Figma component export excludes, so it is not drawn.',
       'The root sets the Icon colour mode from Kind and each slot the Icon size mode from Size.',
+      'React leads: the xs size and its control/size-xs variable are new, so Size leaves xs out until the sync job draws it (#627).',
     ],
   }],
 };

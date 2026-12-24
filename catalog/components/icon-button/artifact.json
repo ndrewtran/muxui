@@ -45,7 +45,7 @@
       "behavior": [
         "Composes Mux Button; onActivate, refs, form attributes, and finite variants follow Button.",
         "Renders caller-supplied icon children in a decorative wrapper.",
-        "Square sm, md, and lg sizes follow Mux minimum control heights; pending replaces the icon without changing geometry.",
+        "Square xs, sm, md, and lg sizes follow Mux minimum control heights; pending replaces the icon without changing geometry.",
         "The pending spinner animates like Button's and stops under reduced motion; showTextWhileLoading is not part of this icon-only API.",
         "The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate."
       ],

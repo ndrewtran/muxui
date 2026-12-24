@@ -16,6 +16,8 @@ Choose by what the controls share.
 
 Toolbar restyles the Buttons that are its direct children: they lose their fill, border, and shadow and take the toolbar's neutral text, whatever their variant. A Button wrapped in another element, or placed outside the Toolbar, keeps its own appearance. The Toolbar with a separate action example puts a Button beside a Toolbar.
 
+A Button with a visible label takes the medium height in a Toolbar at the small, medium and large sizes. An extra-small one keeps its 24px height and 12px text.
+
 A Toolbar holds commands of equal weight, so give its Buttons no variant. Keep the main action of the surface outside it, as Publish is in that example, so it keeps its emphasis.
 
 ## Plain toolbar

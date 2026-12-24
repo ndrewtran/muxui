@@ -70,6 +70,7 @@
         },
         "required": false,
         "enum": [
+          "xs",
           "sm",
           "md",
           "lg"
@@ -207,6 +208,10 @@
         "type": {
           "kind": "union",
           "members": [
+            {
+              "kind": "literal",
+              "value": "xs"
+            },
             {
               "kind": "literal",
               "value": "sm"

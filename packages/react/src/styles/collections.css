@@ -1026,7 +1026,7 @@
 .muxui-menu__separator {
   border: 0;
   border-block-start: 1px solid var(--muxui-semantic-border-strong);
-  margin-block: var(--muxui-semantic-layout-tight-gap);
+  margin-block: calc(2 * var(--muxui-semantic-layout-tight-gap));
 }
 
 .muxui-menu {

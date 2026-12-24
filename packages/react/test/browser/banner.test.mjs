@@ -8,10 +8,8 @@ import { Button } from '../../src/button.ts';
 import { Link } from '../../src/components.ts';
 import { Banner } from '../../src/supplemental/banner.ts';
 import { contrastRatio, over } from '../support/contrast.mjs';
+import { colorsIn, customColors, groundOf, groundsOf, parseColor, readColors, round } from './banner-colors-support.mjs';
 import { awaitFontsAndFrames, browserEngines, launchBrowser, packageRoot, pageShell, startServer } from './harness.mjs';
-
-// Custom colours across the range: violet and sky blue, a light yellow, the grey where white and black text meet, and the extremes.
-const customColors = ['#6d28d9', '#0ea5e9', '#fde047', '#767676', '#000000', '#ffffff'];
 
 // The page's tree, rendered on the server here and hydrated in the page from the same function's source. Every page Banner carries
 // every control, and its dismissal is controlled and never taken, so pressing does not remove it. Each tone also has an inline Banner
@@ -57,65 +55,9 @@ const page = pageShell({
   entry: '/banner-entry.mjs',
 });
 
-/**
- * Runs in the page: the colours a Banner and one of its controls show, as computed strings. A striped Banner's mixes and relative
- * colours compute to oklab() and oklch(), which the page's own canvas turns into the sRGB pixels the engine paints.
- */
-function readColors({ id, control }) {
-  const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
-  const painted = (color) => {
-    context.clearRect(0, 0, 1, 1);
-    context.fillStyle = color;
-    context.fillRect(0, 0, 1, 1);
-    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
-    return `rgba(${r}, ${g}, ${b}, ${a / 255})`;
-  };
-  const srgb = (value) => value.replace(/okl(?:ab|ch)\([^)]*\)/gu, painted);
-  const root = document.getElementById(id);
-  const style = getComputedStyle(root);
-  const out = { background: style.backgroundColor, tint: style.backgroundImage, text: style.color, icon: getComputedStyle(root.querySelector('.muxui-banner__icon')).color };
-  if (control) {
-    const node = root.querySelector(control);
-    const own = getComputedStyle(node);
-    Object.assign(out, { fill: own.backgroundColor, label: own.color, shadow: own.boxShadow, line: `${own.textDecorationLine} ${own.textDecorationThickness}`, outline: `${own.outlineWidth} ${own.outlineColor}` });
-  }
-  return Object.fromEntries(Object.entries(out).map(([name, value]) => [name, srgb(value)]));
-}
-
 // The condition of the stylesheet's fallback for an engine without relative colours, and one that every engine takes as missing.
 const fallbackCondition = '@supports not (color: oklch(from red 0.38 min(c, 0.13) h))';
 const forcedFallback = '@supports not (color: missing(red))';
-
-/** A computed colour as channels: rgb(), rgba(), or color(srgb ...). */
-function parseColor(value) {
-  const rgb = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)/u.exec(value);
-  if (rgb) return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a: rgb[4] === undefined ? 1 : Number(rgb[4]) };
-  const srgb = /color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.]+))?\s*\)/u.exec(value);
-  if (srgb) return { r: Number(srgb[1]) * 255, g: Number(srgb[2]) * 255, b: Number(srgb[3]) * 255, a: srgb[4] === undefined ? 1 : Number(srgb[4]) };
-  throw new Error(`unread colour: ${value}`);
-}
-
-/** Every colour in a computed value, in order: the colour stops of a gradient, the layers of a box shadow. */
-const colorsIn = (value) => (value.match(/rgba?\([^)]*\)|color\([^)]*\)/gu) ?? []).map(parseColor);
-
-/** What the Banner shows: its tint laid over its opaque ground. */
-const groundOf = ({ background, tint }) => {
-  const [layer] = colorsIn(tint);
-  const base = parseColor(background);
-  assert.equal(base.a, 1, 'the ground is opaque');
-  return layer ? over(layer, base) : base;
-};
-
-/** Every colour behind a Banner's text: a striped Banner's ground and its stripe, or any other's one ground. */
-const groundsOf = (read, striped) => {
-  if (!striped) return [groundOf(read)];
-  const ground = parseColor(read.background);
-  const stripe = colorsIn(read.tint)[0];
-  assert.deepEqual([ground.a, stripe.a], [1, 1], 'the ground and the stripe are opaque');
-  return [ground, stripe];
-};
-
-const round = (value) => Math.round(value * 100) / 100;
 
 // Each control, what it draws on, and the contrast it needs: the label of a Button or a Link 4.5:1, the dismiss icon 3:1.
 const controls = [

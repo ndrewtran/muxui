@@ -78,6 +78,7 @@ export default {
     notes: [
       'The fixture renders a page Banner with a title, a message, an icon, one action, a Link and the dismiss button; the inline placement takes a Button as its actions and no Link.',
       'The icon and the dismiss glyph are Foundations helpers in the library, which the generator does not plan: their frames are drawn empty.',
+      'React leads: dismissControl button, which draws the dismissal as an outlined Button among the actions, has no property or variant here until the library sync (#627); every variant keeps the X.',
       'The dismiss IconButton is drawn as frames, as the library draws it; the actions are Button instances in the Inverse icon colour mode.',
       'The Banner fills its container; the component takes the library\'s 1000px preview width.',
     ],

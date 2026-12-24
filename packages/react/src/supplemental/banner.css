@@ -227,6 +227,12 @@
   gap: var(--muxui-semantic-layout-group-gap);
 }
 
+/* A dismiss Button alone lies out in the group's place, so an application that hides it leaves no empty group and no gap. On a page
+   Banner only: inline, the group is what puts the actions under the text. */
+.muxui-banner:not([data-muxui-placement='inline']) > .muxui-banner__body > .muxui-banner__actions:has(> .muxui-banner__dismiss-action:only-child) {
+  display: contents;
+}
+
 .muxui-banner__dismiss {
   flex: none;
 }
@@ -320,8 +326,10 @@
     text-underline-offset: 0.2em;
   }
 
-  /* The second action is outlined in the foreground with the foreground as its label; press fills it, as the first. */
-  .muxui-banner .muxui-button.muxui-banner__action + .muxui-banner__action {
+  /* The second action is outlined in the foreground with the foreground as its label; press fills it, as the first. A dismiss action
+     always is, by its class alone: first, last or alone, drawn by Banner or by the application. It is not counted as the first. */
+  .muxui-banner .muxui-button.muxui-banner__action:where(:not(.muxui-banner__dismiss-action)) ~ .muxui-banner__action,
+  .muxui-banner .muxui-button.muxui-banner__action.muxui-banner__dismiss-action {
     --muxui-button-background: transparent;
     --muxui-button-background-hover: transparent;
     --muxui-button-foreground: var(--muxui-banner-foreground);
@@ -339,7 +347,8 @@
     text-decoration: underline;
   }
 
-  .muxui-banner .muxui-button.muxui-banner__action + .muxui-banner__action:is(:active, [data-muxui-state-pressed]) {
+  .muxui-banner .muxui-button.muxui-banner__action:where(:not(.muxui-banner__dismiss-action)) ~ .muxui-banner__action:is(:active, [data-muxui-state-pressed]),
+  .muxui-banner .muxui-button.muxui-banner__action.muxui-banner__dismiss-action:is(:active, [data-muxui-state-pressed]) {
     --muxui-button-background-pressed: var(--muxui-banner-foreground);
     --muxui-button-foreground: var(--muxui-banner-ground);
   }

@@ -50,7 +50,7 @@ ColorModeToggle draws its mode one of two ways, and both are the same switch wit
 
 - The default `animated` appearance morphs a sun into a moon once per change. Use it where the toggle stands on its own, such as the end of a header or a settings row.
 - `appearance="icon"` shows a static sun or moon drawn as an IconButton, with its `variant` and states. Use it beside other icon buttons, in a toolbar or a sidebar footer, so it matches them, or pass `icons` to use the set the rest of the product uses.
-- `size` takes IconButton's sizes on both: `sm` draws a 16 px icon, `md` and `lg` a 20 px one. Reduced motion shows the animated glyph's new shape at once, and the icon appearance never moves.
+- `size` takes IconButton's sizes on both: `xs` and `sm` draw a 16 px icon, `md` and `lg` a 20 px one. Reduced motion shows the animated glyph's new shape at once, and the icon appearance never moves.
 
 ### When to turn persistence off
 

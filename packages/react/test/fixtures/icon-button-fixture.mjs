@@ -17,7 +17,7 @@ export function IconButtonFixture() {
     e(IconButton, { id: 'disabled', 'aria-label': 'Disabled action', disabled: true, onActivate: () => setCount(999) }, icon),
     e('span', { id: 'external-label' }, 'External label'),
     e(IconButton, { id: 'labelled', 'aria-labelledby': 'external-label', pending: true }, icon),
-    ...['sm', 'md', 'lg'].map((size) => e(React.Fragment, { key: size },
+    ...['xs', 'sm', 'md', 'lg'].map((size) => e(React.Fragment, { key: size },
       e(IconButton, { id: `size-${size}`, size, 'aria-label': `Size ${size}` }, icon),
       e(Button, { id: `button-${size}`, size }, 'Button'),
     )),

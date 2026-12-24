@@ -138,6 +138,11 @@ void button;
 // @ts-expect-error Button variants do not expose arbitrary strings.
 const invalidButtonVariant = <Button variant="experimental">Save</Button>;
 void invalidButtonVariant;
+const extraSmallButtons = <><Button size="xs">Reply</Button><IconButton size="xs" aria-label="More"><svg /></IconButton></>;
+void extraSmallButtons;
+// @ts-expect-error The extra-small size is Button's and IconButton's; ToggleButton has none.
+const extraSmallToggle = <ToggleButton size="xs">Bold</ToggleButton>;
+void extraSmallToggle;
 // @ts-expect-error Button sizes do not expose arbitrary strings.
 const invalidButtonSize = <Button size="medium">Save</Button>;
 void invalidButtonSize;

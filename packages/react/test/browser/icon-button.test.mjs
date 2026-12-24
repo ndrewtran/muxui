@@ -44,7 +44,7 @@ test('IconButton hydrates, activates by keyboard, preserves pending focus/name/s
     for (const mode of ['light', 'dark']) {
       await page.locator('html').evaluate((node, value) => node.setAttribute('data-muxui-color-scheme', value), mode);
       const widths = [];
-      for (const size of ['sm', 'md', 'lg']) {
+      for (const size of ['xs', 'sm', 'md', 'lg']) {
         const box = await page.locator(`#size-${size}`).boundingBox();
         const buttonMinimum = await page.locator(`#button-${size}`).evaluate((node) => parseFloat(getComputedStyle(node).minHeight));
         assert.equal(box.width, box.height, `${mode}/${size} must be square`);
@@ -52,7 +52,7 @@ test('IconButton hydrates, activates by keyboard, preserves pending focus/name/s
         assert.equal(box.height, buttonMinimum, `${mode}/${size} follows Button minimum size`);
         widths.push(box.width);
       }
-      assert.ok(widths[0] < widths[1] && widths[1] < widths[2]);
+      assert.deepEqual(widths, [24, 32, 36, 40]);
     }
     // The pending spinner runs Button's animations; both reduced-motion routes stop them.
     const spinnerAnimations = () => action.evaluate((node) => ['.muxui-button__spinner', '.muxui-button__spinner-arc'].map((part) => getComputedStyle(node.querySelector(part)).animationName));

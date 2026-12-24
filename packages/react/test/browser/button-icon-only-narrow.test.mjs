@@ -26,7 +26,7 @@ const chevron = () => h('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fi
   h('title', null, 'Expand'), h('path', { d: 'm6 9 6 6 6-6' }));
 // Rows wrap, so no Button shrinks on a narrow page.
 const row = (key, ...children) => h('div', { key, style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 } }, ...children);
-const rows = ['md', 'sm', 'lg'].map((size) => row(size,
+const rows = ['md', 'xs', 'sm', 'lg'].map((size) => row(size,
   h(Button, { id: 'plain-' + size, variant: 'neutral', size }, icon(), 'Share'),
   h(Button, { id: 'narrow-' + size, variant: 'neutral', size, iconOnly: 'narrow', icon: icon() }, 'Share'),
   h(Button, { id: 'pending-' + size, variant: 'neutral', size, iconOnly: 'narrow', icon: icon(), pending: true }, 'Share'),
@@ -99,7 +99,7 @@ const measure = (locator) => locator.evaluate((node) => {
   };
 });
 
-const SIZES = { md: { box: 36, icon: 20 }, sm: { box: 32, icon: 16 }, lg: { box: 40, icon: 20 } };
+const SIZES = { md: { box: 36, icon: 20 }, xs: { box: 24, icon: 16 }, sm: { box: 32, icon: 16 }, lg: { box: 40, icon: 20 } };
 
 for (const engine of browserEngines()) {
   test(`Button and Menu.Trigger iconOnly="narrow" in ${engine}`, { timeout: 120_000 }, async (t) => {

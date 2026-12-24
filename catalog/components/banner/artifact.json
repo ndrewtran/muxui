@@ -23,6 +23,7 @@
     "message",
     "actions",
     "action",
+    "dismiss-action",
     "link",
     "dismiss"
   ],
@@ -48,11 +49,11 @@
       "strategy": "direct",
       "behavior": [
         "Banner is a section with the region role, or the alert role with alert. The children are the message, after the title, and the icon comes first.",
-        "Up to two actions render as small Buttons, the first filled and the second outlined, followed by the Link. A third action is an error.",
+        "Up to two actions render as small Buttons, the first filled and the second outlined, followed by the Link. A third action is an error. With dismissible and dismissControl button, a small outlined Button with the dismiss label as its text sits after the actions and before the Link, in place of the X; it is not one of the two actions.",
         "With placement inline, Banner is a div with the status role, the alert role or none, and no name. The icon sits on the first line, the title on a line of its own, and the message is a block that can hold paragraphs, lists and Links. The actions are any nodes under the text, such as Buttons, Links or a form that posts without script, in the page's colours; a neutral Button there is filled with the page's surface and raised by its shadow, so it shows on the Banner.",
-        "Inline is subtle and at the start only, with a 1px edge mixed from the tone and the container radius. A solid or striped emphasis, centring, a custom colour, a link, a label or alert on an inline Banner is an error.",
-        "The dismiss button shows with dismissible. Dismissal is controlled by dismissed or kept by Banner from defaultDismissed; pressing the button calls onDismiss, and a dismissed Banner renders nothing. Banner stores nothing and moves no focus: the application decides where focus goes and whether the dismissal is remembered.",
-        "Each tone sets a ground and a foreground. Subtle lays the tone's tint over the surface under the default text colour, and subtle neutral is the subtle surface itself, with no tint; solid fills with the tone and uses its foreground. Striped is a deep shade of the tone, the same in light and dark, with broad diagonal stripes a shade deeper and a light tint of the tone for its text. On a page Banner the action Buttons, the Link, the dismiss icon and the focus ring draw only those two colours, so they keep the message's contrast in every state.",
+        "Inline is subtle and at the start only, with a 1px edge mixed from the tone and the container radius. A solid or striped emphasis, centring, a custom colour, a link, a label, alert or dismissControl button on an inline Banner is an error.",
+        "The dismiss button shows with dismissible: an X at the end, or on a page Banner with dismissControl button, a Button among the actions. Dismissal is controlled by dismissed or kept by Banner from defaultDismissed; pressing the button calls onDismiss, and a dismissed Banner renders nothing. Banner stores nothing and moves no focus: the application decides where focus goes and whether the dismissal is remembered.",
+        "Each tone sets a ground and a foreground. Subtle lays the tone's tint over the surface under the default text colour, and subtle neutral is the subtle surface itself, with no tint; solid fills with the tone and uses its foreground. Striped is a deep shade of the tone, the same in light and dark, with broad diagonal stripes a shade deeper and a light tint of the tone for its text. On a page Banner the action Buttons, the Link, the dismiss icon and the focus ring draw only those two colours, so they keep the message's contrast in every state. The classes muxui-banner__action and muxui-banner__dismiss-action together draw the outlined dismiss look on any Button, or Link styled as a Button, inside a page Banner, wherever it stands, so an application can draw its own.",
         "A customColor of #rgb, #rrggbb or an opaque rgb() takes the place of the tone. Subtle tints the surface with it under the default text colour; solid fills with it, with white or black text, whichever contrasts more; striped takes its ground, stripes, text and icon from it, and draws as solid in a browser without relative colours. Any other value, including a translucent colour, falls back to the tone.",
         "Nothing on the Banner animates; under reduced motion its controls change state without a transition."
       ],

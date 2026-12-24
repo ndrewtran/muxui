@@ -250,6 +250,8 @@ test('class notes keep the part map\'s conditions: caller-supplied elements, com
   assert.match(row('input', 'root').note, /Input\.Root renders the wrapper as muxui-input__root/u);
   assert.match(row('input', 'input').note, /The control carries the family class itself/u);
   assert.match(row('menu', 'root').note, /Menu\.Root renders the wrapper as muxui-menu__root/u);
+  // A class an application may put on its own element says how.
+  assert.match(row('banner', 'dismiss-action').note, /An app may put it, with muxui-banner__action, on its own Button or Link styled as a Button anywhere in a page Banner/u);
   assert.equal(row('text-field', 'label').hook, '.muxui-text-field .muxui-field-label');
   assert.match(row('text-field', 'label').note, /^Anatomy label\. Shared field part, scoped by \.muxui-text-field\.$/u);
   assert.match(row('checkbox-group', 'label').note, /scoped by \.muxui-checkbox-group__field\./u);

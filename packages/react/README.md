@@ -1,5 +1,5 @@
 <!-- @generated-from: packages/react/src/generate.mjs -->
-<!-- @generated-content-sha256: sha256:2e42df69b4f1374ff578693c0a5ae43f205a1ea3b352cff45e610053a737bec1 -->
+<!-- @generated-content-sha256: sha256:4f36e1b4077ef9bcd7b75333b31ce59e9e00bd9fe9e0174e78c711b9add54f63 -->
 # @muxui/react
 
 The standalone Mux UI renderer for React.
@@ -180,7 +180,7 @@ Supporting runtime exports: `ToastProvider` and `useToast` are available alongsi
 | Autocomplete | experimental | . | .muxui-autocomplete | label, description, errorMessage, value, defaultValue, disabled, size, readOnly, required, invalid, name, items, placeholder |
 | Avatar | experimental | . | .muxui-avatar | size, colorKey |
 | Badge | experimental | . | .muxui-badge | tone, variant, icon, label |
-| Banner | experimental | . | .muxui-banner | placement, title, icon, tone, emphasis, customColor, align, actions, link, dismissible, dismissed, defaultDismissed, dismissLabel, label, alert, role |
+| Banner | experimental | . | .muxui-banner | placement, title, icon, tone, emphasis, customColor, align, actions, link, dismissible, dismissControl, dismissed, defaultDismissed, dismissLabel, label, alert, role |
 | Breadcrumbs | experimental | . | .muxui-breadcrumbs | items |
 | Button | experimental | . | .muxui-button | disabled, pending, showTextWhileLoading, variant, size, icon, trailingIcon, iconOnly |
 | ButtonGroup | experimental | . | .muxui-button-group | orientation, attached, disabled, role |
@@ -439,8 +439,8 @@ Public parts: `root`, `label`, `input`, `clear`, `description`, `error`.
 - ItemAction shows its label and an Enter key cap only while its Item is focused, and hides that Item's ItemMeta meanwhile.
 - The ItemAction label joins the focused option's accessible name; the key cap is hidden from assistive technology.
 - Backdrop scrim left unset paints the modal scrim only on a phone-width viewport (30rem or narrower); scrim true paints it at every width and scrim false at none. A transparent Backdrop still covers the window, so an outside press dismisses.
-- SearchField leads with a decorative search icon, as tall as the input's text, before its Input and ClearButton.
-- On a phone-width viewport the Popup is a full-width panel from the top of the visible viewport: it pads the top and side safe areas, follows the visible viewport as an on-screen keyboard scrolls it, ends above that viewport's foot, and its Input text is 16 px so iOS does not zoom it.
+- SearchField leads with a decorative search icon, as tall as the input's text, before its Input and ClearButton. That text is 16/24 on every screen and at every palette size, so iOS does not zoom it.
+- On a phone-width viewport the Popup is a full-width panel from the top of the visible viewport: it pads the top and side safe areas, follows the visible viewport as an on-screen keyboard scrolls it, and ends above that viewport's foot.
 - Popup translucent makes the popup a translucent, blurred surface.
 - The --muxui-command-palette-min-height custom property, unset by default, sets the palette's least height, so it keeps its height as results arrive or give way to Empty. Set it through Popup's style or className, which reach the dialog inside the popup, or on any ancestor. The visual viewport height still caps it.
 - Content autoFocusFirst focuses the first enabled item while the search input has focus: when the list mounts, each time the query changes, and as items arrive, leave or are disabled, until the arrow, Home, End, Page Up or Page Down keys move the focus to another item. The palette does not move the focus on hover; an application that does ends it the same way. Enter always activates the focused item.
@@ -607,7 +607,7 @@ Public parts: `root`, `label`, `icon`, `text`, `trailing-icon`.
 
 - Composes Mux Button; onActivate, refs, form attributes, and finite variants follow Button.
 - Renders caller-supplied icon children in a decorative wrapper.
-- Square sm, md, and lg sizes follow Mux minimum control heights; pending replaces the icon without changing geometry.
+- Square xs, sm, md, and lg sizes follow Mux minimum control heights; pending replaces the icon without changing geometry.
 - The pending spinner animates like Button's and stops under reduced motion; showTextWhileLoading is not part of this icon-only API.
 - The ref resolves to the native HTMLButtonElement; native pointer, pointer capture, auxiliary click, and context-menu handlers run on that host. Consumers may capture and release pointers without replacing onActivate.
 

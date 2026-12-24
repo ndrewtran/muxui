@@ -27,6 +27,7 @@ export default {
     notes: [
       'IconButton is a Button with a square size; the icon sits in the label frame, which carries the Icon colour and Icon size modes as in the library.',
       'The icon itself is a Foundations helper in the library, which the generator does not plan yet; the icon frame is drawn empty.',
+      'React leads: the xs size is new, so Size leaves it out until the sync job draws it (#627).',
     ],
   }],
 };

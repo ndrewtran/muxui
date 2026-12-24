@@ -4,10 +4,12 @@ id: muxui:guide:control-sizing-usage
 
 # Interactive control sizing
 
-Mux UI has exactly three shared interactive-control targets:
+Mux UI has three shared interactive-control targets, and a smaller one for
+Button and IconButton:
 
 | Size | Target |
 | --- | --- |
+| `xs` | `1.5rem` / `24px` (Button and IconButton only) |
 | `sm` | `2rem` / `32px` |
 | `md` | `2.25rem` / `36px` (default) |
 | `lg` | `2.5rem` / `40px` |
@@ -17,6 +19,15 @@ buttons, text fields, selects, autocomplete, date and time controls, checkbox,
 radio and switch rows, collection options, tabs, tree rows, and toolbar
 actions. Fields are measured from the control surface only; labels, help text,
 and errors are outside the target.
+
+`xs` is for dense rows of secondary actions, not for a main action. ColorModeToggle
+and `Menu.Trigger` take it too, since they are drawn as those buttons, and so
+does a Link styled as a Button, with Button's class and size attribute. Put the
+Link's text in a `muxui-button__label` span, as Button does, so that a
+one-character Link is still 24px wide. 24px is the minimum target size in WCAG
+2.2 AA (2.5.8). Leave at least 4px between neighbours, because the focus ring
+reaches 4px past the button. ToggleButton, fields and choice controls have no
+`xs` size.
 
 Use `min-block-size`, coordinated typography, padding, and icons. Text-bearing
 controls may grow when text is enlarged, including at 200% zoom. Icon-only
@@ -47,7 +58,8 @@ not automatically to a component's surrounding container.
 
 | Coverage | Families |
 | --- | --- |
-| Public `sm`/`md`/`lg` size API | Autocomplete, Button, Checkbox, CheckboxGroup, CheckboxField, ColorField, ColorModeToggle, ComboBox, CommandPalette, DateField, DatePicker, DateRangePicker, IconButton, Input, InputTags, MultiSelect, NumberField, PaymentInput, RadioField, RadioGroup, SearchField, Select, SelectNative, Switch, SwitchField, Tabs, TagSelect, TextField, TimeField, ToggleButton, ToggleButtonGroup |
+| Public `xs`/`sm`/`md`/`lg` size API | Button, ColorModeToggle, IconButton |
+| Public `sm`/`md`/`lg` size API | Autocomplete, Checkbox, CheckboxGroup, CheckboxField, ColorField, ComboBox, CommandPalette, DateField, DatePicker, DateRangePicker, Input, InputTags, MultiSelect, NumberField, PaymentInput, RadioField, RadioGroup, SearchField, Select, SelectNative, Switch, SwitchField, Tabs, TagSelect, TextField, TimeField, ToggleButton, ToggleButtonGroup |
 | Default `md` target on an actionable part; no public size axis | ButtonGroup, ColorModePicker, Disclosure, DisclosureGroup, FileTrigger, GridList, HeaderNav, ListBox, Menu, Table, TagGroup, TextEditor, TokenField, Toolbar, Tree |
 | Content-driven root with sized interactive parts | Activity, AlertDialog, Calendar, CodeBlock, DataDiff, Dialog, DropZone, Lightbox, Message, Popover, PreviewTrigger, PromptComposer, RangeCalendar, Sidebar, Toast, Tooltip |
 | Specialized geometry; retain dedicated track, swatch, canvas, or handle sizing | ColorArea, ColorPicker, ColorSlider, ColorSwatch, ColorSwatchPicker, ColorWheel, Slider, ThemePicker |
@@ -63,5 +75,6 @@ per-action exceptions and are not combined to claim target-size compliance.
 Activity, CodeBlock, DataDiff, Message, and PromptComposer have no size prop. Their buttons, DataDiff's selection checkboxes, and PromptComposer's input use the small (`sm`) target, and their roots and content stay content-driven. SelectNative takes the shared targets through its `size` prop; a number there passes to the native select's `size` attribute instead. An Avatar is not an interactive target: `sm`, `md` and `lg` read the shared size roles for its diameter, and any other size is a length of its own. Image has no size axis and no interactive part. Text's `size` prop selects a typography step, not a control target.
 
 `semantic.control.size-md` owns the default `md` target; `size-sm` and
-`size-lg` remain independent shared roles. `component.button.min-height`
+`size-lg` remain independent shared roles, and `size-xs` is Button's and
+IconButton's alone. `component.button.min-height`
 defaults to `size-md` and remains the Button-specific customization point.

@@ -1220,6 +1220,39 @@
   --muxui-button-shadow: none;
 }
 
+/* The 24px size. A Toolbar's compact rules would set its direct Buttons to the md height and text, so the recipe names
+   them too and clears their block padding. */
+.muxui-button[data-muxui-size='xs'],
+.muxui-toolbar > .muxui-button[data-muxui-size='xs'],
+.muxui-toolbar > :where(.muxui-menu__root) > .muxui-button[data-muxui-size='xs'] {
+  font-size: var(--muxui-semantic-typography-label-xs-font-size);
+  line-height: var(--muxui-semantic-typography-label-xs-line-height);
+  padding-block: 0;
+  padding-inline: var(--muxui-semantic-layout-inset-tiny);
+  --muxui-button-icon-size: 1rem;
+  min-block-size: var(--muxui-control-size-xs);
+  /* 6px, off the 4px grid on purpose. */
+  gap: calc(1.5 * var(--muxui-semantic-layout-tight-gap));
+}
+
+/* Apart from the recipe, so a Toolbar keeps its own corners. */
+.muxui-button[data-muxui-size='xs'] {
+  border-radius: var(--muxui-semantic-shape-option-radius);
+}
+
+/* A one-character label would leave the Button narrower than 24px. The label takes the minimum, not the Button, which
+   would then shrink below its label in a crowded row. */
+.muxui-button[data-muxui-size='xs'] > .muxui-button__label {
+  justify-content: center;
+  min-inline-size: calc(var(--muxui-control-size-xs) - 2 * var(--muxui-semantic-layout-inset-tiny));
+}
+
+/* Menu.Root is an inline block, whose line of text is taller than a 24px trigger. */
+.muxui-menu__root:has(> .muxui-button[data-muxui-size='xs']) {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
 .muxui-button[data-muxui-size='sm'] {
   font-size: var(--muxui-semantic-typography-label-s-font-size);
   line-height: var(--muxui-semantic-typography-label-s-line-height);
@@ -1251,6 +1284,10 @@
    attribute keeps these above the size recipes. */
 .muxui-button[data-muxui-icon-only][data-muxui-size] {
   --muxui-button-square-size: var(--muxui-component-button-min-height, var(--muxui-control-size-md));
+}
+
+.muxui-button[data-muxui-icon-only][data-muxui-size='xs'] {
+  --muxui-button-square-size: var(--muxui-control-size-xs);
 }
 
 .muxui-button[data-muxui-icon-only][data-muxui-size='sm'] {

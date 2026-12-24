@@ -61,7 +61,7 @@
               "name": "dismissLabel",
               "optional": true,
               "type": "string",
-              "doc": "The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice)."
+              "doc": "The dismiss button's accessible name, which is also its text with dismissControl button. Defaults to the `bannerDismiss` label (Dismiss notice)."
             }
           ],
           "ref": { "type": "HTMLElement" },
@@ -79,6 +79,7 @@
                 "actions",
                 "link",
                 "dismissible",
+                "dismissControl",
                 "dismissed",
                 "defaultDismissed",
                 "onDismiss",
@@ -121,6 +122,14 @@
                   "type": "BannerLink",
                   "refs": ["banner#BannerLink"],
                   "doc": "A Link after the actions. Page only: inline, put a Link in the actions or the message."
+                },
+                {
+                  "name": "dismissControl",
+                  "optional": true,
+                  "type": "BannerDismissControl",
+                  "values": ["icon", "button"],
+                  "refs": ["banner#BannerDismissControl"],
+                  "doc": "How a dismissible Banner shows its dismissal: icon, an X at the end, or button, an outlined Button with the dismiss label as\nits text, after the actions and before the link. It is not one of the two actions. Page only: inline, put a Button in the\nactions."
                 },
                 {
                   "name": "label",
@@ -181,6 +190,7 @@
                 { "name": "actions", "optional": true, "type": "React.ReactNode" },
                 { "name": "customColor", "optional": true, "never": true, "type": "never" },
                 { "name": "link", "optional": true, "never": true, "type": "never" },
+                { "name": "dismissControl", "optional": true, "never": true, "type": "never" },
                 { "name": "label", "optional": true, "never": true, "type": "never" },
                 { "name": "alert", "optional": true, "never": true, "type": "never" }
               ]
@@ -218,6 +228,17 @@
       "values": ["start", "center"]
     },
     {
+      "id": "banner#BannerDismissControl",
+      "name": "BannerDismissControl",
+      "module": "banner",
+      "public": [
+        { "entry": ".", "name": "BannerDismissControl" }
+      ],
+      "owner": "banner",
+      "text": "type BannerDismissControl = 'icon' | 'button';",
+      "values": ["icon", "button"]
+    },
+    {
       "id": "banner#BannerEmphasis",
       "name": "BannerEmphasis",
       "module": "banner",
@@ -243,7 +264,7 @@
         { "entry": ".", "name": "BannerInlineProps" }
       ],
       "owner": "banner",
-      "text": "type BannerInlineProps = BannerSharedProps & Pick<BannerOwnProps, 'role'> & {\n  placement: 'inline';\n  emphasis?: 'subtle';\n  align?: 'start';\n  actions?: React.ReactNode;\n  customColor?: never;\n  link?: never;\n  label?: never;\n  alert?: never;\n};",
+      "text": "type BannerInlineProps = BannerSharedProps & Pick<BannerOwnProps, 'role'> & {\n  placement: 'inline';\n  emphasis?: 'subtle';\n  align?: 'start';\n  actions?: React.ReactNode;\n  customColor?: never;\n  link?: never;\n  dismissControl?: never;\n  label?: never;\n  alert?: never;\n};",
       "refs": ["banner#BannerSharedProps", "banner#BannerOwnProps"]
     },
     {
@@ -264,7 +285,7 @@
       "id": "banner#BannerOwnProps",
       "name": "BannerOwnProps",
       "module": "banner",
-      "text": "type BannerOwnProps = {\n  placement?: BannerPlacement;\n  title?: React.ReactNode;\n  icon?: React.ReactNode;\n  tone?: BannerTone;\n  emphasis?: BannerEmphasis;\n  customColor?: string;\n  align?: BannerAlign;\n  actions?: readonly BannerAction[] | React.ReactNode;\n  link?: BannerLink;\n  dismissible?: boolean;\n  dismissed?: boolean;\n  defaultDismissed?: boolean;\n  onDismiss?: () => void;\n  dismissLabel?: string;\n  label?: string;\n  alert?: boolean;\n  role?: BannerRole;\n};",
+      "text": "type BannerOwnProps = {\n  placement?: BannerPlacement;\n  title?: React.ReactNode;\n  icon?: React.ReactNode;\n  tone?: BannerTone;\n  emphasis?: BannerEmphasis;\n  customColor?: string;\n  align?: BannerAlign;\n  actions?: readonly BannerAction[] | React.ReactNode;\n  link?: BannerLink;\n  dismissible?: boolean;\n  dismissControl?: BannerDismissControl;\n  dismissed?: boolean;\n  defaultDismissed?: boolean;\n  onDismiss?: () => void;\n  dismissLabel?: string;\n  label?: string;\n  alert?: boolean;\n  role?: BannerRole;\n};",
       "members": [
         {
           "name": "placement",
@@ -337,6 +358,14 @@
           "doc": "Shows the dismiss button."
         },
         {
+          "name": "dismissControl",
+          "optional": true,
+          "type": "BannerDismissControl",
+          "values": ["icon", "button"],
+          "refs": ["banner#BannerDismissControl"],
+          "doc": "How a dismissible Banner shows its dismissal: icon, an X at the end, or button, an outlined Button with the dismiss label as\nits text, after the actions and before the link. It is not one of the two actions. Page only: inline, put a Button in the\nactions."
+        },
+        {
           "name": "dismissed",
           "optional": true,
           "type": "boolean",
@@ -358,7 +387,7 @@
           "name": "dismissLabel",
           "optional": true,
           "type": "string",
-          "doc": "The dismiss button's accessible name. Defaults to the `bannerDismiss` label (Dismiss notice)."
+          "doc": "The dismiss button's accessible name, which is also its text with dismissControl button. Defaults to the `bannerDismiss` label (Dismiss notice)."
         },
         {
           "name": "label",
@@ -388,6 +417,7 @@
         "banner#BannerAlign",
         "banner#BannerAction",
         "banner#BannerLink",
+        "banner#BannerDismissControl",
         "banner#BannerRole"
       ]
     },
@@ -399,7 +429,7 @@
         { "entry": ".", "name": "BannerPageProps" }
       ],
       "owner": "banner",
-      "text": "type BannerPageProps = BannerSharedProps & Pick<BannerOwnProps, 'emphasis' | 'customColor' | 'align' | 'link' | 'label' | 'alert'> & {\n  placement?: 'page';\n  actions?: readonly BannerAction[];\n  role?: never;\n};",
+      "text": "type BannerPageProps = BannerSharedProps & Pick<BannerOwnProps, 'emphasis' | 'customColor' | 'align' | 'link' | 'dismissControl' | 'label' | 'alert'> & {\n  placement?: 'page';\n  actions?: readonly BannerAction[];\n  role?: never;\n};",
       "refs": ["banner#BannerSharedProps", "banner#BannerOwnProps", "banner#BannerAction"]
     },
     {
