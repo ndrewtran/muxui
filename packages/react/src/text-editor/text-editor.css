@@ -454,6 +454,12 @@
     color var(--muxui-semantic-motion-interaction-transition-duration) var(--muxui-semantic-motion-interaction-transition-easing);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .muxui-text-editor__select {
+    transition: none;
+  }
+}
+
 .muxui-text-editor__select:hover {
   border-color: var(--muxui-semantic-color-neutral-70);
   color: var(--muxui-semantic-color-neutral-90);

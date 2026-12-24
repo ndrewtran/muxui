@@ -96,7 +96,7 @@
   /* 27.5rem of content where there is room; in a narrow window the viewport inset on each side, padding and border
      counted. The box is named, so a page that sets box-sizing on everything gets the same sizes. */
   box-sizing: border-box;
-  width: min(100vw - 2 * var(--muxui-semantic-layout-viewport-inset), 27.5rem + 2 * var(--muxui-semantic-layout-inset-large) + 2px);
+  width: min(calc(100vw - 2 * var(--muxui-semantic-layout-viewport-inset)), calc(27.5rem + 2 * var(--muxui-semantic-layout-inset-large) + 2px));
   background-color: var(--muxui-semantic-color-neutral-10);
   border: 1px solid var(--muxui-semantic-color-neutral-20);
   border-radius: var(--muxui-semantic-shape-overlay-radius);
