@@ -356,6 +356,69 @@
           "ref": null
         },
         {
+          "member": "NavTile",
+          "form": "ComponentType",
+          "members": [
+            { "name": "href", "type": "string", "doc": "The destination." },
+            {
+              "name": "title",
+              "type": "string",
+              "doc": "The tile's name, up to three lines. Folded, it is the tooltip, and its first character stands in for a missing picture."
+            },
+            {
+              "name": "description",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A line under the title, up to two lines long."
+            },
+            {
+              "name": "meta",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A small last line, such as a count or a date, cut at one line."
+            },
+            {
+              "name": "picture",
+              "optional": true,
+              "type": "React.ReactNode",
+              "doc": "A decorative picture, such as an image: one node, which the tile stretches to its own box and crops to fill it. It is\nhidden from assistive technology, because the words name the tile. Folded, it stands for the tile."
+            },
+            {
+              "name": "color",
+              "optional": true,
+              "type": "string",
+              "doc": "An opaque colour, as #rgb, #rrggbb or rgb(). `edge` washes the page's background with it under the ordinary text;\n`solid` and `cover` fill with it under white or black text, whichever contrasts more. A colour that cannot be read\nor is not opaque draws the tile without one, in neutral."
+            },
+            {
+              "name": "variant",
+              "optional": true,
+              "type": "SidebarNavTileVariant",
+              "values": ["edge", "solid", "cover"],
+              "refs": ["sidebar#SidebarNavTileVariant"],
+              "doc": "How the tile is drawn. `cover` without a picture is drawn as `solid`."
+            },
+            {
+              "name": "current",
+              "optional": true,
+              "type": "boolean",
+              "doc": "Marks the tile's page with `aria-current=\"page\"` and a line inside the tile."
+            },
+            {
+              "name": "external",
+              "optional": true,
+              "type": "boolean",
+              "doc": "Marks the link as leaving the application, with an icon that says so."
+            },
+            {
+              "name": "className",
+              "optional": true,
+              "type": "string",
+              "doc": "A class for the tile's list element."
+            }
+          ],
+          "ref": null
+        },
+        {
           "member": "NavButton",
           "form": "forwardRef",
           "members": [
@@ -1110,6 +1173,93 @@
       "owner": "sidebar",
       "text": "type SidebarNavListProps = PartProps<HTMLUListElement> & SidebarNavListOwnProps;",
       "refs": ["part-utils#PartProps", "sidebar#SidebarNavListOwnProps"]
+    },
+    {
+      "id": "sidebar#SidebarNavTileOwnProps",
+      "name": "SidebarNavTileOwnProps",
+      "module": "sidebar",
+      "text": "type SidebarNavTileOwnProps = {\n  href: string;\n  title: string;\n  description?: React.ReactNode;\n  meta?: React.ReactNode;\n  picture?: React.ReactNode;\n  color?: string;\n  variant?: SidebarNavTileVariant;\n  current?: boolean;\n  external?: boolean;\n  className?: string;\n};",
+      "members": [
+        { "name": "href", "type": "string", "doc": "The destination." },
+        {
+          "name": "title",
+          "type": "string",
+          "doc": "The tile's name, up to three lines. Folded, it is the tooltip, and its first character stands in for a missing picture."
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A line under the title, up to two lines long."
+        },
+        {
+          "name": "meta",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A small last line, such as a count or a date, cut at one line."
+        },
+        {
+          "name": "picture",
+          "optional": true,
+          "type": "React.ReactNode",
+          "doc": "A decorative picture, such as an image: one node, which the tile stretches to its own box and crops to fill it. It is\nhidden from assistive technology, because the words name the tile. Folded, it stands for the tile."
+        },
+        {
+          "name": "color",
+          "optional": true,
+          "type": "string",
+          "doc": "An opaque colour, as #rgb, #rrggbb or rgb(). `edge` washes the page's background with it under the ordinary text;\n`solid` and `cover` fill with it under white or black text, whichever contrasts more. A colour that cannot be read\nor is not opaque draws the tile without one, in neutral."
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "SidebarNavTileVariant",
+          "values": ["edge", "solid", "cover"],
+          "refs": ["sidebar#SidebarNavTileVariant"],
+          "doc": "How the tile is drawn. `cover` without a picture is drawn as `solid`."
+        },
+        {
+          "name": "current",
+          "optional": true,
+          "type": "boolean",
+          "doc": "Marks the tile's page with `aria-current=\"page\"` and a line inside the tile."
+        },
+        {
+          "name": "external",
+          "optional": true,
+          "type": "boolean",
+          "doc": "Marks the link as leaving the application, with an icon that says so."
+        },
+        {
+          "name": "className",
+          "optional": true,
+          "type": "string",
+          "doc": "A class for the tile's list element."
+        }
+      ],
+      "refs": ["sidebar#SidebarNavTileVariant"]
+    },
+    {
+      "id": "sidebar#SidebarNavTileProps",
+      "name": "SidebarNavTileProps",
+      "module": "sidebar",
+      "public": [
+        { "entry": ".", "name": "SidebarNavTileProps" }
+      ],
+      "owner": "sidebar",
+      "text": "type SidebarNavTileProps = SidebarNavTileOwnProps;",
+      "refs": ["sidebar#SidebarNavTileOwnProps"]
+    },
+    {
+      "id": "sidebar#SidebarNavTileVariant",
+      "name": "SidebarNavTileVariant",
+      "module": "sidebar",
+      "public": [
+        { "entry": ".", "name": "SidebarNavTileVariant" }
+      ],
+      "owner": "sidebar",
+      "text": "type SidebarNavTileVariant = 'edge' | 'solid' | 'cover';",
+      "values": ["edge", "solid", "cover"]
     },
     {
       "id": "sidebar#SidebarOwnProps",
