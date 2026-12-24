@@ -69,17 +69,18 @@ const COLORS = ['#ffffff', '#000000', '#777777', '#ff0000', undefined];
 const contrast = (variant) => COLORS.flatMap((color) => [undefined, '#ffffff', '#000000'].map((under) => tile(variant, { ...USUAL, color, picture: under && plain(under) }, [variant, color ?? 'none', under ?? 'none'].join(' ').replaceAll('#', ''))));
 
 // A folding rail: each variant between rows, then a tile with neither a picture nor a colour and the current page's, which leaves the site, and a last row whose place shows every height above it.
+// window.__swap(true) changes what stands beside some tiles' words: edge loses its picture, cover gains an external icon, and the plain tile gains both.
 function Fold() {
-  const [variant, setVariant] = React.useState(params.get('variant') ?? 'all');
-  window.__setVariant = setVariant;
-  const shown = variant === 'all' ? VARIANTS : [variant];
+  const [swapped, setSwapped] = React.useState(false);
+  window.__swap = setSwapped;
+  const swaps = swapped ? { edge: { picture: undefined }, cover: { external: true }, neutral: { picture: image(PICTURES.lantern), external: true } } : {};
   return h(Sidebar.Provider, { pictures: true, defaultCollapsed: params.has('folded') },
     h('div', { className: 'shell' },
       h(Sidebar.Root, { 'aria-label': 'Workspace', density, style: { '--width': params.get('width') ?? undefined, '--muxui-component-sidebar-open-size': params.get('open') ?? undefined }, className: params.has('width') ? 'sized' : undefined },
         h(Sidebar.NavList, { 'aria-label': 'Pages' },
           h(Sidebar.NavItem, { href: '#home', icon: Icon }, 'Home'),
-          ...shown.flatMap((each, index) => [tile(each, { ...USUAL, ...LONG }, each), row(ROWS[index])]),
-          tile('solid', { title: 'Plain tile', description: 'Neutral ground' }, 'neutral'),
+          ...VARIANTS.flatMap((each, index) => [tile(each, { ...USUAL, ...LONG, ...swaps[each] }, each), row(ROWS[index])]),
+          tile('solid', { title: 'Plain tile', description: 'Neutral ground', ...swaps.neutral }, 'neutral'),
           tile('edge', { ...SWAP, picture: undefined, current: true, external: true }, 'bare'),
           h(Sidebar.NavItem, { href: '#last', icon: Icon }, 'Last'))),
       h('main', null, h(Sidebar.Toggle))));

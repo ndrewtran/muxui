@@ -307,14 +307,14 @@ function sidebarLabelText(node: ReactNode): string {
   if (Array.isArray(node)) return node.map(sidebarLabelText).join('');
   return React.isValidElement<{ children?: ReactNode }>(node) ? sidebarLabelText(node.props.children) : '';
 }
-/** Names a folded icon with a Mux Tooltip; outside a Provider it returns the trigger untouched. */
-function SidebarRailTooltip({ label, children }: { label: ReactNode; children: ReactElement }) {
+/** Names a folded icon with a Mux Tooltip, unless `disabled`; outside a Provider it returns the trigger untouched. */
+function SidebarRailTooltip({ label, disabled = false, children }: { label: ReactNode; disabled?: boolean; children: ReactElement }) {
   const sidebar = React.useContext(SidebarContext);
   if (!sidebar || label === undefined || label === null || label === '') return children;
   // Native hosts join the tooltip trigger through Focusable; React Aria links already consume it.
   const trigger = typeof children.type === 'string' ? h(AriaFocusable, null, children) : children;
   // The checks above leave content that renders something, which the Tooltip's own type cannot see.
-  return h(Tooltip, { content: label as Exclude<ReactNode, null | undefined | boolean>, trigger, placement: 'end', offset: 8, disabled: !sidebar.collapsed });
+  return h(Tooltip, { content: label as Exclude<ReactNode, null | undefined | boolean>, trigger, placement: 'end', offset: 8, disabled: disabled || !sidebar.collapsed });
 }
 /** The visible header of the outermost nav group around `node`: where focus goes when folding hides the nested link it was on. */
 function sidebarGroupHeader(node: Element) {
@@ -416,14 +416,17 @@ const SidebarNavTile = function SidebarNavTile({ href, title, description, meta,
   const words = React.useRef<HTMLSpanElement>(null);
   // Folding and unfolding, the words keep the lines they have when open while the edge crops them, so they need their open
   // width. A cleanup runs before Root's attribute changes, so this reads it while Root is still open; a tile that starts
-  // folded takes the stylesheet's, from the default open size.
+  // folded takes the stylesheet's, from the default open size. What the picture and the external icon take is added back, and
+  // the stylesheet takes off what they take by then, since either can change while the rail is folded.
   useIsomorphicLayoutEffect(() => {
     if (collapsed) return undefined;
-    const element = words.current as HTMLSpanElement;
     return () => {
-      const { width } = getComputedStyle(element);
+      const element = words.current;
+      if (!element) return;
+      const style = getComputedStyle(element);
+      const [start, end] = ['start', 'end'].map((side) => style.getPropertyValue(`--muxui-component-sidebar-tile-words-${side}`));
       // A column the page has hidden has no width to read.
-      element.style.setProperty('--muxui-component-sidebar-tile-words', width === 'auto' ? '' : width);
+      element.style.setProperty('--muxui-component-sidebar-tile-room', style.width === 'auto' ? '' : `calc(${style.width} + ${start} + ${end})`);
     };
   }, [collapsed]);
   const hasPicture = renders(picture);
@@ -455,7 +458,8 @@ const SidebarNavTile = function SidebarNavTile({ href, title, description, meta,
     style: colors,
     // Without a picture there is nothing to cover.
     'data-muxui-variant': variant === 'cover' && !hasPicture ? 'solid' : variant,
-  }, h(SidebarRailTooltip, { label: name, children: link }));
+    // A blank title has no tooltip, but keeps its place in the tree, so the link stays mounted as the title comes and goes.
+  }, h(SidebarRailTooltip, { label: name || '•', disabled: name === '', children: link }));
 };
 
 const SidebarProvider = function SidebarProvider({ collapsed, defaultCollapsed = false, onCollapsedChange, shortcut, pictures = false, children }: SidebarProviderProps) {

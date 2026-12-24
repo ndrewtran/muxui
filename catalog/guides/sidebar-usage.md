@@ -32,7 +32,7 @@ This is a teaching preference, not a limit. Sidebar supports groups of any depth
 - `edge` is the default `variant` and the quietest: the picture runs down the start edge beside a light wash of the colour. `solid` fills the tile with the colour, for a stronger call. `cover` fills it with the picture, for when the picture is the reason to look.
 - Use one variant in a sidebar. Several in one column compete, and none of them stands out.
 - Give `color` any opaque hex or rgb() colour, even one a person picks. Mux UI works out readable text from it, so there is no text colour to choose. A value it cannot read, or one that is not opaque, is ignored: the tile is neutral, or a `cover` puts its words on black.
-- Pass one image, or a node that fills its box, as the `picture`. It is cropped to a tall strip in `edge`, a circle in `solid`, and the whole tile in `cover`, where the words sit over its lower half. Folded, it is a 32px square, or a circle in `solid`. Choose one with its subject in the middle that still reads when small, and no words in it.
+- Pass one image, or a node that fills its box, as the `picture`. It is cropped to a tall strip in `edge`, a circle in `solid`, and the whole tile in `cover`, where the words sit over its lower half. Folded, it is a 32px square, or 24px in a `compact` sidebar, and a circle in `solid`. Choose one with its subject in the middle that still reads when small, and no words in it.
 - The picture is decorative and hidden from assistive technology, so say anything it adds in the words. Without a picture, a folded tile shows the first character of its title on the colour.
 - The Sidebar tiles example shows the three variants with the same content.
 

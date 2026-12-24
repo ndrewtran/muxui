@@ -448,6 +448,25 @@ test('a NavTile renders its words in order, its variant and the colours worked o
   assert.deepEqual([{}, { title: ' ' }, { picture }].map((props) => tile(props, {}).querySelector('.muxui-sidebar__nav-mark')?.textContent), ['L', '\u2022', undefined]);
 });
 
+test('a NavTile link stays mounted and focused as its title goes blank and comes back', async () => {
+  let setTitle;
+  function Titled() {
+    const [title, set] = React.useState('Lantern walk');
+    setTitle = set;
+    return h(Sidebar.Provider, null, nav(h(Sidebar.NavTile, { href: '/walk', title })));
+  }
+  await withDom(h(Titled), async (document) => {
+    const link = document.querySelector('a');
+    await act(async () => link.focus());
+    for (const title of ['', 'Lantern walk']) {
+      await act(async () => setTitle(title));
+      // Compared as booleans: a failure would otherwise print the whole document.
+      assert.ok(document.querySelector('a') === link, `the same link with the title ${JSON.stringify(title)}`);
+      assert.ok(document.activeElement === link, 'focus stays on it');
+    }
+  });
+});
+
 test('Provider pictures marks Root and the drawer, and is off by default', async () => {
   const tree = (props) => h(Sidebar.Provider, props, nav(h(Sidebar.NavItem, { href: '/a' }, 'A')), h(Sidebar.MobileTrigger, null, h(Sidebar.NavItem, { href: '/a' }, 'A')));
   for (const [props, marked] of [[{ pictures: true }, true], [{}, false]]) {

@@ -195,10 +195,12 @@ for (const engine of browserEngines()) {
             highlight: getComputedStyle(highlight).color,
             outlines: [...document.querySelectorAll('.muxui-sidebar__nav-tile-link')].map((link) => getComputedStyle(link, '::after').outlineWidth),
             current: getComputedStyle(document.querySelector('a[href="#bare"]'), '::before').backgroundColor,
+            line: getComputedStyle(document.querySelector('a[href="#bare"]'), '::after').boxShadow,
           };
         });
         assert.ok(system.outlines.every((width) => width === '1px'), `an outline on every tile (${system.outlines})`);
         assert.equal(system.current, system.highlight, 'the current tile stands on Highlight');
+        assert.equal(system.line, 'none', 'and draws no line inside it');
         await forced.context().close();
         // The external icon of a cover stands on the words' ground, not on the picture.
         const icon = await open('view=parts', { forcedColors: 'active', reducedMotion: 'reduce' });
@@ -352,6 +354,20 @@ for (const engine of browserEngines()) {
         for (const variant of ['edge', 'solid', 'cover', 'bare']) assert.deepEqual([first[variant].words.width, first[variant].words.height], [last[variant].words.width, last[variant].words.height], `${variant} unfolds with its open lines at the size Root sets`);
         assert.equal(last.edge.width, 280, 'the open size sets the width');
         await resized.context().close();
+
+        // What stands beside the words can change while the rail is folded, both ways: they unfold with the lines they end with.
+        const changing = await open('view=fold');
+        for (const swapped of [true, false]) {
+          await changing.evaluate(holdFold, { fold: true, finish: true });
+          await changing.evaluate(async (next) => { window.__swap(next); await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }); }, swapped);
+          await changing.evaluate(holdFold, { fold: false, at: 0.05 });
+          const early = await changing.evaluate(readTiles, 'aside');
+          await changing.evaluate(holdFold, { fold: false, finish: true });
+          const late = await changing.evaluate(readTiles, 'aside');
+          assert.deepEqual([late.edge.words.width, late.cover.words.width, late.neutral.words.width], swapped ? [192, 168, 116] : [128, 192, 192], 'the words have the room that is left');
+          for (const name of ['edge', 'solid', 'cover', 'neutral']) assert.deepEqual([early[name].words.width, early[name].words.height], [late[name].words.width, late[name].words.height], `${name} ${swapped ? 'changed' : 'changed back'} while folded`);
+        }
+        await changing.context().close();
       } else t.diagnostic(`${engine} has no discrete transitions, so the fold's middle is not held`);
       await tab.context().close();
 
@@ -369,6 +385,15 @@ for (const engine of browserEngines()) {
       for (const [query, picture, row] of [['view=fold&folded=1&dir=rtl', 32, 40], ['view=fold&folded=1&density=compact', 24, 32]]) {
         const rail = await open(query);
         await railOf(rail, picture, row);
+        // Compact rows touch, and the current tile under this one has a fill: a focused tile's ring shows whole over it.
+        if (query.includes('compact')) {
+          await rail.keyboard.press('Escape');
+          await rail.locator('a[href="#neutral"]').focus();
+          const { x, y, width, height } = await rail.locator('a[href="#neutral"]').boundingBox();
+          const ring = async (top) => (await rail.evaluate(readPixels, (await rail.screenshot({ clip: { x: x + width / 2, y: top, width: 1, height: 1 } })).toString('base64')))[0].join();
+          assert.equal(await ring(y + height + 2), await ring(y - 3), 'the ring under the tile is the ring over it');
+          assert.notEqual(await ring(y + height + 2), await ring(y + height + 6), 'and not the fill of the tile below');
+        }
         await rail.context().close();
       }
     });
