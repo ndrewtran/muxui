@@ -1240,6 +1240,14 @@
 }
 
 /* A row of hints, each a label beside its Shortcut. */
+/* Menu's line between sections. The palette's column would otherwise shrink it to a dot. */
+.muxui-command-palette__separator {
+  flex: none;
+  margin: calc(2 * var(--muxui-semantic-layout-tight-gap)) 0;
+  border: 0;
+  border-block-start: 1px solid var(--muxui-semantic-border-strong);
+}
+
 .muxui-command-palette__footer {
   display: flex;
   flex-wrap: wrap;
@@ -4443,7 +4451,7 @@ details[open] > summary .muxui-sidebar__nav-chevron,
 
 /* Unfolding, that width stays until the sidebar is open. */
 .muxui-sidebar[data-muxui-foldable]:not([data-muxui-collapsed]) .muxui-sidebar__nav-tile-words {
-  transition: inline-size 0s var(--muxui-component-sidebar-fold-transition-duration);
+  transition: inline-size 0s var(--muxui-component-sidebar-fold-transition-easing) var(--muxui-component-sidebar-fold-transition-duration);
   transition-behavior: allow-discrete;
 }
 

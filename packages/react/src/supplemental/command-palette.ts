@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ButtonHTMLAttributes, ChangeEvent, ContextType, ForwardRefExoticComponent, HTMLAttributes, InputHTMLAttributes, ReactElement, ReactNode, RefAttributes, RefObject } from 'react';
 import { mergeRefs } from 'react-aria/mergeRefs';
-import { Autocomplete as AriaAutocomplete, AutocompleteStateContext as AriaAutocompleteStateContext, Collection as AriaCollection, Dialog as AriaDialog, FieldInputContext as AriaFieldInputContext, Header as AriaHeader, Heading as AriaHeading, InputContext as AriaInputContext, ListBoxSection as AriaListBoxSection, useFilter, useLocale } from 'react-aria-components';
+import { Autocomplete as AriaAutocomplete, AutocompleteStateContext as AriaAutocompleteStateContext, Collection as AriaCollection, Dialog as AriaDialog, FieldInputContext as AriaFieldInputContext, Header as AriaHeader, Heading as AriaHeading, InputContext as AriaInputContext, ListBoxSection as AriaListBoxSection, ListStateContext as AriaListStateContext, Separator as AriaSeparator, useFilter, useLocale } from 'react-aria-components';
 import { AriaButton, AriaInput, AriaListBox, AriaListBoxItem, AriaSearchField } from '../substrate.ts';
 import type {
   ButtonProps as AriaButtonProps,
@@ -562,7 +562,33 @@ const CommandPaletteItem = /*#__PURE__*/ React.forwardRef<HTMLDivElement, Comman
   const shouldClose = closeOnSelect === undefined || closeOnSelect === null ? defaultClose : closeOnSelect;
   return h(AriaListBoxItem, { ...(props as AriaListBoxItemProps), ref, id, textValue: title === undefined || title === null ? textValue : title, href, target, isDisabled: disabled, onAction: () => { onActivate?.({ id }); if (shouldClose) setOpen(false); }, className: cx('muxui-command-palette__item', className) }, children ?? h('div', { className: 'muxui-command-palette__item-content' }, title && h('span', { className: 'muxui-command-palette__item-title' }, title), description && h('span', { className: 'muxui-command-palette__item-description' }, description)));
 });
-const CommandPaletteSeparator = /*#__PURE__*/ React.forwardRef<HTMLHRElement, CommandPaletteSeparatorProps>(function CommandPaletteSeparator(props, ref) { return nativePart('hr', 'muxui-command-palette__separator', props, ref); });
+type ListCollection = ListState['collection'];
+type ListKey = Parameters<ListCollection['getItem']>[0];
+/** Whether the separator parts anything: an item stands after it, and one before it with no other separator between. */
+function partsItems(collection: ListCollection, separator: ListKey) {
+  const type = (key: ListKey) => collection.getItem(key)?.type;
+  let after = collection.getKeyAfter(separator);
+  while (after !== null && type(after) !== 'item') after = collection.getKeyAfter(after);
+  let before = collection.getKeyBefore(separator);
+  while (before !== null && type(before) !== 'item' && type(before) !== 'separator') before = collection.getKeyBefore(before);
+  return after !== null && before !== null && type(before) === 'item';
+}
+/**
+ * The separator's line. In a ListBox it has no role, since a listbox holds only options and groups and each section is
+ * already a named group, and it hides while it parts nothing: the application filters the items, so React Aria, which
+ * drops such a separator from a list it filters itself, does not.
+ */
+function CommandPaletteSeparatorLine({ separator, lineRef, ...props }: CommandPaletteSeparatorProps & { separator: ListKey; lineRef: React.Ref<HTMLHRElement> }) {
+  const collection = React.useContext(AriaListStateContext)?.collection;
+  const listed = collection?.getItem(separator) ? { role: 'none', ...props, hidden: props.hidden || !partsItems(collection, separator) } : props;
+  return h('hr', { ...listed, ref: lineRef, className: cx('muxui-command-palette__separator', props.className) });
+}
+const CommandPaletteSeparator = /*#__PURE__*/ React.forwardRef<HTMLHRElement, CommandPaletteSeparatorProps>(function CommandPaletteSeparator(props, ref) {
+  // A ListBox reads its children as nodes, and its list ends at an element that is none, such as a plain hr. The id is
+  // the node's key, so it is not the caller's id, which goes to the line.
+  const separator = React.useId();
+  return h(AriaSeparator, { ref, id: separator, elementType: 'hr', render: ({ ref: lineRef }) => h(CommandPaletteSeparatorLine, { ...props, separator, lineRef: lineRef as React.Ref<HTMLHRElement> }) });
+});
 const CommandPaletteCollection: CommandPaletteCollectionComponent = AriaCollection as unknown as CommandPaletteCollectionComponent;
 const CommandPaletteItemIcon = /*#__PURE__*/ React.forwardRef<HTMLSpanElement, CommandPaletteItemIconProps>(function CommandPaletteItemIcon(props, ref) { return nativePart('span', 'muxui-command-palette__item-icon', props, ref); });
 const CommandPaletteItemContent = /*#__PURE__*/ React.forwardRef<HTMLDivElement, CommandPaletteItemContentProps>(function CommandPaletteItemContent(props, ref) { return nativePart('div', 'muxui-command-palette__item-content', props, ref); });

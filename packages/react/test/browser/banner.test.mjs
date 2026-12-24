@@ -159,6 +159,7 @@ for (const engine of browserEngines()) {
             const focused = await tab.evaluate(readColors, { id, control: selector });
             const ring = colorsIn(focused.shadow).at(-1);
             assert.ok(ring, `${at} ${name}: a focus ring shows (${focused.shadow})`);
+            if (name === 'link') assert.equal(await locator.evaluate((node) => getComputedStyle(node).outlineStyle), 'none', `${at} link: the Banner's ring is its only focus mark`);
             const ringRatio = least(ring);
             check(`${at} ${name} focus ring`, ringRatio, 3);
             keep(id, 'ring', ringRatio, `${at} ${name}`);
@@ -286,6 +287,11 @@ for (const engine of browserEngines()) {
           assert.equal(text, forced.canvasText, id);
           assert.equal(action, forced.buttonText, id);
         }
+        // The Link's focus mark is an outline here, where a shadow is not drawn.
+        const link = tab.locator('#solid-danger .muxui-banner__link');
+        await tab.keyboard.press('Escape');
+        await link.focus();
+        assert.deepEqual(await link.evaluate((node) => { const style = getComputedStyle(node); return [style.outlineStyle, style.outlineWidth, style.outlineOffset, style.boxShadow]; }), ['solid', '2px', '2px', 'none'], 'the Link in forced colours');
         // Inline: a CanvasText edge all the way round.
         const edges = await tab.evaluate(() => {
           const style = getComputedStyle(document.getElementById('inline-danger'));

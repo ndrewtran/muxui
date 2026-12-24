@@ -96,7 +96,7 @@ export const reviewedRacImports = Object.freeze([
   'ColorPickerStateContext', 'ColorSliderStateContext', 'ColorSwatch', 'ComboBoxStateContext', 'DEFAULT_SLOT', 'DateFieldContext', 'DatePickerContext',
   'DateRangePickerContext', 'Dialog', 'DialogContext', 'DialogTrigger',
   'DisclosurePanel', 'FieldError', 'FieldErrorContext', 'FieldInputContext', 'FileTrigger', 'Focusable', 'Form', 'GridLayout', 'Header', 'Heading',
-  'I18nProvider', 'InputContext', 'Label', 'ListBoxSection', 'ListLayout', 'MenuSection', 'MenuTrigger', 'OverlayTriggerStateContext',
+  'I18nProvider', 'InputContext', 'Label', 'ListBoxSection', 'ListLayout', 'ListStateContext', 'MenuSection', 'MenuTrigger', 'OverlayTriggerStateContext',
   'PopoverContext', 'Pressable', 'ProgressBar', 'RadioGroupStateContext', 'RangeCalendarStateContext',
   'RootMenuTriggerStateContext', 'RouterProvider', 'Separator', 'Size', 'SubmenuTrigger', 'TabPanels', 'TagGroup', 'Text', 'TextAreaContext', 'TextContext',
   'TimeFieldContext', 'TokenFieldValue', 'TooltipContext', 'TooltipTrigger', 'TreeItemContent', 'UNSTABLE_ToastContent', 'UNSTABLE_ToastQueue',

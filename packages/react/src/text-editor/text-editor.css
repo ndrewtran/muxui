@@ -80,6 +80,12 @@
   cursor: text;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .muxui-text-editor__content .ProseMirror {
+    transition: none;
+  }
+}
+
 .muxui-text-editor__content .ProseMirror:focus {
   box-shadow:
     0 0 0 1px var(--muxui-field-focus-border),

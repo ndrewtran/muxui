@@ -348,12 +348,6 @@ export const hookOnlyFixtures = {
     name: 'ColorWheel',
     element: ({ h, M }) => h(M.ColorWheel, { 'aria-label': 'Hue', defaultValue: '#336699' }),
   },
-  'command-palette.separator': {
-    name: 'CommandPalette open with a separator',
-    element: ({ h, M }) => h(M.CommandPalette.Root, { open: true, onOpenChange() {} },
-      h(M.CommandPalette.Backdrop, null, h(M.CommandPalette.Popup, { 'aria-label': 'Commands' },
-        h(M.CommandPalette.Content, null, h(M.CommandPalette.ListBox, { 'aria-label': 'Commands' }, h(M.CommandPalette.Item, { id: 'a', textValue: 'A' }, 'A')), h(M.CommandPalette.Separator, null))))),
-  },
   'data-diff.head': {
     name: 'DataDiff with rows',
     element: ({ h, M }) => h(M.DataDiff, { label: 'Changes', columns: [{ id: 'name', label: 'Name' }], rows: [{ id: 'a', label: 'A', kind: 'added', values: { name: 'A' } }] }),

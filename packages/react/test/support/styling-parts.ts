@@ -225,7 +225,7 @@ export const partRows: readonly PartRow[] = [
   { family: 'command-palette', part: 'section', disposition: 'class', hook: 'muxui-command-palette__section' },
   { family: 'command-palette', part: 'section-header', disposition: 'class', hook: 'muxui-command-palette__section-header' },
   { family: 'command-palette', part: 'item', disposition: 'class', hook: 'muxui-command-palette__item' },
-  { family: 'command-palette', part: 'separator', disposition: 'class', hook: 'muxui-command-palette__separator', hookOnly: 'The separator hr carries it and no authored rule selects it.' },
+  { family: 'command-palette', part: 'separator', disposition: 'class', hook: 'muxui-command-palette__separator' },
   { family: 'command-palette', part: 'collection', disposition: 'none', reason: 'children' },
   { family: 'command-palette', part: 'item-icon', disposition: 'class', hook: 'muxui-command-palette__item-icon' },
   { family: 'command-palette', part: 'item-content', disposition: 'class', hook: 'muxui-command-palette__item-content' },
