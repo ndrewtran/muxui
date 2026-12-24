@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "muxui:example:tabs-page-panels-react",
+  "kind": "example",
+  "name": "Tabs with panels the page draws",
+  "summary": "Switch between a text area that stays mounted and a preview that exists only while it is shown, each drawn by the page and named by its tab's panelId.",
+  "lifecycle": "experimental",
+  "binding": {
+    "ref": "muxui:component:tabs#web.react",
+    "guidanceImpact": "normative",
+    "purposes": ["explanation", "validation"],
+    "preference": 3
+  },
+  "complexity": "representative",
+  "prerequisites": [],
+  "source": "catalog/components/tabs/examples/react/page-panels.tsx"
+}

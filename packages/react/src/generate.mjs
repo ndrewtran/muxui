@@ -425,7 +425,7 @@ export type { ColorFieldProps } from './color-field.js';
 export { ColorSwatchPicker } from './color-swatch-picker.js';
 export type { ColorSwatchPickerProps } from './color-swatch-picker.js';
 export { Tabs } from './tabs.js';
-export type { TabsProps } from './tabs.js';
+export type { MuxUITabItem, TabsProps } from './tabs.js';
 export { TagGroup } from './tag-group.js';
 export type { TagGroupColor, TagGroupItem, TagGroupProps, TagGroupVariant } from './tag-group.js';
 export { Table } from './table.js';
